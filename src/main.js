@@ -25,7 +25,8 @@ let history = bond.history(), busy = false, runId = 0;
 // ---------- small UI helpers
 const toast = (msg, ms = 4200) => { const t = $('#toast'); t.textContent = msg; t.classList.remove('off'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('off'), ms); };
 const MOOD = { neutral: 'calm', happy: 'happy', angry: 'annoyed', sad: 'sad', surprised: 'surprised', relaxed: 'relaxed', shy: 'flustered', tired: 'exhausted' };
-const setMood = e => { $('#mood').textContent = MOOD[e] || e; avatar.setMoodLight(e); };
+let moodNow = 'neutral';
+const setMood = e => { moodNow = e; $('#mood').textContent = MOOD[e] || e; avatar.setMoodLight(e); };
 const caption = (html) => { const c = $('#caption'); if (!prefs.captions || !html) { c.classList.add('off'); return; } c.innerHTML = html; c.classList.remove('off'); };
 function renderLevel() {
   const pr = bond.progress;
@@ -264,7 +265,7 @@ function renderBond() {
   $('#bsub').textContent = (r.nickname ? `She calls you "${r.nickname}" · ` : '') + `Together since ${new Date(r.first).toLocaleDateString()}`;
   $('#blv').textContent = l; $('#bxp').textContent = l >= LEVEL_XP.length ? 'Max level' : `${pr.cur} / ${pr.need} XP`;
   requestAnimationFrame(() => $('#bxpbar').style.width = (pr.frac * 100) + '%');
-  $('#bstats').innerHTML = [['Trust', r.trust], ['Affection', r.affection], ['Fun', r.fun]].map(([n, v]) => `<div><div class="row2"><b>${n}</b><span>${v}</span></div><div class="bar"><i style="width:${v}%"></i></div></div>`).join('');
+  $('#bstats').innerHTML = [['Trust', r.trust], ['Affection', r.affection], ['Fun', r.fun], ['Energy', Math.round((avatar.energy ?? 1) * 100)]].map(([n, v]) => `<div><div class="row2"><b>${n}</b><span>${v}</span></div><div class="bar"><i style="width:${v}%"></i></div></div>`).join('');
   $('#bfacts').innerHTML = `<div><b>${r.streak}</b><span>day streak</span></div><div><b>${r.msgs}</b><span>messages</span></div><div><b>${bond.mem.length}</b><span>memories</span></div>`;
   $('#bunl').innerHTML = UNLOCKS.map(([lv, txt]) => `<li class="${lv <= l ? '' : 'lock'}"><em>Lv ${lv}</em>${lv <= l ? '' : '🔒 '}${esc(txt)}</li>`).join('');
   $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : '<li><span style="color:var(--dim)">Nothing yet. Tell her about yourself.</span></li>';
@@ -387,6 +388,14 @@ $('#check').addEventListener('click', async () => {
   else { try { await voice.speakCloud('Hi! My voice works.'); lines.push('Voice: ElevenLabs working ✓'); } catch (e) { lines.push('Voice: ' + (e instanceof TypeError ? 'could not connect' : e.message)); } }
   out.textContent = lines.join('\n');
 });
+
+// Status label: shows what she's doing (dozing, bored, dancing...) or else her mood. Tired shows a small battery note.
+setInterval(() => {
+  const act = avatar.activityLabel;
+  const txt = act || (MOOD[moodNow] || moodNow) + (avatar.tired ? ' · tired' : '');
+  if ($('#mood').textContent !== txt) $('#mood').textContent = txt;
+}, 300);
+$('#msg').addEventListener('input', () => avatar.activity());
 
 // ---------- boot
 $('#cname').textContent = profile.name;

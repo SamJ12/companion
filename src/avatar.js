@@ -190,9 +190,18 @@ export class Avatar {
   get quiet() { return (performance.now() - (this.quietSince || performance.now())) / 1000; }
   get isOnIdle() { const c = this.action?.getClip().name; return c === this.idleClip || this.idles?.includes(c); }
   backToIdle(fade = 0.8) { this.momentPlaying = null; this.play(this.idleClip, fade); }
+  // What she's doing right now, for the status label.
+  get activityLabel() {
+    const c = this.momentPlaying || this.performing;
+    const L = { idle_bored_nails: 'bored', idle_swat_fly: 'annoyed by a fly', idle_dozing_off: 'dozing off', idle_tired_wobbly: 'exhausted', idle_shift_weight: null,
+      praying: 'praying', gesture_blow_kiss: 'blowing a kiss', 'pushup_down+pushup_up': 'doing a push-up', pushup: 'doing a push-up' };
+    if (c && c in L) return L[c];
+    if (this.performing) return 'dancing';
+    return null;
+  }
   // Called every time the standard idle completes a loop: maybe slip in a little moment.
   _idleTick() {
-    if (this.performing || this.talking > 0.05 || this.listening > 0.05 || this.emotion !== 'neutral' || this.tired) return;
+    if (this.performing || this.talking > 0.05 || !this.isOnIdle) return;  // only while she's just standing there
     const q = this.quiet, now = performance.now() / 1000, h = new Date().getHours(), night = h >= 22 || h < 6;
     this.cool = this.cool || {};
     const options = IDLE_MOMENTS.filter(m => q >= m.when && (now - (this.cool[m.clip || m.seq[0]] || -1e9)) > m.cd && (m.clip ? this.clips[m.clip] : m.seq.every(s => this.clips[s])) && (m.clip || m.seq[0]) !== this.lastMoment);

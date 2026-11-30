@@ -118,8 +118,10 @@ export class Voice {
         body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5' }),
       });
     }
-    if (!res.ok) throw new Error('Voice service error ' + res.status);
-    const buf = await this.ctx.decodeAudioData(await res.arrayBuffer());
+    if (!res.ok) { let d = ''; try { const j = await res.json(); d = j.detail?.message || j.detail?.status || j.error?.message || JSON.stringify(j.detail || j).slice(0, 140); } catch { } throw new Error(res.status + (d ? ': ' + d : '')); }
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const ab = await res.arrayBuffer();
+    const buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(ab, ok, bad));
     const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src;
     const an = this.ctx.createAnalyser(); an.fftSize = 1024;
     src.connect(an); an.connect(this.ctx.destination);

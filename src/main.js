@@ -204,6 +204,22 @@ $('#save').addEventListener('click', () => {
   select('home'); toast('Saved.');
 });
 
+// Key checker: tests the saved Claude + ElevenLabs keys and says exactly what is wrong.
+$('#check').addEventListener('click', async () => {
+  voice.unlock();
+  const out = $('#checkout'); out.textContent = 'Checking…';
+  const lines = [];
+  const bc = { provider: $('#provider').value, key: $('#key').value.trim(), base: $('#base').value.trim(), model: $('#model').value.trim() };
+  if (bc.provider === 'demo') lines.push('AI brain: set to Demo. Choose "Anthropic Claude" above.');
+  else if (!bc.key) lines.push('AI brain: no key entered.');
+  else { try { await think(bc, profile, [{ role: 'user', content: 'Say hi in 3 words.' }]); lines.push('AI brain: working ✓'); } catch (e) { lines.push('AI brain: ' + (e instanceof TypeError ? 'could not connect' : e.message)); } }
+  const vc = voice.cfg;
+  if (vc.engine !== 'eleven') lines.push('Voice: set to "' + vc.engine + '". Open Voice settings, pick ElevenLabs, Save.');
+  else if (!vc.elevenKey) lines.push('Voice: no ElevenLabs key saved.');
+  else { try { await voice.speakCloud('Hi! My voice works.'); lines.push('Voice: ElevenLabs working ✓'); } catch (e) { lines.push('Voice: ' + (e instanceof TypeError ? 'could not connect' : e.message)); } }
+  out.textContent = lines.join('\n');
+});
+
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');

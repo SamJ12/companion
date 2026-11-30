@@ -60,6 +60,13 @@ export async function think(cfg, profile, history, caps = {}) {
   return ask(cfg, systemPrompt(profile, caps), history.slice(-20), 220);
 }
 
+// A short greeting when they come back, recalling something she remembers (level 3 reward).
+export async function greet(cfg, profile, caps) {
+  if (cfg.provider === 'demo') return null;
+  const sys = systemPrompt(profile, caps) + '\nThe user just opened the app again after a while. Greet them warmly in ONE or TWO short sentences and naturally bring up ONE specific thing you remember about them (ask how it went, or follow up). Emotion tags as usual.';
+  return ask(cfg, sys, [{ role: 'user', content: '(opens the app)' }], 120);
+}
+
 // Ask the AI which new facts about the user are worth remembering. Returns an array of short strings.
 export async function extractMemories(cfg, history, known) {
   if (cfg.provider === 'demo') return [];

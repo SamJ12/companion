@@ -22,7 +22,7 @@ export class Bond {
     this.rel = load(K.rel, null) || this.fresh();
     this.touchDay();
   }
-  fresh() { return { xp: 0, trust: 50, affection: 30, fun: 40, streak: 0, lastDay: null, first: Date.now(), msgs: 0, nickname: '' }; }
+  fresh() { return { celebrated: 1, xp: 0, trust: 50, affection: 30, fun: 40, streak: 0, lastDay: null, first: Date.now(), msgs: 0, nickname: '' }; }
   persist() { save(K.mem, this.mem); save(K.rel, this.rel); }
 
   touchDay() {
@@ -76,6 +76,8 @@ export class Bond {
       : 'You are very close; be fully yourself, caring and open.';
     const lines = [`Relationship: level ${l}. ${closeness} Trust ${r.trust}/100, affection ${r.affection}/100, fun ${r.fun}/100. Talked ${r.msgs} times, ${r.streak}-day streak.`];
     if (r.trust < 30) lines.push('They were rude to you lately; be a little guarded until they are kind again.');
+    if (l >= 4) lines.push('Share your own thoughts, opinions and little stories about your day sometimes, not only questions.');
+    if (l >= 5) lines.push('You have inside jokes now: playfully bring up funny moments from your past chats.');
     if (l >= 2 && r.nickname) lines.push(`You call them "${r.nickname}" sometimes.`);
     if (l >= 2 && !r.nickname) lines.push('Come up with a cute nickname for them and use it; announce it once with [nick:NAME].');
     if (this.mem.length) lines.push('What you remember about them (bring things up naturally, do not list them):\n- ' + this.mem.slice(-25).map(m => m.text).join('\n- '));

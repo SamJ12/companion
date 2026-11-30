@@ -1,7 +1,7 @@
 const BUILD = '__BUILD__';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
-import { think, parseReply, PROVIDERS, extractMemories } from './brain.js';
+import { think, parseReply, PROVIDERS, extractMemories, greet } from './brain.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { THUMB } from './thumb.js';
 
@@ -185,7 +185,13 @@ async function send(text) {
   if (brainCfg.provider === 'demo') bond.remember(guessFacts(userText));
   else if (history.filter(h => h.role === 'user').length % 3 === 0) extractMemories(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
   await perform(reply);
-  if (up) levelUp(up);
+  checkLevel();
+}
+function checkLevel() {
+  const l = bond.level;
+  if (l > (bond.rel.celebrated || 1)) { bond.rel.celebrated = l; bond.persist(); levelUp(l); return true; }
+  if (l < (bond.rel.celebrated || 1)) { bond.rel.celebrated = l; bond.persist(); }
+  return false;
 }
 $('#composer').addEventListener('submit', e => { e.preventDefault(); const v = $('#msg').value; $('#msg').value = ''; $('#send').disabled = true; $('#msg').blur(); select('home'); send(v); });
 $('#msg').addEventListener('input', () => $('#send').disabled = !$('#msg').value.trim());
@@ -260,6 +266,11 @@ function renderBond() {
   $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : '<li><span style="color:var(--dim)">Nothing yet. Tell her about yourself.</span></li>';
 }
 $('#bmem').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { bond.forget(+b.dataset.i); renderBond(); } });
+// TESTING ONLY (remove before launch): jump straight to the next level.
+$('#testlvl').addEventListener('click', () => {
+  const next = LEVEL_XP[bond.level]; if (next == null) return toast('Already max level.');
+  bond.rel.xp = next; bond.persist(); renderLevel(); select('home'); setTimeout(checkLevel, 400);
+});
 let resetArm = 0;
 $('#resetbrain').addEventListener('click', () => {
   if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#resetbrain').textContent = 'Tap again to erase everything'; setTimeout(() => $('#resetbrain').textContent = 'Reset her memory & relationship', 4000); return; }
@@ -368,7 +379,19 @@ $('#check').addEventListener('click', async () => {
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
 avatar.start(); window.__av = avatar; window.__lvup = l => levelUp(l);
-loadModel('default').then(() => {
+loadModel('default').then(async () => {
   $('#loading').classList.add('done');
-  setTimeout(() => { avatar.setEmotion('happy', 0.8); setMood('happy'); caption(bond.rel.msgs ? `Hey${bond.rel.nickname ? ' ' + esc(bond.rel.nickname) : ''}, you're back!` : `Hey, I'm ${esc(profile.name)}. Talk to me.`); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500); }, 600);
+  await new Promise(r => setTimeout(r, 600));
+  if (checkLevel()) return; // an uncelebrated level-up comes first
+  const away = Date.now() - (bond.rel.lastSeen || 0) > 20 * 60 * 1000;
+  bond.rel.lastSeen = Date.now(); bond.persist();
+  if (bond.level >= 3 && bond.mem.length && away && brainCfg.provider !== 'demo') {
+    try {
+      const g = await greet(brainCfg, profile, { ...caps(), bond: bond.prompt(), mode: prefs.mode || 'normal', adultChar: !!chars.find(c => c.id === current)?.adult });
+      if (g) { const clean = extractBond(g).text; history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); voice.unlock(); return perform(clean); }
+    } catch { }
+  }
+  avatar.setEmotion('happy', 0.8); setMood('happy');
+  caption(bond.rel.msgs ? `Hey${bond.rel.nickname ? ' ' + esc(bond.rel.nickname) : ''}, you're back!` : `Hey, I'm ${esc(profile.name)}. Talk to me.`);
+  setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500);
 });

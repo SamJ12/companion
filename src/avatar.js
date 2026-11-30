@@ -183,14 +183,12 @@ export class Avatar {
   }
   // Energy: dancing and push-ups tire her out; it comes back slowly while she rests.
   get tired() { return this.energy < 0.35; }
-  spend(x) { this.energy = Math.max(0, this.energy - x); this.updateBaseIdle(); }
-  updateBaseIdle() {
-    const base = (this.tired && this.clips?.idle_tired_wobbly) ? 'idle_tired_wobbly' : this.idles?.[0];
-    if (base && base !== this.idleClip) { this.idleClip = base; if (this.action && !this.performing && this.isOnIdle) this.play(base, 1.2); }
-  }
+  // Getting tired shows once (the tired wobble plays one time after the move), then she's back to her normal idle.
+  spend(x) { const was = this.tired; this.energy = Math.max(0, this.energy - x); if (!was && this.tired) this.showTired = true; }
+  updateBaseIdle() { this.idleClip = this.idles?.[0]; }
   activity() { this.quietSince = performance.now(); if (this.momentPlaying === 'idle_dozing_off') this.backToIdle(0.4); }
   get quiet() { return (performance.now() - (this.quietSince || performance.now())) / 1000; }
-  get isOnIdle() { const c = this.action?.getClip().name; return c === this.idleClip || this.idles?.includes(c) || c === 'idle_tired_wobbly'; }
+  get isOnIdle() { const c = this.action?.getClip().name; return c === this.idleClip || this.idles?.includes(c); }
   backToIdle(fade = 0.8) { this.momentPlaying = null; this.play(this.idleClip, fade); }
   // Called every time the standard idle completes a loop: maybe slip in a little moment.
   _idleTick() {
@@ -265,7 +263,8 @@ export class Avatar {
   stopPerform() {
     if (!this.performing) return;
     clearTimeout(this.perfT); this.performing = null; this.setFraming('upper');
-    if (this.clips.idle_shift_weight) this.playOnce('idle_shift_weight', 0.6, () => this.backToIdle(0.8));
+    if (this.showTired && this.clips.idle_tired_wobbly) { this.showTired = false; this.momentPlaying = 'idle_tired_wobbly'; this.playOnce('idle_tired_wobbly', 0.6, () => this.backToIdle(0.9)); }
+    else if (this.clips.idle_shift_weight) this.playOnce('idle_shift_weight', 0.6, () => this.backToIdle(0.8));
     else this.backToIdle(1.0);
   }
 
@@ -335,7 +334,7 @@ export class Avatar {
       for (const n in this.bones) { const b = this.bones[n]; if (b) (this.cleanQ[n] || (this.cleanQ[n] = b.quaternion.clone())).copy(b.quaternion); } this.since = (this.since || 0) + dt;
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
       const cur = this.action && this.action.getClip();
-      if (!this.performing && this.energy < 1) { const was = this.tired; this.energy = Math.min(1, this.energy + dt / 480); if (was && this.energy > 0.6) this.updateBaseIdle(); } // ~8 min to fully recover
+      if (!this.performing && this.energy < 1) { const was = this.tired; this.energy = Math.min(1, this.energy + dt / 480); } // ~8 min to fully recover
     }
     if (!A) {
     add('leftUpperArm', 0, 0, -1.22); add('rightUpperArm', 0, 0, 1.22);

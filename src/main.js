@@ -1,7 +1,8 @@
 const BUILD = '__BUILD__';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
-import { think, parseReply, PROVIDERS } from './brain.js';
+import { think, parseReply, PROVIDERS, extractMemories } from './brain.js';
+import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { THUMB } from './thumb.js';
 
 const $ = s => document.querySelector(s);
@@ -18,7 +19,8 @@ const prefs = store.get('prefs5', { scene: 'black', captions: true, xp: 0 });
 const avatar = new Avatar($('#stage'));
 const voice = new Voice(avatar);
 Object.assign(voice.cfg, store.get('voice', {}));
-let history = [], busy = false, runId = 0;
+const bond = new Bond();
+let history = bond.history(), busy = false, runId = 0;
 
 // ---------- small UI helpers
 const toast = (msg, ms = 4200) => { const t = $('#toast'); t.textContent = msg; t.classList.remove('off'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('off'), ms); };
@@ -26,10 +28,14 @@ const MOOD = { neutral: 'calm', happy: 'happy', angry: 'annoyed', sad: 'sad', su
 const setMood = e => { $('#mood').textContent = MOOD[e] || e; avatar.setMoodLight(e); };
 const caption = (html) => { const c = $('#caption'); if (!prefs.captions || !html) { c.classList.add('off'); return; } c.innerHTML = html; c.classList.remove('off'); };
 function renderLevel() {
-  const lv = Math.floor(prefs.xp / 6) + 1, frac = (prefs.xp % 6) / 6;
-  $('#lv').textContent = lv; $('#lvarc').style.strokeDashoffset = 94.25 * (1 - frac);
+  const pr = bond.progress;
+  $('#lv').textContent = bond.level; $('#lvarc').style.strokeDashoffset = 94.25 * (1 - pr.frac);
 }
-function gainXP() { const before = Math.floor(prefs.xp / 6); prefs.xp++; store.set('prefs5', prefs); renderLevel(); if (Math.floor(prefs.xp / 6) > before) toast(`You and ${profile.name} are closer now. Level ${before + 2}.`); }
+function levelUp(l) {
+  const u = UNLOCKS.find(x => x[0] === l);
+  $('#lvupn').textContent = 'Level ' + l; $('#lvupt').textContent = u ? 'Unlocked: ' + u[1] : 'You two are getting closer';
+  $('#lvup').classList.add('show'); setTimeout(() => $('#lvup').classList.remove('show'), 3200);
+}
 
 // ---------- model loading
 let defaultUrl;
@@ -113,17 +119,27 @@ async function send(text) {
   voice.unlock(); voice.stop(); runId++; avatar.stopPerform();
   busy = true;
   history.push({ role: 'user', content: text });
+  bond.saveHistory(history);
   caption('<span id="thinking"><i></i><i></i><i></i></span>');
   avatar.setEmotion('relaxed', 0.5); avatar.listen(true);
   let reply;
-  try { reply = await think(brainCfg, profile, history, caps()); }
+  try { reply = await think(brainCfg, profile, history, { ...caps(), bond: bond.prompt(), mode: prefs.mode || 'normal', adultChar: !!chars.find(c => c.id === current)?.adult }); }
   catch (e) {
     toast(e instanceof TypeError ? 'Could not reach the AI service. Check your connection; the demo brain answered.' : 'AI error: ' + e.message, 6500);
     reply = await think({ provider: 'demo' }, profile, history);
   }
   avatar.listen(false);
+  // Relationship + memory bookkeeping (hidden tags are stripped before she speaks).
+  const userText = text, bx = extractBond(reply);
+  reply = bx.text;
+  if (bx.nick && !bond.rel.nickname) { bond.rel.nickname = bx.nick; bond.persist(); }
+  const up = bond.apply(bx.delta || guessBond(userText));
+  renderLevel(); if (up) setTimeout(() => levelUp(up), 1200);
   history.push({ role: 'assistant', content: reply });
-  busy = false; gainXP();
+  bond.saveHistory(history);
+  busy = false;
+  if (brainCfg.provider === 'demo') bond.remember(guessFacts(userText));
+  else if (history.filter(h => h.role === 'user').length % 3 === 0) extractMemories(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
   await perform(reply);
 }
 $('#composer').addEventListener('submit', e => { e.preventDefault(); const v = $('#msg').value; $('#msg').value = ''; $('#send').disabled = true; $('#msg').blur(); select('home'); send(v); });
@@ -173,11 +189,11 @@ function select(t) {
   if (mode === 'talk' && t !== 'talk' && rec) rec.stop();
   mode = t;
   tabs.forEach((b, i) => { const on = b.dataset.t === t; b.setAttribute('aria-selected', on); if (on) $('#blob').style.transform = `translateX(${i * 100}%)`; });
-  $('nav').classList.toggle('has-sel', t !== 'home');
+  $('nav').classList.toggle('has-sel', tabs.some(b => b.dataset.t === t));
   $$('.sheet').forEach(s => s.classList.toggle('open', s.id === 'sh-' + t));
   document.body.classList.toggle('typing', t === 'type');
   if (t === 'type') setTimeout(() => $('#msg').focus(), 50);
-  if (t === 'set') fillSettings(); if (t === 'voice') fillVoice(); if (t === 'chars') renderCards();
+  if (t === 'set') fillSettings(); if (t === 'voice') fillVoice(); if (t === 'chars') renderCards(); if (t === 'bond') renderBond();
 }
 function closeSheets() { const open = mode !== 'home'; if (open) { $('#msg').blur(); select('home'); } return open; }
 tabs.forEach(b => b.addEventListener('click', () => {
@@ -186,12 +202,41 @@ tabs.forEach(b => b.addEventListener('click', () => {
   select(mode === t ? 'home' : t);
 }));
 $('#openvoice').addEventListener('click', () => select('voice'));
+$('#who').addEventListener('click', () => select(mode === 'bond' ? 'home' : 'bond'));
+function renderBond() {
+  const r = bond.rel, pr = bond.progress, l = bond.level;
+  $('#bname').textContent = 'You & ' + profile.name;
+  $('#bsub').textContent = (r.nickname ? `She calls you "${r.nickname}" · ` : '') + `Together since ${new Date(r.first).toLocaleDateString()}`;
+  $('#blv').textContent = l; $('#bxp').textContent = l >= LEVEL_XP.length ? 'Max level' : `${pr.cur} / ${pr.need} XP`;
+  requestAnimationFrame(() => $('#bxpbar').style.width = (pr.frac * 100) + '%');
+  $('#bstats').innerHTML = [['Trust', r.trust], ['Affection', r.affection], ['Fun', r.fun]].map(([n, v]) => `<div><div class="row2"><b>${n}</b><span>${v}</span></div><div class="bar"><i style="width:${v}%"></i></div></div>`).join('');
+  $('#bfacts').innerHTML = `<div><b>${r.streak}</b><span>day streak</span></div><div><b>${r.msgs}</b><span>messages</span></div><div><b>${bond.mem.length}</b><span>memories</span></div>`;
+  $('#bunl').innerHTML = UNLOCKS.map(([lv, txt]) => `<li class="${lv <= l ? '' : 'lock'}"><em>Lv ${lv}</em>${lv <= l ? '' : '🔒 '}${esc(txt)}</li>`).join('');
+  $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : '<li><span style="color:var(--dim)">Nothing yet. Tell her about yourself.</span></li>';
+}
+$('#bmem').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { bond.forget(+b.dataset.i); renderBond(); } });
+let resetArm = 0;
+$('#resetbrain').addEventListener('click', () => {
+  if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#resetbrain').textContent = 'Tap again to erase everything'; setTimeout(() => $('#resetbrain').textContent = 'Reset her memory & relationship', 4000); return; }
+  bond.resetAll(); history = []; resetArm = 0; renderLevel(); renderBond(); $('#resetbrain').textContent = 'Reset her memory & relationship'; toast('Fresh start. She doesn\'t remember you anymore.');
+});
+// Content mode
+const MODE_NOTES = { family: 'No swearing, no innuendo, no romance.', normal: 'PG-13: mild language and light teasing.', adult: 'Swearing and raunchy, crude humor. Flirting only with characters marked as adults; never explicit.' };
+let adultArm = 0;
+function renderModes() { $$('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === (prefs.mode || 'normal'))); $('#modenote').textContent = MODE_NOTES[prefs.mode || 'normal']; }
+$('#modes').addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  if (b.dataset.m === 'adult' && prefs.mode !== 'adult' && Date.now() - adultArm > 5000) { adultArm = Date.now(); $('#modenote').textContent = 'Adult mode is for 18+ only. Tap "Adult 18+" again to confirm you are 18 or older.'; return; }
+  prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes();
+});
 $('#capt').addEventListener('change', e => { prefs.captions = e.target.checked; store.set('prefs5', prefs); if (!prefs.captions) caption(''); });
 
 // Characters
 const chars = [{ id: 'shibu', name: 'Shibu', note: 'Built-in · CC0', thumb: THUMB }];
 let current = 'shibu';
 function renderCards() {
+  const cur = chars.find(c => c.id === current);
+  $('#adultrow').hidden = !cur || cur.id === 'shibu'; $('#adultchk').checked = !!cur?.adult;
   $('#cards').innerHTML = chars.map(c => `<button class="card" data-id="${esc(c.id)}" aria-current="${c.id === current}">${c.thumb ? `<img src="${c.thumb}" alt="">` : ''}<div class="cap"><b>${esc(c.name)}</b><span>${esc(c.note)}</span></div></button>`).join('') +
     `<label class="card add"><input type="file" id="vrmfile" accept=".vrm,.glb"><div><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b style="color:#fff">Import model</b><br><span class="note">.vrm file</span></div></label>`;
   $('#vrmfile').addEventListener('change', importModel);
@@ -207,6 +252,8 @@ async function importModel(e) {
   const id = 'u' + Date.now(), name = f.name.replace(/\.(vrm|glb)$/i, '');
   if (await loadModel(url, name)) { chars.push({ id, name, note: 'Imported', url }); current = id; renderCards(); }
 }
+
+$('#adultchk').addEventListener('change', e => { const c = chars.find(x => x.id === current); if (c) c.adult = e.target.checked; });
 
 // Voice sheet
 const ENGINES = [
@@ -246,7 +293,7 @@ function syncProvider() { const p = $('#provider').value, d = PROVIDERS[p]; $$('
 function fillSettings() {
   $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style;
   $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model;
-  syncProvider(); applyScene(); $('#capt').checked = prefs.captions;
+  syncProvider(); applyScene(); renderModes(); $('#capt').checked = prefs.captions;
 }
 $('#save').addEventListener('click', () => {
   Object.assign(profile, { name: $('#pname').value.trim() || 'Shibu', persona: $('#ppersona').value.trim(), style: $('#pstyle').value.trim() });
@@ -278,5 +325,5 @@ renderLevel(); applyScene(); setMood('neutral');
 avatar.start(); window.__av = avatar;
 loadModel('default').then(() => {
   $('#loading').classList.add('done');
-  setTimeout(() => { avatar.setEmotion('happy', 0.8); setMood('happy'); caption(`Hey, I'm ${esc(profile.name)}. Talk to me.`); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500); }, 600);
+  setTimeout(() => { avatar.setEmotion('happy', 0.8); setMood('happy'); caption(bond.rel.msgs ? `Hey${bond.rel.nickname ? ' ' + esc(bond.rel.nickname) : ''}, you're back!` : `Hey, I'm ${esc(profile.name)}. Talk to me.`); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500); }, 600);
 });

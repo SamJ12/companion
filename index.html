@@ -114,6 +114,23 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .btn{min-height:50px;border-radius:16px;background:#fff;color:#111;font-weight:600;width:100%}
 .btn.ghost{background:rgba(255,255,255,.1);color:#fff}
 .row{display:flex;gap:10px}.row>*{flex:1}
+/* Bond */
+.who{color:inherit;text-align:left;cursor:pointer}
+.lvl{display:flex;gap:14px;align-items:center}
+.lv-big{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;border:2px solid currentColor}
+.row2{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}.row2 span{color:var(--dim)}
+.bar{height:8px;border-radius:9px;background:rgba(127,127,127,.25);overflow:hidden}.bar i{display:block;height:100%;width:0;background:currentColor;border-radius:9px;transition:width .8s cubic-bezier(.3,1,.4,1)}
+.stats{display:grid;gap:10px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.facts div{padding:10px 4px;border-radius:14px;background:rgba(127,127,127,.12)}.facts b{display:block;font-size:20px}.facts span{font-size:12px;color:var(--dim)}
+.unl,.mems{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.unl li{display:flex;gap:10px;align-items:center;font-size:14px}.unl li.lock{color:var(--dim)}.unl em{font-style:normal;font-size:12px;padding:2px 8px;border-radius:99px;background:rgba(127,127,127,.18);flex:none}
+.mems li{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:14px;padding:8px 10px;border-radius:12px;background:rgba(127,127,127,.12)}
+.mems button{width:28px;height:28px;border-radius:50%;flex:none;color:var(--dim)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px;border-radius:14px;background:rgba(127,127,127,.15)}
+.seg button{min-height:40px;border-radius:11px;font-size:14px}.seg button[aria-pressed=true]{background:#fff;color:#111;font-weight:600}
+#lvup{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.8);opacity:0;pointer-events:none;z-index:8;text-align:center;padding:18px 26px;border-radius:24px;transition:.5s cubic-bezier(.3,1.4,.5,1)}
+#lvup.show{opacity:1;transform:translate(-50%,-50%) scale(1)}#lvup b{display:block;font-size:30px}
 /* Characters */
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .card{position:relative;aspect-ratio:3/4;border-radius:22px;overflow:hidden;border:1px solid rgba(255,255,255,.12);text-align:left;background:#eef0f3}
@@ -155,10 +172,10 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 <div class="shade"></div>
 
 <header>
-  <div class="who glass">
+  <button class="who glass" id="who" aria-label="Your relationship">
     <div class="ring"><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" stroke="rgba(255,255,255,.15)" stroke-width="2.5" fill="none"/><circle id="lvarc" cx="17" cy="17" r="15" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25"/></svg><b id="lv">1</b></div>
-    <div><div class="n" id="cname">Shibu</div><div class="m" id="mood">calm</div></div>
-  </div>
+    <div style="text-align:left"><div class="n" id="cname">Shibu</div><div class="m" id="mood">calm</div></div>
+  </button>
 </header>
 
 <div id="caption" class="glass off"></div>
@@ -174,7 +191,22 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
   <h2>Characters</h2><p class="sub">Pick a companion or bring your own model.</p>
   <div class="sbody">
     <div class="cards" id="cards"></div>
+    <label class="grp" id="adultrow" style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)" hidden>This character is an adult (18+)<input type="checkbox" id="adultchk" style="width:22px;min-height:22px"></label>
     <div class="grp"><h3>What this model supports</h3><ul id="rig"></ul><p class="note">Missing parts are filled in automatically so every model can talk and emote.</p></div>
+  </div>
+</section>
+
+<section class="sheet glass" id="sh-bond">
+  <h2 id="bname">You &amp; Shibu</h2><p class="sub" id="bsub">Level 1</p>
+  <div class="sbody">
+    <div class="grp">
+      <div class="lvl"><div class="lv-big" id="blv">1</div><div style="flex:1"><div class="row2"><b>Closeness</b><span id="bxp">0 / 8 XP</span></div><div class="bar"><i id="bxpbar"></i></div></div></div>
+      <div class="stats" id="bstats"></div>
+      <div class="facts" id="bfacts"></div>
+    </div>
+    <div class="grp"><h3>Unlocks</h3><ul class="unl" id="bunl"></ul></div>
+    <div class="grp"><h3>What she remembers about you</h3><ul class="mems" id="bmem"></ul><p class="note">Stored only on this phone. Tap ✕ to make her forget something.</p></div>
+    <button class="btn ghost" id="resetbrain" type="button">Reset her memory &amp; relationship</button>
   </div>
 </section>
 
@@ -203,6 +235,7 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
       <label class="needs-key">Model<input id="model"></label>
       <label class="needs-key">Server address<input id="base"></label>
       <p class="note">Keys stay on this device and go only to the service you pick.</p></div>
+    <div class="grp"><h3>Content mode</h3><div class="seg" id="modes"><button type="button" data-m="family">Family</button><button type="button" data-m="normal">Normal</button><button type="button" data-m="adult">Adult 18+</button></div><p class="note" id="modenote"></p></div>
     <div class="grp"><h3>Scene</h3><div class="scenes" id="scenes"></div></div>
     <div class="grp"><h3>Voice &amp; display</h3><button type="button" class="btn ghost" id="openvoice">Voice settings</button><label style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">Show subtitles<input type="checkbox" id="capt" style="width:22px;min-height:22px;accent-color:#fff"></label></div>
     <div class="grp"><h3>Check keys</h3><button type="button" class="btn ghost" id="check">Check my keys</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
@@ -219,7 +252,8 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 </nav>
 
 <div id="toast" class="glass off" role="status"></div>
+<div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796055711"></script>
+<script src="app.js?v=1796056163"></script>
 </body>
 </html>

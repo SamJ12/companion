@@ -1,0 +1,113 @@
+// Bond: memory about the user + relationship stats. Everything stays on this device (localStorage).
+const K = { mem: 'cmp_mem', rel: 'cmp_rel', hist: 'cmp_hist' };
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
+const today = () => new Date().toISOString().slice(0, 10);
+
+export const LEVEL_XP = [0, 8, 20, 40, 70, 110, 160, 230, 320, 450];
+export const UNLOCKS = [
+  [1, 'Chat, moods and dances'],
+  [2, 'She gives you a nickname'],
+  [3, 'She greets you with things she remembers'],
+  [4, 'She shares her own thoughts and stories'],
+  [5, 'Inside jokes: she brings up funny moments'],
+  [6, 'Fully herself: the closest, most open version of her'],
+];
+
+export class Bond {
+  constructor() {
+    this.mem = load(K.mem, []);           // [{t: timestamp, text}]
+    this.rel = load(K.rel, null) || this.fresh();
+    this.touchDay();
+  }
+  fresh() { return { xp: 0, trust: 50, affection: 30, fun: 40, streak: 0, lastDay: null, first: Date.now(), msgs: 0, nickname: '' }; }
+  persist() { save(K.mem, this.mem); save(K.rel, this.rel); }
+
+  touchDay() {
+    const d = today(), r = this.rel;
+    if (r.lastDay === d) return;
+    const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    r.streak = r.lastDay === y ? r.streak + 1 : 1;
+    r.lastDay = d; this.persist();
+  }
+  get level() { let l = 1; LEVEL_XP.forEach((x, i) => { if (this.rel.xp >= x) l = i + 1; }); return Math.min(l, LEVEL_XP.length); }
+  get progress() {
+    const l = this.level, a = LEVEL_XP[l - 1], b = LEVEL_XP[l] ?? a + 200;
+    return { cur: this.rel.xp - a, need: b - a, frac: Math.min(1, (this.rel.xp - a) / (b - a)) };
+  }
+  // Apply a turn: +1 xp per message, plus feelings from the AI's hidden [bond:...] tag (or heuristics).
+  apply(delta) {
+    const r = this.rel, before = this.level;
+    r.msgs++; this.touchDay();
+    const clamp = v => Math.max(0, Math.min(100, v));
+    r.trust = clamp(r.trust + (delta.trust || 0) * 2);
+    r.affection = clamp(r.affection + (delta.affection || 0) * 2);
+    r.fun = clamp(r.fun + (delta.fun || 0) * 2);
+    const warm = (delta.trust || 0) + (delta.affection || 0) + (delta.fun || 0);
+    r.xp = Math.max(0, r.xp + 1 + Math.max(0, warm));
+    this.persist();
+    return this.level > before ? this.level : 0;
+  }
+  remember(facts) {
+    for (const f of facts) {
+      const t = String(f).trim().slice(0, 140);
+      if (t && !this.mem.some(m => m.text.toLowerCase() === t.toLowerCase())) this.mem.push({ t: Date.now(), text: t });
+    }
+    if (this.mem.length > 60) this.mem = this.mem.slice(-60);
+    this.persist();
+  }
+  forget(i) { this.mem.splice(i, 1); this.persist(); }
+  resetAll() { this.mem = []; this.rel = this.fresh(); this.touchDay(); this.persist(); save(K.hist, []); }
+
+  history() { return load(K.hist, []); }
+  saveHistory(h) { save(K.hist, h.slice(-30)); }
+
+  // Text added to the AI's instructions every turn.
+  prompt() {
+    const r = this.rel, l = this.level;
+    const closeness = l <= 1 ? 'You just met; be friendly but still getting to know them.'
+      : l <= 3 ? 'You know each other a bit now; be warmer and more familiar.'
+      : l <= 5 ? 'You are close friends; be open, playful and personal.'
+      : 'You are very close; be fully yourself, caring and open.';
+    const lines = [`Relationship: level ${l}. ${closeness} Trust ${r.trust}/100, affection ${r.affection}/100, fun ${r.fun}/100. Talked ${r.msgs} times, ${r.streak}-day streak.`];
+    if (r.trust < 30) lines.push('They were rude to you lately; be a little guarded until they are kind again.');
+    if (l >= 2 && r.nickname) lines.push(`You call them "${r.nickname}" sometimes.`);
+    if (l >= 2 && !r.nickname) lines.push('Come up with a cute nickname for them and use it; announce it once with [nick:NAME].');
+    if (this.mem.length) lines.push('What you remember about them (bring things up naturally, do not list them):\n- ' + this.mem.slice(-25).map(m => m.text).join('\n- '));
+    lines.push('At the very end of every reply add one hidden tag rating how their LAST message made you feel, each from -2 to 2: [bond:trust=N,affection=N,fun=N]');
+    return lines.join('\n');
+  }
+}
+
+// Parse hidden tags out of a reply.
+export function extractBond(text) {
+  const out = { delta: null, nick: null };
+  text = text.replace(/\[bond:([^\]]*)\]/gi, (_, s) => {
+    const d = {}; s.split(',').forEach(p => { const [k, v] = p.split('=').map(x => x.trim()); if (k && !isNaN(+v)) d[k.toLowerCase()] = Math.max(-2, Math.min(2, +v)); });
+    out.delta = d; return '';
+  });
+  text = text.replace(/\[nick:([^\]]{1,24})\]/gi, (_, n) => { out.nick = n.trim(); return ''; });
+  out.text = text;
+  return out;
+}
+
+// Fallback feelings when no AI tag is present (demo brain).
+export function guessBond(userText) {
+  const t = userText.toLowerCase();
+  if (/stupid|dumb|hate you|shut up|idiot|ugly/.test(t)) return { trust: -2, affection: -1 };
+  if (/cute|pretty|love|beautiful|thank|sweet|adorable/.test(t)) return { affection: 2, trust: 1 };
+  if (/haha|lol|joke|funny|lmao/.test(t)) return { fun: 2 };
+  if (/sad|tired|lonely|bad day/.test(t)) return { trust: 1 };
+  return { fun: 0 };
+}
+
+// Simple fact catcher for the demo brain (real AIs extract memories themselves).
+export function guessFacts(userText) {
+  const f = [], t = userText.trim();
+  let m;
+  if ((m = t.match(/\bmy name is ([a-z][\w-]{1,20})/i))) f.push(`Their name is ${m[1]}`);
+  if ((m = t.match(/\bi (?:really )?(?:like|love|enjoy) ([^.!?]{2,40})/i))) f.push(`They like ${m[1]}`);
+  if ((m = t.match(/\bi(?:'m| am) from ([^.!?]{2,30})/i))) f.push(`They are from ${m[1]}`);
+  if ((m = t.match(/\bi work (?:as|at|in) ([^.!?]{2,40})/i))) f.push(`They work ${m[0].slice(7)}`);
+  return f;
+}

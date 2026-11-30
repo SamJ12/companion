@@ -11,6 +11,11 @@ export const PROVIDERS = {
 };
 
 // The prompt is rebuilt every turn from what this character can actually do right now.
+const MODES = {
+  family: 'CONTENT MODE: Family. Keep everything family-friendly: no swearing, no innuendo, no romance, nothing scary or crude.',
+  normal: 'CONTENT MODE: Normal (PG-13). Mild language is fine (damn, hell, crap); light teasing is fine. No sexual content.',
+  adult: 'CONTENT MODE: Adult. The user confirmed they are 18+. You may swear freely and use raunchy, crude, edgy and dark humor. Never write sexually explicit content.',
+};
 export function systemPrompt(p, caps = {}) {
   const dances = (caps.dances || []).map(d => `[dance:${d.id}] = ${d.name}: ${d.desc}`).join('\n');
   return `You are ${p.name}, a 3D animated companion character. Personality: ${p.persona}
@@ -24,10 +29,14 @@ When the user asks you to dance, agree and put exactly one of those tags at the 
 Pick the one that fits their request and the mood. ${caps.lastDance ? `Your last dance was "${caps.lastDanceName}". If they ask for a different, another or new dance, pick a different one.` : ''}
 If they ask what dances or moves you can do, name them naturally (by name, not by tag).
 ` : ''}You can also react to being tapped, show moods with your whole body, and look at the user.
+${MODES[caps.mode] || MODES.normal}
+${caps.mode === 'adult' ? (caps.adultChar ? 'You are an adult character: playful flirting and suggestive innuendo are okay, but nothing explicit.' : 'You look young, so never flirt sexually or make sexual remarks about yourself or the user, whatever they ask; crude humor and swearing only.') : ''}
+${caps.bond || ''}
 Example: [surprised] Wait, really? [happy] That's amazing, tell me everything!`;
 }
 
 export function parseReply(text) {
+  text = text.replace(/\[(bond|nick):[^\]]*\]/gi, '');
   text = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
   const actions = [];
   text = text.replace(/\[dance(?::(\w+))?\]/gi, (_, style) => { actions.push('dance' + (style ? ':' + style.toLowerCase() : '')); return ''; });
@@ -46,17 +55,28 @@ export function parseReply(text) {
 }
 
 export async function think(cfg, profile, history, caps = {}) {
+  if (cfg.provider === 'demo') return demoReply(profile, history);
+  return ask(cfg, systemPrompt(profile, caps), history.slice(-20), 220);
+}
+
+// Ask the AI which new facts about the user are worth remembering. Returns an array of short strings.
+export async function extractMemories(cfg, history, known) {
+  if (cfg.provider === 'demo') return [];
+  const convo = history.slice(-8).map(m => (m.role === 'user' ? 'User: ' : 'You: ') + m.content.replace(/\[[^\]]*\]/g, '')).join('\n');
+  const sys = 'You extract long-term memories for a companion app. Output ONLY a JSON array of 0-3 short strings (max 12 words each) with NEW facts about the user worth remembering for future chats: name, likes, dislikes, plans, people in their life, important events, feelings. Skip small talk and anything already known. Output [] if nothing new.';
+  const txt = await ask(cfg, sys, [{ role: 'user', content: 'Already known:\n' + (known.join('\n') || '(nothing)') + '\n\nConversation:\n' + convo }], 150);
+  try { const a = JSON.parse(txt.slice(txt.indexOf('['), txt.lastIndexOf(']') + 1)); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch { return []; }
+}
+
+async function ask(cfg, sys, msgs, maxTokens) {
   const p = cfg.provider;
-  if (p === 'demo') return demoReply(profile, history);
-  const sys = systemPrompt(profile, caps);
-  const msgs = history.slice(-20);
   const base = (cfg.base || PROVIDERS[p].base).replace(/\/$/, '');
   const model = cfg.model || PROVIDERS[p].model;
   let res, data;
   if (p === 'openai') {
     res = await fetch(base + '/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...(cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}) },
-      body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...msgs], temperature: 0.9, max_tokens: 200 }),
+      body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...msgs], temperature: 0.9, max_tokens: maxTokens }),
     });
     data = await res.json(); if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
     return data.choices[0].message.content;
@@ -64,7 +84,7 @@ export async function think(cfg, profile, history, caps = {}) {
   if (p === 'anthropic') {
     res = await fetch(base + '/messages', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model, system: sys, messages: msgs, max_tokens: 200 }),
+      body: JSON.stringify({ model, system: sys, messages: msgs, max_tokens: maxTokens }),
     });
     data = await res.json(); if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
     return data.content.map(c => c.text || '').join('');

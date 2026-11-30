@@ -39,7 +39,7 @@ export class Bond {
   // Apply a turn: +1 xp per message, plus feelings from the AI's hidden [bond:...] tag (or heuristics).
   apply(delta) {
     const r = this.rel, before = this.level;
-    const newDay = r.lastDay !== today();
+    const newDay = r.lastXpDay !== today(); r.lastXpDay = today();
     r.msgs++; this.touchDay();
     const clamp = v => Math.max(0, Math.min(100, v));
     r.trust = clamp(r.trust + (delta.trust || 0) * 2);

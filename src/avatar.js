@@ -87,7 +87,7 @@ export class Avatar {
     const em = vrm.expressionManager;
     this.has = n => !!(em && em.getExpression(n));
     this.bones = {};
-    for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'])
+    for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'])
       this.bones[n] = vrm.humanoid.getNormalizedBoneNode(n);
     this.hipsRest = this.bones.hips.position.clone();
     this.mixer = null; this.action = null; this.animActive = false;
@@ -167,7 +167,7 @@ export class Avatar {
     if (!this.camInit) { this.camera.position.copy(this.camTarget.pos); this.camLook = this.camTarget.look.clone(); this.camInit = true; }
   }
 
-  toggleFraming() { this.framing = this.framing === 'face' ? 'upper' : 'face'; this.frame(); }
+  toggleFraming() { this.framing = { upper: 'full', full: 'face', face: 'upper' }[this.framing] || 'upper'; this.frame(); }
   setFraming(f) { this.framing = f; this.frame(); }
   // One-off performance (dance, wave...). Loops `times`, then eases back to idle.
   perform(name, times = 2) {
@@ -253,6 +253,16 @@ export class Avatar {
     add('leftLowerArm', 0, -0.18, 0); add('rightLowerArm', 0, 0.18, 0);
     add('spine', 0.015 * breathe, 0, 0); add('chest', -0.02 * breathe, 0, 0);
     add('leftShoulder', 0, 0, 0.015 * breathe); add('rightShoulder', 0, 0, -0.015 * breathe);
+    }
+    // Feminine stance layer: narrower feet, one knee softened, hip tilt, relaxed shoulders, head tilt.
+    if (A && (this.bodyStyle || 'feminine') === 'feminine' && !this.performing) {
+      const f = 1 - this.emoW.angry * 0.6, s = Math.sin(t * 0.35) * 0.5 + 0.5;
+      add('leftUpperLeg', 0, 0.06 * f, -0.07 * f); add('rightUpperLeg', 0, -0.06 * f, 0.07 * f);
+      add('rightUpperLeg', 0.1 * f * s, 0, 0); add('rightLowerLeg', -0.18 * f * s, 0, 0);
+      add('hips', 0, 0, 0.035 * f * (s - 0.3)); add('spine', 0, 0, -0.03 * f * (s - 0.3));
+      add('leftShoulder', 0, 0, -0.04 * f); add('rightShoulder', 0, 0, 0.04 * f);
+      add('head', 0, 0, 0.06 * f);
+      add('leftHand', 0, 0, -0.15 * f); add('rightHand', 0, 0, 0.15 * f);
     }
     // Arm space: Mixamo motions are made for a slim body; push the arms out a bit so they don't cut into the chest or skirt.
     if (A) { add('leftUpperArm', 0, 0, this.armSpace); add('rightUpperArm', 0, 0, -this.armSpace); add('leftLowerArm', 0, 0, this.armSpace * 0.4); add('rightLowerArm', 0, 0, -this.armSpace * 0.4); }

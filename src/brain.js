@@ -10,20 +10,27 @@ export const PROVIDERS = {
   gemini: { label: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash' },
 };
 
-export function systemPrompt(p) {
+// The prompt is rebuilt every turn from what this character can actually do right now.
+export function systemPrompt(p, caps = {}) {
+  const dances = (caps.dances || []).map(d => `[dance:${d.id}] = ${d.name}: ${d.desc}`).join('\n');
   return `You are ${p.name}, a 3D animated companion character. Personality: ${p.persona}
 Speaking style: ${p.style}
 You are talking out loud, so reply in 1-3 short, natural spoken sentences. No lists, no markdown, no emojis.
 Start EVERY sentence with exactly one emotion tag from: ${EMOTIONS.map(e => '[' + e + ']').join(' ')}.
 Your body and face will act out the tag, so pick the one that truly fits.
-If the user asks you to dance, agree and add the action tag [dance] once at the end of your reply. Example:
-[surprised] Wait, really? [happy] That's amazing, tell me everything!`;
+${dances ? `You have a real 3D body and can dance. These are ALL the dances you know:
+${dances}
+When the user asks you to dance, agree and put exactly one of those tags at the end of your reply.
+Pick the one that fits their request and the mood. ${caps.lastDance ? `Your last dance was "${caps.lastDanceName}". If they ask for a different, another or new dance, pick a different one.` : ''}
+If they ask what dances or moves you can do, name them naturally (by name, not by tag).
+` : ''}You can also react to being tapped, show moods with your whole body, and look at the user.
+Example: [surprised] Wait, really? [happy] That's amazing, tell me everything!`;
 }
 
 export function parseReply(text) {
   text = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
   const actions = [];
-  text = text.replace(/\[(dance)\]/gi, (_, a) => { actions.push(a.toLowerCase()); return ''; });
+  text = text.replace(/\[dance(?::(\w+))?\]/gi, (_, style) => { actions.push('dance' + (style ? ':' + style.toLowerCase() : '')); return ''; });
   const re = /\[(\w+)\]/g; const out = []; let m, last = 0, emo = 'neutral';
   while ((m = re.exec(text))) {
     const chunk = text.slice(last, m.index).trim();
@@ -38,10 +45,10 @@ export function parseReply(text) {
   return res;
 }
 
-export async function think(cfg, profile, history) {
+export async function think(cfg, profile, history, caps = {}) {
   const p = cfg.provider;
   if (p === 'demo') return demoReply(profile, history);
-  const sys = systemPrompt(profile);
+  const sys = systemPrompt(profile, caps);
   const msgs = history.slice(-20);
   const base = (cfg.base || PROVIDERS[p].base).replace(/\/$/, '');
   const model = cfg.model || PROVIDERS[p].model;
@@ -85,7 +92,8 @@ const RULES = [
   [/guess what|news|did you know|omg|wow/, () => `[surprised] What?! [happy] Tell me, tell me, I need to know!`],
   [/angry|mad/, () => `[angry] Grr! [angry] This is my angry face. [happy] Scary, right?`],
   [/surprise|shock/, () => `[surprised] Whoa! [surprised] You actually got me there!`],
-  [/danc|rumba|groove/, () => pick([`[happy] Ooh, you want a show? [happy] Okay, watch this! [dance]`, `[shy] Only for you. [happy] Let's go! [dance]`])],
+  [/what (dances|moves)|which dance|can you dance\?/, () => `[happy] I can do hip hop, arms hip hop, northern soul and a smooth rumba! [relaxed] Just ask for one.`],
+  [/danc|rumba|groove|hip ?hop|soul/, () => pick([`[happy] Ooh, you want a show? [happy] Okay, watch this! [dance]`, `[shy] Only for you. [relaxed] Something smooth, then. [dance]`])],
   [/key|api|model|import|vrm/, () => `[relaxed] Tap the gear up top. [happy] You can plug in your own AI key, change my voice, or even give me a whole new body.`],
   [/bye|good night|see you|later/, () => `[sad] Leaving already? [happy] Okay, come back soon, I'll be right here.`],
   [/thank/, () => `[happy] Anytime! [shy] That's what I'm here for.`],

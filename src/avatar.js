@@ -163,7 +163,8 @@ export class Avatar {
     const view = close ? 0.5 : full ? (portrait ? 2.3 : 1.9) : portrait ? 1.3 : 1.15;
     const cy = close ? hy - 0.02 : full ? hy * 0.52 : hy - view * 0.2;
     const dist = view / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
-    this.camTarget = { pos: new THREE.Vector3(0, cy + 0.03, dist), look: new THREE.Vector3(0, cy, 0) };
+    // Full body: camera sits at chest height looking slightly down (never up at her).
+    this.camTarget = { pos: new THREE.Vector3(0, full ? hy * 0.95 : cy + 0.03, dist), look: new THREE.Vector3(0, cy, 0) };
     if (!this.camInit) { this.camera.position.copy(this.camTarget.pos); this.camLook = this.camTarget.look.clone(); this.camInit = true; }
   }
 
@@ -176,7 +177,12 @@ export class Avatar {
     this.performing = name;
     this.play(name, 0.5);
     this.setFraming('full');
-    this.perfT = setTimeout(() => this.stopPerform(), clip.duration * times * 1000);
+    // Long dances are cut at ~15s; then she strikes her finishing pose (if loaded) before relaxing.
+    const ms = Math.min(clip.duration * times, 15) * 1000;
+    this.perfT = setTimeout(() => {
+      if (this.clips.dance_pose) { this.play('dance_pose', 0.45); this.perfT = setTimeout(() => this.stopPerform(), 2600); }
+      else this.stopPerform();
+    }, ms);
     return true;
   }
   stopPerform() {

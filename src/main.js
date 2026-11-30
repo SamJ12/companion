@@ -43,7 +43,7 @@ async function loadModel(url, label) {
   try {
     if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
-    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/angry.json'].map(u => u + '?v=' + BUILD));
+    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/hiphop.json', 'anims/arms_hiphop.json', 'anims/northern_soul.json', 'anims/dance_pose.json', 'anims/angry.json'].map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (label) toast(`${label} is ready.`);
     return true;
@@ -51,12 +51,50 @@ async function loadModel(url, label) {
 }
 
 // ---------- conversation
-const DANCES = ['rumba'];
+// Dance choice: named style > the AI's pick > her mood. Within a style, never the same dance twice in a row.
+const DANCE_STYLES = {
+  hiphop: { clips: ['hiphop', 'arms_hiphop'], words: /hip ?hop|rap|hype|party|crazy|wild|club|arms/i, moods: ['happy', 'surprised', 'angry'] },
+  soul: { clips: ['northern_soul'], words: /soul|retro|funk|disco|old ?school|70s|80s|groove|footwork|energ|upbeat/i, moods: ['happy', 'surprised'] },
+  rumba: { clips: ['rumba'], words: /rumba|latin|salsa|slow|smooth|romantic|sexy|sensual|elegant|calm/i, moods: ['relaxed', 'shy', 'sad', 'neutral'] },
+};
+let lastDance = null;
+// What she can do right now, told to the AI every turn.
+const DANCE_INFO = {
+  hiphop: ['Hip hop', 'energetic step hip hop (hype, party, fun)'],
+  arms_hiphop: ['Arms hip hop', 'hip hop with big arm moves (hype, showy)'],
+  northern_soul: ['Northern soul', 'retro funky soul footwork (disco, old-school, joyful)'],
+  rumba: ['Rumba', 'slow smooth latin rumba (romantic, flirty, calm, sensual)'],
+};
+function caps() {
+  const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
+  return { dances, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0] };
+}
+function pickDance(aiStyle, userText, mood) {
+  const wantNew = /differ|another|other|new|else|again but|change/i.test(userText || '');
+  if (aiStyle && avatar.clips?.[aiStyle] && DANCE_INFO[aiStyle] && !(wantNew && aiStyle === lastDance)) return aiStyle;
+  const styles = Object.keys(DANCE_STYLES).filter(s => DANCE_STYLES[s].clips.some(c => avatar.clips?.[c]));
+  if (!styles.length) return null;
+  const style = styles.find(s => DANCE_STYLES[s].words.test(userText || ''))
+    || (styles.includes(aiStyle) ? aiStyle : null)
+    || (() => { const byMood = styles.filter(s => DANCE_STYLES[s].moods.includes(mood)); return byMood[Math.floor(Math.random() * byMood.length)]; })()
+    || styles[Math.floor(Math.random() * styles.length)];
+  const clips = DANCE_STYLES[style].clips.filter(c => avatar.clips?.[c]);
+  let fresh = clips.filter(c => c !== lastDance);
+  if (wantNew && !fresh.length) fresh = Object.keys(DANCE_INFO).filter(c => avatar.clips?.[c] && c !== lastDance);
+  const pool = fresh.length ? fresh : clips;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 async function perform(reply) {
   const my = ++runId;
   const parts = parseReply(reply);
   let danced = false;
-  if (parts.actions.includes('dance')) { danced = avatar.perform(DANCES[Math.floor(Math.random() * DANCES.length)], 4); }
+  const dance = parts.actions.find(a => a.startsWith('dance'));
+  if (dance) {
+    const lastUser = [...history].reverse().find(h => h.role === 'user')?.content || '';
+    const mood = parts.find(p => p.emotion !== 'neutral')?.emotion || avatar.emotion;
+    const d = pickDance(dance.split(':')[1], lastUser, mood);
+    if (d) { lastDance = d; danced = avatar.perform(d, Math.max(2, Math.round(10 / avatar.clips[d].duration))); }
+  }
   for (const p of parts) {
     if (my !== runId) return;
     avatar.setEmotion(p.emotion); setMood(p.emotion);
@@ -78,7 +116,7 @@ async function send(text) {
   caption('<span id="thinking"><i></i><i></i><i></i></span>');
   avatar.setEmotion('relaxed', 0.5); avatar.listen(true);
   let reply;
-  try { reply = await think(brainCfg, profile, history); }
+  try { reply = await think(brainCfg, profile, history, caps()); }
   catch (e) {
     toast(e instanceof TypeError ? 'Could not reach the AI service. Check your connection; the demo brain answered.' : 'AI error: ' + e.message, 6500);
     reply = await think({ provider: 'demo' }, profile, history);

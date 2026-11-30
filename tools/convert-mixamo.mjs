@@ -29,10 +29,19 @@ for (const tr of clip.tracks) {
     for (let i = 0; i < vals.length; i += 4) { q.fromArray(vals, i).premultiply(pRest).multiply(rInv).toArray(vals, i); }
     tracks.push({ b: bone, p: 'q', t: Array.from(tr.times, r4), v: vals.map(r4) });
   } else if (prop === 'position' && bone === 'hips') {
-    tracks.push({ b: bone, p: 'p', t: Array.from(tr.times, r4), v: Array.from(tr.values, x => r4(x / hipsH)) });
+    // In place: remove travel across the floor (moving average over ~1.5s), keep the local hip motion.
+    const v = Array.from(tr.values, x => x / hipsH), T = tr.times, n = T.length, out = v.slice();
+    for (const ax of [0, 2]) for (let i = 0; i < n; i++) {
+      let s = 0, c = 0; for (let j = 0; j < n; j++) if (Math.abs(T[j] - T[i]) <= 0.75) { s += v[j * 3 + ax]; c++; }
+      out[i * 3 + ax] = v[i * 3 + ax] - s / c;
+    }
+    tracks.push({ b: bone, p: 'p', t: Array.from(T, r4), v: out.map(r4) });
   }
 }
 const pose = clip.duration < 0.2;
-if (pose) for (const t of tracks) if (t.b === 'hips') { if (t.p === 'q') t.v = [0, 0, 0, 1]; else t.v = [0, 1, 0]; t.t = [0]; } // still pose: keep body upright, centred
+if (pose) for (const t of tracks) { // still pose: hold it for 1s; keep hips rotation, centre the body
+  if (t.b === 'hips' && t.p === 'p') t.v = [0, t.v[1], 0];
+  t.t = [0, 1]; t.v = t.v.slice(0, t.p === 'q' ? 4 : 3); t.v = t.v.concat(t.v);
+}
 fs.writeFileSync(out, JSON.stringify({ name: out.split('/').pop().replace('.json',''), duration: pose ? 1 : clip.duration, pose, tracks }));
 console.log(out, clip.duration.toFixed(2) + 's', tracks.length, 'tracks', (fs.statSync(out).size/1024|0) + 'KB');

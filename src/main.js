@@ -99,7 +99,7 @@ async function perform(reply) {
     const lastUser = [...history].reverse().find(h => h.role === 'user')?.content || '';
     const mood = parts.find(p => p.emotion !== 'neutral')?.emotion || avatar.emotion;
     const d = pickDance(dance.split(':')[1], lastUser, mood);
-    if (d) { lastDance = d; danced = avatar.perform(d); }
+    if (d) { lastDance = d; avatar.finishChance = bond.level >= 3 ? 0.35 : 0; danced = avatar.perform(d); } // finishing pose: level-3 reward, ~1 in 3 dances
   }
   for (const p of parts) {
     if (my !== runId) return;

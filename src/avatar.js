@@ -187,7 +187,7 @@ export class Avatar {
   _onLoop(e) {
     if (!this.performing || e.action !== this.action || e.action.getClip().name !== this.performing) return;
     if (--this.perfLoops > 0) return;
-    if (this.clips.dance_pose) {
+    if (this.clips.dance_pose && Math.random() < (this.finishChance || 0)) {
       this.performing = 'dance_pose';
       const pose = this.mixer.clipAction(this.clips.dance_pose);
       pose.reset().setLoop(THREE.LoopOnce, 1); pose.clampWhenFinished = true;

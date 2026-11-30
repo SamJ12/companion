@@ -63,6 +63,7 @@ export class Avatar {
     this.gaze = new THREE.Object3D(); this.scene.add(this.gaze);
     this.framing = 'upper';
     this.armSpace = 0.08;
+    this.moodHold = 6;
     this.onResize = () => this.resize();
     addEventListener('resize', this.onResize);
   }
@@ -187,8 +188,15 @@ export class Avatar {
   setEmotion(e, intensity = 1) {
     if (!POSES[e]) return;
     this.emotion = e; this.intensity = intensity;
-    // Body: if a real clip exists for this mood, play it; otherwise stay on idle.
-    if (this.clips && !this.performing) this.play(EMO_CLIPS[e] && this.clips[EMO_CLIPS[e]] ? EMO_CLIPS[e] : this.idleClip, 0.7);
+    // Body: if a real clip exists for this mood, play it; otherwise go back to idle.
+    // A mood clip is held for a few seconds so a quick next sentence doesn't cut it off.
+    if (!this.clips || this.performing) return;
+    const want = EMO_CLIPS[e] && this.clips[EMO_CLIPS[e]] ? EMO_CLIPS[e] : this.idleClip;
+    const cur = this.action && this.action.getClip().name;
+    const onMood = cur && Object.values(EMO_CLIPS).includes(cur);
+    if (onMood && want === this.idleClip && this.since < this.moodHold) { this.pendingClip = want; return; }
+    this.pendingClip = null;
+    this.play(want, 0.9);
   }
 
   // Mouth: target weights for standard vowels (0..1). Lip-sync drivers call this.
@@ -236,6 +244,7 @@ export class Avatar {
     const A = this.animActive;
     if (this.mixer) {
       this.mixer.update(dt); this.since = (this.since || 0) + dt;
+      if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
       const cur = this.action && this.action.getClip();
       if (cur && cur.name === this.idleClip && !this.performing && this.emotion === 'neutral' && this.since > Math.max(9, cur.duration * 1.5)) this.nextIdle();
     }

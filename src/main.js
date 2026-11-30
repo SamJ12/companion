@@ -64,7 +64,10 @@ async function perform(reply) {
   }
   if (my !== runId) return;
   if (danced) return setTimeout(() => my === runId && caption(''), 2500);
-  setTimeout(() => { if (my === runId) { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); } }, 2200);
+  // Strong moods linger like a real person's; light ones fade quickly.
+  const lastEmo = parts[parts.length - 1]?.emotion, strong = parts.some(p => p.emotion === 'angry' || p.emotion === 'sad');
+  setTimeout(() => { if (my === runId) caption(''); }, 2200);
+  setTimeout(() => { if (my === runId) { avatar.setEmotion('neutral'); setMood('neutral'); } }, strong ? 7000 : lastEmo === 'neutral' ? 0 : 3000);
 }
 async function send(text) {
   text = text.trim(); if (!text || busy) return;
@@ -119,7 +122,7 @@ $('#stage').addEventListener('click', () => {
   setTimeout(() => {
     if (lastTap !== now || busy) return;
     avatar.doPoke(); voice.stop();
-    perform(['[surprised] Eek! [shy] Hey, that tickles.', '[surprised] Oh! [happy] Hi. Did you need something?', '[shy] Hehe, stop poking me.', '[angry] Hey! [happy] Just kidding. Hi.'][Math.floor(Math.random() * 4)]);
+    perform(['[surprised] Eek! [shy] Hey, that tickles.', '[surprised] Oh! [happy] Hi. Did you need something?', '[shy] Hehe, stop poking me.', '[angry] Hey! [angry] Hands off, please.'][Math.floor(Math.random() * 4)]);
   }, 330);
 });
 

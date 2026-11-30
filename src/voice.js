@@ -63,7 +63,10 @@ export class Voice {
   }
 
   async speak(text) {
-    this.cancelled = false;
+    this.cancelled = false; this.speaking = true;
+    try { return await this._speak(text); } finally { this.speaking = false; }
+  }
+  async _speak(text) {
     const clean = text.replace(/\*[^*]*\*/g, '').trim();
     if (!clean) return;
     if (!this.muted && this.cfg.engine !== 'device') {

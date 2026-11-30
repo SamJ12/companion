@@ -158,7 +158,7 @@ async function perform(reply) {
   setTimeout(() => { if (my === runId) caption(''); }, 2200);
   setTimeout(() => { if (my === runId) { avatar.setEmotion('neutral'); setMood('neutral'); } }, strong ? 7000 : lastEmo === 'neutral' ? 0 : 3000);
 }
-async function send(text) {
+async function send(text, fromLive) {
   text = text.trim(); if (!text || busy) return;
   voice.unlock(); voice.stop(); runId++; avatar.stopPerform();
   busy = true;
@@ -217,10 +217,71 @@ function startTalk() {
   } catch { toast('Microphone is not available here. It works in the app.'); done(); }
 }
 
+// ---------- Hands-free live conversation: listen -> think -> she speaks -> listen again, until ✕.
+const live = { on: false, rec: null, final: '', spike: 0, empties: 0, paused: false };
+const edge = $('#edge');
+function liveState(s, hint) { edge.dataset.s = s; $('#livehint').textContent = hint; }
+function enterLive() {
+  if (!SR) { toast('Hands-free talking needs Safari or Chrome. Tap Type for now.'); return; }
+  voice.unlock(); select('home'); $('#msg').blur();
+  live.on = true; live.paused = false; live.empties = 0;
+  document.body.classList.add('live');
+  liveListen();
+}
+function exitLive() {
+  live.on = false; try { live.rec && live.rec.abort(); } catch { }
+  live.rec = null; document.body.classList.remove('live'); avatar.listen(false);
+}
+$('#endlive').addEventListener('click', e => { e.stopPropagation(); exitLive(); });
+function liveListen() {
+  if (!live.on) return;
+  if (voice.speaking) return setTimeout(liveListen, 200);
+  liveState('listen', 'Listening…'); avatar.listen(true);
+  live.final = '';
+  let rec;
+  try { rec = new SR(); } catch { exitLive(); return; }
+  live.rec = rec; rec.lang = navigator.language || 'en-US'; rec.interimResults = true; rec.continuous = false;
+  rec.onresult = e => {
+    const r = [...e.results].map(x => x[0].transcript).join('');
+    live.final = r; live.spike = 1;
+    caption('<span style="opacity:.75">' + esc(r) + '</span>');
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { live.paused = true; liveState('listen', 'Tap anywhere to keep talking'); }
+  };
+  rec.onend = async () => {
+    if (live.rec !== rec || !live.on) return;
+    live.rec = null;
+    const said = live.final.trim();
+    if (!said) {
+      if (live.paused) return;
+      if (++live.empties > 40) { liveState('listen', 'Tap anywhere to keep talking'); live.paused = true; return; }
+      return setTimeout(liveListen, 120);
+    }
+    live.empties = 0; avatar.listen(false);
+    liveState('think', 'Thinking…');
+    await send(said, true);
+    if (live.on) setTimeout(liveListen, 250);
+  };
+  try { rec.start(); } catch { setTimeout(liveListen, 400); }
+}
+// Glow follows the moment: your voice while listening, her mouth while she talks.
+(function glowLoop() {
+  if (live.on) {
+    let lvl;
+    if (voice.speaking) { const mo = avatar.mouth; lvl = Math.min(1, (mo.aa + mo.oh + mo.ee + mo.ih + mo.ou) * 1.2); if (edge.dataset.s !== 'speak') liveState('speak', profile.name + ' is talking · tap ✕ to end'); }
+    else { live.spike *= 0.92; lvl = edge.dataset.s === 'think' ? 0.35 : 0.25 + live.spike * 0.6 + Math.sin(performance.now() / 700) * 0.08; }
+    edge.style.setProperty('--ew', (8 + lvl * 16).toFixed(1) + 'px');
+    edge.style.setProperty('--gi', (0.55 + lvl * 0.45).toFixed(2));
+  }
+  requestAnimationFrame(glowLoop);
+})();
+
 // Tap = poke, double tap = zoom
 let lastTap = 0, pokeCool = 0;
 $('#stage').addEventListener('click', () => {
   voice.unlock();
+  if (live.on && live.paused) { live.paused = false; live.empties = 0; liveListen(); return; }
   if (closeSheets()) return;
   const now = Date.now();
   if (now - lastTap < 320) { avatar.toggleFraming(); lastTap = 0; return; }
@@ -249,7 +310,7 @@ function select(t) {
 function closeSheets() { const open = mode !== 'home'; if (open) { $('#msg').blur(); select('home'); } return open; }
 tabs.forEach(b => b.addEventListener('click', () => {
   const t = b.dataset.t;
-  if (t === 'talk') { if (mode !== 'talk') select('talk'); startTalk(); return; }
+  if (t === 'talk') { enterLive(); return; }
   select(mode === t ? 'home' : t);
 }));
 $('#openvoice').addEventListener('click', () => select('voice'));

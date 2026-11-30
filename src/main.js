@@ -295,13 +295,27 @@ function renderCards() {
 $('#cards').addEventListener('click', async e => {
   const c = e.target.closest('.card[data-id]'); if (!c || c.dataset.id === current) return;
   const ch = chars.find(x => x.id === c.dataset.id);
-  if (await loadModel(ch.url || 'default', ch.name)) { current = ch.id; renderCards(); }
+  if (await loadModel(ch.url || 'default', ch.name)) { current = ch.id; renderCards(); if (ch.id === 'shibu') forgetModel(); }
 });
+// Imported models are kept on this phone only (IndexedDB), so they survive reloads. Never uploaded anywhere.
+const idb = (mode, fn) => new Promise((ok, bad) => {
+  try {
+    const r = indexedDB.open('companion', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('models');
+    r.onsuccess = () => { const tx = r.result.transaction('models', mode); const st = tx.objectStore('models'); const q = fn(st); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => bad(tx.error); };
+    r.onerror = () => bad(r.error);
+  } catch (e) { bad(e); }
+});
+const saveModel = (name, blob) => idb('readwrite', st => st.put({ name, blob }, 'last')).catch(() => { });
+const forgetModel = () => idb('readwrite', st => st.delete('last')).catch(() => { });
+const loadSavedModel = () => idb('readonly', st => st.get('last')).catch(() => null);
 async function importModel(e) {
   const f = e.target.files[0]; if (!f) return;
   const url = URL.createObjectURL(f);
   const id = 'u' + Date.now(), name = f.name.replace(/\.(vrm|glb)$/i, '');
-  if (await loadModel(url, name)) { chars.push({ id, name, note: 'Imported', url }); current = id; renderCards(); }
+  await saveModel(name, f);  // keep it on this phone right away
+  if (await loadModel(url, name)) { chars.push({ id, name, note: 'Imported · on this phone', url }); current = id; renderCards(); }
+  else forgetModel();
 }
 
 $('#adultchk').addEventListener('change', e => { const c = chars.find(x => x.id === current); if (c) c.adult = e.target.checked; });
@@ -374,7 +388,16 @@ $('#check').addEventListener('click', async () => {
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
 avatar.start(); window.__av = avatar; window.__voice = voice; window.__lvup = l => levelUp(l);
-loadModel('default').then(async () => {
+(async () => {
+  const saved = await loadSavedModel();
+  if (saved && saved.blob) {
+    const url = URL.createObjectURL(saved.blob), id = 'saved';
+    chars.push({ id, name: saved.name, note: 'Imported · on this phone', url }); current = id;
+    if (await loadModel(url)) return;
+    chars.pop(); current = 'shibu'; forgetModel();
+  }
+  await loadModel('default');
+})().then(async () => {
   $('#loading').classList.add('done');
   await new Promise(r => setTimeout(r, 600));
   if (checkLevel()) return; // an uncelebrated level-up comes first

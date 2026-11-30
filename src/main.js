@@ -133,7 +133,7 @@ async function send(text) {
   const userText = text, bx = extractBond(reply);
   reply = bx.text;
   if (bx.nick && !bond.rel.nickname) { bond.rel.nickname = bx.nick; bond.persist(); }
-  const up = bond.apply(bx.delta || guessBond(userText));
+  const up = bond.apply({ ...(bx.delta || guessBond(userText)), words: userText.trim().split(/\s+/).length });
   renderLevel(); if (up) setTimeout(() => levelUp(up), 1200);
   history.push({ role: 'assistant', content: reply });
   bond.saveHistory(history);

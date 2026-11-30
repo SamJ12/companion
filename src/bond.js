@@ -4,7 +4,8 @@ const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSO
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const today = () => new Date().toISOString().slice(0, 10);
 
-export const LEVEL_XP = [0, 8, 20, 40, 70, 110, 160, 230, 320, 450];
+// Slow burn: roughly 20 messages for level 2, ~60 for level 3, hundreds for the top levels.
+export const LEVEL_XP = [0, 25, 75, 160, 300, 500, 800, 1250, 1900, 2800];
 export const UNLOCKS = [
   [1, 'Chat, moods and dances'],
   [2, 'She gives you a nickname'],
@@ -38,13 +39,16 @@ export class Bond {
   // Apply a turn: +1 xp per message, plus feelings from the AI's hidden [bond:...] tag (or heuristics).
   apply(delta) {
     const r = this.rel, before = this.level;
+    const newDay = r.lastDay !== today();
     r.msgs++; this.touchDay();
     const clamp = v => Math.max(0, Math.min(100, v));
     r.trust = clamp(r.trust + (delta.trust || 0) * 2);
     r.affection = clamp(r.affection + (delta.affection || 0) * 2);
     r.fun = clamp(r.fun + (delta.fun || 0) * 2);
     const warm = (delta.trust || 0) + (delta.affection || 0) + (delta.fun || 0);
-    r.xp = Math.max(0, r.xp + 1 + Math.max(0, warm));
+    // +1 per real message (not one-word replies), +1 if it really touched her, +3 for the first chat of a new day.
+    const real = (delta.words || 0) >= 3 ? 1 : 0;
+    r.xp = Math.max(0, r.xp + real + (warm >= 3 ? 1 : 0) + (newDay ? 3 : 0));
     this.persist();
     return this.level > before ? this.level : 0;
   }

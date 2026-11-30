@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
+// Which motion-capture clip plays for each mood (added as clips arrive).
+export const EMO_CLIPS = { angry: 'angry' };
 export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relaxed', 'shy'];
 const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
 
@@ -170,7 +172,12 @@ export class Avatar {
     this.play(this.idleClip, 0.8); this.setFraming('upper');
   }
 
-  setEmotion(e, intensity = 1) { if (POSES[e]) { this.emotion = e; this.intensity = intensity; } }
+  setEmotion(e, intensity = 1) {
+    if (!POSES[e]) return;
+    this.emotion = e; this.intensity = intensity;
+    // Body: if a real clip exists for this mood, play it; otherwise stay on idle.
+    if (this.clips && !this.performing) this.play(EMO_CLIPS[e] && this.clips[EMO_CLIPS[e]] ? EMO_CLIPS[e] : this.idleClip, 0.7);
+  }
 
   // Mouth: target weights for standard vowels (0..1). Lip-sync drivers call this.
   setMouth(weights, open = 1) {
@@ -232,12 +239,14 @@ export class Avatar {
     add('head', 0.02 * Math.sin(t * 0.53), 0.06 * Math.sin(t * 0.29 + 1), 0.03 * Math.sin(t * 0.41));
     for (const e of EMOTIONS) {
       const w = this.emoW[e] * this.intensity; if (w < 0.001) continue;
+      if (this.animActive && this.action && this.action.getClip().name === EMO_CLIPS[e]) continue; // clip already acts it out
       for (const [n, v] of Object.entries(POSES[e])) add(n, v[0] * w, v[1] * w, v[2] * w);
     }
     if (this.emoW.happy > 0.05) add('hips', 0, 0, 0.03 * Math.sin(t * 3) * this.emoW.happy);
     if (this.emoW.angry > 0.05) add('head', 0, 0.04 * Math.sin(t * 5) * this.emoW.angry * this.talking, 0);
     // Talking: nods + hand gestures
-    const tk = this.performing ? 0 : this.talking;
+    const onEmoClip = this.action && Object.values(EMO_CLIPS).includes(this.action.getClip().name);
+    const tk = this.performing ? 0 : this.talking * (onEmoClip ? 0.3 : 1);
     if (tk > 0.01) {
       const m = this.mouth.aa + this.mouth.oh + this.mouth.ee * 0.6;
       add('head', (0.05 * Math.sin(t * 4.1) + 0.04 * m) * tk, 0.05 * Math.sin(t * 1.7) * tk, 0.03 * Math.sin(t * 2.3) * tk);

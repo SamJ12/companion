@@ -6,10 +6,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
 // Which motion-capture clip plays for each mood (added as clips arrive).
-export const EMO_CLIPS = { angry: 'angry' };
+export const EMO_CLIPS = { angry: 'angry', sad: 'defeated', tired: 'defeated' };
 // Idle groups per body style; the avatar rotates through them so it never looks frozen.
 export const IDLE_SETS = { feminine: ['breathing_idle'], masculine: ['breathing_idle'] };
-export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relaxed', 'shy'];
+export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relaxed', 'shy', 'tired'];
 const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
 
 // Body language per emotion, in VRM1 axis convention: [x, y, z] radians.
@@ -21,12 +21,13 @@ const POSES = {
   sad: { spine: [0.1, 0, 0], chest: [0.08, 0, 0], neck: [0.1, 0, 0], head: [0.2, 0, -0.06], leftShoulder: [0, 0, -0.08], rightShoulder: [0, 0, 0.08] },
   surprised: { spine: [-0.08, 0, 0], head: [-0.1, 0, 0], leftUpperArm: [0, 0, 0.35], rightUpperArm: [0, 0, -0.35], leftLowerArm: [0, -0.9, 0], rightLowerArm: [0, 0.9, 0], leftShoulder: [0, 0, 0.1], rightShoulder: [0, 0, -0.1] },
   relaxed: { head: [0.02, 0.05, 0.14], hips: [0, 0, 0.03] },
+  tired: { spine: [0.08, 0, 0], head: [0.15, 0, 0.05] },
   shy: { head: [0.18, -0.15, 0.12], spine: [0.04, 0, 0], leftUpperArm: [0, 0, -0.05], rightUpperArm: [0, 0, 0.05], leftLowerArm: [0, -0.55, 0], rightLowerArm: [0, 0.55, 0] },
 };
 // Face per emotion: which standard expressions to use. Missing ones get filled in.
 const FACES = {
   neutral: {}, happy: { happy: 1 }, angry: { angry: 1 }, sad: { sad: 1 },
-  surprised: { surprised: 1 }, relaxed: { relaxed: 0.8 }, shy: { happy: 0.45, sad: 0.2 },
+  surprised: { surprised: 1 }, relaxed: { relaxed: 0.8 }, shy: { happy: 0.45, sad: 0.2 }, tired: { sad: 0.35, relaxed: 0.5, blink: 0.35 },
 };
 
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -337,7 +338,7 @@ export class Avatar {
       const set = (n, w) => { if (this.has(n)) em.setValue(n, Math.min(1, Math.max(0, w))); };
       for (const n of ['happy', 'angry', 'sad', 'surprised', 'relaxed']) set(n, face[n] || 0);
       for (const v of VOWELS) set(v, this.mouth[v] + (face[v] || 0));
-      set('blink', blink);
+      set('blink', Math.min(1, blink + (face.blink || 0)));
     }
     // Eyes look at the camera, with tiny saccades
     this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8), this.camera.position.y + 0.03 * Math.sin(t * 1.1), this.camera.position.z);

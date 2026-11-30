@@ -24,7 +24,7 @@ let history = bond.history(), busy = false, runId = 0;
 
 // ---------- small UI helpers
 const toast = (msg, ms = 4200) => { const t = $('#toast'); t.textContent = msg; t.classList.remove('off'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('off'), ms); };
-const MOOD = { neutral: 'calm', happy: 'happy', angry: 'annoyed', sad: 'sad', surprised: 'surprised', relaxed: 'relaxed', shy: 'flustered' };
+const MOOD = { neutral: 'calm', happy: 'happy', angry: 'annoyed', sad: 'sad', surprised: 'surprised', relaxed: 'relaxed', shy: 'flustered', tired: 'exhausted' };
 const setMood = e => { $('#mood').textContent = MOOD[e] || e; avatar.setMoodLight(e); };
 const caption = (html) => { const c = $('#caption'); if (!prefs.captions || !html) { c.classList.add('off'); return; } c.innerHTML = html; c.classList.remove('off'); };
 function renderLevel() {
@@ -49,7 +49,7 @@ async function loadModel(url, label) {
   try {
     if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
-    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/hiphop.json', 'anims/arms_hiphop.json', 'anims/northern_soul.json', 'anims/dance_pose.json', 'anims/angry.json'].map(u => u + '?v=' + BUILD));
+    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/hiphop.json', 'anims/arms_hiphop.json', 'anims/northern_soul.json', 'anims/dance_pose.json', 'anims/angry.json', 'anims/defeated.json'].map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (label) toast(`${label} is ready.`);
     return true;
@@ -110,7 +110,7 @@ async function perform(reply) {
   if (my !== runId) return;
   if (danced) return setTimeout(() => my === runId && caption(''), 2500);
   // Strong moods linger like a real person's; light ones fade quickly.
-  const lastEmo = parts[parts.length - 1]?.emotion, strong = parts.some(p => p.emotion === 'angry' || p.emotion === 'sad');
+  const lastEmo = parts[parts.length - 1]?.emotion, strong = parts.some(p => ['angry', 'sad', 'tired'].includes(p.emotion));
   setTimeout(() => { if (my === runId) caption(''); }, 2200);
   setTimeout(() => { if (my === runId) { avatar.setEmotion('neutral'); setMood('neutral'); } }, strong ? 7000 : lastEmo === 'neutral' ? 0 : 3000);
 }

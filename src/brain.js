@@ -22,7 +22,7 @@ export function systemPrompt(p, caps = {}) {
 Speaking style: ${p.style}
 You are talking out loud, so reply in 1-3 short, natural spoken sentences. No lists, no markdown, no emojis.
 Start EVERY sentence with exactly one emotion tag from: ${EMOTIONS.map(e => '[' + e + ']').join(' ')}.
-Your body and face will act out the tag, so pick the one that truly fits.
+Your body and face will act out the tag, so pick the one that truly fits. Use [tired] when you feel exhausted, sleepy or worn out, and [sad] when you feel down or defeated.
 ${dances ? `You have a real 3D body and can dance. These are ALL the dances you know:
 ${dances}
 When the user asks you to dance, agree and put exactly one of those tags at the end of your reply.
@@ -45,7 +45,7 @@ export function parseReply(text) {
     const chunk = text.slice(last, m.index).trim();
     if (chunk) out.push({ emotion: emo, text: chunk });
     const e = m[1].toLowerCase();
-    emo = EMOTIONS.includes(e) ? e : ({ joy: 'happy', fun: 'happy', sorrow: 'sad', anger: 'angry', calm: 'relaxed', embarrassed: 'shy' })[e] || 'neutral';
+    emo = EMOTIONS.includes(e) ? e : ({ joy: 'happy', fun: 'happy', sorrow: 'sad', anger: 'angry', calm: 'relaxed', embarrassed: 'shy', exhausted: 'tired', sleepy: 'tired', defeated: 'sad' })[e] || 'neutral';
     last = re.lastIndex;
   }
   const rest = text.slice(last).trim(); if (rest) out.push({ emotion: emo, text: rest });
@@ -106,6 +106,7 @@ const RULES = [
   [/how are you|how's it going|what's up/, () => pick([`[happy] I'm great now that you're here! [relaxed] How about you, how was your day?`, `[relaxed] Pretty chill, honestly. [happy] Talk to me, I'm all yours.`])],
   [/your name|who are you/, n => `[happy] I'm ${n}! [shy] Well, that's my name for now. [relaxed] You can rename me in the settings, you know.`],
   [/joke|funny|laugh/, () => pick([`[relaxed] Okay, okay. [happy] Why did the 3D model break up with the texture? [surprised] It said she was too clingy! [happy] Ha!`, `[happy] Why don't skeletons fight each other? [relaxed] They don't have the guts.`])],
+  [/\b(exhausted|sleepy|long day|worn out)\b/, () => `[tired] Ugh, same... [tired] I'm so drained today. [relaxed] Let's just take it slow, okay?`],
   [/\b(sad|tired|lonely|bad day|depressed|cry|upset)\b/, () => pick([`[sad] Oh no, I'm sorry. [relaxed] Come here, tell me what happened. I'm listening.`, `[sad] That sounds really heavy. [relaxed] Take a breath with me. You don't have to carry it alone.`])],
   [/stupid|dumb|hate you|shut up|idiot|ugly/, () => pick([`[angry] Hey! That's not very nice. [sad] I thought we were friends...`, `[angry] Excuse me?! [angry] Take that back right now. [shy] ...Please?`])],
   [/cute|pretty|beautiful|love you|like you|adorable/, () => pick([`[shy] W-what? You can't just say that out of nowhere... [happy] But thank you.`, `[surprised] Oh! [shy] Stop it, you're making me blush.`])],

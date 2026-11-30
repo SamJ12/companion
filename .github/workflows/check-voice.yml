@@ -1,0 +1,14 @@
+name: Check voice service
+on:
+  push:
+    paths: ['.github/workflows/check-voice.yml']
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Browser access check for ElevenLabs (no key needed)
+        run: |
+          curl -s -o /dev/null -D - -X OPTIONS "https://api.elevenlabs.io/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM" \
+            -H "Origin: https://samj12.github.io" -H "Access-Control-Request-Method: POST" \
+            -H "Access-Control-Request-Headers: xi-api-key,content-type" | grep -i "HTTP/\|access-control"

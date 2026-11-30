@@ -31,10 +31,46 @@ function renderLevel() {
   const pr = bond.progress;
   $('#lv').textContent = bond.level; $('#lvarc').style.strokeDashoffset = 94.25 * (1 - pr.frac);
 }
-function levelUp(l) {
-  const u = UNLOCKS.find(x => x[0] === l);
-  $('#lvupn').textContent = 'Level ' + l; $('#lvupt').textContent = u ? 'Unlocked: ' + u[1] : 'You two are getting closer';
-  $('#lvup').classList.add('show'); setTimeout(() => $('#lvup').classList.remove('show'), 3200);
+// Level-up celebration: confetti, light pulse, banner, a cheer and a random dance.
+function confetti(ms = 4200) {
+  const c = $('#confetti'), x = c.getContext('2d'), dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+  c.width = W * dpr; c.height = H * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cols = ['#ffffff', '#ffd166', '#ff6b9a', '#7cd4ff', '#b69cff', '#9ff0c4'];
+  const P = [], R = (a, b) => a + Math.random() * (b - a);
+  // Two cannons from the bottom corners shooting up over the whole screen, plus a soft rain from the top.
+  for (let i = 0; i < 220; i++) {
+    const kind = i % 3, left = kind === 0;
+    const p = kind === 2
+      ? { x: R(0, W), y: R(-H * 0.6, -10), vx: R(-1, 1), vy: R(1, 3) }
+      : { x: left ? R(-10, 20) : R(W - 20, W + 10), y: H * R(0.85, 0.95), vx: (left ? 1 : -1) * R(2.5, 8), vy: -R(14, 24) * (H / 844) };
+    Object.assign(p, { w: R(6, 12), h: R(3, 7), r: R(0, 6), vr: R(-0.3, 0.3), f: R(0, 6), c: cols[i % cols.length] });
+    P.push(p);
+  }
+  const t0 = performance.now(); let tp = t0;
+  (function step(t) {
+    const el = t - t0, k = Math.min(4, (t - tp) / 16.7); tp = t; x.clearRect(0, 0, W, H); // time-based: same speed at any frame rate
+    const fade = Math.max(0, Math.min(1, (ms - el) / 1000));
+    for (const p of P) {
+      p.vy = Math.min(p.vy + 0.35 * k, 2.6 + Math.sin(p.f) * 0.8); p.vx *= Math.pow(0.99, k); p.f += 0.12 * k;
+      p.x += (p.vx + Math.sin(p.f) * 0.9) * k; p.y += p.vy * k; p.r += p.vr * k;
+      x.save(); x.globalAlpha = fade; x.translate(p.x, p.y); x.rotate(p.r); x.scale(1, Math.cos(p.f));
+      x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore();
+    }
+    if (el < ms) requestAnimationFrame(step); else x.clearRect(0, 0, W, H);
+  })(t0);
+}
+async function levelUp(l) {
+  const u = UNLOCKS.filter(x => x[0] === l).map(x => x[1]).join(' · ');
+  $('#lvupn').textContent = 'Level ' + l; $('#lvupt').textContent = u ? 'Unlocked: ' + u : 'You two are getting closer';
+  $('#lvup').classList.add('show'); setTimeout(() => $('#lvup').classList.remove('show'), 3400);
+  const pl = $('#pulse'); pl.classList.remove('go'); void pl.offsetWidth; pl.classList.add('go');
+  confetti();
+  try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch { }
+  const all = Object.keys(DANCE_INFO).filter(d => avatar.clips?.[d] && d !== lastDance);
+  const d = all[Math.floor(Math.random() * all.length)];
+  await new Promise(r => setTimeout(r, 900));
+  if (d) { lastDance = d; avatar.finishChance = l >= 3 ? 0.5 : 0; avatar.perform(d); }
+  perform(`[happy] Wait, we just hit level ${l}! [happy] This calls for a dance!`);
 }
 
 // ---------- model loading
@@ -49,7 +85,7 @@ async function loadModel(url, label) {
   try {
     if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
-    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/hiphop.json', 'anims/arms_hiphop.json', 'anims/northern_soul.json', 'anims/dance_pose.json', 'anims/angry.json', 'anims/defeated.json'].map(u => u + '?v=' + BUILD));
+    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/hiphop.json', 'anims/arms_hiphop.json', 'anims/northern_soul.json', 'anims/northern_soul_spin.json', 'anims/dance_pose.json', 'anims/angry.json', 'anims/defeated.json'].map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (label) toast(`${label} is ready.`);
     return true;
@@ -60,7 +96,7 @@ async function loadModel(url, label) {
 // Dance choice: named style > the AI's pick > her mood. Within a style, never the same dance twice in a row.
 const DANCE_STYLES = {
   hiphop: { clips: ['hiphop', 'arms_hiphop'], words: /hip ?hop|rap|hype|party|crazy|wild|club|arms/i, moods: ['happy', 'surprised', 'angry'] },
-  soul: { clips: ['northern_soul'], words: /soul|retro|funk|disco|old ?school|70s|80s|groove|footwork|energ|upbeat/i, moods: ['happy', 'surprised'] },
+  soul: { clips: ['northern_soul', 'northern_soul_spin'], words: /soul|retro|funk|disco|old ?school|70s|80s|groove|footwork|energ|upbeat/i, moods: ['happy', 'surprised'] },
   rumba: { clips: ['rumba'], words: /rumba|latin|salsa|slow|smooth|romantic|sexy|sensual|elegant|calm/i, moods: ['relaxed', 'shy', 'sad', 'neutral'] },
 };
 let lastDance = null;
@@ -69,6 +105,7 @@ const DANCE_INFO = {
   hiphop: ['Hip hop', 'energetic step hip hop (hype, party, fun)'],
   arms_hiphop: ['Arms hip hop', 'hip hop with big arm moves (hype, showy)'],
   northern_soul: ['Northern soul', 'retro funky soul footwork (disco, old-school, joyful)'],
+  northern_soul_spin: ['Northern soul spin', 'northern soul footwork with big spins (showy, joyful, retro)'],
   rumba: ['Rumba', 'slow smooth latin rumba (romantic, flirty, calm, sensual)'],
 };
 function caps() {
@@ -134,13 +171,14 @@ async function send(text) {
   reply = bx.text;
   if (bx.nick && !bond.rel.nickname) { bond.rel.nickname = bx.nick; bond.persist(); }
   const up = bond.apply({ ...(bx.delta || guessBond(userText)), words: userText.trim().split(/\s+/).length });
-  renderLevel(); if (up) setTimeout(() => levelUp(up), 1200);
+  renderLevel();
   history.push({ role: 'assistant', content: reply });
   bond.saveHistory(history);
   busy = false;
   if (brainCfg.provider === 'demo') bond.remember(guessFacts(userText));
   else if (history.filter(h => h.role === 'user').length % 3 === 0) extractMemories(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
   await perform(reply);
+  if (up) levelUp(up);
 }
 $('#composer').addEventListener('submit', e => { e.preventDefault(); const v = $('#msg').value; $('#msg').value = ''; $('#send').disabled = true; $('#msg').blur(); select('home'); send(v); });
 $('#msg').addEventListener('input', () => $('#send').disabled = !$('#msg').value.trim());
@@ -322,7 +360,7 @@ $('#check').addEventListener('click', async () => {
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
-avatar.start(); window.__av = avatar;
+avatar.start(); window.__av = avatar; window.__lvup = l => levelUp(l);
 loadModel('default').then(() => {
   $('#loading').classList.add('done');
   setTimeout(() => { avatar.setEmotion('happy', 0.8); setMood('happy'); caption(bond.rel.msgs ? `Hey${bond.rel.nickname ? ' ' + esc(bond.rel.nickname) : ''}, you're back!` : `Hey, I'm ${esc(profile.name)}. Talk to me.`); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500); }, 600);

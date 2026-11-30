@@ -94,6 +94,10 @@ export class Avatar {
     this.mixer = null; this.action = null; this.animActive = false; this.cleanQ = null;
     vrm.scene.updateMatrixWorld(true);
     this.hipsWorldH = this.bones.hips.getWorldPosition(new THREE.Vector3()).y - vrm.scene.getWorldPosition(new THREE.Vector3()).y;
+    // Modest skirt: stiffer, heavier skirt physics so spins and kicks don't flip it up.
+    vrm.springBoneManager?.joints?.forEach(j => {
+      if (/skirt|スカート/i.test(j.bone?.name || '')) { j.settings.stiffness = Math.max(j.settings.stiffness * 4, 2.5); j.settings.dragForce = Math.max(j.settings.dragForce, 0.7); j.settings.gravityPower = Math.max(j.settings.gravityPower, 0.6); j.settings.gravityDir?.set(0, -1, 0); }
+    });
     vrm.springBoneManager?.reset();
     for (let i = 0; i < 90; i++) vrm.update(1 / 60); // let hair/skirt physics settle before showing
     this.headY = this.bones.head.getWorldPosition(new THREE.Vector3()).y;

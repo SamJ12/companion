@@ -15,12 +15,15 @@ export function systemPrompt(p) {
 Speaking style: ${p.style}
 You are talking out loud, so reply in 1-3 short, natural spoken sentences. No lists, no markdown, no emojis.
 Start EVERY sentence with exactly one emotion tag from: ${EMOTIONS.map(e => '[' + e + ']').join(' ')}.
-Your body and face will act out the tag, so pick the one that truly fits. Example:
+Your body and face will act out the tag, so pick the one that truly fits.
+If the user asks you to dance, agree and add the action tag [dance] once at the end of your reply. Example:
 [surprised] Wait, really? [happy] That's amazing, tell me everything!`;
 }
 
 export function parseReply(text) {
   text = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
+  const actions = [];
+  text = text.replace(/\[(dance)\]/gi, (_, a) => { actions.push(a.toLowerCase()); return ''; });
   const re = /\[(\w+)\]/g; const out = []; let m, last = 0, emo = 'neutral';
   while ((m = re.exec(text))) {
     const chunk = text.slice(last, m.index).trim();
@@ -30,7 +33,9 @@ export function parseReply(text) {
     last = re.lastIndex;
   }
   const rest = text.slice(last).trim(); if (rest) out.push({ emotion: emo, text: rest });
-  return out.length ? out : [{ emotion: 'neutral', text: text.trim() }];
+  const res = out.length ? out : [{ emotion: 'neutral', text: text.trim() }];
+  res.actions = actions;
+  return res;
 }
 
 export async function think(cfg, profile, history) {
@@ -80,7 +85,7 @@ const RULES = [
   [/guess what|news|did you know|omg|wow/, () => `[surprised] What?! [happy] Tell me, tell me, I need to know!`],
   [/angry|mad/, () => `[angry] Grr! [angry] This is my angry face. [happy] Scary, right?`],
   [/surprise|shock/, () => `[surprised] Whoa! [surprised] You actually got me there!`],
-  [/dance|move|spin/, () => `[happy] Dancing is coming soon, I promise! [relaxed] For now I'll just sway a little for you.`],
+  [/danc|rumba|groove/, () => pick([`[happy] Ooh, you want a show? [happy] Okay, watch this! [dance]`, `[shy] Only for you. [happy] Let's go! [dance]`])],
   [/key|api|model|import|vrm/, () => `[relaxed] Tap the gear up top. [happy] You can plug in your own AI key, change my voice, or even give me a whole new body.`],
   [/bye|good night|see you|later/, () => `[sad] Leaving already? [happy] Okay, come back soon, I'll be right here.`],
   [/thank/, () => `[happy] Anytime! [shy] That's what I'm here for.`],

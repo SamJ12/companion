@@ -113,8 +113,8 @@ export class Avatar {
         this.clips[d.name] = new THREE.AnimationClip(d.name, d.duration, tracks);
       } catch (e) { console.warn('anim failed', url, e); }
     }
-    const first = Object.keys(this.clips)[0];
-    if (first) this.play(first, 0);
+    this.idleClip = this.clips.breathing_idle ? 'breathing_idle' : Object.keys(this.clips)[0];
+    if (this.idleClip) this.play(this.idleClip, 0);
   }
   play(name, fade = 0.6) {
     const clip = this.clips?.[name]; if (!clip) return;
@@ -144,14 +144,31 @@ export class Avatar {
     const hy = this.headY;
     const close = this.framing === 'face';
     const portrait = this.camera.aspect < 0.8;
-    const view = close ? 0.5 : portrait ? 1.3 : 1.15;
-    const cy = close ? hy - 0.02 : hy - view * 0.2;
+    const full = this.framing === 'full';
+    const view = close ? 0.5 : full ? (portrait ? 2.3 : 1.9) : portrait ? 1.3 : 1.15;
+    const cy = close ? hy - 0.02 : full ? hy * 0.52 : hy - view * 0.2;
     const dist = view / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
     this.camTarget = { pos: new THREE.Vector3(0, cy + 0.03, dist), look: new THREE.Vector3(0, cy, 0) };
     if (!this.camInit) { this.camera.position.copy(this.camTarget.pos); this.camLook = this.camTarget.look.clone(); this.camInit = true; }
   }
 
   toggleFraming() { this.framing = this.framing === 'face' ? 'upper' : 'face'; this.frame(); }
+  setFraming(f) { this.framing = f; this.frame(); }
+  // One-off performance (dance, wave...). Loops `times`, then eases back to idle.
+  perform(name, times = 2) {
+    const clip = this.clips?.[name]; if (!clip) return false;
+    clearTimeout(this.perfT);
+    this.performing = name;
+    this.play(name, 0.5);
+    this.setFraming('full');
+    this.perfT = setTimeout(() => this.stopPerform(), clip.duration * times * 1000);
+    return true;
+  }
+  stopPerform() {
+    if (!this.performing) return;
+    clearTimeout(this.perfT); this.performing = null;
+    this.play(this.idleClip, 0.8); this.setFraming('upper');
+  }
 
   setEmotion(e, intensity = 1) { if (POSES[e]) { this.emotion = e; this.intensity = intensity; } }
 
@@ -220,7 +237,7 @@ export class Avatar {
     if (this.emoW.happy > 0.05) add('hips', 0, 0, 0.03 * Math.sin(t * 3) * this.emoW.happy);
     if (this.emoW.angry > 0.05) add('head', 0, 0.04 * Math.sin(t * 5) * this.emoW.angry * this.talking, 0);
     // Talking: nods + hand gestures
-    const tk = this.talking;
+    const tk = this.performing ? 0 : this.talking;
     if (tk > 0.01) {
       const m = this.mouth.aa + this.mouth.oh + this.mouth.ee * 0.6;
       add('head', (0.05 * Math.sin(t * 4.1) + 0.04 * m) * tk, 0.05 * Math.sin(t * 1.7) * tk, 0.03 * Math.sin(t * 2.3) * tk);

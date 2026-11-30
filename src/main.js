@@ -42,7 +42,7 @@ async function loadModel(url, label) {
   try {
     if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
-    await avatar.loadAnims(['anims/breathing_idle.json']);
+    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json']);
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (label) toast(`${label} is ready.`);
     return true;
@@ -50,20 +50,25 @@ async function loadModel(url, label) {
 }
 
 // ---------- conversation
+const DANCES = ['rumba'];
 async function perform(reply) {
   const my = ++runId;
-  for (const p of parseReply(reply)) {
+  const parts = parseReply(reply);
+  let danced = false;
+  if (parts.actions.includes('dance')) { danced = avatar.perform(DANCES[Math.floor(Math.random() * DANCES.length)], 4); }
+  for (const p of parts) {
     if (my !== runId) return;
     avatar.setEmotion(p.emotion); setMood(p.emotion);
     caption(esc(p.text));
     await voice.speak(p.text);
   }
   if (my !== runId) return;
+  if (danced) return setTimeout(() => my === runId && caption(''), 2500);
   setTimeout(() => { if (my === runId) { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); } }, 2200);
 }
 async function send(text) {
   text = text.trim(); if (!text || busy) return;
-  voice.unlock(); voice.stop(); runId++;
+  voice.unlock(); voice.stop(); runId++; avatar.stopPerform();
   busy = true;
   history.push({ role: 'user', content: text });
   caption('<span id="thinking"><i></i><i></i><i></i></span>');

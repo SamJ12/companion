@@ -158,7 +158,7 @@ export class Voice {
         const [sh, op] = inChar ? vis[idx] : [null, 0];
         const nx = vis[idx + 1] || [null, 0], frac = inChar ? Math.min(1, (t - st[idx]) / Math.max(0.03, en[idx] - st[idx])) : 0;
         const w = {}; if (sh) w[sh] = op * (1 - frac * 0.35); if (nx[0] && frac > 0.5) w[nx[0]] = (w[nx[0]] || 0) + nx[1] * (frac - 0.5) * 0.7;  // blend into the next sound
-        this.avatar.setMouth(w, env);
+        this.avatar.setMouth(w, Math.min(1.3, env * 1.25));
         requestAnimationFrame(step);
       };
       step();

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 // Which motion-capture clip plays for each mood (added as clips arrive).
 export const EMO_CLIPS = { angry: 'angry', sad: 'defeated', tired: 'defeated' };
@@ -51,6 +52,10 @@ export class Avatar {
     this.scene.add(this.floor);
     this.scene.add(key, rim, this.amb);
     this.listening = 0; this.listenTarget = 0;
+    // Soft room reflections: realistic (PBR) models like game characters need these to not look dark. Anime (MToon) models ignore it.
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 1.0;
     this.clock = new THREE.Clock();
     this.t = 0;
     this.emotion = 'neutral';
@@ -79,7 +84,10 @@ export class Avatar {
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
     if (VRMUtils.combineSkeletons) VRMUtils.combineSkeletons(gltf.scene);
     VRMUtils.rotateVRM0(vrm);
-    vrm.scene.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.castShadow = true; });
+    vrm.scene.traverse(o => {
+      o.frustumCulled = false; if (o.isMesh) o.castShadow = true;
+      for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.6); m.envMapIntensity = 1.2; }
+    });
     this.vrm = vrm;
     this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; // VRM0 has x/z axes mirrored after rotation
     this.scene.add(vrm.scene);
@@ -91,7 +99,7 @@ export class Avatar {
     for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'])
       this.bones[n] = vrm.humanoid.getNormalizedBoneNode(n);
     this.hipsRest = this.bones.hips.position.clone();
-    this.mixer = null; this.action = null; this.animActive = false; this.cleanQ = null;
+    this.mixer = null; this.action = null; this.animActive = false; this.cleanQ = null; this.clips = null; this.pendingClip = null; this.performing = null;
     vrm.scene.updateMatrixWorld(true);
     this.hipsWorldH = this.bones.hips.getWorldPosition(new THREE.Vector3()).y - vrm.scene.getWorldPosition(new THREE.Vector3()).y;
     // Modest skirt: stiffer, heavier skirt physics so spins and kicks don't flip it up.
@@ -132,7 +140,7 @@ export class Avatar {
     if (this.idleClip) this.play(this.idleClip, 0);
   }
   play(name, fade = 0.6) {
-    const clip = this.clips?.[name]; if (!clip) return;
+    const clip = this.clips?.[name]; if (!clip || !this.mixer) return;
     const next = this.mixer.clipAction(clip);
     if (this.action === next) return;
     next.reset().setLoop(THREE.LoopRepeat, Infinity); next.clampWhenFinished = false;
@@ -380,5 +388,6 @@ export class Avatar {
     this.renderer.render(this.scene, this.camera);
   }
 
-  start() { const loop = () => { this.update(); requestAnimationFrame(loop); }; loop(); }
+  // The render loop must never die: one bad frame is logged and skipped.
+  start() { const loop = () => { try { this.update(); } catch (e) { if (!this._warned) { console.warn('frame error', e); this._warned = true; } } requestAnimationFrame(loop); }; loop(); }
 }

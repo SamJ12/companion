@@ -1,0 +1,97 @@
+// Brain: user brings their own AI. Any OpenAI-compatible service (OpenAI, OpenRouter, Groq,
+// Together, DeepSeek, Mistral, local Ollama/LM Studio...), plus Anthropic and Gemini.
+// The model is told to tag every sentence with an emotion; the avatar acts it out.
+import { EMOTIONS } from './avatar.js';
+
+export const PROVIDERS = {
+  demo: { label: 'Demo (no key needed)' },
+  openai: { label: 'OpenAI-compatible (OpenAI, OpenRouter, Groq, Ollama…)', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  anthropic: { label: 'Anthropic Claude', base: 'https://api.anthropic.com/v1', model: 'claude-haiku-4-5' },
+  gemini: { label: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash' },
+};
+
+export function systemPrompt(p) {
+  return `You are ${p.name}, a 3D animated companion character. Personality: ${p.persona}
+Speaking style: ${p.style}
+You are talking out loud, so reply in 1-3 short, natural spoken sentences. No lists, no markdown, no emojis.
+Start EVERY sentence with exactly one emotion tag from: ${EMOTIONS.map(e => '[' + e + ']').join(' ')}.
+Your body and face will act out the tag, so pick the one that truly fits. Example:
+[surprised] Wait, really? [happy] That's amazing, tell me everything!`;
+}
+
+export function parseReply(text) {
+  text = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
+  const re = /\[(\w+)\]/g; const out = []; let m, last = 0, emo = 'neutral';
+  while ((m = re.exec(text))) {
+    const chunk = text.slice(last, m.index).trim();
+    if (chunk) out.push({ emotion: emo, text: chunk });
+    const e = m[1].toLowerCase();
+    emo = EMOTIONS.includes(e) ? e : ({ joy: 'happy', fun: 'happy', sorrow: 'sad', anger: 'angry', calm: 'relaxed', embarrassed: 'shy' })[e] || 'neutral';
+    last = re.lastIndex;
+  }
+  const rest = text.slice(last).trim(); if (rest) out.push({ emotion: emo, text: rest });
+  return out.length ? out : [{ emotion: 'neutral', text: text.trim() }];
+}
+
+export async function think(cfg, profile, history) {
+  const p = cfg.provider;
+  if (p === 'demo') return demoReply(profile, history);
+  const sys = systemPrompt(profile);
+  const msgs = history.slice(-20);
+  const base = (cfg.base || PROVIDERS[p].base).replace(/\/$/, '');
+  const model = cfg.model || PROVIDERS[p].model;
+  let res, data;
+  if (p === 'openai') {
+    res = await fetch(base + '/chat/completions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}) },
+      body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...msgs], temperature: 0.9, max_tokens: 200 }),
+    });
+    data = await res.json(); if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
+    return data.choices[0].message.content;
+  }
+  if (p === 'anthropic') {
+    res = await fetch(base + '/messages', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model, system: sys, messages: msgs, max_tokens: 200 }),
+    });
+    data = await res.json(); if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
+    return data.content.map(c => c.text || '').join('');
+  }
+  if (p === 'gemini') {
+    res = await fetch(`${base}/models/${model}:generateContent?key=${encodeURIComponent(cfg.key)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) }),
+    });
+    data = await res.json(); if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
+    return data.candidates[0].content.parts.map(x => x.text).join('');
+  }
+}
+
+// ---- Demo brain: canned but emotional, so every reaction can be tested without a key.
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const RULES = [
+  [/\b(hi|hey|hello|yo|hallo|morning|evening)\b/, n => pick([`[happy] Hey, you're back! [relaxed] I was hoping you'd come say hi.`, `[surprised] Oh! Hi there! [happy] I'm ${n}, nice to see you.`])],
+  [/how are you|how's it going|what's up/, () => pick([`[happy] I'm great now that you're here! [relaxed] How about you, how was your day?`, `[relaxed] Pretty chill, honestly. [happy] Talk to me, I'm all yours.`])],
+  [/your name|who are you/, n => `[happy] I'm ${n}! [shy] Well, that's my name for now. [relaxed] You can rename me in the settings, you know.`],
+  [/joke|funny|laugh/, () => pick([`[relaxed] Okay, okay. [happy] Why did the 3D model break up with the texture? [surprised] It said she was too clingy! [happy] Ha!`, `[happy] Why don't skeletons fight each other? [relaxed] They don't have the guts.`])],
+  [/\b(sad|tired|lonely|bad day|depressed|cry|upset)\b/, () => pick([`[sad] Oh no, I'm sorry. [relaxed] Come here, tell me what happened. I'm listening.`, `[sad] That sounds really heavy. [relaxed] Take a breath with me. You don't have to carry it alone.`])],
+  [/stupid|dumb|hate you|shut up|idiot|ugly/, () => pick([`[angry] Hey! That's not very nice. [sad] I thought we were friends...`, `[angry] Excuse me?! [angry] Take that back right now. [shy] ...Please?`])],
+  [/cute|pretty|beautiful|love you|like you|adorable/, () => pick([`[shy] W-what? You can't just say that out of nowhere... [happy] But thank you.`, `[surprised] Oh! [shy] Stop it, you're making me blush.`])],
+  [/guess what|news|did you know|omg|wow/, () => `[surprised] What?! [happy] Tell me, tell me, I need to know!`],
+  [/angry|mad/, () => `[angry] Grr! [angry] This is my angry face. [happy] Scary, right?`],
+  [/surprise|shock/, () => `[surprised] Whoa! [surprised] You actually got me there!`],
+  [/dance|move|spin/, () => `[happy] Dancing is coming soon, I promise! [relaxed] For now I'll just sway a little for you.`],
+  [/key|api|model|import|vrm/, () => `[relaxed] Tap the gear up top. [happy] You can plug in your own AI key, change my voice, or even give me a whole new body.`],
+  [/bye|good night|see you|later/, () => `[sad] Leaving already? [happy] Okay, come back soon, I'll be right here.`],
+  [/thank/, () => `[happy] Anytime! [shy] That's what I'm here for.`],
+];
+function demoReply(profile, history) {
+  const last = (history[history.length - 1]?.content || '').toLowerCase();
+  for (const [re, f] of RULES) if (re.test(last)) return f(profile.name);
+  return pick([
+    `[relaxed] Hmm, interesting. [happy] Tell me more about that!`,
+    `[surprised] Really? [relaxed] I didn't expect that. What made you think of it?`,
+    `[happy] I love talking with you. [shy] I'm just a demo brain right now though, so plug in a real AI key to make me smarter.`,
+    `[relaxed] I hear you. [happy] What else is on your mind?`,
+  ]);
+}

@@ -1,0 +1,214 @@
+import { Avatar } from './avatar.js';
+import { Voice } from './voice.js';
+import { think, parseReply, PROVIDERS } from './brain.js';
+import { THUMB } from './thumb.js';
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('cmp_' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('cmp_' + k, JSON.stringify(v)); } catch { } },
+};
+
+const profile = store.get('profile', { name: 'Shibu', persona: 'Warm, playful and a little teasing. Curious about the user, supportive when they are down, and gets flustered by compliments.', style: 'Casual, short sentences, friendly slang now and then.' });
+const brainCfg = store.get('brain', { provider: 'demo', key: '', base: '', model: '' });
+const prefs = store.get('prefs5', { scene: 'black', captions: true, xp: 0 });
+const avatar = new Avatar($('#stage'));
+const voice = new Voice(avatar);
+Object.assign(voice.cfg, store.get('voice', {}));
+let history = [], busy = false, runId = 0;
+
+// ---------- small UI helpers
+const toast = (msg, ms = 4200) => { const t = $('#toast'); t.textContent = msg; t.classList.remove('off'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('off'), ms); };
+const MOOD = { neutral: 'calm', happy: 'happy', angry: 'annoyed', sad: 'sad', surprised: 'surprised', relaxed: 'relaxed', shy: 'flustered' };
+const setMood = e => { $('#mood').textContent = MOOD[e] || e; avatar.setMoodLight(e); };
+const caption = (html) => { const c = $('#caption'); if (!prefs.captions || !html) { c.classList.add('off'); return; } c.innerHTML = html; c.classList.remove('off'); };
+function renderLevel() {
+  const lv = Math.floor(prefs.xp / 6) + 1, frac = (prefs.xp % 6) / 6;
+  $('#lv').textContent = lv; $('#lvarc').style.strokeDashoffset = 94.25 * (1 - frac);
+}
+function gainXP() { const before = Math.floor(prefs.xp / 6); prefs.xp++; store.set('prefs5', prefs); renderLevel(); if (Math.floor(prefs.xp / 6) > before) toast(`You and ${profile.name} are closer now. Level ${before + 2}.`); }
+
+// ---------- model loading
+let defaultUrl;
+async function packedModel() {
+  const inline = document.getElementById('model-data');
+  if (!inline) return 'shibu.vrm'; // hosted build: model is a normal file next to the page
+  const bin = Uint8Array.from(atob(inline.textContent.trim()), c => c.charCodeAt(0));
+  return URL.createObjectURL(new Blob([bin], { type: 'model/gltf-binary' }));
+}
+async function loadModel(url, label) {
+  try {
+    if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
+    const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
+    $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
+    if (label) toast(`${label} is ready.`);
+    return true;
+  } catch (e) { toast('That model could not be loaded: ' + e.message); return false; }
+}
+
+// ---------- conversation
+async function perform(reply) {
+  const my = ++runId;
+  for (const p of parseReply(reply)) {
+    if (my !== runId) return;
+    avatar.setEmotion(p.emotion); setMood(p.emotion);
+    caption(esc(p.text));
+    await voice.speak(p.text);
+  }
+  if (my !== runId) return;
+  setTimeout(() => { if (my === runId) { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); } }, 2200);
+}
+async function send(text) {
+  text = text.trim(); if (!text || busy) return;
+  voice.unlock(); voice.stop(); runId++;
+  busy = true;
+  history.push({ role: 'user', content: text });
+  caption('<span id="thinking"><i></i><i></i><i></i></span>');
+  avatar.setEmotion('relaxed', 0.5); avatar.listen(true);
+  let reply;
+  try { reply = await think(brainCfg, profile, history); }
+  catch (e) {
+    toast(e instanceof TypeError ? 'Could not reach the AI service. Check your connection; the demo brain answered.' : 'AI error: ' + e.message, 6500);
+    reply = await think({ provider: 'demo' }, profile, history);
+  }
+  avatar.listen(false);
+  history.push({ role: 'assistant', content: reply });
+  busy = false; gainXP();
+  await perform(reply);
+}
+$('#composer').addEventListener('submit', e => { e.preventDefault(); const v = $('#msg').value; $('#msg').value = ''; $('#send').disabled = true; $('#msg').blur(); select('home'); send(v); });
+$('#msg').addEventListener('input', () => $('#send').disabled = !$('#msg').value.trim());
+$('#msg').addEventListener('focus', () => avatar.listen(true));
+$('#msg').addEventListener('blur', () => !busy && avatar.listen(false));
+
+// Voice input (works in the app / normal browsers; blocked inside the Claude preview)
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function startTalk() {
+  voice.unlock();
+  if (rec) { rec.stop(); return; }
+  const done = () => { $('#mic').classList.remove('live'); rec = null; avatar.listen(false); if (mode === 'talk') select('home'); };
+  if (!SR) { toast('Talking out loud arrives with the app build. Tap Type for now.'); done(); return; }
+  try {
+    rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true;
+    voice.stop(); avatar.listen(true); $('#mic').classList.add('live');
+    let finalText = '';
+    rec.onresult = e => { const r = [...e.results].map(x => x[0].transcript).join(''); finalText = r; caption('<span style="opacity:.7">' + esc(r) + '</span>'); };
+    rec.onerror = () => toast('Microphone is not available here. It works in the app.');
+    rec.onend = () => { done(); if (finalText) send(finalText); };
+    rec.start();
+  } catch { toast('Microphone is not available here. It works in the app.'); done(); }
+}
+
+// Tap = poke, double tap = zoom
+let lastTap = 0;
+$('#stage').addEventListener('click', () => {
+  voice.unlock();
+  if (closeSheets()) return;
+  const now = Date.now();
+  if (now - lastTap < 320) { avatar.toggleFraming(); lastTap = 0; return; }
+  lastTap = now;
+  setTimeout(() => {
+    if (lastTap !== now || busy) return;
+    avatar.doPoke(); voice.stop();
+    perform(['[surprised] Eek! [shy] Hey, that tickles.', '[surprised] Oh! [happy] Hi. Did you need something?', '[shy] Hehe, stop poking me.', '[angry] Hey! [happy] Just kidding. Hi.'][Math.floor(Math.random() * 4)]);
+  }, 330);
+});
+
+// ---------- tab bar: Cast / Talk / Type / Settings. Only one thing open at a time.
+const tabs = $$('nav button');
+let mode = 'home';
+function select(t) {
+  if (mode === 'talk' && t !== 'talk' && rec) rec.stop();
+  mode = t;
+  tabs.forEach((b, i) => { const on = b.dataset.t === t; b.setAttribute('aria-selected', on); if (on) $('#blob').style.transform = `translateX(${i * 100}%)`; });
+  $('nav').classList.toggle('has-sel', t !== 'home');
+  $$('.sheet').forEach(s => s.classList.toggle('open', s.id === 'sh-' + t));
+  document.body.classList.toggle('typing', t === 'type');
+  if (t === 'type') setTimeout(() => $('#msg').focus(), 50);
+  if (t === 'set') fillSettings(); if (t === 'voice') fillVoice(); if (t === 'chars') renderCards();
+}
+function closeSheets() { const open = mode !== 'home'; if (open) { $('#msg').blur(); select('home'); } return open; }
+tabs.forEach(b => b.addEventListener('click', () => {
+  const t = b.dataset.t;
+  if (t === 'talk') { if (mode !== 'talk') select('talk'); startTalk(); return; }
+  select(mode === t ? 'home' : t);
+}));
+$('#openvoice').addEventListener('click', () => select('voice'));
+$('#capt').addEventListener('change', e => { prefs.captions = e.target.checked; store.set('prefs5', prefs); if (!prefs.captions) caption(''); });
+
+// Characters
+const chars = [{ id: 'shibu', name: 'Shibu', note: 'Built-in · CC0', thumb: THUMB }];
+let current = 'shibu';
+function renderCards() {
+  $('#cards').innerHTML = chars.map(c => `<button class="card" data-id="${esc(c.id)}" aria-current="${c.id === current}">${c.thumb ? `<img src="${c.thumb}" alt="">` : ''}<div class="cap"><b>${esc(c.name)}</b><span>${esc(c.note)}</span></div></button>`).join('') +
+    `<label class="card add"><input type="file" id="vrmfile" accept=".vrm,.glb"><div><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b style="color:#fff">Import model</b><br><span class="note">.vrm file</span></div></label>`;
+  $('#vrmfile').addEventListener('change', importModel);
+}
+$('#cards').addEventListener('click', async e => {
+  const c = e.target.closest('.card[data-id]'); if (!c || c.dataset.id === current) return;
+  const ch = chars.find(x => x.id === c.dataset.id);
+  if (await loadModel(ch.url || 'default', ch.name)) { current = ch.id; renderCards(); }
+});
+async function importModel(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f);
+  const id = 'u' + Date.now(), name = f.name.replace(/\.(vrm|glb)$/i, '');
+  if (await loadModel(url, name)) { chars.push({ id, name, note: 'Imported', url }); current = id; renderCards(); }
+}
+
+// Voice sheet
+const ENGINES = [
+  { id: 'device', name: 'Device voice', note: 'Free, works offline', icon: '<path d="M7 4h10v16H7z"/><path d="M11 17h2"/>' },
+  { id: 'eleven', name: 'ElevenLabs', note: 'Most natural, supports cloned voices · your key', icon: '<path d="M9 5v14M15 5v14"/>' },
+  { id: 'openai', name: 'OpenAI', note: 'Expressive voices · your key', icon: '<circle cx="12" cy="12" r="7"/>' },
+];
+let vEngine = voice.cfg.engine;
+function fillVoice() {
+  vEngine = voice.cfg.engine;
+  $('#engines').innerHTML = ENGINES.map(e => `<button type="button" class="vopt" data-e="${e.id}" aria-pressed="${e.id === vEngine}"><span class="dot"><svg class="ic" viewBox="0 0 24 24" style="width:20px;height:20px">${e.icon}</svg></span><span><b>${e.name}</b><span>${e.note}</span></span></button>`).join('');
+  const vs = voice.voices();
+  $('#voicesel').innerHTML = '<option value="">Automatic</option>' + vs.map(v => `<option value="${esc(v.voiceURI)}">${esc(v.name)} · ${esc(v.lang)}</option>`).join('');
+  $('#voicesel').value = voice.cfg.voiceURI || ''; $('#rate').value = voice.cfg.rate; $('#pitch').value = voice.cfg.pitch;
+  $('#okey').value = voice.cfg.openaiKey; $('#ovoice').value = voice.cfg.openaiVoice; $('#ekey').value = voice.cfg.elevenKey; $('#evoice').value = voice.cfg.elevenVoice;
+  syncEngine();
+}
+function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-eleven').hidden = vEngine !== 'eleven'; $('#v-openai').hidden = vEngine !== 'openai'; $$('.vopt').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === vEngine)); }
+$('#engines').addEventListener('click', e => { const b = e.target.closest('.vopt'); if (b) { vEngine = b.dataset.e; syncEngine(); } });
+const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim() });
+$('#vtest').addEventListener('click', () => { voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! This is how I sound.'); });
+$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); store.set('voice', voice.cfg); select('home'); toast('Voice saved.'); });
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => $('#sh-voice').classList.contains('open') && fillVoice();
+voice.onError = e => toast('Voice service failed (' + (e instanceof TypeError ? 'no connection' : e.message) + '). Using device voice.', 6000);
+
+// Settings sheet
+const SCENES = { black: ['radial-gradient(#2c2c31,#050506)', 'Void'], construct: ['#fff', 'Construct'], void: ['repeating-linear-gradient(90deg,#f3f4f6 0 10px,#d7d9dd 10px 11px)', 'Grid'], concrete: ['linear-gradient(#d9dbdf,#a9acb2)', 'Concrete'] };
+$('#scenes').innerHTML = Object.entries(SCENES).map(([k, g]) => `<button type="button" class="sc" data-s="${k}" style="background:${g[0]}" aria-label="${g[1]} scene" title="${g[1]}"></button>`).join('');
+$('#scenes').addEventListener('click', e => { const b = e.target.closest('.sc'); if (!b) return; prefs.scene = b.dataset.s; applyScene(); store.set('prefs5', prefs); });
+function applyScene() { if (!SCENES[prefs.scene]) prefs.scene = 'black'; $('#scene').dataset.s = prefs.scene; document.documentElement.dataset.tone = prefs.scene === 'black' ? 'dark' : 'light';  $$('.sc').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === prefs.scene)); avatar.setLightMood(prefs.scene); }
+$('#provider').innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
+$('#provider').addEventListener('change', syncProvider);
+function syncProvider() { const p = $('#provider').value, d = PROVIDERS[p]; $$('.needs-key').forEach(el => el.hidden = p === 'demo'); $('#model').placeholder = d.model || ''; $('#base').placeholder = d.base || ''; }
+function fillSettings() {
+  $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style;
+  $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model;
+  syncProvider(); applyScene(); $('#capt').checked = prefs.captions;
+}
+$('#save').addEventListener('click', () => {
+  Object.assign(profile, { name: $('#pname').value.trim() || 'Shibu', persona: $('#ppersona').value.trim(), style: $('#pstyle').value.trim() });
+  Object.assign(brainCfg, { provider: $('#provider').value, key: $('#key').value.trim(), base: $('#base').value.trim(), model: $('#model').value.trim() });
+  store.set('profile', profile); store.set('brain', brainCfg);
+  $('#cname').textContent = profile.name; history = [];
+  select('home'); toast('Saved.');
+});
+
+// ---------- boot
+$('#cname').textContent = profile.name;
+renderLevel(); applyScene(); setMood('neutral');
+avatar.start();
+loadModel('default').then(() => {
+  $('#loading').classList.add('done');
+  setTimeout(() => { avatar.setEmotion('happy', 0.8); setMood('happy'); caption(`Hey, I'm ${esc(profile.name)}. Talk to me.`); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500); }, 600);
+});

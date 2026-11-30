@@ -1,0 +1,7 @@
+{
+  "name": "companion",
+  "private": true,
+  "scripts": { "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=app.js" },
+  "dependencies": { "@pixiv/three-vrm": "^3", "three": "0.170.0" },
+  "devDependencies": { "esbuild": "^0.24" }
+}

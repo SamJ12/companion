@@ -1,0 +1,238 @@
+// Avatar engine: loads any VRM, then drives it through ONE standard vocabulary
+// (emotions + mouth shapes + humanoid bones). Same code will run inside the
+// Android/iOS app (WebView), so everything here is platform-neutral.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+
+export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relaxed', 'shy'];
+const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
+
+// Body language per emotion, in VRM1 axis convention: [x, y, z] radians.
+// x+ = bend forward / nod down, y+ = turn to own left, z = roll (left arm z- = down).
+const POSES = {
+  neutral: {},
+  happy: { chest: [-0.06, 0, 0], head: [-0.06, 0, 0.1], leftShoulder: [0, 0, 0.05], rightShoulder: [0, 0, -0.05], leftLowerArm: [0, -0.25, 0], rightLowerArm: [0, 0.25, 0] },
+  angry: { spine: [0.06, 0, 0], head: [0.14, 0, 0], leftShoulder: [0, 0, 0.12], rightShoulder: [0, 0, -0.12], leftUpperArm: [0, 0, -0.08], rightUpperArm: [0, 0, 0.08], leftLowerArm: [0, -0.35, 0], rightLowerArm: [0, 0.35, 0], leftHand: [0, 0, -0.3], rightHand: [0, 0, 0.3] },
+  sad: { spine: [0.1, 0, 0], chest: [0.08, 0, 0], neck: [0.1, 0, 0], head: [0.2, 0, -0.06], leftShoulder: [0, 0, -0.08], rightShoulder: [0, 0, 0.08] },
+  surprised: { spine: [-0.08, 0, 0], head: [-0.1, 0, 0], leftUpperArm: [0, 0, 0.35], rightUpperArm: [0, 0, -0.35], leftLowerArm: [0, -0.9, 0], rightLowerArm: [0, 0.9, 0], leftShoulder: [0, 0, 0.1], rightShoulder: [0, 0, -0.1] },
+  relaxed: { head: [0.02, 0.05, 0.14], hips: [0, 0, 0.03] },
+  shy: { head: [0.18, -0.15, 0.12], spine: [0.04, 0, 0], leftUpperArm: [0, 0, -0.05], rightUpperArm: [0, 0, 0.05], leftLowerArm: [0, -0.55, 0], rightLowerArm: [0, 0.55, 0] },
+};
+// Face per emotion: which standard expressions to use. Missing ones get filled in.
+const FACES = {
+  neutral: {}, happy: { happy: 1 }, angry: { angry: 1 }, sad: { sad: 1 },
+  surprised: { surprised: 1 }, relaxed: { relaxed: 0.8 }, shy: { happy: 0.45, sad: 0.2 },
+};
+
+export class Avatar {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
+    const key = new THREE.DirectionalLight(0xfff1e6, 2.6); key.position.set(0.9, 2.6, 1.6);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.6); rim.position.set(-1.2, 1.4, -1.5);
+    this.amb = new THREE.AmbientLight(0xffffff, 0.55);
+    this.key = key; this.rim = rim;
+    key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 6; key.shadow.blurSamples = 16;
+    Object.assign(key.shadow.camera, { left: -1, right: 1, top: 2, bottom: -0.2, near: 0.1, far: 6 }); key.shadow.bias = -0.0005;
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.VSMShadowMap;
+    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.16 }));
+    this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true;
+    this.scene.add(this.floor);
+    this.scene.add(key, rim, this.amb);
+    this.listening = 0; this.listenTarget = 0;
+    this.clock = new THREE.Clock();
+    this.t = 0;
+    this.emotion = 'neutral';
+    this.emoW = Object.fromEntries(EMOTIONS.map(e => [e, e === 'neutral' ? 1 : 0]));
+    this.intensity = 1;
+    this.mouth = Object.fromEntries(VOWELS.map(v => [v, 0]));
+    this.mouthTarget = { ...this.mouth };
+    this.talking = 0; this.talkTarget = 0;
+    this.blinkT = 2; this.blinkW = 0;
+    this.poke = 0;
+    this.gaze = new THREE.Object3D(); this.scene.add(this.gaze);
+    this.framing = 'upper';
+    this.onResize = () => this.resize();
+    addEventListener('resize', this.onResize);
+  }
+
+  async load(url, onProgress) {
+    const loader = new GLTFLoader();
+    loader.register(p => new VRMLoaderPlugin(p));
+    const gltf = await loader.loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
+    const vrm = gltf.userData.vrm;
+    if (!vrm) throw new Error('Not a VRM file');
+    if (this.vrm) { this.scene.remove(this.vrm.scene); VRMUtils.deepDispose(this.vrm.scene); }
+    VRMUtils.removeUnnecessaryVertices(gltf.scene);
+    if (VRMUtils.combineSkeletons) VRMUtils.combineSkeletons(gltf.scene);
+    VRMUtils.rotateVRM0(vrm);
+    vrm.scene.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.castShadow = true; });
+    this.vrm = vrm;
+    this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; // VRM0 has x/z axes mirrored after rotation
+    this.scene.add(vrm.scene);
+    if (vrm.lookAt) vrm.lookAt.target = this.gaze;
+    // Gap filling: map what this model actually has onto our standard set.
+    const em = vrm.expressionManager;
+    this.has = n => !!(em && em.getExpression(n));
+    this.bones = {};
+    for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'])
+      this.bones[n] = vrm.humanoid.getNormalizedBoneNode(n);
+    this.hipsRest = this.bones.hips.position.clone();
+    vrm.springBoneManager?.reset();
+    for (let i = 0; i < 90; i++) vrm.update(1 / 60); // let hair/skirt physics settle before showing
+    this.headY = this.bones.head.getWorldPosition(new THREE.Vector3()).y;
+    this.resize();
+    return this.report();
+  }
+
+  report() {
+    const want = ['happy', 'angry', 'sad', 'surprised', 'relaxed', 'blink', ...VOWELS];
+    return Object.fromEntries(want.map(n => [n, this.has(n)]));
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.frame();
+  }
+
+  frame() {
+    if (!this.vrm) return;
+    const hy = this.headY;
+    const close = this.framing === 'face';
+    const portrait = this.camera.aspect < 0.8;
+    const view = close ? 0.5 : portrait ? 1.3 : 1.15;
+    const cy = close ? hy - 0.02 : hy - view * 0.2;
+    const dist = view / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+    this.camTarget = { pos: new THREE.Vector3(0, cy + 0.03, dist), look: new THREE.Vector3(0, cy, 0) };
+    if (!this.camInit) { this.camera.position.copy(this.camTarget.pos); this.camLook = this.camTarget.look.clone(); this.camInit = true; }
+  }
+
+  toggleFraming() { this.framing = this.framing === 'face' ? 'upper' : 'face'; this.frame(); }
+
+  setEmotion(e, intensity = 1) { if (POSES[e]) { this.emotion = e; this.intensity = intensity; } }
+
+  // Mouth: target weights for standard vowels (0..1). Lip-sync drivers call this.
+  setMouth(weights, open = 1) {
+    for (const v of VOWELS) this.mouthTarget[v] = (weights[v] || 0) * open;
+  }
+  setTalking(on) { this.talkTarget = on ? 1 : 0; }
+  listen(on) { this.listenTarget = on ? 1 : 0; }
+  setLightMood(s) {
+    const L = { construct: [0xffffff, 0xffffff, 0.6, 0.22], white: [0xffffff, 0xffffff, 0.8, 0.2], void: [0xffffff, 0xffffff, 0.85, 0.14], concrete: [0xffffff, 0xf0f2f5, 0.7, 0.28], black: [0xfff6ee, 0xcfd6ff, 0.5, 0.45] }[s] || [0xffffff, 0xffffff, 0.8, 0.2];
+    this.key.color.setHex(L[0]); this.rimBase = new THREE.Color(L[1]); this.amb.intensity = L[2];
+    if (this.floor) this.floor.material.opacity = L[3];
+    this.rimTarget = this.rimTarget || new THREE.Color(L[1]); this.rimTarget.copy(this.moodCol ? this.rimBase.clone().lerp(this.moodCol, 0.7) : this.rimBase);
+  }
+  setMoodLight(e) {
+    const c = { happy: 0xffb27a, angry: 0xff4a3a, sad: 0x6f9dff, surprised: 0xffd35a, relaxed: 0x8fe0b5, shy: 0xff8fb0 }[e];
+    this.moodCol = c ? new THREE.Color(c) : null;
+    if (this.rimBase) this.rimTarget = this.moodCol ? this.rimBase.clone().lerp(this.moodCol, 0.7) : this.rimBase.clone();
+  }
+  doPoke() { this.poke = 1; }
+
+  rot(name, x, y, z) {
+    const b = this.bones[name]; if (!b) return;
+    b.rotation.set(x * this.S, y, z * this.S);
+  }
+
+  update() {
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.t += dt;
+    const t = this.t, vrm = this.vrm;
+    if (!vrm) return;
+    const k = (s) => 1 - Math.exp(-s * dt);
+    // Blend emotion weights (smooth, slightly slower for body)
+    for (const e of EMOTIONS) this.emoW[e] += ((e === this.emotion ? 1 : 0) - this.emoW[e]) * k(3.2);
+    this.talking += (this.talkTarget - this.talking) * k(6);
+    this.listening += (this.listenTarget - this.listening) * k(3);
+    if (this.rimTarget) this.rim.color.lerp(this.rimTarget, k(1.5));
+    this.poke = Math.max(0, this.poke - dt * 1.4);
+
+    // ---- Body: base pose + idle life + emotion pose + talking gestures
+    const P = {};
+    const add = (n, x, y, z) => { const p = P[n] || (P[n] = [0, 0, 0]); p[0] += x; p[1] += y; p[2] += z; };
+    const breathe = Math.sin(t * 1.6);
+    add('leftUpperArm', 0, 0, -1.22); add('rightUpperArm', 0, 0, 1.22);
+    add('leftLowerArm', 0, -0.18, 0); add('rightLowerArm', 0, 0.18, 0);
+    add('spine', 0.015 * breathe, 0, 0); add('chest', -0.02 * breathe, 0, 0);
+    add('leftShoulder', 0, 0, 0.015 * breathe); add('rightShoulder', 0, 0, -0.015 * breathe);
+    const sway = Math.sin(t * 0.45);
+    add('hips', 0, 0.03 * Math.sin(t * 0.3), 0.025 * sway);
+    add('spine', 0, 0, -0.02 * sway);
+    add('leftUpperArm', 0.03 * Math.sin(t * 0.9), 0, 0.02 * sway);
+    add('rightUpperArm', 0.03 * Math.sin(t * 0.9 + 1), 0, 0.02 * sway);
+    // Head: slow wander + look toward viewer
+    add('neck', 0.02 * Math.sin(t * 0.7), 0.05 * Math.sin(t * 0.37), 0);
+    add('head', 0.02 * Math.sin(t * 0.53), 0.06 * Math.sin(t * 0.29 + 1), 0.03 * Math.sin(t * 0.41));
+    for (const e of EMOTIONS) {
+      const w = this.emoW[e] * this.intensity; if (w < 0.001) continue;
+      for (const [n, v] of Object.entries(POSES[e])) add(n, v[0] * w, v[1] * w, v[2] * w);
+    }
+    if (this.emoW.happy > 0.05) add('hips', 0, 0, 0.03 * Math.sin(t * 3) * this.emoW.happy);
+    if (this.emoW.angry > 0.05) add('head', 0, 0.04 * Math.sin(t * 5) * this.emoW.angry * this.talking, 0);
+    // Talking: nods + hand gestures
+    const tk = this.talking;
+    if (tk > 0.01) {
+      const m = this.mouth.aa + this.mouth.oh + this.mouth.ee * 0.6;
+      add('head', (0.05 * Math.sin(t * 4.1) + 0.04 * m) * tk, 0.05 * Math.sin(t * 1.7) * tk, 0.03 * Math.sin(t * 2.3) * tk);
+      add('chest', 0, 0.04 * Math.sin(t * 1.3) * tk, 0);
+      const n = (f, p) => 0.5 + 0.3 * Math.sin(t * f + p) + 0.2 * Math.sin(t * f * 2.3 + p * 1.7);
+      const g1 = n(1.3, 0), g2 = n(1.1, 2);
+      add('rightUpperArm', 0.08 * g1 * tk, 0.12 * g1 * tk, -0.06 * g1 * tk); add('rightLowerArm', 0, (0.35 + 0.35 * g1) * tk, 0);
+      add('leftUpperArm', 0.05 * g2 * tk, -0.06 * g2 * tk, 0.04 * g2 * tk); add('leftLowerArm', 0, -(0.15 + 0.25 * g2) * tk, 0);
+      add('rightHand', 0, 0, 0.18 * Math.sin(t * 1.9) * tk); add('leftHand', 0, 0, -0.12 * Math.sin(t * 1.6 + 1) * tk);
+    }
+    const ls = this.listening;
+    if (ls > 0.01) { add('spine', 0.04 * ls, 0, 0); add('head', 0.03 * ls, 0, 0.12 * ls); add('neck', 0.03 * ls, 0, 0); }
+    if (this.poke > 0) { const p = Math.sin(this.poke * Math.PI); add('spine', -0.1 * p, 0, 0); add('head', -0.12 * p, 0, 0.1 * p); }
+    for (const n in this.bones) { const p = P[n] || [0, 0, 0]; this.rot(n, p[0], p[1], p[2]); }
+    this.bones.hips.position.set(this.hipsRest.x, this.hipsRest.y + 0.004 * breathe - (this.emoW.sad * 0.01), this.hipsRest.z);
+
+    // ---- Face
+    const em = vrm.expressionManager;
+    if (em) {
+      const face = {};
+      const speakingDamp = 1 - 0.35 * tk;
+      for (const e of EMOTIONS) {
+        const w = this.emoW[e] * this.intensity;
+        for (const [x, v] of Object.entries(FACES[e])) face[x] = (face[x] || 0) + v * w * speakingDamp;
+      }
+      if (face.surprised && !this.has('surprised')) { // fill: no surprised face -> open "oh" mouth, wide eyes via no-blink
+        face.oh = (face.oh || 0) + face.surprised * 0.55; delete face.surprised;
+      }
+      if (face.relaxed && !this.has('relaxed')) { face.happy = (face.happy || 0) + face.relaxed * 0.5; delete face.relaxed; }
+      // Blink (skip while eyes already closed by smile)
+      this.blinkT -= dt;
+      if (this.blinkT <= 0) { this.blinkW = 1; this.blinkT = 1.8 + Math.random() * 4; if (Math.random() < 0.2) this.blinkT = 0.25; }
+      this.blinkW = Math.max(0, this.blinkW - dt * 7);
+      const blink = Math.sin(this.blinkW * Math.PI) * (1 - Math.min(1, (face.happy || 0) * 1.4)) * (this.emotion === 'surprised' ? 0.3 : 1);
+      for (const v of VOWELS) this.mouth[v] += (this.mouthTarget[v] - this.mouth[v]) * k(22);
+      if (this.poke > 0.5) face.surprised = Math.max(face.surprised || 0, 0);
+      const set = (n, w) => { if (this.has(n)) em.setValue(n, Math.min(1, Math.max(0, w))); };
+      for (const n of ['happy', 'angry', 'sad', 'surprised', 'relaxed']) set(n, face[n] || 0);
+      for (const v of VOWELS) set(v, this.mouth[v] + (face[v] || 0));
+      set('blink', blink);
+    }
+    // Eyes look at the camera, with tiny saccades
+    this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8), this.camera.position.y + 0.03 * Math.sin(t * 1.1), this.camera.position.z);
+    vrm.update(dt);
+
+    // Camera ease
+    if (this.camTarget) {
+      this.camera.position.lerp(this.camTarget.pos, k(4));
+      this.camLook.lerp(this.camTarget.look, k(4));
+      this.camera.lookAt(this.camLook);
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  start() { const loop = () => { this.update(); requestAnimationFrame(loop); }; loop(); }
+}

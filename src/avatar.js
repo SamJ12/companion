@@ -108,7 +108,7 @@ export class Avatar {
     for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'])
       this.bones[n] = vrm.humanoid.getNormalizedBoneNode(n);
     this.hipsRest = this.bones.hips.position.clone();
-    this.mixer = null; this.action = null; this.animActive = false; this.cleanQ = null; this.clips = null; this.pendingClip = null; this.performing = null;
+    this.mixer = null; this.action = null; this.animActive = false; this.cleanQ = null; this.talkClip = null; this.clips = null; this.pendingClip = null; this.performing = null;
     vrm.scene.updateMatrixWorld(true);
     this.hipsWorldH = this.bones.hips.getWorldPosition(new THREE.Vector3()).y - vrm.scene.getWorldPosition(new THREE.Vector3()).y;
     // Modest skirt: stiffer, heavier skirt physics so spins and kicks don't flip it up.
@@ -181,6 +181,29 @@ export class Avatar {
     if (e.action !== this.action || !this.onceDone) return;
     const cb = this.onceDone; this.onceDone = null; cb();
   }
+  // ---- Talking body language: a clip per sentence, started at a random point, kept going while the feeling stays the same.
+  talk(clip) {
+    if (this.performing || !this.mixer || !this.clips?.[clip]) return false;
+    if (this.talkClip === clip && this.action?.getClip().name === clip) return true;   // same feeling: keep the gesture flowing
+    const a = this.mixer.clipAction(this.clips[clip]), d = this.clips[clip].duration;
+    a.reset().setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false;
+    a.time = d > 6 ? Math.random() * (d - 3) : Math.random() * d * 0.3;
+    a.setEffectiveTimeScale(0.94 + Math.random() * 0.12).setEffectiveWeight(1);
+    if (this.action && this.action !== a) a.crossFadeFrom(this.action, 0.45, false); else a.fadeIn(0.45);
+    a.play();
+    this.action = a; this.animActive = true; this.since = 0; this.onceDone = null; this.momentPlaying = null; this.talkClip = clip;
+    return true;
+  }
+  endTalk() {
+    if (!this.talkClip) return;
+    this.talkClip = null;
+    if (this.performing) return;
+    const mood = EMO_CLIPS[this.emotion] && this.clips?.[EMO_CLIPS[this.emotion]];
+    if (mood) this.play(EMO_CLIPS[this.emotion], 0.8);
+    else if (this.clips?.idle_shift_weight && Math.random() < 0.4) { this.momentPlaying = 'idle_shift_weight'; this.playOnce('idle_shift_weight', 0.6, () => this.backToIdle(0.8)); }
+    else this.backToIdle(0.8 + Math.random() * 0.4);
+  }
+
   // Energy: dancing and push-ups tire her out; it comes back slowly while she rests.
   get tired() { return this.energy < 0.35; }
   // Getting tired shows once (the tired wobble plays one time after the move), then she's back to her normal idle.
@@ -288,7 +311,7 @@ export class Avatar {
     this.emotion = e; this.intensity = intensity;
     // Body: if a real clip exists for this mood, play it; otherwise go back to idle.
     // A mood clip is held for a few seconds so a quick next sentence doesn't cut it off.
-    if (!this.clips || this.performing) return;
+    if (!this.clips || this.performing || this.talkClip) return;
     const want = EMO_CLIPS[e] && this.clips[EMO_CLIPS[e]] ? EMO_CLIPS[e] : this.idleClip;
     if (want === this.idleClip && this.momentPlaying && this.onceDone) return; // let a little idle moment finish
     const cur = this.action && this.action.getClip().name;

@@ -86,7 +86,7 @@ async function loadModel(url, label) {
   try {
     if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
-    await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
+    await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss', 'talk_casual_attitude', 'talk_easygoing', 'talk_passionate', 'talk_sassy', 'talk_frustrated', 'talk_pointing_fed_up', 'talk_secret'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (label) toast(`${label} is ready.`);
     return true;
@@ -116,7 +116,7 @@ const GESTURES = {
 function caps() {
   const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
   const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
-  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired };
+  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.level >= 3 && !secretUsed && !!avatar.clips?.talk_secret };
 }
 function pickDance(aiStyle, userText, mood) {
   const wantNew = /differ|another|other|new|else|again but|change/i.test(userText || '');
@@ -132,6 +132,26 @@ function pickDance(aiStyle, userText, mood) {
   if (wantNew && !fresh.length) fresh = Object.keys(DANCE_INFO).filter(c => avatar.clips?.[c] && c !== lastDance);
   const pool = fresh.length ? fresh : clips;
   return pool[Math.floor(Math.random() * pool.length)];
+}
+// ---- Talk director: pick body language per sentence from her emotion (and whether you were rude), with randomness.
+const TALK = {
+  neutral:   [['talk_casual_attitude', 0.4], ['talk_easygoing', 0.3], [null, 0.3]],
+  relaxed:   [['talk_easygoing', 0.55], ['talk_casual_attitude', 0.2], [null, 0.25]],
+  happy:     [['talk_passionate', 0.6], ['talk_casual_attitude', 0.2], ['talk_easygoing', 0.1], [null, 0.1]],
+  surprised: [['talk_passionate', 0.5], ['talk_sassy', 0.2], [null, 0.3]],
+  shy:       [['talk_easygoing', 0.3], [null, 0.7]],
+  angry:     [['talk_sassy', 0.45], ['talk_frustrated', 0.45], [null, 0.1]],
+  angryAtYou:[['talk_pointing_fed_up', 0.6], ['talk_frustrated', 0.4]],
+  sad: [[null, 1]], tired: [[null, 1]],
+};
+let turnRude = false, secretUsed = false, lastTalk = null;
+function pickTalk(emotion) {
+  const key = emotion === 'angry' && (turnRude || bond.rel.trust < 30) ? 'angryAtYou' : emotion;
+  const pool = (TALK[key] || TALK.neutral).filter(([c]) => !c || avatar.clips?.[c]);
+  if (lastTalk && pool.some(([c]) => c === lastTalk) && Math.random() < 0.55) return lastTalk;  // keep the same gesture flowing
+  let r = Math.random() * pool.reduce((s, [, w]) => s + w, 0);
+  for (const [c, w] of pool) if ((r -= w) <= 0) return c;
+  return null;
 }
 async function perform(reply) {
   const my = ++runId;
@@ -154,8 +174,15 @@ async function perform(reply) {
     if (my !== runId) return;
     avatar.setEmotion(p.emotion); setMood(p.emotion);
     caption(esc(p.text));
+    if (!danced) {
+      const secret = parts.actions.includes('talk:secret') && !secretUsed && avatar.clips?.talk_secret;
+      const c = secret ? 'talk_secret' : pickTalk(p.emotion);
+      if (secret) secretUsed = true;
+      if (c) { avatar.talk(c); lastTalk = c; } else if (avatar.talkClip) { avatar.endTalk(); lastTalk = null; }
+    }
     await voice.speak(p.text);
   }
+  avatar.endTalk(); lastTalk = null;
   if (my !== runId) return;
   if (danced) return setTimeout(() => my === runId && caption(''), 2500);
   // Strong moods linger like a real person's; light ones fade quickly.
@@ -182,7 +209,8 @@ async function send(text) {
   const userText = text, bx = extractBond(reply);
   reply = bx.text;
   if (bx.nick && !bond.rel.nickname) { bond.rel.nickname = bx.nick; bond.persist(); }
-  const up = bond.apply({ ...(bx.delta || guessBond(userText)), words: userText.trim().split(/\s+/).length });
+  const dlt = bx.delta || guessBond(userText); turnRude = (dlt.trust || 0) < 0;
+  const up = bond.apply({ ...dlt, words: userText.trim().split(/\s+/).length });
   renderLevel();
   history.push({ role: 'assistant', content: reply });
   bond.saveHistory(history);
@@ -274,7 +302,7 @@ $('#bmem').addEventListener('click', e => { const b = e.target.closest('[data-i]
 let resetArm = 0;
 $('#resetbrain').addEventListener('click', () => {
   if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#resetbrain').textContent = 'Tap again to erase everything'; setTimeout(() => $('#resetbrain').textContent = 'Reset her memory & relationship', 4000); return; }
-  bond.resetAll(); history = []; resetArm = 0; renderLevel(); renderBond(); $('#resetbrain').textContent = 'Reset her memory & relationship'; toast('Fresh start. She doesn\'t remember you anymore.');
+  bond.resetAll(); history = []; secretUsed = false; resetArm = 0; renderLevel(); renderBond(); $('#resetbrain').textContent = 'Reset her memory & relationship'; toast('Fresh start. She doesn\'t remember you anymore.');
 });
 // Content mode
 const MODE_NOTES = { family: 'No swearing, no innuendo, no romance.', normal: 'PG-13: mild language and light teasing.', adult: 'Swearing and raunchy, crude humor. Flirting only with characters marked as adults; never explicit.' };

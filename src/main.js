@@ -85,7 +85,7 @@ async function loadModel(url, label) {
   try {
     if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
-    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/hiphop.json', 'anims/arms_hiphop.json', 'anims/northern_soul.json', 'anims/northern_soul_spin.json', 'anims/dance_pose.json', 'anims/angry.json', 'anims/defeated.json'].map(u => u + '?v=' + BUILD));
+    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/hiphop.json', 'anims/arms_hiphop.json', 'anims/northern_soul.json', 'anims/northern_soul_spin.json', 'anims/dance_pose.json', 'anims/angry.json', 'anims/defeated.json', 'anims/praying.json'].map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (label) toast(`${label} is ready.`);
     return true;
@@ -108,9 +108,11 @@ const DANCE_INFO = {
   northern_soul_spin: ['Northern soul spin', 'northern soul footwork with big spins (showy, joyful, retro)'],
   rumba: ['Rumba', 'slow smooth latin rumba (romantic, flirty, calm, sensual)'],
 };
+const GESTURES = { pray: { clip: 'praying', desc: 'kneel and pray with hands together (wishing them luck, hoping for something, sad or scary news, begging "please", deep gratitude)' } };
 function caps() {
   const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
-  return { dances, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0] };
+  const gestures = Object.keys(GESTURES).filter(g => avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
+  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0] };
 }
 function pickDance(aiStyle, userText, mood) {
   const wantNew = /differ|another|other|new|else|again but|change/i.test(userText || '');
@@ -131,6 +133,11 @@ async function perform(reply) {
   const my = ++runId;
   const parts = parseReply(reply);
   let danced = false;
+  const gesture = parts.actions.find(a => a.startsWith('gesture:'));
+  if (gesture && !parts.actions.some(a => a.startsWith('dance'))) {
+    const g = GESTURES[gesture.split(':')[1]];
+    if (g && avatar.clips?.[g.clip]) { avatar.finishChance = 0; danced = avatar.perform(g.clip, 1); }
+  }
   const dance = parts.actions.find(a => a.startsWith('dance'));
   if (dance) {
     const lastUser = [...history].reverse().find(h => h.role === 'user')?.content || '';

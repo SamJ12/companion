@@ -28,7 +28,7 @@ ${dances}
 When the user asks you to dance, agree and put exactly one of those tags at the end of your reply.
 Pick the one that fits their request and the mood. ${caps.lastDance ? `Your last dance was "${caps.lastDanceName}". If they ask for a different, another or new dance, pick a different one.` : ''}
 If they ask what dances or moves you can do, name them naturally (by name, not by tag).
-` : ''}You can also react to being tapped, show moods with your whole body, and look at the user.
+` : ''}${(caps.gestures || []).length ? `You can also do these body gestures; add the tag at the end of your reply only when the moment truly calls for it (rarely, not every message):\n${caps.gestures.map(g => `[gesture:${g.id}] = ${g.desc}`).join('\n')}\n` : ''}You can also react to being tapped, show moods with your whole body, and look at the user.
 ${MODES[caps.mode] || MODES.normal}
 ${caps.mode === 'adult' ? (caps.adultChar ? 'You are an adult character: playful flirting and suggestive innuendo are okay, but nothing explicit.' : 'You look young, so never flirt sexually or make sexual remarks about yourself or the user, whatever they ask; crude humor and swearing only.') : ''}
 ${caps.bond || ''}
@@ -40,6 +40,7 @@ export function parseReply(text) {
   text = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
   const actions = [];
   text = text.replace(/\[dance(?::(\w+))?\]/gi, (_, style) => { actions.push('dance' + (style ? ':' + style.toLowerCase() : '')); return ''; });
+  text = text.replace(/\[gesture:(\w+)\]/gi, (_, g) => { actions.push('gesture:' + g.toLowerCase()); return ''; });
   const re = /\[(\w+)\]/g; const out = []; let m, last = 0, emo = 'neutral';
   while ((m = re.exec(text))) {
     const chunk = text.slice(last, m.index).trim();
@@ -116,6 +117,7 @@ const RULES = [
   [/what (dances|moves)|which dance|can you dance\?/, () => `[happy] I can do hip hop, arms hip hop, northern soul, a northern soul spin and a smooth rumba! [relaxed] Just ask for one.`],
   [/danc|rumba|groove|hip ?hop|soul/, () => pick([`[happy] Ooh, you want a show? [happy] Okay, watch this! [dance]`, `[shy] Only for you. [relaxed] Something smooth, then. [dance]`])],
   [/key|api|model|import|vrm/, () => `[relaxed] Tap the gear up top. [happy] You can plug in your own AI key, change my voice, or even give me a whole new body.`],
+  [/pray|wish me luck|fingers crossed|hope (it|i|so)|please please/, () => `[relaxed] Of course. [relaxed] I'll pray for you, it's going to be okay. [gesture:pray]`],
   [/bye|good night|see you|later/, () => `[sad] Leaving already? [happy] Okay, come back soon, I'll be right here.`],
   [/thank/, () => `[happy] Anytime! [shy] That's what I'm here for.`],
 ];

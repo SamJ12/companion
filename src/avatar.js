@@ -180,10 +180,10 @@ export class Avatar {
   setFraming(f) { this.framing = f; this.frame(); }
   // One-off performance (dance, wave...). Ends exactly at the end of a loop (never mid-move),
   // then she strikes her finishing pose (if loaded) before easing back to idle.
-  perform(name, times = 2) {
+  perform(name, loops) {
     const clip = this.clips?.[name]; if (!clip) return false;
     this.performing = name;
-    this.perfLoops = Math.max(1, Math.round(12 / clip.duration));
+    this.perfLoops = loops || Math.max(1, Math.round(12 / clip.duration));
     this.play(name, 0.6);
     this.setFraming('full');
     return true;

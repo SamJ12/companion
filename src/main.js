@@ -166,13 +166,16 @@ const ENGINES = [
   { id: 'openai', name: 'OpenAI', note: 'Expressive voices · your key', icon: '<circle cx="12" cy="12" r="7"/>' },
 ];
 let vEngine = voice.cfg.engine;
+const EVOICES = [['cgSgspJ2msm6clMCkdW9', 'Jessica', 'Young, playful, expressive'], ['Xb7hH8MSUJpSbSDYk0k2', 'Alice', 'Clear, confident, British'], ['EXAVITQu4vr4xnSDxMaL', 'Sarah', 'Soft, warm, young'], ['FGY2WhTYpPnrIDTdsKH5', 'Laura', 'Upbeat, quirky'], ['pFZP5JQG7iQjIQuC4Bku', 'Lily', 'Velvety, gentle'], ['XB0fDUnXU5powFXDhCwa', 'Charlotte', 'Sultry, smooth']];
+function renderEVoices() { const cur = $('#evoice').value; $('#evoices').innerHTML = EVOICES.map(([id, n, d]) => `<button type="button" class="vopt" data-v="${id}" aria-pressed="${id === cur}"><span><b>${n}</b><span>${d}</span></span></button>`).join(''); }
+$('#evoices').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; $('#evoice').value = b.dataset.v; renderEVoices(); voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! Do you like this voice?'); });
 function fillVoice() {
   vEngine = voice.cfg.engine;
   $('#engines').innerHTML = ENGINES.map(e => `<button type="button" class="vopt" data-e="${e.id}" aria-pressed="${e.id === vEngine}"><span class="dot"><svg class="ic" viewBox="0 0 24 24" style="width:20px;height:20px">${e.icon}</svg></span><span><b>${e.name}</b><span>${e.note}</span></span></button>`).join('');
   const vs = voice.voices();
   $('#voicesel').innerHTML = '<option value="">Automatic</option>' + vs.map(v => `<option value="${esc(v.voiceURI)}">${esc(v.name)} · ${esc(v.lang)}</option>`).join('');
   $('#voicesel').value = voice.cfg.voiceURI || ''; $('#rate').value = voice.cfg.rate; $('#pitch').value = voice.cfg.pitch;
-  $('#okey').value = voice.cfg.openaiKey; $('#ovoice').value = voice.cfg.openaiVoice; $('#ekey').value = voice.cfg.elevenKey; $('#evoice').value = voice.cfg.elevenVoice;
+  $('#okey').value = voice.cfg.openaiKey; $('#ovoice').value = voice.cfg.openaiVoice; $('#ekey').value = voice.cfg.elevenKey; $('#evoice').value = voice.cfg.elevenVoice || 'cgSgspJ2msm6clMCkdW9'; renderEVoices();
   syncEngine();
 }
 function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-eleven').hidden = vEngine !== 'eleven'; $('#v-openai').hidden = vEngine !== 'openai'; $$('.vopt').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === vEngine)); }

@@ -184,7 +184,7 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
     <div class="vlist" id="engines"></div>
     <div class="grp" id="v-device"><h3>Device voice</h3><label>Voice<select id="voicesel"></select></label>
       <div class="row"><label>Speed<input id="rate" type="range" min="0.6" max="1.6" step="0.05"></label><label>Pitch<input id="pitch" type="range" min="0.5" max="2" step="0.05"></label></div></div>
-    <div class="grp" id="v-eleven"><h3>ElevenLabs</h3><label>API key<input id="ekey" type="password" placeholder="Paste your ElevenLabs key"></label><label>Voice ID<input id="evoice" placeholder="Any voice, including cloned ones"></label></div>
+    <div class="grp" id="v-eleven"><h3>ElevenLabs</h3><label>API key<input id="ekey" type="password" placeholder="Paste your ElevenLabs key"></label><div class="vlist" id="evoices"></div><label>Or paste any voice ID (incl. cloned)<input id="evoice"></label></div>
     <div class="grp" id="v-openai"><h3>OpenAI voice</h3><label>API key<input id="okey" type="password" placeholder="sk-…"></label><label>Voice<select id="ovoice"><option>nova</option><option>shimmer</option><option>coral</option><option>sage</option><option>ballad</option><option>alloy</option><option>echo</option><option>onyx</option></select></label></div>
     <div class="row"><button class="btn ghost" id="vtest" type="button">Preview</button><button class="btn" id="vsave" type="button">Save</button></div>
   </div>

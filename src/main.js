@@ -373,7 +373,7 @@ $('#check').addEventListener('click', async () => {
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
-avatar.start(); window.__av = avatar; window.__lvup = l => levelUp(l);
+avatar.start(); window.__av = avatar; window.__voice = voice; window.__lvup = l => levelUp(l);
 loadModel('default').then(async () => {
   $('#loading').classList.add('done');
   await new Promise(r => setTimeout(r, 600));

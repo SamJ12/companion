@@ -346,7 +346,7 @@ export class Avatar {
       if (this.blinkT <= 0) { this.blinkW = 1; this.blinkT = 1.8 + Math.random() * 4; if (Math.random() < 0.2) this.blinkT = 0.25; }
       this.blinkW = Math.max(0, this.blinkW - dt * 7);
       const blink = Math.sin(this.blinkW * Math.PI) * (1 - Math.min(1, (face.happy || 0) * 1.4)) * (this.emotion === 'surprised' ? 0.3 : 1);
-      for (const v of VOWELS) this.mouth[v] += (this.mouthTarget[v] - this.mouth[v]) * k(22);
+      for (const v of VOWELS) { const tg = this.mouthTarget[v]; this.mouth[v] += (tg - this.mouth[v]) * k(tg < this.mouth[v] ? 30 : 24); }
       if (this.poke > 0.5) face.surprised = Math.max(face.surprised || 0, 0);
       const set = (n, w) => { if (this.has(n)) em.setValue(n, Math.min(1, Math.max(0, w))); };
       for (const n of ['happy', 'angry', 'sad', 'surprised', 'relaxed']) set(n, face[n] || 0);

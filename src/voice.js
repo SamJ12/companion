@@ -2,17 +2,35 @@
 //  1) Device voice (free): speechSynthesis + text-based vowel timeline (re-synced on word boundaries)
 //  2) Cloud voice (user's own key: OpenAI or ElevenLabs): real audio, mouth driven by audio analysis
 const VMAP = { a: 'aa', i: 'ih', y: 'ih', u: 'ou', w: 'ou', e: 'ee', o: 'oh' };
+// Letter -> mouth shape. Looks at neighbours for digraphs (oo, ee, sh, th...). Returns [shape, openness 0..1].
+export function viseme(s, i) {
+  const c = (s[i] || '').toLowerCase(), n = (s[i + 1] || '').toLowerCase(), p = (s[i - 1] || '').toLowerCase(), d = c + n, pd = p + c;
+  if (!/[a-z]/.test(c)) return [null, 0];
+  if (d === 'oo' || pd === 'oo') return ['ou', 0.75];
+  if (d === 'ee' || d === 'ea' || pd === 'ee' || pd === 'ea') return ['ee', 0.6];
+  if (d === 'ou' || d === 'ow') return ['oh', 0.85];
+  if (pd === 'ou' || pd === 'ow') return ['ou', 0.6];
+  if (d === 'ai' || d === 'ay') return ['aa', 0.85];
+  if (d === 'th' || pd === 'th') return ['ih', 0.22];
+  if (d === 'sh' || d === 'ch' || pd === 'sh' || pd === 'ch') return ['ou', 0.45];
+  switch (c) {
+    case 'a': return ['aa', 1]; case 'o': return ['oh', 0.9]; case 'u': return ['ou', 0.8];
+    case 'e': return [i === s.length - 1 || !/[a-z]/i.test(n) ? 'ih' : 'ee', 0.65]; case 'i': return ['ih', 0.75]; case 'y': return ['ih', 0.55];
+    case 'm': case 'b': case 'p': return [null, 0];          // lips closed
+    case 'f': case 'v': return ['ih', 0.18];                 // lip on teeth
+    case 'w': case 'q': return ['ou', 0.65];
+    case 'r': return ['ou', 0.35]; case 'j': return ['ou', 0.45];
+    default: return ['ih', 0.28];                            // l n t d s z k g h x c
+  }
+}
 
 function timeline(text, cps) {
   const out = []; let t = 0; let last = 'aa';
   for (let i = 0; i < text.length; i++) {
     const c = text[i].toLowerCase();
-    let d = 1 / cps, shape = null, open = 0;
-    if (VMAP[c]) { shape = last = VMAP[c]; open = 0.85 + Math.random() * 0.15; }
-    else if ('bmp'.includes(c)) { open = 0; d *= 0.9; }
-    else if ('fv'.includes(c)) { shape = 'ih'; open = 0.15; }
-    else if (/[a-z0-9]/.test(c)) { shape = last; open = 0.3; }
-    else if (/[.!?]/.test(c)) { d = 0.28; }
+    let d = 1 / cps, [shape, open] = viseme(text, i);
+    if (shape) last = shape;
+    if (/[.!?]/.test(c)) { d = 0.28; }
     else if (/[,;:]/.test(c)) { d = 0.16; }
     else { open = 0.05; shape = last; }
     out.push({ t, d, shape, open, i }); t += d;
@@ -105,6 +123,49 @@ export class Voice {
     return vs.find(v => /female|samantha|google us english|zira|aria|jenny/i.test(v.name)) || vs[0];
   }
 
+  // ElevenLabs with timestamps: we know exactly when every letter is spoken, so the mouth shapes each sound in sync.
+  async speakEleven(text) {
+    const res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(this.cfg.elevenVoice || 'cgSgspJ2msm6clMCkdW9') + '/with-timestamps', {
+      method: 'POST', headers: { 'xi-api-key': this.cfg.elevenKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true } }),
+    });
+    if (!res.ok) { let d = ''; try { const j = await res.json(); d = j.detail?.message || j.detail?.status || JSON.stringify(j.detail || j).slice(0, 140); } catch { } throw new Error(res.status + (d ? ': ' + d : '')); }
+    const j = await res.json();
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const bin = Uint8Array.from(atob(j.audio_base64), c => c.charCodeAt(0)).buffer;
+    const buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(bin, ok, bad));
+    const al = j.alignment || j.normalized_alignment;
+    if (!al) return this.playAnalysed(buf);
+    const chars = al.characters, st = al.character_start_times_seconds, en = al.character_end_times_seconds, s = chars.join('');
+    const vis = chars.map((_, i) => viseme(s, i));
+    const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src;
+    const an = this.ctx.createAnalyser(); an.fftSize = 512; src.connect(an); an.connect(this.ctx.destination);
+    const data = new Uint8Array(an.fftSize);
+    this.avatar.setTalking(true);
+    const t0 = this.ctx.currentTime + 0.05; src.start(t0);
+    let idx = 0, env = 0.6;
+    await new Promise(done => {
+      src.onended = done;
+      const step = () => {
+        if (this.cancelled) return done();
+        const t = this.ctx.currentTime - t0 + 0.04;               // tiny lead: lips move just before the sound
+        while (idx < st.length - 1 && st[idx + 1] <= t) idx++;
+        while (idx > 0 && st[idx] > t) idx--;
+        // loudness envelope scales how wide she opens (emphasis), smoothed
+        an.getByteTimeDomainData(data); let sum = 0; for (let k = 0; k < data.length; k++) { const x = (data[k] - 128) / 128; sum += x * x; }
+        const rms = Math.sqrt(sum / data.length); env += (Math.min(1.25, 0.45 + rms * 4) - env) * 0.3;
+        const inChar = t >= st[idx] && t <= en[idx] + 0.02;
+        const [sh, op] = inChar ? vis[idx] : [null, 0];
+        const nx = vis[idx + 1] || [null, 0], frac = inChar ? Math.min(1, (t - st[idx]) / Math.max(0.03, en[idx] - st[idx])) : 0;
+        const w = {}; if (sh) w[sh] = op * (1 - frac * 0.35); if (nx[0] && frac > 0.5) w[nx[0]] = (w[nx[0]] || 0) + nx[1] * (frac - 0.5) * 0.7;  // blend into the next sound
+        this.avatar.setMouth(w, env);
+        requestAnimationFrame(step);
+      };
+      step();
+    });
+    this.avatar.setTalking(false); this.avatar.setMouth({});
+  }
+
   async speakCloud(text) {
     let res;
     if (this.cfg.engine === 'openai') {
@@ -113,15 +174,17 @@ export class Voice {
         body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: this.cfg.openaiVoice || 'nova', input: text, response_format: 'mp3' }),
       });
     } else {
-      res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(this.cfg.elevenVoice || 'cgSgspJ2msm6clMCkdW9'), {
-        method: 'POST', headers: { 'xi-api-key': this.cfg.elevenKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
-        body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true } }),
-      });
+      return this.speakEleven(text);
     }
     if (!res.ok) { let d = ''; try { const j = await res.json(); d = j.detail?.message || j.detail?.status || j.error?.message || JSON.stringify(j.detail || j).slice(0, 140); } catch { } throw new Error(res.status + (d ? ': ' + d : '')); }
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const ab = await res.arrayBuffer();
     const buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(ab, ok, bad));
+    return this.playAnalysed(buf);
+  }
+
+  // Fallback lip-sync from the audio itself (used for OpenAI voices).
+  async playAnalysed(buf) {
     const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src;
     const an = this.ctx.createAnalyser(); an.fftSize = 1024;
     src.connect(an); an.connect(this.ctx.destination);

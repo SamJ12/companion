@@ -32,5 +32,7 @@ for (const tr of clip.tracks) {
     tracks.push({ b: bone, p: 'p', t: Array.from(tr.times, r4), v: Array.from(tr.values, x => r4(x / hipsH)) });
   }
 }
-fs.writeFileSync(out, JSON.stringify({ name: out.split('/').pop().replace('.json',''), duration: clip.duration, tracks }));
+const pose = clip.duration < 0.2;
+if (pose) for (const t of tracks) if (t.b === 'hips') { if (t.p === 'q') t.v = [0, 0, 0, 1]; else t.v = [0, 1, 0]; t.t = [0]; } // still pose: keep body upright, centred
+fs.writeFileSync(out, JSON.stringify({ name: out.split('/').pop().replace('.json',''), duration: pose ? 1 : clip.duration, pose, tracks }));
 console.log(out, clip.duration.toFixed(2) + 's', tracks.length, 'tracks', (fs.statSync(out).size/1024|0) + 'KB');

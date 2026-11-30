@@ -7,6 +7,8 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
 // Which motion-capture clip plays for each mood (added as clips arrive).
 export const EMO_CLIPS = { angry: 'angry' };
+// Idle groups per body style; the avatar rotates through them so it never looks frozen.
+export const IDLE_SETS = { feminine: ['breathing_idle'], masculine: ['breathing_idle'] };
 export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relaxed', 'shy'];
 const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
 
@@ -113,9 +115,12 @@ export class Avatar {
           else tracks.push(new THREE.VectorKeyframeTrack(node.name + '.position', tr.t, tr.v.map((x, i) => (v0 && i % 3 !== 1 ? -x : x) * this.hipsWorldH)));
         }
         this.clips[d.name] = new THREE.AnimationClip(d.name, d.duration, tracks);
+        this.clips[d.name].userData = { pose: !!d.pose };
       } catch (e) { console.warn('anim failed', url, e); }
     }
-    this.idleClip = this.clips.breathing_idle ? 'breathing_idle' : Object.keys(this.clips)[0];
+    this.idles = (IDLE_SETS[this.bodyStyle || 'feminine'] || []).filter(n => this.clips[n]);
+    if (!this.idles.length) this.idles = Object.keys(this.clips).slice(0, 1);
+    this.idleClip = this.idles[0];
     if (this.idleClip) this.play(this.idleClip, 0);
   }
   play(name, fade = 0.6) {
@@ -124,7 +129,13 @@ export class Avatar {
     if (this.action === next) return;
     next.reset().setEffectiveWeight(1).fadeIn(fade).play();
     if (this.action) this.action.fadeOut(fade);
-    this.action = next; this.animActive = true;
+    this.action = next; this.animActive = true; this.since = 0;
+  }
+  nextIdle() {
+    if (this.idles.length < 2) return;
+    const others = this.idles.filter(n => n !== this.idleClip);
+    this.idleClip = others[Math.floor(Math.random() * others.length)];
+    this.play(this.idleClip, 1.2);
   }
 
   report() {
@@ -222,12 +233,20 @@ export class Avatar {
     const add = (n, x, y, z) => { const p = P[n] || (P[n] = [0, 0, 0]); p[0] += x; p[1] += y; p[2] += z; };
     const breathe = Math.sin(t * 1.6);
     const A = this.animActive;
-    if (this.mixer) this.mixer.update(dt);
+    if (this.mixer) {
+      this.mixer.update(dt); this.since = (this.since || 0) + dt;
+      const cur = this.action && this.action.getClip();
+      if (cur && cur.name === this.idleClip && !this.performing && this.emotion === 'neutral' && this.since > Math.max(9, cur.duration * 1.5)) this.nextIdle();
+    }
     if (!A) {
     add('leftUpperArm', 0, 0, -1.22); add('rightUpperArm', 0, 0, 1.22);
     add('leftLowerArm', 0, -0.18, 0); add('rightLowerArm', 0, 0.18, 0);
     add('spine', 0.015 * breathe, 0, 0); add('chest', -0.02 * breathe, 0, 0);
     add('leftShoulder', 0, 0, 0.015 * breathe); add('rightShoulder', 0, 0, -0.015 * breathe);
+    }
+    const onPose = A && this.action && this.action.getClip().userData?.pose;
+    if (!A || onPose) {
+    if (onPose) { add('spine', 0.015 * breathe, 0, 0); add('chest', -0.02 * breathe, 0, 0); add('leftShoulder', 0, 0, 0.015 * breathe); add('rightShoulder', 0, 0, -0.015 * breathe); }
     const sway = Math.sin(t * 0.45);
     add('hips', 0, 0.03 * Math.sin(t * 0.3), 0.025 * sway);
     add('spine', 0, 0, -0.02 * sway);

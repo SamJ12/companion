@@ -350,8 +350,22 @@ export class Avatar {
       if (this.poke > 0.5) face.surprised = Math.max(face.surprised || 0, 0);
       const set = (n, w) => { if (this.has(n)) em.setValue(n, Math.min(1, Math.max(0, w))); };
       for (const n of ['happy', 'angry', 'sad', 'surprised', 'relaxed']) set(n, face[n] || 0);
-      for (const v of VOWELS) set(v, this.mouth[v] + (face[v] || 0));
+      // Lip-sync works on any model: sounds whose mouth shape the model lacks are sent to the closest shape it has.
+      const FALL = { ih: ['ee', 'aa'], ee: ['ih', 'aa'], ou: ['oh', 'aa'], oh: ['ou', 'aa'], aa: ['oh', 'ih', 'ee', 'ou'] };
+      const out = {};
+      for (const v of VOWELS) {
+        const w = this.mouth[v] + (face[v] || 0); if (w <= 0) continue;
+        const tgt = this.has(v) ? v : FALL[v].find(f => this.has(f));
+        if (tgt) out[tgt] = Math.max(out[tgt] || 0, w * (tgt === v ? 1 : 0.8));
+        else this.jawFallback = Math.max(this.jawFallback || 0, w);   // no mouth shapes at all: open the jaw bone
+      }
+      for (const v of VOWELS) set(v, out[v] || 0);
       set('blink', Math.min(1, blink + (face.blink || 0)));
+    }
+    if (this.jawFallback !== undefined) {
+      const jaw = this.vrm.humanoid.getNormalizedBoneNode('jaw');
+      if (jaw) jaw.rotation.x = 0.25 * this.jawFallback;
+      this.jawFallback = 0;
     }
     // Eyes look at the camera, with tiny saccades
     this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8), this.camera.position.y + 0.03 * Math.sin(t * 1.1), this.camera.position.z);

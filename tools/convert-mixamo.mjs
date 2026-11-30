@@ -27,7 +27,9 @@ for (const tr of clip.tracks) {
   if (prop === 'quaternion') {
     const vals = Array.from(tr.values);
     for (let i = 0; i < vals.length; i += 4) { q.fromArray(vals, i).premultiply(pRest).multiply(rInv).toArray(vals, i); }
-    tracks.push({ b: bone, p: 'q', t: Array.from(tr.times, r4), v: vals.map(r4) });
+    const T = tr.times, n = T.length, first = new THREE.Quaternion().fromArray(vals, 0), qq = new THREE.Quaternion();
+    for (let i = 0; i < n; i++) { const w = (T[i] - (T[n - 1] - 0.3)) / 0.3; if (w > 0 && n > 2) { qq.fromArray(vals, i * 4).slerp(first, Math.min(1, w)).toArray(vals, i * 4); } }
+    tracks.push({ b: bone, p: 'q', t: Array.from(T, r4), v: vals.map(r4) });
   } else if (prop === 'position' && bone === 'hips') {
     // In place: remove travel across the floor (moving average over ~1.5s), keep the local hip motion.
     const v = Array.from(tr.values, x => x / hipsH), T = tr.times, n = T.length, out = v.slice();
@@ -35,6 +37,9 @@ for (const tr of clip.tracks) {
       let s = 0, c = 0; for (let j = 0; j < n; j++) if (Math.abs(T[j] - T[i]) <= 0.75) { s += v[j * 3 + ax]; c++; }
       out[i * 3 + ax] = v[i * 3 + ax] - s / c;
     }
+    // Seamless loop: spread the start/end gap evenly over the clip so the hips never jump when it repeats.
+    const span = T[n - 1] - T[0] || 1;
+    for (const ax of [0, 1, 2]) { const gap = out[(n - 1) * 3 + ax] - out[ax]; for (let i = 0; i < n; i++) out[i * 3 + ax] -= gap * (T[i] - T[0]) / span; }
     tracks.push({ b: bone, p: 'p', t: Array.from(T, r4), v: out.map(r4) });
   }
 }

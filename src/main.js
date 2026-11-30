@@ -99,7 +99,7 @@ async function perform(reply) {
     const lastUser = [...history].reverse().find(h => h.role === 'user')?.content || '';
     const mood = parts.find(p => p.emotion !== 'neutral')?.emotion || avatar.emotion;
     const d = pickDance(dance.split(':')[1], lastUser, mood);
-    if (d) { lastDance = d; danced = avatar.perform(d, Math.max(2, Math.round(10 / avatar.clips[d].duration))); }
+    if (d) { lastDance = d; danced = avatar.perform(d); }
   }
   for (const p of parts) {
     if (my !== runId) return;

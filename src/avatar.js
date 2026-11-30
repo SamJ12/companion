@@ -107,6 +107,7 @@ export class Avatar {
     const vrm = this.vrm, h = vrm.humanoid, v0 = this.S === -1;
     const hipsH = Math.abs(this.hipsRest.y + 0) || 1;
     this.mixer = new THREE.AnimationMixer(vrm.scene);
+    this.mixer.addEventListener('loop', e => this._onLoop(e));
     this.clips = {};
     for (const url of urls) {
       try {
@@ -130,8 +131,10 @@ export class Avatar {
     const clip = this.clips?.[name]; if (!clip) return;
     const next = this.mixer.clipAction(clip);
     if (this.action === next) return;
-    next.reset().setEffectiveWeight(1).fadeIn(fade).play();
-    if (this.action) this.action.fadeOut(fade);
+    next.reset().setLoop(THREE.LoopRepeat, Infinity); next.clampWhenFinished = false;
+    next.setEffectiveTimeScale(1).setEffectiveWeight(1);
+    if (this.action) next.crossFadeFrom(this.action, fade, false); else next.fadeIn(fade);
+    next.play();
     this.action = next; this.animActive = true; this.since = 0;
   }
   nextIdle() {
@@ -171,25 +174,31 @@ export class Avatar {
 
   toggleFraming() { this.framing = { upper: 'full', full: 'face', face: 'upper' }[this.framing] || 'upper'; this.frame(); }
   setFraming(f) { this.framing = f; this.frame(); }
-  // One-off performance (dance, wave...). Loops `times`, then eases back to idle.
+  // One-off performance (dance, wave...). Ends exactly at the end of a loop (never mid-move),
+  // then she strikes her finishing pose (if loaded) before easing back to idle.
   perform(name, times = 2) {
     const clip = this.clips?.[name]; if (!clip) return false;
-    clearTimeout(this.perfT);
     this.performing = name;
-    this.play(name, 0.5);
+    this.perfLoops = Math.max(1, Math.round(12 / clip.duration));
+    this.play(name, 0.6);
     this.setFraming('full');
-    // Long dances are cut at ~15s; then she strikes her finishing pose (if loaded) before relaxing.
-    const ms = Math.min(clip.duration * times, 15) * 1000;
-    this.perfT = setTimeout(() => {
-      if (this.clips.dance_pose) { this.play('dance_pose', 0.45); this.perfT = setTimeout(() => this.stopPerform(), 2600); }
-      else this.stopPerform();
-    }, ms);
     return true;
+  }
+  _onLoop(e) {
+    if (!this.performing || e.action !== this.action || e.action.getClip().name !== this.performing) return;
+    if (--this.perfLoops > 0) return;
+    if (this.clips.dance_pose) {
+      this.performing = 'dance_pose';
+      const pose = this.mixer.clipAction(this.clips.dance_pose);
+      pose.reset().setLoop(THREE.LoopOnce, 1); pose.clampWhenFinished = true;
+      pose.crossFadeFrom(this.action, 0.5, false).play(); this.action = pose; this.since = 0;
+      clearTimeout(this.perfT); this.perfT = setTimeout(() => this.stopPerform(), 2600);
+    } else this.stopPerform();
   }
   stopPerform() {
     if (!this.performing) return;
     clearTimeout(this.perfT); this.performing = null;
-    this.play(this.idleClip, 0.8); this.setFraming('upper');
+    this.play(this.idleClip, 1.0); this.setFraming('upper');
   }
 
   setEmotion(e, intensity = 1) {

@@ -25,6 +25,8 @@ const FACES = {
   surprised: { surprised: 1 }, relaxed: { relaxed: 0.8 }, shy: { happy: 0.45, sad: 0.2 },
 };
 
+const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+
 export class Avatar {
   constructor(canvas) {
     this.canvas = canvas;
@@ -82,11 +84,45 @@ export class Avatar {
     for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'])
       this.bones[n] = vrm.humanoid.getNormalizedBoneNode(n);
     this.hipsRest = this.bones.hips.position.clone();
+    this.mixer = null; this.action = null; this.animActive = false;
+    vrm.scene.updateMatrixWorld(true);
+    this.hipsWorldH = this.bones.hips.getWorldPosition(new THREE.Vector3()).y - vrm.scene.getWorldPosition(new THREE.Vector3()).y;
     vrm.springBoneManager?.reset();
     for (let i = 0; i < 90; i++) vrm.update(1 / 60); // let hair/skirt physics settle before showing
     this.headY = this.bones.head.getWorldPosition(new THREE.Vector3()).y;
     this.resize();
     return this.report();
+  }
+
+  // Real motion-capture clips (converted from Mixamo to standard humanoid bones), retargeted to this model.
+  async loadAnims(urls) {
+    if (!this.vrm) return;
+    const vrm = this.vrm, h = vrm.humanoid, v0 = this.S === -1;
+    const hipsH = Math.abs(this.hipsRest.y + 0) || 1;
+    this.mixer = new THREE.AnimationMixer(vrm.scene);
+    this.clips = {};
+    for (const url of urls) {
+      try {
+        const d = await (await fetch(url)).json();
+        const tracks = [];
+        for (const tr of d.tracks) {
+          const node = h.getNormalizedBoneNode(tr.b); if (!node) continue;
+          if (tr.p === 'q') tracks.push(new THREE.QuaternionKeyframeTrack(node.name + '.quaternion', tr.t, tr.v.map((x, i) => v0 && i % 2 === 0 ? -x : x)));
+          else tracks.push(new THREE.VectorKeyframeTrack(node.name + '.position', tr.t, tr.v.map((x, i) => (v0 && i % 3 !== 1 ? -x : x) * this.hipsWorldH)));
+        }
+        this.clips[d.name] = new THREE.AnimationClip(d.name, d.duration, tracks);
+      } catch (e) { console.warn('anim failed', url, e); }
+    }
+    const first = Object.keys(this.clips)[0];
+    if (first) this.play(first, 0);
+  }
+  play(name, fade = 0.6) {
+    const clip = this.clips?.[name]; if (!clip) return;
+    const next = this.mixer.clipAction(clip);
+    if (this.action === next) return;
+    next.reset().setEffectiveWeight(1).fadeIn(fade).play();
+    if (this.action) this.action.fadeOut(fade);
+    this.action = next; this.animActive = true;
   }
 
   report() {
@@ -140,7 +176,8 @@ export class Avatar {
 
   rot(name, x, y, z) {
     const b = this.bones[name]; if (!b) return;
-    b.rotation.set(x * this.S, y, z * this.S);
+    if (this.animActive) { if (!x && !y && !z) return; _q.setFromEuler(_e.set(x * this.S, y, z * this.S)); b.quaternion.multiply(_q); }
+    else b.rotation.set(x * this.S, y, z * this.S);
   }
 
   update() {
@@ -160,6 +197,9 @@ export class Avatar {
     const P = {};
     const add = (n, x, y, z) => { const p = P[n] || (P[n] = [0, 0, 0]); p[0] += x; p[1] += y; p[2] += z; };
     const breathe = Math.sin(t * 1.6);
+    const A = this.animActive;
+    if (this.mixer) this.mixer.update(dt);
+    if (!A) {
     add('leftUpperArm', 0, 0, -1.22); add('rightUpperArm', 0, 0, 1.22);
     add('leftLowerArm', 0, -0.18, 0); add('rightLowerArm', 0, 0.18, 0);
     add('spine', 0.015 * breathe, 0, 0); add('chest', -0.02 * breathe, 0, 0);
@@ -169,6 +209,7 @@ export class Avatar {
     add('spine', 0, 0, -0.02 * sway);
     add('leftUpperArm', 0.03 * Math.sin(t * 0.9), 0, 0.02 * sway);
     add('rightUpperArm', 0.03 * Math.sin(t * 0.9 + 1), 0, 0.02 * sway);
+    }
     // Head: slow wander + look toward viewer
     add('neck', 0.02 * Math.sin(t * 0.7), 0.05 * Math.sin(t * 0.37), 0);
     add('head', 0.02 * Math.sin(t * 0.53), 0.06 * Math.sin(t * 0.29 + 1), 0.03 * Math.sin(t * 0.41));
@@ -194,7 +235,7 @@ export class Avatar {
     if (ls > 0.01) { add('spine', 0.04 * ls, 0, 0); add('head', 0.03 * ls, 0, 0.12 * ls); add('neck', 0.03 * ls, 0, 0); }
     if (this.poke > 0) { const p = Math.sin(this.poke * Math.PI); add('spine', -0.1 * p, 0, 0); add('head', -0.12 * p, 0, 0.1 * p); }
     for (const n in this.bones) { const p = P[n] || [0, 0, 0]; this.rot(n, p[0], p[1], p[2]); }
-    this.bones.hips.position.set(this.hipsRest.x, this.hipsRest.y + 0.004 * breathe - (this.emoW.sad * 0.01), this.hipsRest.z);
+    if (!A) this.bones.hips.position.set(this.hipsRest.x, this.hipsRest.y + 0.004 * breathe - (this.emoW.sad * 0.01), this.hipsRest.z);
 
     // ---- Face
     const em = vrm.expressionManager;

@@ -13,11 +13,11 @@ export const IDLE_SETS = { feminine: ['idle_default'], masculine: ['breathing_id
 // Idle director: little moments that play once on top of the standard idle, picked by how long you've been quiet.
 //   when: quiet seconds needed; p: chance per idle loop; cd: cooldown seconds; night: extra chance late at night
 const IDLE_MOMENTS = [
-  { clip: 'idle_shift_weight', when: 0,   p: 0.40, cd: 20 },
-  { clip: 'idle_bored_nails',  when: 25,  p: 0.32, cd: 50 },
-  { clip: 'idle_swat_fly',     when: 40,  p: 0.10, cd: 200 },
-  { clip: 'idle_dozing_off',   when: 120, p: 0.30, cd: 45, night: 1.7 },
-  { seq: ['pushup_down', 'pushup_up'], when: 180, p: 0.03, cd: 900 },
+  { clip: 'idle_shift_weight', when: 0,  p: 0.40, cd: 10 },
+  { clip: 'idle_bored_nails',  when: 8,  p: 0.35, cd: 25 },
+  { clip: 'idle_swat_fly',     when: 12, p: 0.12, cd: 90 },
+  { clip: 'idle_dozing_off',   when: 40, p: 0.35, cd: 30, night: 1.7 },
+  { seq: ['pushup_down', 'pushup_up'], when: 60, p: 0.025, cd: 300 },
 ];
 export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relaxed', 'shy', 'tired'];
 const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
@@ -196,7 +196,7 @@ export class Avatar {
     if (act && d) { act.time = Math.random() * d; act.setEffectiveTimeScale(0.94 + Math.random() * 0.1); }
     this.planNextMoment();
   }
-  planNextMoment(min = 10, max = 35) { this.nextMomentAt = performance.now() / 1000 + min + Math.random() * (max - min); }
+  planNextMoment(min = 4, max = 10) { this.nextMomentAt = performance.now() / 1000 + min + Math.random() * (max - min); }
   // What she's doing right now, for the status label.
   get activityLabel() {
     const c = this.momentPlaying || this.performing;
@@ -350,7 +350,7 @@ export class Avatar {
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
       // idle moments on a random schedule (not tied to the idle's loop), so nothing feels like one long chain
       if (!this.nextMomentAt) this.planNextMoment();
-      if (!this.performing && !this.momentPlaying && this.isOnIdle && performance.now() / 1000 >= this.nextMomentAt) { this.planNextMoment(8, 25); this._idleTick(); }
+      if (!this.performing && !this.momentPlaying && this.isOnIdle && performance.now() / 1000 >= this.nextMomentAt) { this.planNextMoment(4, 9); this._idleTick(); }
       const cur = this.action && this.action.getClip();
       if (!this.performing && this.energy < 1) { const was = this.tired; this.energy = Math.min(1, this.energy + dt / 480); } // ~8 min to fully recover
     }

@@ -13,9 +13,9 @@ export const IDLE_SETS = { feminine: ['idle_default'], masculine: ['breathing_id
 // Idle director: little moments that play once on top of the standard idle, picked by how long you've been quiet.
 //   when: quiet seconds needed; p: chance per idle loop; cd: cooldown seconds; night: extra chance late at night
 const IDLE_MOMENTS = [
-  { clip: 'idle_shift_weight', when: 0,   p: 0.30, cd: 20 },
-  { clip: 'idle_bored_nails',  when: 25,  p: 0.22, cd: 60 },
-  { clip: 'idle_swat_fly',     when: 40,  p: 0.07, cd: 240 },
+  { clip: 'idle_shift_weight', when: 0,   p: 0.40, cd: 20 },
+  { clip: 'idle_bored_nails',  when: 25,  p: 0.32, cd: 50 },
+  { clip: 'idle_swat_fly',     when: 40,  p: 0.10, cd: 200 },
   { clip: 'idle_dozing_off',   when: 120, p: 0.30, cd: 45, night: 1.7 },
   { seq: ['pushup_down', 'pushup_up'], when: 180, p: 0.03, cd: 900 },
 ];
@@ -189,7 +189,14 @@ export class Avatar {
   activity() { this.quietSince = performance.now(); if (this.momentPlaying === 'idle_dozing_off') this.backToIdle(0.4); }
   get quiet() { return (performance.now() - (this.quietSince || performance.now())) / 1000; }
   get isOnIdle() { const c = this.action?.getClip().name; return c === this.idleClip || this.idles?.includes(c); }
-  backToIdle(fade = 0.8) { this.momentPlaying = null; this.play(this.idleClip, fade); }
+  backToIdle(fade = 0.8) {
+    this.momentPlaying = null; this.play(this.idleClip, fade);
+    // pick up the idle at a random point and a slightly different speed, so returns never look identical
+    const act = this.action, d = act?.getClip().duration || 0;
+    if (act && d) { act.time = Math.random() * d; act.setEffectiveTimeScale(0.94 + Math.random() * 0.1); }
+    this.planNextMoment();
+  }
+  planNextMoment(min = 10, max = 35) { this.nextMomentAt = performance.now() / 1000 + min + Math.random() * (max - min); }
   // What she's doing right now, for the status label.
   get activityLabel() {
     const c = this.momentPlaying || this.performing;
@@ -208,7 +215,7 @@ export class Avatar {
     for (const m of options.sort(() => Math.random() - 0.5)) {
       if (Math.random() > m.p * (night && m.night ? m.night : 1)) continue;
       const key = m.clip || m.seq[0]; this.cool[key] = now; this.lastMoment = key; this.momentPlaying = key;
-      if (m.clip) this.playOnce(m.clip, 0.7, () => this.backToIdle(0.8));
+      if (m.clip) { this.playOnce(m.clip, 0.5 + Math.random() * 0.5, () => this.backToIdle(0.6 + Math.random() * 0.6)); this.action.setEffectiveTimeScale(0.92 + Math.random() * 0.16); }
       else { this.performing = 'pushup'; this.setFraming('full'); this.spend(0.15); this.playSequence(m.seq, 0.6, () => this.stopPerform()); }
       return;
     }
@@ -262,7 +269,6 @@ export class Avatar {
     return true;
   }
   _onLoop(e) {
-    if (e.action === this.action && !this.performing && this.isOnIdle && e.action.getClip().name === this.idleClip) { this._idleTick(); return; }
     if (!this.performing || e.action !== this.action || e.action.getClip().name !== this.performing) return;
     if (--this.perfLoops > 0) return;
     const then = this.perfThen; this.perfThen = null;
@@ -273,8 +279,8 @@ export class Avatar {
     if (!this.performing) return;
     clearTimeout(this.perfT); this.performing = null; this.setFraming('upper');
     if (this.showTired && this.clips.idle_tired_wobbly) { this.showTired = false; this.momentPlaying = 'idle_tired_wobbly'; this.playOnce('idle_tired_wobbly', 0.6, () => this.backToIdle(0.9)); }
-    else if (this.clips.idle_shift_weight) this.playOnce('idle_shift_weight', 0.6, () => this.backToIdle(0.8));
-    else this.backToIdle(1.0);
+    else if (this.clips.idle_shift_weight && Math.random() < 0.5) { this.momentPlaying = 'idle_shift_weight'; this.playOnce('idle_shift_weight', 0.6, () => this.backToIdle(0.8)); }
+    else this.backToIdle(0.9 + Math.random() * 0.5);
   }
 
   setEmotion(e, intensity = 1) {
@@ -342,6 +348,9 @@ export class Avatar {
       this.cleanQ = this.cleanQ || {};
       for (const n in this.bones) { const b = this.bones[n]; if (b) (this.cleanQ[n] || (this.cleanQ[n] = b.quaternion.clone())).copy(b.quaternion); } this.since = (this.since || 0) + dt;
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
+      // idle moments on a random schedule (not tied to the idle's loop), so nothing feels like one long chain
+      if (!this.nextMomentAt) this.planNextMoment();
+      if (!this.performing && !this.momentPlaying && this.isOnIdle && performance.now() / 1000 >= this.nextMomentAt) { this.planNextMoment(8, 25); this._idleTick(); }
       const cur = this.action && this.action.getClip();
       if (!this.performing && this.energy < 1) { const was = this.tired; this.energy = Math.min(1, this.energy + dt / 480); } // ~8 min to fully recover
     }

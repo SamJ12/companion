@@ -266,11 +266,6 @@ function renderBond() {
   $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : '<li><span style="color:var(--dim)">Nothing yet. Tell her about yourself.</span></li>';
 }
 $('#bmem').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { bond.forget(+b.dataset.i); renderBond(); } });
-// TESTING ONLY (remove before launch): jump straight to the next level.
-$('#testlvl').addEventListener('click', () => {
-  const next = LEVEL_XP[bond.level]; if (next == null) return toast('Already max level.');
-  bond.rel.xp = next; bond.persist(); renderLevel(); select('home'); setTimeout(checkLevel, 400);
-});
 let resetArm = 0;
 $('#resetbrain').addEventListener('click', () => {
   if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#resetbrain').textContent = 'Tap again to erase everything'; setTimeout(() => $('#resetbrain').textContent = 'Reset her memory & relationship', 4000); return; }

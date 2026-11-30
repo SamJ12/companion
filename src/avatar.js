@@ -62,6 +62,7 @@ export class Avatar {
     this.poke = 0;
     this.gaze = new THREE.Object3D(); this.scene.add(this.gaze);
     this.framing = 'upper';
+    this.armSpace = 0.08;
     this.onResize = () => this.resize();
     addEventListener('resize', this.onResize);
   }
@@ -244,6 +245,8 @@ export class Avatar {
     add('spine', 0.015 * breathe, 0, 0); add('chest', -0.02 * breathe, 0, 0);
     add('leftShoulder', 0, 0, 0.015 * breathe); add('rightShoulder', 0, 0, -0.015 * breathe);
     }
+    // Arm space: Mixamo motions are made for a slim body; push the arms out a bit so they don't cut into the chest or skirt.
+    if (A) { add('leftUpperArm', 0, 0, this.armSpace); add('rightUpperArm', 0, 0, -this.armSpace); add('leftLowerArm', 0, 0, this.armSpace * 0.4); add('rightLowerArm', 0, 0, -this.armSpace * 0.4); }
     const onPose = A && this.action && this.action.getClip().userData?.pose;
     if (!A || onPose) {
     if (onPose) { add('spine', 0.015 * breathe, 0, 0); add('chest', -0.02 * breathe, 0, 0); add('leftShoulder', 0, 0, 0.015 * breathe); add('rightShoulder', 0, 0, -0.015 * breathe); }

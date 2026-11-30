@@ -90,7 +90,7 @@ export class Avatar {
     for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'])
       this.bones[n] = vrm.humanoid.getNormalizedBoneNode(n);
     this.hipsRest = this.bones.hips.position.clone();
-    this.mixer = null; this.action = null; this.animActive = false;
+    this.mixer = null; this.action = null; this.animActive = false; this.cleanQ = null;
     vrm.scene.updateMatrixWorld(true);
     this.hipsWorldH = this.bones.hips.getWorldPosition(new THREE.Vector3()).y - vrm.scene.getWorldPosition(new THREE.Vector3()).y;
     vrm.springBoneManager?.reset();
@@ -243,7 +243,11 @@ export class Avatar {
     const breathe = Math.sin(t * 1.6);
     const A = this.animActive;
     if (this.mixer) {
-      this.mixer.update(dt); this.since = (this.since || 0) + dt;
+      // Undo last frame's additive layers first, so offsets can never pile up.
+      if (this.cleanQ) for (const n in this.cleanQ) this.bones[n]?.quaternion.copy(this.cleanQ[n]);
+      this.mixer.update(dt);
+      this.cleanQ = this.cleanQ || {};
+      for (const n in this.bones) { const b = this.bones[n]; if (b) (this.cleanQ[n] || (this.cleanQ[n] = b.quaternion.clone())).copy(b.quaternion); } this.since = (this.since || 0) + dt;
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
       const cur = this.action && this.action.getClip();
       if (cur && cur.name === this.idleClip && !this.performing && this.emotion === 'neutral' && this.since > Math.max(9, cur.duration * 1.5)) this.nextIdle();

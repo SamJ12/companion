@@ -236,7 +236,7 @@ $('#check').addEventListener('click', async () => {
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
-avatar.start();
+avatar.start(); window.__av = avatar;
 loadModel('default').then(() => {
   $('#loading').classList.add('done');
   setTimeout(() => { avatar.setEmotion('happy', 0.8); setMood('happy'); caption(`Hey, I'm ${esc(profile.name)}. Talk to me.`); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500); }, 600);

@@ -9,7 +9,16 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 // Which motion-capture clip plays for each mood (added as clips arrive).
 export const EMO_CLIPS = { angry: 'angry', sad: 'defeated', tired: 'defeated' };
 // Idle groups per body style; the avatar rotates through them so it never looks frozen.
-export const IDLE_SETS = { feminine: ['breathing_idle'], masculine: ['breathing_idle'] };
+export const IDLE_SETS = { feminine: ['idle_default'], masculine: ['breathing_idle'] };
+// Idle director: little moments that play once on top of the standard idle, picked by how long you've been quiet.
+//   when: quiet seconds needed; p: chance per idle loop; cd: cooldown seconds; night: extra chance late at night
+const IDLE_MOMENTS = [
+  { clip: 'idle_shift_weight', when: 0,   p: 0.30, cd: 20 },
+  { clip: 'idle_bored_nails',  when: 25,  p: 0.22, cd: 60 },
+  { clip: 'idle_swat_fly',     when: 40,  p: 0.07, cd: 240 },
+  { clip: 'idle_dozing_off',   when: 120, p: 0.30, cd: 45, night: 1.7 },
+  { seq: ['pushup_down', 'pushup_up'], when: 180, p: 0.03, cd: 900 },
+];
 export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relaxed', 'shy', 'tired'];
 const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
 
@@ -120,6 +129,8 @@ export class Avatar {
     const hipsH = Math.abs(this.hipsRest.y + 0) || 1;
     this.mixer = new THREE.AnimationMixer(vrm.scene);
     this.mixer.addEventListener('loop', e => this._onLoop(e));
+    this.mixer.addEventListener('finished', e => this._onFinished(e));
+    this.energy = this.energy ?? 1; this.quietSince = performance.now();
     this.clips = {};
     for (const url of urls) {
       try {
@@ -137,23 +148,63 @@ export class Avatar {
     this.idles = (IDLE_SETS[this.bodyStyle || 'feminine'] || []).filter(n => this.clips[n]);
     if (!this.idles.length) this.idles = Object.keys(this.clips).slice(0, 1);
     this.idleClip = this.idles[0];
+    this.updateBaseIdle();
     if (this.idleClip) this.play(this.idleClip, 0);
   }
   play(name, fade = 0.6) {
     const clip = this.clips?.[name]; if (!clip || !this.mixer) return;
     const next = this.mixer.clipAction(clip);
-    if (this.action === next) return;
+    if (this.action === next && next.isRunning()) return;
     next.reset().setLoop(THREE.LoopRepeat, Infinity); next.clampWhenFinished = false;
     next.setEffectiveTimeScale(1).setEffectiveWeight(1);
-    if (this.action) next.crossFadeFrom(this.action, fade, false); else next.fadeIn(fade);
+    if (this.action && this.action !== next) next.crossFadeFrom(this.action, fade, false); else next.fadeIn(fade);
     next.play();
-    this.action = next; this.animActive = true; this.since = 0;
+    this.action = next; this.animActive = true; this.since = 0; this.onceDone = null;
   }
-  nextIdle() {
-    if (this.idles.length < 2) return;
-    const others = this.idles.filter(n => n !== this.idleClip);
-    this.idleClip = others[Math.floor(Math.random() * others.length)];
-    this.play(this.idleClip, 1.2);
+  // Play a clip one time, then call done() (used for idle moments, transitions and gestures).
+  playOnce(name, fade, done) {
+    const clip = this.clips?.[name]; if (!clip || !this.mixer) { done && done(); return false; }
+    const next = this.mixer.clipAction(clip);
+    next.reset().setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = true;
+    next.setEffectiveTimeScale(1).setEffectiveWeight(1);
+    if (this.action && this.action !== next) next.crossFadeFrom(this.action, fade, false); else next.fadeIn(fade);
+    next.play();
+    this.action = next; this.animActive = true; this.since = 0; this.onceDone = done || null;
+    return true;
+  }
+  playSequence(names, fade, done) {
+    const [first, ...rest] = names;
+    if (!first) { done && done(); return; }
+    this.playOnce(first, fade, () => this.playSequence(rest, 0.15, done));
+  }
+  _onFinished(e) {
+    if (e.action !== this.action || !this.onceDone) return;
+    const cb = this.onceDone; this.onceDone = null; cb();
+  }
+  // Energy: dancing and push-ups tire her out; it comes back slowly while she rests.
+  get tired() { return this.energy < 0.35; }
+  spend(x) { this.energy = Math.max(0, this.energy - x); this.updateBaseIdle(); }
+  updateBaseIdle() {
+    const base = (this.tired && this.clips?.idle_tired_wobbly) ? 'idle_tired_wobbly' : this.idles?.[0];
+    if (base && base !== this.idleClip) { this.idleClip = base; if (this.action && !this.performing && this.isOnIdle) this.play(base, 1.2); }
+  }
+  activity() { this.quietSince = performance.now(); if (this.momentPlaying === 'idle_dozing_off') this.backToIdle(0.4); }
+  get quiet() { return (performance.now() - (this.quietSince || performance.now())) / 1000; }
+  get isOnIdle() { const c = this.action?.getClip().name; return c === this.idleClip || this.idles?.includes(c) || c === 'idle_tired_wobbly'; }
+  backToIdle(fade = 0.8) { this.momentPlaying = null; this.play(this.idleClip, fade); }
+  // Called every time the standard idle completes a loop: maybe slip in a little moment.
+  _idleTick() {
+    if (this.performing || this.talking > 0.05 || this.listening > 0.05 || this.emotion !== 'neutral' || this.tired) return;
+    const q = this.quiet, now = performance.now() / 1000, h = new Date().getHours(), night = h >= 22 || h < 6;
+    this.cool = this.cool || {};
+    const options = IDLE_MOMENTS.filter(m => q >= m.when && (now - (this.cool[m.clip || m.seq[0]] || -1e9)) > m.cd && (m.clip ? this.clips[m.clip] : m.seq.every(s => this.clips[s])) && (m.clip || m.seq[0]) !== this.lastMoment);
+    for (const m of options.sort(() => Math.random() - 0.5)) {
+      if (Math.random() > m.p * (night && m.night ? m.night : 1)) continue;
+      const key = m.clip || m.seq[0]; this.cool[key] = now; this.lastMoment = key; this.momentPlaying = key;
+      if (m.clip) this.playOnce(m.clip, 0.7, () => this.backToIdle(0.8));
+      else { this.performing = 'pushup'; this.setFraming('full'); this.spend(0.15); this.playSequence(m.seq, 0.6, () => this.stopPerform()); }
+      return;
+    }
   }
 
   report() {
@@ -187,30 +238,35 @@ export class Avatar {
   toggleFraming() { this.framing = { upper: 'full', full: 'face', face: 'upper' }[this.framing] || 'upper'; this.frame(); }
   setFraming(f) { this.framing = f; this.frame(); }
   // One-off performance (dance, wave...). Ends exactly at the end of a loop (never mid-move),
-  // then she strikes her finishing pose (if loaded) before easing back to idle.
-  perform(name, loops) {
+  // then optionally plays a follow-up (e.g. a blown kiss) before settling back to idle.
+  perform(name, loops, then) {
     const clip = this.clips?.[name]; if (!clip) return false;
-    this.performing = name;
+    this.performing = name; this.perfThen = then || null; this.momentPlaying = null;
     this.perfLoops = loops || Math.max(1, Math.round(12 / clip.duration));
     this.play(name, 0.6);
     this.setFraming('full');
     return true;
   }
+  // A move made of one-shot pieces, e.g. the push-up (down, then back up).
+  performSequence(names, cost = 0.15) {
+    if (!names.every(n => this.clips?.[n])) return false;
+    this.performing = names.join('+'); this.momentPlaying = null; this.setFraming('full'); this.spend(cost);
+    this.playSequence(names, 0.6, () => this.stopPerform());
+    return true;
+  }
   _onLoop(e) {
+    if (e.action === this.action && !this.performing && this.isOnIdle && e.action.getClip().name === this.idleClip) { this._idleTick(); return; }
     if (!this.performing || e.action !== this.action || e.action.getClip().name !== this.performing) return;
     if (--this.perfLoops > 0) return;
-    if (this.clips.dance_pose && Math.random() < (this.finishChance || 0)) {
-      this.performing = 'dance_pose';
-      const pose = this.mixer.clipAction(this.clips.dance_pose);
-      pose.reset().setLoop(THREE.LoopOnce, 1); pose.clampWhenFinished = true;
-      pose.crossFadeFrom(this.action, 0.5, false).play(); this.action = pose; this.since = 0;
-      clearTimeout(this.perfT); this.perfT = setTimeout(() => this.stopPerform(), 2600);
-    } else this.stopPerform();
+    const then = this.perfThen; this.perfThen = null;
+    if (then && this.clips[then]) { this.performing = then; this.playOnce(then, 0.5, () => this.stopPerform()); }
+    else this.stopPerform();
   }
   stopPerform() {
     if (!this.performing) return;
-    clearTimeout(this.perfT); this.performing = null;
-    this.play(this.idleClip, 1.0); this.setFraming('upper');
+    clearTimeout(this.perfT); this.performing = null; this.setFraming('upper');
+    if (this.clips.idle_shift_weight) this.playOnce('idle_shift_weight', 0.6, () => this.backToIdle(0.8));
+    else this.backToIdle(1.0);
   }
 
   setEmotion(e, intensity = 1) {
@@ -220,6 +276,7 @@ export class Avatar {
     // A mood clip is held for a few seconds so a quick next sentence doesn't cut it off.
     if (!this.clips || this.performing) return;
     const want = EMO_CLIPS[e] && this.clips[EMO_CLIPS[e]] ? EMO_CLIPS[e] : this.idleClip;
+    if (want === this.idleClip && this.momentPlaying && this.onceDone) return; // let a little idle moment finish
     const cur = this.action && this.action.getClip().name;
     const onMood = cur && Object.values(EMO_CLIPS).includes(cur);
     if (onMood && want === this.idleClip && this.since < this.moodHold) { this.pendingClip = want; return; }
@@ -278,7 +335,7 @@ export class Avatar {
       for (const n in this.bones) { const b = this.bones[n]; if (b) (this.cleanQ[n] || (this.cleanQ[n] = b.quaternion.clone())).copy(b.quaternion); } this.since = (this.since || 0) + dt;
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
       const cur = this.action && this.action.getClip();
-      if (cur && cur.name === this.idleClip && !this.performing && this.emotion === 'neutral' && this.since > Math.max(9, cur.duration * 1.5)) this.nextIdle();
+      if (!this.performing && this.energy < 1) { const was = this.tired; this.energy = Math.min(1, this.energy + dt / 480); if (was && this.energy > 0.6) this.updateBaseIdle(); } // ~8 min to fully recover
     }
     if (!A) {
     add('leftUpperArm', 0, 0, -1.22); add('rightUpperArm', 0, 0, 1.22);
@@ -334,6 +391,14 @@ export class Avatar {
     if (ls > 0.01) { add('spine', 0.04 * ls, 0, 0); add('head', 0.03 * ls, 0, 0.12 * ls); add('neck', 0.03 * ls, 0, 0); }
     if (this.poke > 0) { const p = Math.sin(this.poke * Math.PI); add('spine', -0.1 * p, 0, 0); add('head', -0.12 * p, 0, 0.1 * p); }
     if (!A) for (const n in this.bones) { const p = P[n] || [0, 0, 0]; this.rot(n, p[0], p[1], p[2]); } // real clips play exactly as captured
+    else if (this.action && this.action.getClip().userData?.pose) {
+      // A still pose (one captured frame) gets gentle life on top: breathing, slow weight shift, small head moves.
+      const w = this.action.getEffectiveWeight(), sw = Math.sin(t * 0.42), br = Math.sin(t * 1.5);
+      const L = { spine: [0.012 * br, 0, -0.012 * sw], chest: [-0.015 * br, 0.01 * Math.sin(t * 0.31), 0], hips: [0, 0.012 * Math.sin(t * 0.27), 0.018 * sw],
+        neck: [0.015 * Math.sin(t * 0.6), 0.04 * Math.sin(t * 0.33), 0], head: [0.02 * Math.sin(t * 0.5) + 0.04 * this.talking * Math.sin(t * 3.7), 0.05 * Math.sin(t * 0.23 + 1), 0.03 * Math.sin(t * 0.37)],
+        leftShoulder: [0, 0, 0.012 * br], rightShoulder: [0, 0, -0.012 * br], leftUpperArm: [0.02 * Math.sin(t * 0.7), 0, 0.015 * sw], rightUpperArm: [0.02 * Math.sin(t * 0.7 + 1), 0, 0.015 * sw] };
+      for (const n in L) { const v = L[n]; this.rot(n, v[0] * w, v[1] * w, v[2] * w); }
+    }
     if (!A) this.bones.hips.position.set(this.hipsRest.x, this.hipsRest.y + 0.004 * breathe - (this.emoW.sad * 0.01), this.hipsRest.z);
 
     // ---- Face

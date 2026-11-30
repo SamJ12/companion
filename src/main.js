@@ -69,7 +69,7 @@ async function levelUp(l) {
   const all = Object.keys(DANCE_INFO).filter(d => avatar.clips?.[d] && d !== lastDance);
   const d = all[Math.floor(Math.random() * all.length)];
   await new Promise(r => setTimeout(r, 900));
-  if (d) { lastDance = d; avatar.finishChance = l >= 3 ? 0.5 : 0; avatar.perform(d); }
+  if (d) { lastDance = d; avatar.perform(d, 1, 'gesture_blow_kiss'); }
   perform(`[happy] Wait, we just hit level ${l}! [happy] This calls for a dance!`);
 }
 
@@ -85,7 +85,7 @@ async function loadModel(url, label) {
   try {
     if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
-    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/hiphop.json', 'anims/arms_hiphop.json', 'anims/northern_soul.json', 'anims/northern_soul_spin.json', 'anims/dance_pose.json', 'anims/angry.json', 'anims/defeated.json', 'anims/praying.json'].map(u => u + '?v=' + BUILD));
+    await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (label) toast(`${label} is ready.`);
     return true;
@@ -108,11 +108,14 @@ const DANCE_INFO = {
   northern_soul_spin: ['Northern soul spin', 'northern soul footwork with big spins (showy, joyful, retro)'],
   rumba: ['Rumba', 'slow smooth latin rumba (romantic, flirty, calm, sensual)'],
 };
-const GESTURES = { pray: { clip: 'praying', desc: 'kneel and pray with hands together (wishing them luck, hoping for something, sad or scary news, begging "please", deep gratitude)' } };
+const GESTURES = {
+  pray: { clip: 'praying', desc: 'kneel and pray with hands together (wishing them luck, hoping for something, sad or scary news, begging "please", deep gratitude)' },
+  pushup: { seq: ['pushup_down', 'pushup_up'], desc: 'drop and do a push-up (when asked, or to show off how strong or fit you are)' },
+};
 function caps() {
   const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
-  const gestures = Object.keys(GESTURES).filter(g => avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
-  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0] };
+  const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
+  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired };
 }
 function pickDance(aiStyle, userText, mood) {
   const wantNew = /differ|another|other|new|else|again but|change/i.test(userText || '');
@@ -136,14 +139,15 @@ async function perform(reply) {
   const gesture = parts.actions.find(a => a.startsWith('gesture:'));
   if (gesture && !parts.actions.some(a => a.startsWith('dance'))) {
     const g = GESTURES[gesture.split(':')[1]];
-    if (g && avatar.clips?.[g.clip]) { avatar.finishChance = 0; danced = avatar.perform(g.clip, 1); }
+    if (g?.seq) danced = avatar.performSequence(g.seq);
+    else if (g && avatar.clips?.[g.clip]) danced = avatar.perform(g.clip, 1);
   }
   const dance = parts.actions.find(a => a.startsWith('dance'));
   if (dance) {
     const lastUser = [...history].reverse().find(h => h.role === 'user')?.content || '';
     const mood = parts.find(p => p.emotion !== 'neutral')?.emotion || avatar.emotion;
     const d = pickDance(dance.split(':')[1], lastUser, mood);
-    if (d) { lastDance = d; avatar.finishChance = bond.level >= 3 ? 0.35 : 0; danced = avatar.perform(d); } // finishing pose: level-3 reward, ~1 in 3 dances
+    if (d) { lastDance = d; danced = avatar.perform(d); avatar.spend(0.27); }
   }
   for (const p of parts) {
     if (my !== runId) return;
@@ -160,7 +164,7 @@ async function perform(reply) {
 }
 async function send(text) {
   text = text.trim(); if (!text || busy) return;
-  voice.unlock(); voice.stop(); runId++; avatar.stopPerform();
+  voice.unlock(); voice.stop(); runId++; avatar.stopPerform(); avatar.activity();
   busy = true;
   history.push({ role: 'user', content: text });
   bond.saveHistory(history);
@@ -195,7 +199,7 @@ function checkLevel() {
 }
 $('#composer').addEventListener('submit', e => { e.preventDefault(); const v = $('#msg').value; $('#msg').value = ''; $('#send').disabled = true; $('#msg').blur(); select('home'); send(v); });
 $('#msg').addEventListener('input', () => $('#send').disabled = !$('#msg').value.trim());
-$('#msg').addEventListener('focus', () => avatar.listen(true));
+$('#msg').addEventListener('focus', () => { avatar.activity(); avatar.listen(true); });
 $('#msg').addEventListener('blur', () => !busy && avatar.listen(false));
 
 // Voice input (works in the app / normal browsers; blocked inside the Claude preview)
@@ -220,7 +224,7 @@ function startTalk() {
 // Tap = poke, double tap = zoom
 let lastTap = 0, pokeCool = 0;
 $('#stage').addEventListener('click', () => {
-  voice.unlock();
+  voice.unlock(); avatar.activity();
   if (closeSheets()) return;
   const now = Date.now();
   if (now - lastTap < 320) { avatar.toggleFraming(); lastTap = 0; return; }

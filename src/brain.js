@@ -28,6 +28,7 @@ ${dances}
 When the user asks you to dance, agree and put exactly one of those tags at the end of your reply.
 Pick the one that fits their request and the mood. ${caps.lastDance ? `Your last dance was "${caps.lastDanceName}". If they ask for a different, another or new dance, pick a different one.` : ''}
 If they ask what dances or moves you can do, name them naturally (by name, not by tag).
+${caps.tired ? 'Right now you are out of breath and tired from dancing. Say so naturally. If they ask for another dance, playfully complain; you may still agree to one more, or ask for a break.\n' : ''}
 ` : ''}${(caps.gestures || []).length ? `You can also do these body gestures; add the tag at the end of your reply only when the moment truly calls for it (rarely, not every message):\n${caps.gestures.map(g => `[gesture:${g.id}] = ${g.desc}`).join('\n')}\n` : ''}You can also react to being tapped, show moods with your whole body, and look at the user.
 ${MODES[caps.mode] || MODES.normal}
 ${caps.mode === 'adult' ? (caps.adultChar ? 'You are an adult character: playful flirting and suggestive innuendo are okay, but nothing explicit.' : 'You look young, so never flirt sexually or make sexual remarks about yourself or the user, whatever they ask; crude humor and swearing only.') : ''}
@@ -122,6 +123,7 @@ const RULES = [
   [/angry|mad/, () => `[angry] Grr! [angry] This is my angry face. [happy] Scary, right?`],
   [/surprise|shock/, () => `[surprised] Whoa! [surprised] You actually got me there!`],
   [/what (dances|moves)|which dance|can you dance\?/, () => `[happy] I can do hip hop, arms hip hop, northern soul, a northern soul spin and a smooth rumba! [relaxed] Just ask for one.`],
+  [/push ?-?up|show.*strong|how strong/, () => `[happy] Pfft, easy. [happy] Watch this! [gesture:pushup]`],
   [/danc|rumba|groove|hip ?hop|soul/, () => pick([`[happy] Ooh, you want a show? [happy] Okay, watch this! [dance]`, `[shy] Only for you. [relaxed] Something smooth, then. [dance]`])],
   [/key|api|model|import|vrm/, () => `[relaxed] Tap the gear up top. [happy] You can plug in your own AI key, change my voice, or even give me a whole new body.`],
   [/pray|wish me luck|fingers crossed|hope (it|i|so)|please please/, () => `[relaxed] Of course. [relaxed] I'll pray for you, it's going to be okay. [gesture:pray]`],

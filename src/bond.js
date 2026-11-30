@@ -10,7 +10,7 @@ export const UNLOCKS = [
   [1, 'Chat, moods and dances'],
   [2, 'She gives you a nickname'],
   [3, 'She greets you with things she remembers'],
-  [3, 'Signature finishing pose after some dances'],
+  [3, 'She blows you a kiss when you level up'],
   [4, 'She shares her own thoughts and stories'],
   [5, 'Inside jokes: she brings up funny moments'],
   [6, 'Fully herself: the closest, most open version of her'],

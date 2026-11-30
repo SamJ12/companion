@@ -112,7 +112,7 @@ function startTalk() {
 }
 
 // Tap = poke, double tap = zoom
-let lastTap = 0;
+let lastTap = 0, pokeCool = 0;
 $('#stage').addEventListener('click', () => {
   voice.unlock();
   if (closeSheets()) return;
@@ -120,7 +120,8 @@ $('#stage').addEventListener('click', () => {
   if (now - lastTap < 320) { avatar.toggleFraming(); lastTap = 0; return; }
   lastTap = now;
   setTimeout(() => {
-    if (lastTap !== now || busy) return;
+    if (lastTap !== now || busy || Date.now() < pokeCool) return; // let a reaction finish before the next one
+    pokeCool = Date.now() + 5000;
     avatar.doPoke(); voice.stop();
     perform(['[surprised] Eek! [shy] Hey, that tickles.', '[surprised] Oh! [happy] Hi. Did you need something?', '[shy] Hehe, stop poking me.', '[angry] Hey! [angry] Hands off, please.'][Math.floor(Math.random() * 4)]);
   }, 330);

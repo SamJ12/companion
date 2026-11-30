@@ -1,3 +1,4 @@
+const BUILD = '__BUILD__';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
 import { think, parseReply, PROVIDERS } from './brain.js';
@@ -42,7 +43,7 @@ async function loadModel(url, label) {
   try {
     if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
-    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/angry.json']);
+    await avatar.loadAnims(['anims/breathing_idle.json', 'anims/rumba.json', 'anims/angry.json'].map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (label) toast(`${label} is ready.`);
     return true;

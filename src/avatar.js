@@ -305,7 +305,7 @@ export class Avatar {
     const ls = this.listening;
     if (ls > 0.01) { add('spine', 0.04 * ls, 0, 0); add('head', 0.03 * ls, 0, 0.12 * ls); add('neck', 0.03 * ls, 0, 0); }
     if (this.poke > 0) { const p = Math.sin(this.poke * Math.PI); add('spine', -0.1 * p, 0, 0); add('head', -0.12 * p, 0, 0.1 * p); }
-    for (const n in this.bones) { const p = P[n] || [0, 0, 0]; this.rot(n, p[0], p[1], p[2]); }
+    if (!A) for (const n in this.bones) { const p = P[n] || [0, 0, 0]; this.rot(n, p[0], p[1], p[2]); } // real clips play exactly as captured
     if (!A) this.bones.hips.position.set(this.hipsRest.x, this.hipsRest.y + 0.004 * breathe - (this.emoW.sad * 0.01), this.hipsRest.z);
 
     // ---- Face

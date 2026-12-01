@@ -521,9 +521,13 @@ const TK = 'thumb2_';  // v2 portraits: framed from the top of the model
 const thumbOf = c => store.get(TK + c.id, null) || c.thumb || null;
 function renderCards() {
   renderDelZone();
+  queueMicrotask(renderOffers);
   const cur = packOf(current);
   $('#adultrow').hidden = current === 'shibu'; $('#adultchk').checked = !!cur.adult;
-  $('#cards').innerHTML = chars().map(c => {
+  // Built-in characters whose model isn't on this phone yet don't take a whole empty card: they're offered as small
+  // "Add Eve" chips instead, and not at all if you already made your own character with that name.
+  const waiting = chars().filter(c => c.model === 'private' && !c.imported && !linked[c.id] && c.id !== current);
+  $('#cards').innerHTML = chars().filter(c => !waiting.includes(c)).map(c => {
     const t = thumbOf(c), need = c.model === 'private' && !linked[c.id];
     const bg = '';
     return `<button class="card" data-id="${esc(c.id)}" aria-current="${c.id === current}" ${bg}>${t ? `<img src="${t}" alt="">` : `<div class="ph">${esc(c.name[0])}</div>`}<div class="cap"><b>${esc(packOf(c.id).name)}</b><span>${need ? 'Tap to add her model' : esc(packOf(c.id).tagline || '')}</span></div></button>`;
@@ -568,10 +572,22 @@ linkInput.addEventListener('change', async () => {
 $('#cards').addEventListener('click', async e => {
   if (e.target.closest('#newchar')) return openCreator();
   const c = e.target.closest('.card[data-id]'); if (!c || c.dataset.id === current) return;
+  const ch = chars().find(x => x.id === c.dataset.id);
+  if (ch && ch.model === 'private' && !linked[ch.id]) return askForModel(ch);   // open the picker inside the tap (iPhone blocks it after a wait)
   if (await switchTo(c.dataset.id)) { select('home'); hello(); }
 });
 // ---------- Delete a character: press and hold. Erases everything she has on this phone.
 // Shibu is the built-in default, so she can only be reset. Built-in packs (Panam, Eve) are erased and hidden, and can be brought back.
+function renderOffers() {
+  const own = new Set(imports.map(i => (packOf(i.id).name || i.name || '').trim().toLowerCase()));
+  const offers = chars().filter(c => c.model === 'private' && !c.imported && !linked[c.id] && c.id !== current && !own.has(c.name.toLowerCase()));
+  let row = $('#offerrow'); if (!row) { row = Object.assign(document.createElement('div'), { id: 'offerrow', className: 'hiddenrow' }); $('#cards').after(row); }
+  row.innerHTML = offers.map(c => `<button type="button" data-offer="${esc(c.id)}">+ Add ${esc(c.name)}</button>`).join('');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-offer]'); if (!b) return;
+  const c = chars().find(x => x.id === b.dataset.offer); if (c) askForModel(c);   // straight from the tap, so iPhone opens the file picker
+});
 function renderDelZone() {
   const c = packOf(current), shibu = current === 'shibu', t = thumbOf(c);
   $('#delface').innerHTML = t ? `<img src="${t}" alt="">` : esc(c.name[0] || '?');

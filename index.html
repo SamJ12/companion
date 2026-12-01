@@ -141,6 +141,7 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .card .cap{position:absolute;left:0;right:0;bottom:0;padding:12px;background:linear-gradient(transparent,rgba(0,0,0,.7))}
 .card .cap b{display:block;font-size:16px}.card .cap span{font-size:12px;color:var(--dim)}
 .card[aria-current=true]{outline:2px solid #fff;outline-offset:-2px}
+.card .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;font-weight:600;color:rgba(255,255,255,.18)}
 .card.add{display:grid;place-items:center;text-align:center;background:rgba(255,255,255,.06);border-style:dashed}
 .card.add input{display:none}
 .card.add .ic{width:34px;height:34px;margin:0 auto 8px}
@@ -191,7 +192,7 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 </form>
 
 <section class="sheet glass" id="sh-chars">
-  <h2>Characters</h2><p class="sub">Pick a companion or bring your own model.</p>
+  <h2>Characters</h2><p class="sub">Each one has their own story, voice and memories of you.</p>
   <div class="sbody">
     <div class="cards" id="cards"></div>
     <label class="grp" id="adultrow" style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)" hidden>This character is an adult (18+)<input type="checkbox" id="adultchk" style="width:22px;min-height:22px"></label>
@@ -231,7 +232,8 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
     <div class="grp"><h3>Personality</h3>
       <label>Name<input id="pname"></label>
       <label>Who they are<textarea id="ppersona"></textarea></label>
-      <label>How they talk<textarea id="pstyle"></textarea></label></div>
+      <label>How they talk<textarea id="pstyle"></textarea></label>
+      <label>Backstory<textarea id="pback" placeholder="Where they come from, people in their life, what they love and hate"></textarea></label></div>
     <div class="grp"><h3>Brain</h3>
       <label>AI service<select id="provider"></select></label>
       <label class="needs-key">API key<input id="key" type="password" placeholder="Paste your key"></label>

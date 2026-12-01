@@ -1,5 +1,6 @@
 // Bond: memory about the user + relationship stats. Everything stays on this device (localStorage).
-const K = { mem: 'cmp_mem', rel: 'cmp_rel', hist: 'cmp_hist' };
+// Each character has its own memory and relationship. Shibu keeps the original keys so nothing is lost.
+const keys = ns => { const p = ns && ns !== 'shibu' ? `cmp_${ns}_` : 'cmp_'; return { mem: p + 'mem', rel: p + 'rel', hist: p + 'hist' }; };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -17,13 +18,14 @@ export const UNLOCKS = [
 ];
 
 export class Bond {
-  constructor() {
-    this.mem = load(K.mem, []);           // [{t: timestamp, text}]
-    this.rel = load(K.rel, null) || this.fresh();
+  constructor(ns = 'shibu') {
+    this.K = keys(ns);
+    this.mem = load(this.K.mem, []);           // [{t: timestamp, text}]
+    this.rel = load(this.K.rel, null) || this.fresh();
     this.touchDay();
   }
   fresh() { return { celebrated: 1, xp: 0, trust: 50, affection: 30, fun: 40, streak: 0, lastDay: null, first: Date.now(), msgs: 0, nickname: '' }; }
-  persist() { save(K.mem, this.mem); save(K.rel, this.rel); }
+  persist() { save(this.K.mem, this.mem); save(this.K.rel, this.rel); }
 
   touchDay() {
     const d = today(), r = this.rel;
@@ -62,10 +64,10 @@ export class Bond {
     this.persist();
   }
   forget(i) { this.mem.splice(i, 1); this.persist(); }
-  resetAll() { this.mem = []; this.rel = this.fresh(); this.touchDay(); this.persist(); save(K.hist, []); }
+  resetAll() { this.mem = []; this.rel = this.fresh(); this.touchDay(); this.persist(); save(this.K.hist, []); }
 
-  history() { return load(K.hist, []); }
-  saveHistory(h) { save(K.hist, h.slice(-30)); }
+  history() { return load(this.K.hist, []); }
+  saveHistory(h) { save(this.K.hist, h.slice(-30)); }
 
   // Text added to the AI's instructions every turn.
   prompt() {

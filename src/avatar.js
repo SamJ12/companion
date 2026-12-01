@@ -277,6 +277,26 @@ export class Avatar {
     if (!this.camInit) { this.camera.position.copy(this.camTarget.pos); this.camLook = this.camTarget.look.clone(); this.camInit = true; }
   }
 
+  // Card portrait: 3/4 view from head to waist, transparent background, rendered off-screen at 2x and scaled down.
+  snapshot(w = 300, h = 400) {
+    if (!this.vrm) return null;
+    const r = this.renderer, W = w * 2, H = h * 2;
+    const head = this.bones.head.getWorldPosition(new THREE.Vector3());
+    const cam = new THREE.PerspectiveCamera(22, w / h, 0.1, 30);
+    const tall = 0.62, dist = tall / (2 * Math.tan(THREE.MathUtils.degToRad(11)));
+    const look = new THREE.Vector3(head.x, head.y - 0.2, head.z);
+    cam.position.set(look.x + dist * 0.34, look.y + 0.1, look.z + dist * 0.94); cam.lookAt(look);
+    const rt = new THREE.WebGLRenderTarget(W, H); rt.texture.colorSpace = THREE.SRGBColorSpace; const floor = this.floor.visible; this.floor.visible = false;
+    r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, cam); r.setRenderTarget(null); this.floor.visible = floor;
+    const px = new Uint8Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, px); rt.dispose();
+    const big = document.createElement('canvas'); big.width = W; big.height = H;
+    const img = new ImageData(W, H); for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+    big.getContext('2d').putImageData(img, 0, 0);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(big, 0, 0, w, h);
+    const url = c.toDataURL('image/webp', 0.86);
+    return url.startsWith('data:image/webp') ? url : c.toDataURL('image/png');
+  }
+
   toggleFraming() { this.framing = { upper: 'full', full: 'face', face: 'upper' }[this.framing] || 'upper'; this.frame(); }
   setFraming(f) { this.framing = f; this.frame(); }
   // One-off performance (dance, wave...). Ends exactly at the end of a loop (never mid-move),

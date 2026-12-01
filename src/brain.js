@@ -20,7 +20,7 @@ export function systemPrompt(p, caps = {}) {
   const dances = (caps.dances || []).map(d => `[dance:${d.id}] = ${d.name}: ${d.desc}`).join('\n');
   return `You are ${p.name}, a 3D animated companion character. Personality: ${p.persona}
 Speaking style: ${p.style}
-You are talking out loud, so reply in 1-3 short, natural spoken sentences. No lists, no markdown, no emojis.
+${p.backstory ? 'Background (stay in character, bring it up naturally when it fits, never dump it all at once): ' + p.backstory + '\n' : ''}You are talking out loud, so reply in 1-3 short, natural spoken sentences. No lists, no markdown, no emojis.
 Start EVERY sentence with exactly one emotion tag from: ${EMOTIONS.map(e => '[' + e + ']').join(' ')}.
 Your body and face will act out the tag, so pick the one that truly fits. Use [tired] when you feel exhausted, sleepy or worn out, and [sad] when you feel down or defeated.
 ${dances ? `You have a real 3D body and can dance. These are ALL the dances you know:

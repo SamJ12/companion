@@ -3,7 +3,7 @@ import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
 import { think, parseReply, PROVIDERS, extractMemories, greet } from './brain.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
-import { THUMB } from './thumb.js';
+import { ROSTER, GENERIC } from './characters.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -13,13 +13,22 @@ const store = {
   set(k, v) { try { localStorage.setItem('cmp_' + k, JSON.stringify(v)); } catch { } },
 };
 
-const profile = store.get('profile', { name: 'Shibu', persona: 'Warm, playful and a little teasing. Curious about the user, supportive when they are down, and gets flustered by compliments.', style: 'Casual, short sentences, friendly slang now and then.' });
+// ---------- characters: built-in packs + models imported on this phone
+const imports = store.get('imports', []);              // [{ id, name }]  (model files live in IndexedDB)
+const chars = () => [...ROSTER, ...imports.map(i => ({ ...GENERIC(i.name), id: i.id, model: 'private', imported: true }))];
+const overrides = id => store.get('charprof_' + id, id === 'shibu' ? store.get('profile', {}) : {});
+const packOf = id => { const c = chars().find(x => x.id === id) || ROSTER[0]; return { ...c, ...overrides(id) }; };
+let current = store.get('current', 'shibu');
+if (!chars().some(c => c.id === current)) current = 'shibu';
+const profile = {};
+const loadProfile = () => { const c = packOf(current); for (const k of Object.keys(profile)) delete profile[k]; Object.assign(profile, { name: c.name, persona: c.persona, style: c.style, backstory: c.backstory || '' }); };
+loadProfile();
 const brainCfg = store.get('brain', { provider: 'demo', key: '', base: '', model: '' });
 const prefs = store.get('prefs5', { scene: 'black', captions: true, xp: 0 });
 const avatar = new Avatar($('#stage'));
 const voice = new Voice(avatar);
 Object.assign(voice.cfg, store.get('voice', {}));
-const bond = new Bond();
+let bond = new Bond(current);
 let history = bond.history(), busy = false, runId = 0;
 
 // ---------- small UI helpers
@@ -200,7 +209,7 @@ async function send(text) {
   caption('<span id="thinking"><i></i><i></i><i></i></span>');
   avatar.setEmotion('relaxed', 0.5); avatar.listen(true);
   let reply;
-  try { reply = await think(brainCfg, profile, history, { ...caps(), bond: bond.prompt(), mode: prefs.mode || 'normal', adultChar: !!chars.find(c => c.id === current)?.adult }); }
+  try { reply = await think(brainCfg, profile, history, { ...caps(), bond: bond.prompt(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }); }
   catch (e) {
     toast(e instanceof TypeError ? 'Could not reach the AI service. Check your connection; the demo brain answered.' : 'AI error: ' + e.message, 6500);
     reply = await think({ provider: 'demo' }, profile, history);
@@ -263,7 +272,7 @@ $('#stage').addEventListener('click', () => {
     if (lastTap !== now || busy || Date.now() < pokeCool) return; // let a reaction finish before the next one
     pokeCool = Date.now() + 5000;
     avatar.doPoke(); voice.stop();
-    perform(['[surprised] Eek! [shy] Hey, that tickles.', '[surprised] Oh! [happy] Hi. Did you need something?', '[shy] Hehe, stop poking me.', '[angry] Hey! [angry] Hands off, please.'][Math.floor(Math.random() * 4)]);
+    const lines = packOf(current).pokes || ROSTER[0].pokes; perform(lines[Math.floor(Math.random() * lines.length)]);
   }, 330);
 });
 
@@ -317,21 +326,7 @@ $('#modes').addEventListener('click', e => {
 $('#capt').addEventListener('change', e => { prefs.captions = e.target.checked; store.set('prefs5', prefs); if (!prefs.captions) caption(''); });
 
 // Characters
-const chars = [{ id: 'shibu', name: 'Shibu', note: 'Built-in · CC0', thumb: THUMB }];
-let current = 'shibu';
-function renderCards() {
-  const cur = chars.find(c => c.id === current);
-  $('#adultrow').hidden = !cur || cur.id === 'shibu'; $('#adultchk').checked = !!cur?.adult;
-  $('#cards').innerHTML = chars.map(c => `<button class="card" data-id="${esc(c.id)}" aria-current="${c.id === current}">${c.thumb ? `<img src="${c.thumb}" alt="">` : ''}<div class="cap"><b>${esc(c.name)}</b><span>${esc(c.note)}</span></div></button>`).join('') +
-    `<label class="card add"><input type="file" id="vrmfile" accept=".vrm,.glb"><div><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b style="color:#fff">Import model</b><br><span class="note">.vrm file</span></div></label>`;
-  $('#vrmfile').addEventListener('change', importModel);
-}
-$('#cards').addEventListener('click', async e => {
-  const c = e.target.closest('.card[data-id]'); if (!c || c.dataset.id === current) return;
-  const ch = chars.find(x => x.id === c.dataset.id);
-  if (await loadModel(ch.url || 'default', ch.name)) { current = ch.id; renderCards(); if (ch.id === 'shibu') forgetModel(); }
-});
-// Imported models are kept on this phone only (IndexedDB), so they survive reloads. Never uploaded anywhere.
+// Models stay on this phone only (IndexedDB), never uploaded. Built-in Panam's model is linked once from your files.
 const idb = (mode, fn) => new Promise((ok, bad) => {
   try {
     const r = indexedDB.open('companion', 1);
@@ -340,19 +335,85 @@ const idb = (mode, fn) => new Promise((ok, bad) => {
     r.onerror = () => bad(r.error);
   } catch (e) { bad(e); }
 });
-const saveModel = (name, blob) => idb('readwrite', st => st.put({ name, blob }, 'last')).catch(() => { });
-const forgetModel = () => idb('readwrite', st => st.delete('last')).catch(() => { });
-const loadSavedModel = () => idb('readonly', st => st.get('last')).catch(() => null);
+const putModel = (id, name, blob) => idb('readwrite', st => st.put({ name, blob }, 'm:' + id)).catch(() => { });
+const getModel = id => idb('readonly', st => st.get('m:' + id)).catch(() => null);
+const linked = {};  // which private models are on this phone
+async function migrate() {  // older versions kept one model under 'last'
+  const old = await idb('readonly', st => st.get('last')).catch(() => null);
+  if (old?.blob) {
+    const p = ROSTER.find(c => c.match && c.match.test(old.name));
+    if (p) { await putModel(p.id, old.name, old.blob); current = p.id; }
+    else { const id = 'u' + Date.now(); imports.push({ id, name: old.name }); store.set('imports', imports); await putModel(id, old.name, old.blob); current = id; }
+    await idb('readwrite', st => st.delete('last')).catch(() => { });
+  }
+  for (const c of chars()) if (c.model === 'private') linked[c.id] = !!(await getModel(c.id));
+}
+const thumbOf = c => store.get('thumb_' + c.id, null) || c.thumb || null;
+function renderCards() {
+  const cur = packOf(current);
+  $('#adultrow').hidden = current === 'shibu'; $('#adultchk').checked = !!cur.adult;
+  $('#cards').innerHTML = chars().map(c => {
+    const t = thumbOf(c), need = c.model === 'private' && !linked[c.id];
+    const bg = c.accent ? `style="background:radial-gradient(120% 90% at 50% 30%, ${c.accent}55, #0b0b0d 70%)"` : 'style="background:radial-gradient(120% 90% at 50% 30%, #2a2a30, #0b0b0d 70%)"';
+    return `<button class="card" data-id="${esc(c.id)}" aria-current="${c.id === current}" ${bg}>${t ? `<img src="${t}" alt="">` : `<div class="ph">${esc(c.name[0])}</div>`}<div class="cap"><b>${esc(packOf(c.id).name)}</b><span>${need ? 'Tap to add her model' : esc(c.tagline || '')}</span></div></button>`;
+  }).join('') +
+    `<label class="card add"><input type="file" id="vrmfile" accept=".vrm,.glb"><div><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b style="color:#fff">Import model</b><br><span class="note">.vrm file</span></div></label>`;
+  $('#vrmfile').addEventListener('change', importModel);
+}
+async function modelUrl(c) {
+  if (c.model === 'builtin') return 'default';
+  const rec = await getModel(c.id);
+  return rec?.blob ? URL.createObjectURL(rec.blob) : null;
+}
+// Switch everything that belongs to a character: model, personality, memory, relationship, voice.
+let switching = false;
+async function switchTo(id, { quiet = false } = {}) {
+  const c = chars().find(x => x.id === id); if (!c) return false;
+  const url = await modelUrl(c);
+  if (!url) { askForModel(c); return false; }
+  if (switching) return false; switching = true;
+  voice.stop(); runId++;
+  if (!quiet) toast(`Loading ${packOf(id).name}…`, 60000);
+  const ok = await loadModel(url, quiet ? null : packOf(id).name); switching = false;
+  if (!ok) return false;
+  current = id; store.set('current', id); loadProfile();
+  bond = new Bond(id); history = bond.history(); secretUsed = false; lastDance = null;
+  const cv = store.get('charvoice', {})[id]; if (cv) voice.cfg.elevenVoice = cv; else voice.cfg.elevenVoice = store.get('voice', {}).elevenVoice || voice.cfg.elevenVoice;
+  $('#cname').textContent = profile.name; renderLevel(); renderCards();
+  if (!store.get('thumb_' + id, null) && !c.thumb) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(); if (t) { store.set('thumb_' + id, t); renderCards(); } }, 1600);
+  return true;
+}
+let wantModelFor = null;
+const linkInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.vrm,.glb', hidden: true });
+document.body.appendChild(linkInput);
+function askForModel(c) { wantModelFor = c.id; toast(`Pick ${c.name}'s .vrm file. It stays on this phone.`); linkInput.value = ''; linkInput.click(); }
+linkInput.addEventListener('change', async () => {
+  const f = linkInput.files[0], id = wantModelFor; if (!f || !id) return;
+  await putModel(id, f.name, f); linked[id] = true;
+  if (await switchTo(id)) hello(); else { linked[id] = false; renderCards(); }
+});
+$('#cards').addEventListener('click', async e => {
+  const c = e.target.closest('.card[data-id]'); if (!c || c.dataset.id === current) return;
+  if (await switchTo(c.dataset.id)) { select('home'); hello(); }
+});
 async function importModel(e) {
   const f = e.target.files[0]; if (!f) return;
-  const url = URL.createObjectURL(f);
-  const id = 'u' + Date.now(), name = f.name.replace(/\.(vrm|glb)$/i, '');
-  await saveModel(name, f);  // keep it on this phone right away
-  if (await loadModel(url, name)) { chars.push({ id, name, note: 'Imported · on this phone', url }); current = id; renderCards(); }
-  else forgetModel();
+  const name = f.name.replace(/\.(vrm|glb)$/i, '');
+  const pack = ROSTER.find(c => c.match && c.match.test(name));   // a known character's model goes to that character
+  const id = pack ? pack.id : 'u' + Date.now();
+  await putModel(id, name, f); linked[id] = true;
+  if (!pack) { imports.push({ id, name }); store.set('imports', imports); }
+  if (await switchTo(id)) { select('home'); hello(); }
+  else if (!pack) { imports.pop(); store.set('imports', imports); }
 }
-
-$('#adultchk').addEventListener('change', e => { const c = chars.find(x => x.id === current); if (c) c.adult = e.target.checked; });
+$('#adultchk').addEventListener('change', e => { const o = overrides(current); o.adult = e.target.checked; store.set('charprof_' + current, o); });
+function hello() {
+  const c = packOf(current);
+  if (!bond.rel.msgs) { voice.unlock(); perform((c.hello || [])[0] || `[happy] Hi, I'm ${c.name}.`); return; }
+  avatar.setEmotion('happy', 0.8); setMood('happy');
+  caption(`Hey${bond.rel.nickname ? ' ' + esc(bond.rel.nickname) : ''}, you're back!`);
+  setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500);
+}
 
 // Voice sheet
 const ENGINES = [
@@ -377,7 +438,7 @@ function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-elev
 $('#engines').addEventListener('click', e => { const b = e.target.closest('.vopt'); if (b) { vEngine = b.dataset.e; syncEngine(); } });
 const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim() });
 $('#vtest').addEventListener('click', () => { voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! This is how I sound.'); });
-$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); store.set('voice', voice.cfg); select('home'); toast('Voice saved.'); });
+$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); store.set('voice', voice.cfg); const cv = store.get('charvoice', {}); cv[current] = voice.cfg.elevenVoice; store.set('charvoice', cv); select('home'); toast('Voice saved.'); });
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => $('#sh-voice').classList.contains('open') && fillVoice();
 voice.onError = e => toast('Voice service failed (' + (e instanceof TypeError ? 'no connection' : e.message) + '). Using device voice.', 6000);
 
@@ -390,14 +451,16 @@ $('#provider').innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option va
 $('#provider').addEventListener('change', syncProvider);
 function syncProvider() { const p = $('#provider').value, d = PROVIDERS[p]; $$('.needs-key').forEach(el => el.hidden = p === 'demo'); $('#model').placeholder = d.model || ''; $('#base').placeholder = d.base || ''; }
 function fillSettings() {
-  $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style;
+  $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style; $('#pback').value = profile.backstory || '';
   $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model;
   syncProvider(); applyScene(); renderModes(); $('#capt').checked = prefs.captions;
 }
 $('#save').addEventListener('click', () => {
-  Object.assign(profile, { name: $('#pname').value.trim() || 'Shibu', persona: $('#ppersona').value.trim(), style: $('#pstyle').value.trim() });
+  const o = overrides(current);
+  Object.assign(o, { name: $('#pname').value.trim() || packOf(current).name, persona: $('#ppersona').value.trim(), style: $('#pstyle').value.trim(), backstory: $('#pback').value.trim() });
+  store.set('charprof_' + current, o); loadProfile();
   Object.assign(brainCfg, { provider: $('#provider').value, key: $('#key').value.trim(), base: $('#base').value.trim(), model: $('#model').value.trim() });
-  store.set('profile', profile); store.set('brain', brainCfg);
+  store.set('brain', brainCfg);
   $('#cname').textContent = profile.name; history = [];
   select('home'); toast('Saved.');
 });
@@ -431,14 +494,9 @@ $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
 avatar.start(); window.__av = avatar; window.__voice = voice; window.__lvup = l => levelUp(l);
 (async () => {
-  const saved = await loadSavedModel();
-  if (saved && saved.blob) {
-    const url = URL.createObjectURL(saved.blob), id = 'saved';
-    chars.push({ id, name: saved.name, note: 'Imported · on this phone', url }); current = id;
-    if (await loadModel(url)) return;
-    chars.pop(); current = 'shibu'; forgetModel();
-  }
-  await loadModel('default');
+  await migrate();
+  if (current !== 'shibu' && await switchTo(current, { quiet: true })) return;
+  current = 'shibu'; await switchTo('shibu', { quiet: true });
 })().then(async () => {
   $('#loading').classList.add('done');
   await new Promise(r => setTimeout(r, 600));
@@ -447,11 +505,10 @@ avatar.start(); window.__av = avatar; window.__voice = voice; window.__lvup = l 
   bond.rel.lastSeen = Date.now(); bond.persist();
   if (bond.level >= 3 && bond.mem.length && away && brainCfg.provider !== 'demo') {
     try {
-      const g = await greet(brainCfg, profile, { ...caps(), bond: bond.prompt(), mode: prefs.mode || 'normal', adultChar: !!chars.find(c => c.id === current)?.adult });
+      const g = await greet(brainCfg, profile, { ...caps(), bond: bond.prompt(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult });
       if (g) { const clean = extractBond(g).text; history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); voice.unlock(); return perform(clean); }
     } catch { }
   }
-  avatar.setEmotion('happy', 0.8); setMood('happy');
-  caption(bond.rel.msgs ? `Hey${bond.rel.nickname ? ' ' + esc(bond.rel.nickname) : ''}, you're back!` : `Hey, I'm ${esc(profile.name)}. Talk to me.`);
-  setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500);
+  if (!bond.rel.msgs) { avatar.setEmotion('happy', 0.8); setMood('happy'); caption(esc(parseReply((packOf(current).hello || [''])[0]).map(p => p.text).join(' '))); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 4500); return; }
+  hello();
 });

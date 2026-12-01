@@ -323,15 +323,17 @@ micBtn.addEventListener('pointerdown', e => {
       const k = Math.min(1, Math.max((t - t0) / 750, holdDx / 110)); setFold(1 - Math.pow(1 - k, 2));
       if (k >= 1) hfArm(); else requestAnimationFrame(step);
     })(t0);
-  }, 220);
+  }, 380);   // long enough that a normal (even slow) tap never starts the hold
 });
 function hfArm() { if (hf.armed) return; hf.armed = true; navEl.classList.add('armed'); hfHint.textContent = 'Let go to talk hands-free'; try { navigator.vibrate && navigator.vibrate(15); } catch { } }
 micBtn.addEventListener('pointermove', e => { holdDx = Math.max(0, hf.x0 - e.clientX); });
 function hfEndHold(e) {
   clearTimeout(hf.timer); document.body.classList.remove('holding'); navEl.classList.remove('holding', 'armed');
   const go = hf.armed && e.type === 'pointerup'; hf.armed = false;
+  const shortHold = !go && suppressMicClick && e.type === 'pointerup' && holdK < 0.45;
   if (go) { navEl.classList.add('hf'); clearFold(); enterHF(); }  // inside the finger-up event, so the iPhone lets the mic start
   else clearFold();  // springs back
+  if (shortHold) micTap();  // barely started holding: that was a tap, so do the tap (the click that follows is ignored)
 }
 micBtn.addEventListener('pointerup', hfEndHold); micBtn.addEventListener('pointercancel', hfEndHold);
 function enterHF() {
@@ -342,6 +344,10 @@ function exitHF() {
   hf.on = false; hf.tap = false;
   if (rec) { try { rec.onend = null; rec.abort(); } catch { } rec = null; }
   $('nav').classList.remove('hf', 'listening', 'thinking'); $('#mic').classList.remove('live'); avatar.listen(false); voice.ctx?.resume?.(); caption('');
+}
+function micTap() {
+  if (hf.on) { if (hf.tap && !busy) { hf.tap = false; startTalk({ hands: true }); } else exitHF(); return; }  // tap the circle: talk again (if needed) or leave hands-free
+  if (mode !== 'talk') select('talk'); startTalk();
 }
 function hfNext() { if (!hf.on || hf.tap) return; if (busy) return setTimeout(hfNext, 300); startTalk({ hands: true, auto: true }); }
 
@@ -409,8 +415,7 @@ tabs.forEach(b => b.addEventListener('click', () => {
   const t = b.dataset.t;
   if (t === 'talk') {
     if (suppressMicClick) { suppressMicClick = false; return; }
-    if (hf.on) { if (hf.tap && !busy) { hf.tap = false; startTalk({ hands: true }); } else exitHF(); return; }  // tap the circle: talk again (if needed) or leave hands-free
-    if (mode !== 'talk') select('talk'); startTalk(); return;
+    return micTap();
   }
   select(mode === t ? 'home' : t);
 }));

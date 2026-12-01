@@ -210,23 +210,20 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .sheet .x{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(127,127,127,.18);color:var(--ink);z-index:2;font-size:15px}
 
 /* ---- Navigation model: tabs open full-screen pages over a calm backdrop; deeper screens stack as cards ---- */
-#veil{position:fixed;inset:0;z-index:2;opacity:0;pointer-events:none;background:#09090b;transition:opacity .5s cubic-bezier(.3,.7,.3,1);overflow:hidden}
-[data-tone=light] #veil{background:#eef0f3}
-#veil i{position:absolute;width:70vmax;height:70vmax;border-radius:50%;opacity:.13;will-change:transform}
-#veil i:nth-child(1){left:-25vmax;top:-30vmax;background:radial-gradient(closest-side,#ff5f2e,transparent);animation:veil1 24s ease-in-out infinite}
-#veil i:nth-child(2){right:-30vmax;bottom:-25vmax;background:radial-gradient(closest-side,#ffb347,transparent);animation:veil2 30s ease-in-out infinite;opacity:.1}
-@keyframes veil1{50%{transform:translate3d(12vmax,10vmax,0) scale(1.1)}}
-@keyframes veil2{50%{transform:translate3d(-10vmax,-12vmax,0) scale(1.15)}}
+#veil{position:fixed;inset:0;z-index:2;opacity:0;pointer-events:none;background:rgba(14,14,17,.62);-webkit-backdrop-filter:blur(40px) saturate(140%);backdrop-filter:blur(40px) saturate(140%);transition:opacity .5s cubic-bezier(.3,.7,.3,1)}
+[data-tone=light] #veil{background:rgba(240,241,244,.6)}
 #stage,header,#caption{transition:opacity .45s ease,transform .6s cubic-bezier(.3,.7,.3,1)}
 body.paged #veil{opacity:1}
-body.paged #stage{opacity:0;transform:scale(1.05)}
+body.paged #stage{transform:scale(1.04)}
 body.paged header,body.paged #caption{opacity:0;pointer-events:none}
 .sheet.page{left:0;right:0;top:0;bottom:0;max-width:none;max-height:none;border-radius:0;background:none!important;border:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none;padding-top:calc(var(--st) + 8px);transform:translateY(16px);transition:opacity .4s ease,transform .5s cubic-bezier(.2,.9,.2,1)}
 .sheet.page.open{transform:none}
 .sheet.page > h2,.sheet.page > .sub{max-width:560px;width:100%;margin-left:auto;margin-right:auto}
 .sheet.page > h2{font-size:34px;letter-spacing:-.02em;padding:18px 22px 2px}
 .sheet.page > .sub{font-size:15px;padding-bottom:16px}
-.sheet.page .sbody{flex:1;width:100%;max-width:560px;margin:0 auto;padding:4px 16px calc(var(--sb) + 100px)}
+.sheet.page .sbody{flex:1;width:100%;max-width:560px;margin:0 auto;padding:6px 16px calc(var(--sb) + 150px);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - var(--sb) - 170px),transparent calc(100% - var(--sb) - 78px));
+  mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - var(--sb) - 170px),transparent calc(100% - var(--sb) - 78px))}
 .sheet.page .x{top:calc(var(--st) + 22px);right:18px}
 .hsave{position:absolute;top:calc(var(--st) + 22px);right:62px;height:34px;padding:0 16px;border-radius:99px;background:#fff;color:#111;font-weight:600;font-size:14px;z-index:2}[data-tone=light] .hsave{background:#0d0d10;color:#fff}
 .sheet.page.behind{opacity:.35;transform:scale(.94);pointer-events:none;filter:none}
@@ -266,7 +263,7 @@ nav{transition:transform .45s cubic-bezier(.3,1.2,.5,1),opacity .3s}
 </head>
 <body>
 <div id="scene" data-s="black"></div>
-<div id="veil"><i></i><i></i></div>
+<div id="veil"></div>
 <canvas id="stage" aria-label="Your companion. Tap to poke, double-tap to zoom."></canvas>
 <div class="shade"></div>
 
@@ -378,6 +375,6 @@ nav{transition:transform .45s cubic-bezier(.3,1.2,.5,1),opacity .3s}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796096800"></script>
+<script src="app.js?v=1796097422"></script>
 </body>
 </html>

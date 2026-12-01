@@ -16,7 +16,8 @@ const IDLE_MOMENTS = [
   { clip: 'idle_shift_weight', when: 0,  p: 0.40, cd: 10 },
   { clip: 'idle_bored_nails',  when: 8,  p: 0.35, cd: 25 },
   { clip: 'idle_swat_fly',     when: 12, p: 0.12, cd: 90 },
-  { clip: 'idle_dozing_off',   when: 40, p: 0.35, cd: 30, night: 1.7 },
+  { clip: 'idle_yawn',         when: 25, p: 0.28, cd: 150, night: 1.8, tired: 2 },   // getting bored / sleepy
+  { clip: 'idle_dozing_off',   when: 40, p: 0.35, cd: 30, night: 1.7, afterYawn: 2 },  // more likely right after a yawn
   { seq: ['pushup_down', 'pushup_up'], when: 60, p: 0.025, cd: 300 },
 ];
 export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relaxed', 'shy', 'tired'];
@@ -228,7 +229,7 @@ export class Avatar {
   // What she's doing right now, for the status label.
   get activityLabel() {
     const c = this.momentPlaying || this.performing;
-    const L = { idle_bored_nails: 'bored', idle_swat_fly: 'annoyed by a fly', idle_dozing_off: 'dozing off', idle_tired_wobbly: 'exhausted', idle_shift_weight: null,
+    const L = { idle_bored_nails: 'bored', idle_swat_fly: 'annoyed by a fly', idle_dozing_off: 'dozing off', idle_yawn: 'yawning', idle_tired_wobbly: 'exhausted', idle_shift_weight: null,
       praying: 'praying', gesture_blow_kiss: 'blowing a kiss', 'pushup_down+pushup_up': 'doing a push-up', pushup: 'doing a push-up' };
     if (c && c in L) return L[c];
     if (this.performing) return 'dancing';
@@ -241,7 +242,8 @@ export class Avatar {
     this.cool = this.cool || {};
     const options = IDLE_MOMENTS.filter(m => q >= m.when && (now - (this.cool[m.clip || m.seq[0]] || -1e9)) > m.cd && (m.clip ? this.clips[m.clip] : m.seq.every(s => this.clips[s])) && (m.clip || m.seq[0]) !== this.lastMoment);
     for (const m of options.sort(() => Math.random() - 0.5)) {
-      if (Math.random() > m.p * (night && m.night ? m.night : 1)) continue;
+      const sleepy = (m.tired && this.energy < 0.5 ? m.tired : 1) * (m.afterYawn && now - (this.cool.idle_yawn || -1e9) < 90 ? m.afterYawn : 1);
+      if (Math.random() > m.p * (night && m.night ? m.night : 1) * sleepy) continue;
       const key = m.clip || m.seq[0]; this.cool[key] = now; this.lastMoment = key; this.momentPlaying = key;
       if (m.clip) { this.playOnce(m.clip, 0.5 + Math.random() * 0.5, () => this.backToIdle(0.6 + Math.random() * 0.6)); this.action.setEffectiveTimeScale(0.92 + Math.random() * 0.16); }
       else { this.performing = 'pushup'; this.setFraming('full'); this.spend(0.15); this.playSequence(m.seq, 0.6, () => this.stopPerform()); }
@@ -450,6 +452,8 @@ export class Avatar {
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
       // idle moments on a random schedule (not tied to the idle's loop), so nothing feels like one long chain
       if (!this.nextMomentAt) this.planNextMoment();
+      // Safety: if something else took over the animation mid-moment, the moment is over (otherwise idle moments would stop forever).
+      if (this.momentPlaying && !this.performing && this.action && this.action.getClip() !== this.clips[this.momentPlaying]) this.momentPlaying = null;
       if (!this.performing && !this.momentPlaying && this.isOnIdle && performance.now() / 1000 >= this.nextMomentAt) { this.planNextMoment(4, 9); this._idleTick(); }
       const cur = this.action && this.action.getClip();
       if (!this.performing && this.energy < 1) { const was = this.tired; this.energy = Math.min(1, this.energy + dt / 480); } // ~8 min to fully recover
@@ -537,6 +541,12 @@ export class Avatar {
       this.blinkW = Math.max(0, this.blinkW - dt * 7);
       const blink = Math.sin(this.blinkW * Math.PI) * (1 - Math.min(1, (face.happy || 0) * 1.4)) * (this.emotion === 'surprised' ? 0.3 : 1);
       for (const v of VOWELS) { const tg = this.mouthTarget[v]; this.mouth[v] += (tg - this.mouth[v]) * k(tg < this.mouth[v] ? 30 : 24); }
+      // Yawn: the body clip has no face, so open the mouth and narrow the eyes while the hand is at the mouth (3–6 s).
+      if (this.momentPlaying === 'idle_yawn' && this.action && this.action.getClip() === this.clips.idle_yawn) {
+        const tt = this.action.time, sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+        const w = sm(2.7, 3.4, tt) * (1 - sm(5.4, 6.2, tt));
+        face.aa = Math.max(face.aa || 0, w * 0.95); face.blink = Math.max(face.blink || 0, w * 0.65); face.happy = (face.happy || 0) * (1 - w);
+      }
       if (this.poke > 0.5) face.surprised = Math.max(face.surprised || 0, 0);
       const set = (n, w) => { if (this.has(n)) em.setValue(n, Math.min(1, Math.max(0, w))); };
       for (const n of ['happy', 'angry', 'sad', 'surprised', 'relaxed']) set(n, face[n] || 0);

@@ -95,7 +95,7 @@ export class Avatar {
     VRMUtils.rotateVRM0(vrm);
     vrm.scene.traverse(o => {
       o.frustumCulled = false; if (o.isMesh) o.castShadow = true;
-      for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.6); m.envMapIntensity = 1.2; }
+      for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1.2; }
     });
     this.vrm = vrm;
     this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; // VRM0 has x/z axes mirrored after rotation

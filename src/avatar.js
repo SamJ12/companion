@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+
 
 // Which motion-capture clip plays for each mood (added as clips arrive).
 export const EMO_CLIPS = { angry: 'angry', sad: 'defeated', tired: 'defeated' };
@@ -43,8 +43,47 @@ const FACES = {
   surprised: { surprised: 1 }, relaxed: { relaxed: 0.8 }, shy: { happy: 0.45, sad: 0.2 }, tired: { sad: 0.35, relaxed: 0.5, blink: 0.35 },
 };
 
-const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+const _cv = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
+// A photo-studio light environment built from glowing panels: a big warm softbox (key), a soft fill, a cool rim strip
+// behind her and a ceiling bounce. Realistic models reflect it (catchlights in the eyes, sheen on hair and skin).
+function studioScene() {
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.BoxGeometry(12, 12, 12), new THREE.MeshBasicMaterial({ color: 0x241f1b, side: THREE.BackSide })));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color: 0x3b332c })); floor.rotation.x = -Math.PI / 2; floor.position.y = -1.5; s.add(floor);
+  const panel = (w, h, hex, power, pos) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(power), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(0, 1.2, 0); s.add(m);
+  };
+  panel(3.2, 3.2, 0xfff0e2, 7, [2.6, 3.2, 3.2]);     // key softbox, warm, high front-right
+  panel(2.2, 3.0, 0xffe9dc, 2.2, [-3.4, 1.6, 2.4]);  // fill, front-left
+  panel(4.5, 1.0, 0xdde6ff, 4, [-2.2, 2.4, -3.6]);   // rim strip behind, cool
+  panel(5, 5, 0xfff7ef, 1.1, [0, 5.8, 0]);           // ceiling bounce
+  return s;
+}
+// Soft skin: light wraps a little around the body and warms up where it turns into shadow (a cheap stand-in for light
+// travelling through skin). One small change to the standard shader, same cost.
+const WRAP_CHUNK = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+  'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+  `float wNL = dot( geometryNormal, directLight.direction );
+	float wrapK = clamp( ( wNL + 0.38 ) / 1.38, 0.0, 1.0 );
+	vec3 scatter = vec3( 1.0, 0.38, 0.26 ) * 0.22 * smoothstep( -0.38, 0.1, wNL ) * ( 1.0 - smoothstep( 0.1, 0.65, wNL ) );
+	reflectedLight.directDiffuse += directLight.color * ( wrapK + scatter ) * BRDF_Lambert( material.diffuseColor );`);
+function softSkin(m) {
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', WRAP_CHUNK); };
+  m.customProgramCacheKey = () => 'softskin'; m.needsUpdate = true;
+}
+const _avg = document.createElement('canvas'); _avg.width = _avg.height = 8;
+function luminanceOf(m) {   // average brightness of a material (texture x colour), to tell dark hair from skin
+  let l = 0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b;
+  const img = m.map?.image;
+  if (img && (img.width || img.naturalWidth)) {
+    try { const c = _avg.getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0, 8, 8); const d = c.getImageData(0, 0, 8, 8).data; let s = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) { s += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; n++; }
+      if (n) l *= Math.pow(s / n, 2.2); } catch { }
+  }
+  return l;
+}
 export class Avatar {
   constructor(canvas) {
     this.canvas = canvas;
@@ -65,11 +104,17 @@ export class Avatar {
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.16 }));
     this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true;
     this.scene.add(this.floor);
+    { // soft contact shadow right under her (a blurred blob, follows her hips): grounds her without any extra rendering
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+      this.contact = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.55), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false }));
+      this.contact.rotation.x = -Math.PI / 2; this.contact.position.y = 0.002; this.contact.renderOrder = -1; this.scene.add(this.contact);
+    }
     this.scene.add(key, rim, this.amb);
     this.listening = 0; this.listenTarget = 0;
-    // Soft room reflections: realistic (PBR) models like game characters need these to not look dark. Anime (MToon) models ignore it.
+    // Studio reflections: realistic (PBR) models like game characters need these to not look dark. Anime (MToon) models ignore it.
     const pm = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = pm.fromScene(studioScene(), 0.03).texture; pm.dispose();   // computed once: free every frame after
     this.scene.environmentIntensity = 1.0;
     this.clock = new THREE.Clock();
     this.t = 0;
@@ -113,8 +158,10 @@ export class Avatar {
     this.realistic = pbr > mtoon;
     vrm.scene.traverse(o => { if (o.isMesh) o.receiveShadow = this.realistic; });
     this.key.intensity = this.realistic ? 2.3 : 2.6; this.rim.intensity = this.realistic ? 1.1 : 1.6;
-    this.scene.environmentIntensity = this.realistic ? 0.55 : 1.0; this.ambScale = this.realistic ? 0.35 : 1;
+    this.scene.environmentIntensity = this.realistic ? 0.72 : 1.0; this.ambScale = this.realistic ? 0.35 : 1;
+    this.renderer.toneMappingExposure = this.realistic ? 1.12 : 1;
     this.key.shadow.normalBias = this.realistic ? 0.02 : 0;
+    if (this.realistic) this.upgradeMaterials(vrm);
     if (this.lastLight) this.setLightMood(...this.lastLight);
     this.vrm = vrm;
     this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; // VRM0 has x/z axes mirrored after rotation
@@ -139,6 +186,31 @@ export class Avatar {
     this.headY = this.bones.head.getWorldPosition(new THREE.Vector3()).y;
     this.resize();
     return this.report();
+  }
+
+  // Realistic models: glossy eyes that catch the studio lights, silky hair highlights, soft skin everywhere else.
+  upgradeMaterials(vrm) {
+    vrm.scene.updateMatrixWorld(true);
+    const eyes = ['leftEye', 'rightEye'].map(n => vrm.humanoid.getNormalizedBoneNode(n) || vrm.humanoid.getRawBoneNode(n)).filter(Boolean).map(b => b.getWorldPosition(new THREE.Vector3()));
+    const v = new THREE.Vector3(), done = new Set();
+    vrm.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const mats = [].concat(o.material), g = o.geometry, pos = g.attributes.position, groups = g.groups.length ? g.groups : [{ start: 0, count: (g.index || pos).count, materialIndex: 0 }];
+      for (const gr of groups) {
+        const m = mats[gr.materialIndex || 0]; if (!m || !m.isMeshStandardMaterial || done.has(m)) continue; done.add(m);
+        let isEye = false;
+        if (eyes.length) {   // a small part sitting right on an eye = eyeball / iris / cornea
+          const box = new THREE.Box3(), idx = g.index, step = Math.max(1, Math.floor(gr.count / 400));
+          for (let i = gr.start; i < gr.start + gr.count; i += step) { v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(o.matrixWorld); box.expandByPoint(v); }
+          const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+          isEye = r < 0.06 && eyes.some(e => e.distanceTo(c) < 0.045);
+        }
+        const lum = luminanceOf(m);
+        if (isEye) { m.roughness = 0.04; m.envMapIntensity = 1.5; }
+        else if (lum < 0.05) { m.roughness = Math.min(Math.max(m.roughness, 0.38), 0.48); m.envMapIntensity = 1.15; }   // dark hair: silky highlights
+        else { m.roughness = Math.max(m.roughness, 0.5); softSkin(m); }
+      }
+    });
   }
 
   // Real motion-capture clips (converted from Mixamo to standard humanoid bones), retargeted to this model.
@@ -322,8 +394,8 @@ export class Avatar {
     const bottom = head.y - 0.46, tall = Math.max(0.55, top - bottom), dist = tall / (2 * Math.tan(THREE.MathUtils.degToRad(11)));
     const look = new THREE.Vector3(head.x, bottom + tall / 2, head.z);
     cam.position.set(look.x + dist * 0.3, look.y + 0.06, look.z + dist * 0.95); cam.lookAt(look);
-    const rt = new THREE.WebGLRenderTarget(W, H); rt.texture.colorSpace = THREE.SRGBColorSpace; const floor = this.floor.visible; this.floor.visible = false;
-    r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, cam); r.setRenderTarget(null); this.floor.visible = floor;
+    const rt = new THREE.WebGLRenderTarget(W, H); rt.texture.colorSpace = THREE.SRGBColorSpace; const floor = this.floor.visible; this.floor.visible = false; if (this.contact) this.contact.visible = false;
+    r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, cam); r.setRenderTarget(null); this.floor.visible = floor; if (this.contact) this.contact.visible = true;
     const px = new Uint8Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, px); rt.dispose();
     const big = document.createElement('canvas'); big.width = W; big.height = H;
     const img = new ImageData(W, H); for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
@@ -624,9 +696,32 @@ export class Avatar {
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, this.camera.position.z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };
     }
+    if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
+    this.autoQuality();
     this.renderer.render(this.scene, this.camera);
   }
 
   // The render loop must never die: one bad frame is logged and skipped.
+  // Auto quality: watch the real frame rate; if the phone struggles, step down sharpness and shadows; step back up when it's easy.
+  autoQuality() {
+    const now = performance.now(), q = this.q || (this.q = { last: now, n: 0, t0: now, level: 0, good: 0 });
+    const d = now - q.last; q.last = now;
+    if (d > 250) { q.n = 0; q.t0 = now; return; }   // app was in the background: don't count it
+    q.n++;
+    if (now - q.t0 < 2000) return;
+    const fps = q.n * 1000 / (now - q.t0); q.n = 0; q.t0 = now;
+    const max = 3;
+    if (fps < 47 && q.level < max) { q.level++; q.good = 0; this.applyQuality(); }
+    else if (fps > 57) { if (++q.good >= 3 && q.level > 0) { q.level--; q.good = 0; this.applyQuality(); } }
+    else q.good = 0;
+  }
+  applyQuality() {
+    const L = this.q.level, dpr = Math.min(devicePixelRatio || 1, 2);
+    this.renderer.setPixelRatio([dpr, Math.min(dpr, 1.6), Math.min(dpr, 1.3), 1][L]);
+    const sm = this.key.shadow; const size = L >= 2 ? 512 : 1024;
+    if (sm.mapSize.x !== size) { sm.mapSize.set(size, size); sm.map?.dispose(); sm.map = null; }
+    this.key.castShadow = L < 3;
+    this.resize();
+  }
   start() { const loop = () => { try { this.update(); } catch (e) { if (!this._warned) { console.warn('frame error', e); this._warned = true; } } requestAnimationFrame(loop); }; loop(); }
 }

@@ -95,7 +95,7 @@ export class Avatar {
     VRMUtils.rotateVRM0(vrm);
     vrm.scene.traverse(o => {
       o.frustumCulled = false; if (o.isMesh) o.castShadow = true;
-      for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1.2; }
+      for (const m of [].concat(o.material || [])) { if (m.alphaTest > 0) m.alphaToCoverage = true; if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1.2; } } // cut-out hair: soft edges via alpha-to-coverage
     });
     this.vrm = vrm;
     this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; // VRM0 has x/z axes mirrored after rotation
@@ -504,7 +504,13 @@ export class Avatar {
     }
     // Eyes look at the camera, with tiny saccades
     this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8), this.camera.position.y + 0.03 * Math.sin(t * 1.1), this.camera.position.z);
-    vrm.update(dt);
+    // Hair/cloth physics in small fixed steps: smooth swing even when the phone drops frames
+    const sb = vrm.springBoneManager;
+    if (sb) {
+      vrm.springBoneManager = null; vrm.update(dt); vrm.springBoneManager = sb;
+      this.sbAcc = Math.min((this.sbAcc || 0) + dt, 0.1);
+      while (this.sbAcc >= 1 / 90) { sb.update(1 / 90); this.sbAcc -= 1 / 90; }
+    } else vrm.update(dt);
 
     // Camera ease
     if (this.camTarget) {

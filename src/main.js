@@ -37,9 +37,26 @@ const MOOD = { neutral: 'calm', happy: 'happy', angry: 'annoyed', sad: 'sad', su
 let moodNow = 'neutral';
 const setMood = e => { moodNow = e; $('#mood').textContent = MOOD[e] || e; avatar.setMoodLight(e); };
 const caption = (html) => { const c = $('#caption'); if (!prefs.captions || !html) { c.classList.add('off'); return; } c.innerHTML = html; c.classList.remove('off'); };
+// Progress rings: always show a little arc + a glowing tip so you can see where you are.
+const ringFrac = f => Math.max(0.04, Math.min(1, f));
+function tipAt(el, cx, r, f) { const a = 2 * Math.PI * f; el.setAttribute('cx', cx + r * Math.cos(a)); el.setAttribute('cy', cx + r * Math.sin(a)); }
 function renderLevel() {
-  const pr = bond.progress;
-  $('#lv').textContent = bond.level; $('#lvarc').style.strokeDashoffset = 94.25 * (1 - pr.frac);
+  const pr = bond.progress, f = ringFrac(pr.frac);
+  $('#lv').textContent = bond.level; $('#lvarc').style.strokeDashoffset = 94.25 * (1 - f); tipAt($('#lvtip'), 17, 15, f);
+}
+function xpPop(n) {
+  if (!n) return; const w = $('#who'); w.classList.remove('gain'); void w.offsetWidth; w.classList.add('gain');
+  const t = Object.assign(document.createElement('span'), { className: 'xpf', textContent: '+' + n + ' XP' }); w.appendChild(t); setTimeout(() => t.remove(), 1400);
+}
+const TITLES = ['Strangers', 'Acquaintances', 'Getting along', 'Friends', 'Good friends', 'Close friends', 'Best friends', 'Inseparable', 'Kindred spirits', 'Legendary bond'];
+function feeling(r, name) {
+  const top = [['trust', r.trust, 'trusts you'], ['affection', r.affection, 'really likes you'], ['fun', r.fun, 'has a blast with you']].sort((a, b) => b[1] - a[1]);
+  const low = top[2];
+  if (top[0][1] < 45) return `${name} is still figuring you out.`;
+  let s = `${name} ${top[0][1] >= 80 ? '' : 'mostly '}${top[0][2]}`;
+  if (top[1][1] >= 60) s += ` and ${top[1][2]}`;
+  if (low[1] < 35) s += `, but ${low[0] === 'trust' ? 'trust is shaky' : low[0] === 'fun' ? 'things feel a bit serious' : 'she keeps some distance'}`;
+  return s + '.';
 }
 // Level-up celebration: confetti, light pulse, banner, a cheer and a random dance.
 function confetti(ms = 4200) {
@@ -220,7 +237,7 @@ async function send(text) {
   reply = bx.text;
   if (bx.nick && !bond.rel.nickname) { bond.rel.nickname = bx.nick; bond.persist(); }
   const dlt = bx.delta || guessBond(userText); turnRude = (dlt.trust || 0) < 0;
-  const up = bond.apply({ ...dlt, words: userText.trim().split(/\s+/).length });
+  const xp0 = bond.rel.xp; const up = bond.apply({ ...dlt, words: userText.trim().split(/\s+/).length }); xpPop(bond.rel.xp - xp0);
   renderLevel();
   history.push({ role: 'assistant', content: reply });
   bond.saveHistory(history);
@@ -304,15 +321,33 @@ tabs.forEach(b => b.addEventListener('click', () => {
 $('#openvoice').addEventListener('click', () => select('voice'));
 $('#who').addEventListener('click', () => select(mode === 'bond' ? 'home' : 'bond'));
 function renderBond() {
-  const r = bond.rel, pr = bond.progress, l = bond.level;
+  const r = bond.rel, pr = bond.progress, l = bond.level, c = packOf(current);
+  $('#sh-bond').style.setProperty('--acc', c.accent || '#a99bff');
   $('#bname').textContent = 'You & ' + profile.name;
-  $('#bsub').textContent = (r.nickname ? `She calls you "${r.nickname}" · ` : '') + `Together since ${new Date(r.first).toLocaleDateString()}`;
-  $('#blv').textContent = l; $('#bxp').textContent = l >= LEVEL_XP.length ? 'Max level' : `${pr.cur} / ${pr.need} XP`;
-  requestAnimationFrame(() => $('#bxpbar').style.width = (pr.frac * 100) + '%');
-  $('#bstats').innerHTML = [['Trust', r.trust], ['Affection', r.affection], ['Fun', r.fun], ['Energy', Math.round((avatar.energy ?? 1) * 100)]].map(([n, v]) => `<div><div class="row2"><b>${n}</b><span>${v}</span></div><div class="bar"><i style="width:${v}%"></i></div></div>`).join('');
+  $('#btitle').textContent = (c.titles || TITLES)[Math.min(l, 10) - 1];
+  const t = thumbOf(c); $('#bface').innerHTML = t ? `<img src="${t}" alt="">` : esc(profile.name[0] || '?');
+  $('#blv').textContent = l;
+  const f = l >= LEVEL_XP.length ? 1 : ringFrac(pr.frac);
+  $('#barc').style.strokeDashoffset = 339.3; tipAt($('#btip'), 60, 54, 0);
+  requestAnimationFrame(() => requestAnimationFrame(() => { $('#barc').style.strokeDashoffset = 339.3 * (1 - f); animTip(f); }));
+  $('#bfeel').textContent = feeling(r, profile.name) + (r.nickname ? ` She calls you "${r.nickname}".` : '');
+  const nextU = UNLOCKS.find(([lv]) => lv > l);
+  $('#bnext').innerHTML = l >= LEVEL_XP.length ? 'Max level reached' : `${pr.need - pr.cur} XP to Lv ${l + 1}${nextU && nextU[0] === l + 1 ? ` · <b>${esc(nextU[1])}</b>` : ''}`;
+  const word = v => v >= 85 ? 'Unshakable' : v >= 70 ? 'Strong' : v >= 50 ? 'Solid' : v >= 30 ? 'Growing' : 'Fragile';
+  const energy = Math.round((avatar.energy ?? 1) * 100);
+  $('#bstats').innerHTML = [['Trust', r.trust, word(r.trust)], ['Affection', r.affection, word(r.affection)], ['Fun', r.fun, r.fun >= 70 ? 'Hilarious' : r.fun >= 45 ? 'Good vibes' : 'Quiet'], ['Energy', energy, energy >= 70 ? 'Full of life' : energy >= 35 ? 'Okay' : 'Worn out']]
+    .map(([n, v, w]) => `<div class="stat"><div class="row2"><b>${n}</b><span>${v}</span></div><div class="bar"><i style="width:0" data-w="${v}"></i></div><em>${w}</em></div>`).join('');
+  requestAnimationFrame(() => $$('#bstats .bar i').forEach(i => i.style.width = i.dataset.w + '%'));
   $('#bfacts').innerHTML = `<div><b>${r.streak}</b><span>day streak</span></div><div><b>${r.msgs}</b><span>messages</span></div><div><b>${bond.mem.length}</b><span>memories</span></div>`;
-  $('#bunl').innerHTML = UNLOCKS.map(([lv, txt]) => `<li class="${lv <= l ? '' : 'lock'}"><em>Lv ${lv}</em>${lv <= l ? '' : '🔒 '}${esc(txt)}</li>`).join('');
-  $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : '<li><span style="color:var(--dim)">Nothing yet. Tell her about yourself.</span></li>';
+  const nextLv = UNLOCKS.find(([lv]) => lv > l)?.[0];
+  $('#bunl').innerHTML = UNLOCKS.map(([lv, txt]) => { const done = lv <= l, nx = lv === nextLv;
+    return `<li class="${done ? '' : nx ? 'next lock' : 'lock'}"><em>LEVEL ${lv}${nx ? ' · NEXT' : ''}</em>${esc(txt)}</li>`; }).join('');
+  $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li><span style="color:var(--dim)">Nothing yet. Tell ${esc(profile.name)} about yourself.</span></li>`;
+  $('#bsub').textContent = `Together since ${new Date(r.first).toLocaleDateString()}. Stored only on this phone. Tap ✕ to make her forget something.`;
+}
+function animTip(f) {  // glide the glowing tip along the ring with the arc
+  const el = $('#btip'), t0 = performance.now(), D = 1400;
+  (function step(t) { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); tipAt(el, 60, 54, f * e); if (k < 1) requestAnimationFrame(step); })(t0);
 }
 $('#bmem').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { bond.forget(+b.dataset.i); renderBond(); } });
 let resetArm = 0;

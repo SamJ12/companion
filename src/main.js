@@ -1036,9 +1036,12 @@ async function loadFVoices() {
   const key = $('#fkey').value.trim(); if (!key || fLoadedFor === key) return renderFVoices();
   fLoadedFor = key; FVOICES = []; renderFVoices();
   const get = q => fetch('https://api.fish.audio/model?' + q, { headers: { Authorization: 'Bearer ' + key } }).then(r => r.ok ? r.json() : { items: [] }).catch(() => ({ items: [] }));
-  const [mine, top] = await Promise.all([get('self=true&page_size=20&sort_by=created_at'), get('page_size=24&sort_by=score&language=en')]);
+  const [mine, top] = await Promise.all([get('self=true&page_size=20&sort_by=created_at'), get('page_size=40&sort_by=score&language=en')]);
   const row = (it, tag) => [it._id, it.title || 'Voice', tag + (it.description ? ' · ' + String(it.description).slice(0, 50) : '')];
-  FVOICES = [...(mine.items || []).map(it => row(it, 'Your voice')), ...(top.items || []).filter(it => it.type !== 'svc' || true).map(it => row(it, 'Popular'))];
+  const fem = it => /\b(female|woman|girl|lady|she|her)\b/i.test((it.title || '') + ' ' + (it.description || '') + ' ' + (it.tags || []).join(' '));
+  const male = it => !fem(it) && /\b(male|man|guy|boy|announcer)\b/i.test((it.title || '') + ' ' + (it.description || '') + ' ' + (it.tags || []).join(' '));
+  const pop = (top.items || []).filter(it => !male(it)).sort((x, y) => fem(y) - fem(x));
+  FVOICES = [...(mine.items || []).map(it => row(it, 'Your voice')), ...pop.map(it => row(it, 'Popular'))];
   if (!FVOICES.length) { fLoadedFor = ''; $('#fvoices').innerHTML = '<p class="note">Couldn\'t load the voice list. You can still paste a voice link, or leave it empty for the default voice.</p>'; return; }
   renderFVoices();
 }

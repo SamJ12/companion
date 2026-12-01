@@ -235,14 +235,21 @@ export class Voice {
       // Fish Audio: paid model first; out of credit (402) -> their free model, so a new key works right away
       if (!this.cfg.fishKey) throw new Error('no Fish Audio key');
       const ref = (this.cfg.fishVoice || '').trim().match(/[0-9a-f]{32}/i)?.[0];
-      for (const model of [this.cfg.fishModel, 's2.1-pro', 's2.1-pro-free'].filter((m, i, a) => m && a.indexOf(m) === i)) {
-        res = await fetch('https://api.fish.audio/v1/tts', {
-          method: 'POST', headers: { Authorization: 'Bearer ' + this.cfg.fishKey, 'Content-Type': 'application/json', model },
-          body: JSON.stringify({ text, ...(ref ? { reference_id: ref } : {}), format: 'mp3', mp3_bitrate: 128, latency: 'balanced' }),
-        });
+      // No custom 'model' header first: Fish's browser (CORS) rules may not allow it, and without it the server
+      // uses its standard model. Only if the account has no credit do we ask for the free model by header.
+      const tries = this.cfg.fishModel === 's2.1-pro-free' ? ['s2.1-pro-free', ''] : ['', 's2.1-pro-free'];
+      let netErr = null; res = null;
+      for (const model of tries) {
+        try {
+          res = await fetch('https://api.fish.audio/v1/tts', {
+            method: 'POST', headers: { Authorization: 'Bearer ' + this.cfg.fishKey, 'Content-Type': 'application/json', ...(model ? { model } : {}) },
+            body: JSON.stringify({ text, ...(ref ? { reference_id: ref } : {}), format: 'mp3', mp3_bitrate: 128, latency: 'balanced' }),
+          });
+        } catch (e) { netErr = e; res = null; continue; }
         if (res.ok) { this.cfg.fishModel = model; break; }
         if (res.status !== 402 && res.status !== 403) break;
       }
+      if (!res) throw new Error('Fish Audio refused the connection from this web app' + (netErr ? '' : ''));
       if (!res.ok) { let d = ''; try { const j = await res.json(); d = j.message || j.detail || (Array.isArray(j) ? j[0]?.msg : '') || ''; } catch { } throw new Error(res.status + (res.status === 402 ? ': out of Fish Audio credit' : res.status === 401 ? ': key not accepted' : d ? ': ' + String(d).slice(0, 140) : '')); }
     } else
     if (this.cfg.engine === 'openai') {

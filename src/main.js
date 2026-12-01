@@ -40,9 +40,19 @@ const caption = (html) => { const c = $('#caption'); if (!prefs.captions || !htm
 // Progress rings: always show a little arc + a glowing tip so you can see where you are.
 const ringFrac = f => Math.max(0.04, Math.min(1, f));
 function tipAt(el, cx, r, f) { const a = 2 * Math.PI * f; el.setAttribute('cx', cx + r * Math.cos(a)); el.setAttribute('cy', cx + r * Math.sin(a)); }
+// One clock drives arc + dot together (same easing, every display frame), so the dot rides the arc's end exactly.
+const ease = k => 1 - Math.pow(1 - k, 4);
+function ringAnim(arc, tip, c, r, from, to, ms, delay = 0) {
+  const len = 2 * Math.PI * r; const tok = arc._tok = (arc._tok || 0) + 1;
+  const set = f => { arc.style.strokeDashoffset = len * (1 - f); tipAt(tip, c, r, f); };
+  set(from); const t0 = performance.now() + delay;
+  (function step(t) { if (arc._tok !== tok) return; const k = Math.max(0, Math.min(1, (t - t0) / ms)); set(from + (to - from) * ease(k)); if (k < 1) requestAnimationFrame(step); })(performance.now());
+}
+let miniF = null;
 function renderLevel() {
   const pr = bond.progress, f = ringFrac(pr.frac);
-  $('#lv').textContent = bond.level; $('#lvarc').style.strokeDashoffset = 94.25 * (1 - f); tipAt($('#lvtip'), 17, 15, f);
+  $('#lv').textContent = bond.level;
+  ringAnim($('#lvarc'), $('#lvtip'), 17, 15, miniF ?? f, f, miniF == null ? 1 : 1100); miniF = f;
 }
 function xpPop(n) {
   if (!n) return; const w = $('#who'); w.classList.remove('gain'); void w.offsetWidth; w.classList.add('gain');
@@ -301,6 +311,9 @@ $('#stage').addEventListener('click', () => {
 // ---------- tab bar: Cast / Talk / Type / Settings. Only one thing open at a time.
 const tabs = $$('nav button');
 let mode = 'home';
+const FULL = ['bond', 'set', 'voice', 'create'];
+for (const id of FULL) { const sh = $('#sh-' + id); if (sh) sh.insertAdjacentHTML('afterbegin', '<button type="button" class="x" aria-label="Close">✕</button>'); }
+$$('.sheet .x').forEach(b => b.addEventListener('click', () => select('home')));
 function select(t) {
   if (mode === 'create' && t !== 'create') creatorClosed();
   if (mode === 'talk' && t !== 'talk' && rec) rec.stop();
@@ -309,6 +322,7 @@ function select(t) {
   $('nav').classList.toggle('has-sel', tabs.some(b => b.dataset.t === t));
   $$('.sheet').forEach(s => s.classList.toggle('open', s.id === 'sh-' + t));
   document.body.classList.toggle('typing', t === 'type');
+  document.body.classList.toggle('full', FULL.includes(t));
   if (t === 'type') setTimeout(() => $('#msg').focus(), 50);
   if (t === 'set') fillSettings(); if (t === 'voice') fillVoice(); if (t === 'chars') renderCards(); if (t === 'bond') renderBond();
 }
@@ -322,14 +336,14 @@ $('#openvoice').addEventListener('click', () => select('voice'));
 $('#who').addEventListener('click', () => select(mode === 'bond' ? 'home' : 'bond'));
 function renderBond() {
   const r = bond.rel, pr = bond.progress, l = bond.level, c = packOf(current);
-  $('#sh-bond').style.setProperty('--acc', c.accent || '#a99bff');
+  const g = c.grad || ['#ff5fa2', '#ffa24a', '#4fd8c9'], sb = $('#sh-bond').style;  // Leonida sunset by default
+  sb.setProperty('--acc', c.accent || g[1]); sb.setProperty('--g1', g[0]); sb.setProperty('--g2', g[1]); sb.setProperty('--g3', g[2]);
   $('#bname').textContent = 'You & ' + profile.name;
   $('#btitle').textContent = (c.titles || TITLES)[Math.min(l, 10) - 1];
   const t = thumbOf(c); $('#bface').innerHTML = t ? `<img src="${t}" alt="">` : esc(profile.name[0] || '?');
   $('#blv').textContent = l;
   const f = l >= LEVEL_XP.length ? 1 : ringFrac(pr.frac);
-  $('#barc').style.strokeDashoffset = 339.3; tipAt($('#btip'), 60, 54, 0);
-  requestAnimationFrame(() => requestAnimationFrame(() => { $('#barc').style.strokeDashoffset = 339.3 * (1 - f); animTip(f); }));
+  ringAnim($('#barc'), $('#btip'), 60, 54, 0, f, 1700, 220);  // fills from empty every time the sheet opens
   $('#bfeel').textContent = feeling(r, profile.name) + (r.nickname ? ` She calls you "${r.nickname}".` : '');
   const nextU = UNLOCKS.find(([lv]) => lv > l);
   $('#bnext').innerHTML = l >= LEVEL_XP.length ? 'Max level reached' : `${pr.need - pr.cur} XP to Lv ${l + 1}${nextU && nextU[0] === l + 1 ? ` · <b>${esc(nextU[1])}</b>` : ''}`;
@@ -344,10 +358,6 @@ function renderBond() {
     return `<li class="${done ? '' : nx ? 'next lock' : 'lock'}"><em>LEVEL ${lv}${nx ? ' · NEXT' : ''}</em>${esc(txt)}</li>`; }).join('');
   $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li><span style="color:var(--dim)">Nothing yet. Tell ${esc(profile.name)} about yourself.</span></li>`;
   $('#bsub').textContent = `Together since ${new Date(r.first).toLocaleDateString()}. Stored only on this phone. Tap ✕ to make her forget something.`;
-}
-function animTip(f) {  // glide the glowing tip along the ring with the arc
-  const el = $('#btip'), t0 = performance.now(), D = 1400;
-  (function step(t) { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); tipAt(el, 60, 54, f * e); if (k < 1) requestAnimationFrame(step); })(t0);
 }
 $('#bmem').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { bond.forget(+b.dataset.i); renderBond(); } });
 let resetArm = 0;

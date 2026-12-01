@@ -253,15 +253,22 @@ nav.armed #mic .hold circle{stroke:#fff}
 /* Hands-free: the whole bar folds into one glass circle on the left with a soft blue glow */
 nav{transition:width .6s cubic-bezier(.3,1.05,.4,1),height .6s cubic-bezier(.3,1.05,.4,1),left .6s cubic-bezier(.3,1.05,.4,1),border-radius .6s,grid-template-columns .6s cubic-bezier(.3,1.05,.4,1),padding .6s,transform .45s cubic-bezier(.3,1.2,.5,1),opacity .3s,box-shadow .6s}
 nav button:not(#mic),nav .blob{transition:opacity .25s,transform .45s cubic-bezier(.3,1.3,.5,1)}
-nav.hf{width:66px;height:66px;left:calc(env(safe-area-inset-left,0px) + 52px);border-radius:33px;padding:0;grid-template-columns:0fr 1fr 0fr 0fr;box-shadow:0 0 0 1px rgba(143,208,255,.25),0 0 26px 2px rgba(80,150,255,.32)}
+nav.hf{width:60px;left:calc(env(safe-area-inset-left,0px) + 52px);border-radius:30px;padding:0;grid-template-columns:0fr 1fr 0fr 0fr;overflow:hidden}
 nav.hf button:not(#mic),nav.hf .blob{opacity:0;pointer-events:none}
-nav.hf #mic{height:66px}
+nav.hf #mic{height:60px;z-index:1}
 nav.hf #mic .lb{opacity:0;position:absolute}
-nav.hf #mic .ic{width:26px;height:26px}
-nav.hf.listening{box-shadow:0 0 0 1px rgba(143,208,255,.55),0 0 34px 6px rgba(80,150,255,.55);animation:hfglow 2.4s ease-in-out infinite}
-nav.hf.thinking{box-shadow:0 0 0 1px rgba(143,208,255,.2),0 0 18px 0 rgba(80,150,255,.22)}
-@keyframes hfglow{50%{box-shadow:0 0 0 1px rgba(143,208,255,.35),0 0 46px 10px rgba(80,150,255,.35)}}
+nav.hf #mic .ic{width:24px;height:24px}
 nav.hf #mic.live .ic{animation:none}
+/* soft blue lights drifting inside the circle */
+nav::before,nav::after{content:"";position:absolute;width:46px;height:46px;border-radius:50%;opacity:0;pointer-events:none;transition:opacity .6s;filter:blur(8px)}
+nav::before{left:-6px;top:-4px;background:radial-gradient(closest-side,rgba(110,180,255,.95),transparent)}
+nav::after{right:-8px;bottom:-6px;background:radial-gradient(closest-side,rgba(150,120,255,.8),transparent)}
+nav.hf::before{opacity:.6;animation:hfl1 4.5s ease-in-out infinite}
+nav.hf::after{opacity:.45;animation:hfl2 5.5s ease-in-out infinite}
+nav.hf.listening::before{opacity:.85}nav.hf.listening::after{opacity:.65}
+nav.hf.thinking::before{opacity:.45}nav.hf.thinking::after{opacity:.3}
+@keyframes hfl1{50%{transform:translate(16px,14px) scale(1.15)}}
+@keyframes hfl2{50%{transform:translate(-14px,-12px) scale(.9)}}
 /* Scenes picker */
 .scenes{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
 .sc{flex:none;width:64px;height:64px;border-radius:18px;border:2px solid transparent}
@@ -401,6 +408,6 @@ nav.hf #mic.live .ic{animation:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796099550"></script>
+<script src="app.js?v=1796099884"></script>
 </body>
 </html>

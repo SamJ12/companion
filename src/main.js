@@ -280,6 +280,7 @@ $('#stage').addEventListener('click', () => {
 const tabs = $$('nav button');
 let mode = 'home';
 function select(t) {
+  if (mode === 'create' && t !== 'create') creatorClosed();
   if (mode === 'talk' && t !== 'talk' && rec) rec.stop();
   mode = t;
   tabs.forEach((b, i) => { const on = b.dataset.t === t; b.setAttribute('aria-selected', on); if (on) $('#blob').style.transform = `translateX(${i * 100}%)`; });
@@ -355,10 +356,9 @@ function renderCards() {
   $('#cards').innerHTML = chars().map(c => {
     const t = thumbOf(c), need = c.model === 'private' && !linked[c.id];
     const bg = c.accent ? `style="background:radial-gradient(120% 90% at 50% 30%, ${c.accent}55, #0b0b0d 70%)"` : 'style="background:radial-gradient(120% 90% at 50% 30%, #2a2a30, #0b0b0d 70%)"';
-    return `<button class="card" data-id="${esc(c.id)}" aria-current="${c.id === current}" ${bg}>${t ? `<img src="${t}" alt="">` : `<div class="ph">${esc(c.name[0])}</div>`}<div class="cap"><b>${esc(packOf(c.id).name)}</b><span>${need ? 'Tap to add her model' : esc(c.tagline || '')}</span></div></button>`;
+    return `<button class="card" data-id="${esc(c.id)}" aria-current="${c.id === current}" ${bg}>${t ? `<img src="${t}" alt="">` : `<div class="ph">${esc(c.name[0])}</div>`}<div class="cap"><b>${esc(packOf(c.id).name)}</b><span>${need ? 'Tap to add her model' : esc(packOf(c.id).tagline || '')}</span></div></button>`;
   }).join('') +
-    `<label class="card add"><input type="file" id="vrmfile" accept=".vrm,.glb"><div><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b style="color:#fff">Import model</b><br><span class="note">.vrm file</span></div></label>`;
-  $('#vrmfile').addEventListener('change', importModel);
+    `<button class="card add" id="newchar" type="button"><div><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b style="color:#fff">New character</b><br><span class="note">Model, personality, voice</span></div></button>`;
 }
 async function modelUrl(c) {
   if (c.model === 'builtin') return 'default';
@@ -376,12 +376,15 @@ async function switchTo(id, { quiet = false } = {}) {
   if (!quiet) toast(`Loading ${packOf(id).name}…`, 60000);
   const ok = await loadModel(url, quiet ? null : packOf(id).name); switching = false;
   if (!ok) return false;
+  activate(id); return true;
+}
+function activate(id) {
+  const c = chars().find(x => x.id === id);
   current = id; store.set('current', id); loadProfile();
   bond = new Bond(id); history = bond.history(); secretUsed = false; lastDance = null;
   const cv = store.get('charvoice', {})[id]; if (cv) voice.cfg.elevenVoice = cv; else voice.cfg.elevenVoice = store.get('voice', {}).elevenVoice || voice.cfg.elevenVoice;
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
   if (!store.get('thumb_' + id, null) && !c.thumb) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(); if (t) { store.set('thumb_' + id, t); renderCards(); } }, 1600);
-  return true;
 }
 let wantModelFor = null;
 const linkInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.vrm,.glb', hidden: true });
@@ -393,6 +396,7 @@ linkInput.addEventListener('change', async () => {
   if (await switchTo(id)) hello(); else { linked[id] = false; renderCards(); }
 });
 $('#cards').addEventListener('click', async e => {
+  if (e.target.closest('#newchar')) return openCreator();
   const c = e.target.closest('.card[data-id]'); if (!c || c.dataset.id === current) return;
   if (await switchTo(c.dataset.id)) { select('home'); hello(); }
 });
@@ -414,6 +418,103 @@ function hello() {
   caption(`Hey${bond.rel.nickname ? ' ' + esc(bond.rel.nickname) : ''}, you're back!`);
   setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500);
 }
+
+
+// ---------- Character creator: model → name → personality → way of talking → story → voice → review
+const TRAITS = { Playful: 'playful and fun', Sweet: 'sweet and kind', Sarcastic: 'sarcastic', Confident: 'confident', Shy: 'a bit shy', 'Hot-headed': 'hot-headed and quick to anger', Chill: 'laid-back and chill', Nerdy: 'nerdy and curious', Bubbly: 'bubbly and energetic', Mysterious: 'mysterious', Blunt: 'blunt and honest', Caring: 'caring and protective', Dramatic: 'dramatic', Wise: 'wise and calm', Chaotic: 'chaotic and impulsive', Loyal: 'fiercely loyal', Competitive: 'competitive', Stubborn: 'stubborn' };
+const TALKS = { 'Short & punchy': 'short, punchy sentences', Chatty: 'chatty, long-winded', Slang: 'lots of casual slang', Formal: 'formal and polite', Poetic: 'poetic and dreamy', 'Dry humor': 'dry, deadpan humor', Teasing: 'teases a lot', Soft: 'soft and gentle', Swears: 'swears casually (when the content mode allows)', 'Pop-culture': 'drops pop-culture references' };
+const CSTEPS = ['Model', 'Name', 'Personality', 'Way of talking', 'Story', 'Voice', 'Done'];
+let cr = null;
+function openCreator() {
+  cr = { step: 0, id: 'u' + Date.now(), prev: current, model: null, name: '', tagline: '', traits: [], extra: '', talks: [], style: '', backstory: '', hello: '', voice: voice.cfg.elevenVoice, adult: false, saved: false };
+  select('create'); renderCreator();
+}
+async function creatorClosed() {
+  if (!cr || cr.saved) return;
+  const d = cr; cr = null;
+  if (d.model) { await idb('readwrite', st => st.delete('m:' + d.id)).catch(() => { }); switchTo(d.prev, { quiet: true }); }
+}
+const chipRow = (map, picked, key) => `<div class="chips" data-k="${key}">${Object.keys(map).map(k => `<button type="button" class="chip" data-c="${esc(k)}" aria-pressed="${picked.includes(k)}">${esc(k)}</button>`).join('')}</div>`;
+function renderCreator() {
+  const st = cr.step, b = $('#crbody');
+  $('#crt').textContent = st === 6 ? (cr.name || 'New character') : CSTEPS[st];
+  $('#crs').textContent = `Step ${st + 1} of ${CSTEPS.length}`;
+  $('#crdots').innerHTML = CSTEPS.map((_, i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join('');
+  $('#crback').textContent = st ? 'Back' : 'Cancel';
+  $('#crnext').textContent = st === 6 ? 'Create ' + (cr.name || 'character') : 'Next';
+  $('#crnext').disabled = st === 0 && !cr.model;
+  if (st === 0) b.innerHTML = `<label class="pick"><input type="file" id="crfile" accept=".vrm,.glb"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>${cr.model ? 'Change model' : 'Choose a .vrm model'}</b><span class="note">${cr.model ? '✓ ' + esc(cr.model) + ' is on stage' : 'VRoid, VRM or converted game models. Stays on this phone.'}</span></label>
+    <p class="note">The background is removed automatically for the character card.</p>`;
+  if (st === 1) b.innerHTML = `<div class="grp"><label>Name<input id="crname" maxlength="24" value="${esc(cr.name)}" placeholder="What should we call them?"></label><label>One-line vibe<input id="crtag" maxlength="40" value="${esc(cr.tagline)}" placeholder="e.g. Space pirate with a soft heart"></label></div>`;
+  if (st === 2) b.innerHTML = `<div class="grp"><h3>Pick up to 5</h3>${chipRow(TRAITS, cr.traits, 'traits')}</div><div class="grp"><label>Anything else about them<textarea id="crextra" placeholder="Loves cats, hates mornings, secretly a genius…">${esc(cr.extra)}</textarea></label>
+    <label class="btn ghost" style="display:grid;place-items:center;color:#fff">Import traits (.json or .txt)<input type="file" id="crimport" accept=".json,.txt,application/json,text/plain" hidden></label><p class="note">Character cards from other apps work too.</p></div>`;
+  if (st === 3) b.innerHTML = `<div class="grp"><h3>How they talk</h3>${chipRow(TALKS, cr.talks, 'talks')}</div><div class="grp"><label>Catchphrases or speech habits<textarea id="crstyle" placeholder="Calls you 'captain', ends sentences with 'yeah?'">${esc(cr.style)}</textarea></label></div>`;
+  if (st === 4) b.innerHTML = `<div class="grp"><label>Backstory (optional)<textarea id="crback2" style="min-height:120px" placeholder="Where they come from, people in their life, what they love and hate">${esc(cr.backstory)}</textarea></label><label>First thing they say<input id="crhello" value="${esc(cr.hello)}" placeholder="Hey, I'm ${esc(cr.name || '…')}. Talk to me."></label></div>`;
+  if (st === 5) b.innerHTML = `<div class="grp"><h3>${voice.cfg.engine === 'eleven' ? 'Tap to hear it' : 'Voices use ElevenLabs. Set it up in Settings › Voice to hear them.'}</h3><div class="vlist" id="crvoices">${EVOICES.map(([id, n, d]) => `<button type="button" class="vopt" data-v="${id}" aria-pressed="${id === cr.voice}"><span><b>${n}</b><span>${d}</span></span></button>`).join('')}</div><label>Or paste any voice ID (incl. cloned)<input id="crvid" value="${esc(EVOICES.some(v => v[0] === cr.voice) ? '' : cr.voice || '')}"></label></div>`;
+  if (st === 6) {
+    const shot = avatar.snapshot(); if (shot) cr.thumb = shot;
+    b.innerHTML = `<div class="grp"><div class="crport"><img src="${cr.thumb || ''}" alt=""><div><b>${esc(cr.name)}</b><span>${esc(cr.tagline || 'Your character')}</span></div></div>
+      <p class="note">${esc(personaText())}</p></div>
+      <label class="grp" style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">This character is an adult (18+)<input type="checkbox" id="cradult" ${cr.adult ? 'checked' : ''} style="width:22px;min-height:22px"></label>`;
+  }
+}
+const personaText = () => [cr.traits.map(t => TRAITS[t]).join(', '), cr.extra].filter(Boolean).join('. ') || 'Warm, curious and expressive.';
+const styleText = () => [cr.talks.map(t => TALKS[t]).join(', '), cr.style].filter(Boolean).join('. ') || 'Natural, friendly, short sentences.';
+function readCreator() {
+  const v = id => $(id)?.value?.trim();
+  if (cr.step === 1) { cr.name = v('#crname') || ''; cr.tagline = v('#crtag') || ''; }
+  if (cr.step === 2) cr.extra = v('#crextra') || '';
+  if (cr.step === 3) cr.style = v('#crstyle') || '';
+  if (cr.step === 4) { cr.backstory = v('#crback2') || ''; cr.hello = v('#crhello') || ''; }
+  if (cr.step === 5 && v('#crvid')) cr.voice = v('#crvid');
+  if (cr.step === 6) cr.adult = !!$('#cradult')?.checked;
+}
+$('#crbody').addEventListener('click', e => {
+  const c = e.target.closest('.chip');
+  if (c) {
+    const list = cr[c.parentElement.dataset.k], k = c.dataset.c, i = list.indexOf(k);
+    if (i >= 0) list.splice(i, 1); else if (list.length < 5) list.push(k); else return toast('Up to 5. Tap one to remove it.');
+    c.setAttribute('aria-pressed', list.includes(k)); return;
+  }
+  const vb = e.target.closest('[data-v]');
+  if (vb) { cr.voice = vb.dataset.v; $$('#crvoices .vopt').forEach(x => x.setAttribute('aria-pressed', x === vb)); voice.unlock(); voice.stop();
+    const keep = voice.cfg.elevenVoice; voice.cfg.elevenVoice = cr.voice; perform(`[happy] Hi, I'm ${cr.name || 'your new character'}. How do I sound?`).finally(() => { voice.cfg.elevenVoice = keep; }); }
+});
+$('#crbody').addEventListener('change', async e => {
+  if (e.target.id === 'crfile') {
+    const f = e.target.files[0]; if (!f) return;
+    const name = f.name.replace(/\.(vrm|glb)$/i, '');
+    toast('Loading model…', 60000);
+    if (await loadModel(URL.createObjectURL(f), name)) { await putModel(cr.id, name, f); cr.model = name; if (!cr.name) cr.name = name.replace(/[_-]+/g, ' ').replace(/\b\w/g, m => m.toUpperCase()).slice(0, 24); renderCreator(); }
+  }
+  if (e.target.id === 'crimport') {
+    const f = e.target.files[0]; if (!f) return;
+    const txt = await f.text(); let d = null;
+    try { d = JSON.parse(txt); d = d.data || d; } catch { }
+    if (d && typeof d === 'object') {
+      if (d.name && !cr.name) cr.name = String(d.name).slice(0, 24);
+      cr.extra = [d.personality, d.description].filter(Boolean).join('. ').slice(0, 1500) || cr.extra;
+      cr.backstory = String(d.scenario || d.backstory || cr.backstory).slice(0, 2000);
+      if (d.first_mes) cr.hello = String(d.first_mes).replace(/\s+/g, ' ').slice(0, 200);
+      if (d.mes_example || d.style) cr.style = String(d.style || d.mes_example).slice(0, 600);
+    } else cr.extra = txt.slice(0, 1500);
+    renderCreator(); toast('Traits imported. Check and tweak them.');
+  }
+});
+$('#crback').addEventListener('click', () => { if (!cr) return; readCreator(); if (cr.step === 0) return select('chars'); cr.step--; renderCreator(); });
+$('#crnext').addEventListener('click', async () => {
+  if (!cr) return; readCreator();
+  if (cr.step === 1 && !cr.name) return toast('Give them a name first.');
+  if (cr.step < 6) { cr.step++; return renderCreator(); }
+  // Save: a new character pack with its own memory, voice and portrait
+  const id = cr.id;
+  imports.push({ id, name: cr.name }); store.set('imports', imports);
+  store.set('charprof_' + id, { name: cr.name, tagline: cr.tagline || 'Your character', persona: personaText(), style: styleText(), backstory: cr.backstory, adult: cr.adult, hello: ['[happy] ' + (cr.hello || `Hey, I'm ${cr.name}. Talk to me.`)] });
+  if (cr.voice) { const cv = store.get('charvoice', {}); cv[id] = cr.voice; store.set('charvoice', cv); }
+  if (cr.thumb) store.set('thumb_' + id, cr.thumb);
+  linked[id] = true; cr.saved = true; cr = null;
+  activate(id); select('home'); toast('Created! Say hi.'); hello();
+});
 
 // Voice sheet
 const ENGINES = [

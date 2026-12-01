@@ -145,6 +145,15 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .card.add{display:grid;place-items:center;text-align:center;background:rgba(255,255,255,.06);border-style:dashed}
 .card.add input{display:none}
 .card.add .ic{width:34px;height:34px;margin:0 auto 8px}
+/* Character creator */
+.steps{display:flex;gap:6px;padding:0 22px 10px}.steps i{flex:1;height:3px;border-radius:3px;background:rgba(127,127,127,.25);transition:background .3s}.steps i.on{background:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 14px;border-radius:99px;background:rgba(127,127,127,.14);border:1px solid rgba(127,127,127,.18);font-size:14px;color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:#111;border-color:transparent}[data-tone=light] .chip[aria-pressed=true]{color:#fff}
+.crnav{padding:4px 16px calc(16px + env(safe-area-inset-bottom))}
+.pick{display:grid;place-items:center;gap:6px;text-align:center;padding:26px 14px;border-radius:20px;border:1px dashed rgba(127,127,127,.4);color:var(--ink)}.pick input{display:none}.pick .ic{width:34px;height:34px}
+.crport{display:flex;gap:14px;align-items:center}.crport img{width:96px;height:128px;object-fit:cover;border-radius:16px;background:radial-gradient(120% 90% at 50% 30%,#2a2a30,#0b0b0d 70%);flex:none}
+.crport b{font-size:20px;display:block}.crport span{color:var(--dim);font-size:13px}
 /* Scenes picker */
 .scenes{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
 .sc{flex:none;width:64px;height:64px;border-radius:18px;border:2px solid transparent}
@@ -214,6 +223,14 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
   </div>
 </section>
 
+
+<section class="sheet glass" id="sh-create">
+  <h2 id="crt">New character</h2><p class="sub" id="crs"></p>
+  <div class="steps" id="crdots"></div>
+  <div class="sbody" id="crbody"></div>
+  <div class="row crnav"><button class="btn ghost" id="crback" type="button">Back</button><button class="btn" id="crnext" type="button">Next</button></div>
+</section>
+
 <section class="sheet glass" id="sh-voice">
   <h2>Voice</h2><p class="sub">How your companion sounds.</p>
   <div class="sbody">
@@ -261,6 +278,6 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796090615"></script>
+<script src="app.js?v=1796091114"></script>
 </body>
 </html>

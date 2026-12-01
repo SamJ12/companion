@@ -102,7 +102,7 @@ nav button.live .ic{animation:mic 1s ease-in-out infinite}
 .sheet.open{transform:none;opacity:1;pointer-events:auto}
 .sheet h2{margin:0;padding:20px 22px 6px;font-size:22px;font-weight:700;letter-spacing:-.01em}
 .sheet .sub{margin:0;padding:0 22px 12px;color:var(--dim);font-size:14px}
-.sbody{overflow:auto;padding:4px 16px 18px;display:grid;gap:14px}
+.sbody{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;padding:4px 16px 18px;display:grid;gap:14px}
 .grp{border-radius:20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);padding:14px;display:grid;gap:12px}
 .grp h3{margin:0;font-size:13px;font-weight:600;color:var(--dim)}
 label{display:grid;gap:6px;font-size:14px;color:var(--dim)}
@@ -157,7 +157,7 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 
 /* Relationship sheet */
 #sh-bond{--acc:#ff9f43;--g1:#ff5f2e;--g2:#ff9f43;--g3:#ffd36b}
-.bhero{position:relative;display:grid;justify-items:center;text-align:center;padding:18px 6px 4px;gap:2px}
+.bhero{position:relative;contain:paint;margin:0 -16px;padding-left:22px;padding-right:22px;display:grid;justify-items:center;text-align:center;padding:18px 6px 4px;gap:2px}
 .bhero .aura{position:absolute;left:50%;top:-40px;width:520px;height:400px;transform:translateX(-50%);pointer-events:none;mask-image:radial-gradient(closest-side,#000 55%,transparent);-webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent)}
 .aura i{position:absolute;left:50%;top:50%;width:320px;height:320px;margin:-160px;border-radius:50%;opacity:.2;will-change:transform,opacity;mix-blend-mode:screen}
 .aura i:nth-child(1){background:radial-gradient(closest-side,var(--g1),transparent);animation:orb1 13s ease-in-out infinite}
@@ -348,6 +348,6 @@ body.full .sheet.open{bottom:calc(var(--sb) + 10px);max-height:calc(100vh - var(
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796095495"></script>
+<script src="app.js?v=1796095762"></script>
 </body>
 </html>

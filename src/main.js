@@ -336,7 +336,7 @@ $('#openvoice').addEventListener('click', () => select('voice'));
 $('#who').addEventListener('click', () => select(mode === 'bond' ? 'home' : 'bond'));
 function renderBond() {
   const r = bond.rel, pr = bond.progress, l = bond.level, c = packOf(current);
-  const g = c.grad || ['#ff5fa2', '#ffa24a', '#4fd8c9'], sb = $('#sh-bond').style;  // Leonida sunset by default
+  const g = c.grad || ['#ff5f2e', '#ff9f43', '#ffd36b'], sb = $('#sh-bond').style;  // sport orange by default
   sb.setProperty('--acc', c.accent || g[1]); sb.setProperty('--g1', g[0]); sb.setProperty('--g2', g[1]); sb.setProperty('--g3', g[2]);
   $('#bname').textContent = 'You & ' + profile.name;
   $('#btitle').textContent = (c.titles || TITLES)[Math.min(l, 10) - 1];

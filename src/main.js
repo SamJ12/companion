@@ -308,12 +308,7 @@ const hfHint = Object.assign(document.createElement('div'), { id: 'hfhint', clas
 let suppressMicClick = false, holdK = 0, holdDx = 0;
 micBtn.addEventListener('contextmenu', e => e.preventDefault());
 // Holding = the bar itself folds toward the circle (direct feedback). Let go early: it springs back.
-function setFold(k) {
-  holdK = k; const W = Math.min(innerWidth - 48, 320);
-  navEl.style.width = (W - (W - 60) * k) + 'px';
-  navEl.style.gridTemplateColumns = `${1 - k}fr 1fr ${1 - k}fr ${1 - k}fr`;
-  navEl.style.setProperty('--fold', k);
-}
+function setFold(k) { holdK = k; navEl.style.setProperty('--fold', k); }
 function clearFold() { navEl.style.width = ''; navEl.style.gridTemplateColumns = ''; navEl.style.removeProperty('--fold'); holdK = 0; }
 micBtn.addEventListener('pointerdown', e => {
   if (hf.on) return;
@@ -350,21 +345,40 @@ function exitHF() {
 }
 function hfNext() { if (!hf.on || hf.tap) return; if (busy) return setTimeout(hfNext, 300); startTalk({ hands: true, auto: true }); }
 
-// Tap = poke, double tap = zoom
-let lastTap = 0, pokeCool = 0;
-$('#stage').addEventListener('click', () => {
+// Tap = touch her (only when you actually hit her body), double tap = zoom.
+// Like a person: the first touch is just "hm?", annoyance builds only if you keep going, and it calms down again.
+// How patient she is depends on how close you two are.
+let lastTap = 0;
+const touch = { n: 0, last: 0, said: '' };
+$('#stage').addEventListener('click', e => {
   voice.unlock(); avatar.activity();
   if (closeSheets()) return;
-  const now = Date.now();
+  const now = Date.now(), x = e.clientX, y = e.clientY;
   if (now - lastTap < 320) { avatar.toggleFraming(); lastTap = 0; return; }
   lastTap = now;
-  setTimeout(() => {
-    if (lastTap !== now || busy || Date.now() < pokeCool) return; // let a reaction finish before the next one
-    pokeCool = Date.now() + 5000;
-    avatar.doPoke(); voice.stop();
-    const lines = packOf(current).pokes || ROSTER[0].pokes; perform(lines[Math.floor(Math.random() * lines.length)]);
-  }, 330);
+  setTimeout(() => { if (lastTap === now && !busy) onTouch(avatar.hitTest(x, y)); }, 330);
 });
+function onTouch(part) {
+  if (!part) return;  // tapped the background: nothing
+  const now = Date.now();
+  if (now - touch.last > 25000) touch.n = 0;  // she calms down after a while
+  if (now - touch.last < 1500 && touch.n > 0) { avatar.doPoke(); return; }  // rapid taps: a flinch, no new line
+  touch.n++; touch.last = now;
+  avatar.doPoke(); voice.stop();
+  const c = packOf(current), lv = bond.level, T = c.touch || ROSTER[0].touch;
+  const band = lv >= 5 ? 'close' : lv >= 3 ? 'friend' : 'stranger';
+  const patience = band === 'close' ? 2 : band === 'friend' ? 1 : 0;   // closer = more patience
+  const n = touch.n - patience;
+  if (part === 'head' && band !== 'stranger' && touch.n <= 2 && T.head) return say(T.head);
+  if (n <= 1) { if (Math.random() < 0.5) { const e = band === 'stranger' ? 'surprised' : 'happy'; avatar.setEmotion(e, 0.8); setMood(e); setTimeout(() => { avatar.setEmotion('neutral'); setMood('neutral'); }, 2200); return; } return say(T[band].first); }
+  if (n === 2) return say(T[band].again);
+  if (n === 3) return say(T[band].what);
+  if (n >= 4) { if (n >= 5) { bond.rel.trust = Math.max(0, bond.rel.trust - 1); bond.persist(); } return say(T[band].annoyed); }
+}
+function say(pool) {
+  const opts = pool.filter(l => l !== touch.said); const l = (opts.length ? opts : pool)[Math.floor(Math.random() * (opts.length || pool.length))];
+  touch.said = l; perform(l);
+}
 
 // ---------- tab bar: Cast / Talk / Type / Settings. Only one thing open at a time.
 const tabs = $$('nav button');

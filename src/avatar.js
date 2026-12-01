@@ -384,6 +384,30 @@ export class Avatar {
   }
   doPoke() { this.poke = 1; }
 
+  // Did this screen point land on her body? Returns 'head' | 'body' | 'arm' | 'leg' | null. Cheap capsules around the bones.
+  hitTest(clientX, clientY) {
+    if (!this.vrm) return null;
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, this.camera);
+    const h = this.vrm.humanoid, P = n => { const b = h.getRawBoneNode(n); return b ? b.getWorldPosition(new THREE.Vector3()) : null; };
+    const head = P('head'), neck = P('neck') || head, hips = P('hips');
+    if (!head || !hips) return null;
+    const up = head.clone().sub(neck).normalize();
+    const parts = [['head', head.clone().addScaledVector(up, 0.02), head.clone().addScaledVector(up, 0.16), 0.12], ['body', hips, neck, 0.17]];
+    for (const s of ['left', 'right']) {
+      const ua = P(s + 'UpperArm'), la = P(s + 'LowerArm'), hd = P(s + 'Hand'), ul = P(s + 'UpperLeg'), ll = P(s + 'LowerLeg'), ft = P(s + 'Foot');
+      if (ua && la) parts.push(['arm', ua, la, 0.065]); if (la && hd) parts.push(['arm', la, hd, 0.055]); if (hd) parts.push(['arm', hd, hd, 0.075]);
+      if (ul && ll) parts.push(['leg', ul, ll, 0.1]); if (ll && ft) parts.push(['leg', ll, ft, 0.075]);
+    }
+    let best = null, bestT = Infinity; const a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (const [name, p0, p1, rad] of parts) {
+      const d = ray.ray.distanceSqToSegment(p0, p1, a, b);
+      if (d < rad * rad) { const t = a.distanceTo(ray.ray.origin); if (t < bestT) { bestT = t; best = name; } }
+    }
+    return best;
+  }
+
   rot(name, x, y, z) {
     const b = this.bones[name]; if (!b) return;
     if (this.animActive) { if (!x && !y && !z) return; _q.setFromEuler(_e.set(x * this.S, y, z * this.S)); b.quaternion.multiply(_q); }

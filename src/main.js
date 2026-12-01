@@ -385,7 +385,7 @@ async function switchTo(id, { quiet = false } = {}) {
 }
 function activate(id) {
   const c = chars().find(x => x.id === id);
-  current = id; store.set('current', id); loadProfile();
+  current = id; store.set('current', id); loadProfile(); setMusicFor(id);
   bond = new Bond(id); history = bond.history(); secretUsed = false; lastDance = null;
   const cv = store.get('charvoice', {})[id]; if (cv) voice.cfg.elevenVoice = cv; else voice.cfg.elevenVoice = store.get('voice', {}).elevenVoice || voice.cfg.elevenVoice;
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
@@ -521,6 +521,45 @@ $('#crnext').addEventListener('click', async () => {
   activate(id); select('home'); toast('Created! Say hi.'); hello();
 });
 
+
+// ---------- Background music per character (file stays on this phone). Quiet, loops, dips while she talks.
+const music = { el: null, gain: null, id: null };
+const musicVol = () => store.get('muvol', 0.12);
+function stopMusic() { if (music.el) { music.el.pause(); URL.revokeObjectURL(music.el.src); } music.el = null; music.gain = null; music.id = null; }
+async function setMusicFor(id) {
+  if (music.id === id && music.el) return;
+  stopMusic();
+  const rec = await idb('readonly', st => st.get('mu:' + id)).catch(() => null);
+  if (!rec?.blob || current !== id) return;
+  music.el = Object.assign(new Audio(URL.createObjectURL(rec.blob)), { loop: true, preload: 'auto' }); music.id = id;
+  musicKick();
+}
+function musicKick() {  // needs a tap first on iPhone; volume works only through Web Audio there
+  const m = music; if (!m.el || !voice.ctx) return;
+  try {
+    if (!m.gain) { const ctx = voice.ctx; m.gain = ctx.createGain(); m.gain.gain.value = 0; ctx.createMediaElementSource(m.el).connect(m.gain).connect(ctx.destination); }
+    if (m.el.paused) m.el.play().catch(() => { });
+  } catch { }
+}
+const _unlock = voice.unlock.bind(voice);
+voice.unlock = () => { _unlock(); musicKick(); };
+setInterval(() => {  // fade in, and duck under her voice
+  if (!music.gain || !voice.ctx) return;
+  const target = musicVol() * (avatar.talkTarget ? 0.4 : 1);
+  music.gain.gain.setTargetAtTime(target, voice.ctx.currentTime, 0.35);
+}, 150);
+function fillMusic() {
+  $('#munote').textContent = `Plays quietly while ${profile.name} is on screen. Stays on this phone.`;
+  $('#muvol').value = musicVol(); $('#muoff').hidden = music.id !== current;
+}
+$('#mufile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'mu:' + current)).catch(() => { });
+  music.id = null; await setMusicFor(current); voice.unlock(); fillMusic(); toast(`Music set for ${profile.name}.`);
+});
+$('#muoff').addEventListener('click', async () => { await idb('readwrite', st => st.delete('mu:' + current)).catch(() => { }); stopMusic(); fillMusic(); });
+$('#muvol').addEventListener('input', e => store.set('muvol', +e.target.value));
+
 // Voice sheet
 const ENGINES = [
   { id: 'device', name: 'Device voice', note: 'Free, works offline', icon: '<path d="M7 4h10v16H7z"/><path d="M11 17h2"/>' },
@@ -559,7 +598,7 @@ function syncProvider() { const p = $('#provider').value, d = PROVIDERS[p]; $$('
 function fillSettings() {
   $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style; $('#pback').value = profile.backstory || '';
   $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model;
-  syncProvider(); applyScene(); renderModes(); $('#capt').checked = prefs.captions;
+  syncProvider(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; fillMusic();
 }
 $('#save').addEventListener('click', () => {
   const o = overrides(current);
@@ -598,7 +637,7 @@ $('#msg').addEventListener('input', () => avatar.activity());
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
-avatar.start(); window.__av = avatar; window.__voice = voice; window.__lvup = l => levelUp(l);
+avatar.start(); window.__av = avatar; window.__voice = voice; window.__lvup = l => levelUp(l); window.__music = music;
 (async () => {
   await migrate();
   if (current !== 'shibu' && await switchTo(current, { quiet: true })) return;

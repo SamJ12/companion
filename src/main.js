@@ -751,20 +751,26 @@ $('#scenes').addEventListener('change', async e => {
   if (e.target.id !== 'bgfile') return; const f = e.target.files[0]; if (!f) return;
   await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'bg:custom')).catch(() => { });
   if (customBg) URL.revokeObjectURL(customBg); customBg = URL.createObjectURL(f);
-  prefs.customTone = await imageTone(customBg); prefs.scene = 'custom'; store.set('prefs5', prefs); applyScene();
+  prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; prefs.scene = 'custom'; store.set('prefs5', prefs); applyScene();
 });
-function imageTone(url) {  // dark or light picture? decides whether the UI goes dark or light on top of it
-  return new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 24, 24);
-    const d = g.getImageData(0, 0, 24, 24).data; let L = 0; for (let i = 0; i < d.length; i += 4) L += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; ok(L / (d.length / 4) < 140 ? 'dark' : 'light'); }; im.onerror = () => ok('dark'); im.src = url; });
+function imageInfo(url) {  // overall colour, brightest colour, brightness: used for UI tone and her lighting
+  return new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data, px = []; let r = 0, gg = 0, b = 0;
+    for (let i = 0; i < d.length; i += 4) { const L = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; px.push([L, d[i], d[i + 1], d[i + 2]]); r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+    const n = px.length; px.sort((a, b) => b[0] - a[0]); const top = px.slice(0, Math.max(1, n / 10 | 0)); const hi = [1, 2, 3].map(k => top.reduce((s, p) => s + p[k], 0) / top.length);
+    const hex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+    const lum = px.reduce((s, p) => s + p[0], 0) / n / 255;
+    ok({ tone: lum < 0.55 ? 'dark' : 'light', avg: hex([r / n, gg / n, b / n]), hi: hex(hi), lum }); };
+    im.onerror = () => ok({ tone: 'dark', avg: '#808080', hi: '#ffffff', lum: 0.4 }); im.src = url; });
 }
-(async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
+(async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); if (!prefs.customPic) { prefs.customPic = await imageInfo(customBg); store.set('prefs5', prefs); } if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
 function applyScene() {
   if (!SCENES[prefs.scene] && !(prefs.scene === 'custom' && customBg)) prefs.scene = prefs.scene === 'custom' ? prefs.scene : 'black';
   const custom = prefs.scene === 'custom';
-  const sc = $('#scene'); sc.dataset.s = prefs.scene; sc.style.background = custom && customBg ? `center/cover no-repeat url(${customBg})` : '';
+  const sc = $('#scene'); sc.dataset.s = prefs.scene; sc.style.background = ''; if (custom && customBg) sc.style.setProperty('--bgimg', `url(${customBg})`); else sc.style.removeProperty('--bgimg');
   const dark = custom ? (prefs.customTone || 'dark') === 'dark' : prefs.scene === 'black';
   document.documentElement.dataset.tone = dark ? 'dark' : 'light';
-  renderScenes(); avatar.setLightMood(custom ? (dark ? 'black' : 'concrete') : prefs.scene);
+  renderScenes(); avatar.setLightMood(prefs.scene, custom ? prefs.customPic : null);
 }
 $('#provider').innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
 $('#provider').addEventListener('change', syncProvider);

@@ -371,7 +371,16 @@ export class Avatar {
     if (!this.performing) this.backToIdle(0.5);   // voice stopped: hands go still now, even mid-gesture
   }
   listen(on) { this.listenTarget = on ? 1 : 0; }
-  setLightMood(s) {
+  setLightMood(s, pic) {
+    if (pic) {  // your own background: light her with the picture's colours so she sits in it
+      const W = new THREE.Color(0xffffff), avg = new THREE.Color(pic.avg), hi = new THREE.Color(pic.hi);
+      this.key.color.copy(W.clone().lerp(avg, 0.3)); this.rimBase = W.clone().lerp(hi, 0.65); this.amb.intensity = 0.35 + pic.lum * 0.5;
+      if (this.amb.color) this.amb.color.copy(W.clone().lerp(avg, 0.45));
+      if (this.floor) this.floor.material.opacity = 0.34;
+      this.rimTarget = this.rimTarget || this.rimBase.clone(); this.rimTarget.copy(this.moodCol ? this.rimBase.clone().lerp(this.moodCol, 0.7) : this.rimBase);
+      return;
+    }
+    if (this.amb.color) this.amb.color.setHex(0xffffff);
     const L = { construct: [0xffffff, 0xffffff, 0.6, 0.22], white: [0xffffff, 0xffffff, 0.8, 0.2], void: [0xffffff, 0xffffff, 0.85, 0.14], concrete: [0xffffff, 0xf0f2f5, 0.7, 0.28], black: [0xfff6ee, 0xcfd6ff, 0.5, 0.45] }[s] || [0xffffff, 0xffffff, 0.8, 0.2];
     this.key.color.setHex(L[0]); this.rimBase = new THREE.Color(L[1]); this.amb.intensity = L[2];
     if (this.floor) this.floor.material.opacity = L[3];

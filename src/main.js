@@ -381,16 +381,16 @@ const grabDot = Object.assign(document.createElement('i'), { className: 'grabdot
     p0 = { x: e.clientX, y: e.clientY }; last = { x: e.clientX, y: e.clientY, t: performance.now() }; moving = grabbing = false;
     hit = avatar.touchAt(e.clientX, e.clientY);
     try { st.setPointerCapture(e.pointerId); } catch { }
+    if (hit && avatar.grabStart(e.clientX, e.clientY, hit)) {   // her body answers the instant your thumb lands
+      grabbing = true; grabDot.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`; grabDot.classList.add('on');
+    }
   });
   st.addEventListener('pointermove', e => {
     if (!p0 || !e.isPrimary) return;
-    if (!moving && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) > 8) {
+    if (!moving && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) > 6) {
       moving = true;
-      if (hit && avatar.grabStart(p0.x, p0.y, hit)) {
-        grabbing = true; try { navigator.vibrate && navigator.vibrate(10); } catch { }
-        const em = ['chest', 'butt'].includes(hit.zone) && bond.level < 5 ? 'angry' : 'surprised'; avatar.setEmotion(em, 0.6); setMood(em);
-        grabDot.classList.add('on');
-      }
+      if (grabbing) { try { navigator.vibrate && navigator.vibrate(10); } catch { }
+        const em = ['chest', 'butt'].includes(hit.zone) && bond.level < 5 ? 'angry' : 'surprised'; avatar.setEmotion(em, 0.6); setMood(em); }
     }
     if (!moving) return;
     if (grabbing) { avatar.grabMove(e.clientX, e.clientY); grabDot.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`; return; }
@@ -399,8 +399,9 @@ const grabDot = Object.assign(document.createElement('i'), { className: 'grabdot
   const end = e => {
     if (!p0) return;
     const x = e?.clientX ?? p0.x, y = e?.clientY ?? p0.y;
-    if (grabbing) { const r = avatar.grabEnd(); grabDot.classList.remove('on'); ripple(x, y); if (r) setTimeout(() => afterGrab(r), 350); }
-    else if (moving && !hit) avatar.orbitRelease();
+    if (grabbing && moving) { const r = avatar.grabEnd(); grabDot.classList.remove('on'); ripple(x, y); if (r) setTimeout(() => afterGrab(r), 350); }
+    else if (grabbing) { avatar.grabEnd(); grabDot.classList.remove('on'); }   // never moved: it was a tap (handled below)
+    if (moving && !hit) avatar.orbitRelease();
     else if (!moving && e?.type === 'pointerup') {
       if (hit) { avatar.pushAt(hit); ripple(x, y); try { navigator.vibrate && navigator.vibrate(8); } catch { } if (!busy) onTouch(COARSE(hit), hit.zone); }
       else { ripple(x, y, true); const now = Date.now(); if (now - lastBgTap < 320) { avatar.toggleFraming(); lastBgTap = 0; } else lastBgTap = now; }

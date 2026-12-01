@@ -603,12 +603,14 @@ function renderOffers() {
   let row = $('#offerrow'); if (!row) { row = Object.assign(document.createElement('div'), { id: 'offerrow', className: 'hiddenrow' }); $('#cards').after(row); }
   row.innerHTML = offers.map(c => `<button type="button" data-offer="${esc(c.id)}">+ Add ${esc(c.name)}</button>`).join('');
 }
+$('#replmodel').addEventListener('click', () => { const c = chars().find(x => x.id === current); if (c) askForModel(c); });   // straight from the tap (iPhone)
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-offer]'); if (!b) return;
   const c = chars().find(x => x.id === b.dataset.offer); if (c) askForModel(c);   // straight from the tap, so iPhone opens the file picker
 });
 function renderDelZone() {
   const c = packOf(current), shibu = current === 'shibu', t = thumbOf(c);
+  $('#replmodel').hidden = shibu; $('#replmodel').nextElementSibling.hidden = shibu;
   $('#delface').innerHTML = t ? `<img src="${t}" alt="">` : esc(c.name[0] || '?');
   $('#deltitle').textContent = shibu ? `Start over with ${c.name}` : `Delete ${c.name}`;
   $('#delsub').textContent = shibu ? `${c.name} is built in, so she stays. This erases everything you two have.` : `Gone from this phone for good. This can't be undone.`;

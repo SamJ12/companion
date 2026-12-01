@@ -158,7 +158,7 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .crport b{font-size:20px;display:block}.crport span{color:var(--dim);font-size:13px}
 
 /* Relationship sheet */
-#sh-bond{--acc:#ff9f43;--g1:#ff5f2e;--g2:#ff9f43;--g3:#ffd36b}
+#sh-bond{--acc:#ffffff;--g1:rgba(255,255,255,.45);--g2:#ffffff;--g3:#dfe6ff}
 .bhero{position:relative;flex:none;min-height:max-content;display:grid;justify-items:center;text-align:center;padding:18px 6px 4px;gap:2px}
 .bhero .aura{position:absolute;left:50%;top:-40px;width:520px;height:400px;transform:translateX(-50%);pointer-events:none;mask-image:radial-gradient(closest-side,#000 55%,transparent);-webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent)}
 .aura i{position:absolute;left:50%;top:50%;width:320px;height:320px;margin:-160px;border-radius:50%;opacity:.2;will-change:transform,opacity;mix-blend-mode:screen}
@@ -173,7 +173,7 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .bring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
 .bring .trk{fill:none;stroke:rgba(127,127,127,.18);stroke-width:5}
 .bring .arc{fill:none;stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 6px var(--acc))}
-.bring .tip{fill:#fff;filter:drop-shadow(0 0 6px var(--acc)) drop-shadow(0 0 3px #fff)}
+.bring .tip{fill:#fff}
 .bring .face{position:absolute;inset:13px;isolation:isolate;border-radius:50%;overflow:hidden;background:radial-gradient(120% 90% at 50% 30%,color-mix(in srgb,var(--g2) 30%,#111),#0b0b0d 75%);display:grid;place-items:center;font-size:40px;font-weight:700;color:rgba(255,255,255,.25)}
 .bring .face img{position:absolute;width:170%;max-width:none;left:-35%;top:-2%}
 .lvchip{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);padding:3px 10px;border-radius:99px;font-size:11px;letter-spacing:.08em;color:var(--dim);background:rgba(20,20,24,.75);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);white-space:nowrap}
@@ -196,12 +196,12 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .road li::after{content:"";position:absolute;left:6.5px;top:16px;bottom:-4px;width:1px;background:rgba(127,127,127,.3)}
 .road li:last-child::after{display:none}
 .road li.lock{color:var(--dim)}.road li.lock::before{background:transparent;border:1.5px solid rgba(127,127,127,.5)}
-.road li.next::before{background:var(--acc);border:0}
+.road li.next::before{background:transparent;border:2px solid #fff;width:6px;height:6px}
 @keyframes nextp{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--acc) 10%,transparent)}}
 .road em{font-style:normal;font-size:11px;letter-spacing:.06em;color:var(--dim);display:block;margin-bottom:1px}
 .road li.next em{color:var(--acc)}
 /* top-left pill ring */
-.ring .tipd{fill:#fff;filter:drop-shadow(0 0 3px #fff)}
+.ring .tipd{fill:#fff}
 
 .who.gain .ring{animation:gainr .9s ease-out}
 @keyframes gainr{30%{transform:scale(1.18);filter:drop-shadow(0 0 8px #fff)}}
@@ -271,6 +271,14 @@ nav.hf.listening::before{opacity:.85}nav.hf.listening::after{opacity:.65}
 nav.hf.thinking::before{opacity:.45}nav.hf.thinking::after{opacity:.3}
 @keyframes hfl1{50%{transform:translate(16px,14px) scale(1.15)}}
 @keyframes hfl2{50%{transform:translate(-14px,-12px) scale(.9)}}
+
+/* Settings icons (Lucide, ISC licence): small glass chips as visual anchors */
+.grp h3{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink);opacity:.92}
+.ico{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;flex:none;color:var(--ink);background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+label .lt{display:flex;align-items:center;gap:8px}
+label .ico{width:22px;height:22px;border-radius:7px}label .ico svg{width:12.5px;height:12.5px;opacity:.75}
+[data-tone=light] .ico{background:linear-gradient(180deg,rgba(0,0,0,.06),rgba(0,0,0,.02));border-color:rgba(0,0,0,.08);box-shadow:none}
 /* Scenes picker */
 .scenes{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
 .sc{flex:none;width:64px;height:64px;border-radius:18px;border:2px solid transparent}
@@ -375,24 +383,24 @@ nav.hf.thinking::before{opacity:.45}nav.hf.thinking::after{opacity:.3}
   <button class="hsave" id="save" type="button">Save</button>
   <h2>Settings</h2><p class="sub">Personality, brain and scene.</p>
   <div class="sbody">
-    <div class="grp"><h3>Personality</h3>
-      <label>Name<input id="pname"></label>
-      <label>Who they are<textarea id="ppersona"></textarea></label>
-      <label>How they talk<textarea id="pstyle"></textarea></label>
-      <label>Backstory<textarea id="pback" placeholder="Where they come from, people in their life, what they love and hate"></textarea></label></div>
-    <div class="grp"><h3>Brain</h3>
-      <label>AI service<select id="provider"></select></label>
-      <label class="needs-key">API key<input id="key" type="password" placeholder="Paste your key"></label>
-      <label class="needs-key">Model<input id="model"></label>
-      <label class="needs-key">Server address<input id="base"></label>
+    <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M18 11c-1.5 0-2.5.5-3 2" /> <path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z" /> <path d="M6 11c1.5 0 2.5.5 3 2" /></svg></i>Personality</h3>
+      <label><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></svg></i>Name</span><input id="pname"></label>
+      <label><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></svg></i>Who they are</span><textarea id="ppersona"></textarea></label>
+      <label><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /> <path d="M8 12h.01" /> <path d="M12 12h.01" /> <path d="M16 12h.01" /></svg></i>How they talk</span><textarea id="pstyle"></textarea></label>
+      <label><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z" /></svg></i>Backstory</span><textarea id="pback" placeholder="Where they come from, people in their life, what they love and hate"></textarea></label></div>
+    <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M12 13h4" /> <path d="M12 18h6a2 2 0 012 2v1" /> <path d="M12 8h8" /> <path d="M12 9a4.17 4.17 0 01-3 4" /> <path d="M16 8V5a2 2 0 012-2" /> <path d="M6 18a4 4 0 01-2-7.465" /> <path d="M6.004 5.125a4 4 0 00-2.526 5.77" /> <path d="M6.294 6.294A3 3 0 1112 5v13a4 4 0 11-7.967-.518" /> <circle cx="16" cy="13" r="0.5" fill="currentColor" /> <circle cx="18" cy="3" r="0.5" fill="currentColor" /> <circle cx="20" cy="21" r="0.5" fill="currentColor" /> <circle cx="20" cy="8" r="0.5" fill="currentColor" /></svg></i>Brain</h3>
+      <label><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><path d="M12 20v2" /> <path d="M12 2v2" /> <path d="M17 20v2" /> <path d="M17 2v2" /> <path d="M2 12h2" /> <path d="M2 17h2" /> <path d="M2 7h2" /> <path d="M20 12h2" /> <path d="M20 17h2" /> <path d="M20 7h2" /> <path d="M7 20v2" /> <path d="M7 2v2" /> <rect x="4" y="4" width="16" height="16" rx="2" /> <rect x="8" y="8" width="8" height="8" rx="1" /></svg></i>AI service</span><select id="provider"></select></label>
+      <label class="needs-key"><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></svg></i>API key</span><input id="key" type="password" placeholder="Paste your key"></label>
+      <label class="needs-key"><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /> <path d="m3.3 7 8.7 5 8.7-5" /> <path d="M12 22V12" /></svg></i>Model</span><input id="model"></label>
+      <label class="needs-key"><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2" /> <rect width="20" height="8" x="2" y="14" rx="2" ry="2" /> <line x1="6" x2="6.01" y1="6" y2="6" /> <line x1="6" x2="6.01" y1="18" y2="18" /></svg></i>Server address</span><input id="base"></label>
       <p class="note">Keys stay on this device and go only to the service you pick.</p></div>
-    <div class="grp"><h3>Content mode</h3><div class="seg" id="modes"><button type="button" data-m="family">Family</button><button type="button" data-m="normal">Normal</button><button type="button" data-m="adult">Adult 18+</button></div><p class="note" id="modenote"></p></div>
-    <div class="grp"><h3>Scene</h3><div class="scenes" id="scenes"></div></div>
-    <div class="grp"><h3>Background music</h3><p class="note" id="munote"></p>
+    <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="M12 22V2" /></svg></i>Content mode</h3><div class="seg" id="modes"><button type="button" data-m="family">Family</button><button type="button" data-m="normal">Normal</button><button type="button" data-m="adult">Adult 18+</button></div><p class="note" id="modenote"></p></div>
+    <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg></i>Scene</h3><div class="scenes" id="scenes"></div></div>
+    <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18" /> <circle cx="9" cy="18" r="4" /></svg></i>Background music</h3><p class="note" id="munote"></p>
       <div class="row"><label class="btn ghost" style="display:grid;place-items:center;color:#fff">Choose music<input type="file" id="mufile" accept="audio/*,.mp3,.m4a" hidden></label><button type="button" class="btn ghost" id="muoff">Remove</button></div>
-      <label>Volume<input type="range" id="muvol" min="0" max="0.4" step="0.01"></label></div>
-    <div class="grp"><h3>Voice &amp; display</h3><button type="button" class="btn ghost" id="openvoice">Voice settings</button><label style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">Show subtitles<input type="checkbox" id="capt" style="width:22px;min-height:22px;accent-color:#fff"></label></div>
-    <div class="grp"><h3>Check keys</h3><button type="button" class="btn ghost" id="check">Check my keys</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
+      <label><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></i>Volume</span><input type="range" id="muvol" min="0" max="0.4" step="0.01"></label></div>
+    <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" /></svg></i>Voice &amp; display</h3><button type="button" class="btn ghost" id="openvoice">Voice settings</button><label style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">Show subtitles<input type="checkbox" id="capt" style="width:22px;min-height:22px;accent-color:#fff"></label></div>
+    <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></svg></i>Check keys</h3><button type="button" class="btn ghost" id="check">Check my keys</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
   </div>
 </section>
 
@@ -410,6 +418,6 @@ nav.hf.thinking::before{opacity:.45}nav.hf.thinking::after{opacity:.3}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796101589"></script>
+<script src="app.js?v=1796124393"></script>
 </body>
 </html>

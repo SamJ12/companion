@@ -775,7 +775,7 @@ export class Avatar {
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };
-      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); this.bd.blur.material.opacity = this.qLevel === 4 ? 0 : Math.min(0.9, zt * 2.2) * 0.9; for (const m of this.bd.meshes) m.position.y = this.camLook.y; }
+      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); this.bd.blur.material.opacity = Math.min(0.9, zt * 2.2) * 0.9; /* lens blur when you zoom in: on in every quality mode */ for (const m of this.bd.meshes) m.position.y = this.camLook.y; }
     }
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
     this.autoQuality();

@@ -766,17 +766,33 @@ $('#scenes').addEventListener('change', async e => {
   if (customBg) URL.revokeObjectURL(customBg); customBg = URL.createObjectURL(f);
   prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; prefs.scene = 'custom'; store.set('prefs5', prefs); applyScene();
 });
-function imageInfo(url) {  // overall colour, brightest colour, brightness: used for UI tone and her lighting
-  return new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 32, 32);
-    const d = g.getImageData(0, 0, 32, 32).data, px = []; let r = 0, gg = 0, b = 0;
-    for (let i = 0; i < d.length; i += 4) { const L = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; px.push([L, d[i], d[i + 1], d[i + 2]]); r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+function imageInfo(url) {
+  // Colours for her lighting + which UI tone fits. The tone is judged only where the UI actually sits (top pill, bottom bar),
+  // after the vignette darkens those areas; dark glass wins unless that area is genuinely bright.
+  return new Promise(ok => { const im = new Image(); im.onload = () => {
+    const S = 48, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    // draw like the screen does: cover-crop to a phone-shaped frame
+    const ar = innerHeight / innerWidth, iw = im.naturalWidth, ih = im.naturalHeight; let sw = iw, sh = iw * ar; if (sh > ih) { sh = ih; sw = ih / ar; }
+    g.drawImage(im, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, S, S);
+    const d = g.getImageData(0, 0, S, S).data, px = []; let r = 0, gg = 0, b = 0, ui = 0, un = 0;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4, L = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+      px.push([L, d[i], d[i + 1], d[i + 2]]); r += d[i]; gg += d[i + 1]; b += d[i + 2];
+      const fy = y / S, fx = x / S;
+      if (fy < 0.14 || fy > 0.82) {  // UI bands
+        // same darkening as the CSS: radial vignette (radii 120% x 85% around 50%/42%) + top/bottom shade
+        const rr = Math.hypot((fx - 0.5) / 1.2, (fy - 0.42) / 0.85), vig = 1 - 0.55 * Math.min(1, Math.max(0, (rr - 0.52) / 0.48));
+        const band = fy < 0.22 ? 1 - 0.18 * (1 - fy / 0.22) : fy > 0.7 ? 1 - 0.35 * ((fy - 0.7) / 0.3) : 1;
+        ui += L * vig * band; un++;
+      }
+    }
     const n = px.length; px.sort((a, b) => b[0] - a[0]); const top = px.slice(0, Math.max(1, n / 10 | 0)); const hi = [1, 2, 3].map(k => top.reduce((s, p) => s + p[k], 0) / top.length);
     const hex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
-    const lum = px.reduce((s, p) => s + p[0], 0) / n / 255;
-    ok({ tone: lum < 0.55 ? 'dark' : 'light', avg: hex([r / n, gg / n, b / n]), hi: hex(hi), lum }); };
-    im.onerror = () => ok({ tone: 'dark', avg: '#808080', hi: '#ffffff', lum: 0.4 }); im.src = url; });
+    const lum = px.reduce((s, p) => s + p[0], 0) / n, uiLum = ui / un;
+    ok({ v: 3, tone: uiLum > 0.58 ? 'light' : 'dark', uiLum, avg: hex([r / n, gg / n, b / n]), hi: hex(hi), lum }); };
+    im.onerror = () => ok({ v: 3, tone: 'dark', avg: '#808080', hi: '#ffffff', lum: 0.4 }); im.src = url; });
 }
-(async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); if (!prefs.customPic) { prefs.customPic = await imageInfo(customBg); store.set('prefs5', prefs); } if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
+(async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); if (!prefs.customPic || prefs.customPic.v !== 3) { prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; store.set('prefs5', prefs); } if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
 function applyScene() {
   if (!SCENES[prefs.scene] && !(prefs.scene === 'custom' && customBg)) prefs.scene = prefs.scene === 'custom' ? prefs.scene : 'black';
   const custom = prefs.scene === 'custom';

@@ -383,9 +383,9 @@ function say(pool) {
 // ---------- tab bar: Cast / Talk / Type / Settings. Only one thing open at a time.
 const tabs = $$('nav button');
 let mode = 'home';
-const PAGES = ['chars', 'set', 'bond'], CARDS = ['voice', 'create'];
+const PAGES = ['chars', 'set', 'bond'], CARDS = ['voice', 'create', 'keyhelp'];
 for (const id of [...PAGES, ...CARDS]) { const sh = $('#sh-' + id); if (sh) sh.insertAdjacentHTML('afterbegin', '<button type="button" class="x" aria-label="Close">✕</button>'); }
-$$('.sheet .x').forEach(b => b.addEventListener('click', () => { const id = b.parentElement.id.slice(3); select(CARDS.includes(id) ? (page || 'home') : 'home'); }));
+$$('.sheet .x').forEach(b => b.addEventListener('click', () => { const id = b.parentElement.id.slice(3); if (id === 'keyhelp' && khFrom) return select(khFrom); select(CARDS.includes(id) ? (page || 'home') : 'home'); }));
 let page = null;  // the full-screen page underneath (Cast / Settings / Profile)
 function select(t) {
   if (mode === 'create' && t !== 'create') creatorClosed();
@@ -401,9 +401,9 @@ function select(t) {
   document.body.classList.toggle('carded', card);
   document.body.classList.toggle('typing', t === 'type');
   if (t === 'type') setTimeout(() => $('#msg').focus(), 50);
-  if (t === 'set') fillSettings(); if (t === 'voice') fillVoice(); if (t === 'chars') renderCards(); if (t === 'bond') renderBond();
+  if (t === 'set') { fillSettings(); syncKeyHints(); } if (t === 'voice') { fillVoice(); syncKeyHints(); } if (t === 'chars') renderCards(); if (t === 'bond') renderBond();
 }
-$('#dim').addEventListener('click', () => select(page || 'home'));
+$('#dim').addEventListener('click', () => select(mode === 'keyhelp' && khFrom ? khFrom : (page || 'home')));
 function closeSheets() { const open = mode !== 'home'; if (open) { $('#msg').blur(); select('home'); } return open; }
 tabs.forEach(b => b.addEventListener('click', () => {
   const t = b.dataset.t;
@@ -688,6 +688,27 @@ $('#mufile').addEventListener('change', async e => {
 $('#muoff').addEventListener('click', async () => { await idb('readwrite', st => st.delete('mu:' + current)).catch(() => { }); stopMusic(); fillMusic(); });
 $('#muvol').addEventListener('input', e => store.set('muvol', +e.target.value));
 
+// ---------- "How do I get a key?": short guide + one button to the right page
+const KEYHELP = {
+  anthropic: { name: 'Claude', url: 'https://platform.claude.com/settings/keys', steps: ['Open the Claude Console and <b>sign in</b> (or create an account).', 'Add a few dollars of credit under <b>Billing</b>.', 'Tap <b>Create key</b>, give it any name, and <b>copy</b> it. It starts with sk-ant-.'], cost: 'Pay as you go. Casual chatting costs cents per day.' },
+  openai: { name: 'OpenAI', url: 'https://platform.openai.com/api-keys', steps: ['Open the OpenAI platform and <b>sign in</b>.', 'Add credit under <b>Billing</b>.', 'Tap <b>Create new secret key</b> and <b>copy</b> it. It starts with sk-.'], cost: 'Pay as you go. Using OpenRouter or Groq instead? Get the key on their site and set the server address.' },
+  gemini: { name: 'Google Gemini', url: 'https://aistudio.google.com/app/apikey', steps: ['Open Google AI Studio and <b>sign in</b> with Google.', 'Tap <b>Create API key</b>.', '<b>Copy</b> the key.'], cost: 'Has a free tier, the easiest way to start.' },
+  eleven: { name: 'ElevenLabs', url: 'https://elevenlabs.io/app/settings/api-keys', steps: ['Open ElevenLabs and <b>sign in</b> (or sign up).', 'Tap <b>Create key</b>. Allow <b>Text to Speech</b> and <b>Voices</b>.', '<b>Copy</b> the key.'], cost: 'Free plan available. Paid plans give more speaking time.' },
+  openaivoice: { name: 'OpenAI voice', url: 'https://platform.openai.com/api-keys', steps: ['Open the OpenAI platform and <b>sign in</b>.', 'Add credit under <b>Billing</b>.', 'Tap <b>Create new secret key</b> and <b>copy</b> it.'], cost: 'Pay as you go, a few cents per minute of speech.' },
+};
+let khFrom = null;
+$$('.khelp').forEach(b => b.addEventListener('click', e => {
+  e.preventDefault(); e.stopPropagation();
+  let k = b.dataset.k; if (k === 'brain') k = $('#provider').value === 'demo' ? 'gemini' : $('#provider').value;
+  const h = KEYHELP[k] || KEYHELP.anthropic;
+  $('#khtitle').textContent = `Get your ${h.name} key`;
+  $('#khsteps').innerHTML = h.steps.map(x => `<li><span>${x}</span></li>`).join('');
+  $('#khcost').textContent = h.cost; $('#khgo').href = h.url; $('#khgo').textContent = `Open ${h.name} ↗`;
+  khFrom = mode === 'voice' ? 'voice' : null; select('keyhelp');
+}));
+const syncKeyHints = () => { for (const id of ['key', 'ekey', 'okey']) { const i = $('#' + id); i?.closest('label')?.classList.toggle('haskey', !!i.value.trim()); } };
+for (const id of ['key', 'ekey', 'okey']) $('#' + id)?.addEventListener('input', syncKeyHints);
+
 // Voice sheet
 const ENGINES = [
   { id: 'device', name: 'Device voice', note: 'Free, works offline', icon: '<path d="M7 4h10v16H7z"/><path d="M11 17h2"/>' },
@@ -717,9 +738,34 @@ voice.onError = e => toast('Voice service failed (' + (e instanceof TypeError ? 
 
 // Settings sheet
 const SCENES = { black: ['radial-gradient(#2c2c31,#050506)', 'Void'], construct: ['#fff', 'Construct'], void: ['repeating-linear-gradient(90deg,#f3f4f6 0 10px,#d7d9dd 10px 11px)', 'Grid'], concrete: ['linear-gradient(#d9dbdf,#a9acb2)', 'Concrete'] };
-$('#scenes').innerHTML = Object.entries(SCENES).map(([k, g]) => `<button type="button" class="sc" data-s="${k}" style="background:${g[0]}" aria-label="${g[1]} scene" title="${g[1]}"></button>`).join('');
-$('#scenes').addEventListener('click', e => { const b = e.target.closest('.sc'); if (!b) return; prefs.scene = b.dataset.s; applyScene(); store.set('prefs5', prefs); });
-function applyScene() { if (!SCENES[prefs.scene]) prefs.scene = 'black'; $('#scene').dataset.s = prefs.scene; document.documentElement.dataset.tone = prefs.scene === 'black' ? 'dark' : 'light';  $$('.sc').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === prefs.scene)); avatar.setLightMood(prefs.scene); }
+// Scenes + your own background picture (kept on this phone)
+let customBg = null;
+function renderScenes() {
+  $('#scenes').innerHTML = Object.entries(SCENES).map(([k, g]) => `<button type="button" class="sc" data-s="${k}" style="background:${g[0]}" aria-label="${g[1]} scene" title="${g[1]}"></button>`).join('')
+    + (customBg ? `<button type="button" class="sc" data-s="custom" style="background:center/cover no-repeat url(${customBg})" aria-label="Your picture"></button>` : '')
+    + `<label class="sc add" aria-label="Use your own picture"><input type="file" accept="image/*" id="bgfile" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></label>`;
+  $$('.sc').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === prefs.scene));
+}
+$('#scenes').addEventListener('click', e => { const b = e.target.closest('.sc[data-s]'); if (!b) return; prefs.scene = b.dataset.s; applyScene(); store.set('prefs5', prefs); });
+$('#scenes').addEventListener('change', async e => {
+  if (e.target.id !== 'bgfile') return; const f = e.target.files[0]; if (!f) return;
+  await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'bg:custom')).catch(() => { });
+  if (customBg) URL.revokeObjectURL(customBg); customBg = URL.createObjectURL(f);
+  prefs.customTone = await imageTone(customBg); prefs.scene = 'custom'; store.set('prefs5', prefs); applyScene();
+});
+function imageTone(url) {  // dark or light picture? decides whether the UI goes dark or light on top of it
+  return new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 24, 24);
+    const d = g.getImageData(0, 0, 24, 24).data; let L = 0; for (let i = 0; i < d.length; i += 4) L += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; ok(L / (d.length / 4) < 140 ? 'dark' : 'light'); }; im.onerror = () => ok('dark'); im.src = url; });
+}
+(async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
+function applyScene() {
+  if (!SCENES[prefs.scene] && !(prefs.scene === 'custom' && customBg)) prefs.scene = prefs.scene === 'custom' ? prefs.scene : 'black';
+  const custom = prefs.scene === 'custom';
+  const sc = $('#scene'); sc.dataset.s = prefs.scene; sc.style.background = custom && customBg ? `center/cover no-repeat url(${customBg})` : '';
+  const dark = custom ? (prefs.customTone || 'dark') === 'dark' : prefs.scene === 'black';
+  document.documentElement.dataset.tone = dark ? 'dark' : 'light';
+  renderScenes(); avatar.setLightMood(custom ? (dark ? 'black' : 'concrete') : prefs.scene);
+}
 $('#provider').innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
 $('#provider').addEventListener('change', syncProvider);
 function syncProvider() { const p = $('#provider').value, d = PROVIDERS[p]; $$('.needs-key').forEach(el => el.hidden = p === 'demo'); $('#model').placeholder = d.model || ''; $('#base').placeholder = d.base || ''; }

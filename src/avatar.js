@@ -249,6 +249,7 @@ export class Avatar {
       const key = m.clip || m.seq[0]; this.cool[key] = now; this.lastMoment = key; this.momentPlaying = key;
       if (m.clip) { this.playOnce(m.clip, 0.5 + Math.random() * 0.5, () => this.backToIdle(0.6 + Math.random() * 0.6)); this.action.setEffectiveTimeScale(0.92 + Math.random() * 0.16); }
       else { this.performing = 'pushup'; this.setFraming('full'); this.spend(0.15); this.playSequence(m.seq, 0.6, () => this.stopPerform()); }
+      try { this.onMoment && this.onMoment(m.clip || 'pushup', (m.clip ? this.clips[m.clip].duration : 4)); } catch { }   // lets the app turn it into a conversation starter
       return;
     }
   }

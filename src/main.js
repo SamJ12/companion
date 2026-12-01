@@ -601,6 +601,77 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (life.s.undigested && brainCfg.provider !== 'demo') life.digest(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { }); return; }  // leaving: save where you left off
   if ($('#loading').classList.contains('done') && !busy) opener(30 * 60 * 1000);
 });
+// ---------- Presence: when you just sit there looking at her, she doesn't stay still like an object.
+// Silence escalates: a look -> "what's up?" -> she starts a real topic -> she settles in (or dozes off at night).
+// Any touch, typing or talking resets it. She only does this on the main screen, when nothing else is going on.
+const presence = { q: 0, stage: 0, at: [], lastMoment: 0 };
+const rnd = (a, b) => a + Math.random() * (b - a);
+function presenceReset() { presence.q = 0; presence.stage = 0; presence.at = [rnd(16, 26), rnd(38, 55), rnd(100, 150), rnd(220, 300)]; }
+presenceReset();
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, presenceReset, { passive: true, capture: true }));
+const bandNow = () => bond.level >= 5 ? 'close' : bond.level >= 3 ? 'friend' : 'stranger';
+const presenceReady = () => $('#loading').classList.contains('done') && !document.hidden && mode === 'home' && !busy && !rec && !hf.on;
+setInterval(() => {
+  if (!presenceReady()) return presenceReset();
+  if (avatar.talkTarget) { presence.q = Math.min(presence.q, presence.at[presence.stage - 1] || 0); return; }   // silence counts from when she stops talking
+  if (avatar.performing) return;
+  const quiet = ++presence.q, st = presence.stage;
+  if (st >= presence.at.length || quiet < presence.at[st]) return;
+  presence.stage++;
+  const c = packOf(current), S = c.stare || ROSTER[0].stare, band = bandNow(), h = new Date().getHours();
+  if (st === 0) {   // a look: she notices you're there
+    const e = band === 'stranger' ? 'surprised' : band === 'close' ? 'shy' : 'happy';
+    avatar.activity(); avatar.setEmotion(e, 0.4); setMood(e); setTimeout(() => { if (!busy && !avatar.talkTarget) { avatar.setEmotion('neutral'); setMood('neutral'); } }, 2600);
+  } else if (st === 1) { avatar.activity(); stareSay(S[band]); }
+  else if (st === 2) { avatar.activity(); breakSilence(); }
+  else stareSay(h >= 23 || h < 5 ? (S.sleepy || S.settle) : S.settle);
+}, 1000);
+// Her idle moments (yawn, bored, a fly, dozing off, push-ups) can turn into a conversation starter, like people do.
+// Rare on purpose: most of the time she just yawns and moves on, like a person. She only comments when there's a reason
+// (late at night or a tired day for yawns, a long silence for boredom), at most a few times a day, never the same one twice a day.
+const MOMENT_P = { idle_yawn: 0.12, idle_bored_nails: 0.1, idle_swat_fly: 0.25, idle_dozing_off: 0.2, pushup: 0.3 };
+function momentChance(clip) {
+  const h = new Date().getHours(), late = h >= 22 || h < 6, tiredDay = /tired|sleep|exhaust|drain/i.test(life.s.day?.mood || '') || (avatar.energy ?? 1) < 0.4;
+  let p = MOMENT_P[clip] || 0;
+  if (clip === 'idle_yawn' || clip === 'idle_dozing_off') p *= late || tiredDay ? 3 : 1;   // a yawn means something at 1am, not at noon
+  if (clip === 'idle_bored_nails' && presence.q < 70) p = 0;                               // bored only after a real silence
+  const log = store.get('momlog', {}), today = new Date().toDateString();
+  if (log.day === today && (log.n >= 3 || (log.clips || []).includes(clip))) p = 0;          // a few a day, each kind once
+  return p;
+}
+const MOMENT_NOTE = { idle_yawn: 'You just yawned', idle_bored_nails: 'You were just looking at your nails, bored', idle_swat_fly: 'You just swatted away an annoying fly', idle_dozing_off: 'You just nodded off for a second and woke up', pushup: 'You just did a few push-ups to show off' };
+avatar.onMoment = (clip, dur) => {
+  if (!MOMENT_P[clip] || !presenceReady() || presence.q < 12 || presence.stage >= 4 || Date.now() - presence.lastMoment < 15 * 60000 || Math.random() > momentChance(clip)) return;
+  presence.lastMoment = Date.now();
+  { const log = store.get('momlog', {}), today = new Date().toDateString(); const l = log.day === today ? log : { day: today, n: 0, clips: [] }; l.n++; l.clips.push(clip); store.set('momlog', l); }
+  const wait = Math.max(1200, (clip === 'idle_yawn' ? 0.75 : clip === 'pushup' ? 1 : 0.55) * dur * 1000);
+  setTimeout(async () => {
+    if (!presenceReady() || avatar.talkTarget) return;
+    presence.stage = Math.max(presence.stage, 2); presence.q = Math.max(presence.q, presence.at[1] || 0);   // counts as her breaking the silence
+    const pool = (packOf(current).moments || ROSTER[0].moments)[clip];
+    if (brainCfg.provider === 'demo' || Math.random() < 0.4) return stareSay(pool);
+    const note = `${MOMENT_NOTE[clip]} (your body really did this, the user saw it). Only if it feels natural, use it to say something, the way a real person would: a small honest remark about yourself (didn't sleep well, long day, that fly), and maybe a question for them. Vary it: do NOT ask them to entertain you or say "tell me something", and don't announce that you're bored. One or two short spoken sentences. Emotion tags as usual.`;
+    try {
+      const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }, note, '(sits there quietly)');
+      if (!g || !presenceReady()) return;
+      const clean = extractBond(g).text.replace(/\[told\]/gi, '');
+      history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); perform(clean);
+    } catch { stareSay(pool); }
+  }, wait);
+};
+function stareSay(pool) { if (!pool?.length) return; const l = pool[Math.floor(Math.random() * pool.length)]; history.push({ role: 'assistant', content: l }); bond.saveHistory(history); perform(l); }
+async function breakSilence() {
+  const S = (packOf(current).stare || ROSTER[0].stare);
+  if (brainCfg.provider === 'demo') return stareSay(['[relaxed] Okay, I\'ll start. [happy] What was the best part of your day so far?', '[happy] Tell me something random about you. [relaxed] Anything.', '[relaxed] So... [happy] what are you up to today?']);
+  const pick = life.pickOpeners(NaN, bond.rel, place)[0];
+  const note = `They are right here with you but have been quiet for a couple of minutes, just looking at you. Break the silence naturally, like a friend sitting with them would (don't comment on the staring again). ${pick ? 'Bring up: ' + pick.text : 'Ask them something real and specific about their life or day.'} One or two short spoken sentences. Emotion tags as usual.`;
+  try {
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }, note, '(sits there quietly, looking at you)');
+    if (!g || !presenceReady()) return;
+    const clean = extractBond(g).text.replace(/\[told\]/gi, '');
+    history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); perform(clean);
+  } catch { stareSay(S[bandNow()]); }
+}
 function hello() {
   const c = packOf(current);
   if (!bond.rel.msgs) { voice.unlock(); perform((c.hello || [])[0] || `[happy] Hi, I'm ${c.name}.`); return; }
@@ -925,7 +996,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
-avatar.start(); window.__av = avatar; window.__voice = voice; window.__lvup = l => levelUp(l); window.__music = music;
+avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__lvup = l => levelUp(l); window.__music = music;
 (async () => {
   await migrate();
   if (current !== 'shibu' && await switchTo(current, { quiet: true })) return;

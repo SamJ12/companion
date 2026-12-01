@@ -65,10 +65,10 @@ export async function think(cfg, profile, history, caps = {}) {
 }
 
 // A short greeting when they come back, recalling something she remembers (level 3 reward).
-export async function greet(cfg, profile, caps, opener) {
+export async function greet(cfg, profile, caps, opener, userMsg = '(opens the app)') {
   if (cfg.provider === 'demo') return null;
   const sys = systemPrompt(profile, caps) + '\n' + (opener || 'The user just opened the app again after a while. Greet them warmly in ONE or TWO short sentences and naturally bring up ONE specific thing you remember about them (ask how it went, or follow up). Emotion tags as usual.');
-  return ask(cfg, sys, [{ role: 'user', content: '(opens the app)' }], 160);
+  return ask(cfg, sys, [{ role: 'user', content: userMsg }], 160);
 }
 
 // Ask the AI which new facts about the user are worth remembering. Returns an array of short strings.

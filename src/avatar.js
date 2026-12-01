@@ -144,6 +144,19 @@ export class Avatar {
           if (tr.p === 'q') tracks.push(new THREE.QuaternionKeyframeTrack(node.name + '.quaternion', tr.t, tr.v.map((x, i) => v0 && i % 2 === 0 ? -x : x)));
           else tracks.push(new THREE.VectorKeyframeTrack(node.name + '.position', tr.t, tr.v.map((x, i) => (v0 && i % 3 !== 1 ? -x : x) * this.hipsWorldH)));
         }
+        // Shoulders: Mixamo clips carry a constant clavicle slump (~13° down and forward) that comes from Mixamo's own skeleton,
+        // not the motion. On our models it narrows the shoulders and bulges the trapezius. Remove most of that constant tilt
+        // (keep the movement: shrugs, breathing, dance bounces) and counter-rotate the upper arms so the arms move exactly as before.
+        for (const side of ['left', 'right']) {
+          const sn = h.getNormalizedBoneNode(side + 'Shoulder'), un = h.getNormalizedBoneNode(side + 'UpperArm');
+          const st = sn && tracks.find(t => t.name === sn.name + '.quaternion'); if (!st) continue;
+          const v = st.values, avg = new THREE.Vector4(), q = new THREE.Quaternion(), ref = new THREE.Quaternion().fromArray(v, 0);
+          for (let i = 0; i < v.length; i += 4) { q.fromArray(v, i); if (q.dot(ref) < 0) q.set(-q.x, -q.y, -q.z, -q.w); avg.x += q.x; avg.y += q.y; avg.z += q.z; avg.w += q.w; }
+          const D = new THREE.Quaternion(avg.x, avg.y, avg.z, avg.w).normalize(), R = new THREE.Quaternion().slerp(D, 0.85), Ri = R.clone().invert();
+          for (let i = 0; i < v.length; i += 4) q.fromArray(v, i).multiply(Ri).toArray(v, i);
+          const ut = un && tracks.find(t => t.name === un.name + '.quaternion');
+          if (ut) { const u = ut.values; for (let i = 0; i < u.length; i += 4) q.fromArray(u, i).premultiply(R).toArray(u, i); }
+        }
         this.clips[d.name] = new THREE.AnimationClip(d.name, d.duration, tracks);
         this.clips[d.name].userData = { pose: !!d.pose };
       } catch (e) { console.warn('anim failed', url, e); }
@@ -473,13 +486,12 @@ export class Avatar {
     add('spine', 0.015 * breathe, 0, 0); add('chest', -0.02 * breathe, 0, 0);
     add('leftShoulder', 0, 0, 0.015 * breathe); add('rightShoulder', 0, 0, -0.015 * breathe);
     }
-    // Feminine stance layer: narrower feet, one knee softened, hip tilt, relaxed shoulders, head tilt.
+    // Feminine stance layer: narrower feet, one knee softened, hip tilt, head tilt.
     if (A && (this.bodyStyle || 'feminine') === 'feminine' && !this.performing) {
       const f = 1 - this.emoW.angry * 0.6, s = Math.sin(t * 0.35) * 0.5 + 0.5;
       add('leftUpperLeg', 0, 0.06 * f, -0.07 * f); add('rightUpperLeg', 0, -0.06 * f, 0.07 * f);
       add('rightUpperLeg', 0.1 * f * s, 0, 0); add('rightLowerLeg', -0.18 * f * s, 0, 0);
       add('hips', 0, 0, 0.035 * f * (s - 0.3)); add('spine', 0, 0, -0.03 * f * (s - 0.3));
-      add('leftShoulder', 0, 0, -0.04 * f); add('rightShoulder', 0, 0, 0.04 * f);
       add('head', 0, 0, 0.06 * f);
       add('leftHand', 0, 0, -0.15 * f); add('rightHand', 0, 0, 0.15 * f);
     }

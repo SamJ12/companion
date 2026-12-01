@@ -700,6 +700,7 @@ const KEYHELP = {
   openai: { name: 'OpenAI', url: 'https://platform.openai.com/api-keys', steps: ['Open the OpenAI platform and <b>sign in</b>.', 'Add credit under <b>Billing</b>.', 'Tap <b>Create new secret key</b> and <b>copy</b> it. It starts with sk-.'], cost: 'Pay as you go. Using OpenRouter or Groq instead? Get the key on their site and set the server address.' },
   gemini: { name: 'Google Gemini', url: 'https://aistudio.google.com/app/apikey', steps: ['Open Google AI Studio and <b>sign in</b> with Google.', 'Tap <b>Create API key</b>.', '<b>Copy</b> the key.'], cost: 'Has a free tier, the easiest way to start.' },
   eleven: { name: 'ElevenLabs', url: 'https://elevenlabs.io/app/settings/api-keys', steps: ['Open ElevenLabs and <b>sign in</b> (or sign up).', 'Tap <b>Create key</b>. Allow <b>Text to Speech</b> and <b>Voices</b>.', '<b>Copy</b> the key.'], cost: 'Free plan available. Paid plans give more speaking time.' },
+  deepgram: { name: 'Deepgram', url: 'https://console.deepgram.com/', steps: ['Open the Deepgram Console and <b>sign in</b> (or sign up).', 'Go to <b>API Keys</b> and tap <b>Create a New API Key</b>.', '<b>Copy</b> the key (it is only shown once).'], cost: 'New accounts get free credit. After that, pay as you go.' },
   openaivoice: { name: 'OpenAI voice', url: 'https://platform.openai.com/api-keys', steps: ['Open the OpenAI platform and <b>sign in</b>.', 'Add credit under <b>Billing</b>.', 'Tap <b>Create new secret key</b> and <b>copy</b> it.'], cost: 'Pay as you go, a few cents per minute of speech.' },
 };
 let khFrom = null;
@@ -712,15 +713,19 @@ $$('.khelp').forEach(b => b.addEventListener('click', e => {
   $('#khcost').textContent = h.cost; $('#khgo').href = h.url; $('#khgo').textContent = `Open ${h.name} ↗`;
   khFrom = mode === 'voice' ? 'voice' : null; select('keyhelp');
 }));
-const syncKeyHints = () => { for (const id of ['key', 'ekey', 'okey']) { const i = $('#' + id); i?.closest('label')?.classList.toggle('haskey', !!i.value.trim()); } };
-for (const id of ['key', 'ekey', 'okey']) $('#' + id)?.addEventListener('input', syncKeyHints);
+const syncKeyHints = () => { for (const id of ['key', 'ekey', 'okey', 'dkey']) { const i = $('#' + id); i?.closest('label')?.classList.toggle('haskey', !!i.value.trim()); } };
+for (const id of ['key', 'ekey', 'okey', 'dkey']) $('#' + id)?.addEventListener('input', syncKeyHints);
 
 // Voice sheet
 const ENGINES = [
   { id: 'device', name: 'Device voice', note: 'Free, works offline', icon: '<path d="M7 4h10v16H7z"/><path d="M11 17h2"/>' },
   { id: 'eleven', name: 'ElevenLabs', note: 'Most natural, supports cloned voices · your key', icon: '<path d="M9 5v14M15 5v14"/>' },
   { id: 'openai', name: 'OpenAI', note: 'Expressive voices · your key', icon: '<circle cx="12" cy="12" r="7"/>' },
+  { id: 'deepgram', name: 'Deepgram', note: 'Fast, natural Aura-2 voices · your key', icon: '<path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 12h-2"/>' },
 ];
+const DVOICES = [['aura-2-thalia-en', 'Thalia', 'Clear, confident, energetic'], ['aura-2-luna-en', 'Luna', 'Young, playful, friendly'], ['aura-2-helena-en', 'Helena', 'Caring, warm, natural'], ['aura-2-andromeda-en', 'Andromeda', 'Casual, expressive'], ['aura-2-aurora-en', 'Aurora', 'Cheerful, bright'], ['aura-2-asteria-en', 'Asteria', 'Clear, knowledgeable']];
+function renderDVoices() { const cur = $('#dvoice').value; $('#dvoices').innerHTML = DVOICES.map(([id, n, d]) => `<button type="button" class="vopt" data-v="${id}" aria-pressed="${id === cur}"><span><b>${n}</b><span>${d}</span></span></button>`).join(''); }
+$('#dvoices').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; $('#dvoice').value = b.dataset.v; renderDVoices(); voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! Do you like this voice?'); });
 let vEngine = voice.cfg.engine;
 const EVOICES = [['cgSgspJ2msm6clMCkdW9', 'Jessica', 'Young, playful, expressive'], ['Xb7hH8MSUJpSbSDYk0k2', 'Alice', 'Clear, confident, British'], ['EXAVITQu4vr4xnSDxMaL', 'Sarah', 'Soft, warm, young'], ['FGY2WhTYpPnrIDTdsKH5', 'Laura', 'Upbeat, quirky'], ['pFZP5JQG7iQjIQuC4Bku', 'Lily', 'Velvety, gentle'], ['XB0fDUnXU5powFXDhCwa', 'Charlotte', 'Sultry, smooth']];
 function renderEVoices() { const cur = $('#evoice').value; $('#evoices').innerHTML = EVOICES.map(([id, n, d]) => `<button type="button" class="vopt" data-v="${id}" aria-pressed="${id === cur}"><span><b>${n}</b><span>${d}</span></span></button>`).join(''); }
@@ -732,11 +737,12 @@ function fillVoice() {
   $('#voicesel').innerHTML = '<option value="">Automatic</option>' + vs.map(v => `<option value="${esc(v.voiceURI)}">${esc(v.name)} · ${esc(v.lang)}</option>`).join('');
   $('#voicesel').value = voice.cfg.voiceURI || ''; $('#rate').value = voice.cfg.rate; $('#pitch').value = voice.cfg.pitch;
   $('#okey').value = voice.cfg.openaiKey; $('#ovoice').value = voice.cfg.openaiVoice; $('#ekey').value = voice.cfg.elevenKey; $('#evoice').value = voice.cfg.elevenVoice || 'cgSgspJ2msm6clMCkdW9'; renderEVoices();
+  $('#dkey').value = voice.cfg.deepgramKey || ''; $('#dvoice').value = voice.cfg.deepgramVoice || 'aura-2-thalia-en'; renderDVoices(); syncKeyHints();
   syncEngine();
 }
-function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-eleven').hidden = vEngine !== 'eleven'; $('#v-openai').hidden = vEngine !== 'openai'; $$('.vopt').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === vEngine)); }
+function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-eleven').hidden = vEngine !== 'eleven'; $('#v-openai').hidden = vEngine !== 'openai'; $('#v-deepgram').hidden = vEngine !== 'deepgram'; $$('#engines .vopt').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === vEngine)); }
 $('#engines').addEventListener('click', e => { const b = e.target.closest('.vopt'); if (b) { vEngine = b.dataset.e; syncEngine(); } });
-const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim() });
+const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim(), deepgramKey: $('#dkey').value.trim(), deepgramVoice: $('#dvoice').value.trim() || 'aura-2-thalia-en' });
 $('#vtest').addEventListener('click', () => { voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! This is how I sound.'); });
 $('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); store.set('voice', voice.cfg); const cv = store.get('charvoice', {}); cv[current] = voice.cfg.elevenVoice; store.set('charvoice', cv); select(page || 'home'); toast('Voice saved.'); });
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => $('#sh-voice').classList.contains('open') && fillVoice();

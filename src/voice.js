@@ -1,6 +1,6 @@
 // Voice + lip-sync. Two drivers:
 //  1) Device voice (free): speechSynthesis + text-based vowel timeline (re-synced on word boundaries)
-//  2) Cloud voice (user's own key: OpenAI or ElevenLabs): real audio, mouth driven by audio analysis
+//  2) Cloud voice (user's own key: OpenAI, ElevenLabs or Deepgram): real audio, mouth driven by audio analysis
 const VMAP = { a: 'aa', i: 'ih', y: 'ih', u: 'ou', w: 'ou', e: 'ee', o: 'oh' };
 // Letter -> mouth shape. Looks at neighbours for digraphs (oo, ee, sh, th...). Returns [shape, openness 0..1].
 export function viseme(s, i) {
@@ -41,7 +41,7 @@ function timeline(text, cps) {
 export class Voice {
   constructor(avatar) {
     this.avatar = avatar;
-    this.cfg = { engine: 'device', voiceURI: '', rate: 1, pitch: 1.15, openaiKey: '', openaiVoice: 'nova', elevenKey: '', elevenVoice: 'cgSgspJ2msm6clMCkdW9' };
+    this.cfg = { engine: 'device', voiceURI: '', rate: 1, pitch: 1.15, openaiKey: '', openaiVoice: 'nova', elevenKey: '', elevenVoice: 'cgSgspJ2msm6clMCkdW9', deepgramKey: '', deepgramVoice: 'aura-2-thalia-en' };
     this.muted = false;
     this.synth = window.speechSynthesis;
   }
@@ -166,8 +166,39 @@ export class Voice {
     this.avatar.setTalking(false); this.avatar.setMouth({});
   }
 
+  // Deepgram Aura-2. Its REST API blocks browser calls (no CORS), so we use the WebSocket, which accepts the
+  // key as a subprotocol. Audio comes back as raw 16-bit PCM chunks; we collect them, then play with audio lip-sync.
+  async speakDeepgram(text) {
+    const rate = 24000, model = this.cfg.deepgramVoice || 'aura-2-thalia-en';
+    if (!this.cfg.deepgramKey) throw new Error('no Deepgram key');
+    const chunks = await new Promise((ok, bad) => {
+      const parts = []; let done = false;
+      const ws = new WebSocket(`wss://api.deepgram.com/v1/speak?model=${encodeURIComponent(model)}&encoding=linear16&sample_rate=${rate}`, ['token', this.cfg.deepgramKey]);
+      ws.binaryType = 'arraybuffer';
+      const finish = (err) => { if (done) return; done = true; clearTimeout(guard); try { ws.send(JSON.stringify({ type: 'Close' })); } catch { } try { ws.close(); } catch { } err ? bad(err) : ok(parts); };
+      const guard = setTimeout(() => finish(parts.length ? null : new Error('timed out')), 15000 + text.length * 60);
+      ws.onopen = () => { ws.send(JSON.stringify({ type: 'Speak', text })); ws.send(JSON.stringify({ type: 'Flush' })); };
+      ws.onmessage = (e) => {
+        if (typeof e.data !== 'string') return parts.push(e.data);
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        if (m.type === 'Flushed') finish();
+        else if (m.type === 'Error') finish(new Error(m.description || m.err_msg || 'Deepgram error'));
+      };
+      ws.onerror = () => finish(new Error(parts.length ? 'connection dropped' : 'could not connect (check key and voice)'));
+      ws.onclose = (e) => finish(parts.length ? null : new Error('closed' + (e.reason ? ': ' + e.reason : ' (check key and voice)')));
+    });
+    if (this.cancelled) return;
+    let n = 0; for (const c of chunks) n += c.byteLength >> 1;
+    if (!n) throw new Error('no audio returned');
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = this.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0); let o = 0;
+    for (const c of chunks) { const v = new DataView(c); for (let i = 0; i + 1 < c.byteLength; i += 2) ch[o++] = v.getInt16(i, true) / 32768; }
+    return this.playAnalysed(buf);
+  }
+
   async speakCloud(text) {
     let res;
+    if (this.cfg.engine === 'deepgram') return this.speakDeepgram(text);
     if (this.cfg.engine === 'openai') {
       res = await fetch('https://api.openai.com/v1/audio/speech', {
         method: 'POST', headers: { Authorization: 'Bearer ' + this.cfg.openaiKey, 'Content-Type': 'application/json' },

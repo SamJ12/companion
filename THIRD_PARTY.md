@@ -1,5 +1,7 @@
 # Third-party notices
 
+Eve character model (not stored in this repository; you add the file on your phone): "eve stellar blade 4" by ilyakardailskiy, https://sketchfab.com/3d-models/eve-stellar-blade-4-9950d084a2e84b52974dfdfa0e1544d9, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: skeleton, skin weights, T-pose, facial blend shapes, eye bones, ponytail physics, cornea and mouth materials, converted to VRM.
+
 Settings icons: Lucide (https://lucide.dev), ISC License.
 
 ISC License

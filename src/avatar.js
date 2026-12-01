@@ -163,7 +163,7 @@ export class Avatar {
     this.key.shadow.normalBias = this.realistic ? 0.02 : 0;
     if (this.realistic) this.upgradeMaterials(vrm);
     this.applyLight();
-    this.vrm = vrm;
+    this.vrm = vrm; this._br = null; this._hair = null;
     this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; // VRM0 has x/z axes mirrored after rotation
     this.scene.add(vrm.scene);
     if (vrm.lookAt) vrm.lookAt.target = this.gaze;
@@ -458,10 +458,19 @@ export class Avatar {
       if (ul && ll) parts.push([s + 'UpperLeg', ul, ll, 0.095]); if (ll && ft) parts.push([s + 'LowerLeg', ll, ft, 0.065]); if (ft) parts.push([s + 'Foot', ft, to, 0.06]);
     }
     const hair = this.hairJoints(); for (let i = 0; i + 1 < hair.length; i++) parts.push(['hair', hair[i].pos, hair[i + 1].pos, 0.05]);
-    let best = null, bestT = Infinity; const a = new THREE.Vector3(), b = new THREE.Vector3();
+    // Judged on screen, sized for a thumb: each part's outline gets ~22 px of slop, and the part closest to the thumb wins
+    // (if the thumb is right on two parts, the one nearer the camera wins).
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const toS = v => { const q = v.clone().project(this.camera); return { x: (q.x + 1) / 2 * r.width + r.left, y: (1 - q.y) / 2 * r.height + r.top, z: q.z }; };
+    let best = null, bestScore = Infinity, bestZ = Infinity;
     for (const [name, p0, p1, rad] of parts) {
-      const d = ray.ray.distanceSqToSegment(p0, p1, a, b);
-      if (d < rad * rad) { const t = a.distanceTo(ray.ray.origin); if (t < bestT) { bestT = t; best = { part: name, point: b.clone(), along: p0.distanceTo(p1) > 1e-4 ? b.distanceTo(p0) / p0.distanceTo(p1) : 0 }; } }
+      const s0 = toS(p0), s1 = toS(p1), sx = s1.x - s0.x, sy = s1.y - s0.y, L2 = sx * sx + sy * sy;
+      const t = L2 > 1e-6 ? Math.max(0, Math.min(1, ((x - s0.x) * sx + (y - s0.y) * sy) / L2)) : 0;
+      const dist = Math.hypot(x - (s0.x + sx * t), y - (s0.y + sy * t));
+      const mid = p0.clone().lerp(p1, t), edge = toS(mid.clone().addScaledVector(right, rad)), cm = toS(mid), prad = Math.hypot(edge.x - cm.x, edge.y - cm.y);
+      const thr = prad + 22; if (dist > thr) continue;
+      const inside = dist <= prad, score = inside ? 0 : (dist - prad) / 22;
+      if (score < bestScore - 1e-6 || (score === 0 && bestScore === 0 && cm.z < bestZ)) { bestScore = score; bestZ = cm.z; best = { part: name, point: mid, along: t }; }
     }
     if (!best) return null;
     const front = this.camera.position.z > (best.part === 'pelvis' ? hips.z : spine.z);   // she faces +z: front = the side the camera is on
@@ -524,14 +533,78 @@ export class Avatar {
     const b = this.bones[name]; if (!b) return;
     b.parent.getWorldQuaternion(_pq); _gq.copy(_pq).invert().multiply(q).multiply(_pq); b.quaternion.premultiply(_gq); b.updateMatrixWorld(true);
   }
+  // Her own body as simple shapes (head, chest, breasts, belly, pelvis, thighs, shins), rebuilt from the bones each frame,
+  // so a limb you drag slides along her body instead of going through it.
+  bodyShapes() {
+    const k = (this.hipsWorldH || 0.95) / 0.95, P = n => this.pos(n), out = [];
+    const q = new THREE.Quaternion(), fwd = new THREE.Vector3(0, 0, 1);
+    if (this.bones.upperChest || this.bones.chest) (this.bones.upperChest || this.bones.chest).getWorldQuaternion(q), fwd.applyQuaternion(q);
+    const cap = (a, b, r, tag) => a && b && out.push({ a, b, r: r * k, tag });
+    const hips = P('hips'), spine = P('spine') || hips, chest = P('upperChest') || P('chest') || spine, neck = P('neck'), head = P('head');
+    cap(hips.clone().add(new THREE.Vector3(0, -0.04 * k, 0)), spine, 0.135, 'pelvis');
+    cap(spine, chest, 0.115, 'belly');
+    cap(chest.clone().addScaledVector(fwd, 0.02 * k), neck || chest, 0.125, 'chest');
+    if (head) cap(head.clone().add(new THREE.Vector3(0, 0.07 * k, 0)), head.clone().add(new THREE.Vector3(0, 0.1 * k, 0)), 0.1, 'head');
+    for (const s of ['left', 'right']) {
+      this._br = this._br || {}; if (!(s in this._br)) this._br[s] = this.vrm.scene.getObjectByName(s + 'Breast') || null; const br = this._br[s];
+      if (br) { const c = br.getWorldPosition(new THREE.Vector3()).addScaledVector(fwd, 0.045 * k); cap(c, c, 0.07, s + 'Chest'); }
+      else { const c = chest.clone().addScaledVector(fwd, 0.06 * k).add(new THREE.Vector3((s === 'left' ? 0.06 : -0.06) * k, -0.04 * k, 0)); cap(c, c, 0.065, s + 'Chest'); }
+      cap(P(s + 'UpperLeg'), P(s + 'LowerLeg'), 0.075, s + 'Thigh'); cap(P(s + 'LowerLeg'), P(s + 'Foot'), 0.055, s + 'Shin');
+    }
+    return out;
+  }
+  // Push a point (with its own radius) out of her body shapes. Returns how far it had to move.
+  pushOut(p, r, shapes, skip = () => false) {
+    let moved = 0; const c = new THREE.Vector3(), ab = new THREE.Vector3();
+    for (let it = 0; it < 2; it++) for (const s of shapes) {
+      if (skip(s.tag)) continue;
+      ab.subVectors(s.b, s.a); const L = ab.lengthSq(), t = L > 1e-8 ? Math.max(0, Math.min(1, p.clone().sub(s.a).dot(ab) / L)) : 0;
+      c.copy(s.a).addScaledVector(ab, t); const d = p.distanceTo(c), min = s.r + r;
+      if (d < min) { const n = d > 1e-5 ? p.clone().sub(c).divideScalar(d) : new THREE.Vector3(0, 0, 1); p.copy(c).addScaledVector(n, min); moved += min - d; }
+    }
+    return moved;
+  }
+  // Two-bone IK with her body in the way: the end (hand/foot) target stays outside her, the elbow/knee points away from her,
+  // and if any part of the limb still dips into her body the target is pushed out and the limb is solved again.
+  ikSafe(upper, lower, end, target, poleHint, r, skip) {
+    const shapes = this.bodyShapes(), toCam = this.camera.position.clone().sub(target).setY(0).normalize();
+    const out = (p, rr) => {   // leave her body toward you (a hand across her slides over her front, not through or behind her)
+      let n = 0; while (n++ < 40 && this.pushOut(p.clone(), rr, shapes, skip) > 0.001) p.addScaledVector(toCam, 0.008); this.pushOut(p, rr, shapes, skip); };
+    out(target, r);
+    // The elbow/knee can sit anywhere on a circle around the shoulder->hand line. Try 12 spots, keep the one where the
+    // whole limb stays outside her body; among clear ones prefer the natural direction (the hint: out, down, back).
+    const A = this.pos(upper), l1 = A.distanceTo(this.pos(lower)), l2 = this.pos(lower).distanceTo(this.pos(end));
+    const limbDepth = (B, C) => { let dpt = 0; for (const [p0, p1, rr, from] of [[A, B, r * 1.1, 0.4], [B, C, r, 0]]) for (let i = 0; i <= 4; i++) dpt = Math.max(dpt, this.pushOut(p0.clone().lerp(p1, from + (1 - from) * i / 4), rr, shapes, skip)); return dpt; };
+    const solve = T => {   // best elbow spot for this target, and how deep the limb would still be inside her
+      const AT = T.clone().sub(A); const d = Math.max((l1 + l2) * 0.3, Math.min((l1 + l2) * 0.995, AT.length())), tdir = AT.normalize();
+      const a = (l1 * l1 + d * d - l2 * l2) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)), C = A.clone().addScaledVector(tdir, d);
+      const base = poleHint.clone().addScaledVector(tdir, -poleHint.dot(tdir)); if (base.lengthSq() < 1e-8) base.set(0, -1, 0).addScaledVector(tdir, -tdir.y); base.normalize();
+      let best = { score: Infinity, depth: 0, pole: base };
+      for (let k = 0; k < 12; k++) {
+        const ang = (k < 6 ? k : 6 - k) * Math.PI / 6, pl = base.clone().applyAxisAngle(tdir, ang), B = A.clone().addScaledVector(tdir, a).addScaledVector(pl, h);
+        const dpt = limbDepth(B, C), score = dpt * 40 + Math.abs(ang) * 0.02;
+        if (score < best.score) best = { score, depth: dpt, pole: pl };
+      }
+      return best;
+    };
+    const CLEAR = 0.012;   // a light touch against soft tissue is fine
+    let res = solve(target);
+    if (res.depth > CLEAR) {   // can't get there without going through her: follow your finger only as far as her body allows
+      const start = this.pos(end); let lo = 0, hi = 1, keep = solve(start);
+      for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2, r2 = solve(start.clone().lerp(target, m)); if (r2.depth <= CLEAR) { lo = m; keep = r2; } else hi = m; }
+      target.copy(start.lerp(target, lo)); res = keep;
+    }
+    const pole = res.pole;
+    this.ik(upper, lower, end, target, pole, true);
+  }
   // Two-bone IK: move the end (hand / foot) toward a target; the middle joint (elbow / knee) keeps bending the way it already bends.
-  ik(upper, lower, end, target, poleHint) {
+  ik(upper, lower, end, target, poleHint, force = false) {
     const A = this.pos(upper), B = this.pos(lower), C = this.pos(end); if (!A || !B || !C) return;
     const l1 = A.distanceTo(B), l2 = B.distanceTo(C), reach = l1 + l2;
     const AT = target.clone().sub(A); let d = AT.length(); if (d < 1e-5) return;
     d = Math.max(reach * 0.3, Math.min(reach * 0.995, d)); const tdir = AT.normalize();
     const n = C.clone().sub(A).normalize(); let pole = B.clone().sub(A); pole.addScaledVector(n, -pole.dot(n));
-    if (pole.lengthSq() < 1e-6) pole.copy(poleHint);
+    if (force || pole.lengthSq() < 1e-6) pole.copy(poleHint); else pole.normalize().multiplyScalar(0.5).addScaledVector(poleHint, 0.5);
     pole.addScaledVector(tdir, -pole.dot(tdir)); if (pole.lengthSq() < 1e-8) return; pole.normalize();
     const a = (l1 * l1 + d * d - l2 * l2) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
     const B2 = A.clone().addScaledVector(tdir, a).addScaledVector(pole, h);
@@ -579,12 +652,15 @@ export class Avatar {
         if (!arm) t.y = Math.max(t.y, end.y - 0.005);   // never through the floor
         if (/Foot/.test(part)) {   // ankle tilt first (limited), a little of the leg follows
           this.turnWorld(endN, X, Math.max(-0.45, Math.min(0.45, -d.y * 3.5))); this.turnWorld(endN, UP, Math.max(-0.4, Math.min(0.4, d.x * 3)));
-          this.ik(s + 'UpperLeg', s + 'LowerLeg', endN, end.clone().addScaledVector(d, 0.45), new THREE.Vector3(0, 0, 1));
+          const other = s === 'left' ? 'right' : 'left';
+          this.ikSafe(s + 'UpperLeg', s + 'LowerLeg', endN, end.clone().addScaledVector(d, 0.45), new THREE.Vector3(0, 0, 1), 0.05, tag => !tag.startsWith(other));
         } else if (arm) {
-          this.ik(s + 'UpperArm', s + 'LowerArm', endN, t, new THREE.Vector3(0, -0.3, -1));
+          const sx = s === 'left' ? 1 : -1;   // elbows prefer to point out, down and back: arms wrap around her, never through
+          this.ikSafe(s + 'UpperArm', s + 'LowerArm', endN, t, new THREE.Vector3(0.8 * sx, -0.5, -0.6).normalize(), 0.045, tag => /Thigh|Shin/.test(tag));
           lean(d, hLen, [['spine', 0.12], ['chest', 0.12], ['upperChest', 0.1]], 0.6);   // a strong pull tugs her body along a little
         } else {
-          this.ik(s + 'UpperLeg', s + 'LowerLeg', endN, t, new THREE.Vector3(0, 0, 1));
+          const other = s === 'left' ? 'right' : 'left';
+          this.ikSafe(s + 'UpperLeg', s + 'LowerLeg', endN, t, new THREE.Vector3(0, 0, 1), 0.055, tag => !tag.startsWith(other));   // only the other leg can be in the way
           lean(d.clone().negate(), hLen, [['hips', 0.2], ['spine', 0.15], ['chest', 0.1]], 0.7);   // she balances on the other leg
         }
       }

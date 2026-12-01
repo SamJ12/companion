@@ -66,6 +66,8 @@ export class Voice {
     this.cancelled = false;
     const clean = text.replace(/\*[^*]*\*/g, '').trim();
     if (!clean) return;
+    // Shouting (caps words, "!!") opens the mouth wider; one "!" a little.
+    this.avatar.loud = /\b[A-Z]{3,}\b/.test(clean) || /!{2,}/.test(clean) ? 1 : /!/.test(clean) ? 0.4 : 0;
     if (!this.muted && this.cfg.engine !== 'device') {
       try { return await this.speakCloud(clean); }
       catch (e) { this.onError && this.onError(e); }

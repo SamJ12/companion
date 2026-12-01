@@ -41,7 +41,7 @@ function timeline(text, cps) {
 export class Voice {
   constructor(avatar) {
     this.avatar = avatar;
-    this.cfg = { engine: 'device', voiceURI: '', rate: 1, pitch: 1.15, openaiKey: '', openaiVoice: 'nova', elevenKey: '', elevenVoice: 'cgSgspJ2msm6clMCkdW9', deepgramKey: '', deepgramVoice: 'aura-2-thalia-en', googleKey: '', googleVoice: 'Kore', fishKey: '', fishVoice: '' };
+    this.cfg = { engine: 'device', voiceURI: '', rate: 1, pitch: 1.15, openaiKey: '', openaiVoice: 'nova', elevenKey: '', elevenVoice: 'cgSgspJ2msm6clMCkdW9', deepgramKey: '', deepgramVoice: 'aura-2-thalia-en', googleKey: '', googleVoice: 'Kore', fishKey: '', fishVoice: '', fishRelay: '' };
     this.muted = false;
     this.synth = window.speechSynthesis;
   }
@@ -230,8 +230,9 @@ export class Voice {
   // Fish Audio doesn't allow voice requests straight from websites, so they go through a public relay
   // (the user chose this). Direct first, then relays; the one that works is remembered.
   async fishFetch(url, opts) {
-    const routes = { direct: u => u, corsfix: u => 'https://proxy.corsfix.com/?' + u, corsproxy: u => 'https://corsproxy.io/?url=' + encodeURIComponent(u) };
-    const order = [this.cfg.fishRoute, 'direct', 'corsfix', 'corsproxy'].filter((r, i, a) => r && routes[r] && a.indexOf(r) === i);
+    const relay = (this.cfg.fishRelay || '').trim().replace(/\/+$/, '');
+    const routes = { relay: relay ? (u => (/^https?:/.test(relay) ? relay : 'https://' + relay) + u.replace('https://api.fish.audio', '')) : null, direct: u => u, corsfix: u => 'https://proxy.corsfix.com/?' + u, corsproxy: u => 'https://corsproxy.io/?url=' + encodeURIComponent(u) };
+    const order = [relay ? 'relay' : null, this.cfg.fishRoute, 'direct', 'corsfix', 'corsproxy'].filter((r, i, a) => r && routes[r] && a.indexOf(r) === i);
     let err;
     for (const r of order) {
       try { const res = await fetch(routes[r](url), opts); if (res.status === 403 && r !== 'direct' && !/fish/i.test(res.headers.get('content-type') || '') && order.indexOf(r) < order.length - 1) { err = new Error('relay refused'); continue; } this.cfg.fishRoute = r; return res; }

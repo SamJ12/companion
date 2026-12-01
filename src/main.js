@@ -1012,7 +1012,7 @@ $$('.khelp').forEach(b => b.addEventListener('click', e => {
 const syncKeyHints = () => { for (const id of ['key', 'ekey', 'okey', 'dkey', 'gkey', 'fkey']) { const i = $('#' + id); i?.closest('label')?.classList.toggle('haskey', !!i.value.trim()); } };
 for (const id of ['key', 'ekey', 'okey', 'dkey', 'gkey', 'fkey']) $('#' + id)?.addEventListener('input', syncKeyHints);
 // Voice keys are kept the moment you paste them; switching engines never clears them. Only emptying the box removes one.
-const VKEYS = { ekey: 'elevenKey', okey: 'openaiKey', dkey: 'deepgramKey', gkey: 'googleKey', fkey: 'fishKey' };
+const VKEYS = { ekey: 'elevenKey', okey: 'openaiKey', dkey: 'deepgramKey', gkey: 'googleKey', fkey: 'fishKey', frelay: 'fishRelay' };
 for (const [id, k] of Object.entries(VKEYS)) $('#' + id)?.addEventListener('change', () => { const v = $('#' + id).value.trim(); voice.cfg[k] = v; const sv = store.get('voice', {}); sv[k] = v; store.set('voice', sv); });
 
 // Voice sheet
@@ -1065,12 +1065,12 @@ function fillVoice() {
   $('#okey').value = voice.cfg.openaiKey; $('#ovoice').value = voice.cfg.openaiVoice; $('#ekey').value = voice.cfg.elevenKey; $('#evoice').value = voice.cfg.elevenVoice || 'cgSgspJ2msm6clMCkdW9'; renderEVoices();
   $('#dkey').value = voice.cfg.deepgramKey || ''; $('#dvoice').value = voice.cfg.deepgramVoice || 'aura-2-thalia-en'; renderDVoices();
   $('#gkey').value = voice.cfg.googleKey || (brainCfg.provider === 'gemini' ? brainCfg.key || '' : ''); $('#gvoice').value = voice.cfg.googleVoice || 'Kore'; renderGVoices();
-  $('#fkey').value = voice.cfg.fishKey || ''; $('#fvoice').value = voice.cfg.fishVoice || ''; renderFVoices(); syncKeyHints();
+  $('#fkey').value = voice.cfg.fishKey || ''; $('#fvoice').value = voice.cfg.fishVoice || ''; $('#frelay').value = voice.cfg.fishRelay || ''; renderFVoices(); syncKeyHints();
   syncEngine();
 }
 function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-eleven').hidden = vEngine !== 'eleven'; $('#v-openai').hidden = vEngine !== 'openai'; $('#v-deepgram').hidden = vEngine !== 'deepgram'; $('#v-google').hidden = vEngine !== 'google'; $('#v-fish').hidden = vEngine !== 'fish'; if (vEngine === 'fish') loadFVoices(); $$('#engines .vopt').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === vEngine)); }
 $('#engines').addEventListener('click', e => { const b = e.target.closest('.vopt'); if (b) { vEngine = b.dataset.e; syncEngine(); } });
-const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim(), deepgramKey: $('#dkey').value.trim(), deepgramVoice: $('#dvoice').value.trim() || 'aura-2-thalia-en', googleKey: $('#gkey').value.trim(), googleVoice: $('#gvoice').value.trim() || 'Kore', fishKey: $('#fkey').value.trim(), fishVoice: $('#fvoice').value.trim() });
+const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim(), deepgramKey: $('#dkey').value.trim(), deepgramVoice: $('#dvoice').value.trim() || 'aura-2-thalia-en', googleKey: $('#gkey').value.trim(), googleVoice: $('#gvoice').value.trim() || 'Kore', fishKey: $('#fkey').value.trim(), fishVoice: $('#fvoice').value.trim(), fishRelay: $('#frelay').value.trim() });
 $('#vtest').addEventListener('click', () => { voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! This is how I sound.'); });
 $('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); store.set('voice', voice.cfg); const cv = store.get('charvoice', {}); cv[current] = voice.cfg.elevenVoice; store.set('charvoice', cv); select(page || 'home'); toast('Voice saved.'); });
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => $('#sh-voice').classList.contains('open') && fillVoice();

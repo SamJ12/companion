@@ -367,20 +367,63 @@ function hfNext() { if (!hf.on || hf.tap) return; if (busy) return setTimeout(hf
 // How patient she is depends on how close you two are.
 let lastTap = 0;
 const touch = { n: 0, last: 0, said: '' };
-// Drag on her = swing the camera around her (elastic). A drag never counts as a tap.
+// Drag = swing the camera around her (elastic). Press and hold on her head, then drag = you're holding her head.
+// A drag or a hold never counts as a tap.
 {
-  const st = $('#stage'); let p0 = null, dragging = false, last = null, ignoreClick = false;
+  const st = $('#stage'); let p0 = null, dragging = false, grabbing = false, last = null, ignoreClick = false, holdT = 0;
   st.style.touchAction = 'none';
-  st.addEventListener('pointerdown', e => { if (!e.isPrimary) return; p0 = { x: e.clientX, y: e.clientY }; last = { x: e.clientX, y: e.clientY, t: performance.now() }; dragging = false; });
+  st.addEventListener('pointerdown', e => {
+    if (!e.isPrimary) return; p0 = { x: e.clientX, y: e.clientY }; last = { x: e.clientX, y: e.clientY, t: performance.now() }; dragging = grabbing = false;
+    clearTimeout(holdT);
+    holdT = setTimeout(() => {   // held still for a moment on her head: grab
+      if (!p0 || dragging || busy) return;
+      const hit = avatar.touchAt(p0.x, p0.y);
+      if (hit && avatar.grabStart(last.x, last.y, hit)) { grabbing = true; voice.unlock(); try { st.setPointerCapture(e.pointerId); } catch { } try { navigator.vibrate && navigator.vibrate(10); } catch { }
+        const e = ['chest', 'butt'].includes(hit.zone) && bond.level < 5 ? 'angry' : 'surprised'; avatar.setEmotion(e, 0.6); setMood(e); }
+    }, 260);
+  });
   st.addEventListener('pointermove', e => {
     if (!p0 || !e.isPrimary) return;
-    if (!dragging && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) > 9) { dragging = true; try { st.setPointerCapture(e.pointerId); } catch { } }
+    if (grabbing) { last = { x: e.clientX, y: e.clientY, t: last.t }; avatar.grabMove(e.clientX, e.clientY); return; }
+    if (!dragging && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) > 9) { dragging = true; clearTimeout(holdT); try { st.setPointerCapture(e.pointerId); } catch { } }
     if (!dragging) return;
     const now = performance.now(); avatar.orbitDrag(e.clientX - last.x, e.clientY - last.y, now - last.t); last = { x: e.clientX, y: e.clientY, t: now };
   });
-  const end = () => { if (dragging) { avatar.orbitRelease(); ignoreClick = true; setTimeout(() => ignoreClick = false, 60); } p0 = null; dragging = false; };
+  const end = () => {
+    clearTimeout(holdT);
+    if (grabbing) { const r = avatar.grabEnd(); if (r) setTimeout(() => afterGrab(r), 350); }
+    if (dragging) avatar.orbitRelease();
+    if (dragging || grabbing) { ignoreClick = true; setTimeout(() => ignoreClick = false, 60); }
+    p0 = null; dragging = grabbing = false;
+  };
   st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
   st.addEventListener('click', e => { if (ignoreClick) { e.stopImmediatePropagation(); ignoreClick = false; } }, true);
+}
+// After you let go of her head she reacts like a person would: how close you two are, and how you handled her, decide it.
+const GRAB_LINES = {
+  stranger: { soft: ['[surprised] Oh! [shy] Um... hi?', '[surprised] Hey, what are you doing?'], hard: ['[angry] Whoa, hey! Hands off my head.', '[angry] Excuse me? Don\'t push me around.'] },
+  friend: { soft: ['[surprised] Hey! [happy] What was that?', '[happy] Okay, okay. [relaxed] You have my attention.'], hard: ['[angry] Hey! [happy] Easy, I\'m not a doll.', '[surprised] Whoa! [angry] Careful with my neck.'] },
+  close: { soft: ['[shy] Hehe. [happy] You\'re being silly.', '[happy] Hi, you. [shy] Careful with my hair.'], hard: ['[angry] Hey! [happy] Okay, you win. [shy] Gently, though.', '[surprised] Ah! [happy] You\'re lucky I like you.'] },
+};
+const GRAB_PART = {
+  arm: { soft: ['[surprised] Hey, [happy] that\'s my arm.', '[relaxed] What, you want to hold it?'], hard: ['[angry] Ow! [angry] Easy!', '[surprised] Whoa! [angry] Gently.'] },
+  leg: { soft: ['[surprised] Whoa! [happy] I almost fell.'], hard: ['[angry] Hey! I\'ll fall over!', '[surprised] Whoa whoa! [angry] Put it down.'] },
+  hair: { soft: ['[relaxed] Playing with my hair? [shy] Okay.'], hard: ['[angry] Ow, my hair!', '[angry] Hey! Don\'t pull.'] },
+  body: { soft: ['[surprised] Hey! [happy] What are you doing?'], hard: ['[surprised] Whoa! [angry] Don\'t push me.', '[angry] Hey, easy!'] },
+};
+function afterGrab(r) {
+  if (busy) return;
+  if (r.part !== 'head') {
+    const z = ZONE_LINES[r.zone];
+    if (z && ['chest', 'butt'].includes(r.zone)) return onTouch('body', r.zone);
+    const k = r.part === 'hair' ? 'hair' : /Arm|Hand/.test(r.part) ? 'arm' : /Leg|Foot/.test(r.part) ? 'leg' : 'body';
+    const pool = GRAB_PART[k][r.peak > (k === 'arm' || k === 'leg' ? 0.22 : 0.08) ? 'hard' : 'soft'];
+    const l = pool[Math.floor(Math.random() * pool.length)]; touch.said = l; return perform(l);
+  }
+  const band = bond.level >= 5 ? 'close' : bond.level >= 3 ? 'friend' : 'stranger', hard = r.peak > 0.1 || r.down;
+  const pool = ((packOf(current).grab || GRAB_LINES)[band] || GRAB_LINES[band])[hard ? 'hard' : 'soft'];
+  if (hard && band === 'stranger') { bond.rel.trust = Math.max(0, bond.rel.trust - 1); bond.persist(); }
+  const l = pool[Math.floor(Math.random() * pool.length)]; touch.said = l; perform(l);
 }
 $('#stage').addEventListener('click', e => {
   voice.unlock(); avatar.activity();
@@ -388,10 +431,28 @@ $('#stage').addEventListener('click', e => {
   const now = Date.now(), x = e.clientX, y = e.clientY;
   if (now - lastTap < 320) { avatar.toggleFraming(); lastTap = 0; return; }
   lastTap = now;
-  setTimeout(() => { if (lastTap === now && !busy) onTouch(avatar.hitTest(x, y)); }, 330);
+  setTimeout(() => { if (lastTap !== now || busy) return; const hit = avatar.touchAt(x, y); if (!hit) return; avatar.pushAt(hit); onTouch(COARSE(hit), hit.zone); }, 330);
 });
-function onTouch(part) {
+const COARSE = h => h.part === 'head' || h.part === 'hair' ? 'head' : /Arm|Hand/.test(h.part) ? 'arm' : /Leg|Foot/.test(h.part) ? 'leg' : 'body';
+// Places a real person would react to differently. How close you two are decides: a stranger pulls back, a close friend teases.
+const ZONE_LINES = {
+  chest: { stranger: ['[angry] Hey! Hands to yourself.', '[angry] Whoa. Not okay.'], friend: ['[surprised] Hey! [angry] Watch it.', '[shy] Um. [angry] Eyes up here, hands too.'], close: ['[shy] Hey... [happy] cheeky.', '[shy] You\'re bold today.'], trust: [-3, -1, 0] },
+  butt: { stranger: ['[angry] Excuse me?!', '[angry] Don\'t even think about it.'], friend: ['[surprised] Hey! [angry] Behave.', '[angry] Seriously?'], close: ['[shy] Hey! [happy] You\'re trouble.', '[surprised] Oh! [shy] Behave, you.'], trust: [-3, -1, 0] },
+  hand: { stranger: ['[surprised] Oh. [shy] Hi.'], friend: ['[happy] Hey. [relaxed] Your hand is warm.'], close: ['[shy] Holding my hand? [happy] I like that.'], trust: [0, 0, 0], affection: 1 },
+  hair: { stranger: ['[surprised] Hey, my hair!'], friend: ['[happy] Careful, it took forever to do.'], close: ['[relaxed] Mm. [shy] That\'s nice.'], trust: [0, 0, 0] },
+  foot: { stranger: ['[surprised] Hey! [angry] I\'ll lose my balance.'], friend: ['[surprised] Whoa! [happy] Don\'t trip me.'], close: ['[happy] Ticklish! [shy] Don\'t.'], trust: [0, 0, 0] },
+  belly: { stranger: ['[surprised] Oof. [angry] Hey.'], friend: ['[surprised] Oof! [happy] Rude.'], close: ['[happy] Hey! [shy] That tickles.'], trust: [0, 0, 0] },
+};
+function onTouch(part, zone) {
   if (!part) return;  // tapped the background: nothing
+  const z = ZONE_LINES[zone], bandZ = bond.level >= 5 ? 'close' : bond.level >= 3 ? 'friend' : 'stranger';
+  if (z && Date.now() - (touch.zoneT || 0) > 2500) {
+    touch.zoneT = Date.now(); touch.last = Date.now(); voice.stop();
+    const ti = ['stranger', 'friend', 'close'].indexOf(bandZ), dt = z.trust[ti];
+    if (dt) { bond.rel.trust = Math.max(0, bond.rel.trust + dt); bond.persist(); }
+    if (z.affection) { bond.rel.affection = Math.min(100, bond.rel.affection + z.affection); bond.persist(); }
+    return say((packOf(current).zones?.[zone]?.[bandZ]) || z[bandZ]);
+  }
   const now = Date.now();
   if (now - touch.last > 25000) touch.n = 0;  // she calms down after a while
   if (now - touch.last < 1500 && touch.n > 0) { avatar.doPoke(); return; }  // rapid taps: a flinch, no new line

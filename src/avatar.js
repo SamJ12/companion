@@ -43,6 +43,7 @@ const FACES = {
   surprised: { surprised: 1 }, relaxed: { relaxed: 0.8 }, shy: { happy: 0.45, sad: 0.2 }, tired: { sad: 0.35, relaxed: 0.5, blink: 0.35 },
 };
 
+const _pq = new THREE.Quaternion(), _rq = new THREE.Quaternion(), _gq = new THREE.Quaternion(), _gw = new THREE.Vector3(), _gv = new THREE.Vector3();
 const _ax = new THREE.Vector3(), _ay = new THREE.Vector3(), _cv = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
 // A photo-studio light environment built from glowing panels: a big warm softbox (key), a soft fill, a cool rim strip
@@ -436,6 +437,169 @@ export class Avatar {
       m.scale.y = H * rows; m.position.set(0, (this.camLook ? this.camLook.y : 1.2), 0);
     }
   }
+  // ---------- Touch physics. Every part of her can be tapped (a real push that bounces back) or held and dragged
+  // (she follows your hand with muscle-like resistance, within human limits). Arms and legs use two-bone IK (elbows and
+  // knees always bend the natural way), the torso bends and her head counter-balances to keep her eyes level, her hips
+  // shift for balance, and her hair and chest springs get the push too. Everything layers on top of her animation.
+  pos(n) { const b = this.bones[n]; return b ? b.getWorldPosition(new THREE.Vector3()) : null; }
+  // Which part is under the finger, and where exactly (world point).
+  touchAt(x, y) {
+    if (!this.vrm) return null;
+    const r = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
+    const P = n => this.pos(n), head = P('head'), neck = P('neck') || head, hips = P('hips'), spine = P('spine') || hips, chest = P('upperChest') || P('chest') || spine;
+    if (!head || !hips) return null;
+    const up = head.clone().sub(neck).normalize(), parts = [];
+    parts.push(['head', head.clone().addScaledVector(up, 0.02), head.clone().addScaledVector(up, 0.15), 0.115]);
+    parts.push(['chest', chest, neck, 0.15], ['belly', spine, chest, 0.14], ['pelvis', hips.clone().add(new THREE.Vector3(0, -0.08, 0)), spine, 0.16]);
+    for (const s of ['left', 'right']) {
+      const ua = P(s + 'UpperArm'), la = P(s + 'LowerArm'), hd = P(s + 'Hand'), ul = P(s + 'UpperLeg'), ll = P(s + 'LowerLeg'), ft = P(s + 'Foot'), to = P(s + 'Toes') || ft;
+      if (ua && la) parts.push([s + 'UpperArm', ua, la, 0.06]); if (la && hd) parts.push([s + 'LowerArm', la, hd, 0.05]); if (hd) parts.push([s + 'Hand', hd, hd.clone().add(hd.clone().sub(la).setLength(0.09)), 0.06]);
+      if (ul && ll) parts.push([s + 'UpperLeg', ul, ll, 0.095]); if (ll && ft) parts.push([s + 'LowerLeg', ll, ft, 0.065]); if (ft) parts.push([s + 'Foot', ft, to, 0.06]);
+    }
+    const hair = this.hairJoints(); for (let i = 0; i + 1 < hair.length; i++) parts.push(['hair', hair[i].pos, hair[i + 1].pos, 0.05]);
+    let best = null, bestT = Infinity; const a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (const [name, p0, p1, rad] of parts) {
+      const d = ray.ray.distanceSqToSegment(p0, p1, a, b);
+      if (d < rad * rad) { const t = a.distanceTo(ray.ray.origin); if (t < bestT) { bestT = t; best = { part: name, point: b.clone(), along: p0.distanceTo(p1) > 1e-4 ? b.distanceTo(p0) / p0.distanceTo(p1) : 0 }; } }
+    }
+    if (!best) return null;
+    const front = this.camera.position.z > (best.part === 'pelvis' ? hips.z : spine.z);   // she faces +z: front = the side the camera is on
+    best.zone = best.part === 'chest' ? (front ? 'chest' : 'back') : best.part === 'pelvis' ? (front ? 'hips' : 'butt') : best.part === 'belly' ? (front ? 'belly' : 'back')
+      : /Hand/.test(best.part) ? 'hand' : /Arm/.test(best.part) ? 'arm' : /Foot/.test(best.part) ? 'foot' : /Leg/.test(best.part) ? 'leg' : best.part;
+    return best;
+  }
+  hairJoints() {
+    const sb = this.vrm?.springBoneManager; if (!sb) return [];
+    if (!this._hair) { this._hair = []; sb.joints.forEach(j => { if (/^hair/i.test(j.bone.name) || /hair/i.test(j.bone.parent?.name || '')) this._hair.push(j); }); }
+    return this._hair.map(j => ({ j, pos: j.bone.getWorldPosition(new THREE.Vector3()) }));
+  }
+  // Give the spring physics (hair, chest) a push near a point: they move with real momentum.
+  nudgeSprings(point, dir, amount, radius = 0.14) {
+    const sb = this.vrm?.springBoneManager; if (!sb) return;
+    sb.joints.forEach(j => { const tail = j._currentTail; if (!tail || !j._prevTail) return; const d = tail.distanceTo(point); if (d < radius) j._prevTail.addScaledVector(dir, -amount * (1 - d / radius)); });
+  }
+  fxOf(part) { this.fx = this.fx || {}; return this.fx[part] || (this.fx[part] = { cur: new THREE.Vector3(), vel: new THREE.Vector3(), target: new THREE.Vector3(), active: false, peak: 0 }); }
+  // Tap: a push into her body at that spot.
+  pushAt(hit) {
+    if (!hit) return; const fwd = this.camera.getWorldDirection(new THREE.Vector3()); fwd.y *= 0.3; fwd.normalize();
+    const speed = { head: 0.9, chest: 0.65, belly: 0.6, pelvis: 0.55, hair: 0 }[hit.part] ?? (/Hand/.test(hit.part) ? 1.5 : /Arm/.test(hit.part) ? 1.2 : /Foot/.test(hit.part) ? 0.9 : 0.8);
+    if (hit.part !== 'hair') this.fxOf(hit.part).vel.addScaledVector(fwd, speed);
+    this.nudgeSprings(hit.point, fwd, hit.part === 'hair' ? 0.03 : hit.part === 'chest' ? 0.022 : 0.012, hit.part === 'hair' ? 0.22 : 0.15);
+    this.activity();
+  }
+  // Hold and drag.
+  grabStart(x, y, hit) {
+    if (!hit || !this.vrm) return false;
+    const n = this.camera.getWorldDirection(new THREE.Vector3()).negate(), plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, hit.point);
+    const p0 = this.rayPlane(x, y, plane); if (!p0) return false;
+    const MAX = { head: 0.16, chest: 0.12, belly: 0.1, pelvis: 0.1, hair: 0.45 }[hit.part] ?? (/Arm|Hand/.test(hit.part) ? 0.34 : /Foot/.test(hit.part) ? 0.2 : 0.3);
+    this.grab = { hit, part: hit.part, plane, p0, max: MAX, t0: performance.now() };
+    const f = this.fxOf(hit.part); f.active = true; f.peak = 0; f.target.set(0, 0, 0);
+    this.activity(); return true;
+  }
+  rayPlane(x, y, plane) {
+    const r = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
+    return ray.ray.intersectPlane(plane, new THREE.Vector3());
+  }
+  grabMove(x, y) {
+    const g = this.grab; if (!g) return;
+    const p = this.rayPlane(x, y, g.plane); if (!p) return;
+    const D = p.sub(g.p0), len = D.length(), f = this.fxOf(g.part);
+    f.target.copy(D).multiplyScalar(len > 1e-6 ? g.max * Math.tanh(len / g.max) / len : 0);   // the further you pull, the harder she resists
+    f.peak = Math.max(f.peak, f.target.length());
+    if (g.part === 'hair') this.hairPull = { point: g.hit.point.clone().add(f.target), along: g.hit.along };
+  }
+  grabEnd() {
+    const g = this.grab; if (!g) return null; this.grab = null; this.hairPull = null;
+    const f = this.fxOf(g.part); f.active = false; f.target.set(0, 0, 0);
+    return { part: g.part, zone: g.hit.zone, peak: f.peak, down: f.cur.y < -0.04, ms: performance.now() - g.t0 };
+  }
+  turnWorld(name, axis, angle) {   // rotate a bone about a world axis, on top of whatever it's doing
+    const b = this.bones[name]; if (!b || !angle) return;
+    _rq.setFromAxisAngle(axis, angle); this.turnWorldQ(name, _rq);
+  }
+  turnWorldQ(name, q) {
+    const b = this.bones[name]; if (!b) return;
+    b.parent.getWorldQuaternion(_pq); _gq.copy(_pq).invert().multiply(q).multiply(_pq); b.quaternion.premultiply(_gq); b.updateMatrixWorld(true);
+  }
+  // Two-bone IK: move the end (hand / foot) toward a target; the middle joint (elbow / knee) keeps bending the way it already bends.
+  ik(upper, lower, end, target, poleHint) {
+    const A = this.pos(upper), B = this.pos(lower), C = this.pos(end); if (!A || !B || !C) return;
+    const l1 = A.distanceTo(B), l2 = B.distanceTo(C), reach = l1 + l2;
+    const AT = target.clone().sub(A); let d = AT.length(); if (d < 1e-5) return;
+    d = Math.max(reach * 0.3, Math.min(reach * 0.995, d)); const tdir = AT.normalize();
+    const n = C.clone().sub(A).normalize(); let pole = B.clone().sub(A); pole.addScaledVector(n, -pole.dot(n));
+    if (pole.lengthSq() < 1e-6) pole.copy(poleHint);
+    pole.addScaledVector(tdir, -pole.dot(tdir)); if (pole.lengthSq() < 1e-8) return; pole.normalize();
+    const a = (l1 * l1 + d * d - l2 * l2) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    const B2 = A.clone().addScaledVector(tdir, a).addScaledVector(pole, h);
+    this.turnWorldQ(upper, _rq.setFromUnitVectors(B.clone().sub(A).normalize(), B2.clone().sub(A).normalize()));
+    const B3 = this.pos(lower), C3 = this.pos(end), T = A.clone().addScaledVector(tdir, d);
+    this.turnWorldQ(lower, _rq.setFromUnitVectors(C3.sub(B3).normalize(), T.sub(B3).normalize()));
+  }
+  applyFx(dt) {
+    if (!this.fx) return;
+    const UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+    const lean = (d, len, shares, k = 1.2) => {   // bend a chain toward d (horizontal part), spread over bones
+      const dh = new THREE.Vector3(d.x, 0, d.z), lh = dh.length(); if (lh < 1e-5) return 0;
+      const ang = Math.min(0.5, Math.atan2(lh, len) * k), axis = new THREE.Vector3().crossVectors(UP, dh).normalize();
+      for (const [n, f] of shares) this.turnWorld(n, axis, ang * f); return ang;
+    };
+    for (const [part, f] of Object.entries(this.fx)) {
+      const limb = /Arm|Hand|Leg|Foot/.test(part), K = f.active ? 140 : limb ? 48 : 58, Z = f.active ? 0.9 : limb ? 0.38 : 0.42;
+      const C = 2 * Math.sqrt(K) * Z, n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;   // small steps: stable on slow frames too
+      for (let k = 0; k < n; k++) { _gv.copy(f.target).sub(f.cur).multiplyScalar(K).addScaledVector(f.vel, -C); f.vel.addScaledVector(_gv, h); f.cur.addScaledVector(f.vel, h); }
+      if (!f.active && f.cur.lengthSq() < 1e-8 && f.vel.lengthSq() < 1e-6) { delete this.fx[part]; continue; }
+      const d = f.cur, hipY = this.pos('hips').y, hLen = Math.max(0.3, this.pos('head').y - hipY);
+      if (part === 'head') {
+        lean(d, hLen, [['hips', -0.14], ['spine', 0.2], ['chest', 0.2], ['upperChest', 0.2], ['neck', 0.28], ['head', 0.26]], 1.25);
+        this.turnWorld('head', UP, Math.max(-0.35, Math.min(0.35, d.x * 2.4)) * 0.6);
+        if (d.y < 0) { const s = Math.min(1, -d.y / 0.14); this.turnWorld('neck', X, 0.22 * s); this.turnWorld('head', X, 0.18 * s); this.turnWorld('chest', X, 0.08 * s); this.squat(s * 0.9); }
+        else if (d.y > 0) { const s = Math.min(1, d.y / 0.14); this.turnWorld('neck', X, -0.16 * s); this.turnWorld('head', X, -0.14 * s); this.turnWorld('upperChest', X, -0.05 * s); }
+      } else if (part === 'chest') {   // pushed at the chest: the upper body gives way, hips come forward a touch, eyes stay level
+        const a = lean(d, hLen * 0.75, [['hips', -0.12], ['spine', 0.3], ['chest', 0.35], ['upperChest', 0.35]], 1.1);
+        if (a) lean(d, hLen, [['neck', -0.25], ['head', -0.2]], 1.1 * a / Math.max(a, 1e-3));
+        if (d.y) { this.turnWorld('upperChest', X, -d.y * 1.2); this.turnWorld('neck', X, d.y * 0.6); }
+      } else if (part === 'belly') {   // pushed at the belly: hips go back with the push, she curls forward around it
+        this.bones.hips.position.x += d.x * 0.45; this.bones.hips.position.z += d.z * 0.45;
+        lean(d.clone().negate(), hLen * 0.7, [['spine', 0.45], ['chest', 0.35], ['upperChest', 0.2]], 1.0);
+        lean(d, hLen, [['neck', 0.3], ['head', 0.2]], 0.8);
+      } else if (part === 'pelvis') {   // hips shift, the upper body balances over them
+        this.bones.hips.position.x += d.x * 0.55; this.bones.hips.position.z += d.z * 0.55; this.bones.hips.position.y += Math.min(0, d.y) * 0.3;
+        lean(d, hLen, [['hips', 0.18]], 1.0); lean(d.clone().negate(), hLen, [['spine', 0.35], ['chest', 0.3], ['upperChest', 0.2], ['neck', 0.15]], 1.0);
+        if (d.y < 0) this.squat(Math.min(1, -d.y / 0.1) * 0.6);
+      } else if (part === 'hair') {   // handled by the spring physics below
+      } else {
+        const s = part.startsWith('left') ? 'left' : 'right', arm = /Arm|Hand/.test(part);
+        const along = this.grab?.part === part ? this.grab.hit.along : 0.7;
+        const lever = /Hand|Foot/.test(part) ? 1 : /Upper/.test(part) ? 1 / Math.max(0.3, along * 0.5) : 1 / Math.max(0.45, 0.5 + along * 0.5);
+        const endN = arm ? s + 'Hand' : s + 'Foot', end = this.pos(endN), t = end.clone().addScaledVector(d, Math.min(2.4, lever));
+        if (!arm) t.y = Math.max(t.y, end.y - 0.005);   // never through the floor
+        if (/Foot/.test(part)) {   // ankle tilt first (limited), a little of the leg follows
+          this.turnWorld(endN, X, Math.max(-0.45, Math.min(0.45, -d.y * 3.5))); this.turnWorld(endN, UP, Math.max(-0.4, Math.min(0.4, d.x * 3)));
+          this.ik(s + 'UpperLeg', s + 'LowerLeg', endN, end.clone().addScaledVector(d, 0.45), new THREE.Vector3(0, 0, 1));
+        } else if (arm) {
+          this.ik(s + 'UpperArm', s + 'LowerArm', endN, t, new THREE.Vector3(0, -0.3, -1));
+          lean(d, hLen, [['spine', 0.12], ['chest', 0.12], ['upperChest', 0.1]], 0.6);   // a strong pull tugs her body along a little
+        } else {
+          this.ik(s + 'UpperLeg', s + 'LowerLeg', endN, t, new THREE.Vector3(0, 0, 1));
+          lean(d.clone().negate(), hLen, [['hips', 0.2], ['spine', 0.15], ['chest', 0.1]], 0.7);   // she balances on the other leg
+        }
+      }
+    }
+    if (this.hairPull) {   // hair follows your finger through its own physics
+      const hj = this.hairJoints(), n = hj.length;
+      hj.forEach(({ j }, i) => { if (!j._currentTail) return; const w = Math.max(0, 1 - Math.abs(i / Math.max(1, n - 1) - this.hairPull.along) * 2.2); if (w <= 0) return;
+        const pull = this.hairPull.point.clone().sub(j._currentTail).multiplyScalar(0.06 * w); j._prevTail.sub(pull); });
+    }
+  }
+  squat(s) {   // knees soften, hips lower, feet stay flat
+    const X = new THREE.Vector3(1, 0, 0);
+    for (const side of ['left', 'right']) { this.turnWorld(side + 'UpperLeg', X, -0.26 * s); this.turnWorld(side + 'LowerLeg', X, 0.5 * s); this.turnWorld(side + 'Foot', X, -0.24 * s); }
+    this.bones.hips.position.y -= 0.035 * s;
+  }
   // Elastic orbit: drag to swing around her (even to her back). The further you pull, the harder it resists (rubber band);
   // let go and she springs back to face you, carrying your flick's speed, with a soft overshoot.
   orbitDrag(dx, dy, dtMs) {
@@ -697,6 +861,8 @@ export class Avatar {
       for (const n in L) { const v = L[n]; this.rot(n, v[0] * w, v[1] * w, v[2] * w); }
     }
     if (!A) this.bones.hips.position.set(this.hipsRest.x, this.hipsRest.y + 0.004 * breathe - (this.emoW.sad * 0.01), this.hipsRest.z);
+
+    this.applyFx(dt);
 
     // ---- Face
     const em = vrm.expressionManager;

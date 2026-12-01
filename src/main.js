@@ -1,7 +1,7 @@
 const BUILD = '__BUILD__';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
-import { think, parseReply, PROVIDERS, greet } from './brain.js';
+import { think, parseReply, PROVIDERS, greet, ask } from './brain.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
@@ -770,7 +770,8 @@ function renderCreator() {
   $('#crnext').disabled = st === 0 && !cr.model;
   if (st === 0) b.innerHTML = `<label class="pick"><input type="file" id="crfile" accept=".vrm,.glb"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>${cr.model ? 'Change model' : 'Choose a .vrm model'}</b><span class="note">${cr.model ? '✓ ' + esc(cr.model) + ' is on stage' : 'VRoid, VRM or converted game models. Stays on this phone.'}</span></label>
     <p class="note">The background is removed automatically for the character card.</p>`;
-  if (st === 1) b.innerHTML = `<div class="grp"><label>Name<input id="crname" maxlength="24" value="${esc(cr.name)}" placeholder="What should we call them?"></label><label>One-line vibe<input id="crtag" maxlength="40" value="${esc(cr.tagline)}" placeholder="e.g. Space pirate with a soft heart"></label></div>`;
+  if (st === 1) b.innerHTML = `<div class="grp"><label>Name<input id="crname" maxlength="24" value="${esc(cr.name)}" placeholder="What should we call them?"></label><label>One-line vibe<input id="crtag" maxlength="40" value="${esc(cr.tagline)}" placeholder="e.g. Space pirate with a soft heart"></label></div>` + autofillCard() +
+    `<button type="button" class="skiplink" id="crskip">Skip to the end</button>`;
   if (st === 2) b.innerHTML = `<div class="grp"><h3>Pick up to 5</h3>${chipRow(TRAITS, cr.traits, 'traits')}</div><div class="grp"><label>Anything else about them<textarea id="crextra" placeholder="Loves cats, hates mornings, secretly a genius…">${esc(cr.extra)}</textarea></label>
     <label class="btn ghost" style="display:grid;place-items:center;color:#fff">Import traits (.json or .txt)<input type="file" id="crimport" accept=".json,.txt,application/json,text/plain" hidden></label><p class="note">Character cards from other apps work too.</p></div>`;
   if (st === 3) b.innerHTML = `<div class="grp"><h3>How they talk</h3>${chipRow(TALKS, cr.talks, 'talks')}</div><div class="grp"><label>Catchphrases or speech habits<textarea id="crstyle" placeholder="Calls you 'captain', ends sentences with 'yeah?'">${esc(cr.style)}</textarea></label></div>`;
@@ -783,11 +784,58 @@ function renderCreator() {
       <label class="grp" style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">This character is an adult (18+)<input type="checkbox" id="cradult" ${cr.adult ? 'checked' : ''} style="width:22px;min-height:22px"></label>`;
   }
 }
+// ---------- Autofill: from just a name, the AI fills in who they are (known characters from games, anime, film...).
+const SPARK = '<svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+function autofillCard() {
+  const demo = brainCfg.provider === 'demo', n = esc(cr.name || 'them');
+  if (cr.auto === 'busy') return `<div class="grp autofill busy"><div class="afhead">${SPARK}<div><b>Looking up ${n}…</b><span>Personality, way of talking, story, first words, voice.</span></div></div><div class="afbar"><i></i></div></div>`;
+  if (cr.auto && cr.auto.done) return `<div class="grp autofill done"><div class="afhead">${SPARK}<div><b>${cr.auto.source ? 'Filled in from ' + esc(cr.auto.source) : demo ? 'Starter personality filled in' : 'Filled in with an original personality'}</b><span>${esc(cr.traits.join(' · ') || '')}</span></div></div>
+    <p class="note">${esc((cr.extra || '').slice(0, 220))}${(cr.extra || '').length > 220 ? '…' : ''}</p>
+    <div class="row"><button type="button" class="btn ghost" id="crreview">Review each step</button><button type="button" class="btn" id="crfinish">Finish now</button></div>
+    ${demo ? '<p class="note">Add an AI key in Settings to fill in known characters automatically.</p>' : ''}</div>`;
+  return `<div class="grp autofill"><div class="afhead">${SPARK}<div><b>Autofill <span id="afname" style="display:inline;font-size:inherit;color:inherit;margin:0">${n}</span></b><span>${demo ? 'Fills in a friendly starter personality you can change.' : 'Known character? Their personality, way of talking, story, first words and voice get filled in from who they are.'}</span></div></div>
+    <button type="button" class="btn" id="crauto">${SPARK} Autofill</button></div>`;
+}
+async function autofill() {
+  readCreator(); if (!cr.name) return toast('Type a name first.');
+  const me = cr; cr.auto = 'busy'; renderCreator();
+  const apply = d => {
+    if (d.tagline && !me.tagline) me.tagline = String(d.tagline).slice(0, 40);
+    me.traits = (d.traits || []).filter(t => TRAITS[t]).slice(0, 5); me.talks = (d.talks || []).filter(t => TALKS[t]).slice(0, 3);
+    me.extra = String(d.personality || '').slice(0, 1500); me.style = String(d.style || '').slice(0, 600); me.backstory = String(d.backstory || '').slice(0, 2000);
+    me.hello = String(d.hello || '').replace(/\[[^\]]*\]/g, '').trim().slice(0, 200); me.adult = d.adult === true;
+    if (EVOICES.some(v => v[0] === d.voice)) me.voice = d.voice;
+    me.auto = { done: true, source: d.known && d.source ? String(d.source).slice(0, 60) : '' };
+  };
+  if (brainCfg.provider === 'demo') {
+    await new Promise(r => setTimeout(r, 700));
+    apply({ traits: ['Sweet', 'Playful', 'Caring'], talks: ['Soft', 'Teasing'], personality: `${me.name} is warm and curious, quick to laugh and genuinely interested in people. Gentle when you're down, a little teasing when you're not.`, style: 'Casual, warm, short sentences.', hello: `Hey, I'm ${me.name}. Tell me about you.` });
+  } else {
+    const sys = 'You help create a companion character from a name. If the name (with the hints) is a known character from games, anime, film, TV, comics or books, describe that character faithfully from what you know. If it is not a known character, invent a fitting original personality. Output ONLY JSON, no other text.';
+    const user = `Name: ${me.name}${me.tagline ? '\nHint: ' + me.tagline : ''}${me.model ? '\nModel file name: ' + me.model : ''}
+Return JSON: {"known":true,"source":"","tagline":"","traits":[],"personality":"","talks":[],"style":"","backstory":"","hello":"","adult":false,"voice":""}
+- known: true only if you recognize this exact character; source: where they are from, e.g. "Stellar Blade (game)".
+- tagline: max 40 characters, their vibe.
+- traits: up to 5, ONLY from: ${Object.keys(TRAITS).join(', ')}.
+- personality: 2-4 sentences: temperament, values, quirks, how they treat people they care about.
+- talks: up to 3, ONLY from: ${Object.keys(TALKS).join(', ')}.
+- style: 1-2 sentences on how they speak (words, rhythm, catchphrases).
+- backstory: 4-7 sentences about their PAST, written to them ("You grew up..."): origin, key people, defining events. History only, not what they are doing right now.
+- hello: the first thing they say to someone new; one short spoken line, curious about the person, no lore dump.
+- adult: true only if the character is clearly an adult.
+- voice: the best fit, ONLY one of these ids: ${EVOICES.map(([id, n, d]) => id + ' (' + n + ': ' + d + ')').join('; ')}.`;
+    try {
+      const txt = await ask(brainCfg, sys, [{ role: 'user', content: user }], 1200);
+      const d = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); apply(d);
+    } catch (e) { me.auto = null; if (cr === me) renderCreator(); return toast('Autofill failed (' + (e instanceof TypeError ? 'no connection' : e.message || 'bad answer') + '). Try again or fill it in yourself.', 6000); }
+  }
+  if (cr === me && cr.step === 1) renderCreator();
+}
 const personaText = () => [cr.traits.map(t => TRAITS[t]).join(', '), cr.extra].filter(Boolean).join('. ') || 'Warm, curious and expressive.';
 const styleText = () => [cr.talks.map(t => TALKS[t]).join(', '), cr.style].filter(Boolean).join('. ') || 'Natural, friendly, short sentences.';
 function readCreator() {
   const v = id => $(id)?.value?.trim();
-  if (cr.step === 1) { cr.name = v('#crname') || ''; cr.tagline = v('#crtag') || ''; }
+  if (cr.step === 1 && $('#crname')) { cr.name = v('#crname') || ''; cr.tagline = v('#crtag') || ''; }
   if (cr.step === 2) cr.extra = v('#crextra') || '';
   if (cr.step === 3) cr.style = v('#crstyle') || '';
   if (cr.step === 4) { cr.backstory = v('#crback2') || ''; cr.hello = v('#crhello') || ''; }
@@ -795,6 +843,9 @@ function readCreator() {
   if (cr.step === 6) cr.adult = !!$('#cradult')?.checked;
 }
 $('#crbody').addEventListener('click', e => {
+  if (e.target.closest('#crauto')) return autofill();
+  if (e.target.closest('#crreview')) { readCreator(); cr.step = 2; return renderCreator(); }
+  if (e.target.closest('#crfinish') || e.target.closest('#crskip')) { readCreator(); if (!cr.name) return toast('Give them a name first.'); cr.step = 6; return renderCreator(); }
   const c = e.target.closest('.chip');
   if (c) {
     const list = cr[c.parentElement.dataset.k], k = c.dataset.c, i = list.indexOf(k);
@@ -805,6 +856,7 @@ $('#crbody').addEventListener('click', e => {
   if (vb) { cr.voice = vb.dataset.v; $$('#crvoices .vopt').forEach(x => x.setAttribute('aria-pressed', x === vb)); voice.unlock(); voice.stop();
     const keep = voice.cfg.elevenVoice; voice.cfg.elevenVoice = cr.voice; perform(`[happy] Hi, I'm ${cr.name || 'your new character'}. How do I sound?`).finally(() => { voice.cfg.elevenVoice = keep; }); }
 });
+$('#crbody').addEventListener('input', e => { if (e.target.id === 'crname' && $('#afname')) $('#afname').textContent = e.target.value.trim() || 'them'; });
 $('#crbody').addEventListener('change', async e => {
   if (e.target.id === 'crfile') {
     const f = e.target.files[0]; if (!f) return;

@@ -284,6 +284,16 @@ label .ico{width:22px;height:22px;border-radius:7px}label .ico svg{width:12.5px;
 label .lt .khelp{margin-left:auto;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:var(--dim);opacity:.85}
 label .lt .khelp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 label.haskey .khelp{display:none}
+.autofill{position:relative;overflow:hidden;border-color:rgba(160,190,255,.22);background:linear-gradient(135deg,rgba(130,160,255,.13),rgba(200,140,255,.07) 60%,rgba(255,255,255,.03))}
+.afhead{display:flex;gap:12px;align-items:flex-start}.afhead>.ic{width:26px;height:26px;flex:none;color:#cfd9ff;margin-top:2px}
+.afhead b{display:block;font-size:15px;font-weight:600}.afhead span{display:block;font-size:13px;color:var(--dim);margin-top:2px}
+.autofill .btn .ic{width:18px;height:18px;vertical-align:-3px;margin-right:4px}
+.autofill .btn{display:flex;align-items:center;justify-content:center;gap:4px}
+.afbar{height:4px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}.afbar i{display:block;height:100%;width:40%;border-radius:4px;background:linear-gradient(90deg,transparent,#cfd9ff,transparent);animation:afs 1.2s ease-in-out infinite}
+@keyframes afs{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.autofill.busy .afhead>.ic{animation:afspin 1.6s ease-in-out infinite}@keyframes afspin{50%{transform:rotate(25deg) scale(1.15);opacity:.7}}
+.autofill.done .afhead>.ic{color:#ffe7a6}
+.skiplink{justify-self:center;font-size:13px;color:var(--dim);padding:8px 14px;text-decoration:underline;text-underline-offset:3px}
 .delzone{border-color:rgba(255,95,95,.16);background:linear-gradient(180deg,rgba(255,80,80,.07),rgba(255,80,80,.02))}
 .delhead{display:flex;gap:12px;align-items:center}
 .delface{width:46px;height:46px;border-radius:14px;overflow:hidden;flex:none;background:rgba(255,255,255,.08);display:grid;place-items:center;font-weight:600;font-size:18px}
@@ -491,6 +501,6 @@ label.haskey .khelp{display:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796131606"></script>
+<script src="app.js?v=1796131607"></script>
 </body>
 </html>

@@ -245,19 +245,24 @@ $('#msg').addEventListener('blur', () => !busy && avatar.listen(false));
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 function startTalk() {
-  voice.unlock();
-  if (rec) { rec.stop(); return; }
-  const done = () => { $('#mic').classList.remove('live'); rec = null; avatar.listen(false); if (mode === 'talk') select('home'); };
+  // Second press while really listening = stop. A session that never started (iOS sometimes drops them) is thrown away.
+  if (rec) { if (rec.live) { rec.stop(); return; } try { rec.onend = null; rec.abort(); } catch { } rec = null; }
+  const done = () => { $('#mic').classList.remove('live'); rec = null; avatar.listen(false); voice.ctx?.resume?.(); if (mode === 'talk') select('home'); };
   if (!SR) { toast('Talking out loud arrives with the app build. Tap Type for now.'); done(); return; }
   try {
-    rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true;
-    voice.stop(); avatar.listen(true); $('#mic').classList.add('live');
+    voice.stop();
+    try { voice.ctx?.suspend?.(); } catch { }  // free the iPhone audio session so the mic can take it
+    const r = rec = new SR(); r.lang = 'en-US'; r.interimResults = true; r.live = false;
+    avatar.listen(true); $('#mic').classList.add('live');
     let finalText = '';
-    rec.onresult = e => { const r = [...e.results].map(x => x[0].transcript).join(''); finalText = r; caption('<span style="opacity:.7">' + esc(r) + '</span>'); };
-    rec.onerror = () => toast('Microphone is not available here. It works in the app.');
-    rec.onend = () => { done(); if (finalText) send(finalText); };
-    rec.start();
-  } catch { toast('Microphone is not available here. It works in the app.'); done(); }
+    r.onstart = () => { r.live = true; };
+    r.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(''); finalText = t; caption('<span style="opacity:.7">' + esc(t) + '</span>'); };
+    r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return;
+      toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Mic is blocked. In Safari tap "aA" › Website Settings › Microphone › Allow, then reload.' : 'Mic problem: ' + e.error, 7000); };
+    r.onend = () => { if (rec !== r) return; done(); if (finalText) send(finalText); };
+    r.start();
+    setTimeout(() => { if (rec === r && !r.live) { try { r.abort(); } catch { } done(); toast('The mic did not start. Tap Talk again.'); } }, 4000);
+  } catch (e) { toast('Mic problem: ' + (e.message || e)); done(); }
 }
 
 // Tap = poke, double tap = zoom

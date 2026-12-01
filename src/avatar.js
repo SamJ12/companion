@@ -50,6 +50,9 @@ export class Avatar {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    // Film-like tone mapping: bright areas roll off softly instead of clipping to white (the "papery" look).
+    // Neutral keeps colours true. Anime (MToon) materials opt out below so they look exactly as designed.
+    this.renderer.toneMapping = THREE.NeutralToneMapping; this.renderer.toneMappingExposure = 1;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30);
     const key = new THREE.DirectionalLight(0xfff1e6, 2.6); key.position.set(0.9, 2.6, 1.6);
@@ -72,7 +75,7 @@ export class Avatar {
     this.t = 0;
     this.emotion = 'neutral';
     this.emoW = Object.fromEntries(EMOTIONS.map(e => [e, e === 'neutral' ? 1 : 0]));
-    this.intensity = 1;
+    this.intensity = 1; this.ambScale = 1;
     this.mouth = Object.fromEntries(VOWELS.map(v => [v, 0]));
     this.mouthTarget = { ...this.mouth };
     this.talking = 0; this.talkTarget = 0;
@@ -96,10 +99,23 @@ export class Avatar {
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
     if (VRMUtils.combineSkeletons) VRMUtils.combineSkeletons(gltf.scene);
     VRMUtils.rotateVRM0(vrm);
+    let pbr = 0, mtoon = 0;
     vrm.scene.traverse(o => {
       o.frustumCulled = false; if (o.isMesh) o.castShadow = true;
-      for (const m of [].concat(o.material || [])) { if (m.alphaTest > 0) m.alphaToCoverage = true; if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1.2; } } // cut-out hair: soft edges via alpha-to-coverage
+      for (const m of [].concat(o.material || [])) {
+        if (m.alphaTest > 0) m.alphaToCoverage = true;   // cut-out hair: soft edges via alpha-to-coverage
+        if (m.isMToonMaterial) { m.toneMapped = false; mtoon++; }
+        else if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1; pbr++; }
+      }
     });
+    // Realistic (game-style) models get a softer, warmer, more sculpted light: less flat fill, gentler reflections,
+    // and they shadow themselves (under the chin, arms, chest) for depth. Anime models keep the bright, clean setup.
+    this.realistic = pbr > mtoon;
+    vrm.scene.traverse(o => { if (o.isMesh) o.receiveShadow = this.realistic; });
+    this.key.intensity = this.realistic ? 2.3 : 2.6; this.rim.intensity = this.realistic ? 1.1 : 1.6;
+    this.scene.environmentIntensity = this.realistic ? 0.55 : 1.0; this.ambScale = this.realistic ? 0.35 : 1;
+    this.key.shadow.normalBias = this.realistic ? 0.02 : 0;
+    if (this.lastLight) this.setLightMood(...this.lastLight);
     this.vrm = vrm;
     this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; // VRM0 has x/z axes mirrored after rotation
     this.scene.add(vrm.scene);
@@ -396,9 +412,10 @@ export class Avatar {
   }
   listen(on) { this.listenTarget = on ? 1 : 0; }
   setLightMood(s, pic) {
+    this.lastLight = [s, pic];
     if (pic) {  // your own background: light her with the picture's colours so she sits in it
       const W = new THREE.Color(0xffffff), avg = new THREE.Color(pic.avg), hi = new THREE.Color(pic.hi);
-      this.key.color.copy(W.clone().lerp(avg, 0.3)); this.rimBase = W.clone().lerp(hi, 0.65); this.amb.intensity = 0.35 + pic.lum * 0.5;
+      this.key.color.copy(W.clone().lerp(avg, 0.3)); this.rimBase = W.clone().lerp(hi, 0.65); this.amb.intensity = (0.35 + pic.lum * 0.5) * this.ambScale;
       if (this.amb.color) this.amb.color.copy(W.clone().lerp(avg, 0.45));
       if (this.floor) this.floor.material.opacity = 0.34;
       this.rimTarget = this.rimTarget || this.rimBase.clone(); this.rimTarget.copy(this.moodCol ? this.rimBase.clone().lerp(this.moodCol, 0.7) : this.rimBase);
@@ -406,7 +423,7 @@ export class Avatar {
     }
     if (this.amb.color) this.amb.color.setHex(0xffffff);
     const L = { construct: [0xffffff, 0xffffff, 0.6, 0.22], white: [0xffffff, 0xffffff, 0.8, 0.2], void: [0xffffff, 0xffffff, 0.85, 0.14], concrete: [0xffffff, 0xf0f2f5, 0.7, 0.28], black: [0xfff6ee, 0xcfd6ff, 0.5, 0.45] }[s] || [0xffffff, 0xffffff, 0.8, 0.2];
-    this.key.color.setHex(L[0]); this.rimBase = new THREE.Color(L[1]); this.amb.intensity = L[2];
+    this.key.color.setHex(L[0]); this.rimBase = new THREE.Color(L[1]); this.amb.intensity = L[2] * this.ambScale;
     if (this.floor) this.floor.material.opacity = L[3];
     this.rimTarget = this.rimTarget || new THREE.Color(L[1]); this.rimTarget.copy(this.moodCol ? this.rimBase.clone().lerp(this.moodCol, 0.7) : this.rimBase);
   }

@@ -311,21 +311,27 @@ $('#stage').addEventListener('click', () => {
 // ---------- tab bar: Cast / Talk / Type / Settings. Only one thing open at a time.
 const tabs = $$('nav button');
 let mode = 'home';
-const FULL = ['bond', 'create'];
-for (const id of FULL) { const sh = $('#sh-' + id); if (sh) sh.insertAdjacentHTML('afterbegin', '<button type="button" class="x" aria-label="Close">✕</button>'); }
-$$('.sheet .x').forEach(b => b.addEventListener('click', () => select('home')));
+const PAGES = ['chars', 'set', 'bond'], CARDS = ['voice', 'create'];
+for (const id of [...PAGES, ...CARDS]) { const sh = $('#sh-' + id); if (sh) sh.insertAdjacentHTML('afterbegin', '<button type="button" class="x" aria-label="Close">✕</button>'); }
+$$('.sheet .x').forEach(b => b.addEventListener('click', () => { const id = b.parentElement.id.slice(3); select(CARDS.includes(id) ? (page || 'home') : 'home'); }));
+let page = null;  // the full-screen page underneath (Cast / Settings / Profile)
 function select(t) {
   if (mode === 'create' && t !== 'create') creatorClosed();
   if (mode === 'talk' && t !== 'talk' && rec) rec.stop();
+  const card = CARDS.includes(t);
+  if (!card) page = PAGES.includes(t) ? t : null;
   mode = t;
-  tabs.forEach((b, i) => { const on = b.dataset.t === t; b.setAttribute('aria-selected', on); if (on) $('#blob').style.transform = `translateX(${i * 100}%)`; });
-  $('nav').classList.toggle('has-sel', tabs.some(b => b.dataset.t === t));
-  $$('.sheet').forEach(s => s.classList.toggle('open', s.id === 'sh-' + t));
+  const navT = card ? page : t;
+  tabs.forEach((b, i) => { const on = b.dataset.t === navT; b.setAttribute('aria-selected', on); if (on) $('#blob').style.transform = `translateX(${i * 100}%)`; });
+  $('nav').classList.toggle('has-sel', tabs.some(b => b.dataset.t === navT));
+  $$('.sheet').forEach(s => { const id = s.id.slice(3); s.classList.toggle('open', id === t || (card && id === page)); s.classList.toggle('behind', card && id === page); });
+  document.body.classList.toggle('paged', !!page);
+  document.body.classList.toggle('carded', card);
   document.body.classList.toggle('typing', t === 'type');
-  document.body.classList.toggle('full', FULL.includes(t));
   if (t === 'type') setTimeout(() => $('#msg').focus(), 50);
   if (t === 'set') fillSettings(); if (t === 'voice') fillVoice(); if (t === 'chars') renderCards(); if (t === 'bond') renderBond();
 }
+$('#dim').addEventListener('click', () => select(page || 'home'));
 function closeSheets() { const open = mode !== 'home'; if (open) { $('#msg').blur(); select('home'); } return open; }
 tabs.forEach(b => b.addEventListener('click', () => {
   const t = b.dataset.t;
@@ -353,9 +359,9 @@ function renderBond() {
     .map(([n, v, w]) => `<div class="stat"><div class="row2"><b>${n}</b><span>${v}</span></div><div class="bar"><i style="width:0" data-w="${v}"></i></div><em>${w}</em></div>`).join('');
   requestAnimationFrame(() => $$('#bstats .bar i').forEach(i => i.style.width = i.dataset.w + '%'));
   $('#bfacts').innerHTML = `<div><b>${r.streak}</b><span>day streak</span></div><div><b>${r.msgs}</b><span>messages</span></div><div><b>${bond.mem.length}</b><span>memories</span></div>`;
-  const nextLv = UNLOCKS.find(([lv]) => lv > l)?.[0];
+  const nextLv = UNLOCKS.find(([lv]) => lv > l)?.[0]; let shownNext = false;
   $('#bunl').innerHTML = UNLOCKS.map(([lv, txt]) => { const done = lv <= l, nx = lv === nextLv;
-    return `<li class="${done ? '' : nx ? 'next lock' : 'lock'}"><em>LEVEL ${lv}${nx ? ' · NEXT' : ''}</em>${esc(txt)}</li>`; }).join('');
+    const first = nx && !shownNext; if (nx) shownNext = true; return `<li class="${done ? '' : nx ? 'next lock' : 'lock'}"><em>LEVEL ${lv}${first ? ' · NEXT' : ''}</em>${esc(txt)}</li>`; }).join('');
   $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li><span style="color:var(--dim)">Nothing yet. Tell ${esc(profile.name)} about yourself.</span></li>`;
   $('#bsub').textContent = `Together since ${new Date(r.first).toLocaleDateString()}. Stored only on this phone. Tap ✕ to make her forget something.`;
 }
@@ -628,7 +634,7 @@ function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-elev
 $('#engines').addEventListener('click', e => { const b = e.target.closest('.vopt'); if (b) { vEngine = b.dataset.e; syncEngine(); } });
 const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim() });
 $('#vtest').addEventListener('click', () => { voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! This is how I sound.'); });
-$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); store.set('voice', voice.cfg); const cv = store.get('charvoice', {}); cv[current] = voice.cfg.elevenVoice; store.set('charvoice', cv); select('home'); toast('Voice saved.'); });
+$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); store.set('voice', voice.cfg); const cv = store.get('charvoice', {}); cv[current] = voice.cfg.elevenVoice; store.set('charvoice', cv); select(page || 'home'); toast('Voice saved.'); });
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => $('#sh-voice').classList.contains('open') && fillVoice();
 voice.onError = e => toast('Voice service failed (' + (e instanceof TypeError ? 'no connection' : e.message) + '). Using device voice.', 6000);
 

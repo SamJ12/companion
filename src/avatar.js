@@ -283,9 +283,11 @@ export class Avatar {
     const r = this.renderer, W = w * 2, H = h * 2;
     const head = this.bones.head.getWorldPosition(new THREE.Vector3());
     const cam = new THREE.PerspectiveCamera(22, w / h, 0.1, 30);
-    const tall = 0.62, dist = tall / (2 * Math.tan(THREE.MathUtils.degToRad(11)));
-    const look = new THREE.Vector3(head.x, head.y - 0.2, head.z);
-    cam.position.set(look.x + dist * 0.34, look.y + 0.1, look.z + dist * 0.94); cam.lookAt(look);
+    // Frame from the very top of the model (hair, buns, hats) down to the waist, with a little headroom.
+    const top = new THREE.Box3().setFromObject(this.vrm.scene).max.y + 0.03;
+    const bottom = head.y - 0.46, tall = Math.max(0.55, top - bottom), dist = tall / (2 * Math.tan(THREE.MathUtils.degToRad(11)));
+    const look = new THREE.Vector3(head.x, bottom + tall / 2, head.z);
+    cam.position.set(look.x + dist * 0.3, look.y + 0.06, look.z + dist * 0.95); cam.lookAt(look);
     const rt = new THREE.WebGLRenderTarget(W, H); rt.texture.colorSpace = THREE.SRGBColorSpace; const floor = this.floor.visible; this.floor.visible = false;
     r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, cam); r.setRenderTarget(null); this.floor.visible = floor;
     const px = new Uint8Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, px); rt.dispose();

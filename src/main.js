@@ -405,13 +405,14 @@ async function migrate() {  // older versions kept one model under 'last'
   }
   for (const c of chars()) if (c.model === 'private') linked[c.id] = !!(await getModel(c.id));
 }
-const thumbOf = c => store.get('thumb_' + c.id, null) || c.thumb || null;
+const TK = 'thumb2_';  // v2 portraits: framed from the top of the model
+const thumbOf = c => store.get(TK + c.id, null) || c.thumb || null;
 function renderCards() {
   const cur = packOf(current);
   $('#adultrow').hidden = current === 'shibu'; $('#adultchk').checked = !!cur.adult;
   $('#cards').innerHTML = chars().map(c => {
     const t = thumbOf(c), need = c.model === 'private' && !linked[c.id];
-    const bg = c.accent ? `style="background:radial-gradient(120% 90% at 50% 30%, ${c.accent}55, #0b0b0d 70%)"` : 'style="background:radial-gradient(120% 90% at 50% 30%, #2a2a30, #0b0b0d 70%)"';
+    const bg = '';
     return `<button class="card" data-id="${esc(c.id)}" aria-current="${c.id === current}" ${bg}>${t ? `<img src="${t}" alt="">` : `<div class="ph">${esc(c.name[0])}</div>`}<div class="cap"><b>${esc(packOf(c.id).name)}</b><span>${need ? 'Tap to add her model' : esc(packOf(c.id).tagline || '')}</span></div></button>`;
   }).join('') +
     `<button class="card add" id="newchar" type="button"><div><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b style="color:#fff">New character</b><br><span class="note">Model, personality, voice</span></div></button>`;
@@ -440,7 +441,7 @@ function activate(id) {
   bond = new Bond(id); history = bond.history(); secretUsed = false; lastDance = null;
   const cv = store.get('charvoice', {})[id]; if (cv) voice.cfg.elevenVoice = cv; else voice.cfg.elevenVoice = store.get('voice', {}).elevenVoice || voice.cfg.elevenVoice;
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
-  if (!store.get('thumb_' + id, null) && !c.thumb) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(); if (t) { store.set('thumb_' + id, t); renderCards(); } }, 1600);
+  if (!store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(); if (t) { store.set(TK + id, t); renderCards(); } }, 1600);
 }
 let wantModelFor = null;
 const linkInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.vrm,.glb', hidden: true });
@@ -567,7 +568,7 @@ $('#crnext').addEventListener('click', async () => {
   imports.push({ id, name: cr.name }); store.set('imports', imports);
   store.set('charprof_' + id, { name: cr.name, tagline: cr.tagline || 'Your character', persona: personaText(), style: styleText(), backstory: cr.backstory, adult: cr.adult, hello: ['[happy] ' + (cr.hello || `Hey, I'm ${cr.name}. Talk to me.`)] });
   if (cr.voice) { const cv = store.get('charvoice', {}); cv[id] = cr.voice; store.set('charvoice', cv); }
-  if (cr.thumb) store.set('thumb_' + id, cr.thumb);
+  if (cr.thumb) store.set(TK + id, cr.thumb);
   linked[id] = true; cr.saved = true; cr = null;
   activate(id); select('home'); toast('Created! Say hi.'); hello();
 });

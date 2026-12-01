@@ -108,7 +108,9 @@ export async function ask(cfg, sys, msgs, maxTokens) {
   }
   if (p === 'gemini') {
     // newest model first; if this key can't use it (renamed/retired), fall back to the next one
-    const tries = [model, ...(cfg.model ? [] : ['gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'])];
+    // a model typed in settings (or remembered from an older version) may be retired: then use the current ones
+    const tries = [model, 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash'].filter((m, i, a) => a.indexOf(m) === i);
+    const gone = (st, msg) => st === 404 || /no longer available|not found|not supported|deprecated|retired/i.test(msg || '');
     for (const m of tries) {
       res = await fetch(`${base}/models/${m}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
@@ -116,7 +118,7 @@ export async function ask(cfg, sys, msgs, maxTokens) {
       });
       data = await res.json();
       if (res.ok) break;
-      if (res.status !== 404) throw new Error(data.error?.message || 'AI error ' + res.status);
+      if (!gone(res.status, data.error?.message)) throw new Error(data.error?.message || 'AI error ' + res.status);
     }
     if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
     return (data.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('');

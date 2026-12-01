@@ -367,6 +367,21 @@ function hfNext() { if (!hf.on || hf.tap) return; if (busy) return setTimeout(hf
 // How patient she is depends on how close you two are.
 let lastTap = 0;
 const touch = { n: 0, last: 0, said: '' };
+// Drag on her = swing the camera around her (elastic). A drag never counts as a tap.
+{
+  const st = $('#stage'); let p0 = null, dragging = false, last = null, ignoreClick = false;
+  st.style.touchAction = 'none';
+  st.addEventListener('pointerdown', e => { if (!e.isPrimary) return; p0 = { x: e.clientX, y: e.clientY }; last = { x: e.clientX, y: e.clientY, t: performance.now() }; dragging = false; });
+  st.addEventListener('pointermove', e => {
+    if (!p0 || !e.isPrimary) return;
+    if (!dragging && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) > 9) { dragging = true; try { st.setPointerCapture(e.pointerId); } catch { } }
+    if (!dragging) return;
+    const now = performance.now(); avatar.orbitDrag(e.clientX - last.x, e.clientY - last.y, now - last.t); last = { x: e.clientX, y: e.clientY, t: now };
+  });
+  const end = () => { if (dragging) { avatar.orbitRelease(); ignoreClick = true; setTimeout(() => ignoreClick = false, 60); } p0 = null; dragging = false; };
+  st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
+  st.addEventListener('click', e => { if (ignoreClick) { e.stopImmediatePropagation(); ignoreClick = false; } }, true);
+}
 $('#stage').addEventListener('click', e => {
   voice.unlock(); avatar.activity();
   if (closeSheets()) return;
@@ -1019,9 +1034,11 @@ const bgb = bgw.querySelector('.bgb');
 (function parallax() {
   requestAnimationFrame(parallax);
   if (prefs.scene !== 'custom' || !avatar.view) return;
-  const v = avatar.view, t = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1)));
-  const sc = Math.pow(Math.max(1, v.zoom), 0.2), dy = v.lookY * 120 * (1 + t);
-  bgw.style.transform = `translate3d(0,${dy.toFixed(2)}px,0) scale(${sc.toFixed(4)})`;
+  const v = avatar.view, t = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))), o = avatar.orbitView || { yaw: 0, pitch: 0 };
+  // Orbit: the far-away backdrop slides the other way (as if it were a real place behind her) and zooms a touch so its edges never show.
+  const ox = -Math.sin(o.yaw) * innerWidth * 0.22, oy = o.pitch * innerHeight * 0.18, over = 1 + Math.min(0.2, Math.abs(Math.sin(o.yaw)) * 0.24 + Math.abs(o.pitch) * 0.3);
+  const sc = Math.pow(Math.max(1, v.zoom), 0.2) * over, dy = v.lookY * 120 * (1 + t) + oy;
+  bgw.style.transform = `translate3d(${ox.toFixed(2)}px,${dy.toFixed(2)}px,0) scale(${sc.toFixed(4)})`;
   bgb.style.opacity = (Math.min(1, t * 2.2) * 0.9).toFixed(3);
 })();
 let customBg = null;
@@ -1058,13 +1075,21 @@ function imageInfo(url) {
         ui += L * vig * band; un++;
       }
     }
+    // Where is the light? left vs right brightness, sky (top) vs ground (bottom) colours, and the strongest neon colour + its side.
+    const zone = (x0, x1, y0, y1) => { let R = 0, G = 0, B = 0, L = 0, k = 0; for (let y = y0 * S | 0; y < y1 * S; y++) for (let x = x0 * S | 0; x < x1 * S; x++) { const i = (y * S + x) * 4; R += d[i]; G += d[i + 1]; B += d[i + 2]; L += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; k++; } return { c: [R / k, G / k, B / k], L: L / k }; };
+    const left = zone(0, 0.4, 0, 1), right = zone(0.6, 1, 0, 1), sky = zone(0, 1, 0, 0.35), ground = zone(0, 1, 0.7, 1);
+    let neon = null, best = 0;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = (y * S + x) * 4, R = d[i], G = d[i + 1], B = d[i + 2], mx = Math.max(R, G, B), mn = Math.min(R, G, B), sat = mx ? (mx - mn) / mx : 0, sc = sat * sat * (mx / 255);
+      if (sat > 0.45 && mx > 150 && sc > best) { best = sc; neon = { c: [R, G, B], x: x / S * 2 - 1 }; } }
     const n = px.length; px.sort((a, b) => b[0] - a[0]); const top = px.slice(0, Math.max(1, n / 10 | 0)); const hi = [1, 2, 3].map(k => top.reduce((s, p) => s + p[k], 0) / top.length);
     const hex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
     const lum = px.reduce((s, p) => s + p[0], 0) / n, uiLum = ui / un;
-    ok({ v: 3, tone: uiLum > 0.58 ? 'light' : 'dark', uiLum, avg: hex([r / n, gg / n, b / n]), hi: hex(hi), lum }); };
+    ok({ v: 4, tone: uiLum > 0.58 ? 'light' : 'dark', uiLum, avg: hex([r / n, gg / n, b / n]), hi: hex(hi), lum,
+      side: Math.max(-1, Math.min(1, (right.L - left.L) / Math.max(0.05, (right.L + left.L) / 2))), sky: hex(sky.c), ground: hex(ground.c), skyL: sky.L,
+      neon: neon && best > 0.12 ? { c: hex(neon.c), x: +neon.x.toFixed(2), s: +Math.min(1, best).toFixed(2) } : null }); };
     im.onerror = () => ok({ v: 3, tone: 'dark', avg: '#808080', hi: '#ffffff', lum: 0.4 }); im.src = url; });
 }
-(async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); if (!prefs.customPic || prefs.customPic.v !== 3) { prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; store.set('prefs5', prefs); } if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
+(async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); if (!prefs.customPic || prefs.customPic.v !== 4) { prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; store.set('prefs5', prefs); } if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
 function applyScene() {
   if (!SCENES[prefs.scene] && !(prefs.scene === 'custom' && customBg)) prefs.scene = prefs.scene === 'custom' ? prefs.scene : 'black';
   const custom = prefs.scene === 'custom';

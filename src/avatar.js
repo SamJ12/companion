@@ -43,7 +43,7 @@ const FACES = {
   surprised: { surprised: 1 }, relaxed: { relaxed: 0.8 }, shy: { happy: 0.45, sad: 0.2 }, tired: { sad: 0.35, relaxed: 0.5, blink: 0.35 },
 };
 
-const _cv = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+const _ax = new THREE.Vector3(), _ay = new THREE.Vector3(), _cv = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
 // A photo-studio light environment built from glowing panels: a big warm softbox (key), a soft fill, a cool rim strip
 // behind her and a ceiling bounce. Realistic models reflect it (catchlights in the eyes, sheen on hair and skin).
@@ -88,7 +88,8 @@ export class Avatar {
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    this.phone = matchMedia('(pointer: coarse)').matches;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.phone ? 1.5 : 2));   // phones start at 1.5x; auto quality raises it when there's room
     // Film-like tone mapping: bright areas roll off softly instead of clipping to white (the "papery" look).
     // Neutral keeps colours true. Anime (MToon) materials opt out below so they look exactly as designed.
     this.renderer.toneMapping = THREE.NeutralToneMapping; this.renderer.toneMappingExposure = 1;
@@ -98,9 +99,9 @@ export class Avatar {
     const rim = new THREE.DirectionalLight(0xffffff, 1.6); rim.position.set(-1.2, 1.4, -1.5);
     this.amb = new THREE.AmbientLight(0xffffff, 0.55);
     this.key = key; this.rim = rim;
-    key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 6; key.shadow.blurSamples = 16;
+    key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4;
     Object.assign(key.shadow.camera, { left: -1, right: 1, top: 2, bottom: -0.2, near: 0.1, far: 6 }); key.shadow.bias = -0.0005;
-    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.VSMShadowMap;
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // soft, and far cheaper than blurred VSM on phones
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.16 }));
     this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true;
     this.scene.add(this.floor);
@@ -110,7 +111,8 @@ export class Avatar {
       this.contact = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.55), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, toneMapped: false }));
       this.contact.rotation.x = -Math.PI / 2; this.contact.position.y = 0.002; this.contact.renderOrder = -1; this.scene.add(this.contact);
     }
-    this.scene.add(key, rim, this.amb);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0);   // sky/ground colours of your background picture
+    this.scene.add(key, rim, this.amb, this.hemi);
     this.listening = 0; this.listenTarget = 0;
     // Studio reflections: realistic (PBR) models like game characters need these to not look dark. Anime (MToon) models ignore it.
     const pm = new THREE.PMREMGenerator(this.renderer);
@@ -157,12 +159,9 @@ export class Avatar {
     // and they shadow themselves (under the chin, arms, chest) for depth. Anime models keep the bright, clean setup.
     this.realistic = pbr > mtoon;
     vrm.scene.traverse(o => { if (o.isMesh) o.receiveShadow = this.realistic; });
-    this.key.intensity = this.realistic ? 2.3 : 2.6; this.rim.intensity = this.realistic ? 1.1 : 1.6;
-    this.scene.environmentIntensity = this.realistic ? 0.72 : 1.0; this.ambScale = this.realistic ? 0.35 : 1;
-    this.renderer.toneMappingExposure = this.realistic ? 1.12 : 1;
     this.key.shadow.normalBias = this.realistic ? 0.02 : 0;
     if (this.realistic) this.upgradeMaterials(vrm);
-    if (this.lastLight) this.setLightMood(...this.lastLight);
+    this.applyLight();
     this.vrm = vrm;
     this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; // VRM0 has x/z axes mirrored after rotation
     this.scene.add(vrm.scene);
@@ -380,7 +379,7 @@ export class Avatar {
     const dist = view / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
     // Full body: camera sits at chest height looking slightly down (never up at her).
     this.camTarget = { pos: new THREE.Vector3(0, full ? hy * 0.95 : cy + 0.03, dist), look: new THREE.Vector3(0, cy, 0) };
-    if (!this.camInit) { this.camera.position.copy(this.camTarget.pos); this.camLook = this.camTarget.look.clone(); this.camInit = true; }
+    if (!this.camInit) { this.camera.position.copy(this.camTarget.pos); this.camBase = this.camTarget.pos.clone(); this.camLook = this.camTarget.look.clone(); this.camInit = true; }
   }
 
   // Card portrait: 3/4 view from head to waist, transparent background, rendered off-screen at 2x and scaled down.
@@ -405,6 +404,19 @@ export class Avatar {
     return url.startsWith('data:image/webp') ? url : c.toDataURL('image/png');
   }
 
+  // Elastic orbit: drag to swing around her (even to her back). The further you pull, the harder it resists (rubber band);
+  // let go and she springs back to face you, carrying your flick's speed, with a soft overshoot.
+  orbitDrag(dx, dy, dtMs) {
+    const o = this.orbit || (this.orbit = { rx: 0, ry: 0, yaw: 0, pitch: 0, vy: 0, vp: 0, drag: false });
+    if (!o.drag) { o.drag = true; o.rx = this.yawToRaw(o.yaw); o.ry = this.pitchToRaw(o.pitch); }
+    const py = o.yaw, pp = o.pitch;
+    o.rx += dx; o.ry += dy;
+    o.yaw = 2.9 * Math.tanh(o.rx / 260); o.pitch = 0.42 * Math.tanh(o.ry / 240);
+    const dt = Math.max(8, dtMs || 16) / 1000; o.vy = (o.yaw - py) / dt; o.vp = (o.pitch - pp) / dt;
+  }
+  orbitRelease() { if (this.orbit) this.orbit.drag = false; }
+  yawToRaw(y) { return 260 * Math.atanh(Math.max(-0.999, Math.min(0.999, y / 2.9))); }
+  pitchToRaw(p) { return 240 * Math.atanh(Math.max(-0.999, Math.min(0.999, p / 0.42))); }
   toggleFraming() { this.framing = { upper: 'full', full: 'face', face: 'upper' }[this.framing] || 'upper'; this.frame(); }
   setFraming(f) { this.framing = f; this.frame(); }
   // One-off performance (dance, wave...). Ends exactly at the end of a loop (never mid-move),
@@ -483,21 +495,43 @@ export class Avatar {
     if (!this.performing) this.backToIdle(0.5);   // voice stopped: hands go still now, even mid-gesture
   }
   listen(on) { this.listenTarget = on ? 1 : 0; }
-  setLightMood(s, pic) {
-    this.lastLight = [s, pic];
-    if (pic) {  // your own background: light her with the picture's colours so she sits in it
-      const W = new THREE.Color(0xffffff), avg = new THREE.Color(pic.avg), hi = new THREE.Color(pic.hi);
-      this.key.color.copy(W.clone().lerp(avg, 0.3)); this.rimBase = W.clone().lerp(hi, 0.65); this.amb.intensity = (0.35 + pic.lum * 0.5) * this.ambScale;
+  setLightMood(s, pic) { this.lastLight = [s, pic]; this.applyLight(); }
+  // Adaptive light: she's lit by the place she's in. Bright scenes light her brightly; the brighter side of your picture
+  // becomes her main light; a neon colour in it tints her rim light from that side; sky and ground colours wrap around her.
+  applyLight() {
+    const [s, pic] = this.lastLight || ['black', null], R = !!this.realistic, W = new THREE.Color(0xffffff);
+    let lum, keyCol, rimCol, side = 1, rimSide = -1, neonS = 0, sky = null, ground = null;
+    if (pic) {
+      lum = pic.lum ?? 0.4; const avg = new THREE.Color(pic.avg), hi = new THREE.Color(pic.hi);
+      keyCol = W.clone().lerp(avg, 0.3); rimCol = W.clone().lerp(hi, 0.65);
+      if (typeof pic.side === 'number' && Math.abs(pic.side) > 0.08) side = Math.sign(pic.side);
+      if (pic.neon) { neonS = pic.neon.s; rimCol = new THREE.Color(pic.neon.c).lerp(W, 0.15); rimSide = pic.neon.x >= 0 ? 1 : -1; }
+      if (pic.sky) { sky = new THREE.Color(pic.sky); ground = new THREE.Color(pic.ground); }
       if (this.amb.color) this.amb.color.copy(W.clone().lerp(avg, 0.45));
       if (this.floor) this.floor.material.opacity = 0.34;
-      this.rimTarget = this.rimTarget || this.rimBase.clone(); this.rimTarget.copy(this.moodCol ? this.rimBase.clone().lerp(this.moodCol, 0.7) : this.rimBase);
-      return;
+    } else {
+      const L = { construct: [0xffffff, 0xffffff, 0.6, 0.22, 0.85], white: [0xffffff, 0xffffff, 0.8, 0.2, 0.9], void: [0xffffff, 0xffffff, 0.85, 0.14, 0.85], concrete: [0xffffff, 0xf0f2f5, 0.7, 0.28, 0.7], black: [0xfff6ee, 0xcfd6ff, 0.5, 0.45, 0.12] }[s] || [0xffffff, 0xffffff, 0.8, 0.2, 0.6];
+      keyCol = new THREE.Color(L[0]); rimCol = new THREE.Color(L[1]); lum = L[4];
+      if (this.amb.color) this.amb.color.setHex(0xffffff);
+      if (this.floor) this.floor.material.opacity = L[3];
+      if (s !== 'black') { sky = new THREE.Color(0xffffff); ground = new THREE.Color(s === 'concrete' ? 0xa9acb2 : 0xd7d9dd); }
     }
-    if (this.amb.color) this.amb.color.setHex(0xffffff);
-    const L = { construct: [0xffffff, 0xffffff, 0.6, 0.22], white: [0xffffff, 0xffffff, 0.8, 0.2], void: [0xffffff, 0xffffff, 0.85, 0.14], concrete: [0xffffff, 0xf0f2f5, 0.7, 0.28], black: [0xfff6ee, 0xcfd6ff, 0.5, 0.45] }[s] || [0xffffff, 0xffffff, 0.8, 0.2];
-    this.key.color.setHex(L[0]); this.rimBase = new THREE.Color(L[1]); this.amb.intensity = L[2] * this.ambScale;
-    if (this.floor) this.floor.material.opacity = L[3];
-    this.rimTarget = this.rimTarget || new THREE.Color(L[1]); this.rimTarget.copy(this.moodCol ? this.rimBase.clone().lerp(this.moodCol, 0.7) : this.rimBase);
+    const lit = Math.max(0, Math.min(1, (lum - 0.12) / 0.6));   // 0 = dark room, 1 = bright day
+    this.key.color.copy(keyCol); this.key.position.set(0.9 * side, 2.6, 1.6);
+    this.rim.position.set(1.2 * rimSide, 1.4, -1.5);
+    if (R) {   // realistic models: studio look in the dark, opens up to daylight in bright places
+      this.key.intensity = 2.1 + lit * 0.9; this.rim.intensity = 1.0 + neonS * 1.6;
+      this.scene.environmentIntensity = 0.6 + lit * 0.5; this.renderer.toneMappingExposure = 1.06 + lit * 0.2;
+      this.amb.intensity = (pic ? 0.35 + lum * 0.5 : ({ construct: 0.6, white: 0.8, void: 0.85, concrete: 0.7 }[s] ?? 0.5)) * 0.35;
+      this.hemi.intensity = sky ? 0.25 + lit * 0.9 : 0;
+    } else {   // anime models: as before, plus a gentle sky/ground wash
+      this.key.intensity = 2.6; this.rim.intensity = 1.6 + neonS; this.scene.environmentIntensity = 1; this.renderer.toneMappingExposure = 1;
+      this.amb.intensity = pic ? 0.35 + lum * 0.5 : ({ construct: 0.6, white: 0.8, void: 0.85, concrete: 0.7 }[s] ?? 0.5);
+      this.hemi.intensity = sky ? 0.15 + lit * 0.25 : 0;
+    }
+    if (sky) { this.hemi.color.copy(sky).lerp(W, 0.35); this.hemi.groundColor.copy(ground).lerp(W, 0.2); }
+    this.rimBase = rimCol;
+    this.rimTarget = this.rimTarget || rimCol.clone(); this.rimTarget.copy(this.moodCol ? rimCol.clone().lerp(this.moodCol, 0.7) : rimCol);
   }
   setMoodLight(e) {
     const c = { happy: 0xffb27a, angry: 0xff4a3a, sad: 0x6f9dff, surprised: 0xffd35a, relaxed: 0x8fe0b5, shy: 0xff8fb0 }[e];
@@ -689,12 +723,26 @@ export class Avatar {
 
     // Camera ease
     if (this.camTarget) {
-      this.camera.position.lerp(this.camTarget.pos, k(4));
+      this.camBase = this.camBase || this.camera.position.clone();
+      this.camBase.lerp(this.camTarget.pos, k(4));
       this.camLook.lerp(this.camTarget.look, k(4));
+      const o = this.orbit;
+      if (o && !o.drag) {   // springy return (slightly underdamped: a soft overshoot, then settles)
+        const K = 38, C = 2 * Math.sqrt(K) * 0.62;
+        o.vy += (-K * o.yaw - C * o.vy) * dt; o.vp += (-K * o.pitch - C * o.vp) * dt;
+        o.yaw += o.vy * dt; o.pitch += o.vp * dt;
+        if (Math.abs(o.yaw) < 1e-4 && Math.abs(o.vy) < 1e-3 && Math.abs(o.pitch) < 1e-4) { o.yaw = o.pitch = o.vy = o.vp = 0; }
+      }
+      if (o && (o.yaw || o.pitch)) {   // swing the camera around her, centred on her middle
+        const pivot = _cv.set(this.camLook.x, this.camLook.y, 0), off = this.camBase.clone().sub(pivot);
+        off.applyAxisAngle(_ax.set(1, 0, 0), -o.pitch).applyAxisAngle(_ay.set(0, 1, 0), -o.yaw);
+        this.camera.position.copy(pivot).add(off);
+      } else this.camera.position.copy(this.camBase);
+      this.orbitView = o ? { yaw: o.yaw, pitch: o.pitch } : { yaw: 0, pitch: 0 };
       this.camera.lookAt(this.camLook);
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
-      this.view = { zoom: fullDist / Math.max(0.05, this.camera.position.z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };
+      this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };
     }
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
     this.autoQuality();
@@ -704,7 +752,7 @@ export class Avatar {
   // The render loop must never die: one bad frame is logged and skipped.
   // Auto quality: watch the real frame rate; if the phone struggles, step down sharpness and shadows; step back up when it's easy.
   autoQuality() {
-    const now = performance.now(), q = this.q || (this.q = { last: now, n: 0, t0: now, level: 0, good: 0 });
+    const now = performance.now(), q = this.q || (this.q = { last: now, n: 0, t0: now, level: this.phone ? 1 : 0, good: 0 });
     const d = now - q.last; q.last = now;
     if (d > 250) { q.n = 0; q.t0 = now; return; }   // app was in the background: don't count it
     q.n++;

@@ -145,10 +145,11 @@ const TALK = {
   sad: [[null, 1]], tired: [[null, 1]],
 };
 let turnRude = false, secretUsed = false, lastTalk = null;
+// If a gesture ends while she's still talking, continue with a different one that fits her current mood.
+avatar.pickAltTalk = prev => { const key = avatar.emotion; const pool = (TALK[key] || TALK.neutral).filter(([c]) => c && c !== prev && avatar.clips?.[c]); return pool.length ? pool[Math.floor(Math.random() * pool.length)][0] : null; };
 function pickTalk(emotion) {
   const key = emotion === 'angry' && (turnRude || bond.rel.trust < 30) ? 'angryAtYou' : emotion;
-  const pool = (TALK[key] || TALK.neutral).filter(([c]) => !c || avatar.clips?.[c]);
-  if (lastTalk && pool.some(([c]) => c === lastTalk) && Math.random() < 0.55) return lastTalk;  // keep the same gesture flowing
+  const pool = (TALK[key] || TALK.neutral).filter(([c]) => !c || (avatar.clips?.[c] && c !== lastTalk));  // never the same gesture twice in a row
   let r = Math.random() * pool.reduce((s, [, w]) => s + w, 0);
   for (const [c, w] of pool) if ((r -= w) <= 0) return c;
   return null;
@@ -178,11 +179,11 @@ async function perform(reply) {
       const secret = parts.actions.includes('talk:secret') && !secretUsed && avatar.clips?.talk_secret;
       const c = secret ? 'talk_secret' : pickTalk(p.emotion);
       if (secret) secretUsed = true;
-      if (c) { avatar.talk(c); lastTalk = c; } else if (avatar.talkClip) { avatar.endTalk(); lastTalk = null; }
+      if (c) { avatar.queueTalk(c); lastTalk = c; } else avatar.queueTalk(null);   // starts when her voice actually starts
     }
     await voice.speak(p.text);
   }
-  avatar.endTalk(); lastTalk = null;
+  avatar.endTalk();
   if (my !== runId) return;
   if (danced) return setTimeout(() => my === runId && caption(''), 2500);
   // Strong moods linger like a real person's; light ones fade quickly.

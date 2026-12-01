@@ -184,22 +184,27 @@ export class Avatar {
   // ---- Talking body language: a clip per sentence, started at a random point, kept going while the feeling stays the same.
   talk(clip) {
     if (this.performing || !this.mixer || !this.clips?.[clip]) return false;
-    if (this.talkClip === clip && this.action?.getClip().name === clip) return true;   // same feeling: keep the gesture flowing
-    const a = this.mixer.clipAction(this.clips[clip]), d = this.clips[clip].duration;
-    a.reset().setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false;
-    a.time = d > 6 ? Math.random() * (d - 3) : Math.random() * d * 0.3;
-    a.setEffectiveTimeScale(0.94 + Math.random() * 0.12).setEffectiveWeight(1);
-    if (this.action && this.action !== a) a.crossFadeFrom(this.action, 0.45, false); else a.fadeIn(0.45);
-    a.play();
-    this.action = a; this.animActive = true; this.since = 0; this.onceDone = null; this.momentPlaying = null; this.talkClip = clip;
+    if (this.talkClip && this.action?.isRunning()) return true;   // a gesture is still playing: let it finish, never restart it
+    const d = this.clips[clip].duration;
+    const ok = this.playOnce(clip, 0.45, () => {
+      const prev = this.talkClip; this.talkClip = null;
+      if (this.performing) return;
+      const alt = this.talkTarget && this.pickAltTalk ? this.pickAltTalk(prev) : null;
+      if (alt && alt !== prev) this.talk(alt); else this.backToIdle(0.6);
+    });
+    if (!ok) return false;
+    this.action.time = d > 8 ? Math.random() * (d - 5) : 0;   // long clips: start somewhere in the middle; it still only plays to the end once
+    this.action.setEffectiveTimeScale(0.94 + Math.random() * 0.12);
+    this.talkClip = clip;
     return true;
   }
   endTalk() {
+    this.nextTalk = null;
     if (!this.talkClip) return;
     this.talkClip = null;
     if (this.performing) return;
     const mood = EMO_CLIPS[this.emotion] && this.clips?.[EMO_CLIPS[this.emotion]];
-    if (mood) this.play(EMO_CLIPS[this.emotion], 0.8);
+    if (mood) this.playOnce(EMO_CLIPS[this.emotion], 0.8, () => this.backToIdle(0.9));
     else if (this.clips?.idle_shift_weight && Math.random() < 0.4) { this.momentPlaying = 'idle_shift_weight'; this.playOnce('idle_shift_weight', 0.6, () => this.backToIdle(0.8)); }
     else this.backToIdle(0.8 + Math.random() * 0.4);
   }
@@ -279,7 +284,7 @@ export class Avatar {
   perform(name, loops, then) {
     const clip = this.clips?.[name]; if (!clip) return false;
     this.performing = name; this.perfThen = then || null; this.momentPlaying = null;
-    this.perfLoops = loops || Math.max(1, Math.round(12 / clip.duration));
+    this.perfLoops = 1;   // every dance/gesture plays exactly once
     this.play(name, 0.6);
     this.setFraming('full');
     return true;
@@ -316,16 +321,33 @@ export class Avatar {
     if (want === this.idleClip && this.momentPlaying && this.onceDone) return; // let a little idle moment finish
     const cur = this.action && this.action.getClip().name;
     const onMood = cur && Object.values(EMO_CLIPS).includes(cur);
-    if (onMood && want === this.idleClip && this.since < this.moodHold) { this.pendingClip = want; return; }
+    if (want === this.idleClip) { if (onMood && this.action?.isRunning()) return; if (!this.isOnIdle) this.backToIdle(0.9); return; }
+    if (cur === want && this.action?.isRunning()) return;
     this.pendingClip = null;
-    this.play(want, 0.9);
+    this.momentPlaying = null;
+    this.playOnce(want, 0.9, () => this.backToIdle(0.9));   // a mood shows once, then she relaxes
   }
 
   // Mouth: target weights for standard vowels (0..1). Lip-sync drivers call this.
   setMouth(weights, open = 1) {
     for (const v of VOWELS) this.mouthTarget[v] = (weights[v] || 0) * open;
   }
-  setTalking(on) { this.talkTarget = on ? 1 : 0; }
+  setTalking(on) {
+    this.talkTarget = on ? 1 : 0;
+    if (on) {
+      clearTimeout(this.talkEndT);
+      if (this.nextTalk && !(this.talkClip && this.action?.isRunning())) { const c = this.nextTalk; this.nextTalk = null; this.talk(c); }
+    } else {
+      clearTimeout(this.talkEndT);
+      this.talkEndT = setTimeout(() => this.stopTalkNow(), 350);   // short grace so a pause between sentences doesn't jerk
+    }
+  }
+  queueTalk(clip) { this.nextTalk = clip; if (this.talkTarget) this.setTalking(true); }
+  stopTalkNow() {
+    if (!this.talkClip) return;   // (a gesture queued for the next sentence stays queued)
+    this.talkClip = null;
+    if (!this.performing) this.backToIdle(0.5);   // voice stopped: hands go still now, even mid-gesture
+  }
   listen(on) { this.listenTarget = on ? 1 : 0; }
   setLightMood(s) {
     const L = { construct: [0xffffff, 0xffffff, 0.6, 0.22], white: [0xffffff, 0xffffff, 0.8, 0.2], void: [0xffffff, 0xffffff, 0.85, 0.14], concrete: [0xffffff, 0xf0f2f5, 0.7, 0.28], black: [0xfff6ee, 0xcfd6ff, 0.5, 0.45] }[s] || [0xffffff, 0xffffff, 0.8, 0.2];

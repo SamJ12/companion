@@ -1,9 +1,10 @@
 const BUILD = '__BUILD__';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
-import { think, parseReply, PROVIDERS, extractMemories, greet } from './brain.js';
+import { think, parseReply, PROVIDERS, greet } from './brain.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
+import { Life, getPlace, nowContext } from './life.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -29,6 +30,10 @@ const avatar = new Avatar($('#stage'));
 const voice = new Voice(avatar);
 Object.assign(voice.cfg, store.get('voice', {}));
 let bond = new Bond(current);
+let life = new Life(current);
+let place = null;   // their city + weather, only if they switched it on
+const refreshPlace = (ask = false) => prefs.locate ? getPlace(ask).then(p => (place = p)).catch(() => null) : Promise.resolve(null);
+const mind = () => bond.prompt() + '\n' + life.prompt(bond.level, place);
 let history = bond.history(), busy = false, runId = 0;
 
 // ---------- small UI helpers
@@ -236,7 +241,7 @@ async function send(text) {
   caption('<span id="thinking"><i></i><i></i><i></i></span>');
   avatar.setEmotion('relaxed', 0.5); avatar.listen(true);
   let reply;
-  try { reply = await think(brainCfg, profile, history, { ...caps(), bond: bond.prompt(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }); }
+  try { reply = await think(brainCfg, profile, history, { ...caps(), bond: mind(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }); }
   catch (e) {
     toast(e instanceof TypeError ? 'Could not reach the AI service. Check your connection; the demo brain answered.' : 'AI error: ' + e.message, 6500);
     reply = await think({ provider: 'demo' }, profile, history);
@@ -247,13 +252,16 @@ async function send(text) {
   reply = bx.text;
   if (bx.nick && !bond.rel.nickname) { bond.rel.nickname = bx.nick; bond.persist(); }
   const dlt = bx.delta || guessBond(userText); turnRude = (dlt.trust || 0) < 0;
+  life.feel(dlt, userText); life.seen();
+  if (/\[told\]/i.test(reply)) { life.told(); reply = reply.replace(/\[told\]/gi, ''); }
   const xp0 = bond.rel.xp; const up = bond.apply({ ...dlt, words: userText.trim().split(/\s+/).length }); xpPop(bond.rel.xp - xp0);
   renderLevel();
   history.push({ role: 'assistant', content: reply });
   bond.saveHistory(history);
   busy = false;
   if (brainCfg.provider === 'demo') bond.remember(guessFacts(userText));
-  else if (history.filter(h => h.role === 'user').length % 3 === 0) extractMemories(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
+  else if (history.filter(h => h.role === 'user').length % 3 === 0) life.digest(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
+  if (brainCfg.provider !== 'demo') life.ensureDay(brainCfg, profile, nowContext(place)).catch(() => { });   // a new day started mid-chat
   await perform(reply);
   checkLevel();
 }
@@ -444,13 +452,25 @@ function renderBond() {
   $('#bunl').innerHTML = UNLOCKS.map(([lv, txt]) => { const done = lv <= l, nx = lv === nextLv;
     const first = nx && !shownNext; if (nx) shownNext = true; return `<li class="${done ? '' : nx ? 'next lock' : 'lock'}"><em>LEVEL ${lv}${first ? ' · NEXT' : ''}</em>${esc(txt)}</li>`; }).join('');
   $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li><span style="color:var(--dim)">Nothing yet. Tell ${esc(profile.name)} about yourself.</span></li>`;
+  renderLife();
   $('#bsub').textContent = `Together since ${new Date(r.first).toLocaleDateString()}. Stored only on this phone. Tap ✕ to make her forget something.`;
+}
+function renderLife() {
+  const w = life.s.world, d = life.s.day, pod = ['morning', 'afternoon', 'evening', 'night'];
+  const now = d && d[(h => h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 22 ? 'evening' : 'night')(new Date().getHours())];
+  $('#blifeg').hidden = !w;
+  if (w) $('#blife').innerHTML = (d ? `<p>Today she feels <b>${esc(d.mood)}</b>.${now ? ` Right now: ${esc(now)}.` : ''}</p>` : '')
+    + w.threads.map(t => `<p><b>${esc(t.title)}</b> <span class="dim">· ${esc(t.state)}</span></p>`).join('')
+    + `<p class="dim">${w.cast.map(c => esc(c.name)).join(', ')}${w.secrets?.some(x => x.told) ? ` · She told you ${w.secrets.filter(x => x.told).length} of her secrets` : ''}</p>`;
+  const items = [...life.s.jokes.map(j => ['😂', j.text]), ...life.s.picked.map(p => ['🎧', 'You got her into: ' + p.text])];
+  $('#bjokeg').hidden = !items.length;
+  $('#bjokes').innerHTML = items.map(([, t]) => `<li><span>${esc(t)}</span></li>`).join('');
 }
 $('#bmem').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { bond.forget(+b.dataset.i); renderBond(); } });
 let resetArm = 0;
 $('#resetbrain').addEventListener('click', () => {
   if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#resetbrain').textContent = 'Tap again to erase everything'; setTimeout(() => $('#resetbrain').textContent = 'Reset her memory & relationship', 4000); return; }
-  bond.resetAll(); history = []; secretUsed = false; resetArm = 0; renderLevel(); renderBond(); $('#resetbrain').textContent = 'Reset her memory & relationship'; toast('Fresh start. She doesn\'t remember you anymore.');
+  bond.resetAll(); life.reset(); history = []; secretUsed = false; resetArm = 0; renderLevel(); renderBond(); $('#resetbrain').textContent = 'Reset her memory & relationship'; toast('Fresh start. She doesn\'t remember you anymore.');
 });
 // Content mode
 const MODE_NOTES = { family: 'No swearing, no innuendo, no romance.', normal: 'PG-13: mild language and light teasing.', adult: 'Swearing and raunchy, crude humor. Flirting only with characters marked as adults; never explicit.' };
@@ -460,6 +480,14 @@ $('#modes').addEventListener('click', e => {
   const b = e.target.closest('[data-m]'); if (!b) return;
   if (b.dataset.m === 'adult' && prefs.mode !== 'adult' && Date.now() - adultArm > 5000) { adultArm = Date.now(); $('#modenote').textContent = 'Adult mode is for 18+ only. Tap "Adult 18+" again to confirm you are 18 or older.'; return; }
   prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes();
+});
+$('#locchk').addEventListener('change', async e => {
+  prefs.locate = e.target.checked; store.set('prefs5', prefs);
+  if (!prefs.locate) { place = null; try { localStorage.removeItem('cmp_place'); } catch { } return; }
+  toast('Finding your city…');
+  const p = await refreshPlace(true);
+  if (p?.city) toast(`Got it: ${p.city}${p.weather ? ', ' + p.weather : ''}.`);
+  else { prefs.locate = false; store.set('prefs5', prefs); e.target.checked = false; toast('Location is blocked. Allow it for this app in your phone settings, then try again.', 6500); }
 });
 $('#capt').addEventListener('change', e => { prefs.captions = e.target.checked; store.set('prefs5', prefs); if (!prefs.captions) caption(''); });
 
@@ -519,7 +547,7 @@ async function switchTo(id, { quiet = false } = {}) {
 function activate(id) {
   const c = chars().find(x => x.id === id);
   current = id; store.set('current', id); loadProfile(); setMusicFor(id);
-  bond = new Bond(id); history = bond.history(); secretUsed = false; lastDance = null;
+  bond = new Bond(id); life = new Life(id); history = bond.history(); secretUsed = false; lastDance = null;
   const cv = store.get('charvoice', {})[id]; if (cv) voice.cfg.elevenVoice = cv; else voice.cfg.elevenVoice = store.get('voice', {}).elevenVoice || voice.cfg.elevenVoice;
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
   if (!store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(); if (t) { store.set(TK + id, t); renderCards(); } }, 1600);
@@ -549,6 +577,25 @@ async function importModel(e) {
   else if (!pack) { imports.pop(); store.set('imports', imports); }
 }
 $('#adultchk').addEventListener('change', e => { const o = overrides(current); o.adult = e.target.checked; store.set('charprof_' + current, o); });
+// She starts the conversation like a friend would: time, day, weather, her own day, your open threads.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function opener(minGap = 20 * 60 * 1000) {
+  const gap = life.noteOpen();
+  if (brainCfg.provider === 'demo') return false;
+  await Promise.race([refreshPlace(), sleep(4000)]);
+  const day = life.ensureDay(brainCfg, profile, nowContext(place)).catch(() => null);
+  if (!bond.rel.msgs || gap < minGap || busy) return false;
+  await Promise.race([day, sleep(8000)]);
+  if (busy) return false;
+  try {
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.level));
+    if (!g || busy) return false;
+    const clean = extractBond(g).text.replace(/\[told\]/gi, '');
+    history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); voice.unlock(); perform(clean); return true;
+  } catch { return false; }
+}
+// Coming back to the app after a few hours counts as seeing each other again.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#loading').classList.contains('done') && !busy) opener(3 * 3600 * 1000); });
 function hello() {
   const c = packOf(current);
   if (!bond.rel.msgs) { voice.unlock(); perform((c.hello || [])[0] || `[happy] Hi, I'm ${c.name}.`); return; }
@@ -824,7 +871,7 @@ function syncProvider() { const p = $('#provider').value, d = PROVIDERS[p]; $$('
 function fillSettings() {
   $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style; $('#pback').value = profile.backstory || '';
   $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model;
-  syncProvider(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; fillMusic();
+  syncProvider(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; $('#locchk').checked = !!prefs.locate; fillMusic();
 }
 $('#save').addEventListener('click', () => {
   const o = overrides(current);
@@ -882,14 +929,8 @@ avatar.start(); window.__av = avatar; window.__voice = voice; window.__lvup = l 
   $('#loading').classList.add('done');
   await new Promise(r => setTimeout(r, 600));
   if (checkLevel()) return; // an uncelebrated level-up comes first
-  const away = Date.now() - (bond.rel.lastSeen || 0) > 20 * 60 * 1000;
   bond.rel.lastSeen = Date.now(); bond.persist();
-  if (bond.level >= 3 && bond.mem.length && away && brainCfg.provider !== 'demo') {
-    try {
-      const g = await greet(brainCfg, profile, { ...caps(), bond: bond.prompt(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult });
-      if (g) { const clean = extractBond(g).text; history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); voice.unlock(); return perform(clean); }
-    } catch { }
-  }
+  if (await opener()) return;
   if (!bond.rel.msgs) { avatar.setEmotion('happy', 0.8); setMood('happy'); caption(esc(parseReply((packOf(current).hello || [''])[0]).map(p => p.text).join(' '))); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 4500); return; }
   hello();
 });

@@ -227,6 +227,19 @@ export class Voice {
     return this.playAnalysed(buf);
   }
 
+  // Fish Audio doesn't allow voice requests straight from websites, so they go through a public relay
+  // (the user chose this). Direct first, then relays; the one that works is remembered.
+  async fishFetch(url, opts) {
+    const routes = { direct: u => u, corsfix: u => 'https://proxy.corsfix.com/?' + u, corsproxy: u => 'https://corsproxy.io/?url=' + encodeURIComponent(u) };
+    const order = [this.cfg.fishRoute, 'direct', 'corsfix', 'corsproxy'].filter((r, i, a) => r && routes[r] && a.indexOf(r) === i);
+    let err;
+    for (const r of order) {
+      try { const res = await fetch(routes[r](url), opts); if (res.status === 403 && r !== 'direct' && !/fish/i.test(res.headers.get('content-type') || '') && order.indexOf(r) < order.length - 1) { err = new Error('relay refused'); continue; } this.cfg.fishRoute = r; return res; }
+      catch (e) { err = e; }
+    }
+    throw err;
+  }
+
   async speakCloud(text) {
     let res;
     if (this.cfg.engine === 'deepgram') return this.speakDeepgram(text);
@@ -241,7 +254,7 @@ export class Voice {
       let netErr = null; res = null;
       for (const model of tries) {
         try {
-          res = await fetch('https://api.fish.audio/v1/tts', {
+          res = await this.fishFetch('https://api.fish.audio/v1/tts', {
             method: 'POST', headers: { Authorization: 'Bearer ' + this.cfg.fishKey, 'Content-Type': 'application/json', ...(model ? { model } : {}) },
             body: JSON.stringify({ text, ...(ref ? { reference_id: ref } : {}), format: 'mp3', mp3_bitrate: 128, latency: 'balanced' }),
           });

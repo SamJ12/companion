@@ -762,6 +762,16 @@ setInterval(() => {
 }, 300);
 $('#msg').addEventListener('input', () => avatar.activity());
 
+// ---------- auto-update: when a new version is published, reload by itself (only when you're not mid-conversation)
+async function checkUpdate() {
+  try {
+    const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
+    if (v && /^\d+$/.test(BUILD) && v !== BUILD && !busy && !rec && !hf.on && mode === 'home') location.replace(location.pathname + '?v=' + v);
+  } catch { }
+}
+setInterval(checkUpdate, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');

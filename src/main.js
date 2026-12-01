@@ -262,7 +262,7 @@ async function send(text) {
   bond.saveHistory(history);
   busy = false;
   if (brainCfg.provider === 'demo') bond.remember(guessFacts(userText));
-  else if (history.filter(h => h.role === 'user').length % 3 === 0) life.digest(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
+  else if (life.s.undigested >= 3) life.digest(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
   if (brainCfg.provider !== 'demo') life.ensureDay(brainCfg, profile, nowContext(place)).catch(() => { });   // a new day started mid-chat
   await perform(reply);
   checkLevel();
@@ -590,14 +590,17 @@ async function opener(minGap = 20 * 60 * 1000) {
   await Promise.race([day, sleep(8000)]);
   if (busy) return false;
   try {
-    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.level));
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.level, bond.rel, place));
     if (!g || busy) return false;
     const clean = extractBond(g).text.replace(/\[told\]/gi, '');
     history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); voice.unlock(); perform(clean); return true;
   } catch { return false; }
 }
 // Coming back to the app after a few hours counts as seeing each other again.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#loading').classList.contains('done') && !busy) opener(3 * 3600 * 1000); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (life.s.undigested && brainCfg.provider !== 'demo') life.digest(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { }); return; }  // leaving: save where you left off
+  if ($('#loading').classList.contains('done') && !busy) opener(30 * 60 * 1000);
+});
 function hello() {
   const c = packOf(current);
   if (!bond.rel.msgs) { voice.unlock(); perform((c.hello || [])[0] || `[happy] Hi, I'm ${c.name}.`); return; }

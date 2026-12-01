@@ -284,6 +284,25 @@ label .ico{width:22px;height:22px;border-radius:7px}label .ico svg{width:12.5px;
 label .lt .khelp{margin-left:auto;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:var(--dim);opacity:.85}
 label .lt .khelp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 label.haskey .khelp{display:none}
+.delzone{border-color:rgba(255,95,95,.16);background:linear-gradient(180deg,rgba(255,80,80,.07),rgba(255,80,80,.02))}
+.delhead{display:flex;gap:12px;align-items:center}
+.delface{width:46px;height:46px;border-radius:14px;overflow:hidden;flex:none;background:rgba(255,255,255,.08);display:grid;place-items:center;font-weight:600;font-size:18px}
+.delface img{width:100%;height:100%;object-fit:cover;object-position:top}
+.delhead b{display:block;font-size:15px;font-weight:600}.delhead span{display:block;font-size:13px;color:var(--dim);margin-top:2px}
+.dellist{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.dellist li{font-size:12px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.07);color:var(--dim)}
+.holdbtn{position:relative;overflow:hidden;min-height:52px;border-radius:16px;width:100%;background:rgba(255,90,90,.13);color:#ff9a9a;font-weight:600;font-size:15px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.holdbtn i{position:absolute;inset:0;background:linear-gradient(90deg,#ff6b6b,#ff3d4f);transform:scaleX(var(--p,0));transform-origin:left center;transition:transform .45s cubic-bezier(.3,.7,.3,1)}
+.holdbtn.holding i{transition:none}
+.holdbtn span{position:relative;transition:color .2s}
+.holdbtn.hot span{color:#fff}
+.holdbtn.done{animation:pop .35s ease}
+@keyframes pop{40%{transform:scale(.97)}}
+.card.leaving{animation:leave .65s cubic-bezier(.4,0,.2,1) forwards;pointer-events:none}
+@keyframes leave{to{opacity:0;transform:scale(.82) translateY(10px);filter:blur(8px)}}
+.hiddenrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.hiddenrow:empty{display:none}
+.hiddenrow button{font-size:13px;color:var(--dim);padding:7px 13px;border-radius:99px;background:rgba(255,255,255,.06)}
+[data-tone=light] .dellist li,[data-tone=light] .hiddenrow button{background:rgba(0,0,0,.06)}[data-tone=light] .holdbtn{color:#d93a3a;background:rgba(255,60,60,.1)}
 .blife{display:grid;gap:8px;font-size:14px;line-height:1.4;color:var(--ink)}.blife p{margin:0}.blife b{font-weight:600}.blife .dim{color:var(--dim)}
 .ksteps{margin:0;padding:0;list-style:none;counter-reset:k;display:grid;gap:12px}
 .ksteps li{counter-increment:k;display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;font-size:15px;color:var(--ink);line-height:1.4}
@@ -366,6 +385,12 @@ label.haskey .khelp{display:none}
     <div class="cards" id="cards"></div>
     <label class="grp" id="adultrow" style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)" hidden>This character is an adult (18+)<input type="checkbox" id="adultchk" style="width:22px;min-height:22px"></label>
     <div class="grp"><h3>What this model supports</h3><ul id="rig"></ul><p class="note">Missing parts are filled in automatically so every model can talk and emote.</p></div>
+    <div class="grp delzone" id="delzone">
+      <div class="delhead"><div class="delface" id="delface"></div><div><b id="deltitle"></b><span id="delsub"></span></div></div>
+      <ul class="dellist" id="dellist"></ul>
+      <button type="button" class="holdbtn" id="delbtn"><i></i><span id="dellb"></span></button>
+    </div>
+    <div class="hiddenrow" id="hiddenrow"></div>
   </div>
 </section>
 
@@ -466,6 +491,6 @@ label.haskey .khelp{display:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796131605"></script>
+<script src="app.js?v=1796131606"></script>
 </body>
 </html>

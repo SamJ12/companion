@@ -16,7 +16,8 @@ const store = {
 
 // ---------- characters: built-in packs + models imported on this phone
 const imports = store.get('imports', []);              // [{ id, name }]  (model files live in IndexedDB)
-const chars = () => [...ROSTER, ...imports.map(i => ({ ...GENERIC(i.name), id: i.id, model: 'private', imported: true }))];
+const hiddenChars = () => store.get('hiddenChars', []);
+const chars = () => [...ROSTER.filter(c => !hiddenChars().includes(c.id)), ...imports.map(i => ({ ...GENERIC(i.name), id: i.id, model: 'private', imported: true }))];
 // Older saved profiles told her to talk "over a holo-link from the Badlands" and stay in character: drop that so she lives in the present.
 const fixOld = o => { if (o && typeof o.backstory === 'string') o.backstory = o.backstory.replace(/\s*You talk to the user over a holo-link from the Badlands\./, '').replace(/Stay fully in character as Panam; never/, 'You are Panam; never'); return o; };
 const overrides = id => fixOld(store.get('charprof_' + id, id === 'shibu' ? store.get('profile', {}) : {}));
@@ -519,6 +520,7 @@ async function migrate() {  // older versions kept one model under 'last'
 const TK = 'thumb2_';  // v2 portraits: framed from the top of the model
 const thumbOf = c => store.get(TK + c.id, null) || c.thumb || null;
 function renderCards() {
+  renderDelZone();
   const cur = packOf(current);
   $('#adultrow').hidden = current === 'shibu'; $('#adultchk').checked = !!cur.adult;
   $('#cards').innerHTML = chars().map(c => {
@@ -543,11 +545,11 @@ async function switchTo(id, { quiet = false } = {}) {
   voice.stop(); runId++;
   if (!quiet) toast(`Loading ${packOf(id).name}…`, 60000);
   const ok = await loadModel(url, quiet ? null : packOf(id).name); switching = false;
-  if (!ok) return false;
+  if (!ok || !chars().some(x => x.id === id)) return false;   // deleted while loading: never bring her back
   activate(id); return true;
 }
 function activate(id) {
-  const c = chars().find(x => x.id === id);
+  const c = chars().find(x => x.id === id); if (!c) return;
   current = id; store.set('current', id); loadProfile(); setMusicFor(id);
   bond = new Bond(id); life = new Life(id); history = bond.history(); secretUsed = false; lastDance = null;
   const cv = store.get('charvoice', {})[id]; if (cv) voice.cfg.elevenVoice = cv; else voice.cfg.elevenVoice = store.get('voice', {}).elevenVoice || voice.cfg.elevenVoice;
@@ -568,6 +570,68 @@ $('#cards').addEventListener('click', async e => {
   const c = e.target.closest('.card[data-id]'); if (!c || c.dataset.id === current) return;
   if (await switchTo(c.dataset.id)) { select('home'); hello(); }
 });
+// ---------- Delete a character: press and hold. Erases everything she has on this phone.
+// Shibu is the built-in default, so she can only be reset. Built-in packs (Panam, Eve) are erased and hidden, and can be brought back.
+function renderDelZone() {
+  const c = packOf(current), shibu = current === 'shibu', t = thumbOf(c);
+  $('#delface').innerHTML = t ? `<img src="${t}" alt="">` : esc(c.name[0] || '?');
+  $('#deltitle').textContent = shibu ? `Start over with ${c.name}` : `Delete ${c.name}`;
+  $('#delsub').textContent = shibu ? `${c.name} is built in, so she stays. This erases everything you two have.` : `Gone from this phone for good. This can't be undone.`;
+  const parts = [shibu ? null : 'Model', 'Memories of you', 'Bond & level', 'Chats', 'Life story', shibu ? null : 'Profile', 'Voice', 'Music', shibu ? null : 'Picture'].filter(Boolean);
+  $('#dellist').innerHTML = parts.map(x => `<li>${x}</li>`).join('');
+  $('#dellb').textContent = shibu ? `Hold to start over` : `Hold to delete ${c.name}`;
+  const hid = hiddenChars().map(id => ROSTER.find(r => r.id === id)).filter(Boolean);
+  $('#hiddenrow').innerHTML = hid.map(r => `<button type="button" data-back="${esc(r.id)}">Bring back ${esc(r.name)}</button>`).join('');
+}
+$('#hiddenrow').addEventListener('click', e => {
+  const b = e.target.closest('[data-back]'); if (!b) return;
+  store.set('hiddenChars', hiddenChars().filter(x => x !== b.dataset.back)); renderCards(); toast(`${ROSTER.find(r => r.id === b.dataset.back).name} is back in your cast.`);
+});
+async function eraseCharacter(id) {
+  const shibu = id === 'shibu', p = shibu ? 'cmp_' : `cmp_${id}_`;
+  // Leave her first, so nothing of hers is still running (and saving) while we erase.
+  if (!shibu && current === id) { if (!(await switchTo('shibu', { quiet: true }))) { current = 'shibu'; store.set('current', 'shibu'); bond = new Bond('shibu'); life = new Life('shibu'); history = bond.history(); } }
+  for (const k of ['mem', 'rel', 'hist', 'life']) localStorage.removeItem(p + k);
+  for (const k of ['charprof_' + id, TK + id]) localStorage.removeItem('cmp_' + k);
+  if (shibu) localStorage.removeItem('cmp_profile');
+  const cv = store.get('charvoice', {}); delete cv[id]; store.set('charvoice', cv);
+  await idb('readwrite', st => { st.delete('mu:' + id); if (!shibu) st.delete('m:' + id); }).catch(() => { });
+  if (music.id === id) stopMusic();
+  if (shibu) {
+    if (current === 'shibu') { bond = new Bond('shibu'); life = new Life('shibu'); history = []; loadProfile(); $('#cname').textContent = profile.name; renderLevel(); setMusicFor('shibu'); }
+    return;
+  }
+  linked[id] = false;
+  const i = imports.findIndex(x => x.id === id);
+  if (i >= 0) { imports.splice(i, 1); store.set('imports', imports); }
+  else store.set('hiddenChars', [...new Set([...hiddenChars(), id])]);
+}
+{ // press-and-hold: the bar fills while you hold (1.6 s); let go early and it drains back
+  const btn = $('#delbtn'), HOLD = 1600; let t0 = 0, raf = 0, firing = false;
+  const setP = v => btn.style.setProperty('--p', v.toFixed(3));
+  const reset = () => { cancelAnimationFrame(raf); btn.classList.remove('holding', 'hot'); setP(0); if (!firing) renderDelZone(); };
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  btn.addEventListener('pointerdown', e => {
+    if (firing) return; try { btn.setPointerCapture(e.pointerId); } catch { }
+    t0 = performance.now(); btn.classList.add('holding'); try { navigator.vibrate && navigator.vibrate(8); } catch { }
+    $('#dellb').textContent = 'Keep holding…';
+    const step = now => {
+      const k = Math.min(1, (now - t0) / HOLD); setP(1 - Math.pow(1 - k, 1.6)); btn.classList.toggle('hot', k > 0.45);
+      if (k < 1) { raf = requestAnimationFrame(step); return; }
+      firing = true; btn.classList.add('done'); try { navigator.vibrate && navigator.vibrate([20, 40, 30]); } catch { }
+      const id = current, name = packOf(id).name, card = $(`.card[data-id="${CSS.escape(id)}"]`);
+      $('#dellb').textContent = id === 'shibu' ? 'Starting over…' : `Deleting ${name}…`;
+      if (card && id !== 'shibu') card.classList.add('leaving');
+      setTimeout(async () => {
+        await eraseCharacter(id);
+        firing = false; btn.classList.remove('holding', 'hot', 'done'); setP(0); renderCards();
+        toast(id === 'shibu' ? `Fresh start. ${name} doesn't remember you anymore.` : `${name} was deleted. Everything is erased.`, 5000);
+      }, id === 'shibu' ? 350 : 650);
+    };
+    raf = requestAnimationFrame(step);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => btn.addEventListener(ev, () => { if (!firing) reset(); }));
+}
 async function importModel(e) {
   const f = e.target.files[0]; if (!f) return;
   const name = f.name.replace(/\.(vrm|glb)$/i, '');

@@ -271,26 +271,73 @@ $('#msg').addEventListener('blur', () => !busy && avatar.listen(false));
 // Voice input (works in the app / normal browsers; blocked inside the Claude preview)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
-function startTalk() {
+function startTalk(opt = {}) {
   // Second press while really listening = stop. A session that never started (iOS sometimes drops them) is thrown away.
-  if (rec) { if (rec.live) { rec.stop(); return; } try { rec.onend = null; rec.abort(); } catch { } rec = null; }
-  const done = () => { $('#mic').classList.remove('live'); rec = null; avatar.listen(false); voice.ctx?.resume?.(); if (mode === 'talk') select('home'); };
-  if (!SR) { toast('Talking out loud arrives with the app build. Tap Type for now.'); done(); return; }
+  if (rec) { if (rec.live && !opt.auto) { rec.stop(); return; } try { rec.onend = null; rec.abort(); } catch { } rec = null; }
+  const nav = $('nav');
+  const done = () => { $('#mic').classList.remove('live'); nav.classList.remove('listening'); rec = null; avatar.listen(false); voice.ctx?.resume?.(); if (mode === 'talk') select('home'); };
+  if (!SR) { toast('Talking out loud arrives with the app build. Tap Type for now.'); done(); if (hf.on) exitHF(); return; }
   try {
     voice.stop();
     try { voice.ctx?.suspend?.(); } catch { }  // free the iPhone audio session so the mic can take it
     const r = rec = new SR(); r.lang = 'en-US'; r.interimResults = true; r.live = false;
     avatar.listen(true); $('#mic').classList.add('live');
     let finalText = '';
-    r.onstart = () => { r.live = true; };
+    r.onstart = () => { r.live = true; if (hf.on) { hf.tap = false; nav.classList.add('listening'); caption('<span style="opacity:.6">Listening…</span>'); } };
     r.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(''); finalText = t; caption('<span style="opacity:.7">' + esc(t) + '</span>'); };
     r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return;
+      if (hf.on && opt.auto) { hf.tap = true; return; }  // iPhone may refuse to restart on its own: fall back to tap-to-talk
       toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Mic is blocked. In Safari tap "aA" › Website Settings › Microphone › Allow, then reload.' : 'Mic problem: ' + e.error, 7000); };
-    r.onend = () => { if (rec !== r) return; done(); if (finalText) send(finalText); };
+    r.onend = () => {
+      if (rec !== r) return; done();
+      if (!hf.on) { if (finalText) send(finalText); return; }
+      if (hf.tap) { caption('<span style="opacity:.6">Tap the circle to talk</span>'); return; }
+      if (finalText) { nav.classList.add('thinking'); Promise.resolve(send(finalText)).finally(() => { nav.classList.remove('thinking'); setTimeout(hfNext, 350); }); }
+      else setTimeout(hfNext, 250);
+    };
     r.start();
-    setTimeout(() => { if (rec === r && !r.live) { try { r.abort(); } catch { } done(); toast('The mic did not start. Tap Talk again.'); } }, 4000);
-  } catch (e) { toast('Mic problem: ' + (e.message || e)); done(); }
+    setTimeout(() => { if (rec === r && !r.live) { try { r.onend = null; r.abort(); } catch { } done();
+      if (hf.on) { hf.tap = true; caption('<span style="opacity:.6">Tap the circle to talk</span>'); } else toast('The mic did not start. Tap Talk again.'); } }, 4000);
+  } catch (e) { done(); if (hf.on && opt.auto) { hf.tap = true; caption('<span style="opacity:.6">Tap the circle to talk</span>'); } else toast('Mic problem: ' + (e.message || e)); }
 }
+
+// ---------- Hands-free: hold the mic (or hold and slide left), let go, and just talk back and forth.
+const hf = { on: false, armed: false, tap: false, timer: null, x0: 0 };
+const micBtn = $('#mic');
+micBtn.insertAdjacentHTML('beforeend', '<svg class="hold" viewBox="0 0 50 50"><circle cx="25" cy="25" r="22"/></svg>');
+const hfHint = Object.assign(document.createElement('div'), { id: 'hfhint', className: 'glass' }); document.body.appendChild(hfHint);
+let suppressMicClick = false;
+micBtn.addEventListener('contextmenu', e => e.preventDefault());
+micBtn.addEventListener('pointerdown', e => {
+  if (hf.on) return;
+  hf.x0 = e.clientX; hf.armed = false; suppressMicClick = false;
+  try { micBtn.setPointerCapture(e.pointerId); } catch { }
+  hf.timer = setTimeout(() => {
+    suppressMicClick = true; document.body.classList.add('holding'); $('nav').classList.add('holding');
+    hfHint.textContent = 'Keep holding or slide ‹ for hands-free';
+    const c = micBtn.querySelector('.hold circle'), t0 = performance.now();
+    (function step(t) { if (!document.body.classList.contains('holding')) return; const k = Math.min(1, (t - t0) / 800); c.style.strokeDashoffset = 138.2 * (1 - k); if (k >= 1) hfArm(); else requestAnimationFrame(step); })(t0);
+  }, 280);
+});
+function hfArm() { if (hf.armed) return; hf.armed = true; $('nav').classList.add('armed'); hfHint.textContent = 'Let go for hands-free'; try { navigator.vibrate && navigator.vibrate(15); } catch { } }
+micBtn.addEventListener('pointermove', e => { if (document.body.classList.contains('holding') && hf.x0 - e.clientX > 40) { micBtn.querySelector('.hold circle').style.strokeDashoffset = 0; hfArm(); } });
+function hfEndHold(e) {
+  clearTimeout(hf.timer); document.body.classList.remove('holding'); $('nav').classList.remove('holding', 'armed');
+  micBtn.querySelector('.hold circle').style.strokeDashoffset = 138.2;
+  const go = hf.armed && e.type === 'pointerup'; hf.armed = false;
+  if (go) enterHF();  // inside the finger-up event, so the iPhone lets the mic start
+}
+micBtn.addEventListener('pointerup', hfEndHold); micBtn.addEventListener('pointercancel', hfEndHold);
+function enterHF() {
+  voice.unlock(); hf.on = true; hf.tap = false; select('home');
+  $('nav').classList.add('hf'); startTalk({ hands: true });
+}
+function exitHF() {
+  hf.on = false; hf.tap = false;
+  if (rec) { try { rec.onend = null; rec.abort(); } catch { } rec = null; }
+  $('nav').classList.remove('hf', 'listening', 'thinking'); $('#mic').classList.remove('live'); avatar.listen(false); voice.ctx?.resume?.(); caption('');
+}
+function hfNext() { if (!hf.on || hf.tap) return; if (busy) return setTimeout(hfNext, 300); startTalk({ hands: true, auto: true }); }
 
 // Tap = poke, double tap = zoom
 let lastTap = 0, pokeCool = 0;
@@ -335,7 +382,11 @@ $('#dim').addEventListener('click', () => select(page || 'home'));
 function closeSheets() { const open = mode !== 'home'; if (open) { $('#msg').blur(); select('home'); } return open; }
 tabs.forEach(b => b.addEventListener('click', () => {
   const t = b.dataset.t;
-  if (t === 'talk') { if (mode !== 'talk') select('talk'); startTalk(); return; }
+  if (t === 'talk') {
+    if (suppressMicClick) { suppressMicClick = false; return; }
+    if (hf.on) { if (hf.tap && !busy) { hf.tap = false; startTalk({ hands: true }); } else exitHF(); return; }  // tap the circle: talk again (if needed) or leave hands-free
+    if (mode !== 'talk') select('talk'); startTalk(); return;
+  }
   select(mode === t ? 'home' : t);
 }));
 $('#openvoice').addEventListener('click', () => select('voice'));

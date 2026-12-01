@@ -237,6 +237,31 @@ body.carded #dim{opacity:1;pointer-events:auto}
 .sheet.cardsheet .x{top:16px}
 body.carded nav{transform:translateX(-50%) translateY(150%);opacity:0;pointer-events:none}
 nav{transition:transform .45s cubic-bezier(.3,1.2,.5,1),opacity .3s}
+
+/* No accidental text selection or iOS callouts on the UI (inputs still selectable) */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select{-webkit-user-select:text;user-select:text}
+nav button{min-width:0;overflow:hidden}
+#mic{touch-action:none}
+#mic .lb{transition:opacity .2s}
+#mic .hold{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;transform:rotate(-90deg);pointer-events:none;opacity:0;transition:opacity .2s}
+#mic .hold circle{fill:none;stroke:#8fd0ff;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:138.2;stroke-dashoffset:138.2}
+nav.holding #mic .hold{opacity:1}
+#hfhint{position:fixed;left:50%;bottom:calc(var(--sb) + 86px);transform:translate(-50%,8px);opacity:0;padding:9px 16px;border-radius:99px;font-size:13px;pointer-events:none;transition:opacity .25s,transform .25s;z-index:4;white-space:nowrap}
+body.holding #hfhint{opacity:1;transform:translate(-50%,0)}
+nav.armed #mic .hold circle{stroke:#fff}
+/* Hands-free: the whole bar folds into one glass circle on the left with a soft blue glow */
+nav{transition:width .6s cubic-bezier(.3,1.05,.4,1),height .6s cubic-bezier(.3,1.05,.4,1),left .6s cubic-bezier(.3,1.05,.4,1),border-radius .6s,grid-template-columns .6s cubic-bezier(.3,1.05,.4,1),padding .6s,transform .45s cubic-bezier(.3,1.2,.5,1),opacity .3s,box-shadow .6s}
+nav button:not(#mic),nav .blob{transition:opacity .25s,transform .45s cubic-bezier(.3,1.3,.5,1)}
+nav.hf{width:66px;height:66px;left:calc(env(safe-area-inset-left,0px) + 52px);border-radius:33px;padding:0;grid-template-columns:0fr 1fr 0fr 0fr;box-shadow:0 0 0 1px rgba(143,208,255,.25),0 0 26px 2px rgba(80,150,255,.32)}
+nav.hf button:not(#mic),nav.hf .blob{opacity:0;pointer-events:none}
+nav.hf #mic{height:66px}
+nav.hf #mic .lb{opacity:0;position:absolute}
+nav.hf #mic .ic{width:26px;height:26px}
+nav.hf.listening{box-shadow:0 0 0 1px rgba(143,208,255,.55),0 0 34px 6px rgba(80,150,255,.55);animation:hfglow 2.4s ease-in-out infinite}
+nav.hf.thinking{box-shadow:0 0 0 1px rgba(143,208,255,.2),0 0 18px 0 rgba(80,150,255,.22)}
+@keyframes hfglow{50%{box-shadow:0 0 0 1px rgba(143,208,255,.35),0 0 46px 10px rgba(80,150,255,.35)}}
+nav.hf #mic.live .ic{animation:none}
 /* Scenes picker */
 .scenes{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
 .sc{flex:none;width:64px;height:64px;border-radius:18px;border:2px solid transparent}
@@ -365,7 +390,7 @@ nav{transition:transform .45s cubic-bezier(.3,1.2,.5,1),opacity .3s}
 <nav class="glass" role="tablist">
   <span class="blob" id="blob"></span>
   <button data-t="chars" aria-selected="false"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg>Cast</button>
-  <button data-t="talk" aria-selected="false" id="mic"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Talk</button>
+  <button data-t="talk" aria-selected="false" id="mic"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="lb">Talk</span></button>
   <button data-t="type" aria-selected="false"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg>Type</button>
   <button data-t="set" aria-selected="false"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
 </nav>
@@ -376,6 +401,6 @@ nav{transition:transform .45s cubic-bezier(.3,1.2,.5,1),opacity .3s}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796097904"></script>
+<script src="app.js?v=1796099550"></script>
 </body>
 </html>

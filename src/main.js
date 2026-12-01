@@ -499,6 +499,10 @@ $('#modes').addEventListener('click', e => {
   if (b.dataset.m === 'adult' && prefs.mode !== 'adult' && Date.now() - adultArm > 5000) { adultArm = Date.now(); $('#modenote').textContent = 'Adult mode is for 18+ only. Tap "Adult 18+" again to confirm you are 18 or older.'; return; }
   prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes();
 });
+const VIS_NOTES = { auto: 'Adjusts itself to keep things smooth on your phone.', low: 'Smoothest, saves battery. Still looks good.', medium: 'Soft shadows, sharp. Runs well on most phones.', ultra: 'Everything maxed: full sharpness, big soft shadows, extra-smooth hair. For newer phones.' };
+function renderVis() { $$('#vis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === (prefs.quality || 'auto'))); $('#visnote').textContent = VIS_NOTES[prefs.quality || 'auto']; }
+$('#vis').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; prefs.quality = b.dataset.q; store.set('prefs5', prefs); avatar.setQuality(prefs.quality); renderVis(); });
+avatar.setQuality(prefs.quality || 'auto');
 $('#locchk').addEventListener('change', async e => {
   prefs.locate = e.target.checked; store.set('prefs5', prefs);
   if (!prefs.locate) { place = null; try { localStorage.removeItem('cmp_place'); } catch { } return; }
@@ -1033,7 +1037,7 @@ $('#scene').prepend(bgw);
 const bgb = bgw.querySelector('.bgb');
 (function parallax() {
   requestAnimationFrame(parallax);
-  if (prefs.scene !== 'custom' || !avatar.view) return;
+  if (prefs.scene !== 'custom' || !avatar.view || avatar.bd) return;   // the 3D wall moves by itself
   const v = avatar.view, t = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))), o = avatar.orbitView || { yaw: 0, pitch: 0 };
   // Orbit: the far-away backdrop slides the other way (as if it were a real place behind her) and zooms a touch so its edges never show.
   const ox = -Math.sin(o.yaw) * innerWidth * 0.22, oy = o.pitch * innerHeight * 0.18, over = 1 + Math.min(0.2, Math.abs(Math.sin(o.yaw)) * 0.24 + Math.abs(o.pitch) * 0.3);
@@ -1097,6 +1101,7 @@ function applyScene() {
   const dark = custom ? (prefs.customTone || 'dark') === 'dark' : prefs.scene === 'black';
   document.documentElement.dataset.tone = dark ? 'dark' : 'light';
   renderScenes(); avatar.setLightMood(prefs.scene, custom ? prefs.customPic : null);
+  const use3d = custom && !!customBg; document.body.classList.toggle('bd3d', use3d); avatar.setBackdrop(use3d ? customBg : null);
 }
 $('#provider').innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
 $('#provider').addEventListener('change', syncProvider);
@@ -1104,7 +1109,7 @@ function syncProvider() { const p = $('#provider').value, d = PROVIDERS[p]; $$('
 function fillSettings() {
   $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style; $('#pback').value = profile.backstory || '';
   $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model;
-  syncProvider(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; $('#locchk').checked = !!prefs.locate; fillMusic();
+  syncProvider(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; renderVis(); $('#locchk').checked = !!prefs.locate; fillMusic();
 }
 $('#save').addEventListener('click', () => {
   const o = overrides(current);

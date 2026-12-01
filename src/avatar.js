@@ -365,6 +365,7 @@ export class Avatar {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.fitBackdrop && this.fitBackdrop();
     this.frame();
   }
 
@@ -393,8 +394,8 @@ export class Avatar {
     const bottom = head.y - 0.46, tall = Math.max(0.55, top - bottom), dist = tall / (2 * Math.tan(THREE.MathUtils.degToRad(11)));
     const look = new THREE.Vector3(head.x, bottom + tall / 2, head.z);
     cam.position.set(look.x + dist * 0.3, look.y + 0.06, look.z + dist * 0.95); cam.lookAt(look);
-    const rt = new THREE.WebGLRenderTarget(W, H); rt.texture.colorSpace = THREE.SRGBColorSpace; const floor = this.floor.visible; this.floor.visible = false; if (this.contact) this.contact.visible = false;
-    r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, cam); r.setRenderTarget(null); this.floor.visible = floor; if (this.contact) this.contact.visible = true;
+    const rt = new THREE.WebGLRenderTarget(W, H); rt.texture.colorSpace = THREE.SRGBColorSpace; const floor = this.floor.visible; this.floor.visible = false; if (this.contact) this.contact.visible = false; if (this.bd) this.bd.meshes.forEach(m => m.visible = false);
+    r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, cam); r.setRenderTarget(null); this.floor.visible = floor; if (this.contact) this.contact.visible = true; if (this.bd) this.bd.meshes.forEach(m => m.visible = true);
     const px = new Uint8Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, px); rt.dispose();
     const big = document.createElement('canvas'); big.width = W; big.height = H;
     const img = new ImageData(W, H); for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
@@ -404,6 +405,37 @@ export class Avatar {
     return url.startsWith('data:image/webp') ? url : c.toDataURL('image/png');
   }
 
+  // Your background picture as a big curved wall around her (a cylinder, 12 m away). At rest it fills the screen exactly
+  // like a flat background; when the camera swings, it sweeps past like a real faraway place. Beyond the picture's edges
+  // it continues as a mirror image, so there is never a gap. A blurred copy fades in when you zoom in on her (portrait look).
+  async setBackdrop(url) {
+    this.bdUrl = url;
+    if (this.bd) { for (const m of this.bd.meshes) { this.scene.remove(m); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } this.bd = null; }
+    if (!url) return;
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; }).catch(() => null);
+    if (!img || this.bdUrl !== url) return;
+    const mk = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h); const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
+    const ia = img.naturalWidth / img.naturalHeight, maxW = 2048, sw = Math.min(maxW, img.naturalWidth), sh = Math.round(sw / ia);
+    const sharp = mk(img, sw, sh), soft = mk(img, 40, Math.max(8, Math.round(40 / ia)));   // a tiny copy, stretched = a smooth blur
+    const R = 12, geo = () => new THREE.CylinderGeometry(R, R, 1, 96, 1, true);
+    const wall = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: sharp, side: THREE.BackSide, toneMapped: false, depthWrite: false, fog: false }));
+    const blur = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: soft, side: THREE.BackSide, toneMapped: false, depthWrite: false, transparent: true, opacity: 0, fog: false }));
+    blur.scale.setScalar(0.995); wall.renderOrder = -3; blur.renderOrder = -2;
+    this.bd = { meshes: [wall, blur], wall, blur, ia, R };
+    this.scene.add(wall, blur); this.fitBackdrop();
+  }
+  fitBackdrop() {
+    const bd = this.bd; if (!bd) return;
+    const camZ = (this.camBase || this.camera.position).z, D = bd.R + Math.max(0.5, camZ), vf = THREE.MathUtils.degToRad(this.camera.fov) / 2;
+    const hh = D * Math.tan(vf) * 1.06, hw = hh * this.camera.aspect;   // what the screen shows on the wall (+6% margin)
+    let H = 2 * hh, Wd = H * bd.ia; if (Wd < 2 * hw) { Wd = 2 * hw; H = Wd / bd.ia; }   // "cover", like a CSS background
+    const f = Math.min(1, (Wd / bd.R) / (Math.PI * 2)), rows = 3;                     // the picture's share of the full circle
+    for (const m of bd.meshes) {
+      const t = m.material.map; t.repeat.set(-1 / f, rows); t.offset.set(1 + (0.5 - f / 2) / f, -(rows - 1) / 2); t.needsUpdate = true;
+      m.scale.y = H * rows; m.position.set(0, (this.camLook ? this.camLook.y : 1.2), 0);
+    }
+  }
   // Elastic orbit: drag to swing around her (even to her back). The further you pull, the harder it resists (rubber band);
   // let go and she springs back to face you, carrying your flick's speed, with a soft overshoot.
   orbitDrag(dx, dy, dtMs) {
@@ -718,7 +750,7 @@ export class Avatar {
     if (sb) {
       vrm.springBoneManager = null; vrm.update(dt); vrm.springBoneManager = sb;
       this.sbAcc = Math.min((this.sbAcc || 0) + dt, 0.1);
-      while (this.sbAcc >= 1 / 90) { sb.update(1 / 90); this.sbAcc -= 1 / 90; }
+      const st = 1 / (this.sbHz || 90); while (this.sbAcc >= st) { sb.update(st); this.sbAcc -= st; }
     } else vrm.update(dt);
 
     // Camera ease
@@ -743,6 +775,7 @@ export class Avatar {
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };
+      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); this.bd.blur.material.opacity = this.qLevel === 4 ? 0 : Math.min(0.9, zt * 2.2) * 0.9; for (const m of this.bd.meshes) m.position.y = this.camLook.y; }
     }
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
     this.autoQuality();
@@ -750,25 +783,38 @@ export class Avatar {
   }
 
   // The render loop must never die: one bad frame is logged and skipped.
-  // Auto quality: watch the real frame rate; if the phone struggles, step down sharpness and shadows; step back up when it's easy.
+  // Visual quality. 'auto' watches the real frame rate and moves between the levels below on its own.
+  //   ultra: full screen sharpness, big soft shadows, extra-smooth hair physics
+  //   medium: 1.5x sharpness, soft shadows (the standard look)
+  //   low: 1x sharpness, no cast shadows (the soft contact shadow stays), lighter physics: smooth on any phone, saves battery
+  setQuality(mode) { this.quality = mode || 'auto'; if (this.q) this.q.level = this.phone ? 2 : 1; this.applyQuality(); }
   autoQuality() {
-    const now = performance.now(), q = this.q || (this.q = { last: now, n: 0, t0: now, level: this.phone ? 1 : 0, good: 0 });
+    if ((this.quality || 'auto') !== 'auto') return;
+    const now = performance.now(), q = this.q || (this.q = { last: now, n: 0, t0: now, level: this.phone ? 2 : 1, good: 0 });
     const d = now - q.last; q.last = now;
     if (d > 250) { q.n = 0; q.t0 = now; return; }   // app was in the background: don't count it
     q.n++;
     if (now - q.t0 < 2000) return;
     const fps = q.n * 1000 / (now - q.t0); q.n = 0; q.t0 = now;
-    const max = 3;
-    if (fps < 47 && q.level < max) { q.level++; q.good = 0; this.applyQuality(); }
+    if (fps < 47 && q.level < 4) { q.level++; q.good = 0; this.applyQuality(); }
     else if (fps > 57) { if (++q.good >= 3 && q.level > 0) { q.level--; q.good = 0; this.applyQuality(); } }
     else q.good = 0;
   }
   applyQuality() {
-    const L = this.q.level, dpr = Math.min(devicePixelRatio || 1, 2);
-    this.renderer.setPixelRatio([dpr, Math.min(dpr, 1.6), Math.min(dpr, 1.3), 1][L]);
-    const sm = this.key.shadow; const size = L >= 2 ? 512 : 1024;
-    if (sm.mapSize.x !== size) { sm.mapSize.set(size, size); sm.map?.dispose(); sm.map = null; }
-    this.key.castShadow = L < 3;
+    const dpr = devicePixelRatio || 1, mode = this.quality || 'auto';
+    // auto levels: 0 ultra, 1 high, 2 medium, 3 lighter, 4 low
+    const lv = mode === 'ultra' ? 0 : mode === 'medium' ? 2 : mode === 'low' ? 4 : (this.q ? this.q.level : (this.phone ? 2 : 1));
+    const P = [
+      { pr: Math.min(dpr, 3), sh: 2048, rad: 5, hz: 120 },
+      { pr: Math.min(dpr, 2), sh: 1024, rad: 4, hz: 90 },
+      { pr: Math.min(dpr, 1.5), sh: 1024, rad: 4, hz: 90 },
+      { pr: Math.min(dpr, 1.25), sh: 512, rad: 3, hz: 75 },
+      { pr: 1, sh: 0, rad: 0, hz: 60 },
+    ][lv];
+    this.renderer.setPixelRatio(P.pr);
+    const sm = this.key.shadow;
+    if (P.sh && sm.mapSize.x !== P.sh) { sm.mapSize.set(P.sh, P.sh); sm.map?.dispose(); sm.map = null; }
+    sm.radius = P.rad; this.key.castShadow = !!P.sh; this.sbHz = P.hz; this.qLevel = lv;
     this.resize();
   }
   start() { const loop = () => { try { this.update(); } catch (e) { if (!this._warned) { console.warn('frame error', e); this._warned = true; } } requestAnimationFrame(loop); }; loop(); }

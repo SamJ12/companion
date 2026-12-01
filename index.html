@@ -322,6 +322,10 @@ label.haskey .khelp{display:none}
 
 /* Your own background: shallow depth of field, a slow camera drift, a soft vignette, and a darker floor so she stands in it */
 #scene[data-s=custom]{background:#000}
+body.bd3d .bgw{display:none!important}
+#vig{position:fixed;inset:0;pointer-events:none;display:none;z-index:1;background:radial-gradient(120% 85% at 50% 42%,transparent 52%,rgba(0,0,0,.55) 100%),linear-gradient(to bottom,rgba(0,0,0,.18),transparent 22%,transparent 70%,rgba(0,0,0,.35))}
+body.bd3d #vig{display:block}
+.seg.four{grid-template-columns:repeat(4,1fr)}
 .bgw{position:absolute;inset:-8%;display:none;transform-origin:50% 45%;will-change:transform}
 #scene[data-s=custom] .bgw{display:block}
 .bgw i{position:absolute;inset:0;background:var(--bgimg) center/cover no-repeat;animation:bgdrift 48s ease-in-out infinite alternate;will-change:transform,opacity}
@@ -370,6 +374,7 @@ label.haskey .khelp{display:none}
 <body>
 <div id="scene" data-s="black"></div>
 <div id="veil"></div>
+<div id="vig"></div>
 <canvas id="stage" aria-label="Your companion. Tap to poke, double-tap to zoom."></canvas>
 <div class="shade"></div>
 
@@ -478,6 +483,7 @@ label.haskey .khelp{display:none}
       <label class="needs-key"><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2" /> <rect width="20" height="8" x="2" y="14" rx="2" ry="2" /> <line x1="6" x2="6.01" y1="6" y2="6" /> <line x1="6" x2="6.01" y1="18" y2="18" /></svg></i>Server address</span><input id="base"></label>
       <p class="note">Keys stay on this device and go only to the service you pick.</p></div>
     <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /> <path d="M12 22V2" /></svg></i>Content mode</h3><div class="seg" id="modes"><button type="button" data-m="family">Family</button><button type="button" data-m="normal">Normal</button><button type="button" data-m="adult">Adult 18+</button></div><p class="note" id="modenote"></p></div>
+    <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /></svg></i>Visuals</h3><div class="seg four" id="vis"><button type="button" data-q="auto">Auto</button><button type="button" data-q="low">Low</button><button type="button" data-q="medium">Medium</button><button type="button" data-q="ultra">Ultra</button></div><p class="note" id="visnote"></p></div>
     <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg></i>Scene</h3><div class="scenes" id="scenes"></div></div>
     <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18" /> <circle cx="9" cy="18" r="4" /></svg></i>Background music</h3><p class="note" id="munote"></p>
       <div class="row"><label class="btn ghost" style="display:grid;place-items:center;color:#fff">Choose music<input type="file" id="mufile" accept="audio/*,.mp3,.m4a" hidden></label><button type="button" class="btn ghost" id="muoff">Remove</button></div>
@@ -501,6 +507,6 @@ label.haskey .khelp{display:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796131611"></script>
+<script src="app.js?v=1796131612"></script>
 </body>
 </html>

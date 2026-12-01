@@ -831,6 +831,14 @@ function autofillCard() {
   return `<div class="grp autofill"><div class="afhead">${SPARK}<div><b>Autofill <span id="afname" style="display:inline;font-size:inherit;color:inherit;margin:0">${n}</span></b><span>${demo ? 'Fills in a friendly starter personality you can change.' : 'Known character? Their personality, way of talking, story, first words and voice get filled in from who they are.'}</span></div></div>
     <button type="button" class="btn" id="crauto">${SPARK} Autofill</button></div>`;
 }
+async function portraitForAI() {   // the model as a small JPEG on neutral grey (transparent pictures confuse some AIs)
+  try {
+    const shot = avatar.snapshot(330, 440); if (!shot) return null;
+    const img = new Image(); img.src = shot; await img.decode();
+    const c = document.createElement('canvas'); c.width = 330; c.height = 440; const g = c.getContext('2d');
+    g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0); return c.toDataURL('image/jpeg', 0.85);
+  } catch { return null; }
+}
 async function autofill() {
   readCreator(); if (!cr.name) return toast('Type a name first.');
   const me = cr; cr.auto = 'busy'; renderCreator();
@@ -859,8 +867,13 @@ Return JSON: {"known":true,"source":"","tagline":"","traits":[],"personality":""
 - hello: the first thing they say to someone new; one short spoken line, curious about the person, no lore dump.
 - adult: true only if the character is clearly an adult.
 - voice: the best fit, ONLY one of these ids: ${EVOICES.map(([id, n, d]) => id + ' (' + n + ': ' + d + ')').join('; ')}.`;
+    // A picture of the model helps tell characters with the same name apart (Eve from Stellar Blade vs. EVE the robot).
+    const image = await portraitForAI();
+    const text = user + (image ? '\n\nA picture of their 3D model is attached. Use how they look (face, hair, outfit, style) to identify exactly which character this is; if several characters share the name, pick the one that matches the picture.' : '');
     try {
-      const txt = await ask(brainCfg, sys, [{ role: 'user', content: user }], 1200);
+      let txt;
+      try { txt = await ask(brainCfg, sys, [{ role: 'user', content: image ? { text, image } : user }], 1200); }
+      catch (e) { if (!image) throw e; txt = await ask(brainCfg, sys, [{ role: 'user', content: user }], 1200); }   // this AI can't see pictures: name only
       const d = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); apply(d);
     } catch (e) { me.auto = null; if (cr === me) renderCreator(); return toast('Autofill failed (' + (e instanceof TypeError ? 'no connection' : e.message || 'bad answer') + '). Try again or fill it in yourself.', 6000); }
   }

@@ -80,6 +80,11 @@ export async function extractMemories(cfg, history, known) {
   try { const a = JSON.parse(txt.slice(txt.indexOf('['), txt.lastIndexOf(']') + 1)); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch { return []; }
 }
 
+// A message may carry a picture: { role, content: { text, image: 'data:image/jpeg;base64,...' } }. Each AI gets it in its own format.
+const imgParts = d => { const m = /^data:([^;]+);base64,(.*)$/.exec(d || ''); return m ? { mime: m[1], data: m[2] } : null; };
+function forOpenAI(m) { if (typeof m.content === 'string') return m; const i = m.content.image; return { role: m.role, content: [{ type: 'text', text: m.content.text }, ...(i ? [{ type: 'image_url', image_url: { url: i } }] : [])] }; }
+function forClaude(m) { if (typeof m.content === 'string') return m; const i = imgParts(m.content.image); return { role: m.role, content: [...(i ? [{ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.data } }] : []), { type: 'text', text: m.content.text }] }; }
+function forGemini(m) { const role = m.role === 'assistant' ? 'model' : 'user'; if (typeof m.content === 'string') return { role, parts: [{ text: m.content }] }; const i = imgParts(m.content.image); return { role, parts: [...(i ? [{ inline_data: { mime_type: i.mime, data: i.data } }] : []), { text: m.content.text }] }; }
 export async function ask(cfg, sys, msgs, maxTokens) {
   const p = cfg.provider;
   const base = (cfg.base || PROVIDERS[p].base).replace(/\/$/, '');
@@ -88,7 +93,7 @@ export async function ask(cfg, sys, msgs, maxTokens) {
   if (p === 'openai') {
     res = await fetch(base + '/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...(cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}) },
-      body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...msgs], temperature: 0.9, max_tokens: maxTokens }),
+      body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...msgs.map(forOpenAI)], temperature: 0.9, max_tokens: maxTokens }),
     });
     data = await res.json(); if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
     return data.choices[0].message.content;
@@ -96,7 +101,7 @@ export async function ask(cfg, sys, msgs, maxTokens) {
   if (p === 'anthropic') {
     res = await fetch(base + '/messages', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model, system: sys, messages: msgs, max_tokens: maxTokens }),
+      body: JSON.stringify({ model, system: sys, messages: msgs.map(forClaude), max_tokens: maxTokens }),
     });
     data = await res.json(); if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
     return data.content.map(c => c.text || '').join('');
@@ -104,7 +109,7 @@ export async function ask(cfg, sys, msgs, maxTokens) {
   if (p === 'gemini') {
     res = await fetch(`${base}/models/${model}:generateContent?key=${encodeURIComponent(cfg.key)}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })) }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: msgs.map(forGemini) }),
     });
     data = await res.json(); if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
     return data.candidates[0].content.parts.map(x => x.text).join('');

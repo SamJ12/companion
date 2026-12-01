@@ -493,9 +493,61 @@ export class Avatar {
   pushAt(hit) {
     if (!hit) return; const fwd = this.camera.getWorldDirection(new THREE.Vector3()); fwd.y *= 0.3; fwd.normalize();
     const speed = { head: 0.9, chest: 0.65, belly: 0.6, pelvis: 0.55, hair: 0 }[hit.part] ?? (/Hand/.test(hit.part) ? 1.5 : /Arm/.test(hit.part) ? 1.2 : /Foot/.test(hit.part) ? 0.9 : 0.8);
-    if (hit.part !== 'hair') this.fxOf(hit.part).vel.addScaledVector(fwd, speed);
+    const tone = this.tone();
+    if (hit.part !== 'hair') this.fxOf(hit.part).vel.addScaledVector(fwd, speed / tone);   // a soft body gives more, a tense one less
     this.nudgeSprings(hit.point, fwd, hit.part === 'hair' ? 0.03 : hit.part === 'chest' ? 0.022 : 0.012, hit.part === 'hair' ? 0.22 : 0.15);
+    this.brace = Math.min(1, (this.brace || 0) + 0.35);   // repeated pushes: she braces
+    this.reflexAt(hit, 0.7);
     this.activity();
+  }
+  // ---------- Muscle tone: how tense her body is right now. Tired or relaxed = loose (more sway, slower to recover),
+  // angry = tense, surprised = quick; repeated pushes make her brace, which wears off over a couple of seconds.
+  tone() {
+    const w = this.emoW || {}, e = this.energy ?? 1;
+    let t = 1 + 0.5 * (w.angry || 0) + 0.2 * (w.surprised || 0) - 0.4 * (w.tired || 0) - 0.25 * (w.relaxed || 0) - 0.2 * (w.sad || 0) - 0.1 * (w.shy || 0);
+    t *= 0.75 + 0.25 * e; t *= 1 + 0.6 * (this.brace || 0);
+    return Math.max(0.5, Math.min(2.2, t));
+  }
+  // ---------- Reflexes: the instant you touch her she flinches (shoulders tense, head pulls away, a blink), her eyes go
+  // to the spot, and if it's her head or body the nearest free hand comes up to guard it.
+  reflexAt(hit, strength = 1) {
+    const now = performance.now() / 1000;
+    this.reflex = { t0: now, point: hit.point.clone(), part: hit.part, k: strength };
+    this.lookTouch = { point: hit.point.clone(), until: now + 0.9 };
+    this.blinkW = Math.max(this.blinkW || 0, 0.9);
+    if (/^(head|chest|belly|pelvis)$/.test(hit.part)) {
+      const side = hit.point.x >= (this.pos('hips')?.x ?? 0) ? 'left' : 'right', busyArm = this.grab && /Arm|Hand/.test(this.grab.part) && this.grab.part.startsWith(side);
+      const s = busyArm ? (side === 'left' ? 'right' : 'left') : side;
+      this.guard = { side: s, point: hit.point.clone(), t0: now, hold: !!this.grab, until: now + (this.grab ? 99 : 0.7) };
+    }
+  }
+  applyReflexes(dt) {
+    const now = performance.now() / 1000, UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+    const r = this.reflex;
+    if (r) {   // flinch: a fast tense, then it melts away (~0.45 s)
+      const a = now - r.t0; if (a > 0.45) this.reflex = null;
+      else {
+        const env = (a < 0.06 ? a / 0.06 : Math.exp(-(a - 0.06) * 7)) * r.k, away = this.pos('head').sub(r.point).setY(0);
+        this.turnWorld('leftShoulder', new THREE.Vector3(0, 0, 1), 0.12 * env); this.turnWorld('rightShoulder', new THREE.Vector3(0, 0, 1), -0.12 * env);
+        if (away.lengthSq() > 1e-6 && r.part !== 'head') this.turnWorld('neck', new THREE.Vector3().crossVectors(UP, away.normalize()), 0.1 * env);
+        this.turnWorld('head', X, -0.06 * env);
+      }
+    }
+    const g = this.guard;
+    if (g) {   // the guarding hand: comes up fast, stays while you hold her, then goes back
+      if (!g.hold && now > g.until + 0.5) { this.guard = null; }
+      else {
+        if (g.hold && !this.grab) { g.hold = false; g.until = now; }
+        const up = Math.min(1, (now - g.t0) / 0.18), down = g.hold ? 1 : Math.max(0, 1 - Math.max(0, now - g.until) / 0.5), w = up * down;
+        const fwd = new THREE.Vector3(0, 0, 1), endN = g.side + 'Hand', hand = this.pos(endN);
+        if (hand && w > 0.01) {
+          const aim = (this.grab?.hit?.point ? this.grab.hit.point.clone().add(this.fx?.[this.grab.part]?.cur || new THREE.Vector3()) : g.point).clone().addScaledVector(fwd, 0.07);
+          const sx = g.side === 'left' ? 1 : -1;
+          this.ikSafe(g.side + 'UpperArm', g.side + 'LowerArm', endN, hand.clone().lerp(aim, w * 0.85), new THREE.Vector3(0.8 * sx, -0.5, -0.6).normalize(), 0.045, tag => /Thigh|Shin/.test(tag));
+        }
+      }
+    }
+    if (this.brace) this.brace = Math.max(0, this.brace - dt * 0.45);
   }
   // Hold and drag.
   grabStart(x, y, hit) {
@@ -505,7 +557,7 @@ export class Avatar {
     const MAX = { head: 0.16, chest: 0.12, belly: 0.1, pelvis: 0.1, hair: 0.45 }[hit.part] ?? (/Arm|Hand/.test(hit.part) ? 0.34 : /Foot/.test(hit.part) ? 0.2 : 0.3);
     this.grab = { hit, part: hit.part, plane, p0, max: MAX, t0: performance.now() };
     const f = this.fxOf(hit.part); f.active = true; f.peak = 0; f.target.set(0, 0, 0);
-    this.activity(); return true;
+    this.reflexAt(hit, 0.5); this.activity(); return true;
   }
   rayPlane(x, y, plane) {
     const r = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
@@ -621,7 +673,7 @@ export class Avatar {
       for (const [n, f] of shares) this.turnWorld(n, axis, ang * f); return ang;
     };
     for (const [part, f] of Object.entries(this.fx)) {
-      const limb = /Arm|Hand|Leg|Foot/.test(part), K = f.active ? 140 : limb ? 48 : 58, Z = f.active ? 0.9 : limb ? 0.38 : 0.42;
+      const limb = /Arm|Hand|Leg|Foot/.test(part), tone = this.tone(), K = (f.active ? 140 : limb ? 48 : 58) * tone, Z = f.active ? 0.9 : (limb ? 0.38 : 0.42) * (0.8 + 0.2 * tone);
       const C = 2 * Math.sqrt(K) * Z, n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;   // small steps: stable on slow frames too
       for (let k = 0; k < n; k++) { _gv.copy(f.target).sub(f.cur).multiplyScalar(K).addScaledVector(f.vel, -C); f.vel.addScaledVector(_gv, h); f.cur.addScaledVector(f.vel, h); }
       if (!f.active && f.cur.lengthSq() < 1e-8 && f.vel.lengthSq() < 1e-6) { delete this.fx[part]; continue; }
@@ -669,6 +721,42 @@ export class Avatar {
       const hj = this.hairJoints(), n = hj.length;
       hj.forEach(({ j }, i) => { if (!j._currentTail) return; const w = Math.max(0, 1 - Math.abs(i / Math.max(1, n - 1) - this.hairPull.along) * 2.2); if (w <= 0) return;
         const pull = this.hairPull.point.clone().sub(j._currentTail).multiplyScalar(0.06 * w); j._prevTail.sub(pull); });
+    }
+  }
+  // ---------- Balance: if a push moves her weight too far from her feet, she takes a quick step to catch herself
+  // (the foot lifts in an arc and lands where her weight went), holds a moment, then steps back.
+  balance(dt) {
+    const now = performance.now() / 1000;
+    const shift = new THREE.Vector3();
+    for (const [p, w] of [['head', 0.35], ['chest', 0.6], ['belly', 0.5], ['pelvis', 0.9]]) { const f = this.fx?.[p]; if (f) shift.addScaledVector(f.cur, w).addScaledVector(f.vel, w * 0.08); }
+    shift.y = 0;
+    const st = this.step;
+    if (!st && shift.length() > 0.075 && now - (this.lastStep || 0) > 1.2) {
+      const dir = shift.clone().normalize(), hips = this.pos('hips'), L = this.pos('leftFoot'), R = this.pos('rightFoot');
+      const side = (L.clone().sub(hips).dot(dir) >= R.clone().sub(hips).dot(dir)) ? 'left' : 'right';   // the foot already on that side steps
+      this.step = { side, off: dir.multiplyScalar(Math.min(0.15, shift.length() * 1.4)), t0: now };
+      this.lastStep = now; this.onBalance && this.onBalance('step');
+    }
+    const s = this.step; if (!s) return;
+    const a = now - s.t0, T1 = 0.3, HOLD = 1.1, T2 = 0.35;
+    let k, lift;   // how far along the step (0..1) and how high the foot is
+    if (a < T1) { k = a / T1; lift = Math.sin(Math.PI * k); }
+    else if (a < T1 + HOLD) { k = 1; lift = 0; }
+    else if (a < T1 + HOLD + T2) { const b = (a - T1 - HOLD) / T2; k = 1 - b; lift = Math.sin(Math.PI * b) * 0.7; }
+    else { this.step = null; return; }
+    k = k * k * (3 - 2 * k);
+    const endN = s.side + 'Foot', foot = this.pos(endN), other = s.side === 'left' ? 'right' : 'left';
+    const tgt = foot.clone().addScaledVector(s.off, k).add(new THREE.Vector3(0, 0.07 * lift, 0));
+    this.ikSafe(s.side + 'UpperLeg', s.side + 'LowerLeg', endN, tgt, new THREE.Vector3(0, 0, 1), 0.05, tag => !tag.startsWith(other));
+    this.bones.hips.position.x += s.off.x * 0.45 * k; this.bones.hips.position.z += s.off.z * 0.45 * k;   // her weight follows onto the new stance
+  }
+  // Feet stay planted: whatever our pushes did to her hips, a standing foot goes back to where the animation put it
+  // (the knee and hip bend to make up the difference). Not the foot that's stepping or being held.
+  plantFeet() {
+    const f0 = this._feet0; if (!f0) return;
+    for (const s of ['left', 'right']) {
+      if (this.step?.side === s || (this.grab && this.grab.part.startsWith(s) && /Leg|Foot/.test(this.grab.part)) || this.fx?.[s + 'Foot'] || this.fx?.[s + 'LowerLeg'] || this.fx?.[s + 'UpperLeg']) continue;
+      const now = this.pos(s + 'Foot'); if (now.distanceTo(f0[s]) > 0.003) this.ik(s + 'UpperLeg', s + 'LowerLeg', s + 'Foot', f0[s].clone(), new THREE.Vector3(0, 0, 1));
     }
   }
   squat(s) {   // knees soften, hips lower, feet stay flat
@@ -938,7 +1026,12 @@ export class Avatar {
     }
     if (!A) this.bones.hips.position.set(this.hipsRest.x, this.hipsRest.y + 0.004 * breathe - (this.emoW.sad * 0.01), this.hipsRest.z);
 
+    const touching = this.fx && Object.keys(this.fx).length || this.step;
+    if (touching) this._feet0 = { left: this.pos('leftFoot'), right: this.pos('rightFoot') };   // where the animation put her feet
     this.applyFx(dt);
+    this.balance(dt);
+    this.applyReflexes(dt);
+    if (touching) this.plantFeet();
 
     // ---- Face
     const em = vrm.expressionManager;
@@ -986,7 +1079,8 @@ export class Avatar {
       this.jawFallback = 0;
     }
     // Eyes look at the camera, with tiny saccades
-    this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8), this.camera.position.y + 0.03 * Math.sin(t * 1.1), this.camera.position.z);
+    if (this.lookTouch && performance.now() / 1000 < this.lookTouch.until) this.gaze.position.copy(this.lookTouch.point);   // her eyes go to where you touched her
+    else this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8), this.camera.position.y + 0.03 * Math.sin(t * 1.1), this.camera.position.z);
     // Hair/cloth physics in small fixed steps: smooth swing even when the phone drops frames
     const sb = vrm.springBoneManager;
     if (sb) {

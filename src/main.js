@@ -422,6 +422,11 @@ const GRAB_PART = {
   hair: { soft: ['[relaxed] Playing with my hair? [shy] Okay.'], hard: ['[angry] Ow, my hair!', '[angry] Hey! Don\'t pull.'] },
   body: { soft: ['[surprised] Hey! [happy] What are you doing?'], hard: ['[surprised] Whoa! [angry] Don\'t push me.', '[angry] Hey, easy!'] },
 };
+// She nearly lost her balance and caught herself with a step.
+avatar.onBalance = () => {
+  if (busy || avatar.talkTarget || Date.now() - (touch.balT || 0) < 6000) return; touch.balT = Date.now();
+  setTimeout(() => { if (!busy && !avatar.talkTarget) say(['[surprised] Whoa!', '[surprised] Whoa, whoa! [happy] Okay, I\'m good.', '[surprised] Hey! [angry] I almost fell.', '[surprised] Careful! [shy] I nearly tripped.']); }, 250);
+};
 function afterGrab(r) {
   if (busy) return;
   if (r.part !== 'head') {

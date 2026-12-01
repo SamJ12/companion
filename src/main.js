@@ -303,29 +303,40 @@ function startTalk(opt = {}) {
 
 // ---------- Hands-free: hold the mic (or hold and slide left), let go, and just talk back and forth.
 const hf = { on: false, armed: false, tap: false, timer: null, x0: 0 };
-const micBtn = $('#mic');
-micBtn.insertAdjacentHTML('beforeend', '<svg class="hold" viewBox="0 0 50 50"><circle cx="25" cy="25" r="22"/></svg>');
+const micBtn = $('#mic'), navEl = $('nav');
 const hfHint = Object.assign(document.createElement('div'), { id: 'hfhint', className: 'glass' }); document.body.appendChild(hfHint);
-let suppressMicClick = false;
+let suppressMicClick = false, holdK = 0, holdDx = 0;
 micBtn.addEventListener('contextmenu', e => e.preventDefault());
+// Holding = the bar itself folds toward the circle (direct feedback). Let go early: it springs back.
+function setFold(k) {
+  holdK = k; const W = Math.min(innerWidth - 48, 320);
+  navEl.style.width = (W - (W - 60) * k) + 'px';
+  navEl.style.gridTemplateColumns = `${1 - k}fr 1fr ${1 - k}fr ${1 - k}fr`;
+  navEl.style.setProperty('--fold', k);
+}
+function clearFold() { navEl.style.width = ''; navEl.style.gridTemplateColumns = ''; navEl.style.removeProperty('--fold'); holdK = 0; }
 micBtn.addEventListener('pointerdown', e => {
   if (hf.on) return;
-  hf.x0 = e.clientX; hf.armed = false; suppressMicClick = false;
+  hf.x0 = e.clientX; hf.armed = false; suppressMicClick = false; holdDx = 0;
   try { micBtn.setPointerCapture(e.pointerId); } catch { }
   hf.timer = setTimeout(() => {
-    suppressMicClick = true; document.body.classList.add('holding'); $('nav').classList.add('holding');
-    hfHint.textContent = 'Keep holding or slide ‹ for hands-free';
-    const c = micBtn.querySelector('.hold circle'), t0 = performance.now();
-    (function step(t) { if (!document.body.classList.contains('holding')) return; const k = Math.min(1, (t - t0) / 800); c.style.strokeDashoffset = 138.2 * (1 - k); if (k >= 1) hfArm(); else requestAnimationFrame(step); })(t0);
-  }, 280);
+    suppressMicClick = true; document.body.classList.add('holding'); navEl.classList.add('holding');
+    hfHint.textContent = 'Hands-free';
+    const t0 = performance.now();
+    (function step(t) {
+      if (!navEl.classList.contains('holding')) return;
+      const k = Math.min(1, Math.max((t - t0) / 750, holdDx / 110)); setFold(1 - Math.pow(1 - k, 2));
+      if (k >= 1) hfArm(); else requestAnimationFrame(step);
+    })(t0);
+  }, 220);
 });
-function hfArm() { if (hf.armed) return; hf.armed = true; $('nav').classList.add('armed'); hfHint.textContent = 'Let go for hands-free'; try { navigator.vibrate && navigator.vibrate(15); } catch { } }
-micBtn.addEventListener('pointermove', e => { if (document.body.classList.contains('holding') && hf.x0 - e.clientX > 40) { micBtn.querySelector('.hold circle').style.strokeDashoffset = 0; hfArm(); } });
+function hfArm() { if (hf.armed) return; hf.armed = true; navEl.classList.add('armed'); hfHint.textContent = 'Let go to talk hands-free'; try { navigator.vibrate && navigator.vibrate(15); } catch { } }
+micBtn.addEventListener('pointermove', e => { holdDx = Math.max(0, hf.x0 - e.clientX); });
 function hfEndHold(e) {
-  clearTimeout(hf.timer); document.body.classList.remove('holding'); $('nav').classList.remove('holding', 'armed');
-  micBtn.querySelector('.hold circle').style.strokeDashoffset = 138.2;
+  clearTimeout(hf.timer); document.body.classList.remove('holding'); navEl.classList.remove('holding', 'armed');
   const go = hf.armed && e.type === 'pointerup'; hf.armed = false;
-  if (go) enterHF();  // inside the finger-up event, so the iPhone lets the mic start
+  if (go) { navEl.classList.add('hf'); clearFold(); enterHF(); }  // inside the finger-up event, so the iPhone lets the mic start
+  else clearFold();  // springs back
 }
 micBtn.addEventListener('pointerup', hfEndHold); micBtn.addEventListener('pointercancel', hfEndHold);
 function enterHF() {

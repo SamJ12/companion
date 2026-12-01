@@ -1,6 +1,6 @@
 // Voice + lip-sync. Two drivers:
 //  1) Device voice (free): speechSynthesis + text-based vowel timeline (re-synced on word boundaries)
-//  2) Cloud voice (user's own key: OpenAI, ElevenLabs or Deepgram): real audio, mouth driven by audio analysis
+//  2) Cloud voice (user's own key: OpenAI, ElevenLabs, Deepgram or Google AI Studio): real audio, mouth driven by audio analysis
 const VMAP = { a: 'aa', i: 'ih', y: 'ih', u: 'ou', w: 'ou', e: 'ee', o: 'oh' };
 // Letter -> mouth shape. Looks at neighbours for digraphs (oo, ee, sh, th...). Returns [shape, openness 0..1].
 export function viseme(s, i) {
@@ -41,7 +41,7 @@ function timeline(text, cps) {
 export class Voice {
   constructor(avatar) {
     this.avatar = avatar;
-    this.cfg = { engine: 'device', voiceURI: '', rate: 1, pitch: 1.15, openaiKey: '', openaiVoice: 'nova', elevenKey: '', elevenVoice: 'cgSgspJ2msm6clMCkdW9', deepgramKey: '', deepgramVoice: 'aura-2-thalia-en' };
+    this.cfg = { engine: 'device', voiceURI: '', rate: 1, pitch: 1.15, openaiKey: '', openaiVoice: 'nova', elevenKey: '', elevenVoice: 'cgSgspJ2msm6clMCkdW9', deepgramKey: '', deepgramVoice: 'aura-2-thalia-en', googleKey: '', googleVoice: 'Kore' };
     this.muted = false;
     this.synth = window.speechSynthesis;
   }
@@ -198,9 +198,39 @@ export class Voice {
     return this.playAnalysed(buf);
   }
 
+  // Google AI Studio (Gemini TTS). One request returns raw 16-bit PCM as base64; newest model first,
+  // falling back to older ones if a model name isn't available on this key.
+  async speakGoogle(text) {
+    const key = this.cfg.googleKey; if (!key) throw new Error('no Google AI Studio key');
+    const models = [this.cfg.googleModel, 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'].filter((m, i, a) => m && a.indexOf(m) === i);
+    let j, lastErr;
+    for (const model of models) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: this.cfg.googleVoice || 'Kore' } } } } }),
+      });
+      if (res.ok) { j = await res.json(); this.cfg.googleModel = model; break; }
+      let d = ''; try { const e = await res.json(); d = e.error?.message || ''; } catch { }
+      lastErr = new Error(res.status + (d ? ': ' + d.slice(0, 140) : ''));
+      if (res.status !== 404 && res.status !== 400) throw lastErr;   // bad key / quota: no point trying other models
+    }
+    if (!j) throw lastErr || new Error('no voice model available');
+    if (this.cancelled) return;
+    const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data);
+    const inl = part && (part.inlineData || part.inline_data);
+    if (!inl?.data) throw new Error('no audio returned');
+    const rate = +((inl.mimeType || inl.mime_type || '').match(/rate=(\d+)/)?.[1] || 24000);
+    const bin = atob(inl.data), n = bin.length >> 1;
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = this.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; ch[i] = v / 32768; }
+    return this.playAnalysed(buf);
+  }
+
   async speakCloud(text) {
     let res;
     if (this.cfg.engine === 'deepgram') return this.speakDeepgram(text);
+    if (this.cfg.engine === 'google') return this.speakGoogle(text);
     if (this.cfg.engine === 'openai') {
       res = await fetch('https://api.openai.com/v1/audio/speech', {
         method: 'POST', headers: { Authorization: 'Bearer ' + this.cfg.openaiKey, 'Content-Type': 'application/json' },

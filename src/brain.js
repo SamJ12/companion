@@ -7,7 +7,7 @@ export const PROVIDERS = {
   demo: { label: 'Demo (no key needed)' },
   openai: { label: 'OpenAI-compatible (OpenAI, OpenRouter, Groq, Ollama…)', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
   anthropic: { label: 'Anthropic Claude', base: 'https://api.anthropic.com/v1', model: 'claude-haiku-4-5' },
-  gemini: { label: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash' },
+  gemini: { label: 'Google AI Studio (Gemini)', base: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-3.8-flash' },
 };
 
 // The prompt is rebuilt every turn from what this character can actually do right now.
@@ -107,12 +107,19 @@ export async function ask(cfg, sys, msgs, maxTokens) {
     return data.content.map(c => c.text || '').join('');
   }
   if (p === 'gemini') {
-    res = await fetch(`${base}/models/${model}:generateContent?key=${encodeURIComponent(cfg.key)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: msgs.map(forGemini) }),
-    });
-    data = await res.json(); if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
-    return data.candidates[0].content.parts.map(x => x.text).join('');
+    // newest model first; if this key can't use it (renamed/retired), fall back to the next one
+    const tries = [model, ...(cfg.model ? [] : ['gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'])];
+    for (const m of tries) {
+      res = await fetch(`${base}/models/${m}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: msgs.map(forGemini) }),
+      });
+      data = await res.json();
+      if (res.ok) break;
+      if (res.status !== 404) throw new Error(data.error?.message || 'AI error ' + res.status);
+    }
+    if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
+    return (data.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('');
   }
 }
 

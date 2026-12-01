@@ -17,7 +17,9 @@ const store = {
 // ---------- characters: built-in packs + models imported on this phone
 const imports = store.get('imports', []);              // [{ id, name }]  (model files live in IndexedDB)
 const chars = () => [...ROSTER, ...imports.map(i => ({ ...GENERIC(i.name), id: i.id, model: 'private', imported: true }))];
-const overrides = id => store.get('charprof_' + id, id === 'shibu' ? store.get('profile', {}) : {});
+// Older saved profiles told her to talk "over a holo-link from the Badlands" and stay in character: drop that so she lives in the present.
+const fixOld = o => { if (o && typeof o.backstory === 'string') o.backstory = o.backstory.replace(/\s*You talk to the user over a holo-link from the Badlands\./, '').replace(/Stay fully in character as Panam; never/, 'You are Panam; never'); return o; };
+const overrides = id => fixOld(store.get('charprof_' + id, id === 'shibu' ? store.get('profile', {}) : {}));
 const packOf = id => { const c = chars().find(x => x.id === id) || ROSTER[0]; return { ...c, ...overrides(id) }; };
 let current = store.get('current', 'shibu');
 if (!chars().some(c => c.id === current)) current = 'shibu';

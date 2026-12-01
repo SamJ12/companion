@@ -78,8 +78,9 @@ export async function getPlace(ask = false) {
 }
 
 // ---------- Her life
+const WORLD_V = 2;   // bump to rebuild lives made with older rules
 export class Life {
-  constructor(ns = 'shibu') { this.k = keyOf(ns); this.s = { ...this.fresh(), ...load(this.k, {}) }; this.decay(); }
+  constructor(ns = 'shibu') { this.k = keyOf(ns); this.s = { ...this.fresh(), ...load(this.k, {}) }; if (this.s.world && this.s.world.v !== WORLD_V) { this.s.world = null; this.s.day = null; this.s.past = []; } this.decay(); }
   fresh() { return { world: null, day: null, past: [], jokes: [], follow: [], picked: [], moods: [], opens: [], hurt: 0, hurtWhy: '', hurtDay: null, lastSeen: 0 }; }
   persist() { save(this.k, this.s); }
   reset() { this.s = this.fresh(); this.persist(); }
@@ -108,18 +109,19 @@ export class Life {
     if (this.s.world) return this.s.world;
     let w = null;
     if (cfg.provider !== 'demo') {
-      const sys = 'You design the private inner life of a fictional companion character so she feels like a real person with her own life. Output ONLY JSON, no other text.';
+      const sys = 'You design the present-day private life of a companion character so she feels like a real person with her own life today. Her backstory is her past; her life now is ordinary and everyday (friends, family, small goals, hobbies, chores), never quests, missions, fights or adventures. Output ONLY JSON, no other text.';
       const txt = await ask(cfg, sys, [{ role: 'user', content: `Character: ${profile.name}. Personality: ${profile.persona}\n${profile.backstory ? 'Backstory: ' + profile.backstory + '\n' : ''}
 Return JSON: {"cast":[{"name":"","who":""}],"threads":[{"title":"","state":""}],"secrets":[{"level":4,"text":""},{"level":5,"text":""},{"level":6,"text":""}],"habits":[""]}
-- cast: 3-5 people in her life (use names from the backstory if there are any), "who" = one short line incl. how she feels about them.
-- threads: 2-3 ongoing personal storylines that will develop over weeks: a goal, friction with someone, a small project. "state" = where it stands now.
+- cast: 3-5 people in her life now (people from the backstory may still be in her life), "who" = one short line incl. how she feels about them.
+- threads: 2-3 ordinary personal storylines that will develop over weeks, the kind a real person has: a small goal, friction with someone, a hobby or project. Not missions or action. "state" = where it stands now.
 - secrets: a fear, a regret, a dream; each more personal; things she rarely tells anyone.
 - habits: 2-3 small quirks or routines.
-Keep it grounded, specific and true to her world.` }], 700);
+Keep it grounded, everyday and specific; her personality shows in how she lives.` }], 700);
       const j = json(txt || '');
-      if (j && Array.isArray(j.cast)) w = { cast: j.cast.slice(0, 5).map(c => ({ name: String(c.name || '').slice(0, 30), who: String(c.who || '').slice(0, 120) })).filter(c => c.name), threads: (j.threads || []).slice(0, 3).map(t => ({ title: String(t.title || '').slice(0, 80), state: String(t.state || '').slice(0, 160) })).filter(t => t.title), secrets: (j.secrets || []).slice(0, 3).map((s, i) => ({ level: +s.level || 4 + i, text: String(s.text || '').slice(0, 200), told: false })).filter(s => s.text), habits: strs(j.habits, 3, 100) };
+      if (j && Array.isArray(j.cast)) w = { v: WORLD_V, cast: j.cast.slice(0, 5).map(c => ({ name: String(c.name || '').slice(0, 30), who: String(c.who || '').slice(0, 120) })).filter(c => c.name), threads: (j.threads || []).slice(0, 3).map(t => ({ title: String(t.title || '').slice(0, 80), state: String(t.state || '').slice(0, 160) })).filter(t => t.title), secrets: (j.secrets || []).slice(0, 3).map((s, i) => ({ level: +s.level || 4 + i, text: String(s.text || '').slice(0, 200), told: false })).filter(s => s.text), habits: strs(j.habits, 3, 100) };
     }
     if (!w) w = {   // no AI key: a simple, believable default life
+      v: WORLD_V,
       cast: [{ name: 'Mia', who: 'her best friend, chaotic and loyal, always texting' }, { name: 'her sister', who: 'older, bossy, they fight but love each other' }],
       threads: [{ title: 'Learning guitar', state: 'can play three chords, fingers hurt' }, { title: 'Mia\'s birthday plans', state: 'trying to plan a surprise without Mia finding out' }],
       secrets: [{ level: 4, text: 'She is scared people get bored of her and leave.', told: false }, { level: 5, text: 'She once quit something she loved because she was afraid to fail, and still regrets it.', told: false }, { level: 6, text: 'She secretly dreams of seeing the northern lights with someone she loves.', told: false }],
@@ -136,13 +138,13 @@ Keep it grounded, specific and true to her world.` }], 700);
     if (this.s.day) { this.s.past.push({ date: this.s.day.date, mood: this.s.day.mood, gist: (this.s.day.events || []).join('; ') }); this.s.past = this.s.past.slice(-5); }
     let day = null;
     if (cfg.provider !== 'demo') {
-      const sys = 'You write one ordinary day in the private life of a fictional companion character, so she has her own life between chats. Output ONLY JSON, no other text.';
+      const sys = 'You write one ordinary present-day day in the private life of a companion character, so she has her own life between chats. Everyday life only (errands, friends, hobbies, work, cooking, resting), never quests, missions, fights or scenes from her backstory. Output ONLY JSON, no other text.';
       const txt = await ask(cfg, sys, [{ role: 'user', content: `Character: ${profile.name}. Personality: ${profile.persona}\n${profile.backstory ? 'Backstory: ' + profile.backstory + '\n' : ''}People in her life: ${w.cast.map(c => c.name + ' (' + c.who + ')').join('; ')}
 Her storylines: ${w.threads.map(t => t.title + ': ' + t.state).join('; ')}
 Recent days: ${this.s.past.slice(-3).map(p => p.date + ' ' + p.mood + ': ' + p.gist).join(' | ') || '(none yet)'}
 Today in the real world: ${ctx}
 Return JSON: {"mood":"one word","morning":"","afternoon":"","evening":"","night":"","events":["",""],"threads":[{"title":"","state":""}]}
-- morning..night: what she is doing in that part of the day (short, concrete, in her world).
+- morning..night: what she is doing in that part of the day (short, concrete, everyday).
 - events: 2-3 small specific things that happen today, involving her people or storylines. Ordinary life, not big drama every day.
 - threads: all her storylines with their updated state; move each forward a little. Rarely resolve one and start a new one (max 3).
 - Fit the season and any holiday when it makes sense in her world.` }], 600);
@@ -221,7 +223,7 @@ Going on in your life: ${w.threads.map(t => t.title + ': ' + t.state).join('; ')
         const order = ['morning', 'afternoon', 'evening', 'night'], upto = order.slice(0, order.indexOf(pod));
         L.push(`Today you feel ${d.mood}. ${upto.length ? 'Earlier today: ' + upto.map(p => d[p]).filter(Boolean).join('; ') + '. ' : ''}Right now you are: ${d[pod]}. Things in your day: ${d.events.join('; ')}.`);
       }
-      L.push('Bring up bits of your own life naturally now and then, like a friend would (not every message, and never as a list). Stay consistent with these details.');
+      L.push('This is background so you feel real. The conversation is about THEM, not you: mention your own life only occasionally (at most a passing line, maybe once every several messages), when they ask how you are or what you have been up to, or when it connects to what they said. Never as a list. Stay consistent with these details.');
       if (level >= 4) { const s = this.nextSecret(level); if (s) L.push(`Something personal you have never told them: "${s.text}". Only if a quiet, trusting, fitting moment comes up, open up about it in your own words, then add [told] at the very end. Never force it.`); }
     }
     const jokes = this.s.jokes.slice(-8), picked = this.s.picked.slice(-5);
@@ -239,6 +241,6 @@ Going on in your life: ${w.threads.map(t => t.title + ': ' + t.state).join('; ')
   // A special instruction for the moment they open the app.
   openerPrompt(gap, level) {
     const busy = this.s.world && Math.random() < 0.15;
-    return `The user just opened the app${isFinite(gap) ? ' (last time you talked was ' + ago(gap) + ' ago)' : ''}. Start the conversation the way a real friend would in this exact moment. Pick the ONE or TWO things that fit best, not all of them: the time of day or day of the week, the weather or season or holiday where they are, how long they were gone, something from your own day, a follow-up on something going on for them, or a callback.${busy ? ' You are in the middle of something from your own day right now; say so in a few words first (like "hang on... okay, hi") and then greet them.' : ''}${level <= 1 ? ' You still don\'t know each other well, so keep it light.' : ''} One or two short spoken sentences. Ask them something real. Emotion tags as usual.`;
+    return `The user just opened the app${isFinite(gap) ? ' (last time you talked was ' + ago(gap) + ' ago)' : ''}. Start the conversation the way a real friend would in this exact moment. Make it about THEM. Pick the ONE or TWO things that fit best, not all of them: the time of day or day of the week, the weather or season or holiday where they are, how long they were gone, a follow-up on something going on for them, or a callback. Only occasionally add a quick word about your own day.${busy ? ' You are in the middle of something from your own day right now; say so in a few words first (like "hang on... okay, hi") and then greet them.' : ''}${level <= 1 ? ' You still don\'t know each other well, so keep it light.' : ''} One or two short spoken sentences. Ask them something real. Emotion tags as usual.`;
   }
 }

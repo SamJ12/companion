@@ -158,14 +158,14 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 /* Relationship sheet */
 #sh-bond{--acc:#ff9f43;--g1:#ff5f2e;--g2:#ff9f43;--g3:#ffd36b}
 .bhero{position:relative;display:grid;justify-items:center;text-align:center;padding:18px 6px 4px;gap:2px}
-.bhero .aura{position:absolute;left:50%;top:-10px;width:340px;height:260px;transform:translateX(-50%);pointer-events:none;mask-image:radial-gradient(closest-side,#000 55%,transparent);-webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent)}
-.aura i{position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-95px;border-radius:50%;opacity:.5;will-change:transform,opacity;mix-blend-mode:screen}
+.bhero .aura{position:absolute;left:50%;top:-40px;width:520px;height:400px;transform:translateX(-50%);pointer-events:none;mask-image:radial-gradient(closest-side,#000 55%,transparent);-webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent)}
+.aura i{position:absolute;left:50%;top:50%;width:320px;height:320px;margin:-160px;border-radius:50%;opacity:.2;will-change:transform,opacity;mix-blend-mode:screen}
 .aura i:nth-child(1){background:radial-gradient(closest-side,var(--g1),transparent);animation:orb1 13s ease-in-out infinite}
 .aura i:nth-child(2){background:radial-gradient(closest-side,var(--g2),transparent);animation:orb2 17s ease-in-out infinite}
-.aura i:nth-child(3){background:radial-gradient(closest-side,var(--g3),transparent);animation:orb3 21s ease-in-out infinite;opacity:.35}
-@keyframes orb1{0%,100%{transform:translate3d(-48px,-6px,0) scale(1)}50%{transform:translate3d(30px,22px,0) scale(1.18);opacity:.62}}
-@keyframes orb2{0%,100%{transform:translate3d(44px,-18px,0) scale(1.1)}50%{transform:translate3d(-26px,14px,0) scale(.92);opacity:.38}}
-@keyframes orb3{0%,100%{transform:translate3d(0,34px,0) scale(.9)}50%{transform:translate3d(10px,-30px,0) scale(1.22);opacity:.5}}
+.aura i:nth-child(3){background:radial-gradient(closest-side,var(--g3),transparent);animation:orb3 21s ease-in-out infinite;opacity:.14}
+@keyframes orb1{0%,100%{transform:translate3d(-48px,-6px,0) scale(1)}50%{transform:translate3d(60px,30px,0) scale(1.15);opacity:.26}}
+@keyframes orb2{0%,100%{transform:translate3d(70px,-24px,0) scale(1.1)}50%{transform:translate3d(-50px,20px,0) scale(.95);opacity:.15}}
+@keyframes orb3{0%,100%{transform:translate3d(-60px,40px,0) scale(.95)}50%{transform:translate3d(30px,-36px,0) scale(1.2);opacity:.22}}
 [data-tone=light] .aura i{mix-blend-mode:multiply;opacity:.3}
 .bring{position:relative;width:132px;height:132px;margin-bottom:10px}
 .bring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
@@ -194,10 +194,10 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .road li::after{content:"";position:absolute;left:6.5px;top:16px;bottom:-4px;width:1px;background:rgba(127,127,127,.3)}
 .road li:last-child::after{display:none}
 .road li.lock{color:var(--dim)}.road li.lock::before{background:transparent;border:1.5px solid rgba(127,127,127,.5)}
-.road li.next::before{background:linear-gradient(135deg,var(--g1),var(--g3));box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 30%,transparent);animation:nextp 2s ease-in-out infinite}
+.road li.next::before{background:var(--acc);border:0}
 @keyframes nextp{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--acc) 10%,transparent)}}
 .road em{font-style:normal;font-size:11px;letter-spacing:.06em;color:var(--dim);display:block;margin-bottom:1px}
-.road li.next em{background:linear-gradient(90deg,var(--g1),var(--g2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.road li.next em{color:var(--acc)}
 /* top-left pill ring */
 .ring .tipd{fill:#fff;filter:drop-shadow(0 0 3px #fff)}
 
@@ -348,6 +348,6 @@ body.full .sheet.open{bottom:calc(var(--sb) + 10px);max-height:calc(100vh - var(
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796094933"></script>
+<script src="app.js?v=1796095495"></script>
 </body>
 </html>

@@ -311,7 +311,7 @@ $('#stage').addEventListener('click', () => {
 // ---------- tab bar: Cast / Talk / Type / Settings. Only one thing open at a time.
 const tabs = $$('nav button');
 let mode = 'home';
-const FULL = ['bond', 'set', 'voice', 'create'];
+const FULL = ['bond', 'create'];
 for (const id of FULL) { const sh = $('#sh-' + id); if (sh) sh.insertAdjacentHTML('afterbegin', '<button type="button" class="x" aria-label="Close">✕</button>'); }
 $$('.sheet .x').forEach(b => b.addEventListener('click', () => select('home')));
 function select(t) {

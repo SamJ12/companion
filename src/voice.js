@@ -1,6 +1,6 @@
 // Voice + lip-sync. Two drivers:
 //  1) Device voice (free): speechSynthesis + text-based vowel timeline (re-synced on word boundaries)
-//  2) Cloud voice (user's own key: OpenAI, ElevenLabs, Deepgram or Google AI Studio): real audio, mouth driven by audio analysis
+//  2) Cloud voice (user's own key: OpenAI, ElevenLabs, Deepgram, Google AI Studio or Fish Audio): real audio, mouth driven by audio analysis
 const VMAP = { a: 'aa', i: 'ih', y: 'ih', u: 'ou', w: 'ou', e: 'ee', o: 'oh' };
 // Letter -> mouth shape. Looks at neighbours for digraphs (oo, ee, sh, th...). Returns [shape, openness 0..1].
 export function viseme(s, i) {
@@ -41,7 +41,7 @@ function timeline(text, cps) {
 export class Voice {
   constructor(avatar) {
     this.avatar = avatar;
-    this.cfg = { engine: 'device', voiceURI: '', rate: 1, pitch: 1.15, openaiKey: '', openaiVoice: 'nova', elevenKey: '', elevenVoice: 'cgSgspJ2msm6clMCkdW9', deepgramKey: '', deepgramVoice: 'aura-2-thalia-en', googleKey: '', googleVoice: 'Kore' };
+    this.cfg = { engine: 'device', voiceURI: '', rate: 1, pitch: 1.15, openaiKey: '', openaiVoice: 'nova', elevenKey: '', elevenVoice: 'cgSgspJ2msm6clMCkdW9', deepgramKey: '', deepgramVoice: 'aura-2-thalia-en', googleKey: '', googleVoice: 'Kore', fishKey: '', fishVoice: '' };
     this.muted = false;
     this.synth = window.speechSynthesis;
   }
@@ -231,6 +231,20 @@ export class Voice {
     let res;
     if (this.cfg.engine === 'deepgram') return this.speakDeepgram(text);
     if (this.cfg.engine === 'google') return this.speakGoogle(text);
+    if (this.cfg.engine === 'fish') {
+      // Fish Audio: paid model first; out of credit (402) -> their free model, so a new key works right away
+      if (!this.cfg.fishKey) throw new Error('no Fish Audio key');
+      const ref = (this.cfg.fishVoice || '').trim().match(/[0-9a-f]{32}/i)?.[0];
+      for (const model of [this.cfg.fishModel, 's2.1-pro', 's2.1-pro-free'].filter((m, i, a) => m && a.indexOf(m) === i)) {
+        res = await fetch('https://api.fish.audio/v1/tts', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + this.cfg.fishKey, 'Content-Type': 'application/json', model },
+          body: JSON.stringify({ text, ...(ref ? { reference_id: ref } : {}), format: 'mp3', mp3_bitrate: 128, latency: 'balanced' }),
+        });
+        if (res.ok) { this.cfg.fishModel = model; break; }
+        if (res.status !== 402 && res.status !== 403) break;
+      }
+      if (!res.ok) { let d = ''; try { const j = await res.json(); d = j.message || j.detail || (Array.isArray(j) ? j[0]?.msg : '') || ''; } catch { } throw new Error(res.status + (res.status === 402 ? ': out of Fish Audio credit' : res.status === 401 ? ': key not accepted' : d ? ': ' + String(d).slice(0, 140) : '')); }
+    } else
     if (this.cfg.engine === 'openai') {
       res = await fetch('https://api.openai.com/v1/audio/speech', {
         method: 'POST', headers: { Authorization: 'Bearer ' + this.cfg.openaiKey, 'Content-Type': 'application/json' },

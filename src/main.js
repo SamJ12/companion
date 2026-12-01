@@ -995,6 +995,7 @@ const KEYHELP = {
   gemini: { name: 'Google AI Studio', url: 'https://aistudio.google.com/app/apikey', steps: ['Open Google AI Studio and <b>sign in</b> with Google.', 'Tap <b>Create API key</b>.', '<b>Copy</b> the key.'], cost: 'Has a free tier, the easiest way to start.' },
   eleven: { name: 'ElevenLabs', url: 'https://elevenlabs.io/app/settings/api-keys', steps: ['Open ElevenLabs and <b>sign in</b> (or sign up).', 'Tap <b>Create key</b>. Allow <b>Text to Speech</b> and <b>Voices</b>.', '<b>Copy</b> the key.'], cost: 'Free plan available. Paid plans give more speaking time.' },
   deepgram: { name: 'Deepgram', url: 'https://console.deepgram.com/', steps: ['Open the Deepgram Console and <b>sign in</b> (or sign up).', 'Go to <b>API Keys</b> and tap <b>Create a New API Key</b>.', '<b>Copy</b> the key (it is only shown once).'], cost: 'New accounts get free credit. After that, pay as you go.' },
+  fish: { name: 'Fish Audio', url: 'https://fish.audio/app/api-keys/', steps: ['Open Fish Audio and <b>sign in</b> (or sign up).', 'Go to <b>API Keys</b> and tap <b>Create</b>.', '<b>Copy</b> the key and paste it here.'], cost: 'Works on a new account with their free model; add credit for the full-quality model.' },
   googlevoice: { name: 'Google AI Studio', url: 'https://aistudio.google.com/app/apikey', steps: ['Open Google AI Studio and <b>sign in</b> with Google.', 'Tap <b>Create API key</b>.', '<b>Copy</b> the key. The same key works for her brain and her voice.'], cost: 'Has a free tier with daily limits. After that, pay as you go.' },
   openaivoice: { name: 'OpenAI voice', url: 'https://platform.openai.com/api-keys', steps: ['Open the OpenAI platform and <b>sign in</b>.', 'Add credit under <b>Billing</b>.', 'Tap <b>Create new secret key</b> and <b>copy</b> it.'], cost: 'Pay as you go, a few cents per minute of speech.' },
 };
@@ -1008,8 +1009,11 @@ $$('.khelp').forEach(b => b.addEventListener('click', e => {
   $('#khcost').textContent = h.cost; $('#khgo').href = h.url; $('#khgo').textContent = `Open ${h.name} ↗`;
   khFrom = mode === 'voice' ? 'voice' : null; select('keyhelp');
 }));
-const syncKeyHints = () => { for (const id of ['key', 'ekey', 'okey', 'dkey', 'gkey']) { const i = $('#' + id); i?.closest('label')?.classList.toggle('haskey', !!i.value.trim()); } };
-for (const id of ['key', 'ekey', 'okey', 'dkey', 'gkey']) $('#' + id)?.addEventListener('input', syncKeyHints);
+const syncKeyHints = () => { for (const id of ['key', 'ekey', 'okey', 'dkey', 'gkey', 'fkey']) { const i = $('#' + id); i?.closest('label')?.classList.toggle('haskey', !!i.value.trim()); } };
+for (const id of ['key', 'ekey', 'okey', 'dkey', 'gkey', 'fkey']) $('#' + id)?.addEventListener('input', syncKeyHints);
+// Voice keys are kept the moment you paste them; switching engines never clears them. Only emptying the box removes one.
+const VKEYS = { ekey: 'elevenKey', okey: 'openaiKey', dkey: 'deepgramKey', gkey: 'googleKey', fkey: 'fishKey' };
+for (const [id, k] of Object.entries(VKEYS)) $('#' + id)?.addEventListener('change', () => { const v = $('#' + id).value.trim(); voice.cfg[k] = v; const sv = store.get('voice', {}); sv[k] = v; store.set('voice', sv); });
 
 // Voice sheet
 const ENGINES = [
@@ -1017,9 +1021,29 @@ const ENGINES = [
   { id: 'eleven', name: 'ElevenLabs', note: 'Most natural, supports cloned voices · your key', icon: '<path d="M9 5v14M15 5v14"/>' },
   { id: 'openai', name: 'OpenAI', note: 'Expressive voices · your key', icon: '<circle cx="12" cy="12" r="7"/>' },
   { id: 'deepgram', name: 'Deepgram', note: 'Fast, natural Aura-2 voices · your key', icon: '<path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 12h-2"/>' },
+  { id: 'fish', name: 'Fish Audio', note: 'Huge voice library and clones · your key', icon: '<path d="M3 12c3-5 9-6 13-3l5-3v12l-5-3c-4 3-10 2-13-3z"/><circle cx="8" cy="11" r=".8"/>' },
   { id: 'google', name: 'Google AI Studio', note: 'Gemini voices, free tier · your key', icon: '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>' },
 ];
 const GVOICES = [['Kore', 'Kore', 'Firm, confident'], ['Aoede', 'Aoede', 'Breezy, relaxed'], ['Leda', 'Leda', 'Youthful, bright'], ['Callirrhoe', 'Callirrhoe', 'Easy-going'], ['Despina', 'Despina', 'Smooth, silky'], ['Sulafat', 'Sulafat', 'Warm'], ['Achernar', 'Achernar', 'Soft'], ['Vindemiatrix', 'Vindemiatrix', 'Gentle'], ['Zephyr', 'Zephyr', 'Bright, upbeat'], ['Gacrux', 'Gacrux', 'Mature']];
+// Fish Audio voices come live from their library (popular English voices + your own clones)
+let FVOICES = [], fLoadedFor = '';
+function renderFVoices() {
+  const cur = ($('#fvoice').value.match(/[0-9a-f]{32}/i) || [''])[0];
+  $('#fvoices').innerHTML = FVOICES.length ? FVOICES.map(([id, n, d]) => `<button type="button" class="vopt" data-v="${id}" aria-pressed="${id === cur}"><span><b>${esc(n)}</b><span>${esc(d)}</span></span></button>`).join('')
+    : `<p class="note">${$('#fkey').value.trim() ? 'Loading voices…' : 'Paste your key to see voices.'}</p>`;
+}
+async function loadFVoices() {
+  const key = $('#fkey').value.trim(); if (!key || fLoadedFor === key) return renderFVoices();
+  fLoadedFor = key; FVOICES = []; renderFVoices();
+  const get = q => fetch('https://api.fish.audio/model?' + q, { headers: { Authorization: 'Bearer ' + key } }).then(r => r.ok ? r.json() : { items: [] }).catch(() => ({ items: [] }));
+  const [mine, top] = await Promise.all([get('self=true&page_size=20&sort_by=created_at'), get('page_size=24&sort_by=score&language=en')]);
+  const row = (it, tag) => [it._id, it.title || 'Voice', tag + (it.description ? ' · ' + String(it.description).slice(0, 50) : '')];
+  FVOICES = [...(mine.items || []).map(it => row(it, 'Your voice')), ...(top.items || []).filter(it => it.type !== 'svc' || true).map(it => row(it, 'Popular'))];
+  if (!FVOICES.length) { fLoadedFor = ''; $('#fvoices').innerHTML = '<p class="note">Couldn\'t load the voice list. You can still paste a voice link, or leave it empty for the default voice.</p>'; return; }
+  renderFVoices();
+}
+$('#fkey').addEventListener('change', loadFVoices);
+$('#fvoices').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; $('#fvoice').value = b.dataset.v; renderFVoices(); voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! Do you like this voice?'); });
 function renderGVoices() { const cur = $('#gvoice').value; $('#gvoices').innerHTML = GVOICES.map(([id, n, d]) => `<button type="button" class="vopt" data-v="${id}" aria-pressed="${id === cur}"><span><b>${n}</b><span>${d}</span></span></button>`).join(''); }
 $('#gvoices').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; $('#gvoice').value = b.dataset.v; renderGVoices(); voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! Do you like this voice?'); });
 const DVOICES = [['aura-2-thalia-en', 'Thalia', 'Clear, confident, energetic'], ['aura-2-luna-en', 'Luna', 'Young, playful, friendly'], ['aura-2-helena-en', 'Helena', 'Caring, warm, natural'], ['aura-2-andromeda-en', 'Andromeda', 'Casual, expressive'], ['aura-2-aurora-en', 'Aurora', 'Cheerful, bright'], ['aura-2-asteria-en', 'Asteria', 'Clear, knowledgeable']];
@@ -1037,12 +1061,13 @@ function fillVoice() {
   $('#voicesel').value = voice.cfg.voiceURI || ''; $('#rate').value = voice.cfg.rate; $('#pitch').value = voice.cfg.pitch;
   $('#okey').value = voice.cfg.openaiKey; $('#ovoice').value = voice.cfg.openaiVoice; $('#ekey').value = voice.cfg.elevenKey; $('#evoice').value = voice.cfg.elevenVoice || 'cgSgspJ2msm6clMCkdW9'; renderEVoices();
   $('#dkey').value = voice.cfg.deepgramKey || ''; $('#dvoice').value = voice.cfg.deepgramVoice || 'aura-2-thalia-en'; renderDVoices();
-  $('#gkey').value = voice.cfg.googleKey || (brainCfg.provider === 'gemini' ? brainCfg.key || '' : ''); $('#gvoice').value = voice.cfg.googleVoice || 'Kore'; renderGVoices(); syncKeyHints();
+  $('#gkey').value = voice.cfg.googleKey || (brainCfg.provider === 'gemini' ? brainCfg.key || '' : ''); $('#gvoice').value = voice.cfg.googleVoice || 'Kore'; renderGVoices();
+  $('#fkey').value = voice.cfg.fishKey || ''; $('#fvoice').value = voice.cfg.fishVoice || ''; renderFVoices(); syncKeyHints();
   syncEngine();
 }
-function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-eleven').hidden = vEngine !== 'eleven'; $('#v-openai').hidden = vEngine !== 'openai'; $('#v-deepgram').hidden = vEngine !== 'deepgram'; $('#v-google').hidden = vEngine !== 'google'; $$('#engines .vopt').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === vEngine)); }
+function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-eleven').hidden = vEngine !== 'eleven'; $('#v-openai').hidden = vEngine !== 'openai'; $('#v-deepgram').hidden = vEngine !== 'deepgram'; $('#v-google').hidden = vEngine !== 'google'; $('#v-fish').hidden = vEngine !== 'fish'; if (vEngine === 'fish') loadFVoices(); $$('#engines .vopt').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === vEngine)); }
 $('#engines').addEventListener('click', e => { const b = e.target.closest('.vopt'); if (b) { vEngine = b.dataset.e; syncEngine(); } });
-const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim(), deepgramKey: $('#dkey').value.trim(), deepgramVoice: $('#dvoice').value.trim() || 'aura-2-thalia-en', googleKey: $('#gkey').value.trim(), googleVoice: $('#gvoice').value.trim() || 'Kore' });
+const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim(), deepgramKey: $('#dkey').value.trim(), deepgramVoice: $('#dvoice').value.trim() || 'aura-2-thalia-en', googleKey: $('#gkey').value.trim(), googleVoice: $('#gvoice').value.trim() || 'Kore', fishKey: $('#fkey').value.trim(), fishVoice: $('#fvoice').value.trim() });
 $('#vtest').addEventListener('click', () => { voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! This is how I sound.'); });
 $('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); store.set('voice', voice.cfg); const cv = store.get('charvoice', {}); cv[current] = voice.cfg.elevenVoice; store.set('charvoice', cv); select(page || 'home'); toast('Voice saved.'); });
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => $('#sh-voice').classList.contains('open') && fillVoice();
@@ -1125,17 +1150,24 @@ function applyScene() {
   const use3d = custom && !!customBg; document.body.classList.toggle('bd3d', use3d); avatar.setBackdrop(use3d ? customBg : null);
 }
 $('#provider').innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
-$('#provider').addEventListener('change', syncProvider);
+// each AI service remembers its own key, model and server, so switching never loses a key
+brainCfg.saved = brainCfg.saved || {};
+if (brainCfg.provider && brainCfg.key && !brainCfg.saved[brainCfg.provider]) brainCfg.saved[brainCfg.provider] = { key: brainCfg.key, base: brainCfg.base, model: brainCfg.model };
+let provShown = null;
+const stashProv = () => { if (!provShown || provShown === 'demo') return; brainCfg.saved[provShown] = { key: $('#key').value.trim(), base: $('#base').value.trim(), model: $('#model').value.trim() }; store.set('brain', brainCfg); };
+$('#provider').addEventListener('change', () => { stashProv(); const p = $('#provider').value, sv = brainCfg.saved[p] || {}; $('#key').value = sv.key || ''; $('#base').value = sv.base || ''; $('#model').value = sv.model || ''; provShown = p; syncKeyHints(); syncProvider(); });
+for (const id of ['key', 'base', 'model']) $('#' + id).addEventListener('change', stashProv);
 function syncProvider() { const p = $('#provider').value, d = PROVIDERS[p]; $$('.needs-key').forEach(el => el.hidden = p === 'demo'); $('#model').placeholder = d.model || ''; $('#base').placeholder = d.base || ''; }
 function fillSettings() {
   $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style; $('#pback').value = profile.backstory || '';
-  $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model;
-  syncProvider(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; renderVis(); $('#locchk').checked = !!prefs.locate; fillMusic();
+  $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model; provShown = brainCfg.provider;
+  syncProvider(); syncKeyHints(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; renderVis(); $('#locchk').checked = !!prefs.locate; fillMusic();
 }
 $('#save').addEventListener('click', () => {
   const o = overrides(current);
   Object.assign(o, { name: $('#pname').value.trim() || packOf(current).name, persona: $('#ppersona').value.trim(), style: $('#pstyle').value.trim(), backstory: $('#pback').value.trim() });
   store.set('charprof_' + current, o); loadProfile();
+  stashProv();
   Object.assign(brainCfg, { provider: $('#provider').value, key: $('#key').value.trim(), base: $('#base').value.trim(), model: $('#model').value.trim() });
   store.set('brain', brainCfg);
   $('#cname').textContent = profile.name; history = [];
@@ -1152,9 +1184,9 @@ $('#check').addEventListener('click', async () => {
   else if (!bc.key) lines.push('AI brain: no key entered.');
   else { try { await think(bc, profile, [{ role: 'user', content: 'Say hi in 3 words.' }]); lines.push('AI brain: working ✓'); } catch (e) { lines.push('AI brain: ' + (e instanceof TypeError ? 'could not connect' : e.message)); } }
   const vc = voice.cfg;
-  if (vc.engine !== 'eleven') lines.push('Voice: set to "' + vc.engine + '". Open Voice settings, pick ElevenLabs, Save.');
-  else if (!vc.elevenKey) lines.push('Voice: no ElevenLabs key saved.');
-  else { try { await voice.speakCloud('Hi! My voice works.'); lines.push('Voice: ElevenLabs working ✓'); } catch (e) { lines.push('Voice: ' + (e instanceof TypeError ? 'could not connect' : e.message)); } }
+  const VN = { eleven: 'ElevenLabs', openai: 'OpenAI', deepgram: 'Deepgram', google: 'Google AI Studio', fish: 'Fish Audio' };
+  if (vc.engine === 'device') lines.push('Voice: device voice (free). Pick a service in Voice settings for a more natural voice.');
+  else { try { await voice.speakCloud('Hi! My voice works.'); lines.push('Voice: ' + VN[vc.engine] + ' working ✓'); } catch (e) { lines.push('Voice (' + VN[vc.engine] + '): ' + (e instanceof TypeError ? 'could not connect' + (vc.engine === 'fish' ? ' (Fish Audio may block calls from browsers)' : '') : e.message)); } }
   out.textContent = lines.join('\n');
 });
 

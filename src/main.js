@@ -739,6 +739,19 @@ voice.onError = e => toast('Voice service failed (' + (e instanceof TypeError ? 
 // Settings sheet
 const SCENES = { black: ['radial-gradient(#2c2c31,#050506)', 'Void'], construct: ['#fff', 'Construct'], void: ['repeating-linear-gradient(90deg,#f3f4f6 0 10px,#d7d9dd 10px 11px)', 'Grid'], concrete: ['linear-gradient(#d9dbdf,#a9acb2)', 'Concrete'] };
 // Scenes + your own background picture (kept on this phone)
+// Depth illusion: the backdrop follows the camera a little (it's "far away"): zooms in less than she does,
+// tilts with the camera, and goes softer (portrait-mode blur) the closer you get. Transform/opacity only = smooth.
+const bgw = Object.assign(document.createElement('div'), { className: 'bgw', innerHTML: '<i class="bga"></i><i class="bgb"></i>' });
+$('#scene').prepend(bgw);
+const bgb = bgw.querySelector('.bgb');
+(function parallax() {
+  requestAnimationFrame(parallax);
+  if (prefs.scene !== 'custom' || !avatar.view) return;
+  const v = avatar.view, t = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1)));
+  const sc = Math.pow(Math.max(1, v.zoom), 0.2), dy = v.lookY * 120 * (1 + t);
+  bgw.style.transform = `translate3d(0,${dy.toFixed(2)}px,0) scale(${sc.toFixed(4)})`;
+  bgb.style.opacity = (Math.min(1, t * 2.2) * 0.9).toFixed(3);
+})();
 let customBg = null;
 function renderScenes() {
   $('#scenes').innerHTML = Object.entries(SCENES).map(([k, g]) => `<button type="button" class="sc" data-s="${k}" style="background:${g[0]}" aria-label="${g[1]} scene" title="${g[1]}"></button>`).join('')

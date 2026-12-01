@@ -572,6 +572,9 @@ export class Avatar {
       this.camera.position.lerp(this.camTarget.pos, k(4));
       this.camLook.lerp(this.camTarget.look, k(4));
       this.camera.lookAt(this.camLook);
+      // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
+      const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+      this.view = { zoom: fullDist / Math.max(0.05, this.camera.position.z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };
     }
     this.renderer.render(this.scene, this.camera);
   }

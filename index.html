@@ -302,6 +302,15 @@ label.haskey .khelp{display:none}
   linear-gradient(to bottom,rgba(0,0,0,.18),transparent 22%,transparent 70%,rgba(0,0,0,.35))}
 @keyframes bgdrift{0%{transform:scale(1.02) translate3d(-.8%,0,0)}100%{transform:scale(1.05) translate3d(.8%,-.8%,0)}}
 @media (prefers-reduced-motion:reduce){.bgw i{animation:none}}
+
+/* now-playing title: slow marquee that fades out at both ends */
+.mq{flex:1;min-width:0;margin-left:14px;overflow:hidden;white-space:nowrap;font-size:13px;color:var(--ink);opacity:.8;text-align:center;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.mqi{display:inline-block}
+.mq.run{text-align:left}
+.mq.run .mqi{animation:mq var(--mqd,14s) linear infinite}
+.mq.run .mqi span{padding-right:48px}
+@keyframes mq{to{transform:translateX(-50%)}}
 /* Scenes picker */
 .scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px}
 .sc{aspect-ratio:1;width:100%;border-radius:15px;border:2px solid transparent}
@@ -433,7 +442,7 @@ label.haskey .khelp{display:none}
     <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg></i>Scene</h3><div class="scenes" id="scenes"></div></div>
     <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18" /> <circle cx="9" cy="18" r="4" /></svg></i>Background music</h3><p class="note" id="munote"></p>
       <div class="row"><label class="btn ghost" style="display:grid;place-items:center;color:#fff">Choose music<input type="file" id="mufile" accept="audio/*,.mp3,.m4a" hidden></label><button type="button" class="btn ghost" id="muoff">Remove</button></div>
-      <label><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></i>Volume</span><input type="range" id="muvol" min="0" max="0.4" step="0.01"></label></div>
+      <label><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></i>Volume<span class="mq" id="muname" hidden><span class="mqi"></span></span></span><input type="range" id="muvol" min="0" max="0.4" step="0.01"></label></div>
     <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" /></svg></i>Voice &amp; display</h3><button type="button" class="btn ghost" id="openvoice">Voice settings</button><label style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">Show subtitles<input type="checkbox" id="capt" style="width:22px;min-height:22px;accent-color:#fff"></label></div>
     <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></svg></i>Check keys</h3><button type="button" class="btn ghost" id="check">Check my keys</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
   </div>
@@ -453,6 +462,6 @@ label.haskey .khelp{display:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796131138"></script>
+<script src="app.js?v=1796131375"></script>
 </body>
 </html>

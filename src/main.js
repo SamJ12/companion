@@ -653,13 +653,13 @@ $('#crnext').addEventListener('click', async () => {
 // ---------- Background music per character (file stays on this phone). Quiet, loops, dips while she talks.
 const music = { el: null, gain: null, id: null };
 const musicVol = () => store.get('muvol', 0.12);
-function stopMusic() { if (music.el) { music.el.pause(); URL.revokeObjectURL(music.el.src); } music.el = null; music.gain = null; music.id = null; }
+function stopMusic() { if (music.el) { music.el.pause(); URL.revokeObjectURL(music.el.src); } music.el = null; music.gain = null; music.id = null; music.name = ''; }
 async function setMusicFor(id) {
   if (music.id === id && music.el) return;
   stopMusic();
   const rec = await idb('readonly', st => st.get('mu:' + id)).catch(() => null);
   if (!rec?.blob || current !== id) return;
-  music.el = Object.assign(new Audio(URL.createObjectURL(rec.blob)), { loop: true, preload: 'auto' }); music.id = id;
+  music.el = Object.assign(new Audio(URL.createObjectURL(rec.blob)), { loop: true, preload: 'auto' }); music.id = id; music.name = rec.name || '';
   musicKick();
 }
 function musicKick() {  // needs a tap first on iPhone; volume works only through Web Audio there
@@ -679,6 +679,12 @@ setInterval(() => {  // fade in, and duck under her voice
 function fillMusic() {
   $('#munote').textContent = `Plays quietly while ${profile.name} is on screen. Stays on this phone.`;
   $('#muvol').value = musicVol(); $('#muoff').hidden = music.id !== current;
+  // Song title from the file name: "Cyberpunk_2077_OST_-_The_Star.mp3" -> "Cyberpunk 2077 OST - The Star"
+  const mq = $('#muname'), title = music.id === current ? (music.name || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/^[0-9a-f]{6,}-/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
+  mq.hidden = !title; if (!title) return;
+  const inner = mq.querySelector('.mqi'); mq.classList.remove('run'); inner.innerHTML = `<span>${esc(title)}</span>`;
+  requestAnimationFrame(() => { if (inner.scrollWidth > mq.clientWidth - 4) {  // too long to fit: scroll slowly, seamless loop
+    inner.innerHTML = `<span>${esc(title)}</span><span>${esc(title)}</span>`; mq.classList.add('run'); mq.style.setProperty('--mqd', Math.max(8, inner.scrollWidth / 2 / 22) + 's'); } });
 }
 $('#mufile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;

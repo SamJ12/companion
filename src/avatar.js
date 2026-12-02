@@ -731,6 +731,7 @@ export class Avatar {
       if (this.poke > 0.5) face.surprised = Math.max(face.surprised || 0, 0);
       const set = (n, w) => { if (this.has(n)) em.setValue(n, Math.min(1, Math.max(0, w))); };
       // every face shape the model has (presets and its own extra ones), except mouth vowels, blink and gaze
+      if (this.faceNamesOf !== em) { this.faceNamesOf = em; this.faceNames = null; }   // recompute for each newly loaded model
       this.faceNames = this.faceNames || em.expressions.map(x => x.expressionName).filter(n => !VOWELS.includes(n) && !/^blink|^look|^neutral$/.test(n));
       for (const n of this.faceNames) set(n, face[n] || 0);
       // Lip-sync works on any model: sounds whose mouth shape the model lacks are sent to the closest shape it has.

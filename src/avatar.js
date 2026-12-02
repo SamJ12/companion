@@ -141,14 +141,14 @@ export class Avatar {
   // trimmed before they reach the GPU: pictures over 2048px are scaled down, and face shapes keep only their
   // shape (not their lighting normals), which halves the memory they take. Looks the same at phone size.
   lighten(root) {
-    const done = new Set(), cap = 2048;
+    const small = new Map(), cap = 2048;   // one smaller copy per picture, shared by every texture that uses it
     root.traverse(o => {
       if (o.isMesh && o.geometry?.morphAttributes?.normal) { delete o.geometry.morphAttributes.normal; }
       for (const m of [].concat(o.material || [])) for (const k in m) {
-        const t = m[k]; if (!t || !t.isTexture || done.has(t)) continue; done.add(t);
-        const im = t.image, w = im?.width || 0, h = im?.height || 0; if (Math.max(w, h) <= cap) continue;
-        const f = cap / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.round(w * f); c.height = Math.round(h * f);
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); try { im.close?.(); } catch { }
+        const t = m[k]; if (!t || !t.isTexture) continue;
+        const im = t.image, w = im?.width || 0, h = im?.height || 0; if (!im || Math.max(w, h) <= cap) continue;
+        let c = small.get(im);
+        if (!c) { const f = cap / Math.max(w, h); c = document.createElement('canvas'); c.width = Math.round(w * f); c.height = Math.round(h * f); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); small.set(im, c); }
         t.image = c; t.needsUpdate = true;
       }
     });

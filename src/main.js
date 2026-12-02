@@ -1,7 +1,7 @@
 const BUILD = '__BUILD__';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
-import { think, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName } from './brain.js';
+import { think, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
@@ -160,7 +160,7 @@ const GESTURES = {
 function caps() {
   const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
   const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
-  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.level >= 3 && !secretUsed && !!avatar.clips?.talk_secret };
+  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.level >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.level, spice: packOf(current).spice || [] };
 }
 function pickDance(aiStyle, userText, mood) {
   const wantNew = /differ|another|other|new|else|again but|change/i.test(userText || '');
@@ -552,7 +552,7 @@ function renderCards() {
   renderDelZone();
   queueMicrotask(renderOffers);
   const cur = packOf(current);
-  $('#adultrow').hidden = current === 'shibu'; $('#adultchk').checked = !!cur.adult;
+  $('#adultrow').hidden = current === 'shibu'; $('#adultchk').checked = !!cur.adult; renderSpice();
   // Built-in characters whose model isn't on this phone yet don't take a whole empty card: they're offered as small
   // "Add Eve" chips instead, and not at all if you already made your own character with that name.
   const waiting = chars().filter(c => c.model === 'private' && !c.imported && !linked[c.id] && c.id !== current);
@@ -689,7 +689,18 @@ async function importModel(e) {
   if (await switchTo(id)) { select('home'); hello(); }
   else if (!pack) { imports.pop(); store.set('imports', imports); }
 }
-$('#adultchk').addEventListener('change', e => { const o = overrides(current); o.adult = e.target.checked; store.set('charprof_' + current, o); });
+$('#adultchk').addEventListener('change', e => { const o = overrides(current); o.adult = e.target.checked; store.set('charprof_' + current, o); renderSpice(); });
+const spiceChips = (picked, key) => `<div class="chips" data-k="${key}">${Object.keys(SPICE).map(k => `<button type="button" class="chip" data-c="${esc(k)}" aria-pressed="${picked.includes(k)}">${esc(k)}</button>`).join('')}</div>`;
+function renderSpice() {
+  const c = packOf(current); $('#spicerow').hidden = current === 'shibu' || !c.adult;
+  $('#spice').innerHTML = Object.keys(SPICE).map(k => `<button type="button" class="chip" data-c="${esc(k)}" aria-pressed="${(c.spice || []).includes(k)}">${esc(k)}</button>`).join('');
+}
+$('#spice').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const o = overrides(current), list = [...(o.spice || packOf(current).spice || [])], k = b.dataset.c, i = list.indexOf(k);
+  if (i >= 0) list.splice(i, 1); else if (list.length < 4) list.push(k); else return toast('Up to 4. Tap one to remove it.');
+  o.spice = list; store.set('charprof_' + current, o); renderSpice();
+});
 // She starts the conversation like a friend would: time, day, weather, her own day, your open threads.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function opener(minGap = 20 * 60 * 1000) {
@@ -798,7 +809,7 @@ const TALKS = { 'Short & punchy': 'short, punchy sentences', Chatty: 'chatty, lo
 const CSTEPS = ['Model', 'Name', 'Personality', 'Way of talking', 'Story', 'Voice', 'Done'];
 let cr = null;
 function openCreator() {
-  cr = { step: 0, id: 'u' + Date.now(), prev: current, model: null, name: '', tagline: '', traits: [], extra: '', talks: [], style: '', backstory: '', hello: '', voice: voice.cfg.elevenVoice, adult: false, saved: false };
+  cr = { step: 0, id: 'u' + Date.now(), prev: current, model: null, name: '', tagline: '', traits: [], extra: '', talks: [], spice: [], style: '', backstory: '', hello: '', voice: voice.cfg.elevenVoice, adult: false, saved: false };
   select('create'); renderCreator();
 }
 async function creatorClosed() {
@@ -828,7 +839,8 @@ function renderCreator() {
     const shot = avatar.snapshot(); if (shot) cr.thumb = shot;
     b.innerHTML = `<div class="grp"><div class="crport"><img src="${cr.thumb || ''}" alt=""><div><b>${esc(cr.name)}</b><span>${esc(cr.tagline || 'Your character')}</span></div></div>
       <p class="note">${esc(personaText())}</p></div>
-      <label class="grp" style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">This character is an adult (18+)<input type="checkbox" id="cradult" ${cr.adult ? 'checked' : ''} style="width:22px;min-height:22px"></label>`;
+      <label class="grp" style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">This character is an adult (18+)<input type="checkbox" id="cradult" ${cr.adult ? 'checked' : ''} style="width:22px;min-height:22px"></label>
+      <div class="grp" id="crspice" ${cr.adult ? '' : 'hidden'}><h3>Intimacy (18+) · pick up to 4</h3>${spiceChips(cr.spice, 'spice')}<p class="note">Used only in 18+ mode. She opens up as your bond grows, never all at once.</p></div>`;
   }
 }
 // ---------- Autofill: from just a name, the AI fills in who they are (known characters from games, anime, film...).
@@ -909,7 +921,8 @@ $('#crbody').addEventListener('click', e => {
   const c = e.target.closest('.chip');
   if (c) {
     const list = cr[c.parentElement.dataset.k], k = c.dataset.c, i = list.indexOf(k);
-    if (i >= 0) list.splice(i, 1); else if (list.length < 5) list.push(k); else return toast('Up to 5. Tap one to remove it.');
+    const max = c.parentElement.dataset.k === 'spice' ? 4 : 5;
+    if (i >= 0) list.splice(i, 1); else if (list.length < max) list.push(k); else return toast(`Up to ${max}. Tap one to remove it.`);
     c.setAttribute('aria-pressed', list.includes(k)); return;
   }
   const vb = e.target.closest('[data-v]');
@@ -918,6 +931,7 @@ $('#crbody').addEventListener('click', e => {
 });
 $('#crbody').addEventListener('input', e => { if (e.target.id === 'crname' && $('#afname')) $('#afname').textContent = e.target.value.trim() || 'them'; });
 $('#crbody').addEventListener('change', async e => {
+  if (e.target.id === 'cradult') { cr.adult = e.target.checked; const g = $('#crspice'); if (g) g.hidden = !cr.adult; return; }
   if (e.target.id === 'crfile') {
     const f = e.target.files[0]; if (!f) return;
     const name = f.name.replace(/\.(vrm|glb)$/i, '');
@@ -946,7 +960,7 @@ $('#crnext').addEventListener('click', async () => {
   // Save: a new character pack with its own memory, voice and portrait
   const id = cr.id;
   imports.push({ id, name: cr.name }); store.set('imports', imports);
-  store.set('charprof_' + id, { name: cr.name, tagline: cr.tagline || 'Your character', persona: personaText(), style: styleText(), backstory: cr.backstory, adult: cr.adult, hello: ['[happy] ' + (cr.hello || `Hey, I'm ${cr.name}. Talk to me.`)] });
+  store.set('charprof_' + id, { name: cr.name, tagline: cr.tagline || 'Your character', persona: personaText(), style: styleText(), backstory: cr.backstory, adult: cr.adult, spice: cr.adult ? cr.spice : [], hello: ['[happy] ' + (cr.hello || `Hey, I'm ${cr.name}. Talk to me.`)] });
   if (cr.voice) { const cv = store.get('charvoice', {}); cv[id] = cr.voice; store.set('charvoice', cv); }
   if (cr.thumb) store.set(TK + id, cr.thumb);
   linked[id] = true; cr.saved = true; cr = null;

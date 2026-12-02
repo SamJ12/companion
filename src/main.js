@@ -451,6 +451,7 @@ function select(t) {
   document.body.classList.toggle('typing', t === 'type');
   if (t === 'type') setTimeout(() => $('#msg').focus(), 50);
   if (t === 'set') { fillSettings(); syncKeyHints(); } if (t === 'voice') { fillVoice(); syncKeyHints(); } if (t === 'chars') renderCards(); if (t === 'bond') renderBond();
+  if (t !== 'bond' && modelFor) loadPendingModel();
 }
 $('#dim').addEventListener('click', () => select(mode === 'keyhelp' && khFrom ? khFrom : (page || 'home')));
 function closeSheets() { const open = mode !== 'home'; if (open) { $('#msg').blur(); select('home'); } return open; }
@@ -519,46 +520,64 @@ function renderBond() {
   $('#bsub').textContent = `Together since ${new Date(r.first).toLocaleDateString()}. Stored only on this phone. Tap ✕ to make her forget something.`;
 }
 
-// ---- character carousel on the Bond page: others peek in from behind, tap one to turn the ring to her ----
-let carRot = null, carBusy = false;
-function carList() { return chars(); }
+// ---- character carousel on the Bond page: the whole badge (picture, ring, level) turns like a wheel ----
+var carRot = null, carBusy = false, modelWait = null, modelFor = null;
+const carList = () => chars().filter(c => !c.imported);
+function carItem(c, main) {
+  const p = packOf(c.id), t = thumbOf(p), g = p.grad || ['rgba(255,255,255,.45)', '#ffffff', '#dfe6ff'];
+  const b = main ? bond : new Bond(c.id), l = b.level, f = l >= LEVEL_XP.length ? 1 : ringFrac(b.progress.frac), L = 339.3, a = f * 2 * Math.PI;
+  const gid = 'bg-' + c.id.replace(/\W/g, '');
+  return `<div class="bitem" data-id="${c.id}"><svg viewBox="0 0 120 120"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset=".55" stop-color="${g[1]}"/><stop offset="1" stop-color="${g[2]}"/></linearGradient></defs>
+    <circle cx="60" cy="60" r="54" class="trk"/><circle cx="60" cy="60" r="54" class="arc" ${main ? 'id="barc"' : ''} stroke="url(#${gid})" stroke-dasharray="${L}" stroke-dashoffset="${main ? L : (L * (1 - f)).toFixed(1)}"/>
+    <circle r="4.2" class="tip" ${main ? 'id="btip" cx="114" cy="60"' : `cx="${(60 + 54 * Math.cos(a)).toFixed(1)}" cy="${(60 + 54 * Math.sin(a)).toFixed(1)}"`}/></svg>
+    <div class="face">${t ? `<img src="${t}" alt="">` : esc((p.name || '?')[0])}</div><span class="lvchip">LV <b ${main ? 'id="blv"' : ''}>${l}</b></span></div>`;
+}
 function carPlace(rot, list) {
-  const n = list.length, els = $$('#bcar .cf');
-  els.forEach((el, i) => {
+  const n = list.length;
+  $$('#bcar .bitem').forEach((el, i) => {
     let d = i - rot; if (n > 1) { d = ((d % n) + n) % n; if (d > n / 2) d -= n; }
-    if (n === 2 && Math.abs(d) === 1 && Math.abs(rot - Math.round(rot)) < 1e-6) d = 1;   // with two, the other one waits on the right
-    const a = Math.abs(d), s = 1 - .3 * Math.min(a, 1.4), op = a <= 1 ? 1 - .5 * a : Math.max(0, .5 * (1.5 - a) / .5);
-    el.style.transform = `translateX(${(d * 88).toFixed(1)}px) translateZ(${(-a * 60).toFixed(1)}px) rotateY(${(-d * 32).toFixed(1)}deg) scale(${s.toFixed(3)})`;
+    if (n === 2 && Math.abs(Math.abs(d) - 1) < 1e-6) d = 1;   // with two, the other one waits on the right
+    const a = Math.abs(d), s = 1 - .34 * Math.min(a, 1.4), op = a <= 1 ? 1 - .45 * a : Math.max(0, .55 * (1.5 - a) / .5);
+    el.style.transform = `perspective(700px) translateX(${(d * 96).toFixed(1)}px) translateZ(${(-a * 70).toFixed(1)}px) rotateY(${(-d * 34).toFixed(1)}deg) scale(${s.toFixed(3)})`;
     el.style.opacity = op.toFixed(3); el.style.zIndex = String(10 - Math.round(a * 4));
-    el.style.filter = `brightness(${(1 - .3 * Math.min(a, 1)).toFixed(2)}) blur(${(Math.min(a, 1) * 1.2).toFixed(2)}px)`;
-    el.classList.toggle('side', a > .5); el.style.pointerEvents = a > .5 && a < 1.2 ? 'auto' : a <= .5 ? 'auto' : 'none';
+    el.style.filter = a < .02 ? 'none' : `brightness(${(1 - .3 * Math.min(a, 1)).toFixed(2)}) blur(${(Math.min(a, 1) * 1.1).toFixed(2)}px)`;
+    el.classList.toggle('side', a > .5); el.style.pointerEvents = a < 1.2 ? 'auto' : 'none';
   });
 }
 function renderCar() {
   if (carBusy) return;
   const list = carList(), i = Math.max(0, list.findIndex(c => c.id === current));
-  $('#bcar').innerHTML = list.map(c => { const p = packOf(c.id), t = thumbOf(p); return `<div class="cf" data-id="${c.id}">${t ? `<img src="${t}" alt="">` : esc((p.name || '?')[0])}</div>`; }).join('');
+  $('#bcar').innerHTML = list.map(c => carItem(c, c.id === current)).join('');
   carRot = i; carPlace(i, list);
 }
-function carTurn(to, ms = 650) {
-  const list = carList(), n = list.length; let from = carRot, delta = to - from;
+function carTurn(to, ms = 720) {
+  const list = carList(), n = list.length, from = carRot; let delta = to - from;
   if (n > 1) { delta = ((delta % n) + n) % n; if (delta > n / 2) delta -= n; }
-  if (n === 2) delta = Math.abs(delta) || 1;
-  return new Promise(res => { const t0 = performance.now(), ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-    const step = now => { const k = Math.min(1, (now - t0) / ms); carRot = from + delta * ease(k); carPlace(carRot, list); if (k < 1) requestAnimationFrame(step); else { carRot = to; carPlace(to, list); res(); } };
+  return new Promise(res => { const t0 = performance.now(), ez = x => 1 - Math.pow(1 - x, 4);
+    const step = now => { const k = Math.min(1, (now - t0) / ms); carRot = from + delta * ez(k); carPlace(carRot, list); if (k < 1) requestAnimationFrame(step); else { carRot = to; carPlace(to, list); res(); } };
     requestAnimationFrame(step); });
 }
+// her stats come first; the 3D model follows once you've settled (or as soon as you leave this page)
+async function loadPendingModel() {
+  clearTimeout(modelWait); modelWait = null;
+  if (!modelFor) return; if (switching) { modelWait = setTimeout(loadPendingModel, 400); return; }
+  const id = modelFor, c = chars().find(x => x.id === id); modelFor = null; if (!c) return;
+  const url = await modelUrl(c); if (!url) return;
+  switching = true; const ok = await loadModel(url, null); switching = false;
+  if (current !== id) { modelFor = current; return loadPendingModel(); }
+  if (ok && !store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(); if (t) { store.set(TK + id, t); renderCards(); } }, 1600);
+}
 $('#bcar').addEventListener('click', async e => {
-  const el = e.target.closest('.cf'); if (!el || carBusy) return;
+  const el = e.target.closest('.bitem'); if (!el || carBusy) return;
   const id = el.dataset.id; if (id === current) return;
-  const list = carList(), to = list.findIndex(c => c.id === id), back = current, sh = $('#sh-bond'), ring = $('#sh-bond .bring');
-  carBusy = true; sh.classList.add('swap'); ring.classList.add('spin');
-  await carTurn(to);
-  const ok = await switchTo(id, { quiet: true });
-  carBusy = false;
-  if (!ok) { await (async () => { carBusy = true; await carTurn(list.findIndex(c => c.id === back)); carBusy = false; })(); }
-  renderBond(); $('#sh-bond .sbody').scrollTop = 0;
-  requestAnimationFrame(() => { sh.classList.remove('swap'); ring.classList.remove('spin'); });
+  const c = chars().find(x => x.id === id); if (!c) return;
+  if (!(await modelUrl(c))) return askForModel(c);
+  const list = carList(), to = list.findIndex(x => x.id === id), sh = $('#sh-bond');
+  carBusy = true; sh.classList.add('swap'); voice.stop(); runId++;
+  await Promise.all([carTurn(to), new Promise(r => setTimeout(r, 280)).then(() => activate(id, true))]);
+  carBusy = false; renderBond(); $('#sh-bond .sbody').scrollTop = 0;
+  requestAnimationFrame(() => sh.classList.remove('swap'));
+  modelFor = id; clearTimeout(modelWait); modelWait = setTimeout(loadPendingModel, 1800);
 });
 function renderPaths() {
   const P = paths(), s = P.s, open = P.open(romanceOn());
@@ -685,13 +704,13 @@ async function switchTo(id, { quiet = false } = {}) {
   if (!ok || !chars().some(x => x.id === id)) return false;   // deleted while loading: never bring her back
   activate(id); return true;
 }
-function activate(id) {
+function activate(id, later = false) {
   const c = chars().find(x => x.id === id); if (!c) return;
   current = id; store.set('current', id); loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
   bond = new Bond(id); life = new Life(id); history = bond.history(); secretUsed = false; lastDance = null;
   applyCharVoice(id);
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
-  if (!store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(); if (t) { store.set(TK + id, t); renderCards(); } }, 1600);
+  if (!later && !store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(); if (t) { store.set(TK + id, t); renderCards(); } }, 1600);
 }
 let wantModelFor = null;
 const linkInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.vrm,.glb', hidden: true });

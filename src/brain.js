@@ -6,6 +6,7 @@ import { EMOTIONS } from './avatar.js';
 export const PROVIDERS = {
   demo: { label: 'Demo (no key needed)' },
   openai: { label: 'OpenAI-compatible (OpenAI, OpenRouter, Groq, Ollama…)', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  openrouter: { label: 'OpenRouter (free models)', base: 'https://openrouter.ai/api/v1', model: 'openrouter/free' },
   anthropic: { label: 'Anthropic Claude', base: 'https://api.anthropic.com/v1', model: 'claude-haiku-4-5' },
   gemini: { label: 'Google AI Studio (Gemini)', base: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-3.8-flash' },
 };
@@ -90,13 +91,20 @@ export async function ask(cfg, sys, msgs, maxTokens) {
   const base = (cfg.base || PROVIDERS[p].base).replace(/\/$/, '');
   const model = cfg.model || PROVIDERS[p].model;
   let res, data;
-  if (p === 'openai') {
-    res = await fetch(base + '/chat/completions', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', ...(cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}) },
-      body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...msgs.map(forOpenAI)], temperature: 0.9, max_tokens: maxTokens }),
-    });
-    data = await res.json(); if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
-    return data.choices[0].message.content;
+  if (p === 'openai' || p === 'openrouter') {
+    // OpenRouter: free models come and go, so if the chosen one is gone/busy, fall back to its free router
+    const tries = p === 'openrouter' ? [model, 'openrouter/free'].filter((m, i, a) => a.indexOf(m) === i) : [model];
+    for (const m of tries) {
+      res = await fetch(base + '/chat/completions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}), ...(p === 'openrouter' ? { 'X-Title': 'Companion' } : {}) },
+        body: JSON.stringify({ model: m, messages: [{ role: 'system', content: sys }, ...msgs.map(forOpenAI)], temperature: 0.9, max_tokens: maxTokens }),
+      });
+      data = await res.json().catch(() => ({}));
+      if (res.ok && data.choices?.length) break;
+      if (!(p === 'openrouter' && [400, 404, 429, 502, 503].includes(res.status))) break;
+    }
+    if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
+    return data.choices?.[0]?.message?.content || '';
   }
   if (p === 'anthropic') {
     res = await fetch(base + '/messages', {

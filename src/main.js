@@ -1359,7 +1359,8 @@ renderLevel(); applyScene(); setMood('neutral');
 avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__lvup = l => levelUp(l); window.__music = music;
 (async () => {
   await migrate();
-  const crashed = store.get('loadingModel', null); store.set('loadingModel', null);
+  let crashed = store.get('loadingModel', null); store.set('loadingModel', null);
+  if (/[?&]safe\b/.test(location.search) && current !== 'shibu') crashed = current;   // ?safe opens with Shibu
   if (crashed && crashed === current && crashed !== 'shibu') { setTimeout(() => toast(`${packOf(crashed).name} was too heavy for this device and closed the app, so Shibu opened instead.`, 7000), 1500); current = 'shibu'; }
   if (current !== 'shibu' && await switchTo(current, { quiet: true })) return;
   current = 'shibu'; await switchTo('shibu', { quiet: true });

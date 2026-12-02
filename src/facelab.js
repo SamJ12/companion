@@ -85,6 +85,20 @@ export function initFaceLab({ avatar, store, current, toast, perform, voice }) {
   $('#fl-save').addEventListener('click', () => {
     if (look) return toast('Looks are for trying out. Tap a mood (Smile, Angry…) to save a face for it.'); const r = recipesFor(store, current()) || {}; r[emo] = { ...work }; store.set('faces_' + current(), r); avatar.recipes = r; toast(LABEL[emo] + ' saved for this character.'); });
   $('#fl-x').addEventListener('click', close);
+  // Temporary test strip on the right edge of the home screen: one tap = her face changes right away.
+  const side = document.createElement('div'); side.id = 'fl-side';
+  side.innerHTML = `<button type="button" data-off>Off</button>` + EMOTIONS.map(e => `<button type="button" data-se="${e}">${LABEL[e].split(' /')[0]}</button>`).join('')
+    + LOOKS.map(([n], i) => `<button type="button" data-sl="${i}">${n}</button>`).join('')
+    + TALKS.map(([n], i) => `<button type="button" class="t" data-st="${i}">${n.replace('Talk: ', '🗣 ')}</button>`).join('');
+  document.body.appendChild(side);
+  side.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    side.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b && !b.dataset.st));
+    if (b.dataset.off !== undefined) { stopLaugh(); look = null; avatar.labFace = null; return; }
+    if (b.dataset.se) { pick(b.dataset.se); return; }
+    if (b.dataset.sl) { pickLook(+b.dataset.sl); return; }
+    if (b.dataset.st) say(TALKS[+b.dataset.st][1]);
+  });
   function open() { el.hidden = false; document.body.classList.add('lab'); avatar.setFraming?.('face'); pick(emo); }
   function close() { stopLaugh(); look = null; el.hidden = true; document.body.classList.remove('lab'); avatar.labFace = null; }
   return { open, close };

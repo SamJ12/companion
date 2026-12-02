@@ -3,7 +3,6 @@ import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
 import { think, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
 import { Paths, PATHS, TIER_PTS } from './paths.js';
-import { initFaceLab } from './facelab.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
@@ -1273,10 +1272,7 @@ async function checkUpdate() {
 setInterval(checkUpdate, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 
-// ---------- Face lab (temporary): Settings › Face lab
-avatar.recipes = store.get('faces_' + current, null);
-const faceLab = initFaceLab({ avatar, store, current: () => current, toast, perform, voice });
-$('#openlab')?.addEventListener('click', () => { select('home'); setTimeout(() => faceLab.open(), 350); });
+avatar.recipes = store.get('faces_' + current, null);   // faces tuned earlier stay in use
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');

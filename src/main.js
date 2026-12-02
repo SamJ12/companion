@@ -470,24 +470,20 @@ chipEl.addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b || chipEl.classList.contains('leaving')) return;
   try { navigator.vibrate && navigator.vibrate([8, 30, 14]); } catch { }
   if (b.dataset.no) { chipEl.classList.add('leaving'); setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); refreshChips(600); }, 450); return; }
-  // iMessage-style: your pick becomes a sent message. It springs up and over to the right like a bubble leaving the
-  // keyboard, stretching a little as it moves, takes her colour and a little tail, then quietly fades as she answers.
-  const r = b.getBoundingClientRect(), sent = b.cloneNode(true);
-  sent.className = 'sentbub'; sent.removeAttribute('style');
-  Object.assign(sent.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  document.body.appendChild(sent); b.style.visibility = 'hidden';
-  const dx = (innerWidth - 16 - r.width) - r.left, up = -72;
-  sent.animate([
-    { transform: 'translate(0,0) scale(.97,1.03)', offset: 0 },
-    { transform: `translate(${dx * .55}px,${up * .7}px) scale(1.04,.96)`, offset: .38 },
-    { transform: `translate(${dx * 1.02}px,${up * 1.06}px) scale(.985,1.02)`, offset: .7 },
-    { transform: `translate(${dx}px,${up}px) scale(1)`, offset: 1 },
-  ], { duration: 620, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'forwards' });
-  setTimeout(() => sent.classList.add('tinted'), 90);
-  setTimeout(() => { const f = sent.animate([{ opacity: 1, transform: `translate(${dx}px,${up}px)` }, { opacity: 0, transform: `translate(${dx}px,${up - 14}px) scale(.96)` }], { duration: 380, easing: 'ease-in', fill: 'forwards' }); f.onfinish = () => sent.remove(); }, 1500);
+  // The feel, not the look: a soft jelly squish where it is (like a water drop under your finger), then it settles
+  // and melts away in place. Nothing moves across the screen.
+  b.animate([
+    { transform: 'scale(1)', opacity: 1, filter: 'blur(0)' },
+    { transform: 'scale(.9,.86)', offset: .16 },
+    { transform: 'scale(1.06,.97)', offset: .38 },
+    { transform: 'scale(.98,1.03)', offset: .55, opacity: 1 },
+    { transform: 'scale(1)', offset: .68, opacity: .9, filter: 'blur(0)' },
+    { transform: 'scale(.9)', opacity: 0, filter: 'blur(4px)' },
+  ], { duration: 620, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' });
+  b.classList.add('chosen');
   if (b.dataset.act) nextGesture = b.dataset.act;
   chipEl.classList.add('leaving');
-  setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 420);
+  setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 600);
 });
 // When you're just looking at her for a while, the bubbles quietly swap for a fresh set.
 setInterval(() => { if (chipEl.classList.contains('on') && mode === 'home' && !busy && !avatar.talkTarget && Date.now() - lastAct > 45000 && !chipEl.querySelector('.offer')) { hideChips(); setTimeout(() => showChips(pickChips(6)), 650); lastAct = Date.now() - 20000; } }, 5000);

@@ -189,6 +189,14 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .stat .row2{margin:0;align-items:baseline}.stat .row2 b{font-size:13px;font-weight:600;color:var(--dim)}.stat .row2 span{font-size:20px;font-weight:700;color:var(--ink)}
 .stat .bar{height:5px}.stat .bar i{background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3));box-shadow:0 0 10px color-mix(in srgb,var(--acc) 70%,transparent)}
 .stat em{font-style:normal;font-size:12px;color:var(--dim)}
+.paths{display:grid;gap:10px}.path{padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);display:grid;gap:7px}
+.path .row2{margin:0;align-items:baseline}.path .row2 b{font-size:13px;font-weight:600;color:var(--dim)}.path .row2 span{font-size:16px;font-weight:700;color:var(--ink)}
+.path .bar{height:5px}.path .bar i{background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3))}.path em{font-style:normal;font-size:12px;color:var(--dim)}.path em.ready{color:var(--ink)}
+.path .pips{display:flex;gap:4px}.path .pips i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.14)}.path .pips i.on{background:var(--acc)}
+.moments{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mo{aspect-ratio:3/4;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;justify-content:flex-end;padding:8px;overflow:hidden;position:relative}
+.mo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}.mo b,.mo span{position:relative;font-size:12px;line-height:1.25}.mo span{color:var(--dim);font-size:11px}.mo.lock{align-items:center;justify-content:center;color:var(--dim);font-size:22px;font-weight:700}
+.mo:not(.lock){background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 30%,transparent),rgba(255,255,255,.04))}
+.quest{margin:0;font-size:15px;line-height:1.4}
 .road{list-style:none;margin:0;padding:0 0 0 6px;display:grid;gap:0}
 .road li{position:relative;padding:0 0 14px 22px;font-size:14px;color:var(--ink)}
 .road li:last-child{padding-bottom:0}
@@ -428,6 +436,9 @@ body.bd3d #vig{display:block}
     </div>
     <div class="stats" id="bstats"></div>
     <div class="facts" id="bfacts"></div>
+    <div class="grp" id="bquestg" hidden><h3>Her challenge today</h3><p class="quest" id="bquest"></p></div>
+    <div class="grp"><h3>Your paths</h3><div class="paths" id="bpaths"></div><p class="note">How you talk to her decides where this goes. Some doors only open at the right moment.</p></div>
+    <div class="grp"><h3>Moments</h3><div class="moments" id="bmoments"></div></div>
     <div class="grp"><h3>Your road together</h3><ul class="road" id="bunl"></ul></div>
     <div class="grp" id="blifeg" hidden><h3>Her life lately</h3><div class="blife" id="blife"></div></div>
     <div class="grp" id="bjokeg" hidden><h3>Just between you two</h3><ul class="mems" id="bjokes"></ul></div>
@@ -508,6 +519,6 @@ body.bd3d #vig{display:block}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796171563"></script>
+<script src="app.js?v=1796172751"></script>
 </body>
 </html>

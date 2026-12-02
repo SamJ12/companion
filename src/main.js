@@ -2,6 +2,7 @@ const BUILD = '__BUILD__';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
 import { think, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
+import { Paths, PATHS, TIER_PTS } from './paths.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
@@ -36,7 +37,9 @@ let bond = new Bond(current);
 let life = new Life(current);
 let place = null;   // their city + weather, only if they switched it on
 const refreshPlace = (ask = false) => prefs.locate ? getPlace(ask).then(p => (place = p)).catch(() => null) : Promise.resolve(null);
-const mind = () => bond.prompt() + '\n' + life.prompt(bond.level, place);
+const paths = () => new Paths(bond);
+const romanceOn = () => !!packOf(current).adult && (prefs.mode || 'normal') !== 'family';
+const mind = () => bond.prompt() + '\n' + paths().prompt({ adult: romanceOn(), level: bond.level }) + '\n' + life.prompt(bond.level, place);
 let history = bond.history(), busy = false, runId = 0;
 
 // ---------- small UI helpers
@@ -160,7 +163,7 @@ const GESTURES = {
 function caps() {
   const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
   const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
-  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.level >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.level, spice: packOf(current).spice || [] };
+  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.level >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.level, spice: packOf(current).spice || [], romanceTier: paths().s.tier.romance };
 }
 function pickDance(aiStyle, userText, mood) {
   const wantNew = /differ|another|other|new|else|again but|change/i.test(userText || '');
@@ -255,6 +258,10 @@ async function send(text) {
   reply = bx.text;
   if (bx.nick && !bond.rel.nickname) { bond.rel.nickname = bx.nick; bond.persist(); }
   const dlt = bx.delta || guessBond(userText); turnRude = (dlt.trust || 0) < 0;
+  const pv = paths().parse(reply, { adult: romanceOn() }); reply = pv.text;
+  paths().apply(dlt, { adult: romanceOn(), lowMood: /sad|down|tired|stress|rough|bad|lonely|exhaust/i.test(life.s.day?.mood || ''), questDone: pv.questDone });
+  if (pv.questDone) setTimeout(() => toast('Challenge complete! Bonus bond points.', 3500), 2500);
+  for (const mo of pv.moments) setTimeout(() => newMoment(mo), 2200);
   life.feel(dlt, userText); life.seen();
   if (/\[told\]/i.test(reply)) { life.told(); reply = reply.replace(/\[told\]/gi, ''); }
   const xp0 = bond.rel.xp; const up = bond.apply({ ...dlt, words: userText.trim().split(/\s+/).length }); xpPop(bond.rel.xp - xp0);
@@ -267,6 +274,14 @@ async function send(text) {
   if (brainCfg.provider !== 'demo') life.ensureDay(brainCfg, profile, nowContext(place)).catch(() => { });   // a new day started mid-chat
   await perform(reply);
   checkLevel();
+}
+// A key Moment just happened: celebrate it, keep it in the album; some tiers come with a selfie from her.
+function newMoment(mo) {
+  toast(`✦ New Moment: ${mo.name}`, 5000);
+  if (mo.tier === 4) setTimeout(() => {
+    const shot = avatar.snapshot(360, 480);
+    if (shot) { store.set(`selfie_${current}_${mo.id}`, shot); toast(`${profile.name} sent you a selfie. It's in your Moments.`, 5000); }
+  }, 2500);
 }
 function checkLevel() {
   const l = bond.level;
@@ -470,8 +485,25 @@ function renderBond() {
   $('#bunl').innerHTML = UNLOCKS.map(([lv, txt]) => { const done = lv <= l, nx = lv === nextLv;
     const first = nx && !shownNext; if (nx) shownNext = true; return `<li class="${done ? '' : nx ? 'next lock' : 'lock'}"><em>LEVEL ${lv}${first ? ' · NEXT' : ''}</em>${esc(txt)}</li>`; }).join('');
   $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li><span style="color:var(--dim)">Nothing yet. Tell ${esc(profile.name)} about yourself.</span></li>`;
+  renderPaths();
   renderLife();
   $('#bsub').textContent = `Together since ${new Date(r.first).toLocaleDateString()}. Stored only on this phone. Tap ✕ to make her forget something.`;
+}
+function renderPaths() {
+  const P = paths(), s = P.s, open = P.open(romanceOn());
+  $('#bpaths').innerHTML = open.map(k => {
+    const d = PATHS[k], t = s.tier[k], lo = TIER_PTS[t - 1] ?? 0, hi = TIER_PTS[t], m = P.ready(k);
+    const f = t >= 5 ? 1 : Math.max(0, Math.min(1, (s.pts[k] - lo) / (hi - lo)));
+    const next = t >= 5 ? '<em>The top. Nothing left to prove.</em>' : m ? '<em class="ready">✦ A moment is waiting to happen…</em>' : `<em>Next: ??? · ${esc(d.moments[t].hint)}</em>`;
+    return `<div class="path"><div class="row2"><b>${d.name}</b><span>${d.tiers[t - 1]}</span></div><div class="bar"><i style="width:0" data-w="${Math.round(f * 100)}"></i></div><div class="pips">${d.tiers.map((_, i) => `<i class="${i < t ? 'on' : ''}"></i>`).join('')}</div>${next}</div>`;
+  }).join('');
+  requestAnimationFrame(() => $$('#bpaths .bar i').forEach(i => i.style.width = i.dataset.w + '%'));
+  const got = s.moments.filter(m => open.includes(m.path)), total = open.reduce((a, k) => a + 4, 0);
+  $('#bmoments').innerHTML = got.map(m => { const pic = store.get(`selfie_${current}_${m.id}`, null);
+    return `<div class="mo">${pic ? `<img src="${pic}" alt="">` : ''}<b>${esc(m.name)}</b><span>${new Date(m.t).toLocaleDateString()}</span></div>`; }).join('')
+    + Array.from({ length: Math.max(0, total - got.length) }, () => '<div class="mo lock">?</div>').join('');
+  const q = P.quest(bond.level, romanceOn());
+  $('#bquestg').hidden = !q; if (q) $('#bquest').innerHTML = (q.done ? '✓ ' : '') + esc(q.text) + (q.done ? ' <span style="color:var(--dim)">(done)</span>' : '');
 }
 function renderLife() {
   const w = life.s.world, d = life.s.day, pod = ['morning', 'afternoon', 'evening', 'night'];

@@ -83,7 +83,7 @@ export class Bond {
     if (l >= 2 && r.nickname) lines.push(`You call them "${r.nickname}" sometimes.`);
     if (l >= 2 && !r.nickname) lines.push('Come up with a cute nickname for them and use it; announce it once with [nick:NAME].');
     if (this.mem.length) lines.push('What you remember about them (bring things up naturally, do not list them):\n- ' + this.mem.slice(-25).map(m => m.text).join('\n- '));
-    lines.push('At the very end of every reply add one hidden tag rating how their LAST message made you feel, each from -2 to 2: [bond:trust=N,affection=N,fun=N]');
+    lines.push('At the very end of every reply add one hidden tag rating their LAST message, each from -2 to 2: trust (kind, honest), affection (warm, sweet), fun (made you laugh, played along), flirt (flirted with you), support (cared about you, comforted you), banter (teasing, scheming, daring). Example: [bond:trust=1,affection=0,fun=2,flirt=0,support=0,banter=1]');
     return lines.join('\n');
   }
 }
@@ -104,9 +104,12 @@ export function extractBond(text) {
 export function guessBond(userText) {
   const t = userText.toLowerCase();
   if (/stupid|dumb|hate you|shut up|idiot|ugly/.test(t)) return { trust: -2, affection: -1 };
-  if (/cute|pretty|love|beautiful|thank|sweet|adorable/.test(t)) return { affection: 2, trust: 1 };
+  if (/cute|pretty|beautiful|gorgeous|sexy|kiss|date/.test(t)) return { affection: 2, trust: 1, flirt: 2 };
+  if (/love|thank|sweet|adorable/.test(t)) return { affection: 2, trust: 1 };
+  if (/dare|bet|prank|plan|heist/.test(t)) return { fun: 1, banter: 2 };
   if (/haha|lol|joke|funny|lmao/.test(t)) return { fun: 2 };
   if (/sad|tired|lonely|bad day/.test(t)) return { trust: 1 };
+  if (/how are you|you okay|proud of you|here for you/.test(t)) return { trust: 1, support: 2 };
   return { fun: 0 };
 }
 

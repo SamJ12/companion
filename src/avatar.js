@@ -24,7 +24,7 @@ export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relax
 export const DEFAULT_FACES = () => JSON.parse(JSON.stringify(FACES));
 const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
 // Mouth opening per emotion: [gain, soft max]. Normal conversation is roughly half open at most.
-const MOUTH = { neutral: [0.55, 0.5], relaxed: [0.5, 0.45], happy: [0.65, 0.6], shy: [0.4, 0.35], tired: [0.4, 0.35], sad: [0.45, 0.4], surprised: [0.8, 0.75], angry: [0.9, 0.85] };
+const MOUTH = { neutral: [0.55, 0.5], relaxed: [0.5, 0.45], happy: [0.6, 0.55], shy: [0.4, 0.35], tired: [0.4, 0.35], sad: [0.45, 0.4], surprised: [0.62, 0.55], angry: [0.62, 0.55] };   // even shouting stays a human-sized mouth
 
 // Body language per emotion, in VRM1 axis convention: [x, y, z] radians.
 // x+ = bend forward / nod down, y+ = turn to own left, z = roll (left arm z- = down).
@@ -509,7 +509,7 @@ export class Avatar {
     let g = 0, c = 0, tw = 0;
     for (const e of EMOTIONS) { const w = this.emoW?.[e] || 0; if (!w) continue; const [eg, ec] = MOUTH[e] || MOUTH.neutral; g += eg * w; c += ec * w; tw += w; }
     if (tw) { g /= tw; c /= tw; } else [g, c] = MOUTH.neutral;
-    const loud = this.loud || 0; g += 0.3 * loud; c = Math.min(1, c + 0.35 * loud);
+    const loud = this.loud || 0; g += 0.12 * loud; c = Math.min(0.65, c + 0.1 * loud);
     for (const v of VOWELS) { const raw = (weights[v] || 0) * open * g; this.mouthTarget[v] = raw > 0 ? c * Math.tanh(raw / c) : 0; }
   }
   setTalking(on) {

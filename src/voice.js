@@ -309,9 +309,12 @@ export class Voice {
         let lo = 0, mid = 0, hi = 0;
         for (let i = 0; i < data.length; i++) { const f = i * hz, v = data[i] / 255; if (f < 600) lo += v; else if (f < 1800) mid += v; else if (f < 4000) hi += v; }
         lo /= 600 / hz; mid /= 1200 / hz; hi /= 2200 / hz;
-        const open = Math.min(1, (lo + mid + hi) * 2.2);
+        // Gentle, like the tested text lip-sync: loud audio no longer throws the jaw wide open
+        const raw = Math.min(1, (lo + mid + hi) * 1.6);
+        this.openS = (this.openS || 0) + (raw - (this.openS || 0)) * 0.35;   // smooth frame to frame
+        const open = Math.min(0.7, this.openS);
         const shape = hi > mid * 1.1 ? 'ee' : lo > mid * 1.3 ? 'ou' : mid > lo ? 'aa' : 'oh';
-        this.avatar.setMouth({ [shape]: 1, ih: hi * 0.5 }, open);
+        this.avatar.setMouth({ [shape]: shape === 'aa' ? 0.8 : 1, ih: hi * 0.4 }, open);
         requestAnimationFrame(step);
       };
       step();

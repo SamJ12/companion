@@ -469,7 +469,10 @@ header{align-items:flex-start}
 #moodq{margin-left:auto;position:relative;display:block;height:38px;padding:0;border-radius:19px;font:inherit;color:var(--fg);cursor:pointer;overflow:hidden;text-align:left;-webkit-tap-highlight-color:transparent;
   transition:width .75s cubic-bezier(.22,1.2,.36,1),height .55s cubic-bezier(.22,1.15,.36,1),border-radius .5s ease,transform .5s cubic-bezier(.25,1.4,.45,1)}
 #moodq .row{position:absolute;top:0;right:0;height:38px;width:max-content;display:flex;align-items:center;gap:12px;padding:0 4px 0 18px;white-space:nowrap}
-#moodq .tx{display:grid;gap:1px;text-align:right;transition:opacity .35s ease .18s,transform .5s cubic-bezier(.22,1.2,.36,1) .12s}
+#moodq .tx{display:grid;gap:1px;justify-items:end;transition:opacity .35s ease .18s,transform .6s cubic-bezier(.22,1.1,.36,1)}
+#moodq .tx b,#moodq .tx small{transition:transform .6s cubic-bezier(.22,1.1,.36,1)}
+#moodq.open .tx{transform:translateX(calc(-1 * var(--sh,0px)))}
+#moodq.open .tx small{transform:translateX(calc(-1 * var(--sh2,0px)))}
 #moodq .tx b{font-weight:600;font-size:15px;line-height:1.15;letter-spacing:.1px}
 #moodq .tx small{font-size:12px;line-height:1.2;color:var(--dim);letter-spacing:.2px}
 #moodq.closed .tx{opacity:0;transform:translateX(10px);transition:none}
@@ -478,10 +481,11 @@ header{align-items:flex-start}
   box-shadow:0 0 14px color-mix(in srgb,var(--mq) 60%,transparent),inset 0 -2px 6px rgba(0,0,0,.25);animation:mqin .7s cubic-bezier(.22,1.6,.4,1) both,mqbreathe 3.6s ease-in-out .7s infinite}
 @keyframes mqbreathe{0%,100%{box-shadow:0 0 10px color-mix(in srgb,var(--mq) 45%,transparent),inset 0 -2px 6px rgba(0,0,0,.25)}50%{box-shadow:0 0 20px color-mix(in srgb,var(--mq) 75%,transparent),inset 0 -2px 6px rgba(0,0,0,.2)}}
 #moodq .ic{width:16px;height:16px;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
-#moodq .fill{position:absolute;top:0;bottom:0;right:0;width:var(--p,6%);max-width:100%;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--mq) 22%,transparent) 30%,color-mix(in srgb,var(--mq) 34%,transparent));
+#moodq .fill{position:absolute;top:-10px;bottom:-10px;right:-10px;width:calc(var(--p,6%) + 70px);max-width:calc(100% + 10px);pointer-events:none;
+  background:color-mix(in srgb,var(--mq) 34%,transparent);
+  -webkit-mask-image:radial-gradient(ellipse at 100% 50%,#000 0%,rgba(0,0,0,.55) 35%,transparent 70%);mask-image:radial-gradient(ellipse at 100% 50%,#000 0%,rgba(0,0,0,.55) 35%,transparent 70%);
   transition:width 1.6s cubic-bezier(.3,1,.4,1)}
-#moodq .fill::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.14) 50%,transparent 70%);background-size:250% 100%;animation:mqshine 4.5s ease-in-out infinite}
+#moodq .fill::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.16) 50%,transparent 70%);background-size:250% 100%;animation:mqshine 4.5s ease-in-out infinite}
 @keyframes mqshine{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
 #moodq .fill{transition:width 1.6s cubic-bezier(.3,1,.4,1),opacity .3s}#moodq.open .fill{opacity:0}
 #moodq.done .ic{animation:mqbeat 2.4s ease-in-out infinite}
@@ -636,6 +640,6 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796238837"></script>
+<script src="app.js?v=1796239095"></script>
 </body>
 </html>

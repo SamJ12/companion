@@ -299,7 +299,69 @@ $('#msg').addEventListener('blur', () => !busy && avatar.listen(false));
 // Voice input (works in the app / normal browsers; blocked inside the Claude preview)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
+// ---- Music-friendly mic: while your music plays, Apple's built-in dictation switches the iPhone into "phone call"
+// audio (crunchy, quiet, mono music). Instead we record the mic ourselves with Apple's call-processing turned off,
+// so the music keeps playing untouched, and Google (your AI Studio key) writes down what you said, ignoring the music.
+const geminiKey = () => voice.cfg.googleKey || brainCfg.saved?.gemini?.key || (brainCfg.provider === 'gemini' ? brainCfg.key : '');
+const musicOn = () => !!(music.el && !music.el.paused && music.gain && music.gain.gain.value > 0.01);
+let mrec = null;
+async function transcribe(blob) {
+  const b64 = await new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
+  const body = { contents: [{ role: 'user', parts: [{ text: 'Write down exactly what the person speaking into the microphone says. There may be music playing in the background: ignore the music and any song lyrics. Reply with only their words, nothing else. If nobody speaks, reply with nothing.' }, { inline_data: { mime_type: (blob.type || 'audio/mp4').split(';')[0], data: b64 } }] }], generationConfig: { temperature: 0 } };
+  for (const m of ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash']) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey() }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) return (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim().replace(/^["']|["']$/g, '');
+    if (!(res.status === 404 || /no longer available|not found/i.test(data.error?.message || ''))) throw new Error(data.error?.message || 'error ' + res.status);
+  }
+  return '';
+}
+async function startMusicTalk(opt = {}) {
+  if (mrec) { mrec.finish(); return; }   // second tap = done talking
+  const nav = $('nav'), ctx = voice.ctx;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }); }
+  catch { return false; }
+  voice.stop(); avatar.listen(true); $('#mic').classList.add('live'); if (hf.on) nav.classList.add('listening');
+  caption('<span style="opacity:.6">Listening…</span>');
+  const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), parts = [];
+  mr.ondataavailable = e => e.data.size && parts.push(e.data);
+  // voice detection on top of the music: learn the room+music level first, then wait for you to rise above it
+  const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 1024; src.connect(an);
+  const buf = new Float32Array(an.fftSize); let base = 0, n = 0, spoke = false, quietFor = 0, t0 = performance.now(), ended = false;
+  const level = () => { an.getFloatTimeDomainData(buf); let e = 0; for (const v of buf) e += v * v; return Math.sqrt(e / buf.length); };
+  const finish = () => { if (ended) return; ended = true; clearInterval(tick); try { mr.stop(); } catch { } };
+  mrec = { finish };
+  const tick = setInterval(() => {
+    const L = level(), t = performance.now() - t0;
+    if (t < 450) { base += L; n++; return; }
+    const b = base / Math.max(1, n);
+    if (L > b * 2 + 0.012) { spoke = true; quietFor = 0; } else if (spoke) quietFor += 60;
+    if (!spoke) base = (base / n * 0.98 + L * 0.02) * n;   // keep learning the music level until you start
+    if ((spoke && quietFor > 1200) || t > 20000 || (!spoke && t > 8000)) finish();
+  }, 60);
+  mr.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop()); try { src.disconnect(); } catch { }
+    mrec = null; $('#mic').classList.remove('live'); nav.classList.remove('listening'); avatar.listen(false);
+    if (!spoke) { caption(''); if (hf.on) setTimeout(hfNext, 250); else if (mode === 'talk') select('home'); return; }
+    caption('<span style="opacity:.6">…</span>');
+    let text = ''; try { text = await transcribe(new Blob(parts, { type: mr.mimeType || type })); } catch (e) { toast('Could not hear that: ' + e.message, 6000); }
+    caption(text ? '<span style="opacity:.7">' + esc(text) + '</span>' : '');
+    if (!text) { if (hf.on) setTimeout(hfNext, 250); return; }
+    if (hf.on) { nav.classList.add('thinking'); Promise.resolve(send(text)).finally(() => { nav.classList.remove('thinking'); setTimeout(hfNext, 350); }); }
+    else send(text);
+  };
+  mr.start(250);
+  return true;
+}
+
 function startTalk(opt = {}) {
+  // Music playing and a Google key saved: use the music-friendly mic so the music keeps its full sound.
+  if (mrec) { mrec.finish(); return; }
+  if (!opt.plain && musicOn() && geminiKey() && navigator.mediaDevices?.getUserMedia && window.MediaRecorder) {
+    startMusicTalk(opt).then(ok => { if (!ok) startTalk({ ...opt, plain: true }); }); return;
+  }
   // Second press while really listening = stop. A session that never started (iOS sometimes drops them) is thrown away.
   if (rec) { if (rec.live && !opt.auto) { rec.stop(); return; } try { rec.onend = null; rec.abort(); } catch { } rec = null; }
   const nav = $('nav');

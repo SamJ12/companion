@@ -100,8 +100,9 @@ void main(){
   if (d.y > 0.0 && uCloud > 0.02) {
     vec2 cp = d.xz / (d.y + 0.12) * 1.3 + vec2(uT * 0.012 * uWind, uT * 0.004);
     float n = fbm(cp + fbm(cp * 0.6 + uT * 0.01) * 0.6);
-    float cover = mix(0.78, 0.18, uCloud);
-    float dens = smoothstep(cover, cover + 0.32, n) * smoothstep(0.0, 0.18, d.y);
+    n = n * 0.7 + 0.3 * (1.0 - abs(noise(cp * 2.1) * 2.0 - 1.0)) * n;   // billowy cauliflower edges
+    float cover = mix(0.98, 0.2, uCloud);   // clear sky really is clear
+    float dens = smoothstep(cover, cover + 0.22, n) * smoothstep(0.0, 0.15, d.y);
     float lightSide = clamp(0.5 + 0.9 * (fbm(cp + normalize(s.xz + 1e-4) * 0.08) - n) * 4.0, 0.0, 1.0);
     float day = smoothstep(-0.15, 0.2, s.y), dusk = smoothstep(-0.2, 0.0, s.y) * (1.0 - smoothstep(0.05, 0.3, s.y));
     vec3 sunC = mix(vec3(1.0, 0.97, 0.93), vec3(1.0, 0.6, 0.4), dusk);
@@ -172,7 +173,9 @@ export class Sky {
   }
   stop() { cancelAnimationFrame(this.raf); clearInterval(this.tick); removeEventListener('resize', this.onR); this.cv?.remove(); this.chip?.remove(); this.cv = null; this.gl = null; }
   resize() { if (!this.cv) return; const sc = 0.6 * Math.min(2, devicePixelRatio || 1); this.cv.width = Math.round(innerWidth * sc); this.cv.height = Math.round(innerHeight * sc); this.gl && this.gl.viewport(0, 0, this.cv.width, this.cv.height); }
-  sun() { const l = this.loc || { lat: 50, lon: 10 }; return sunPos(Date.now(), l.lat, l.lon); }
+  sun() { if (this.test) return { el: this.test.el, az: this.test.az }; const l = this.loc || { lat: 50, lon: 10 }; return sunPos(Date.now(), l.lat, l.lon); }
+  // TEMPORARY test states (remove after testing)
+  setTest(st) { this.test = st; this.view = null; if (st) this.wxReal = this.wxReal || { ...this.wx }; this.wx = st ? { ...this.wx, code: st.code, cloud: st.cloud, wind: st.wind ?? 10 } : (this.wxReal || this.wx); if (!st) this.wxReal = null; this.light(); }
   label() {   // no weather text on screen: the sky itself says it
     if (!this.chip) return;
     const w = WORD(this.wx.code), t = this.wx.temp;
@@ -197,7 +200,7 @@ export class Sky {
     const ph = moonPhase(Date.now());
     // look toward the sun while it's up or near the horizon (sunrise and sunset fill the screen); at night look at the moon
     const want = s.el > -10 ? az - 0.18 : 0; this.view = this.view == null ? want : this.view + (want - this.view) * Math.min(1, dt * 0.5);
-    const mEl = 0.62, mAz = this.view + 0.28; const moon = [Math.sin(mAz) * Math.cos(mEl), Math.sin(mEl), -Math.cos(mAz) * Math.cos(mEl)];
+    const mEl = 0.55, mAz = (this.view || 0) + 0.1; const moon = [Math.sin(mAz) * Math.cos(mEl), Math.sin(mEl), -Math.cos(mAz) * Math.cos(mEl)];
     if (k.storm) { this.fl = (this.fl || 0) - dt; if (this.fl < -4 - Math.random() * 8) this.fl = 0.22; }
     const flash = k.storm && this.fl > 0 ? this.fl * 2.2 : 0;
     gl.uniform2f(U.uRes, this.cv.width, this.cv.height); gl.uniform1f(U.uT, t); gl.uniform1f(U.uAspect, this.cv.width / this.cv.height); gl.uniform1f(U.uView, this.view || 0);

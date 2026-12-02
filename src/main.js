@@ -1212,7 +1212,16 @@ async function startSky() {
   const p = place || await getPlace(true).catch(() => null);
   if (p) { place = place || p; sky.setPlace(p); } else toast('Allow location so the sky matches where you are. Showing your local time for now.', 5000);
 }
+// TEMPORARY: sky test button (remove after testing) — cycles through every sky state
+const SKYTEST = [['Real sky', null], ['Clear day', { el: 50, az: 180, code: 0, cloud: 5 }], ['Sunrise', { el: 2, az: 95, code: 1, cloud: 20 }], ['Golden hour', { el: 9, az: 250, code: 1, cloud: 25 }],
+  ['Sunset', { el: -1, az: 285, code: 2, cloud: 35 }], ['Blue hour', { el: -7, az: 295, code: 0, cloud: 10 }], ['Night', { el: -30, az: 0, code: 0, cloud: 5 }], ['Partly cloudy', { el: 35, az: 160, code: 2, cloud: 55 }],
+  ['Overcast', { el: 30, az: 180, code: 3, cloud: 100 }], ['Rain', { el: 25, az: 180, code: 63, cloud: 95 }], ['Night rain', { el: -25, az: 0, code: 61, cloud: 90 }], ['Thunderstorm', { el: 15, az: 200, code: 95, cloud: 100, wind: 30 }],
+  ['Snow', { el: 20, az: 180, code: 73, cloud: 95 }], ['Fog', { el: 12, az: 140, code: 45, cloud: 80 }]];
+let skyTestI = 0;
+const skyBtn = Object.assign(document.createElement('button'), { type: 'button', id: 'skytest', textContent: '☁ Real sky' }); document.body.appendChild(skyBtn);
+skyBtn.addEventListener('click', () => { skyTestI = (skyTestI + 1) % SKYTEST.length; const [n, st] = SKYTEST[skyTestI]; skyBtn.textContent = '☁ ' + n; if (prefs.scene !== 'live') { prefs.scene = 'live'; store.set('prefs5', prefs); applyScene(); } sky.setTest(st); });
 function applyScene() {
+  skyBtn.hidden = prefs.scene !== 'live' && skyTestI === 0 ? false : false;
   if (prefs.scene === 'live') startSky(); else sky.stop();
   if (!SCENES[prefs.scene] && !(prefs.scene === 'custom' && customBg)) prefs.scene = prefs.scene === 'custom' ? prefs.scene : 'black';
   const custom = prefs.scene === 'custom';

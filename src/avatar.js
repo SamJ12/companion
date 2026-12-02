@@ -385,26 +385,38 @@ export class Avatar {
     if (!this.camInit) { this.camera.position.copy(this.camTarget.pos); this.camBase = this.camTarget.pos.clone(); this.camLook = this.camTarget.look.clone(); this.camInit = true; }
   }
 
-  // Card portrait: 3/4 view from head to waist, transparent background, rendered off-screen at 2x and scaled down.
-  snapshot(w = 300, h = 400) {
+  // Card portrait: straight-on head-and-shoulders, eyes on the camera, on a soft glow in her own colour.
+  snapshot(w = 300, h = 400, color = '#9fb4ff') {
     if (!this.vrm) return null;
     const r = this.renderer, W = w * 2, H = h * 2;
     const head = this.bones.head.getWorldPosition(new THREE.Vector3());
-    const cam = new THREE.PerspectiveCamera(22, w / h, 0.1, 30);
-    // Frame from the very top of the model (hair, buns, hats) down to the waist, with a little headroom.
-    const top = new THREE.Box3().setFromObject(this.vrm.scene).max.y + 0.03;
-    const bottom = head.y - 0.46, tall = Math.max(0.55, top - bottom), dist = tall / (2 * Math.tan(THREE.MathUtils.degToRad(11)));
+    const cam = new THREE.PerspectiveCamera(20, w / h, 0.1, 30);
+    const top = new THREE.Box3().setFromObject(this.vrm.scene).max.y + 0.04;
+    const bottom = head.y - 0.36, tall = Math.max(0.5, Math.min(0.75, top - bottom)), dist = tall / (2 * Math.tan(THREE.MathUtils.degToRad(10)));
     const look = new THREE.Vector3(head.x, bottom + tall / 2, head.z);
-    cam.position.set(look.x + dist * 0.3, look.y + 0.06, look.z + dist * 0.95); cam.lookAt(look);
-    const rt = new THREE.WebGLRenderTarget(W, H); rt.texture.colorSpace = THREE.SRGBColorSpace; const floor = this.floor.visible; this.floor.visible = false; if (this.contact) this.contact.visible = false; if (this.bd) this.bd.meshes.forEach(m => m.visible = false);
+    cam.position.set(look.x, look.y + 0.02, look.z + dist); cam.lookAt(look);
+    // eyes to the lens for this one frame
+    const gz = this.gaze.position.clone(); this.gaze.position.copy(cam.position); this.gaze.updateMatrixWorld(); this.vrm.lookAt?.update?.(0); this.vrm.update(0);
+    const rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace; const floor = this.floor.visible; this.floor.visible = false; if (this.contact) this.contact.visible = false; if (this.bd) this.bd.meshes.forEach(m => m.visible = false);
     r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, cam); r.setRenderTarget(null); this.floor.visible = floor; if (this.contact) this.contact.visible = true; if (this.bd) this.bd.meshes.forEach(m => m.visible = true);
+    this.gaze.position.copy(gz);
     const px = new Uint8Array(W * H * 4); r.readRenderTargetPixels(rt, 0, 0, W, H, px); rt.dispose();
     const big = document.createElement('canvas'); big.width = W; big.height = H;
     const img = new ImageData(W, H); for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
     big.getContext('2d').putImageData(img, 0, 0);
-    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(big, 0, 0, w, h);
-    const url = c.toDataURL('image/webp', 0.86);
-    return url.startsWith('data:image/webp') ? url : c.toDataURL('image/png');
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    // backdrop: deep tint of her colour, a soft glow behind her head, a gentle vignette
+    const col = new THREE.Color(color), hex = (k, m) => { const x = col.clone().lerp(new THREE.Color(m), k); return '#' + x.getHexString(); };
+    const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, hex(.8, '#0d0d13')); bg.addColorStop(1, hex(.93, '#060608'));
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    const glow = g.createRadialGradient(w / 2, h * .33, 0, w / 2, h * .33, w * .62);
+    const cc = '#' + col.getHexString(); glow.addColorStop(0, cc + '80'); glow.addColorStop(.45, cc + '30'); glow.addColorStop(1, cc + '00');
+    g.fillStyle = glow; g.fillRect(0, 0, w, h);
+    g.drawImage(big, 0, 0, w, h);
+    const vig = g.createRadialGradient(w / 2, h * .42, w * .45, w / 2, h * .42, w * .95); vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.35)');
+    g.fillStyle = vig; g.fillRect(0, 0, w, h);
+    const url = c.toDataURL('image/webp', 0.88);
+    return url.startsWith('data:image/webp') ? url : c.toDataURL('image/jpeg', 0.9);
   }
 
   // Your background picture as a big curved wall around her (a cylinder, 12 m away). At rest it fills the screen exactly

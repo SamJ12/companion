@@ -177,12 +177,6 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .bring .tip{fill:#fff}
 .bring .face{position:absolute;inset:13px;isolation:isolate;border-radius:50%;overflow:hidden;background:radial-gradient(120% 90% at 50% 30%,color-mix(in srgb,var(--g2) 30%,#111),#0b0b0d 75%);display:grid;place-items:center;font-size:40px;font-weight:700;color:rgba(255,255,255,.25)}
 .bring .face img{position:absolute;width:170%;max-width:none;left:-35%;top:-2%}
-.bitem{position:absolute;inset:0;will-change:transform,opacity,filter;-webkit-tap-highlight-color:transparent}.bitem.side{cursor:pointer;-webkit-mask-image:radial-gradient(closest-side,#000 70%,transparent);mask-image:radial-gradient(closest-side,#000 70%,transparent)}
-#sh-bond .sbody>*:not(.bhero){transition:opacity .35s ease,transform .45s cubic-bezier(.3,1,.4,1),filter .35s}
-#sh-bond.swap .sbody>*:not(.bhero){opacity:0;transform:translateY(14px);filter:blur(6px)}
-#sh-bond.swap .bhero>*:not(.bring):not(.aura){opacity:0;transition:opacity .25s}
-#sh-bond .bhero>*{transition:opacity .4s}
-
 .lvchip{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);padding:3px 10px;border-radius:99px;font-size:11px;letter-spacing:.08em;color:var(--dim);background:rgba(20,20,24,.75);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);white-space:nowrap}
 .lvchip b{color:var(--ink);font-size:13px;letter-spacing:0}
 [data-tone=light] .lvchip{background:rgba(255,255,255,.8)}
@@ -473,7 +467,13 @@ body.bd3d #vig{display:block}
   <div class="sbody">
     <div class="bhero">
       <div class="aura"><i></i><i></i><i></i></div>
-      <div class="bring" id="bcar"></div>
+      <div class="bring">
+        <svg viewBox="0 0 120 120"><defs><linearGradient id="bgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--g1)"/><stop offset=".55" stop-color="var(--g2)"/><stop offset="1" stop-color="var(--g3)"/></linearGradient></defs>
+          <circle cx="60" cy="60" r="54" class="trk"/><circle cx="60" cy="60" r="54" class="arc" id="barc" stroke="url(#bgrad)" stroke-dasharray="339.3" stroke-dashoffset="339.3"/>
+          <circle r="4.2" class="tip" id="btip" cx="114" cy="60"/></svg>
+        <div class="face" id="bface"></div>
+        <span class="lvchip">LV <b id="blv">1</b></span>
+      </div>
       <h2 id="bname">You &amp; Shibu</h2>
       <div class="btitle" id="btitle">Strangers</div>
       <p class="bfeel" id="bfeel"></p>
@@ -564,6 +564,6 @@ body.bd3d #vig{display:block}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796186627"></script>
+<script src="app.js?v=1796187019"></script>
 </body>
 </html>

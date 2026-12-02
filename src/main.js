@@ -1274,6 +1274,11 @@ let provShown = null;
 const stashProv = () => { if (!provShown || provShown === 'demo') return; brainCfg.saved[provShown] = { key: $('#key').value.trim(), base: $('#base').value.trim(), model: $('#model').value.trim() }; store.set('brain', brainCfg); };
 $('#provider').addEventListener('change', () => { stashProv(); const p = $('#provider').value, sv = brainCfg.saved[p] || {}; $('#key').value = sv.key || ''; $('#base').value = sv.base || ''; $('#model').value = sv.model || ''; provShown = p; syncKeyHints(); syncProvider(); });
 for (const id of ['key', 'base', 'model']) $('#' + id).addEventListener('change', stashProv);
+// a Groq key (gsk_…) only works with Groq: if it's pasted under another service, move it to Groq
+$('#key').addEventListener('input', () => {
+  const k = $('#key').value.trim();
+  if (/^gsk_/.test(k) && $('#provider').value !== 'groq') { $('#key').value = ''; $('#provider').value = 'groq'; $('#provider').dispatchEvent(new Event('change')); $('#key').value = k; $('#base').value = ''; $('#model').value = ''; stashProv(); toast('That is a Groq key, so I switched the service to Groq.'); }
+});
 $('#base').addEventListener('input', renderModes);
 function syncProvider() { renderModes(); const p = $('#provider').value, d = PROVIDERS[p]; $$('.needs-key').forEach(el => el.hidden = p === 'demo'); $('#model').placeholder = d.model || ''; $('#base').placeholder = d.base || ''; }
 function fillSettings() {
@@ -1300,7 +1305,7 @@ $('#check').addEventListener('click', async () => {
   const bc = { provider: $('#provider').value, key: $('#key').value.trim(), base: $('#base').value.trim(), model: $('#model').value.trim() };
   if (bc.provider === 'demo') lines.push('AI brain: set to Demo. Choose "Anthropic Claude" above.');
   else if (!bc.key) lines.push('AI brain: no key entered.');
-  else { try { await think(bc, profile, [{ role: 'user', content: 'Say hi in 3 words.' }]); lines.push('AI brain: working ✓'); } catch (e) { lines.push('AI brain: ' + (e instanceof TypeError ? 'could not connect' : e.message)); } }
+  else { try { await think(bc, profile, [{ role: 'user', content: 'Say hi in 3 words.' }]); lines.push('AI brain: working ✓'); } catch (e) { lines.push(`AI brain (${PROVIDERS[bc.provider]?.label || bc.provider}${bc.base ? ', ' + bc.base : ''}): ` + (e instanceof TypeError ? 'could not connect' : e.message)); } }
   const vc = voice.cfg;
   const VN = { eleven: 'ElevenLabs', openai: 'OpenAI', deepgram: 'Deepgram', google: 'Google AI Studio', fish: 'Fish Audio' };
   if (vc.engine === 'device') lines.push('Voice: device voice (free). Pick a service in Voice settings for a more natural voice.');

@@ -473,20 +473,20 @@ const IC = {
   romance: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', quest: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>',
   lock: '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>', check: '<path d="M6 12l4 4 8-8"/>',
 };
-const FI = {
-  trust: '<path class="b" d="M12 2.5l7.5 3.2v5.6c0 5.3-3.6 9.1-7.5 10.7-3.9-1.6-7.5-5.4-7.5-10.7V5.7z"/><path class="h" d="M8.5 12.2l2.4 2.4 4.6-4.8"/>',
-  affection: '<path class="b" d="M12 21s-8.5-5-8.5-11.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 8.5 3.2C20.5 16 12 21 12 21z"/><path class="h" d="M7.6 9.4a2.4 2.4 0 0 1 2.2-1.6"/>',
-  fun: '<circle class="b" cx="12" cy="12" r="9.5"/><path class="h" d="M7.8 13.6a4.8 4.8 0 0 0 8.4 0"/><circle class="d" cx="9" cy="9.6" r="1.3"/><circle class="d" cx="15" cy="9.6" r="1.3"/>',
-  energy: '<path class="b" d="M13.6 2L4.5 13.4h6.2L9.6 22l9.9-12.4h-6.3z"/>',
-  streak: '<path class="b" d="M12 22c4.6 0 8-3.3 8-7.6 0-4.2-2.6-6.4-4.2-10.4-.4 2.6-1.8 4-3 4.6.3-2.6-.6-5-3.2-6.6.2 3.4-1.9 5.4-3.5 7.6A8.4 8.4 0 0 0 4 14.4C4 18.7 7.4 22 12 22z"/><path class="h" d="M12 19.2a3 3 0 0 1-3-3c0-1.9 1.4-2.9 2-4.6.9 1.2 3.9 2.4 3.9 4.6a3 3 0 0 1-2.9 3z"/>',
-  msgs: '<path class="b" d="M4.5 3.5h15a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H9.2L4.8 20.6A.8.8 0 0 1 3.5 20V5.5a2 2 0 0 1 1-2z"/><circle class="d" cx="8.5" cy="10.3" r="1.2"/><circle class="d" cx="12.5" cy="10.3" r="1.2"/><circle class="d" cx="16.5" cy="10.3" r="1.2"/>',
-  mem: '<path class="b" d="M9.5 3A4.5 4.5 0 0 0 5 7.5v.3A3.6 3.6 0 0 0 3 11a3.6 3.6 0 0 0 1.5 2.9A4 4 0 0 0 8.5 19h1.2c1.3 0 2.3-1 2.3-2.3V5.4C12 4 10.9 3 9.5 3zm5 0A4.5 4.5 0 0 1 19 7.5v.3a3.6 3.6 0 0 1 2 3.2 3.6 3.6 0 0 1-1.5 2.9A4 4 0 0 1 15.5 19h-1.2c-1.3 0-2.3-1-2.3-2.3V5.4C12 4 13.1 3 14.5 3z"/>',
-  friend: '<circle class="b" cx="8.5" cy="8" r="3.6"/><circle class="b" cx="16" cy="9" r="3"/><path class="b" d="M2 19.5c.6-3.6 3.3-5.7 6.5-5.7s5.9 2.1 6.5 5.7z"/><path class="b" d="M15.6 19.5c-.3-1.9-1-3.4-2.1-4.5a6 6 0 0 1 2.6-.6c2.8 0 5 1.8 5.4 5.1z"/>',
-  crew: '<path class="b" d="M2.5 8.5C5 5.8 8.4 5 12 5s7 .8 9.5 3.5c.3 3.8-.9 7-3.2 8.9-1.6 1.3-3.4 1.6-4.6.3L12 16l-1.7 1.7c-1.2 1.3-3 1-4.6-.3C3.4 15.5 2.2 12.3 2.5 8.5z"/><ellipse class="d" cx="8" cy="10.6" rx="1.9" ry="1.3"/><ellipse class="d" cx="16" cy="10.6" rx="1.9" ry="1.3"/>',
-  romance: '<path class="b" d="M12 21s-8.5-5-8.5-11.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 8.5 3.2C20.5 16 12 21 12 21z"/><path class="h" d="M12 6.4v14.4"/>',
-  quest: '<circle class="b" cx="12" cy="12" r="9.5"/><circle class="d2" cx="12" cy="12" r="6"/><circle class="b" cx="12" cy="12" r="2.6"/><path class="h" d="M15 9l5-5M17.5 4H20v2.5"/>',
-  two: '<circle class="b" cx="8" cy="7.5" r="3.4"/><circle class="b" cx="16" cy="7.5" r="3.4"/><path class="b" d="M1.8 20c.5-4 3-6.4 6.2-6.4 1.7 0 3.1.6 4 1.7.9-1.1 2.3-1.7 4-1.7 3.2 0 5.7 2.4 6.2 6.4z"/>',
-  life: '<path class="b" d="M12 3a9 9 0 1 0 9 9c0-.5-.6-.7-1-.4A5.5 5.5 0 0 1 12.4 4c.3-.4.1-1-.4-1z"/>',
+const FI = {  // solid single-colour silhouettes, no cut-outs
+  trust: '<path d="M12 2.5l7.5 3.2v5.6c0 5.3-3.6 9.1-7.5 10.7-3.9-1.6-7.5-5.4-7.5-10.7V5.7z"/>',
+  affection: '<path d="M12 21s-8.5-5-8.5-11.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 8.5 3.2C20.5 16 12 21 12 21z"/>',
+  fun: '<path d="M10 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z"/><path d="M18.5 13.5c.3 2 1.5 3.2 3.5 3.5-2 .3-3.2 1.5-3.5 3.5-.3-2-1.5-3.2-3.5-3.5 2-.3 3.2-1.5 3.5-3.5z"/>',
+  energy: '<path d="M13.6 2L4.5 13.4h6.2L9.6 22l9.9-12.4h-6.3z"/>',
+  streak: '<path d="M12 22c4.6 0 8-3.3 8-7.6 0-4.2-2.6-6.4-4.2-10.4-.4 2.6-1.8 4-3 4.6.3-2.6-.6-5-3.2-6.6.2 3.4-1.9 5.4-3.5 7.6A8.4 8.4 0 0 0 4 14.4C4 18.7 7.4 22 12 22z"/>',
+  msgs: '<path d="M4.5 3.5h15a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H9.2L4.8 20.6A.8.8 0 0 1 3.5 20V5.5a2 2 0 0 1 1-2z"/>',
+  mem: '<path d="M7 15.5a4.5 4.5 0 0 1-.6-9 5.6 5.6 0 0 1 10.6-1A4.6 4.6 0 0 1 17.4 15.5z"/>',
+  friend: '<circle cx="8.5" cy="8" r="3.6"/><circle cx="16" cy="9" r="3"/><path d="M2 19.5c.6-3.6 3.3-5.7 6.5-5.7s5.9 2.1 6.5 5.7z"/><path d="M15.6 19.5c-.3-1.9-1-3.4-2.1-4.5a6 6 0 0 1 2.6-.6c2.8 0 5 1.8 5.4 5.1z"/>',
+  crew: '<path d="M12 2.3L14.5 9.3L22 9.6L16.1 14.1L18.2 21.3L12 17.1L5.8 21.3L7.9 14.1L2 9.6L9.5 9.3z"/>',
+  romance: '<path transform="translate(-1.2 1.6) scale(.86)" d="M12 21s-8.5-5-8.5-11.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 8.5 3.2C20.5 16 12 21 12 21z"/><path transform="translate(13.2 .6) scale(.42)" d="M12 21s-8.5-5-8.5-11.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 8.5 3.2C20.5 16 12 21 12 21z"/>',
+  quest: '<path d="M5 3h1.9v18.5H5zM8 4h11.5l-2.8 4.2 2.8 4.3H8z"/>',
+  two: '<circle cx="8" cy="7.5" r="3.4"/><circle cx="16" cy="7.5" r="3.4"/><path d="M1.8 20c.5-4 3-6.4 6.2-6.4 1.7 0 3.1.6 4 1.7.9-1.1 2.3-1.7 4-1.7 3.2 0 5.7 2.4 6.2 6.4z"/>',
+  life: '<path d="M12 3a9 9 0 1 0 9 9c0-.5-.6-.7-1-.4A5.5 5.5 0 0 1 12.4 4c.3-.4.1-1-.4-1z"/>',
 };
 const ico = (k, cls = '') => FI[k] ? `<svg class="fi ${cls}" viewBox="0 0 24 24">${FI[k]}</svg>` : `<svg class="i ${cls}" viewBox="0 0 24 24">${IC[k]}</svg>`;
 const ringSvg = (f, size = 44) => { const r = size / 2 - 4, c = 2 * Math.PI * r; return `<svg class="mring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="t"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="a" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${c.toFixed(1)}" data-off="${(c * (1 - f)).toFixed(1)}"/></svg>`; };
@@ -532,7 +532,7 @@ function renderPaths() {
     return `<figure class="mo">${pic ? `<img src="${pic}" alt="">` : '<div class="mo-ph"></div>'}<figcaption><b>${esc(m.name)}</b>${m.quote ? `<q>${esc(m.quote)}</q>` : ''}<span>${PATHS[m.path].name} · ${new Date(m.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></figcaption></figure>`; }).join('')
     : `<div class="moempty">${ico('romance')}<b>Your first moment is still ahead</b><span>The big ones get kept here, with a picture of her and what she said.</span></div>`;
   const q = P.quest(bond.stage, romanceOn());
-  $('#bquestg').hidden = !q; if (q) $('#bquest').innerHTML = `<div class="qicon">${ico(q.done ? 'check' : 'quest')}</div><div class="qtx"><em>${q.done ? 'Completed' : "Today's challenge"}</em><b>${esc(q.text)}</b></div><span class="qbonus">${q.done ? '✓' : '+6'}</span>`;
+  $('#bquestg').hidden = !q; if (q) $('#bquest').innerHTML = `<div class="qtx"><em>${q.done ? 'Completed' : "Today's challenge"}</em><b>${esc(q.text)}</b></div><span class="qbonus">${q.done ? '✓' : '+6'}</span>`;
 }
 function renderLife() {
   const w = life.s.world, d = life.s.day, pod = ['morning', 'afternoon', 'evening', 'night'];

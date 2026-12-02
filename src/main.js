@@ -646,7 +646,8 @@ async function switchTo(id, { quiet = false } = {}) {
   if (switching) return false; switching = true;
   voice.stop(); runId++;
   if (!quiet) toast(`Loading ${packOf(id).name}…`, 60000);
-  const ok = await loadModel(url, quiet ? null : packOf(id).name); switching = false;
+  store.set('loadingModel', id);   // if the phone closes the app while loading her, next start skips her
+  const ok = await loadModel(url, quiet ? null : packOf(id).name); switching = false; store.set('loadingModel', null);
   if (!ok || !chars().some(x => x.id === id)) return false;   // deleted while loading: never bring her back
   activate(id); return true;
 }
@@ -1358,6 +1359,8 @@ renderLevel(); applyScene(); setMood('neutral');
 avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__lvup = l => levelUp(l); window.__music = music;
 (async () => {
   await migrate();
+  const crashed = store.get('loadingModel', null); store.set('loadingModel', null);
+  if (crashed && crashed === current && crashed !== 'shibu') { setTimeout(() => toast(`${packOf(crashed).name} was too heavy for this device and closed the app, so Shibu opened instead.`, 7000), 1500); current = 'shibu'; }
   if (current !== 'shibu' && await switchTo(current, { quiet: true })) return;
   current = 'shibu'; await switchTo('shibu', { quiet: true });
 })().then(async () => {

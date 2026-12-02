@@ -13,8 +13,38 @@ export const NEEDS = {
   rest:    { label: 'Worn out', color: '#b49cff', tip: 'Keep it easy. Calm company, no big asks.', says: n => `${n} is worn out today`,      goal: 'Help her unwind',           uses: ['affection', 'fun'],    hint: 'You are tired today. You don\'t want to perform or be "on"; calm, easy company would feel good.' },
   calm:    { label: 'On edge', color: '#5fd3b8', tip: 'Stay patient, don\'t push. Take her mind off things.', says: n => `${n} is on edge today`,       goal: 'Take her mind off things',  uses: ['trust', 'affection'],  hint: 'You are a bit tense and short today. If they are patient and take your mind off things, you soften.' },
   share:   { label: 'Great mood', color: '#ff8fb1', tip: 'Match her energy. Celebrate with her.', says: n => `${n} is in a great mood`,     goal: 'Share the good vibes',      uses: ['fun', 'affection'],    hint: 'You are in a great mood today and want someone to enjoy it with.' },
+  tease:   { label: 'Feeling frisky', color: '#ff6f9a', tip: 'Match her energy. Play along, be bold, have fun with it.', says: n => `${n} is feeling frisky`, goal: 'Match her energy', uses: ['fun', 'affection'], hint: 'You are feeling flirty and a little bit naughty today. You want them to play along: bold, teasing, fun. Shy, awkward or too serious answers deflate you.' },
   talk:    { label: 'Wants company', color: '#9fd0ff', tip: 'Ask about her day and actually listen.', says: n => `${n} wants some company`,     goal: 'Get her talking',           uses: ['trust', 'affection', 'fun'], hint: 'You feel like a real conversation today; you light up when they ask about you and actually listen.' },
 };
+// How a day can show itself: plainly (easy), as a hint (medium) or as a riddle (hard). Harder reads pay more.
+export const CLUES = {
+  fun:     ['She\'s drumming her fingers on everything', 'She says nothing\'s wrong. Then sighs. Loudly.'],
+  comfort: ['She\'s quieter than usual today', 'Short answers. A smile that doesn\'t reach her eyes.'],
+  rest:    ['She yawned twice in a minute', 'She\'s here, but somewhere else.'],
+  calm:    ['Her replies are a bit sharp today', 'She snapped at her phone. Now she\'s "fine".'],
+  share:   ['She can\'t stop smiling at something', 'She\'s humming. She never hums.'],
+  talk:    ['She keeps glancing over at you', 'She started a sentence, then stopped.'],
+  tease:   ['She keeps biting her lip', 'She\'s being suspiciously nice to you.'],
+};
+export const MULT = [1, 2, 3];   // easy, medium, hard
+// What each kind of move does for each kind of day: 2 = exactly right, 1 = helps, 0 = meh, -1 = wrong read.
+const FIT = {
+  fun:     { play: 2, share: 1, curious: 1, talk: 0, flirt: 1, comfort: -1, chill: -1 },
+  comfort: { comfort: 2, talk: 1, chill: 1, flirt: 0, curious: 0, share: -1, play: -1 },
+  rest:    { chill: 2, comfort: 1, talk: 0, curious: 0, share: 0, flirt: -1, play: -1 },
+  calm:    { play: 1, chill: 1, curious: 2, talk: 0, comfort: 0, share: -1, flirt: -1 },
+  share:   { share: 2, play: 1, flirt: 1, talk: 1, curious: 0, chill: -1, comfort: -1 },
+  talk:    { talk: 2, curious: 1, comfort: 1, share: 1, play: 0, chill: 0, flirt: 0 },
+  tease:   { flirt: 2, play: 1, share: 1, talk: 0, curious: 0, chill: -1, comfort: -1 },
+};
+// Everyone is different: what works on one of them backfires on another.
+const TWIST = {
+  panam: { comfort: { comfort: -1, play: 2, curious: 1 }, calm: { comfort: -1, play: 2, curious: 1 } },   // she hates being pitied; distract her
+  eve:   { comfort: { curious: 2, comfort: 1 }, talk: { curious: 2 } },                                     // she opens up through ideas
+  shibu: { rest: { play: 0 }, fun: { curious: 2 } },
+};
+export function fitOf(charId, need, kind) { const t = TWIST[charId]?.[need]?.[kind]; return t ?? FIT[need]?.[kind] ?? 0; }
+
 export function needOf(mood = '') {
   const m = mood.toLowerCase();
   if (/bor|restless|meh|antsy/.test(m)) return 'fun';
@@ -53,11 +83,40 @@ export const tasteOf = (charId, q) => q.a[hash(charId + ':' + q.id) % q.a.length
 
 export class MoodDay {
   constructor(id) { this.id = id; this.k = 'moodday_' + id; this.s = S.get(this.k, null); }
-  sync(mood) {   // a fresh day = a fresh mood to read
-    if (!this.s || this.s.day !== today()) { this.s = { day: today(), need: needOf(mood), pts: 0, done: false, asked: 0 }; this.save(); }
-    else if (mood && !this.s.pts && needOf(mood) !== this.s.need) { this.s.need = needOf(mood); this.save(); }
+  sync(mood, { level = 1, adult = false } = {}) {   // a fresh day = a fresh mood to read
+    if (!this.s || this.s.day !== today()) {
+      const prev = this.s;
+      let need = needOf(mood);
+      if (adult && level >= 5 && Math.random() < 0.25) need = 'tease';
+      // harder reads show up more as you get closer
+      const r = Math.random(), hard = Math.min(0.45, 0.12 + level * 0.02), med = 0.4;
+      const diff = level < 2 ? 0 : r < hard ? 2 : r < hard + med ? 1 : 0;
+      const cold = !!(prev && !prev.done && prev.day && (Date.parse(today()) - Date.parse(prev.day)) <= 864e5 * 1.5 && prev.pts < 35 && prev.touched);
+      this.s = { day: today(), need, diff, revealed: diff === 0, pts: 0, done: false, touched: false, cold, seed: mood };
+      this.save();
+    } else if (mood && !this.s.pts && !this.s.touched && this.s.need !== 'tease' && needOf(mood) !== this.s.need) { this.s.need = needOf(mood); this.save(); }
     return this.s;
   }
+  get clue() { const s = this.s; return s.diff === 0 ? null : CLUES[s.need][s.diff - 1]; }
+  get streak() { const k = S.get('mqstreak_' + this.id, { last: null, n: 0 }); const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10); return k.last === today() || k.last === y ? k.n : 0; }
+  // you picked a move (a bubble): how well did it read her?
+  choose(kind, charId) {
+    if (!this.s || this.s.done || !kind) return null;
+    const f = fitOf(charId, this.s.need, kind), m = MULT[this.s.diff];
+    const pts = { 2: 26, 1: 14, 0: 4, '-1': -16 }[f], xp = f === 2 ? 2 * m : f === 1 ? m : f === 0 ? 0 : -1;
+    this.s.touched = true;
+    const reveal = f === 2 && !this.s.revealed; if (reveal) this.s.revealed = true;
+    this.s.pts = Math.max(0, Math.min(100, this.s.pts + pts));
+    const done = this.s.pts >= 100 && !this.s.done; if (done) this.finish();
+    this.save();
+    return { fit: f, pts, xp, reveal, done };
+  }
+  finish() {
+    this.s.done = true; this.s.revealed = true;
+    const k = S.get('mqstreak_' + this.id, { last: null, n: 0 }), y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    if (k.last !== today()) S.set('mqstreak_' + this.id, { last: today(), n: k.last === y ? k.n + 1 : 1 });
+  }
+  get dayBonus() { return 6 * MULT[this.s.diff] + Math.min(8, 2 * Math.max(0, this.streak - 1)); }
   save() { S.set(this.k, this.s); }
   get meta() { return NEEDS[this.s?.need || 'talk']; }
   // how much a message helped: the feelings it stirred that her mood actually wants, a little for any real talk
@@ -68,13 +127,15 @@ export class MoodDay {
     let p = want * 11 + (words >= 3 ? 3 : 0) + (answered ? 9 : 0) + hurt * 8;
     p = Math.max(-12, Math.min(22, Math.round(p)));
     this.s.pts = Math.max(0, Math.min(100, this.s.pts + p));
-    const finished = this.s.pts >= 100 && !this.s.done; if (finished) this.s.done = true;
+    this.s.touched = true;
+    const finished = this.s.pts >= 100 && !this.s.done; if (finished) this.finish();
     this.save(); return finished ? 'done' : p;
   }
   prompt() {
     if (!this.s) return '';
-    return this.s.done ? 'Earlier today you were not at your best, but they turned your day around. You feel noticeably better now and warm toward them for it (you can mention it once, lightly).'
-      : this.meta.hint + ' Let it show in how you talk, without announcing it.';
+    const cold = this.s.cold && this.s.pts < 30 ? ' Also: yesterday they didn\'t really show up for you when you needed it, so you start a little cooler and more guarded today (not dramatic, just a bit distant) until they make an effort.' : '';
+    return (this.s.done ? 'Earlier today you were not at your best, but they turned your day around. You feel noticeably better now and warm toward them for it (you can mention it once, lightly).'
+      : this.meta.hint + ' Let it show in how you talk, without announcing it. Never say outright what you need; let them read you.') + cold;
   }
   // which question she asks next (never the same twice until she has asked them all)
   nextQuestion(level, romance) {

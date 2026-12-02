@@ -441,7 +441,7 @@ function renderMoodCard(pop) {
   moodCard.style.setProperty('--p', (Math.max(0.06, f) * 100).toFixed(1) + '%');   // the glow behind the words fills as she warms up
   mqSize();
   if (!mqShown && moodCard.offsetParent) {   // first appearance: only the ring pops in, then the pill grows to fit the words
-    mqShown = true; moodCard.classList.add('closed'); moodCard.style.width = '38px';
+    mqShown = true; moodCard.classList.add('closed'); moodCard.style.width = '44px';
     requestAnimationFrame(() => requestAnimationFrame(() => { moodCard.classList.remove('closed'); mqSize(); }));
   }
   if (pop) { moodCard.classList.remove('bump'); void moodCard.offsetWidth; moodCard.classList.add('bump'); }
@@ -451,12 +451,12 @@ function mqSize() {   // the container takes the exact shape of what it's showin
   const row = moodCard.querySelector('.row'), more = moodCard.querySelector('.more'); if (!row) return;
   const open = moodCard.classList.contains('open'), w = Math.min(innerWidth * 0.62, Math.max(row.scrollWidth, open ? 270 : 0));
   moodCard.style.width = w + 'px';
-  if (open) { more.style.width = (w - 36) + 'px'; }
+  if (open) { more.style.width = (w - 32) + 'px'; }
   // on open the words glide over to the left edge (the small line lines up under the big one)
   const tx = row.querySelector('.tx'), b = tx.querySelector('b'), sm = tx.querySelector('small');
   moodCard.style.setProperty('--sh', Math.max(0, w - row.scrollWidth) + 'px');
   moodCard.style.setProperty('--sh2', Math.max(0, tx.offsetWidth - sm.offsetWidth) + 'px');
-  moodCard.style.height = (open ? 38 + more.scrollHeight + 14 : 38) + 'px';
+  moodCard.style.height = (open ? 48 + more.scrollHeight + 14 : 44) + 'px';
 }
 function moodStep(dlt, text, answered) {
   const r = mday.add(dlt, { words: text.trim().split(/\s+/).length, answered });

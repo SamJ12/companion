@@ -441,8 +441,11 @@ let chipsHideT = null;
 function showChips(list, offer) {
   if (mode !== 'home' || busy || hf.on) return;
   chipEl.innerHTML = (offer ? `<div class="offer glass"><b>${esc(profile.name)}</b><span>${esc(offer)}</span></div>` : '') +
-    `<div class="row">${list.map((c, i) => `<button type="button" class="chip glass" style="--i:${i}" data-say="${esc(c.say)}"${c.act ? ` data-act="${c.act}"` : ''}${c.ic ? '' : ' data-plain="1"'}>${c.ic ? `<svg viewBox="0 0 24 24">${SI[c.ic]}</svg>` : ''}<span>${esc(c.t)}</span></button>`).join('')}</div>`;
-  chipEl.classList.remove('on'); void chipEl.offsetWidth; chipEl.classList.add('on'); document.body.classList.add('chipping'); ribbon();
+    `<div class="row">${(offer ? list : [...list, ...list, ...list]).map((c, i) => `<button type="button" class="chip glass" style="--i:${i % list.length}" data-say="${esc(c.say)}"${c.act ? ` data-act="${c.act}"` : ''}${c.ic ? '' : ' data-plain="1"'}>${c.ic ? `<svg viewBox="0 0 24 24">${SI[c.ic]}</svg>` : ''}<span>${esc(c.t)}</span></button>`).join('')}</div>`;
+  chipEl.classList.remove('on'); void chipEl.offsetWidth; chipEl.classList.add('on'); document.body.classList.add('chipping');
+  const row = chipEl.querySelector('.row');
+  if (!offer) { const set = row.scrollWidth / 3; if (set + 36 > row.clientWidth) { row.dataset.loop = '1'; row.scrollLeft = set; } else { [...row.children].slice(list.length).forEach(c => c.remove()); } }
+  ribbon();
 }
 function ribbon() {
   const row = chipEl.querySelector('.row'); if (!row) return;
@@ -450,7 +453,10 @@ function ribbon() {
   row.querySelectorAll('.chip').forEach(c => { const r = c.getBoundingClientRect(), x = r.left + r.width / 2, d = Math.min(1, Math.max(0, (Math.abs(x - mid) - W * .28) / (W * .32)));
     c.style.scale = (1 - d * .1).toFixed(3); c.style.setProperty('--edge', (1 - d * .55).toFixed(3)); });
 }
-chipEl.addEventListener('scroll', ribbon, { capture: true, passive: true });
+chipEl.addEventListener('scroll', e => {   // endless: past the last bubble you're back at the first
+  const row = e.target; if (row.dataset?.loop) { const set = row.scrollWidth / 3; if (row.scrollLeft < set * 0.5) row.scrollLeft += set; else if (row.scrollLeft > set * 1.5) row.scrollLeft -= set; }
+  ribbon();
+}, { capture: true, passive: true });
 function hideChips() { chipEl.classList.remove('on'); document.body.classList.remove('chipping'); }
 function refreshChips(delay = 1400) {
   clearTimeout(chipsHideT); hideChips();
@@ -464,11 +470,15 @@ chipEl.addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b || chipEl.classList.contains('leaving')) return;
   try { navigator.vibrate && navigator.vibrate([8, 30, 14]); } catch { }
   if (b.dataset.no) { chipEl.classList.add('leaving'); setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); refreshChips(600); }, 450); return; }
-  // the one you picked glides to the middle (it becomes what you said); the rest simply melt away where they are
-  const r = b.getBoundingClientRect(); b.style.setProperty('--dx', (innerWidth / 2 - (r.left + r.width / 2)).toFixed(1) + 'px');
+  // the one you picked: a soft squeeze, a ripple of her colour from your finger, then it pops like a bubble (a thin ring breathes out)
+  const r = b.getBoundingClientRect(), pt = e.clientX ? [e.clientX - r.left, e.clientY - r.top] : [r.width / 2, r.height / 2];
+  b.style.setProperty('--rx', pt[0] + 'px'); b.style.setProperty('--ry', pt[1] + 'px');
+  const ring = Object.assign(document.createElement('i'), { className: 'popring' });
+  Object.assign(ring.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  setTimeout(() => { document.body.appendChild(ring); setTimeout(() => ring.remove(), 600); }, 260);
   if (b.dataset.act) nextGesture = b.dataset.act;
   b.classList.add('pop'); chipEl.classList.add('leaving');
-  setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 640);
+  setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 520);
 });
 // When you're just looking at her for a while, the bubbles quietly swap for a fresh set.
 setInterval(() => { if (chipEl.classList.contains('on') && mode === 'home' && !busy && !avatar.talkTarget && Date.now() - lastAct > 45000 && !chipEl.querySelector('.offer')) { hideChips(); setTimeout(() => showChips(pickChips(6)), 650); lastAct = Date.now() - 20000; } }, 5000);

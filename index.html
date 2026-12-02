@@ -451,9 +451,16 @@ body.bd3d #vig{display:block}
 #chips.on .chip{opacity:var(--edge,1);transform:none;filter:none}
 #chips .chip{scroll-snap-align:center;transition-property:opacity,transform,filter,scale,background}
 #chips .chip:active{transform:scale(.94)!important;transition-delay:0s}
-#chips.leaving .chip:not(.pop){opacity:0;transform:scale(.88)!important;filter:blur(3px);transition:opacity .22s ease,transform .3s ease,filter .25s;transition-delay:0s}
+#chips.leaving .chip:not(.pop){opacity:0;transform:scale(.96)!important;transition:opacity .25s ease,transform .3s ease;transition-delay:.05s}
 #chips.leaving .offer{opacity:0;transform:translateY(8px) scale(.9)}
-#chips .chip.pop{animation:chippop .64s cubic-bezier(.3,.9,.3,1) forwards;scale:1!important;z-index:2;position:relative;transition:none;background:color-mix(in srgb,var(--acc) 22%,rgba(255,255,255,.08))}
+#chips .chip{position:relative;overflow:hidden}
+#chips .chip::before{content:"";position:absolute;left:var(--rx,50%);top:var(--ry,50%);width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--acc);opacity:0;transform:scale(0);pointer-events:none}
+#chips .chip.pop{animation:chippop .5s cubic-bezier(.3,.7,.3,1) forwards;scale:1!important;transition:none}
+#chips .chip.pop::before{animation:chiprip .38s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes chiprip{0%{opacity:.45;transform:scale(0)}100%{opacity:.22;transform:scale(40)}}
+@keyframes chippop{0%{transform:scale(1)}18%{transform:scale(.95)}48%{transform:scale(1.04,.97);opacity:1}62%{transform:scale(1.08);opacity:1;filter:brightness(1.25)}100%{transform:scale(1.2);opacity:0;filter:brightness(1.4) blur(1.5px)}}
+.popring{position:fixed;z-index:4;pointer-events:none;border-radius:22px;border:1.5px solid var(--acc);animation:popring .55s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes popring{0%{opacity:.7;transform:scale(1.05)}100%{opacity:0;transform:scale(1.32,1.6)}}
 @keyframes chippop{0%{transform:none}15%{transform:scale(.93)}60%{transform:translateX(var(--dx)) translateY(-10px) scale(1.06);opacity:1}82%{transform:translateX(var(--dx)) translateY(-14px) scale(1.04);opacity:1;filter:none}100%{transform:translateX(var(--dx)) translateY(-30px) scale(.96);opacity:0;filter:blur(2px)}}
 .burstfx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
 #chips .offer{pointer-events:none;max-width:min(84vw,340px);padding:10px 16px 11px;border-radius:20px 20px 20px 6px;font-size:15px;line-height:1.35;opacity:0;transform:translateY(10px) scale(.95);transform-origin:bottom left;transition:opacity .35s,transform .6s cubic-bezier(.25,1.45,.45,1)}
@@ -605,6 +612,6 @@ body.paged #chips,body.typing #chips,body.carded #chips{opacity:0;pointer-events
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796233198"></script>
+<script src="app.js?v=1796234773"></script>
 </body>
 </html>

@@ -1132,16 +1132,23 @@ function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-elev
 $('#engines').addEventListener('click', e => { const b = e.target.closest('.vopt'); if (b) { vEngine = b.dataset.e; syncEngine(); } });
 const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim(), deepgramKey: $('#dkey').value.trim(), deepgramVoice: $('#dvoice').value.trim() || 'aura-2-thalia-en', googleKey: $('#gkey').value.trim(), googleVoice: $('#gvoice').value.trim() || 'Kore', fishKey: $('#fkey').value.trim(), fishVoice: $('#fvoice').value.trim(), fishRelay: $('#frelay').value.trim() });
 $('#vtest').addEventListener('click', () => { voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! This is how I sound.'); });
-$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); voice.cfg.deviceChosen = voice.cfg.engine === 'device'; store.set('voice', voice.cfg); saveCharVoice(current); select(page || 'home'); toast(`Voice saved for ${profile.name}.`); });
+$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); voice.cfg.deviceChosen = voice.cfg.engine === 'device';
+  // shared part (keys) for everyone; the voice itself only for this character, never written where others could pick it up
+  const shared = { ...store.get('voice', {}) }; for (const [k, v] of Object.entries(voice.cfg)) if (!VFIELDS.includes(k)) shared[k] = v; store.set('voice', shared); saveCharVoice(current); select(page || 'home'); toast(`Voice saved for ${profile.name}.`); });
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => $('#sh-voice').classList.contains('open') && fillVoice();
 // Each character has her own voice: which service, and which voice on every service. Keys stay shared.
 const VFIELDS = ['engine', 'deviceChosen', 'voiceURI', 'rate', 'pitch', 'elevenVoice', 'openaiVoice', 'deepgramVoice', 'googleVoice', 'fishVoice'];
 const pickVoice = c => Object.fromEntries(VFIELDS.filter(k => c[k] !== undefined).map(k => [k, c[k]]));
 function saveCharVoice(id) { const cv = store.get('charvoice2', {}); cv[id] = pickVoice(voice.cfg); store.set('charvoice2', cv); }
+// first run of per-character voices: every character keeps exactly the voice she had, frozen into her own slot
+if (!store.get('cv2init', false)) { const g = pickVoice({ ...voice.cfg, ...store.get('voice', {}) }), cv = store.get('charvoice2', {}), old = store.get('charvoice', {});
+  for (const c of chars()) if (!cv[c.id]) cv[c.id] = { ...g, ...(old[c.id] ? { elevenVoice: old[c.id] } : {}) };
+  store.set('charvoice2', cv); store.set('cv2init', true); }
 function applyCharVoice(id) {
   const base = pickVoice({ ...voice.cfg, ...store.get('voice', {}) }), mine = store.get('charvoice2', {})[id];
   const old = store.get('charvoice', {})[id];   // older versions only kept her ElevenLabs voice
   Object.assign(voice.cfg, base, mine || (old ? { elevenVoice: old } : {}));
+  if (!mine) saveCharVoice(id);   // a new character starts from the current voice, then keeps her own
   if (voice.cfg.engine === 'device' && !voice.cfg.deviceChosen) voice.cfg.engine = 'none';
 }
 applyCharVoice(current);

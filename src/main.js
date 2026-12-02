@@ -162,6 +162,7 @@ const DANCE_INFO = {
 };
 const GESTURES = {
   pray: { clip: 'praying', desc: 'kneel and pray with hands together (wishing them luck, hoping for something, sad or scary news, begging "please", deep gratitude)' },
+  kiss: { clip: 'gesture_blow_kiss', desc: 'blow a kiss with your hand (when they ask for a kiss, or a sweet flirty goodbye)' },
   pushup: { seq: ['pushup_down', 'pushup_up'], desc: 'drop and do a push-up (when asked, or to show off how strong or fit you are)' },
 };
 function caps() {
@@ -205,15 +206,18 @@ function pickTalk(emotion) {
   for (const [c, w] of pool) if ((r -= w) <= 0) return c;
   return null;
 }
+let nextGesture = null;   // a bubble can ask for a gesture so it always happens
 async function perform(reply) {
   const my = ++runId;
   const parts = parseReply(reply);
   let danced = false;
-  const gesture = parts.actions.find(a => a.startsWith('gesture:'));
+  const gesture = parts.actions.find(a => a.startsWith('gesture:')) || (nextGesture ? 'gesture:' + nextGesture : null); nextGesture = null;
   if (gesture && !parts.actions.some(a => a.startsWith('dance'))) {
     const g = GESTURES[gesture.split(':')[1]];
     if (g?.seq) danced = avatar.performSequence(g.seq);
     else if (g && avatar.clips?.[g.clip]) danced = avatar.perform(g.clip, 1);
+    // a kiss comes first, then she talks (so her lips do the kiss, not the words)
+    if (g?.clip === 'gesture_blow_kiss' && danced) { await new Promise(r => setTimeout(r, Math.min(3200, (avatar.clips[g.clip].duration || 3) * 750))); if (my !== runId) return; }
   }
   const dance = parts.actions.find(a => a.startsWith('dance'));
   if (dance) {
@@ -423,7 +427,7 @@ function chipPool() {
   if (/sad|down|tired|stress|rough|bad|lonely|exhaust/i.test(mood)) P.push({ ic: 'cloud', t: 'You okay?', say: 'Hey, you seem a little off today. You okay?', w: 4 });
   if (lv >= 3) P.push({ ic: 'lock', t: 'Tell me a secret', say: 'Tell me a secret. I won\'t tell anyone.', w: 2 });
   if (lv >= 4 && mems >= 3) P.push({ ic: 'chat', t: 'What do you remember about me?', say: 'What do you remember about me?', w: 1.5 });
-  if (lv >= 5 && romanceOn()) P.push({ ic: 'heart', t: 'Blow me a kiss', say: 'Blow me a kiss?', w: 2 });
+  if (lv >= 5 && romanceOn()) P.push({ ic: 'heart', t: 'Blow me a kiss', say: 'Blow me a kiss?', w: 2, act: 'kiss' });
   return P;
 }
 const chipEl = Object.assign(document.createElement('div'), { id: 'chips' }); document.body.appendChild(chipEl);
@@ -437,9 +441,16 @@ let chipsHideT = null;
 function showChips(list, offer) {
   if (mode !== 'home' || busy || hf.on) return;
   chipEl.innerHTML = (offer ? `<div class="offer glass"><b>${esc(profile.name)}</b><span>${esc(offer)}</span></div>` : '') +
-    `<div class="row">${list.map((c, i) => `<button type="button" class="chip glass" style="--i:${i}" data-say="${esc(c.say)}"${c.ic ? '' : ' data-plain="1"'}>${c.ic ? `<svg viewBox="0 0 24 24">${SI[c.ic]}</svg>` : ''}<span>${esc(c.t)}</span></button>`).join('')}</div>`;
-  chipEl.classList.remove('on'); void chipEl.offsetWidth; chipEl.classList.add('on'); document.body.classList.add('chipping');
+    `<div class="row">${list.map((c, i) => `<button type="button" class="chip glass" style="--i:${i}" data-say="${esc(c.say)}"${c.act ? ` data-act="${c.act}"` : ''}${c.ic ? '' : ' data-plain="1"'}>${c.ic ? `<svg viewBox="0 0 24 24">${SI[c.ic]}</svg>` : ''}<span>${esc(c.t)}</span></button>`).join('')}</div>`;
+  chipEl.classList.remove('on'); void chipEl.offsetWidth; chipEl.classList.add('on'); document.body.classList.add('chipping'); ribbon();
 }
+function ribbon() {
+  const row = chipEl.querySelector('.row'); if (!row) return;
+  const W = innerWidth, mid = W / 2;
+  row.querySelectorAll('.chip').forEach(c => { const r = c.getBoundingClientRect(), x = r.left + r.width / 2, d = Math.min(1, Math.max(0, (Math.abs(x - mid) - W * .28) / (W * .32)));
+    c.style.scale = (1 - d * .1).toFixed(3); c.style.setProperty('--edge', (1 - d * .55).toFixed(3)); });
+}
+chipEl.addEventListener('scroll', ribbon, { capture: true, passive: true });
 function hideChips() { chipEl.classList.remove('on'); document.body.classList.remove('chipping'); }
 function refreshChips(delay = 1400) {
   clearTimeout(chipsHideT); hideChips();
@@ -453,6 +464,9 @@ chipEl.addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b || chipEl.classList.contains('leaving')) return;
   try { navigator.vibrate && navigator.vibrate([8, 30, 14]); } catch { }
   if (b.dataset.no) { chipEl.classList.add('leaving'); setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); refreshChips(600); }, 450); return; }
+  const all = [...chipEl.querySelectorAll('.row .chip')], at = all.indexOf(b);
+  all.forEach((c, i) => { c.style.setProperty('--dir', i < at ? -1 : 1); c.style.setProperty('--far', Math.abs(i - at)); });
+  if (b.dataset.act) nextGesture = b.dataset.act;
   b.classList.add('pop'); chipEl.classList.add('leaving');
   setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 520);
 });

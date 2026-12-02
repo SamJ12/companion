@@ -193,6 +193,7 @@ const RULES = [
   [/angry|mad/, () => `[angry] Grr! [angry] This is my angry face. [happy] Scary, right?`],
   [/surprise|shock/, () => `[surprised] Whoa! [surprised] You actually got me there!`],
   [/what (dances|moves)|which dance|can you dance\?/, () => `[happy] I can do hip hop, arms hip hop, northern soul, a northern soul spin and a smooth rumba! [relaxed] Just ask for one.`],
+  [/kiss/, () => `[gesture:kiss] [happy] Mwah! [shy] There, you got one.`],
   [/push ?-?up|show.*strong|how strong/, () => `[happy] Pfft, easy. [happy] Watch this! [gesture:pushup]`],
   [/danc|rumba|groove|hip ?hop|soul/, () => pick([`[happy] Ooh, you want a show? [happy] Okay, watch this! [dance]`, `[shy] Only for you. [relaxed] Something smooth, then. [dance]`])],
   [/key|api|model|import|vrm/, () => `[relaxed] Tap the gear up top. [happy] You can plug in your own AI key, change my voice, or even give me a whole new body.`],

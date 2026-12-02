@@ -3,7 +3,6 @@ import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
 import { think, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
 import { Paths, PATHS, TIER_PTS } from './paths.js';
-import { Sky } from './sky.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
@@ -620,7 +619,7 @@ function activate(id) {
   const c = chars().find(x => x.id === id); if (!c) return;
   current = id; store.set('current', id); loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
   bond = new Bond(id); life = new Life(id); history = bond.history(); secretUsed = false; lastDance = null;
-  const cv = store.get('charvoice', {})[id]; if (cv) voice.cfg.elevenVoice = cv; else voice.cfg.elevenVoice = store.get('voice', {}).elevenVoice || voice.cfg.elevenVoice;
+  applyCharVoice(id);
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
   if (!store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(); if (t) { store.set(TK + id, t); renderCards(); } }, 1600);
 }
@@ -676,7 +675,7 @@ async function eraseCharacter(id) {
   for (const k of ['mem', 'rel', 'hist', 'life']) localStorage.removeItem(p + k);
   for (const k of ['charprof_' + id, TK + id]) localStorage.removeItem('cmp_' + k);
   if (shibu) localStorage.removeItem('cmp_profile');
-  const cv = store.get('charvoice', {}); delete cv[id]; store.set('charvoice', cv);
+  const cv = store.get('charvoice', {}); delete cv[id]; store.set('charvoice', cv); const cv2 = store.get('charvoice2', {}); delete cv2[id]; store.set('charvoice2', cv2);
   await idb('readwrite', st => { st.delete('mu:' + id); if (!shibu) st.delete('m:' + id); }).catch(() => { });
   if (music.id === id) stopMusic();
   if (shibu) {
@@ -996,7 +995,7 @@ $('#crnext').addEventListener('click', async () => {
   const id = cr.id;
   imports.push({ id, name: cr.name }); store.set('imports', imports);
   store.set('charprof_' + id, { name: cr.name, tagline: cr.tagline || 'Your character', persona: personaText(), style: styleText(), backstory: cr.backstory, adult: cr.adult, spice: cr.adult ? cr.spice : [], hello: ['[happy] ' + (cr.hello || `Hey, I'm ${cr.name}. Talk to me.`)] });
-  if (cr.voice) { const cv = store.get('charvoice', {}); cv[id] = cr.voice; store.set('charvoice', cv); }
+  if (cr.voice) { const cv = store.get('charvoice2', {}); cv[id] = { ...pickVoice(voice.cfg), elevenVoice: cr.voice }; store.set('charvoice2', cv); }
   if (cr.thumb) store.set(TK + id, cr.thumb);
   linked[id] = true; cr.saved = true; cr = null;
   activate(id); select('home'); toast('Created! Say hi.'); hello();
@@ -1133,12 +1132,23 @@ function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-elev
 $('#engines').addEventListener('click', e => { const b = e.target.closest('.vopt'); if (b) { vEngine = b.dataset.e; syncEngine(); } });
 const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim(), deepgramKey: $('#dkey').value.trim(), deepgramVoice: $('#dvoice').value.trim() || 'aura-2-thalia-en', googleKey: $('#gkey').value.trim(), googleVoice: $('#gvoice').value.trim() || 'Kore', fishKey: $('#fkey').value.trim(), fishVoice: $('#fvoice').value.trim(), fishRelay: $('#frelay').value.trim() });
 $('#vtest').addEventListener('click', () => { voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! This is how I sound.'); });
-$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); voice.cfg.deviceChosen = voice.cfg.engine === 'device'; store.set('voice', voice.cfg); const cv = store.get('charvoice', {}); cv[current] = voice.cfg.elevenVoice; store.set('charvoice', cv); select(page || 'home'); toast('Voice saved.'); });
+$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); voice.cfg.deviceChosen = voice.cfg.engine === 'device'; store.set('voice', voice.cfg); saveCharVoice(current); select(page || 'home'); toast(`Voice saved for ${profile.name}.`); });
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => $('#sh-voice').classList.contains('open') && fillVoice();
+// Each character has her own voice: which service, and which voice on every service. Keys stay shared.
+const VFIELDS = ['engine', 'deviceChosen', 'voiceURI', 'rate', 'pitch', 'elevenVoice', 'openaiVoice', 'deepgramVoice', 'googleVoice', 'fishVoice'];
+const pickVoice = c => Object.fromEntries(VFIELDS.filter(k => c[k] !== undefined).map(k => [k, c[k]]));
+function saveCharVoice(id) { const cv = store.get('charvoice2', {}); cv[id] = pickVoice(voice.cfg); store.set('charvoice2', cv); }
+function applyCharVoice(id) {
+  const base = pickVoice({ ...voice.cfg, ...store.get('voice', {}) }), mine = store.get('charvoice2', {})[id];
+  const old = store.get('charvoice', {})[id];   // older versions only kept her ElevenLabs voice
+  Object.assign(voice.cfg, base, mine || (old ? { elevenVoice: old } : {}));
+  if (voice.cfg.engine === 'device' && !voice.cfg.deviceChosen) voice.cfg.engine = 'none';
+}
+applyCharVoice(current);
 voice.onError = e => toast('Voice service failed (' + (e instanceof TypeError ? 'no connection' : e.message) + '). Showing text only.', 6000);
 
 // Settings sheet
-const SCENES = { live: ['linear-gradient(160deg,#2f6ad1 0%,#86aee6 45%,#f7be84 100%)', 'Live sky'], black: ['radial-gradient(#2c2c31,#050506)', 'Void'], construct: ['#fff', 'Construct'], void: ['repeating-linear-gradient(90deg,#f3f4f6 0 10px,#d7d9dd 10px 11px)', 'Grid'], concrete: ['linear-gradient(#d9dbdf,#a9acb2)', 'Concrete'] };
+const SCENES = { black: ['radial-gradient(#2c2c31,#050506)', 'Void'], construct: ['#fff', 'Construct'], void: ['repeating-linear-gradient(90deg,#f3f4f6 0 10px,#d7d9dd 10px 11px)', 'Grid'], concrete: ['linear-gradient(#d9dbdf,#a9acb2)', 'Concrete'] };
 // Scenes + your own background picture (kept on this phone)
 // Depth illusion: the backdrop follows the camera a little (it's "far away"): zooms in less than she does,
 // tilts with the camera, and goes softer (portrait-mode blur) the closer you get. Transform/opacity only = smooth.
@@ -1204,31 +1214,13 @@ function imageInfo(url) {
     im.onerror = () => ok({ v: 3, tone: 'dark', avg: '#808080', hi: '#ffffff', lum: 0.4 }); im.src = url; });
 }
 (async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); if (!prefs.customPic || prefs.customPic.v !== 4) { prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; store.set('prefs5', prefs); } if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
-// Live sky: follows the real time and weather where you are
-let skyTone = 'light', skyPic = null;
-const sky = new Sky($('#scene'), { onTone: t => { skyTone = t; if (prefs.scene === 'live') document.documentElement.dataset.tone = t; }, onLight: p => { skyPic = p; if (prefs.scene === 'live') avatar.setLightMood('live', p); } });
-async function startSky() {
-  sky.start();
-  const p = place || await getPlace(true).catch(() => null);
-  if (p) { place = place || p; sky.setPlace(p); } else toast('Allow location so the sky matches where you are. Showing your local time for now.', 5000);
-}
-// TEMPORARY: sky test button (remove after testing) — cycles through every sky state
-const SKYTEST = [['Real sky', null], ['Clear day', { el: 50, az: 180, code: 0, cloud: 5 }], ['Sunrise', { el: 2, az: 95, code: 1, cloud: 20 }], ['Golden hour', { el: 9, az: 250, code: 1, cloud: 25 }],
-  ['Sunset', { el: -1, az: 285, code: 2, cloud: 35 }], ['Blue hour', { el: -7, az: 295, code: 0, cloud: 10 }], ['Night', { el: -30, az: 0, code: 0, cloud: 5 }], ['Partly cloudy', { el: 35, az: 160, code: 2, cloud: 55 }],
-  ['Overcast', { el: 30, az: 180, code: 3, cloud: 100 }], ['Rain', { el: 25, az: 180, code: 63, cloud: 95 }], ['Night rain', { el: -25, az: 0, code: 61, cloud: 90 }], ['Thunderstorm', { el: 15, az: 200, code: 95, cloud: 100, wind: 30 }],
-  ['Snow', { el: 20, az: 180, code: 73, cloud: 95 }], ['Fog', { el: 12, az: 140, code: 45, cloud: 80 }]];
-let skyTestI = 0;
-const skyBtn = Object.assign(document.createElement('button'), { type: 'button', id: 'skytest', textContent: '☁ Real sky' }); document.body.appendChild(skyBtn);
-skyBtn.addEventListener('click', () => { skyTestI = (skyTestI + 1) % SKYTEST.length; const [n, st] = SKYTEST[skyTestI]; skyBtn.textContent = '☁ ' + n; if (prefs.scene !== 'live') { prefs.scene = 'live'; store.set('prefs5', prefs); applyScene(); } sky.setTest(st); });
 function applyScene() {
-  skyBtn.hidden = prefs.scene !== 'live' && skyTestI === 0 ? false : false;
-  if (prefs.scene === 'live') startSky(); else sky.stop();
   if (!SCENES[prefs.scene] && !(prefs.scene === 'custom' && customBg)) prefs.scene = prefs.scene === 'custom' ? prefs.scene : 'black';
   const custom = prefs.scene === 'custom';
   const sc = $('#scene'); sc.dataset.s = prefs.scene; sc.style.background = ''; if (custom && customBg) sc.style.setProperty('--bgimg', `url(${customBg})`); else sc.style.removeProperty('--bgimg');
-  const dark = custom ? (prefs.customTone || 'dark') === 'dark' : prefs.scene === 'live' ? skyTone === 'dark' : prefs.scene === 'black';
+  const dark = custom ? (prefs.customTone || 'dark') === 'dark' : prefs.scene === 'black';
   document.documentElement.dataset.tone = dark ? 'dark' : 'light';
-  renderScenes(); avatar.setLightMood(prefs.scene, custom ? prefs.customPic : prefs.scene === 'live' ? skyPic : null);
+  renderScenes(); avatar.setLightMood(prefs.scene, custom ? prefs.customPic : null);
   const use3d = custom && !!customBg; document.body.classList.toggle('bd3d', use3d); avatar.setBackdrop(use3d ? customBg : null);
 }
 $('#provider').innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');

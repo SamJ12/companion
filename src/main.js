@@ -522,7 +522,8 @@ function renderBond() {
 
 // ---- character carousel on the Bond page: the whole badge (picture, ring, level) turns like a wheel ----
 var carRot = null, carBusy = false, modelWait = null, modelFor = null;
-const carList = () => chars().filter(c => !c.imported);
+// same characters as the Cast page: only ones whose model is on this phone
+const carList = () => chars().filter(c => !(c.model === 'private' && !c.imported && !linked[c.id] && c.id !== current));
 function carItem(c, main) {
   const p = packOf(c.id), t = thumbOf(p), g = p.grad || ['rgba(255,255,255,.45)', '#ffffff', '#dfe6ff'];
   const b = main ? bond : new Bond(c.id), l = b.level, f = l >= LEVEL_XP.length ? 1 : ringFrac(b.progress.frac), L = 339.3, a = f * 2 * Math.PI;
@@ -538,7 +539,7 @@ function carPlace(rot, list) {
     let d = i - rot; if (n > 1) { d = ((d % n) + n) % n; if (d > n / 2) d -= n; }
     if (n === 2 && Math.abs(Math.abs(d) - 1) < 1e-6) d = 1;   // with two, the other one waits on the right
     const a = Math.abs(d), s = 1 - .34 * Math.min(a, 1.4), op = a <= 1 ? 1 - .45 * a : Math.max(0, .55 * (1.5 - a) / .5);
-    el.style.transform = `perspective(700px) translateX(${(d * 96).toFixed(1)}px) translateZ(${(-a * 70).toFixed(1)}px) rotateY(${(-d * 34).toFixed(1)}deg) scale(${s.toFixed(3)})`;
+    el.style.transform = `perspective(700px) translateX(${(d * 96).toFixed(1)}px) translateY(${(Math.min(a, 1.4) * 34).toFixed(1)}px) translateZ(${(-a * 70).toFixed(1)}px) rotateY(${(-d * 34).toFixed(1)}deg) scale(${s.toFixed(3)})`;
     el.style.opacity = op.toFixed(3); el.style.zIndex = String(10 - Math.round(a * 4));
     el.style.filter = a < .02 ? 'none' : `brightness(${(1 - .3 * Math.min(a, 1)).toFixed(2)}) blur(${(Math.min(a, 1) * 1.1).toFixed(2)}px)`;
     el.classList.toggle('side', a > .5); el.style.pointerEvents = a < 1.2 ? 'auto' : 'none';
@@ -571,7 +572,7 @@ $('#bcar').addEventListener('click', async e => {
   const el = e.target.closest('.bitem'); if (!el || carBusy) return;
   const id = el.dataset.id; if (id === current) return;
   const c = chars().find(x => x.id === id); if (!c) return;
-  if (!(await modelUrl(c))) return askForModel(c);
+  if (!(await modelUrl(c))) return;
   const list = carList(), to = list.findIndex(x => x.id === id), sh = $('#sh-bond');
   carBusy = true; sh.classList.add('swap'); voice.stop(); runId++;
   await Promise.all([carTurn(to), new Promise(r => setTimeout(r, 280)).then(() => activate(id, true))]);

@@ -10,3 +10,7 @@ Score, combos, results screen. Success feeds the bond/progression.
 
 ## Interactive menu (built first)
 Suggestion bubbles above the bar; she sometimes offers things herself ("Want to see me dance?"). Later: "Want to play a game?" opens a game picker.
+
+## Game 3: Fight reflex game
+Lots of fighting animations. Something comes at her; tap the right button on screen at the right moment and she kicks/blocks it away.
+Timing windows, combos, rising difficulty; winning feeds Fun and bond XP.

@@ -728,6 +728,15 @@ export class Avatar {
         const w = sm(2.7, 3.4, tt) * (1 - sm(5.4, 6.2, tt));
         face.aa = Math.max(face.aa || 0, w * 0.95); face.blink = Math.max(face.blink || 0, w * 0.65); face.happy = (face.happy || 0) * (1 - w);
       }
+      // Blowing a kiss: lips pucker while the hand is at the mouth, then a little smile as it flies off
+      const kc = this.action && this.action.getClip();   // matched by name: reloading animations makes new clip objects
+      if (kc && kc.name === 'gesture_blow_kiss') {
+        const u = this.action.time / kc.duration, sm = (a, b, x) => { const v = Math.min(1, Math.max(0, (x - a) / (b - a))); return v * v * (3 - 2 * v); };
+        const kiss = sm(0.18, 0.32, u) * (1 - sm(0.5, 0.62, u)), after = sm(0.55, 0.7, u) * (1 - sm(0.85, 1, u));
+        if (this.has('pucker')) face.pucker = Math.max(face.pucker || 0, kiss * 0.85); else face.ou = Math.max(face.ou || 0, kiss * 0.75);
+        face.blink = Math.max(face.blink || 0, kiss * 0.35);
+        if (this.has('smileL')) { face.smileL = Math.max(face.smileL || 0, after * 0.45); face.smileR = Math.max(face.smileR || 0, after * 0.45); } else face.happy = Math.max(face.happy || 0, after * 0.4);
+      }
       if (this.poke > 0.5) face.surprised = Math.max(face.surprised || 0, 0);
       const set = (n, w) => { if (this.has(n)) em.setValue(n, Math.min(1, Math.max(0, w))); };
       // every face shape the model has (presets and its own extra ones), except mouth vowels, blink and gaze

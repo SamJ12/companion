@@ -22,11 +22,18 @@ const LOOKS = [
   ['Shocked', { browInnerUp: .6, browOuterUpL: .7, browOuterUpR: .7, eyeWideL: .5, eyeWideR: .5, jawOpen: .3 }, { surprised: .6 }],
 ];
 const TALKS = [
-  ['Talk: calm', '[relaxed] Hey. So, tell me about your day. What did you get up to?'],
-  ['Talk: fast', '[happy] Okay okay, listen, we grab the car, hit the highway, and we are out of this city before sunrise!'],
-  ['Talk: every sound', '[neutral] Pretty bubbly, fresh peaches. Who knew? Five big oranges, wow. Each eel ate a tiny fig.'],
-  ['Talk: flirty', '[shy] You keep looking at me like that and I might just let you stay the night.'],
-  ['Talk: mad', '[angry] No. You do not get to walk away from me in the middle of this.'],
+  ['Hello', '[happy] Hey, you. I was hoping you would show up today.'],
+  ['Calm chat', '[relaxed] So, tell me about your day. What did you get up to? Anything good?'],
+  ['Story', '[neutral] We were out past the canyon, engine smoking, no water left, and Mitch just laughs and says, relax, we will make it. And we did.'],
+  ['Fast & excited', '[happy] Okay okay, listen, we grab the car, hit the highway, and we are out of this city before sunrise!'],
+  ['Question', '[surprised] Wait, are you serious? You actually did that? How?'],
+  ['Every sound', '[neutral] Pretty bubbly, fresh peaches. Who knew? Five big oranges, wow. Each eel ate a tiny fig. My mom made muffins.'],
+  ['Laughing', '[happy] Ha! Oh my god, stop it. [happy] You are ridiculous, you know that?'],
+  ['Worried', '[sad] Hey. You do not look okay. [sad] Talk to me, what is going on?'],
+  ['Flirty', '[shy] You keep looking at me like that and I might just let you stay the night.'],
+  ['Whisper close', '[relaxed] Come here. [shy] Closer. I want to tell you something.'],
+  ['Mad', '[angry] No. You do not get to walk away from me in the middle of this.'],
+  ['Shouting', '[angry] Are you kidding me?! [angry] Get back here, right now!'],
 ];
 export function recipesFor(store, id) { return store.get('faces_' + id, null); }
 
@@ -88,13 +95,17 @@ export function initFaceLab({ avatar, store, current, toast, perform, voice }) {
   // Temporary test strip on the right edge of the home screen: one tap = her face changes right away.
   const side = document.createElement('div'); side.id = 'fl-side';
   side.innerHTML = `<button type="button" data-off>Off</button>` + EMOTIONS.map(e => `<button type="button" data-se="${e}">${LABEL[e].split(' /')[0]}</button>`).join('')
-    + LOOKS.map(([n], i) => `<button type="button" data-sl="${i}">${n}</button>`).join('')
-    + TALKS.map(([n], i) => `<button type="button" class="t" data-st="${i}">${n.replace('Talk: ', '🗣 ')}</button>`).join('');
+    + LOOKS.map(([n], i) => `<button type="button" data-sl="${i}">${n}</button>`).join('') + `<button type="button" data-kiss>💋 Kiss</button>`;
   document.body.appendChild(side);
+  const tside = document.createElement('div'); tside.id = 'fl-tside';
+  tside.innerHTML = TALKS.map(([n], i) => `<button type="button" data-st="${i}">🗣 ${n}</button>`).join('');
+  document.body.appendChild(tside);
+  tside.addEventListener('click', ev => { const b = ev.target.closest('[data-st]'); if (b) say(TALKS[+b.dataset.st][1]); });
   side.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     side.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b && !b.dataset.st));
     if (b.dataset.off !== undefined) { stopLaugh(); look = null; avatar.labFace = null; return; }
+    if (b.dataset.kiss !== undefined) { stopLaugh(); look = null; avatar.labFace = null; if (avatar.clips?.gesture_blow_kiss) avatar.playOnce('gesture_blow_kiss', 0.4, () => avatar.backToIdle(0.6)); else toast('This model has no kiss animation loaded yet.'); return; }
     if (b.dataset.se) { pick(b.dataset.se); return; }
     if (b.dataset.sl) { pickLook(+b.dataset.sl); return; }
     if (b.dataset.st) say(TALKS[+b.dataset.st][1]);

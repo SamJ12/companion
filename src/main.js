@@ -1,7 +1,7 @@
 const BUILD = '__BUILD__';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
-import { think, parseReply, PROVIDERS, greet, ask } from './brain.js';
+import { think, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName } from './brain.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
@@ -244,7 +244,7 @@ async function send(text) {
   caption('<span id="thinking"><i></i><i></i><i></i></span>');
   avatar.setEmotion('relaxed', 0.5); avatar.listen(true);
   let reply;
-  try { reply = await think(brainCfg, profile, history, { ...caps(), bond: mind(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }); }
+  try { reply = await think(brainCfg, profile, history, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }); }
   catch (e) {
     toast(e instanceof TypeError ? 'Could not reach the AI service. Check your connection; the demo brain answered.' : 'AI error: ' + e.message, 6500);
     reply = await think({ provider: 'demo' }, profile, history);
@@ -491,12 +491,22 @@ $('#resetbrain').addEventListener('click', () => {
   bond.resetAll(); life.reset(); history = []; secretUsed = false; resetArm = 0; renderLevel(); renderBond(); $('#resetbrain').textContent = 'Reset her memory & relationship'; toast('Fresh start. She doesn\'t remember you anymore.');
 });
 // Content mode
-const MODE_NOTES = { family: 'No swearing, no innuendo, no romance.', normal: 'PG-13: mild language and light teasing.', adult: 'Swearing and raunchy, crude humor. Flirting only with characters marked as adults; never explicit.' };
+const MODE_NOTES = { family: 'Safe for work: polite, no swearing, nothing rude.', normal: 'Relaxed: a curse word here and there, light teasing.', adult: 'No limits: swearing, dirty talk and explicit chat. Only with characters marked as adults.' };
 let adultArm = 0;
-function renderModes() { $$('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === (prefs.mode || 'normal'))); $('#modenote').textContent = MODE_NOTES[prefs.mode || 'normal']; }
+// 18+ is only open when the chosen AI service allows explicit chat under its own rules
+const shownBrain = () => ({ provider: $('#provider').value || brainCfg.provider, base: $('#base').value.trim() || (PROVIDERS[$('#provider').value] || {}).base || '' });
+function renderModes() {
+  const ok = explicitOK(shownBrain()); let m = prefs.mode || 'normal';
+  $$('#modes button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.m === m); b.classList.toggle('off', b.dataset.m === 'adult' && !ok); });
+  let note = MODE_NOTES[m];
+  if (m === 'adult' && !ok) note = `${serviceName(shownBrain())}'s rules don't allow 18+ chat, so she stays at Normal. Switch Brain to OpenRouter or Grok to unlock it.`;
+  else if (m === 'adult' && !packOf(current).adult) note += ` ${profile.name} isn't marked as an adult, so she'll keep it to jokes and swearing.`;
+  $('#modenote').textContent = note;
+}
 $('#modes').addEventListener('click', e => {
   const b = e.target.closest('[data-m]'); if (!b) return;
-  if (b.dataset.m === 'adult' && prefs.mode !== 'adult' && Date.now() - adultArm > 5000) { adultArm = Date.now(); $('#modenote').textContent = 'Adult mode is for 18+ only. Tap "Adult 18+" again to confirm you are 18 or older.'; return; }
+  if (b.dataset.m === 'adult' && !explicitOK(shownBrain())) { $('#modenote').textContent = `18+ isn't available with ${serviceName(shownBrain())}: its rules don't allow explicit chat. Choose OpenRouter (free models) or Grok (OpenAI-compatible, server https://api.x.ai/v1) under Brain, then tap 18+.`; return; }
+  if (b.dataset.m === 'adult' && prefs.mode !== 'adult' && Date.now() - adultArm > 5000) { adultArm = Date.now(); $('#modenote').textContent = '18+ mode is for adults only. Tap "18+" again to confirm you are 18 or older.'; return; }
   prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes();
 });
 const VIS_NOTES = { auto: 'Adjusts itself to keep things smooth on your phone.', low: 'Smoothest, saves battery. Still looks good.', medium: 'Soft shadows, sharp. Runs well on most phones.', ultra: 'Everything maxed: full sharpness, big soft shadows, extra-smooth hair. For newer phones.' };
@@ -691,7 +701,7 @@ async function opener(minGap = 20 * 60 * 1000) {
   await Promise.race([day, sleep(8000)]);
   if (busy) return false;
   try {
-    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.level, bond.rel, place));
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.level, bond.rel, place));
     if (!g || busy) return false;
     const clean = extractBond(g).text.replace(/\[told\]/gi, '');
     history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); voice.unlock(); perform(clean); return true;
@@ -753,7 +763,7 @@ avatar.onMoment = (clip, dur) => {
     if (brainCfg.provider === 'demo' || Math.random() < 0.4) return stareSay(pool);
     const note = `${MOMENT_NOTE[clip]} (your body really did this, the user saw it). Only if it feels natural, use it to say something, the way a real person would: a small honest remark about yourself (didn't sleep well, long day, that fly), and maybe a question for them. Vary it: do NOT ask them to entertain you or say "tell me something", and don't announce that you're bored. One or two short spoken sentences. Emotion tags as usual.`;
     try {
-      const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }, note, '(sits there quietly)');
+      const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(sits there quietly)');
       if (!g || !presenceReady()) return;
       const clean = extractBond(g).text.replace(/\[told\]/gi, '');
       history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); perform(clean);
@@ -767,7 +777,7 @@ async function breakSilence() {
   const pick = life.pickOpeners(NaN, bond.rel, place)[0];
   const note = `They are right here with you but have been quiet for a couple of minutes, just looking at you. Break the silence naturally, like a friend sitting with them would (don't comment on the staring again). ${pick ? 'Bring up: ' + pick.text : 'Ask them something real and specific about their life or day.'} One or two short spoken sentences. Emotion tags as usual.`;
   try {
-    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: prefs.mode || 'normal', adultChar: !!packOf(current).adult }, note, '(sits there quietly, looking at you)');
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(sits there quietly, looking at you)');
     if (!g || !presenceReady()) return;
     const clean = extractBond(g).text.replace(/\[told\]/gi, '');
     history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); perform(clean);
@@ -1161,7 +1171,8 @@ let provShown = null;
 const stashProv = () => { if (!provShown || provShown === 'demo') return; brainCfg.saved[provShown] = { key: $('#key').value.trim(), base: $('#base').value.trim(), model: $('#model').value.trim() }; store.set('brain', brainCfg); };
 $('#provider').addEventListener('change', () => { stashProv(); const p = $('#provider').value, sv = brainCfg.saved[p] || {}; $('#key').value = sv.key || ''; $('#base').value = sv.base || ''; $('#model').value = sv.model || ''; provShown = p; syncKeyHints(); syncProvider(); });
 for (const id of ['key', 'base', 'model']) $('#' + id).addEventListener('change', stashProv);
-function syncProvider() { const p = $('#provider').value, d = PROVIDERS[p]; $$('.needs-key').forEach(el => el.hidden = p === 'demo'); $('#model').placeholder = d.model || ''; $('#base').placeholder = d.base || ''; }
+$('#base').addEventListener('input', renderModes);
+function syncProvider() { renderModes(); const p = $('#provider').value, d = PROVIDERS[p]; $$('.needs-key').forEach(el => el.hidden = p === 'demo'); $('#model').placeholder = d.model || ''; $('#base').placeholder = d.base || ''; }
 function fillSettings() {
   $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style; $('#pback').value = profile.backstory || '';
   $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model; provShown = brainCfg.provider;

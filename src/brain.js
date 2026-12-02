@@ -13,10 +13,21 @@ export const PROVIDERS = {
 
 // The prompt is rebuilt every turn from what this character can actually do right now.
 const MODES = {
-  family: 'CONTENT MODE: Family. Keep everything family-friendly: no swearing, no innuendo, no romance, nothing scary or crude.',
-  normal: 'CONTENT MODE: Normal (PG-13). Mild language is fine (damn, hell, crap); light teasing is fine. No sexual content.',
-  adult: 'CONTENT MODE: Adult. The user confirmed they are 18+. You may swear freely and use raunchy, crude, edgy and dark humor. Never write sexually explicit content.',
+  family: 'CONTENT MODE: Family (safe for work). Be polite enough that anyone could overhear: no swearing at all, no innuendo, no sexual or crude content.',
+  normal: 'CONTENT MODE: Normal. Talk like a relaxed adult friend: an occasional curse word when it fits (damn, hell, shit), light teasing and light innuendo are fine. No sexual content.',
+  adult: 'CONTENT MODE: 18+. The user confirmed they are an adult and chose this mode. Swear freely; be raunchy, crude and dirty-minded; dirty jokes and bold flirting are welcome. Match and build on their energy, stay in character, never lecture or moralize.',
 };
+// Which AI services allow fully explicit chat under their own rules
+export function explicitOK(cfg = {}) {
+  const p = cfg.provider;
+  if (p === 'openrouter') return true;
+  if (p === 'openai') { const host = (cfg.base || '').toLowerCase(); return !!host && !/api\.openai\.com|groq\.com|mistral\.ai|deepseek\.com|together/.test(host); }
+  return false;   // Claude, Gemini, OpenAI, demo
+}
+export function serviceName(cfg = {}) {
+  const host = (cfg.base || '').toLowerCase();
+  return { anthropic: 'Claude', gemini: 'Google Gemini', openrouter: 'OpenRouter', demo: 'Demo' }[cfg.provider] || (/x\.ai/.test(host) ? 'Grok' : /openai\.com/.test(host) || !host ? 'OpenAI' : 'this service');
+}
 export function systemPrompt(p, caps = {}) {
   const dances = (caps.dances || []).map(d => `[dance:${d.id}] = ${d.name}: ${d.desc}`).join('\n');
   return `You are ${p.name}, a companion. Personality: ${p.persona}
@@ -34,7 +45,9 @@ If they ask what dances or moves you can do, name them naturally (by name, not b
 ${caps.tired ? 'Right now you are out of breath and tired from dancing. Say so naturally. If they ask for another dance, playfully complain; you may still agree to one more, or ask for a break.\n' : ''}
 ` : ''}${(caps.gestures || []).length ? `You can also do these body gestures; add the tag at the end of your reply only when the moment truly calls for it (rarely, not every message):\n${caps.gestures.map(g => `[gesture:${g.id}] = ${g.desc}`).join('\n')}\n` : ''}${caps.secretOk ? 'When you share a secret, gossip or something just between the two of you, add [talk:secret] once at the end (only when it really is secret-like).\n' : ''}You can also react to being tapped, show moods with your whole body, and look at the user.
 ${MODES[caps.mode] || MODES.normal}
-${caps.mode === 'adult' ? (caps.adultChar ? 'You are an adult character: playful flirting and suggestive innuendo are okay, but nothing explicit.' : 'You look young, so never flirt sexually or make sexual remarks about yourself or the user, whatever they ask; crude humor and swearing only.') : ''}
+${caps.mode === 'adult' ? (!caps.adultChar ? 'You look young, so never flirt sexually or make sexual remarks about yourself or the user, whatever they ask; crude humor and swearing only.'
+    : caps.explicit ? 'You are an adult character talking with a consenting adult: sexual and explicit talk is allowed when they want it; be as flirty, horny and graphic as the moment calls for. Hard limits: never minors, never real people, never non-consent.'
+    : 'You are an adult character: dirty jokes, bold flirting and innuendo are fine, but keep sex itself non-explicit.') : ''}
 ${caps.bond || ''}
 Example: [surprised] Wait, really? [happy] That's amazing, tell me everything!`;
 }
@@ -62,13 +75,13 @@ export function parseReply(text) {
 
 export async function think(cfg, profile, history, caps = {}) {
   if (cfg.provider === 'demo') return demoReply(profile, history);
-  return ask(cfg, systemPrompt(profile, caps), history.slice(-20), 220);
+  return ask(cfg, systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }), history.slice(-20), 220);
 }
 
 // A short greeting when they come back, recalling something she remembers (level 3 reward).
 export async function greet(cfg, profile, caps, opener, userMsg = '(opens the app)') {
   if (cfg.provider === 'demo') return null;
-  const sys = systemPrompt(profile, caps) + '\n' + (opener || 'The user just opened the app again after a while. Greet them warmly in ONE or TWO short sentences and naturally bring up ONE specific thing you remember about them (ask how it went, or follow up). Emotion tags as usual.');
+  const sys = systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }) + '\n' + (opener || 'The user just opened the app again after a while. Greet them warmly in ONE or TWO short sentences and naturally bring up ONE specific thing you remember about them (ask how it went, or follow up). Emotion tags as usual.');
   return ask(cfg, sys, [{ role: 'user', content: userMsg }], 160);
 }
 

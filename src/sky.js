@@ -51,55 +51,134 @@ function kind(code) {
 const WORD = c => ({ 0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Cloudy', 45: 'Fog', 48: 'Fog', 51: 'Drizzle', 53: 'Drizzle', 55: 'Drizzle', 61: 'Light rain', 63: 'Rain', 65: 'Heavy rain',
   71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow', 80: 'Showers', 81: 'Showers', 82: 'Downpour', 85: 'Snow showers', 86: 'Snow showers', 95: 'Thunderstorm', 96: 'Thunderstorm', 99: 'Thunderstorm' })[c] || '';
 
+const VS = `attribute vec2 p; varying vec2 v; void main(){ v = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
+const FS = `precision highp float;
+varying vec2 v;
+uniform vec2 uRes; uniform float uT, uCloud, uRain, uSnow, uFog, uFlash, uPhase, uWind, uAspect, uView;
+uniform vec3 uSun; uniform vec3 uMoon;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float a = 0.5, s = 0.0; mat2 r = mat2(0.8, -0.6, 0.6, 0.8); for (int i = 0; i < 5; i++) { s += a * noise(p); p = r * p * 2.03 + 11.7; a *= 0.5; } return s; }
+vec3 dirAt(vec2 uv){   // screen -> sky direction: horizon low on the screen, a wide view looking south
+  float el = mix(-0.06, 1.15, (uv.y - 0.08) / 0.92); float az = (uv.x - 0.5) * 1.4 * uAspect + uView;
+  return normalize(vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))); }
+vec3 skyCol(vec3 d, vec3 s){
+  float se = s.y, day = smoothstep(-0.12, 0.25, se), dusk = smoothstep(-0.2, 0.0, se) * (1.0 - smoothstep(0.05, 0.3, se));
+  vec3 zen = mix(vec3(0.012, 0.02, 0.05), vec3(0.17, 0.38, 0.78), day); zen = mix(zen, vec3(0.16, 0.2, 0.42), dusk * 0.6);
+  vec3 hor = mix(vec3(0.05, 0.07, 0.13), vec3(0.72, 0.84, 0.95), day);
+  float toward = pow(max(dot(normalize(d.xz + 1e-4), normalize(s.xz + 1e-4)), 0.0), 2.0);
+  hor = mix(hor, vec3(1.0, 0.55, 0.32), dusk * (0.45 + 0.55 * toward)); hor = mix(hor, vec3(0.42, 0.33, 0.55), dusk * (1.0 - toward) * 0.5);
+  float t = pow(1.0 - max(d.y, 0.0), 3.0);
+  vec3 c = mix(zen, hor, t);
+  float mu = max(dot(d, s), 0.0);   // sun glow (Mie)
+  c += vec3(1.0, 0.75, 0.5) * (pow(mu, 12.0) * 0.35 + pow(mu, 200.0) * 0.8) * smoothstep(-0.15, 0.02, se) * mix(1.0, 1.6, dusk);
+  return c; }
+void main(){
+  vec2 uv = v; vec3 d = dirAt(uv); vec3 s = normalize(uSun);
+  float night = 1.0 - smoothstep(-0.2, -0.02, s.y);
+  vec3 c = skyCol(d, s);
+  // stars and the moon
+  if (night > 0.0) {
+    vec2 g = d.xz / max(d.y + 0.35, 0.1) * 60.0; vec2 id = floor(g); float r = h21(id);
+    float st = step(0.985, r) * smoothstep(0.35, 0.0, length(fract(g) - 0.5)) * (0.55 + 0.45 * sin(uT * (1.0 + r * 3.0) + r * 40.0));
+    c += vec3(0.85, 0.9, 1.0) * st * night * (1.0 - uCloud) * smoothstep(0.0, 0.25, d.y);
+    vec3 m = normalize(uMoon); float md = acos(clamp(dot(d, m), -1.0, 1.0)), R = 0.045;
+    if (md < R) {   // a shaded sphere lit by the sun's angle: real phases, soft terminator, faint craters
+      vec3 rt = normalize(cross(vec3(0, 1, 0), m)), up = cross(m, rt);
+      vec2 q = vec2(dot(d - m, rt), dot(d - m, up)) / R; float z = sqrt(max(0.0, 1.0 - dot(q, q)));
+      vec3 n = vec3(q, z); float ph = uPhase * 6.2831853; vec3 L = vec3(sin(ph), 0.0, -cos(ph));
+      float lit = smoothstep(-0.08, 0.12, dot(n, L)); float cr = 0.82 + 0.18 * fbm(q * 3.0 + 5.0);
+      vec3 mc = vec3(0.93, 0.92, 0.88) * cr * lit + vec3(0.04, 0.05, 0.08) * (1.0 - lit);
+      c = mix(c, mc, smoothstep(1.0, 0.94, length(q)) * night * (1.0 - uCloud * 0.85));
+    }
+    c += vec3(0.6, 0.7, 1.0) * pow(max(dot(d, m), 0.0), 400.0) * 0.25 * night * (1.0 - uCloud);
+  }
+  // sun disc
+  float sd = acos(clamp(dot(d, s), -1.0, 1.0)); c += vec3(1.0, 0.92, 0.78) * smoothstep(0.03, 0.022, sd) * smoothstep(-0.05, 0.02, s.y) * (1.0 - uCloud * 0.9) * 2.0;
+  // clouds: a soft layer above, lit from the sun's side, darker underneath and in rain
+  if (d.y > 0.0 && uCloud > 0.02) {
+    vec2 cp = d.xz / (d.y + 0.12) * 1.3 + vec2(uT * 0.012 * uWind, uT * 0.004);
+    float n = fbm(cp + fbm(cp * 0.6 + uT * 0.01) * 0.6);
+    float cover = mix(0.78, 0.18, uCloud);
+    float dens = smoothstep(cover, cover + 0.32, n) * smoothstep(0.0, 0.18, d.y);
+    float lightSide = clamp(0.5 + 0.9 * (fbm(cp + normalize(s.xz + 1e-4) * 0.08) - n) * 4.0, 0.0, 1.0);
+    float day = smoothstep(-0.15, 0.2, s.y), dusk = smoothstep(-0.2, 0.0, s.y) * (1.0 - smoothstep(0.05, 0.3, s.y));
+    vec3 sunC = mix(vec3(1.0, 0.97, 0.93), vec3(1.0, 0.6, 0.4), dusk);
+    vec3 lit = mix(vec3(0.09, 0.1, 0.14), sunC, day) ;
+    vec3 shade = mix(vec3(0.03, 0.035, 0.05), vec3(0.55, 0.6, 0.68), day) * mix(1.0, 0.6, uRain);
+    vec3 cc = mix(shade, lit, lightSide * (1.0 - uRain * 0.6));
+    cc += vec3(1.0, 0.8, 0.6) * pow(max(dot(d, s), 0.0), 6.0) * 0.4 * day * (1.0 - dens);   // silver lining
+    c = mix(c, cc, dens * mix(0.75, 0.98, uCloud));
+  }
+  // haze, fog and a soft ground below the horizon
+  float hz = 1.0 - smoothstep(-0.02, 0.22, d.y);
+  c = mix(c, mix(c, vec3(0.75, 0.78, 0.82) * mix(0.15, 1.0, smoothstep(-0.2, 0.2, s.y)), 0.6), uFog * hz);
+  if (d.y < 0.0) c = mix(c, c * 0.7, smoothstep(0.0, -0.06, d.y));   // just a soft dip below the horizon, no hard ground
+  // rain streaks and snowflakes, in three depth layers
+  vec2 sp = vec2(uv.x * uAspect, uv.y);
+  for (int i = 0; i < 3; i++) {
+    float L = float(i), sc = 22.0 + L * 18.0;
+    if (uRain > 0.0) {
+      vec2 q = sp * vec2(sc, sc * 0.18); q.x += q.y * 0.9 * (0.3 + uWind * 0.02); q.y += uT * (2.4 + L * 0.8);
+      vec2 id = floor(q); float r = h21(id + L * 7.0); vec2 f = fract(q);
+      float drop = step(1.0 - uRain * 0.55, r) * smoothstep(0.06, 0.0, abs(f.x - r)) * smoothstep(0.0, 0.25, f.y) * smoothstep(1.0, 0.55, f.y);
+      c += vec3(0.75, 0.8, 0.9) * drop * (0.12 + 0.06 * L) * mix(1.0, 0.6, night);
+    }
+    if (uSnow > 0.0) {
+      vec2 q = sp * (6.0 + L * 5.0); q.y += uT * (0.25 + L * 0.12); q.x += sin(uT * 0.6 + q.y * 1.7 + L) * 0.25;
+      vec2 id = floor(q); float r = h21(id + L * 3.0); vec2 f = fract(q) - vec2(r, fract(r * 13.0));
+      c += vec3(1.0) * step(1.0 - uSnow * 0.6, fract(r * 7.0)) * smoothstep(0.05 + L * 0.02, 0.0, length(f)) * (0.55 + 0.15 * L);
+    }
+  }
+  c += vec3(0.8, 0.85, 1.0) * uFlash;
+  c = 1.0 - exp(-c * 1.35);                 // gentle tone mapping
+  c = pow(c, vec3(0.92));
+  c += (h21(uv * uRes + uT) - 0.5) / 255.0; // dither: no banding in the gradients
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
 export class Sky {
   constructor(host, { onTone, onLight } = {}) {
     this.host = host; this.onTone = onTone; this.onLight = onLight;
     this.wx = { code: 0, cloud: 10, wind: 8, temp: null, city: '' }; this.loc = null;
-    this.parts = []; this.clouds = []; this.stars = [];
   }
-  setPlace(p) { if (p && p.lat != null) { this.loc = { lat: p.lat, lon: p.lon }; if (p.city) this.wx.city = p.city.split(',')[0]; this.fetchWx(); } }
+  setPlace(p) { if (p && p.lat != null) { this.loc = { lat: p.lat, lon: p.lon }; if (p.city) this.wx.city = p.city.split(',')[0]; this.fetchWx(); this.light(); } }
   async fetchWx() {
     if (!this.loc) return;
     try {
       const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${this.loc.lat}&longitude=${this.loc.lon}&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,is_day&timezone=auto`);
       const c = (await r.json()).current;
-      if (c) { this.wx = { ...this.wx, code: c.weather_code, cloud: c.cloud_cover, wind: c.wind_speed_10m, temp: Math.round(c.temperature_2m) }; this.seed(); this.label(); }
+      if (c) { this.wx = { ...this.wx, code: c.weather_code, cloud: c.cloud_cover, wind: c.wind_speed_10m, temp: Math.round(c.temperature_2m) }; this.label(); this.light(); }
     } catch { }
     this.wxAt = Date.now();
   }
   start() {
     if (this.cv) return;
     this.cv = document.createElement('canvas'); this.cv.className = 'sky'; this.host.appendChild(this.cv);
-    this.chip = document.createElement('div'); this.chip.className = 'skychip'; this.host.appendChild(this.chip);
-    this.g = this.cv.getContext('2d'); this.resize(); this.seed(); this.label();
+    const gl = this.gl = this.cv.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false });
+    if (!gl) { this.cv.style.background = 'linear-gradient(#2f6ad1,#cfe3f7)'; return; }
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); return x; };
+    const pr = this.pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    this.U = {}; for (const n of ['uRes', 'uT', 'uCloud', 'uRain', 'uSnow', 'uFog', 'uFlash', 'uPhase', 'uWind', 'uAspect', 'uView', 'uSun', 'uMoon']) this.U[n] = gl.getUniformLocation(pr, n);
+    this.resize(); this.label(); this.light();
     this.onR = () => this.resize(); addEventListener('resize', this.onR);
-    let last = 0;
-    const loop = t => { this.raf = requestAnimationFrame(loop); if (t - last < 32) return; const dt = Math.min(0.1, (t - last) / 1000); last = t; this.draw(dt, t / 1000); };
+    let last = 0; const t0 = performance.now();
+    const loop = t => { this.raf = requestAnimationFrame(loop); if (t - last < 33) return; const dt = Math.min(0.1, (t - last) / 1000); last = t; this.draw((t - t0) / 1000, dt); };
     this.raf = requestAnimationFrame(loop);
     this.tick = setInterval(() => { if (!this.wxAt || Date.now() - this.wxAt > 15 * 6e4) this.fetchWx(); this.label(); this.light(); }, 60000);
-    this.light();
   }
-  stop() { cancelAnimationFrame(this.raf); clearInterval(this.tick); removeEventListener('resize', this.onR); this.cv?.remove(); this.chip?.remove(); this.cv = null; }
-  resize() { const d = Math.min(1.5, devicePixelRatio || 1); this.W = innerWidth; this.H = innerHeight; this.cv.width = this.W * d; this.cv.height = this.H * d; this.g.setTransform(d, 0, 0, d, 0, 0); this.seed(); }
+  stop() { cancelAnimationFrame(this.raf); clearInterval(this.tick); removeEventListener('resize', this.onR); this.cv?.remove(); this.chip?.remove(); this.cv = null; this.gl = null; }
+  resize() { if (!this.cv) return; const sc = 0.6 * Math.min(2, devicePixelRatio || 1); this.cv.width = Math.round(innerWidth * sc); this.cv.height = Math.round(innerHeight * sc); this.gl && this.gl.viewport(0, 0, this.cv.width, this.cv.height); }
   sun() { const l = this.loc || { lat: 50, lon: 10 }; return sunPos(Date.now(), l.lat, l.lon); }
-  seed() {
-    if (!this.W) return;
-    const k = kind(this.wx.code), W = this.W, H = this.H;
-    const nC = Math.round(clamp(this.wx.cloud / 100) * 9) + (k.rain || k.snow ? 3 : 0);
-    this.clouds = Array.from({ length: nC }, (_, i) => ({ x: Math.random() * W * 1.4 - W * 0.2, y: H * (0.06 + Math.random() * 0.42), r: W * (0.16 + Math.random() * 0.22), s: 0.4 + Math.random() * 0.6, o: 0.5 + Math.random() * 0.5 }));
-    this.stars = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: Math.random() * H * 0.62, r: Math.random() * 1.1 + 0.2, p: Math.random() * 6 }));
-    const n = Math.round((k.rain || 0) * 170 + (k.snow || 0) * 120);
-    this.parts = Array.from({ length: n }, () => this.drop(true));
-    this.k = k;
-  }
-  drop(any) { return { x: Math.random() * this.W * 1.2, y: any ? Math.random() * this.H : -10, v: 0.7 + Math.random() * 0.6, z: Math.random() }; }
-  label() {
+  label() {   // no weather text on screen: the sky itself says it
     if (!this.chip) return;
     const w = WORD(this.wx.code), t = this.wx.temp;
     this.chip.textContent = [this.wx.city, t != null ? t + '°' : '', w].filter(Boolean).join('  ·  ');
     this.chip.hidden = !this.chip.textContent;
   }
-  // light her like the sky: warm low sun from its side at sunset, cool dim light at night, flat and grey when overcast
   light() {
     const s = this.sun(), P = palette(s.el), over = clamp(this.wx.cloud / 100), day = clamp((s.el + 6) / 30);
     const lum = clamp(0.1 + day * 0.75 * (1 - over * 0.35));
@@ -109,57 +188,22 @@ export class Sky {
     this.onLight && this.onLight({ lum, avg: toHex(mix(P[1], [200, 200, 205], over * 0.5)), hi: toHex(warm), side: s.el > -6 ? side * 0.5 : 0, sky: toHex(P[0]), ground: toHex(mix(P[2], [60, 60, 66], 0.55)) });
     this.onTone && this.onTone(lum > 0.45 && over < 0.85 ? 'light' : 'dark');
   }
-  draw(dt, t) {
-    const g = this.g, W = this.W, H = this.H, s = this.sun(), k = this.k || {}, over = clamp(this.wx.cloud / 100);
-    let P = palette(s.el);
-    const grey = clamp(over * 0.75 + (k.rain ? 0.25 : 0) + (k.fog ? 0.4 : 0) + (k.snow ? 0.2 : 0), 0, 0.92);
-    const gTone = s.el > 0 ? [150, 160, 172] : [40, 44, 54];
-    P = P.map(c => mix(c, gTone, grey * (s.el > 0 ? 0.85 : 0.6)));
-    // sky
-    const gr = g.createLinearGradient(0, 0, 0, H);
-    gr.addColorStop(0, rgb(P[0])); gr.addColorStop(0.55, rgb(P[1])); gr.addColorStop(0.82, rgb(P[2])); gr.addColorStop(1, rgb(mix(P[2], [0, 0, 0], 0.25)));
-    g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    // stars, fading out with daylight and clouds
-    const starA = clamp((-s.el - 6) / 8) * (1 - over);
-    if (starA > 0.01) for (const st of this.stars) { g.fillStyle = `rgba(255,255,255,${starA * (0.45 + 0.45 * Math.sin(t * 1.3 + st.p))})`; g.beginPath(); g.arc(st.x, st.y, st.r, 0, 7); g.fill(); }
-    // sun or moon: across the screen by azimuth, height by elevation (horizon at 74%)
-    const hz = H * 0.74, x = W * (0.5 + 0.42 * Math.sin((s.az - 180) * RAD));
-    if (s.el > -3) {
-      const y = hz - (s.el / 60) * H * 0.62, a = (1 - over * 0.85) * clamp((s.el + 3) / 4);
-      const low = clamp(1 - s.el / 15), col = mix([255, 244, 222], [255, 170, 110], low);
-      const glow = g.createRadialGradient(x, y, 0, x, y, W * (0.5 + low * 0.4));
-      glow.addColorStop(0, rgb(col, 0.55 * a)); glow.addColorStop(0.25, rgb(col, 0.18 * a)); glow.addColorStop(1, rgb(col, 0)); g.fillStyle = glow; g.fillRect(0, 0, W, H);
-      g.fillStyle = rgb(mix(col, [255, 255, 255], 0.5), 0.95 * a); g.beginPath(); g.arc(x, y, W * 0.045, 0, 7); g.fill();
-    } else {
-      const ph = moonPhase(Date.now()), mx = W * 0.72, my = H * 0.17, r = W * 0.04, a = clamp((-s.el - 2) / 6) * (1 - over * 0.8);
-      if (a > 0.02) {
-        const halo = g.createRadialGradient(mx, my, 0, mx, my, r * 6); halo.addColorStop(0, `rgba(210,220,255,${0.18 * a})`); halo.addColorStop(1, 'rgba(210,220,255,0)'); g.fillStyle = halo; g.fillRect(0, 0, W, H);
-        g.fillStyle = `rgba(236,238,248,${0.95 * a})`; g.beginPath(); g.arc(mx, my, r, 0, 7); g.fill();
-        const f = (1 - Math.cos(ph * 2 * Math.PI)) / 2, d = 2 * r * f;   // how lit the moon is tonight; the shadow slides off as it fills
-        g.fillStyle = rgb(P[0], 0.94 * a); g.beginPath(); g.arc(mx + (ph < 0.5 ? -d : d), my, r * 1.02, 0, 7); g.fill();
-      }
-    }
-    // clouds: soft drifting puffs, tinted by the sky
-    const wind = (this.wx.wind || 8) / 25, cc = mix(P[1], s.el > 0 ? [250, 250, 252] : [70, 76, 92], 0.6);
-    for (const c of this.clouds) {
-      c.x += c.s * wind * 14 * dt; if (c.x - c.r > W * 1.2) c.x = -c.r * 1.5;
-      const cg = g.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);
-      cg.addColorStop(0, rgb(cc, 0.38 * c.o * (0.4 + over))); cg.addColorStop(1, rgb(cc, 0));
-      g.fillStyle = cg; g.beginPath(); g.ellipse(c.x, c.y, c.r * 1.6, c.r * 0.55, 0, 0, 7); g.fill();
-    }
-    // fog
-    if (k.fog) { const fg = g.createLinearGradient(0, H * 0.35, 0, H); fg.addColorStop(0, 'rgba(210,214,220,0)'); fg.addColorStop(1, `rgba(210,214,220,${s.el > 0 ? 0.55 : 0.25})`); g.fillStyle = fg; g.fillRect(0, 0, W, H); }
-    // rain and snow
-    if (k.rain) {
-      g.strokeStyle = s.el > 0 ? 'rgba(235,240,250,.35)' : 'rgba(190,200,230,.28)'; g.lineWidth = 1; g.beginPath();
-      for (const p of this.parts) { const len = 10 + p.z * 14, sp = (650 + p.z * 500) * dt; p.y += sp; p.x -= sp * 0.18 * (0.4 + wind); if (p.y > H) Object.assign(p, this.drop(false)); g.moveTo(p.x, p.y); g.lineTo(p.x + len * 0.18, p.y - len); }
-      g.stroke();
-    }
-    if (k.snow) {
-      g.fillStyle = 'rgba(255,255,255,.85)';
-      for (const p of this.parts) { p.y += (28 + p.z * 40) * dt; p.x += Math.sin(t * 0.8 + p.z * 9) * 12 * dt - wind * 8 * dt; if (p.y > H) Object.assign(p, this.drop(false)); g.beginPath(); g.arc(p.x, p.y, 0.8 + p.z * 1.8, 0, 7); g.fill(); }
-    }
-    // lightning
-    if (k.storm) { this.fl = (this.fl || 0) - dt; if (this.fl < -4 - Math.random() * 8) this.fl = 0.18; if (this.fl > 0) { g.fillStyle = `rgba(235,240,255,${this.fl * 2})`; g.fillRect(0, 0, W, H); } }
+  draw(t, dt) {
+    const gl = this.gl; if (!gl) return;
+    const s = this.sun(), k = kind(this.wx.code), U = this.U;
+    // the view looks south; sun direction in the same frame (x = west->east across the screen, y = up)
+    const el = s.el * RAD, az = (s.az - 180) * RAD;
+    const sun = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)];
+    const ph = moonPhase(Date.now());
+    // look toward the sun while it's up or near the horizon (sunrise and sunset fill the screen); at night look at the moon
+    const want = s.el > -10 ? az - 0.18 : 0; this.view = this.view == null ? want : this.view + (want - this.view) * Math.min(1, dt * 0.5);
+    const mEl = 0.62, mAz = this.view + 0.28; const moon = [Math.sin(mAz) * Math.cos(mEl), Math.sin(mEl), -Math.cos(mAz) * Math.cos(mEl)];
+    if (k.storm) { this.fl = (this.fl || 0) - dt; if (this.fl < -4 - Math.random() * 8) this.fl = 0.22; }
+    const flash = k.storm && this.fl > 0 ? this.fl * 2.2 : 0;
+    gl.uniform2f(U.uRes, this.cv.width, this.cv.height); gl.uniform1f(U.uT, t); gl.uniform1f(U.uAspect, this.cv.width / this.cv.height); gl.uniform1f(U.uView, this.view || 0);
+    gl.uniform1f(U.uCloud, clamp(this.wx.cloud / 100 + (k.rain ? 0.15 : 0))); gl.uniform1f(U.uRain, k.rain || 0); gl.uniform1f(U.uSnow, k.snow || 0); gl.uniform1f(U.uFog, k.fog || 0);
+    gl.uniform1f(U.uFlash, flash); gl.uniform1f(U.uPhase, ph); gl.uniform1f(U.uWind, (this.wx.wind || 8) / 10);
+    gl.uniform3f(U.uSun, ...sun); gl.uniform3f(U.uMoon, ...moon);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }

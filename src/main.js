@@ -464,11 +464,11 @@ chipEl.addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b || chipEl.classList.contains('leaving')) return;
   try { navigator.vibrate && navigator.vibrate([8, 30, 14]); } catch { }
   if (b.dataset.no) { chipEl.classList.add('leaving'); setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); refreshChips(600); }, 450); return; }
-  const all = [...chipEl.querySelectorAll('.row .chip')], at = all.indexOf(b);
-  all.forEach((c, i) => { c.style.setProperty('--dir', i < at ? -1 : 1); c.style.setProperty('--far', Math.abs(i - at)); });
+  // the one you picked glides to the middle (it becomes what you said); the rest simply melt away where they are
+  const r = b.getBoundingClientRect(); b.style.setProperty('--dx', (innerWidth / 2 - (r.left + r.width / 2)).toFixed(1) + 'px');
   if (b.dataset.act) nextGesture = b.dataset.act;
   b.classList.add('pop'); chipEl.classList.add('leaving');
-  setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 520);
+  setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 640);
 });
 // When you're just looking at her for a while, the bubbles quietly swap for a fresh set.
 setInterval(() => { if (chipEl.classList.contains('on') && mode === 'home' && !busy && !avatar.talkTarget && Date.now() - lastAct > 45000 && !chipEl.querySelector('.offer')) { hideChips(); setTimeout(() => showChips(pickChips(6)), 650); lastAct = Date.now() - 20000; } }, 5000);

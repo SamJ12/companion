@@ -608,8 +608,15 @@ async function migrate() {  // older versions kept one model under 'last'
   }
   for (const c of chars()) if (c.model === 'private') linked[c.id] = !!(await getModel(c.id));
 }
-const TK = 'thumb3_';  // v3 portraits: straight to camera on her colour
-const thumbOf = c => store.get(TK + c.id, null) || store.get('thumb2_' + c.id, null) || c.thumb || null;
+const TK = 'thumb4_';  // v3 portraits: straight to camera on her colour
+// every character gets her own portrait colour; new ones pick from the palette by name
+const PORTRAIT = ['#2fc7a9', '#ffc145', '#4aa8ff', '#ff5c7a', '#9ad85c', '#c77dff', '#ff7ac8', '#45d0e6'];
+function portraitColor(id) {
+  const p = packOf(id); if (p.portrait) return p.portrait;
+  const same = ROSTER.find(r => r.portrait && r.name.toLowerCase() === (p.name || '').trim().toLowerCase()); if (same) return same.portrait;
+  let h = 0; for (const ch of (p.name || id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PORTRAIT[h % PORTRAIT.length];
+}
+const thumbOf = c => store.get(TK + c.id, null) || store.get('thumb3_' + c.id, null) || store.get('thumb2_' + c.id, null) || c.thumb || null;
 function renderCards() {
   renderDelZone();
   queueMicrotask(renderOffers);
@@ -649,7 +656,7 @@ function activate(id) {
   bond = new Bond(id); life = new Life(id); history = bond.history(); secretUsed = false; lastDance = null;
   applyCharVoice(id);
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
-  if (!store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(300, 400, packOf(id).accent || (packOf(id).grad || [])[1] || '#9fb4ff'); if (t) { try { localStorage.removeItem('cmp_thumb2_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);
+  if (!store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(300, 400, portraitColor(id), true); if (t) { try { localStorage.removeItem('cmp_thumb2_' + id); localStorage.removeItem('cmp_thumb3_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);
 }
 let wantModelFor = null;
 const linkInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.vrm,.glb', hidden: true });
@@ -898,7 +905,7 @@ function renderCreator() {
   if (st === 4) b.innerHTML = `<div class="grp"><label>Backstory (optional)<textarea id="crback2" style="min-height:120px" placeholder="Where they come from, people in their life, what they love and hate">${esc(cr.backstory)}</textarea></label><label>First thing they say<input id="crhello" value="${esc(cr.hello)}" placeholder="Hey, I'm ${esc(cr.name || '…')}. Talk to me."></label></div>`;
   if (st === 5) b.innerHTML = `<div class="grp"><h3>${voice.cfg.engine === 'eleven' ? 'Tap to hear it' : 'Voices use ElevenLabs. Set it up in Settings › Voice to hear them.'}</h3><div class="vlist" id="crvoices">${EVOICES.map(([id, n, d]) => `<button type="button" class="vopt" data-v="${id}" aria-pressed="${id === cr.voice}"><span><b>${n}</b><span>${d}</span></span></button>`).join('')}</div><label>Or paste any voice ID (incl. cloned)<input id="crvid" value="${esc(EVOICES.some(v => v[0] === cr.voice) ? '' : cr.voice || '')}"></label></div>`;
   if (st === 6) {
-    const shot = avatar.snapshot(); if (shot) cr.thumb = shot;
+    const shot = avatar.snapshot(300, 400, PORTRAIT[(cr.name || '').length % PORTRAIT.length], true); if (shot) cr.thumb = shot;
     b.innerHTML = `<div class="grp"><div class="crport"><img src="${cr.thumb || ''}" alt=""><div><b>${esc(cr.name)}</b><span>${esc(cr.tagline || 'Your character')}</span></div></div>
       <p class="note">${esc(personaText())}</p></div>
       <label class="grp" style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">This character is an adult (18+)<input type="checkbox" id="cradult" ${cr.adult ? 'checked' : ''} style="width:22px;min-height:22px"></label>

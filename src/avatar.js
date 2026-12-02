@@ -85,6 +85,22 @@ function luminanceOf(m) {   // average brightness of a material (texture x colou
   }
   return l;
 }
+// A smooth, camera-like background blur: three box-blur passes (= close to a Gaussian), done once on a small copy.
+function softCopy(img, w, ia) {
+  const h = Math.max(8, Math.round(w / ia)), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h), px = d.data, tmp = new Float32Array(px.length), r = Math.round(w / 48);
+  const pass = (src, dst, len, lines, step, lineStep) => {
+    for (let l = 0; l < lines; l++) for (let ch = 0; ch < 3; ch++) {
+      let acc = 0; const base = l * lineStep + ch, at = i => src[base + Math.min(len - 1, Math.max(0, i)) * step];
+      for (let i = -r; i <= r; i++) acc += at(i);
+      for (let i = 0; i < len; i++) { dst[base + i * step] = acc / (2 * r + 1); acc += at(i + r + 1) - at(i - r); }
+    }
+  };
+  for (let k = 0; k < 3; k++) { pass(px, tmp, w, h, 4, w * 4); pass(tmp, px, h, w, w * 4, 4); }
+  g.putImageData(d, 0, 0); return c;
+}
+
 // Phones/tablets: unpack a model's pictures one at a time, shrinking any over the cap right away,
 // so memory never spikes the way it does when every picture is unpacked at full size at once.
 function liteImages(cap) {
@@ -479,7 +495,7 @@ export class Avatar {
     const mk = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h); const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
     const ia = img.naturalWidth / img.naturalHeight, maxW = 2048, sw = Math.min(maxW, img.naturalWidth), sh = Math.round(sw / ia);
-    const sharp = mk(img, sw, sh), soft = mk(img, 40, Math.max(8, Math.round(40 / ia)));   // a tiny copy, stretched = a smooth blur
+    const sharp = mk(img, sw, sh), soft = mk(softCopy(img, 384, ia), 384, Math.round(384 / ia));   // a properly blurred copy (done once)
     const R = 12, geo = () => new THREE.CylinderGeometry(R, R, 1, 96, 1, true);
     const wall = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: sharp, side: THREE.BackSide, toneMapped: false, depthWrite: false, fog: false }));
     const blur = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: soft, side: THREE.BackSide, toneMapped: false, depthWrite: false, transparent: true, opacity: 0, fog: false }));

@@ -21,6 +21,7 @@ const IDLE_MOMENTS = [
   { seq: ['pushup_down', 'pushup_up'], when: 60, p: 0.025, cd: 300 },
 ];
 export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relaxed', 'shy', 'tired'];
+export const DEFAULT_FACES = () => JSON.parse(JSON.stringify(FACES));
 const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
 // Mouth opening per emotion: [gain, soft max]. Normal conversation is roughly half open at most.
 const MOUTH = { neutral: [0.55, 0.5], relaxed: [0.5, 0.45], happy: [0.65, 0.6], shy: [0.4, 0.35], tired: [0.4, 0.35], sad: [0.45, 0.4], surprised: [0.8, 0.75], angry: [0.9, 0.85] };
@@ -39,8 +40,8 @@ const POSES = {
 };
 // Face per emotion: which standard expressions to use. Missing ones get filled in.
 const FACES = {
-  neutral: {}, happy: { happy: 1 }, angry: { angry: 1 }, sad: { sad: 1 },
-  surprised: { surprised: 1 }, relaxed: { relaxed: 0.8 }, shy: { happy: 0.45, sad: 0.2 }, tired: { sad: 0.35, relaxed: 0.5, blink: 0.35 },
+  neutral: {}, happy: { happy: 0.55, relaxed: 0.15 }, angry: { angry: 0.4 }, sad: { sad: 0.45 },
+  surprised: { surprised: 0.35 }, relaxed: { relaxed: 0.5 }, shy: { happy: 0.3, sad: 0.15 }, tired: { sad: 0.25, relaxed: 0.35, blink: 0.3 },
 };
 
 const _ax = new THREE.Vector3(), _ay = new THREE.Vector3(), _cv = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -137,6 +138,7 @@ export class Avatar {
   }
 
   async load(url, onProgress) {
+    this.faceNames = null; this.labMix = null;
     const loader = new GLTFLoader();
     loader.register(p => new VRMLoaderPlugin(p));
     const gltf = await loader.loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
@@ -703,9 +705,12 @@ export class Avatar {
     if (em) {
       const face = {};
       const speakingDamp = 1 - 0.35 * tk;
-      for (const e of EMOTIONS) {
-        const w = this.emoW[e] * this.intensity;
-        for (const [x, v] of Object.entries(FACES[e])) face[x] = (face[x] || 0) + v * w * speakingDamp;
+      if (this.labFace) {   // face lab: show exactly the recipe being tuned (eased in, so switching is smooth)
+        this.labMix = this.labMix || {};
+        for (const n of new Set([...Object.keys(this.labMix), ...Object.keys(this.labFace)])) { this.labMix[n] = (this.labMix[n] || 0) + ((this.labFace[n] || 0) - (this.labMix[n] || 0)) * k(9); if (this.labMix[n] > 0.002) face[n] = this.labMix[n] * speakingDamp; }
+      } else for (const e of EMOTIONS) {
+        const w = this.emoW[e] * this.intensity, R = (this.recipes && this.recipes[e]) || FACES[e];
+        for (const [x, v] of Object.entries(R)) face[x] = (face[x] || 0) + v * w * speakingDamp;
       }
       if (face.surprised && !this.has('surprised')) { // fill: no surprised face -> open "oh" mouth, wide eyes via no-blink
         face.oh = (face.oh || 0) + face.surprised * 0.55; delete face.surprised;
@@ -725,7 +730,9 @@ export class Avatar {
       }
       if (this.poke > 0.5) face.surprised = Math.max(face.surprised || 0, 0);
       const set = (n, w) => { if (this.has(n)) em.setValue(n, Math.min(1, Math.max(0, w))); };
-      for (const n of ['happy', 'angry', 'sad', 'surprised', 'relaxed']) set(n, face[n] || 0);
+      // every face shape the model has (presets and its own extra ones), except mouth vowels, blink and gaze
+      this.faceNames = this.faceNames || em.expressions.map(x => x.expressionName).filter(n => !VOWELS.includes(n) && !/^blink|^look|^neutral$/.test(n));
+      for (const n of this.faceNames) set(n, face[n] || 0);
       // Lip-sync works on any model: sounds whose mouth shape the model lacks are sent to the closest shape it has.
       const FALL = { ih: ['ee', 'aa'], ee: ['ih', 'aa'], ou: ['oh', 'aa'], oh: ['ou', 'aa'], aa: ['oh', 'ih', 'ee', 'ou'] };
       const out = {};

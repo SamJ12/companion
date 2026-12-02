@@ -3,6 +3,7 @@ import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
 import { think, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
 import { Paths, PATHS, TIER_PTS } from './paths.js';
+import { initFaceLab } from './facelab.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
@@ -615,7 +616,7 @@ async function switchTo(id, { quiet = false } = {}) {
 }
 function activate(id) {
   const c = chars().find(x => x.id === id); if (!c) return;
-  current = id; store.set('current', id); loadProfile(); setMusicFor(id);
+  current = id; store.set('current', id); loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
   bond = new Bond(id); life = new Life(id); history = bond.history(); secretUsed = false; lastDance = null;
   const cv = store.get('charvoice', {})[id]; if (cv) voice.cfg.elevenVoice = cv; else voice.cfg.elevenVoice = store.get('voice', {}).elevenVoice || voice.cfg.elevenVoice;
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
@@ -1269,6 +1270,10 @@ async function checkUpdate() {
 setInterval(checkUpdate, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 
+// ---------- Face lab (temporary): Settings › Face lab
+avatar.recipes = store.get('faces_' + current, null);
+const faceLab = initFaceLab({ avatar, store, current: () => current, toast, perform, voice });
+$('#openlab')?.addEventListener('click', () => { select('home'); setTimeout(() => faceLab.open(), 350); });
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');

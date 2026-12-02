@@ -197,6 +197,12 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .mo{margin:0;border-radius:16px;overflow:hidden;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .mo img,.mo .mo-ph{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--acc) 45%,transparent),rgba(255,255,255,.03))}
 .mo figcaption{padding:10px 11px 12px;display:grid;gap:4px}.mo b{font-size:13px}.mo q{font-size:12px;line-height:1.35;color:var(--ink);opacity:.85;font-style:italic}.mo span{font-size:11px;color:var(--dim)}
+#facelab{position:fixed;left:8px;right:8px;bottom:8px;z-index:60;max-height:52vh;overflow:auto;padding:12px;border-radius:22px;background:rgba(18,18,22,.78);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.12);color:#fff;display:grid;gap:10px}
+#facelab[hidden]{display:none}.fl-head{display:flex;align-items:center;gap:8px}.fl-head b{font-size:16px}.fl-head span{flex:1;color:rgba(255,255,255,.5);font-size:12px}.fl-head button{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;border:0}
+.fl-emos{display:flex;flex-wrap:wrap;gap:6px}.fl-emos button{padding:8px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font-size:13px}.fl-emos button[aria-pressed=true]{background:#fff;color:#111;font-weight:600}
+.fl-sl{display:grid;gap:4px}.fl-sl label{display:grid;grid-template-columns:96px 1fr 38px;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.75)}.fl-sl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fl-sl em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}.fl-sl input{width:100%;min-height:24px}
+.fl-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.fl-row .btn{min-height:42px}
+body.lab nav,body.lab #cap{display:none}
 .quest{margin:0;font-size:15px;line-height:1.4}
 .road{list-style:none;margin:0;padding:0 0 0 6px;display:grid;gap:0}
 .road li{position:relative;padding:0 0 14px 22px;font-size:14px;color:var(--ink)}
@@ -502,6 +508,7 @@ body.bd3d #vig{display:block}
       <div class="row"><label class="btn ghost" style="display:grid;place-items:center;color:#fff">Choose music<input type="file" id="mufile" accept="audio/*,.mp3,.m4a" hidden></label><button type="button" class="btn ghost" id="muoff">Remove</button></div>
       <label><span class="lt"><i class="ico"><svg viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></i>Volume<span class="mq" id="muname" hidden><span class="mqi"></span></span></span><input type="range" id="muvol" min="0" max="0.4" step="0.01"></label></div>
     <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" /></svg></i>Voice &amp; display</h3><button type="button" class="btn ghost" id="openvoice">Voice settings</button><label style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">Show subtitles<input type="checkbox" id="capt" style="width:22px;min-height:22px;accent-color:#fff"></label><label style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)">Let her know your city &amp; weather<input type="checkbox" id="locchk" style="width:22px;min-height:22px;accent-color:#fff"></label><p class="note">Only your city and today's weather are used, and they stay on this phone and go to your AI.</p></div>
+    <div class="grp"><h3>Face lab (testing)</h3><button type="button" class="btn ghost" id="openlab">Open face lab</button><p class="note">Try every expression on her face and tune it with sliders. Saved per character.</p></div>
     <div class="grp"><h3><i class="ico"><svg viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></svg></i>Check keys</h3><button type="button" class="btn ghost" id="check">Check my keys</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
   </div>
 </section>
@@ -520,6 +527,6 @@ body.bd3d #vig{display:block}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796173871"></script>
+<script src="app.js?v=1796174082"></script>
 </body>
 </html>

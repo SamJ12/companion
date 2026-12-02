@@ -448,37 +448,13 @@ function refreshChips(delay = 1400) {
 $('#msg').addEventListener('focus', () => { clearTimeout(chipsHideT); hideChips(); });
 $('#msg').addEventListener('blur', () => refreshChips(900));
 (function firstChips() { if ($('#loading').classList.contains('done')) refreshChips(2500); else setTimeout(firstChips, 600); })();
-// Tapping a bubble: it swells, then bursts into glittering bits (Telegram-style), while the others drop away.
-function burst(el) {
-  const r = el.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
-  const cv = document.createElement('canvas'); cv.className = 'burstfx'; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; document.body.appendChild(cv);
-  const g = cv.getContext('2d'); g.scale(dpr, dpr);
-  const acc = getComputedStyle(document.body).getPropertyValue('--acc').trim() || '#fff', cols = [acc, '#ffffff', acc, 'rgba(255,255,255,.7)'];
-  const P = []; const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  for (let i = 0; i < 70; i++) {   // bits come from the bubble's whole surface and fly outward from its centre
-    const x = r.left + Math.random() * r.width, y = r.top + Math.random() * r.height, a = Math.atan2(y - cy, (x - cx) * .55), sp = 1.5 + Math.random() * 5.5;
-    P.push({ x, y, vx: Math.cos(a) * sp * (0.6 + Math.random()), vy: Math.sin(a) * sp - Math.random() * 2.4, s: 1 + Math.random() * 2.8, c: cols[i % cols.length], life: 1, d: 0.012 + Math.random() * 0.02, tw: Math.random() * 6 });
-  }
-  // a soft ring that expands from the bubble
-  let ring = 0;
-  (function frame() {
-    g.clearRect(0, 0, innerWidth, innerHeight); let alive = 0;
-    if (ring < 1) { ring += 0.06; g.strokeStyle = acc; g.globalAlpha = (1 - ring) * 0.55; g.lineWidth = 2 * (1 - ring) + .5;
-      const w = r.width / 2 + ring * 34, h = r.height / 2 + ring * 26; g.beginPath(); g.ellipse(cx, cy, w, h, 0, 0, Math.PI * 2); g.stroke(); }
-    for (const p of P) { if (p.life <= 0) continue; alive++;
-      p.x += p.vx; p.y += p.vy; p.vy += 0.09; p.vx *= 0.97; p.life -= p.d; p.tw += 0.4;
-      g.globalAlpha = Math.max(0, p.life) * (0.65 + 0.35 * Math.sin(p.tw)); g.fillStyle = p.c;
-      g.beginPath(); g.arc(p.x, p.y, p.s * (0.4 + p.life * 0.6), 0, Math.PI * 2); g.fill(); }
-    if (alive || ring < 1) requestAnimationFrame(frame); else cv.remove();
-  })();
-}
+// Tapping a bubble: a soft press, then it rises toward her and fades, while the others drop away.
 chipEl.addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b || chipEl.classList.contains('leaving')) return;
   try { navigator.vibrate && navigator.vibrate([8, 30, 14]); } catch { }
   if (b.dataset.no) { chipEl.classList.add('leaving'); setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); refreshChips(600); }, 450); return; }
   b.classList.add('pop'); chipEl.classList.add('leaving');
-  setTimeout(() => burst(b), 140);
-  setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 420);
+  setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 520);
 });
 // When you're just looking at her for a while, the bubbles quietly swap for a fresh set.
 setInterval(() => { if (chipEl.classList.contains('on') && mode === 'home' && !busy && !avatar.talkTarget && Date.now() - lastAct > 45000 && !chipEl.querySelector('.offer')) { hideChips(); setTimeout(() => showChips(pickChips(6)), 650); lastAct = Date.now() - 20000; } }, 5000);

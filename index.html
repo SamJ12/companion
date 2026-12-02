@@ -463,6 +463,18 @@ body.bd3d #vig{display:block}
 body.chipping #caption{bottom:calc(var(--sb) + 146px)}
 body.paged #chips,body.typing #chips,body.carded #chips{opacity:0;pointer-events:none}
 [data-tone=light] #chips .chip svg,[data-tone=light] #chips .offer b{fill:color-mix(in srgb,var(--acc) 40%,#2a2a33);color:color-mix(in srgb,var(--acc) 40%,#2a2a33)}
+
+/* her mood of the day */
+#moodq{margin-left:auto;max-width:min(56vw,260px);display:grid;gap:3px;text-align:right;padding:9px 14px 10px;border-radius:18px;font:inherit;color:var(--fg);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .5s cubic-bezier(.25,1.4,.45,1)}
+#moodq .t{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#moodq .g{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#moodq .bar{display:block;height:4px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:3px}
+#moodq .bar b{display:block;height:100%;border-radius:3px;background:var(--acc);transition:width 1.2s cubic-bezier(.3,1,.4,1)}
+#moodq.bump{animation:mqbump .7s cubic-bezier(.25,1.4,.45,1)}
+@keyframes mqbump{30%{transform:scale(1.05)}}
+#moodq.done .bar b{background:linear-gradient(90deg,var(--acc),#fff)}
+body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
+[data-tone=light] #moodq .bar{background:rgba(0,0,0,.08)}[data-tone=light] #moodq .bar b{background:color-mix(in srgb,var(--acc) 40%,#2a2a33)}
 </style>
 </head>
 <body>
@@ -606,6 +618,6 @@ body.paged #chips,body.typing #chips,body.carded #chips{opacity:0;pointer-events
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796236271"></script>
+<script src="app.js?v=1796237359"></script>
 </body>
 </html>

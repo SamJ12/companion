@@ -6,6 +6,7 @@ import { Paths, PATHS, TIER_PTS } from './paths.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
+import { MoodDay, NEEDS, tasteOf } from './mood.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -37,11 +38,22 @@ Object.assign(voice.cfg, store.get('voice', {}));
 if (voice.cfg.engine === 'device' && !store.get('voice', {}).deviceChosen) voice.cfg.engine = 'none';
 let bond = new Bond(current);
 let life = new Life(current);
+let mday = new MoodDay(current);
+let pendingQ = null, pendingChoices = null, lastQAt = 0;   // her question waiting for your answer / answers she suggested
 let place = null;   // their city + weather, only if they switched it on
 const refreshPlace = (ask = false) => prefs.locate ? getPlace(ask).then(p => (place = p)).catch(() => null) : Promise.resolve(null);
 const paths = () => new Paths(bond);
 const romanceOn = () => !!packOf(current).adult && (prefs.mode || 'normal') !== 'family';
-const mind = () => bond.prompt() + '\n' + paths().prompt({ adult: romanceOn(), level: bond.stage }) + '\n' + stageText() + life.prompt(bond.stage, place);
+const mind = () => bond.prompt() + '\n' + paths().prompt({ adult: romanceOn(), level: bond.stage }) + '\n' + stageText() + life.prompt(bond.stage, place) + '\n' + herself();
+// Who she is right now: today's mood and what it wants, her own taste, and the freedom to say no.
+function herself() {
+  mday.sync(life.s.day?.mood || '');
+  const L = [mday.prompt()];
+  if (pendingQ) L.push(`You just asked them: "${pendingQ.q}" Your own honest answer would be: "${tasteOf(current, pendingQ)}". React to what they answer like a real person: delighted if you agree, playfully argue or tease if you don't, maybe say why. Keep it short.`);
+  L.push(`You are a person, not a puppet. If they ask you to dance, do push-ups or show off and you are tired (energy now ${Math.round((avatar.energy ?? 1) * 100)}%), annoyed, or it doesn't fit your mood, you can say no, bargain ("only if you...") or suggest something else instead. Usually you're happy to, though.`);
+  L.push('When you ask them something that has a few natural answers, end your reply with [choices: answer one | answer two | answer three], written the way THEY would say it (2-5 words each, 2-4 options). Only when you genuinely asked them something, not every time.');
+  return L.join('\n');
+}
 // characters like Panam change as they get to know you (stage = closeness 1-10)
 function stageText() { const st = packOf(current).stages; if (!st) return ''; const k = Object.keys(st).map(Number).filter(n => n <= bond.stage).sort((a, b) => b - a)[0]; return k ? 'How you are with them right now: ' + st[k] + '\n' : ''; }
 let history = bond.history(), busy = false, runId = 0;
@@ -244,7 +256,7 @@ async function perform(reply) {
   avatar.endTalk();
   if (my !== runId) return;
   if (danceLater) { await new Promise(r => setTimeout(r, 350)); if (my !== runId) return; lastDance = danceLater; avatar.perform(danceLater); avatar.spend(0.27); }
-  speakRun = -1; calmSince = Date.now(); if (mode === 'home') refreshChips(2500);
+  speakRun = -1; calmSince = Date.now(); if (mode === 'home') refreshChips(pendingQ || pendingChoices?.length ? 250 : 2500);
   if (danced) return setTimeout(() => my === runId && caption(''), 2500);
   // Strong moods linger like a real person's; light ones fade quickly.
   const lastEmo = parts[parts.length - 1]?.emotion, strong = parts.some(p => ['angry', 'sad', 'tired'].includes(p.emotion));
@@ -267,12 +279,16 @@ async function send(text) {
     reply = await think({ provider: 'demo' }, profile, history);
   }
   avatar.listen(false);
+  const answeredQ = pendingQ; pendingQ = null; pendingChoices = null;
+  { const cm = reply.match(/\[choices?:\s*([^\]]+)\]/i); if (cm) { pendingChoices = cm[1].split('|').map(x => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean).slice(0, 4); reply = reply.replace(cm[0], ''); } }
   // Relationship + memory bookkeeping (hidden tags are stripped before she speaks).
   const userText = text, bx = extractBond(reply);
   reply = bx.text;
   if (bx.nick && !bond.rel.nickname) { bond.rel.nickname = bx.nick; bond.persist(); }
   const dlt = bx.delta || guessBond(userText); turnRude = (dlt.trust || 0) < 0;
   const pv = paths().parse(reply, { adult: romanceOn() }); reply = pv.text;
+  if (answeredQ) bond.remember([`Asked "${answeredQ.q}" they said: "${userText.slice(0, 60)}"`]);
+  moodStep(dlt, userText, !!answeredQ);
   paths().apply(dlt, { adult: romanceOn(), lowMood: /sad|down|tired|stress|rough|bad|lonely|exhaust/i.test(life.s.day?.mood || ''), questDone: pv.questDone });
   if (pv.questDone) setTimeout(() => toast('Challenge complete! Bonus bond points.', 3500), 2500);
   for (const mo of pv.moments) { mo.quote = (reply.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim().match(/[^.!?]+[.!?]*$/) || [''])[0].trim().slice(0, 120); paths().s.moments.find(x => x.id === mo.id).quote = mo.quote; bond.persist(); setTimeout(() => newMoment(mo), 1800); }
@@ -282,7 +298,7 @@ async function send(text) {
   renderLevel();
   history.push({ role: 'assistant', content: reply });
   bond.saveHistory(history);
-  busy = false; refreshChips(2500);
+  busy = false; refreshChips(pendingChoices?.length ? 250 : 2500);
   if (brainCfg.provider === 'demo') bond.remember(guessFacts(userText));
   else if (life.s.undigested >= 3) life.digest(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
   if (brainCfg.provider !== 'demo') life.ensureDay(brainCfg, profile, nowContext(place)).catch(() => { });   // a new day started mid-chat
@@ -402,6 +418,35 @@ function startTalk(opt = {}) {
 }
 
 
+// ---------- Her mood of the day (top right): what she needs today, and a quiet meter you fill by reading her right.
+const moodCard = Object.assign(document.createElement('button'), { id: 'moodq', className: 'glass', type: 'button' });
+$('header').appendChild(moodCard);
+function renderMoodCard(pop) {
+  const d = mday.sync(life.s.day?.mood || ''), m = NEEDS[d.need];
+  moodCard.classList.toggle('done', d.done);
+  moodCard.innerHTML = `<span class="t">${esc(d.done ? `You made ${profile.name}'s day` : m.says(profile.name))}</span><span class="g">${esc(d.done ? 'She feels better now' : m.goal)}</span><i class="bar"><b style="width:${d.pts}%"></b></i>`;
+  if (pop) { moodCard.classList.remove('bump'); void moodCard.offsetWidth; moodCard.classList.add('bump'); }
+}
+function moodStep(dlt, text, answered) {
+  const r = mday.add(dlt, { words: text.trim().split(/\s+/).length, answered });
+  renderMoodCard(r === 'done' || r > 0);
+  if (r === 'done') {   // you turned her day around: a real reward, and she feels it
+    const before = bond.level; bond.rel.xp += 8; bond.rel.affection = Math.min(100, bond.rel.affection + 6); bond.persist(); xpPop(8); renderLevel();
+    setTimeout(() => toast(`You made ${profile.name}'s day. +8 bond`, 4000), 2600);
+    if (bond.level > before) setTimeout(() => levelUp(bond.level), 3400);
+  }
+}
+moodCard.addEventListener('click', () => { moodCard.classList.toggle('open'); });
+(function firstMood() { if (life.s.day) renderMoodCard(); else setTimeout(firstMood, 1500); })();
+
+// She asks you something herself (about a third of the quiet moments), with a few answers to tap.
+function askQuestion() {
+  const q = mday.nextQuestion(bond.level, romanceOn()); if (!q) return false;
+  pendingQ = q; pendingChoices = null; lastQAt = Date.now();
+  const line = `[happy] ${q.q}`; history.push({ role: 'assistant', content: q.q }); bond.saveHistory(history); voice.unlock(); perform(line);
+  return true;
+}
+
 // ---------- Suggestion bubbles: one-tap things to do with her, picked for the moment (time, level, her mood, what she can do).
 // They go through the normal chat, so they count for bond XP and paths like anything you type. Now and then she offers one herself.
 const SI = {  // solid single-colour icons
@@ -427,6 +472,16 @@ function chipPool() {
     { ic: 'bulb', t: 'Teach me something cool', say: 'Teach me something cool I probably don\'t know.', w: 1.5 },
     { ic: 'bolt', t: 'Drop and give me a push-up', say: 'Bet you can\'t do a push-up. Show me!', w: 1.2 },
   ];
+  const need = mday.s?.done ? 'share' : mday.s?.need, NB = {
+    fun: [['laugh', 'Wanna hear a terrible joke?', 'Want to hear a terrible joke?'], ['star', 'Let\'s do something fun', 'You look bored. Let\'s do something fun!']],
+    comfort: [['cloud', 'Want to talk about it?', 'You seem a bit down. Want to talk about it?'], ['heart', 'I\'m here for you', 'Hey. Whatever it is, I\'m here for you.']],
+    rest: [['moon', 'Let\'s just chill', 'You look tired. Let\'s just chill together for a bit.'], ['cloud', 'Take it easy today', 'Take it easy today, okay? You don\'t have to do anything.']],
+    calm: [['cloud', 'What\'s bugging you?', 'Something\'s bugging you. What is it?'], ['star', 'Let\'s take your mind off it', 'Let\'s take your mind off things. Tell me something random.']],
+    share: [['sun', 'Why so happy today?', 'You\'re glowing today. What happened?'], ['star', 'Tell me the good news', 'Okay, tell me the good news!']],
+    talk: [['chat', 'Tell me about your day', 'Tell me about your day. All of it.'], ['chat', 'What\'s on your mind?', 'What\'s on your mind right now?']],
+  }[need] || [];
+  NB.forEach(([ic, t, say]) => P.push({ ic, t, say, w: 4 }));
+  if (need === 'rest' || need === 'comfort') P.forEach(c => { if (c.ic === 'dance' || c.ic === 'bolt') c.w = 0.4; });
   if (h >= 5 && h < 11) P.push({ ic: 'sun', t: 'Good morning!', say: 'Good morning! What are we doing today?', w: 3 });
   if (h >= 21 || h < 4) P.push({ ic: 'moon', t: 'Tell me a bedtime story', say: 'Tell me a short bedtime story?', w: 3 });
   if (/sad|down|tired|stress|rough|bad|lonely|exhaust/i.test(mood)) P.push({ ic: 'cloud', t: 'You okay?', say: 'Hey, you seem a little off today. You okay?', w: 4 });
@@ -443,13 +498,14 @@ function pickChips(k = 3) {
   chipLast = out.map(c => c.t); return out;
 }
 let chipsHideT = null;
-function showChips(list, offer) {
+function showChips(list, offer, answers) {
   if (mode !== 'home' || busy || hf.on) return;
   chipEl.innerHTML = (offer ? `<div class="offer glass"><b>${esc(profile.name)}</b><span>${esc(offer)}</span></div>` : '') +
-    `<div class="row">${(offer ? list : [...list, ...list, ...list]).map((c, i) => `<button type="button" class="chip glass" style="--i:${i % list.length}" data-say="${esc(c.say)}"${c.act ? ` data-act="${c.act}"` : ''}${c.ic ? '' : ' data-plain="1"'}>${c.ic ? `<svg viewBox="0 0 24 24">${SI[c.ic]}</svg>` : ''}<span>${esc(c.t)}</span></button>`).join('')}</div>`;
+    `<div class="row">${(offer || answers ? list : [...list, ...list, ...list]).map((c, i) => `<button type="button" class="chip glass" style="--i:${i % list.length}" data-say="${esc(c.say)}"${c.act ? ` data-act="${c.act}"` : ''}${c.ic || answers ? '' : ' data-plain="1"'}>${c.ic ? `<svg viewBox="0 0 24 24">${SI[c.ic]}</svg>` : ''}<span>${esc(c.t)}</span></button>`).join('')}</div>`;
   chipEl.classList.remove('on'); void chipEl.offsetWidth; chipEl.classList.add('on'); document.body.classList.add('chipping');
   const row = chipEl.querySelector('.row');
-  if (!offer) { const set = row.scrollWidth / 3; if (set + 36 > row.clientWidth) { row.dataset.loop = '1'; row.scrollLeft = set; } else { [...row.children].slice(list.length).forEach(c => c.remove()); } }
+  if (answers) row.classList.add('answers');
+  if (!offer && !answers) { const set = row.scrollWidth / 3; if (set + 36 > row.clientWidth) { row.dataset.loop = '1'; row.scrollLeft = set; } else { [...row.children].slice(list.length).forEach(c => c.remove()); } }
   ribbon();
 }
 function ribbon() {
@@ -466,7 +522,11 @@ function hideChips() { chipEl.classList.remove('on'); document.body.classList.re
 const sheBusy = () => busy || isSpeaking() || !!avatar.performing || !!avatar.momentPlaying || avatar.talkTarget > 0 || !!rec || !!mrec;
 function refreshChips(delay = 1400) {
   clearTimeout(chipsHideT); hideChips();
-  chipsHideT = setTimeout(function wait() { if (mode !== 'home') return; if (sheBusy()) calmSince = Date.now(); if (sheBusy() || Date.now() - calmSince < 1800 || document.activeElement === $('#msg')) { chipsHideT = setTimeout(wait, 400); return; } showChips(pickChips(6)); }, delay);
+  chipsHideT = setTimeout(function wait() { if (mode !== 'home') return; const waitingOnYou = !!(pendingQ || pendingChoices?.length), bz = waitingOnYou ? (busy || isSpeaking() || !!avatar.performing || !!rec || !!mrec) : sheBusy(); if (bz) calmSince = Date.now(); if (bz || Date.now() - calmSince < (waitingOnYou ? 300 : 1800) || document.activeElement === $('#msg')) { chipsHideT = setTimeout(wait, 400); return; }
+    if (pendingQ) return showChips(pendingQ.a.map(a => ({ t: a, say: a, ic: '' })), null, true);
+    if (pendingChoices?.length) return showChips(pendingChoices.map(a => ({ t: a, say: a, ic: '' })), null, true);
+    if (Date.now() - lastQAt > 150000 && bond.rel.msgs > 2 && Math.random() < 0.3 && askQuestion()) return;
+    showChips(pickChips(6)); }, delay);
 }
 $('#msg').addEventListener('focus', () => { clearTimeout(chipsHideT); hideChips(); });
 $('#msg').addEventListener('blur', () => refreshChips(900));
@@ -838,7 +898,7 @@ async function switchTo(id, { quiet = false } = {}) {
 function activate(id) {
   const c = chars().find(x => x.id === id); if (!c) return;
   current = id; store.set('current', id); loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
-  bond = new Bond(id); life = new Life(id); history = bond.history(); secretUsed = false; lastDance = null;
+  bond = new Bond(id); life = new Life(id); mday = new MoodDay(id); pendingQ = null; pendingChoices = null; history = bond.history(); secretUsed = false; lastDance = null; renderMoodCard();
   applyCharVoice(id);
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
   if (!store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(300, 400, portraitColor(id), true); if (t) { try { localStorage.removeItem('cmp_thumb2_' + id); localStorage.removeItem('cmp_thumb3_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);

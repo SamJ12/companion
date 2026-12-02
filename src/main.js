@@ -473,7 +473,22 @@ const IC = {
   romance: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', quest: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>',
   lock: '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>', check: '<path d="M6 12l4 4 8-8"/>',
 };
-const ico = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${IC[k]}</svg>`;
+const FI = {
+  trust: '<path class="b" d="M12 2.5l7.5 3.2v5.6c0 5.3-3.6 9.1-7.5 10.7-3.9-1.6-7.5-5.4-7.5-10.7V5.7z"/><path class="h" d="M8.5 12.2l2.4 2.4 4.6-4.8"/>',
+  affection: '<path class="b" d="M12 21s-8.5-5-8.5-11.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 8.5 3.2C20.5 16 12 21 12 21z"/><path class="h" d="M7.6 9.4a2.4 2.4 0 0 1 2.2-1.6"/>',
+  fun: '<circle class="b" cx="12" cy="12" r="9.5"/><path class="h" d="M7.8 13.6a4.8 4.8 0 0 0 8.4 0"/><circle class="d" cx="9" cy="9.6" r="1.3"/><circle class="d" cx="15" cy="9.6" r="1.3"/>',
+  energy: '<path class="b" d="M13.6 2L4.5 13.4h6.2L9.6 22l9.9-12.4h-6.3z"/>',
+  streak: '<path class="b" d="M12 22c4.6 0 8-3.3 8-7.6 0-4.2-2.6-6.4-4.2-10.4-.4 2.6-1.8 4-3 4.6.3-2.6-.6-5-3.2-6.6.2 3.4-1.9 5.4-3.5 7.6A8.4 8.4 0 0 0 4 14.4C4 18.7 7.4 22 12 22z"/><path class="h" d="M12 19.2a3 3 0 0 1-3-3c0-1.9 1.4-2.9 2-4.6.9 1.2 3.9 2.4 3.9 4.6a3 3 0 0 1-2.9 3z"/>',
+  msgs: '<path class="b" d="M4.5 3.5h15a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H9.2L4.8 20.6A.8.8 0 0 1 3.5 20V5.5a2 2 0 0 1 1-2z"/><circle class="d" cx="8.5" cy="10.3" r="1.2"/><circle class="d" cx="12.5" cy="10.3" r="1.2"/><circle class="d" cx="16.5" cy="10.3" r="1.2"/>',
+  mem: '<path class="b" d="M9.5 3A4.5 4.5 0 0 0 5 7.5v.3A3.6 3.6 0 0 0 3 11a3.6 3.6 0 0 0 1.5 2.9A4 4 0 0 0 8.5 19h1.2c1.3 0 2.3-1 2.3-2.3V5.4C12 4 10.9 3 9.5 3zm5 0A4.5 4.5 0 0 1 19 7.5v.3a3.6 3.6 0 0 1 2 3.2 3.6 3.6 0 0 1-1.5 2.9A4 4 0 0 1 15.5 19h-1.2c-1.3 0-2.3-1-2.3-2.3V5.4C12 4 13.1 3 14.5 3z"/>',
+  friend: '<circle class="b" cx="8.5" cy="8" r="3.6"/><circle class="b" cx="16" cy="9" r="3"/><path class="b" d="M2 19.5c.6-3.6 3.3-5.7 6.5-5.7s5.9 2.1 6.5 5.7z"/><path class="b" d="M15.6 19.5c-.3-1.9-1-3.4-2.1-4.5a6 6 0 0 1 2.6-.6c2.8 0 5 1.8 5.4 5.1z"/>',
+  crew: '<path class="b" d="M2.5 8.5C5 5.8 8.4 5 12 5s7 .8 9.5 3.5c.3 3.8-.9 7-3.2 8.9-1.6 1.3-3.4 1.6-4.6.3L12 16l-1.7 1.7c-1.2 1.3-3 1-4.6-.3C3.4 15.5 2.2 12.3 2.5 8.5z"/><ellipse class="d" cx="8" cy="10.6" rx="1.9" ry="1.3"/><ellipse class="d" cx="16" cy="10.6" rx="1.9" ry="1.3"/>',
+  romance: '<path class="b" d="M12 21s-8.5-5-8.5-11.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 8.5 3.2C20.5 16 12 21 12 21z"/><path class="h" d="M12 6.4v14.4"/>',
+  quest: '<circle class="b" cx="12" cy="12" r="9.5"/><circle class="d2" cx="12" cy="12" r="6"/><circle class="b" cx="12" cy="12" r="2.6"/><path class="h" d="M15 9l5-5M17.5 4H20v2.5"/>',
+  two: '<circle class="b" cx="8" cy="7.5" r="3.4"/><circle class="b" cx="16" cy="7.5" r="3.4"/><path class="b" d="M1.8 20c.5-4 3-6.4 6.2-6.4 1.7 0 3.1.6 4 1.7.9-1.1 2.3-1.7 4-1.7 3.2 0 5.7 2.4 6.2 6.4z"/>',
+  life: '<path class="b" d="M12 3a9 9 0 1 0 9 9c0-.5-.6-.7-1-.4A5.5 5.5 0 0 1 12.4 4c.3-.4.1-1-.4-1z"/>',
+};
+const ico = (k, cls = '') => FI[k] ? `<svg class="fi ${cls}" viewBox="0 0 24 24">${FI[k]}</svg>` : `<svg class="i ${cls}" viewBox="0 0 24 24">${IC[k]}</svg>`;
 const ringSvg = (f, size = 44) => { const r = size / 2 - 4, c = 2 * Math.PI * r; return `<svg class="mring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="t"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="a" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${c.toFixed(1)}" data-off="${(c * (1 - f)).toFixed(1)}"/></svg>`; };
 function renderBond() {
   const r = bond.rel, pr = bond.progress, l = bond.level, c = packOf(current);
@@ -492,7 +507,7 @@ function renderBond() {
   const energy = Math.round((avatar.energy ?? 1) * 100);
   $('#bstats').innerHTML = [['trust', 'Trust', r.trust, word(r.trust)], ['affection', 'Affection', r.affection, word(r.affection)], ['fun', 'Fun', r.fun, r.fun >= 70 ? 'Hilarious' : r.fun >= 45 ? 'Good vibes' : 'Quiet'], ['energy', 'Energy', energy, energy >= 70 ? 'Full of life' : energy >= 35 ? 'Okay' : 'Worn out']]
     .map(([k, n, v, w]) => `<div class="stat2"><div class="sring">${ringSvg(v / 100, 52)}${ico(k)}</div><div><b>${n}</b><span class="v">${v}</span><em>${w}</em></div></div>`).join('');
-  $('#bfacts').innerHTML = [['streak', r.streak, r.streak === 1 ? 'day streak' : 'day streak'], ['msgs', r.msgs, 'messages'], ['mem', bond.mem.length, 'memories']].map(([k, v, l]) => `<div>${ico(k)}<b>${v}</b><span>${l}</span></div>`).join('');
+  $('#bfacts').innerHTML = [['streak', r.streak, r.streak === 1 ? 'day streak' : 'day streak'], ['msgs', r.msgs, 'messages'], ['mem', bond.mem.length, 'memories']].map(([k, v, l]) => `<div class="fact f-${k}">${ico(k, 'big')}<b>${v}</b><span>${l}</span></div>`).join('');
   requestAnimationFrame(() => setTimeout(() => $$('#sh-bond .mring .a').forEach(c => c.style.strokeDashoffset = c.dataset.off), 60));
   // only what you've already earned; what's next stays a surprise until you get there
   $('#bunl').innerHTML = UNLOCKS.filter(([lv]) => lv <= l).map(([lv, txt]) => `<li><i class="node">${ico('check')}</i><em>LV ${lv}</em><span>${esc(txt)}</span></li>`).join('')
@@ -517,12 +532,13 @@ function renderPaths() {
     return `<figure class="mo">${pic ? `<img src="${pic}" alt="">` : '<div class="mo-ph"></div>'}<figcaption><b>${esc(m.name)}</b>${m.quote ? `<q>${esc(m.quote)}</q>` : ''}<span>${PATHS[m.path].name} · ${new Date(m.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></figcaption></figure>`; }).join('')
     : `<div class="moempty">${ico('romance')}<b>Your first moment is still ahead</b><span>The big ones get kept here, with a picture of her and what she said.</span></div>`;
   const q = P.quest(bond.stage, romanceOn());
-  $('#bquestg').hidden = !q; if (q) $('#bquest').innerHTML = `<div class="qicon">${ico(q.done ? 'check' : 'quest')}</div><div><em>${q.done ? 'Done today' : "Today's challenge"}</em><b>${esc(q.text)}</b></div>`;
+  $('#bquestg').hidden = !q; if (q) $('#bquest').innerHTML = `<div class="qicon">${ico(q.done ? 'check' : 'quest')}</div><div class="qtx"><em>${q.done ? 'Completed' : "Today's challenge"}</em><b>${esc(q.text)}</b></div><span class="qbonus">${q.done ? '✓' : '+6'}</span>`;
 }
 function renderLife() {
   const w = life.s.world, d = life.s.day, pod = ['morning', 'afternoon', 'evening', 'night'];
   const now = d && d[(h => h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 22 ? 'evening' : 'night')(new Date().getHours())];
   $('#blifeg').hidden = !w;
+  const pic = thumbOf(packOf(current)); $('#blifeg').style.setProperty('--lifepic', pic ? `url(${pic})` : 'none');
   if (w) $('#blife').innerHTML = (d ? `<p>Today she feels <b>${esc(d.mood)}</b>.${now ? ` Right now: ${esc(now)}.` : ''}</p>` : '')
     + w.threads.map(t => `<p><b>${esc(t.title)}</b> <span class="dim">· ${esc(t.state)}</span></p>`).join('')
     + `<p class="dim">${w.cast.map(c => esc(c.name)).join(', ')}${w.secrets?.some(x => x.told) ? ` · She told you ${w.secrets.filter(x => x.told).length} of her secrets` : ''}</p>`;

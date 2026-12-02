@@ -1318,6 +1318,16 @@ $('#save').addEventListener('click', () => {
   select('home'); toast('Saved.');
 });
 
+// Hard reset: wipes everything this app keeps on this device (two taps to confirm)
+$('#hardreset').addEventListener('click', async () => {
+  const b = $('#hardreset');
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Tap again to erase everything'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Erase everything on this device'; }, 4000); return; }
+  b.textContent = 'Erasing…';
+  try { localStorage.clear(); sessionStorage.clear(); } catch { }
+  await new Promise(r => { try { const q = indexedDB.deleteDatabase('companion'); q.onsuccess = q.onerror = q.onblocked = () => r(); } catch { r(); } setTimeout(r, 3000); });
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch { }
+  location.replace(location.pathname + '?v=' + Date.now());
+});
 // Key checker: tests the saved Claude + ElevenLabs keys and says exactly what is wrong.
 $('#check').addEventListener('click', async () => {
   voice.unlock();

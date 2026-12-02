@@ -85,6 +85,31 @@ function luminanceOf(m) {   // average brightness of a material (texture x colou
   }
   return l;
 }
+// Phones/tablets: unpack a model's pictures one at a time, shrinking any over the cap right away,
+// so memory never spikes the way it does when every picture is unpacked at full size at once.
+function liteImages(cap) {
+  let chain = Promise.resolve();
+  const opts = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  return {
+    isImageBitmapLoader: true, setCrossOrigin() { return this; }, setRequestHeader() { return this; }, setPath() { return this; }, setOptions() { return this; },
+    load(url, onLoad, _p, onError) {
+      chain = chain.then(async () => {
+        try {
+          const blob = await (await fetch(url)).blob();
+          let bmp = await createImageBitmap(blob, opts);
+          if (Math.max(bmp.width, bmp.height) > cap) {
+            const f = cap / Math.max(bmp.width, bmp.height), c = document.createElement('canvas');
+            c.width = Math.round(bmp.width * f); c.height = Math.round(bmp.height * f);
+            c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+            bmp = await createImageBitmap(c, opts); c.width = c.height = 0;
+          }
+          onLoad(bmp);
+        } catch (e) { onError && onError(e); }
+      });
+    },
+  };
+}
+
 export class Avatar {
   constructor(canvas) {
     this.canvas = canvas;
@@ -157,6 +182,7 @@ export class Avatar {
     this.faceNames = null; this.labMix = null;
     const loader = new GLTFLoader();
     loader.register(p => new VRMLoaderPlugin(p));
+    if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(2048); } }));
     const gltf = await loader.loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
     const vrm = gltf.userData.vrm;
     if (!vrm) throw new Error('Not a VRM file');

@@ -229,6 +229,23 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 #bunl em{font-style:normal;font-size:10px;letter-spacing:.12em;color:var(--dim);margin-top:4px;display:block}#bunl li span{font-size:12.5px;line-height:1.3;color:var(--ink)}
 .chips2{display:flex!important;flex-wrap:wrap;gap:6px!important}.chips2 li.chip2{display:inline-flex;align-items:center;gap:4px;padding:7px 6px 7px 12px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);font-size:13px}
 .chips2 li.chip2 button{width:22px;height:22px;font-size:10px;color:var(--dim)}.chips2 .empty{font-size:13px;color:var(--dim);list-style:none}
+/* --- Bond screen in light mode: same design, colours deepened so nothing white sits on white --- */
+[data-tone=light] #sh-bond{--ac2:color-mix(in srgb,var(--acc) 40%,#2a2a33)}
+[data-tone=light] .sring .fi,[data-tone=light] .sring .i,[data-tone=light] .withico .fi,[data-tone=light] .moempty .i{color:var(--ac2)}
+[data-tone=light] .mring .a{stroke:var(--ac2)}[data-tone=light] .mring .t{stroke:rgba(0,0,0,.08)}
+[data-tone=light] .bring .arc{stroke:color-mix(in srgb,var(--g2) 40%,#2a2a33);filter:none}[data-tone=light] .bring .tip{fill:color-mix(in srgb,var(--g2) 40%,#2a2a33)}[data-tone=light] .bring .trk{stroke:rgba(0,0,0,.08)}
+[data-tone=light] .btitle{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--ac2)}
+[data-tone=light] .stat2,[data-tone=light] .qcard .quest,[data-tone=light] .ptile{background:linear-gradient(160deg,rgba(255,255,255,.75),rgba(255,255,255,.45));border:1px solid rgba(0,0,0,.07);box-shadow:0 6px 20px rgba(0,0,0,.05)}
+[data-tone=light] .facts div{border:1px solid rgba(0,0,0,.07)}
+[data-tone=light] .f-streak{background:radial-gradient(120% 120% at 100% 100%,rgba(240,140,20,.16),rgba(255,255,255,.6) 60%)!important}[data-tone=light] .f-msgs{background:radial-gradient(120% 120% at 100% 100%,rgba(47,128,237,.14),rgba(255,255,255,.6) 60%)!important}[data-tone=light] .f-mem{background:radial-gradient(120% 120% at 100% 100%,rgba(155,81,224,.14),rgba(255,255,255,.6) 60%)!important}
+[data-tone=light] .facts .f-streak b{color:#e8860c!important}[data-tone=light] .facts .f-msgs b{color:#2f7fe6!important}[data-tone=light] .facts .f-mem b{color:#9147d9!important}
+[data-tone=light] .qcard em,[data-tone=light] .ptile em{color:var(--ac2)}[data-tone=light] .qbonus{background:color-mix(in srgb,var(--ac2) 12%,transparent);color:var(--ac2)}
+[data-tone=light] .p-friend{--pc:#1c95dc}[data-tone=light] .p-crew{--pc:#e09a00}[data-tone=light] .p-romance{--pc:#ec3f74}
+[data-tone=light] .ptile .sring .fi,[data-tone=light] .ptile .sring .i{color:var(--pc)}[data-tone=light] .ptile .mring .a{stroke:var(--pc)}[data-tone=light] .ptile em{color:var(--pc)}[data-tone=light] .ptile .pips i{background:rgba(0,0,0,.1)}[data-tone=light] .sect h3::after{background:linear-gradient(90deg,rgba(0,0,0,.12),transparent)}
+[data-tone=light] .moments .mo{background:rgba(255,255,255,.7);border:1px solid rgba(0,0,0,.07);box-shadow:0 10px 26px rgba(0,0,0,.1)}[data-tone=light] .moempty{border-color:rgba(0,0,0,.15)}
+[data-tone=light] #bunl li::before{background:linear-gradient(90deg,var(--ac2),color-mix(in srgb,var(--ac2) 25%,transparent))}[data-tone=light] #bunl .node{background:var(--ac2);color:#fff;box-shadow:0 4px 12px color-mix(in srgb,var(--ac2) 35%,transparent)}
+[data-tone=light] #bunl li.next .node{background:rgba(0,0,0,.04);color:var(--dim);border-color:rgba(0,0,0,.25)}
+[data-tone=light] .chips2 li.chip2{background:rgba(255,255,255,.7);border:1px solid rgba(0,0,0,.08)}[data-tone=light] .lvchip{border-color:rgba(0,0,0,.1)}
 .stat{padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);display:grid;gap:8px}
 .stat .row2{margin:0;align-items:baseline}.stat .row2 b{font-size:13px;font-weight:600;color:var(--dim)}.stat .row2 span{font-size:20px;font-weight:700;color:var(--ink)}
 .stat .bar{height:5px}.stat .bar i{background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3));box-shadow:0 0 10px color-mix(in srgb,var(--acc) 70%,transparent)}
@@ -564,6 +581,6 @@ body.bd3d #vig{display:block}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796187331"></script>
+<script src="app.js?v=1796187780"></script>
 </body>
 </html>

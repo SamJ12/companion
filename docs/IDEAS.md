@@ -14,3 +14,10 @@ Suggestion bubbles above the bar; she sometimes offers things herself ("Want to 
 ## Game 3: Fight reflex game
 Lots of fighting animations. Something comes at her; tap the right button on screen at the right moment and she kicks/blocks it away.
 Timing windows, combos, rising difficulty; winning feeds Fun and bond XP.
+
+## Reading-her gameplay loop (milestone: branch milestone-reading-her)
+The mood pill + choice bubbles is the core loop: read her, pick the right move, fill her day.
+Planned: hints instead of plain mood, character-specific "right moves", wrong picks cost, XP/levels/paths fed by
+reading her well, made-her-day streaks, days carry over.
+Sam's addition: when 18+ mode is allowed (service + character + mode), the loop also gets adult humor and adult
+gameplay moments (flirty/raunchy moods, goals and choices), paced by trust/level like the rest of intimacy.

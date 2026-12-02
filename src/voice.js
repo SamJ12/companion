@@ -57,13 +57,24 @@ export class Voice {
   }
 
   stop() {
-    this.cancelled = true;
+    this.cancelled = true; this.stops = (this.stops || 0) + 1;
     try { this.synth && this.synth.cancel(); } catch { }
     try { this.src && this.src.stop(); } catch { }
     this.avatar.setMouth({}); this.avatar.setTalking(false);
   }
 
+  // One voice at a time, always: a new line waits for the previous one to wind down (a line that was still being
+  // fetched when it got stopped never plays), and a line that was itself stopped while waiting is dropped.
   async speak(text) {
+    const prev = this.busyP, myStop = this.stops || 0; let done;
+    this.busyP = new Promise(r => { done = r; });
+    try {
+      if (prev) await Promise.race([prev, new Promise(r => setTimeout(r, 4000))]);
+      if ((this.stops || 0) !== myStop) return;
+      return await this._speak(text);
+    } finally { done(); }
+  }
+  async _speak(text) {
     this.cancelled = false;
     const clean = text.replace(/\*[^*]*\*/g, '').trim();
     if (!clean) return;
@@ -103,6 +114,7 @@ export class Voice {
   async speakDevice(text) {
     this.avatar.setTalking(true);
     const ctl = {};
+    if (this.cancelled) return;
     const canSpeak = !this.muted && this.synth;
     if (canSpeak) {
       const u = new SpeechSynthesisUtterance(text);
@@ -151,6 +163,7 @@ export class Voice {
     if (!al) return this.playAnalysed(buf);
     const chars = al.characters, st = al.character_start_times_seconds, en = al.character_end_times_seconds, s = chars.join('');
     const vis = chars.map((_, i) => viseme(s, i));
+    if (this.cancelled) return;
     const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src;
     const an = this.ctx.createAnalyser(); an.fftSize = 512; src.connect(an); an.connect(this.ctx.destination);
     const data = new Uint8Array(an.fftSize);
@@ -294,6 +307,7 @@ export class Voice {
 
   // Fallback lip-sync from the audio itself (used for OpenAI voices).
   async playAnalysed(buf) {
+    if (this.cancelled) return;
     const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src;
     const an = this.ctx.createAnalyser(); an.fftSize = 1024;
     src.connect(an); an.connect(this.ctx.destination);

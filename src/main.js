@@ -206,9 +206,11 @@ function pickTalk(emotion) {
   for (const [c, w] of pool) if ((r -= w) <= 0) return c;
   return null;
 }
-let nextGesture = null;   // a bubble can ask for a gesture so it always happens
+let nextGesture = null, speakRun = -1, calmSince = Date.now();
+const isSpeaking = () => speakRun === runId;   // speaking: she's in the middle of a line or an action   // a bubble can ask for a gesture so it always happens
 async function perform(reply) {
-  const my = ++runId;
+  voice.stop();   // never two voices: whatever she was saying stops before the new line
+  const my = ++runId; speakRun = my; clearTimeout(chipsHideT); hideChips();
   const parts = parseReply(reply);
   let danced = false;
   const gesture = parts.actions.find(a => a.startsWith('gesture:')) || (nextGesture ? 'gesture:' + nextGesture : null); nextGesture = null;
@@ -240,6 +242,7 @@ async function perform(reply) {
   }
   avatar.endTalk();
   if (my !== runId) return;
+  speakRun = -1; calmSince = Date.now(); if (mode === 'home') refreshChips(2500);
   if (danced) return setTimeout(() => my === runId && caption(''), 2500);
   // Strong moods linger like a real person's; light ones fade quickly.
   const lastEmo = parts[parts.length - 1]?.emotion, strong = parts.some(p => ['angry', 'sad', 'tired'].includes(p.emotion));
@@ -277,7 +280,7 @@ async function send(text) {
   renderLevel();
   history.push({ role: 'assistant', content: reply });
   bond.saveHistory(history);
-  busy = false; refreshChips(2200);
+  busy = false; refreshChips(2500);
   if (brainCfg.provider === 'demo') bond.remember(guessFacts(userText));
   else if (life.s.undigested >= 3) life.digest(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
   if (brainCfg.provider !== 'demo') life.ensureDay(brainCfg, profile, nowContext(place)).catch(() => { });   // a new day started mid-chat
@@ -458,9 +461,10 @@ chipEl.addEventListener('scroll', e => {   // endless: past the last bubble you'
   ribbon();
 }, { capture: true, passive: true });
 function hideChips() { chipEl.classList.remove('on'); document.body.classList.remove('chipping'); }
+const sheBusy = () => busy || isSpeaking() || !!avatar.performing || !!avatar.momentPlaying || avatar.talkTarget > 0 || !!rec || !!mrec;
 function refreshChips(delay = 1400) {
   clearTimeout(chipsHideT); hideChips();
-  chipsHideT = setTimeout(function wait() { if (mode !== 'home') return; if (busy || avatar.talkTarget || rec || mrec || document.activeElement === $('#msg')) { chipsHideT = setTimeout(wait, 700); return; } showChips(pickChips(6)); }, delay);
+  chipsHideT = setTimeout(function wait() { if (mode !== 'home') return; if (sheBusy()) calmSince = Date.now(); if (sheBusy() || Date.now() - calmSince < 1800 || document.activeElement === $('#msg')) { chipsHideT = setTimeout(wait, 400); return; } showChips(pickChips(6)); }, delay);
 }
 $('#msg').addEventListener('focus', () => { clearTimeout(chipsHideT); hideChips(); });
 $('#msg').addEventListener('blur', () => refreshChips(900));
@@ -498,7 +502,7 @@ const OFFERS = [
 let lastOffer = Date.now(), lastAct = Date.now();
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true }));
 setInterval(() => {
-  if (!presenceReady() || avatar.talkTarget || document.activeElement === $('#msg')) return;
+  if (!presenceReady() || sheBusy() || document.activeElement === $('#msg')) return;
   const quiet = Date.now() - lastAct, since = Date.now() - lastOffer;
   if (quiet < 35000 || since < 150000) return;
   const o = OFFERS.filter(x => x.when()); const pick = o[Math.floor(Math.random() * o.length)]; if (!pick) return;
@@ -1000,7 +1004,7 @@ function presenceReset() { presence.q = 0; presence.stage = 0; presence.at = [rn
 presenceReset();
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, presenceReset, { passive: true, capture: true }));
 const bandNow = () => bond.stage >= 5 ? 'close' : bond.stage >= 3 ? 'friend' : 'stranger';
-const presenceReady = () => $('#loading').classList.contains('done') && !document.hidden && mode === 'home' && !busy && !rec && !hf.on;
+const presenceReady = () => $('#loading').classList.contains('done') && !document.hidden && mode === 'home' && !busy && !rec && !hf.on && !isSpeaking() && !avatar.performing;
 setInterval(() => {
   if (!presenceReady()) return presenceReset();
   if (avatar.talkTarget) { presence.q = Math.min(presence.q, presence.at[presence.stage - 1] || 0); return; }   // silence counts from when she stops talking

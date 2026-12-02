@@ -676,17 +676,36 @@ $('#cards').addEventListener('click', async e => {
 });
 // ---------- Delete a character: press and hold. Erases everything she has on this phone.
 // Shibu is the built-in default, so she can only be reset. Built-in packs (Panam, Eve) are erased and hidden, and can be brought back.
-function renderOffers() {
-  const own = new Set(imports.map(i => (packOf(i.id).name || i.name || '').trim().toLowerCase()));
-  const offers = [];   // built-in characters appear once their model is on this device (import a file named after them)
-  let row = $('#offerrow'); if (!row) { row = Object.assign(document.createElement('div'), { id: 'offerrow', className: 'hiddenrow' }); $('#cards').after(row); }
-  row.innerHTML = offers.map(c => `<button type="button" data-offer="${esc(c.id)}">+ Add ${esc(c.name)}</button>`).join('');
+// Character packs: ready-made characters you can download in one tap (models live in the Cloudflare R2 bucket).
+const PACKS = 'https://pub-6a65aa34572c4cfeb022ee46852181f7.r2.dev';
+let packList = null, packBusy = {};
+async function loadPacks() {
+  if (packList) return packList;
+  try { const r = await fetch(PACKS + '/packs.json', { cache: 'no-store' }); packList = r.ok ? await r.json() : {}; } catch { packList = {}; }
+  return packList;
 }
-$('#replmodel').addEventListener('click', () => { const c = chars().find(x => x.id === current); if (c) askForModel(c); });   // straight from the tap (iPhone)
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-offer]'); if (!b) return;
-  const c = chars().find(x => x.id === b.dataset.offer); if (c) askForModel(c);   // straight from the tap, so iPhone opens the file picker
+async function renderOffers() {
+  const own = new Set(imports.map(i => (packOf(i.id).name || i.name || '').trim().toLowerCase()));
+  const packs = await loadPacks();
+  const offers = chars().filter(c => c.model === 'private' && !c.imported && !linked[c.id] && packs[c.id] && !own.has(c.name.toLowerCase()));
+  let row = $('#offerrow'); if (!row) { row = Object.assign(document.createElement('div'), { id: 'offerrow', className: 'hiddenrow' }); $('#cards').after(row); }
+  row.innerHTML = offers.map(c => `<button type="button" data-pack="${esc(c.id)}">${packBusy[c.id] || '+ Add ' + esc(c.name)}</button>`).join('');
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-pack]'); if (!b || packBusy[b.dataset.pack]) return;
+  const c = chars().find(x => x.id === b.dataset.pack), packs = await loadPacks(); if (!c || !packs[c.id]) return;
+  const file = typeof packs[c.id] === 'string' ? packs[c.id] : packs[c.id].file;
+  const show = t => { packBusy[c.id] = t; const el = document.querySelector(`[data-pack="${c.id}"]`); if (el) el.textContent = t; };
+  try {
+    show('Downloading ' + c.name + '…');
+    const res = await fetch(PACKS + '/' + file); if (!res.ok) throw new Error(res.status === 404 ? 'not uploaded yet' : 'error ' + res.status);
+    const total = +res.headers.get('content-length') || 0, reader = res.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) show(`${c.name} ${Math.round(got / total * 100)}%`); }
+    await putModel(c.id, file, new Blob(parts, { type: 'model/gltf-binary' })); linked[c.id] = true;
+    delete packBusy[c.id]; renderCards(); toast(`${c.name} is here. Tap her card to meet her.`);
+  } catch (err) { delete packBusy[c.id]; renderOffers(); toast(`Couldn't get ${c.name}: ${err.message || 'no connection'}`); }
 });
+$('#replmodel').addEventListener('click', () => { const c = chars().find(x => x.id === current); if (c) askForModel(c); });   // straight from the tap (iPhone)
 function renderDelZone() {
   const c = packOf(current), shibu = current === 'shibu', t = thumbOf(c);
   $('#replmodel').hidden = shibu; $('#replmodel').nextElementSibling.hidden = shibu;

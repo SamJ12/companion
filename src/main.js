@@ -244,6 +244,7 @@ async function perform(reply) {
 }
 async function send(text) {
   text = text.trim(); if (!text || busy) return;
+  clearTimeout(chipsHideT); hideChips();
   voice.unlock(); voice.stop(); runId++; avatar.stopPerform(); avatar.activity();
   busy = true;
   history.push({ role: 'user', content: text });
@@ -272,7 +273,7 @@ async function send(text) {
   renderLevel();
   history.push({ role: 'assistant', content: reply });
   bond.saveHistory(history);
-  busy = false;
+  busy = false; refreshChips(2200);
   if (brainCfg.provider === 'demo') bond.remember(guessFacts(userText));
   else if (life.s.undigested >= 3) life.digest(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
   if (brainCfg.provider !== 'demo') life.ensureDay(brainCfg, profile, nowContext(place)).catch(() => { });   // a new day started mid-chat
@@ -391,6 +392,88 @@ function startTalk(opt = {}) {
   } catch (e) { done(); if (hf.on && opt.auto) { hf.tap = true; caption('<span style="opacity:.6">Tap the circle to talk</span>'); } else toast('Mic problem: ' + (e.message || e)); }
 }
 
+
+// ---------- Suggestion bubbles: one-tap things to do with her, picked for the moment (time, level, her mood, what she can do).
+// They go through the normal chat, so they count for bond XP and paths like anything you type. Now and then she offers one herself.
+const SI = {  // solid single-colour icons
+  dance: '<path d="M12 3.5a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM9.4 9.4l3.4-.6 3.6 3-1.3 1.5-2.3-1.8-.6 3 2.6 2.6-.9 4.4h-2l.7-3.7-2.4-2-1.8 5.7h-2l2.4-8.2-2 .9-1.3 2.9-1.8-.8 1.8-3.8z"/>',
+  laugh: '<path d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zm-4.6 9.8c.4 2.6 2.3 4.4 4.6 4.4s4.2-1.8 4.6-4.4zM8.6 7.8a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zm6.8 0a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z"/>',
+  sun: '<circle cx="12" cy="12" r="4.6"/><path d="M11 1.8h2v3.4h-2zM11 18.8h2v3.4h-2zM1.8 11h3.4v2H1.8zM18.8 11h3.4v2h-3.4zM4.4 3l2.4 2.4-1.4 1.4L3 4.4zM17.2 17.2l2.4 2.4-1.4 1.4-2.4-2.4zM3 19.6l2.4-2.4 1.4 1.4L4.4 21zM17.2 6.8l2.4-2.4L21 5.8l-2.4 2.4z"/>',
+  moon: '<path d="M12 3a9 9 0 1 0 9 9c0-.5-.6-.7-1-.4A5.5 5.5 0 0 1 12.4 4c.3-.4.1-1-.4-1z"/>',
+  lock: '<path d="M7 10V7.5a5 5 0 0 1 10 0V10h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm2.2 0h5.6V7.5a2.8 2.8 0 0 0-5.6 0z"/>',
+  star: '<path d="M12 2.3L14.5 9.3L22 9.6L16.1 14.1L18.2 21.3L12 17.1L5.8 21.3L7.9 14.1L2 9.6L9.5 9.3z"/>',
+  bolt: '<path d="M13.6 2L4.5 13.4h6.2L9.6 22l9.9-12.4h-6.3z"/>',
+  heart: '<path d="M12 21s-8.5-5-8.5-11.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 8.5 3.2C20.5 16 12 21 12 21z"/>',
+  bulb: '<path d="M12 2a7 7 0 0 1 4.2 12.6c-.7.5-1.2 1.3-1.2 2.2V18H9v-1.2c0-.9-.5-1.7-1.2-2.2A7 7 0 0 1 12 2zM9 19.5h6V21a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z"/>',
+  cloud: '<path d="M7 18.5a4.5 4.5 0 0 1-.6-9 5.6 5.6 0 0 1 10.6-1A4.6 4.6 0 0 1 17.4 18.5z"/>',
+  chat: '<path d="M4.5 3.5h15a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H9.2L4.8 20.6A.8.8 0 0 1 3.5 20V5.5a2 2 0 0 1 1-2z"/>',
+};
+function chipPool() {
+  const h = new Date().getHours(), lv = bond.level, n = profile.name, mood = life.s.day?.mood || '', mems = bond.mem.length;
+  const P = [
+    { ic: 'dance', t: 'Show me a dance', say: 'Show me a dance!', w: 3 },
+    { ic: 'laugh', t: 'Tell me something funny', say: 'Tell me something funny, I need a laugh.', w: 3 },
+    { ic: 'chat', t: 'How was your day?', say: `How was your day, ${n}?`, w: 2 },
+    { ic: 'star', t: 'Surprise me', say: 'Surprise me with something!', w: 2 },
+    { ic: 'bulb', t: 'Teach me something cool', say: 'Teach me something cool I probably don\'t know.', w: 1.5 },
+    { ic: 'bolt', t: 'Drop and give me a push-up', say: 'Bet you can\'t do a push-up. Show me!', w: 1.2 },
+  ];
+  if (h >= 5 && h < 11) P.push({ ic: 'sun', t: 'Good morning!', say: 'Good morning! What are we doing today?', w: 3 });
+  if (h >= 21 || h < 4) P.push({ ic: 'moon', t: 'Tell me a bedtime story', say: 'Tell me a short bedtime story?', w: 3 });
+  if (/sad|down|tired|stress|rough|bad|lonely|exhaust/i.test(mood)) P.push({ ic: 'cloud', t: 'You okay?', say: 'Hey, you seem a little off today. You okay?', w: 4 });
+  if (lv >= 3) P.push({ ic: 'lock', t: 'Tell me a secret', say: 'Tell me a secret. I won\'t tell anyone.', w: 2 });
+  if (lv >= 4 && mems >= 3) P.push({ ic: 'chat', t: 'What do you remember about me?', say: 'What do you remember about me?', w: 1.5 });
+  if (lv >= 5 && romanceOn()) P.push({ ic: 'heart', t: 'Blow me a kiss', say: 'Blow me a kiss?', w: 2 });
+  return P;
+}
+const chipEl = Object.assign(document.createElement('div'), { id: 'chips' }); document.body.appendChild(chipEl);
+let chipLast = [];
+function pickChips(k = 3) {
+  const pool = chipPool().filter(c => !chipLast.includes(c.t)), out = [];
+  while (out.length < k && pool.length) { const tot = pool.reduce((a, c) => a + c.w, 0); let r = Math.random() * tot, i = 0; while ((r -= pool[i].w) > 0) i++; out.push(pool.splice(i, 1)[0]); }
+  chipLast = out.map(c => c.t); return out;
+}
+let chipsHideT = null;
+function showChips(list, offer) {
+  if (mode !== 'home' || busy || hf.on) return;
+  chipEl.innerHTML = (offer ? `<div class="offer glass"><b>${esc(profile.name)}</b><span>${esc(offer)}</span></div>` : '') +
+    `<div class="row">${list.map((c, i) => `<button type="button" class="chip glass" style="--i:${i}" data-say="${esc(c.say)}"${c.ic ? '' : ' data-plain="1"'}>${c.ic ? `<svg viewBox="0 0 24 24">${SI[c.ic]}</svg>` : ''}<span>${esc(c.t)}</span></button>`).join('')}</div>`;
+  chipEl.classList.remove('on'); void chipEl.offsetWidth; chipEl.classList.add('on'); document.body.classList.add('chipping');
+}
+function hideChips() { chipEl.classList.remove('on'); document.body.classList.remove('chipping'); }
+function refreshChips(delay = 1400) {
+  clearTimeout(chipsHideT); hideChips();
+  chipsHideT = setTimeout(function wait() { if (mode !== 'home') return; if (busy || avatar.talkTarget || rec || mrec || document.activeElement === $('#msg')) { chipsHideT = setTimeout(wait, 700); return; } showChips(pickChips()); }, delay);
+}
+$('#msg').addEventListener('focus', () => { clearTimeout(chipsHideT); hideChips(); });
+$('#msg').addEventListener('blur', () => refreshChips(900));
+(function firstChips() { if ($('#loading').classList.contains('done')) refreshChips(2500); else setTimeout(firstChips, 600); })();
+chipEl.addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  if (b.dataset.no) { b.closest('#chips').classList.remove('on'); refreshChips(600); return; }
+  b.classList.add('tapped'); try { navigator.vibrate && navigator.vibrate(12); } catch { }
+  hideChips(); avatar.activity(); send(b.dataset.say);
+});
+// Now and then she offers something herself (only when you've been quiet on the main screen for a while).
+const OFFERS = [
+  { when: () => true, q: 'Bored? Want to see me dance?', yes: 'Yes! Show me a dance.' },
+  { when: () => true, q: 'I just remembered something funny. Want to hear it?', yes: 'Haha, go on, tell me!' },
+  { when: () => bond.level >= 3, q: 'Can I tell you something? Just between us.', yes: 'Of course. Tell me.' },
+  { when: () => new Date().getHours() >= 21, q: 'Want a little bedtime story?', yes: 'Yes please, tell me a story.' },
+  { when: () => bond.level >= 2, q: 'Want me to show off a little?', yes: 'Go on then, show off!' },
+];
+let lastOffer = Date.now(), lastAct = Date.now();
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true }));
+setInterval(() => {
+  if (!presenceReady() || avatar.talkTarget || document.activeElement === $('#msg')) return;
+  const quiet = Date.now() - lastAct, since = Date.now() - lastOffer;
+  if (quiet < 35000 || since < 150000) return;
+  const o = OFFERS.filter(x => x.when()); const pick = o[Math.floor(Math.random() * o.length)]; if (!pick) return;
+  lastOffer = Date.now(); avatar.setEmotion('happy', 0.5); setTimeout(() => avatar.setEmotion('neutral'), 2500);
+  showChips([{ ic: 'star', t: 'Yes!', say: pick.yes, w: 1 }, { ic: '', t: 'Maybe later', say: '', w: 1, no: 1 }], pick.q);
+  const later = chipEl.querySelector('[data-plain]'); if (later) later.dataset.no = '1';
+}, 5000);
+
 // ---------- Hands-free: hold the mic (or hold and slide left), let go, and just talk back and forth.
 const hf = { on: false, armed: false, tap: false, timer: null, x0: 0 };
 const micBtn = $('#mic'), navEl = $('nav');
@@ -503,7 +586,7 @@ function select(t) {
   if (mode === 'talk' && t !== 'talk' && rec) rec.stop();
   const card = CARDS.includes(t);
   if (!card) page = PAGES.includes(t) ? t : null;
-  mode = t;
+  mode = t; if (t === 'home') refreshChips(700); else { clearTimeout(chipsHideT); hideChips(); }
   const navT = card ? page : t;
   tabs.forEach((b, i) => { const on = b.dataset.t === navT; b.setAttribute('aria-selected', on); if (on) $('#blob').style.transform = `translateX(${i * 100}%)`; });
   $('nav').classList.toggle('has-sel', tabs.some(b => b.dataset.t === navT));

@@ -507,7 +507,7 @@ function renderBond() {
   const energy = Math.round((avatar.energy ?? 1) * 100);
   $('#bstats').innerHTML = [['trust', 'Trust', r.trust, word(r.trust)], ['affection', 'Affection', r.affection, word(r.affection)], ['fun', 'Fun', r.fun, r.fun >= 70 ? 'Hilarious' : r.fun >= 45 ? 'Good vibes' : 'Quiet'], ['energy', 'Energy', energy, energy >= 70 ? 'Full of life' : energy >= 35 ? 'Okay' : 'Worn out']]
     .map(([k, n, v, w]) => `<div class="stat2"><div class="sring">${ringSvg(v / 100, 52)}${ico(k)}</div><div><b>${n}</b><span class="v">${v}</span><em>${w}</em></div></div>`).join('');
-  $('#bfacts').innerHTML = [['streak', r.streak, r.streak === 1 ? 'day streak' : 'day streak'], ['msgs', r.msgs, 'messages'], ['mem', bond.mem.length, 'memories']].map(([k, v, l]) => `<div class="fact f-${k}">${ico(k, 'big')}<b>${v}</b><span>${l}</span></div>`).join('');
+  $('#bfacts').innerHTML = [['streak', r.streak, r.streak === 1 ? 'day streak' : 'day streak'], ['msgs', r.msgs, 'messages'], ['mem', bond.mem.length, 'memories']].map(([k, v, l]) => `<div class="fact f-${k}"><b>${v}</b><span>${l}</span></div>`).join('');
   requestAnimationFrame(() => setTimeout(() => $$('#sh-bond .mring .a').forEach(c => c.style.strokeDashoffset = c.dataset.off), 60));
   // only what you've already earned; what's next stays a surprise until you get there
   $('#bunl').innerHTML = UNLOCKS.filter(([lv]) => lv <= l).map(([lv, txt]) => `<li><i class="node">${ico('check')}</i><em>LV ${lv}</em><span>${esc(txt)}</span></li>`).join('')
@@ -530,7 +530,7 @@ function renderPaths() {
   const got = s.moments.filter(m => open.includes(m.path)).slice().reverse();
   $('#bmoments').innerHTML = got.length ? got.map(m => { const pic = store.get(`mo_${current}_${m.id}`, null) || store.get(`selfie_${current}_${m.id}`, null);
     return `<figure class="mo">${pic ? `<img src="${pic}" alt="">` : '<div class="mo-ph"></div>'}<figcaption><b>${esc(m.name)}</b>${m.quote ? `<q>${esc(m.quote)}</q>` : ''}<span>${PATHS[m.path].name} · ${new Date(m.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></figcaption></figure>`; }).join('')
-    : `<div class="moempty">${ico('romance')}<b>Your first moment is still ahead</b><span>The big ones get kept here, with a picture of her and what she said.</span></div>`;
+    : `<div class="moempty"><b>Your first moment is still ahead</b><span>The big ones get kept here, with a picture of her and what she said.</span></div>`;
   const q = P.quest(bond.stage, romanceOn());
   $('#bquestg').hidden = !q; if (q) $('#bquest').innerHTML = `<div class="qtx"><em>${q.done ? 'Completed' : "Today's challenge"}</em><b>${esc(q.text)}</b></div><span class="qbonus">${q.done ? '✓' : '+6'}</span>`;
 }

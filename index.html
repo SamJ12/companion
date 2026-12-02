@@ -27,6 +27,7 @@ svg{display:block}
 /* Scenes: original off-white studio looks + a mood glow that follows her emotion */
 #scene{position:fixed;inset:0;overflow:hidden;transition:background 1.2s ease}
 #scene[data-s=construct]{background:#fff}
+#scene .sky{position:absolute;inset:0;width:100%;height:100%}#scene .skychip{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 22px);padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;font:500 12px/1 Inter,system-ui,sans-serif;letter-spacing:.2px;text-shadow:0 1px 2px rgba(0,0,0,.25)}#scene .skychip[hidden]{display:none}
 #scene[data-s=construct]::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,transparent 60%,rgba(0,0,0,.035) 100%)}
 #scene[data-s=concrete]::after{content:"";position:absolute;left:0;right:0;top:66%;height:1px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.08),transparent)}
 #scene[data-s=concrete]{background:radial-gradient(70% 55% at 50% 40%,#d9dbdf 0%,#bfc2c7 70%,#a9acb2 100%)}
@@ -520,6 +521,6 @@ body.bd3d #vig{display:block}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796179166"></script>
+<script src="app.js?v=1796179992"></script>
 </body>
 </html>

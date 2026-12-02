@@ -3,6 +3,7 @@ import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
 import { think, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
 import { Paths, PATHS, TIER_PTS } from './paths.js';
+import { Sky } from './sky.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
@@ -1137,7 +1138,7 @@ if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => $('#sh-voice
 voice.onError = e => toast('Voice service failed (' + (e instanceof TypeError ? 'no connection' : e.message) + '). Showing text only.', 6000);
 
 // Settings sheet
-const SCENES = { black: ['radial-gradient(#2c2c31,#050506)', 'Void'], construct: ['#fff', 'Construct'], void: ['repeating-linear-gradient(90deg,#f3f4f6 0 10px,#d7d9dd 10px 11px)', 'Grid'], concrete: ['linear-gradient(#d9dbdf,#a9acb2)', 'Concrete'] };
+const SCENES = { live: ['linear-gradient(160deg,#2f6ad1 0%,#86aee6 45%,#f7be84 100%)', 'Live sky'], black: ['radial-gradient(#2c2c31,#050506)', 'Void'], construct: ['#fff', 'Construct'], void: ['repeating-linear-gradient(90deg,#f3f4f6 0 10px,#d7d9dd 10px 11px)', 'Grid'], concrete: ['linear-gradient(#d9dbdf,#a9acb2)', 'Concrete'] };
 // Scenes + your own background picture (kept on this phone)
 // Depth illusion: the backdrop follows the camera a little (it's "far away"): zooms in less than she does,
 // tilts with the camera, and goes softer (portrait-mode blur) the closer you get. Transform/opacity only = smooth.
@@ -1203,13 +1204,22 @@ function imageInfo(url) {
     im.onerror = () => ok({ v: 3, tone: 'dark', avg: '#808080', hi: '#ffffff', lum: 0.4 }); im.src = url; });
 }
 (async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); if (!prefs.customPic || prefs.customPic.v !== 4) { prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; store.set('prefs5', prefs); } if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
+// Live sky: follows the real time and weather where you are
+let skyTone = 'light', skyPic = null;
+const sky = new Sky($('#scene'), { onTone: t => { skyTone = t; if (prefs.scene === 'live') document.documentElement.dataset.tone = t; }, onLight: p => { skyPic = p; if (prefs.scene === 'live') avatar.setLightMood('live', p); } });
+async function startSky() {
+  sky.start();
+  const p = place || await getPlace(true).catch(() => null);
+  if (p) { place = place || p; sky.setPlace(p); } else toast('Allow location so the sky matches where you are. Showing your local time for now.', 5000);
+}
 function applyScene() {
+  if (prefs.scene === 'live') startSky(); else sky.stop();
   if (!SCENES[prefs.scene] && !(prefs.scene === 'custom' && customBg)) prefs.scene = prefs.scene === 'custom' ? prefs.scene : 'black';
   const custom = prefs.scene === 'custom';
   const sc = $('#scene'); sc.dataset.s = prefs.scene; sc.style.background = ''; if (custom && customBg) sc.style.setProperty('--bgimg', `url(${customBg})`); else sc.style.removeProperty('--bgimg');
-  const dark = custom ? (prefs.customTone || 'dark') === 'dark' : prefs.scene === 'black';
+  const dark = custom ? (prefs.customTone || 'dark') === 'dark' : prefs.scene === 'live' ? skyTone === 'dark' : prefs.scene === 'black';
   document.documentElement.dataset.tone = dark ? 'dark' : 'light';
-  renderScenes(); avatar.setLightMood(prefs.scene, custom ? prefs.customPic : null);
+  renderScenes(); avatar.setLightMood(prefs.scene, custom ? prefs.customPic : prefs.scene === 'live' ? skyPic : null);
   const use3d = custom && !!customBg; document.body.classList.toggle('bd3d', use3d); avatar.setBackdrop(use3d ? customBg : null);
 }
 $('#provider').innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');

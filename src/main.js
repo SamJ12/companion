@@ -483,7 +483,7 @@ function renderBond() {
   $('#bfacts').innerHTML = `<div><b>${r.streak}</b><span>day streak</span></div><div><b>${r.msgs}</b><span>messages</span></div><div><b>${bond.mem.length}</b><span>memories</span></div>`;
   // only what you've already earned; what's next stays a surprise until you get there
   $('#bunl').innerHTML = UNLOCKS.filter(([lv]) => lv <= l).map(([lv, txt]) => `<li><em>LEVEL ${lv}</em>${esc(txt)}</li>`).join('')
-    + (l < LEVEL_XP.length ? `<li class="next lock"><em>LEVEL ${l + 1}</em>Something new. You'll see.</li>` : '');
+    + (l < LEVEL_XP.length ? `<li class="next lock"><em>LEVEL ${l + 1}</em></li>` : '');
   $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li><span style="color:var(--dim)">Nothing yet. Tell ${esc(profile.name)} about yourself.</span></li>`;
   renderPaths();
   renderLife();

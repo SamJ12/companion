@@ -137,6 +137,22 @@ export class Avatar {
     addEventListener('resize', this.onResize);
   }
 
+  // Phones and tablets: Safari gives a web page far less graphics memory than a game gets, so big models are
+  // trimmed before they reach the GPU: pictures over 2048px are scaled down, and face shapes keep only their
+  // shape (not their lighting normals), which halves the memory they take. Looks the same at phone size.
+  lighten(root) {
+    const done = new Set(), cap = 2048;
+    root.traverse(o => {
+      if (o.isMesh && o.geometry?.morphAttributes?.normal) { delete o.geometry.morphAttributes.normal; }
+      for (const m of [].concat(o.material || [])) for (const k in m) {
+        const t = m[k]; if (!t || !t.isTexture || done.has(t)) continue; done.add(t);
+        const im = t.image, w = im?.width || 0, h = im?.height || 0; if (Math.max(w, h) <= cap) continue;
+        const f = cap / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.round(w * f); c.height = Math.round(h * f);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); try { im.close?.(); } catch { }
+        t.image = c; t.needsUpdate = true;
+      }
+    });
+  }
   async load(url, onProgress) {
     this.faceNames = null; this.labMix = null;
     const loader = new GLTFLoader();
@@ -148,6 +164,7 @@ export class Avatar {
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
     if (VRMUtils.combineSkeletons) VRMUtils.combineSkeletons(gltf.scene);
     VRMUtils.rotateVRM0(vrm);
+    if (this.phone) this.lighten(vrm.scene);
     let pbr = 0, mtoon = 0;
     vrm.scene.traverse(o => {
       o.frustumCulled = false; if (o.isMesh) o.castShadow = true;

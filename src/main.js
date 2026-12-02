@@ -678,10 +678,11 @@ $('#cards').addEventListener('click', async e => {
 // Shibu is the built-in default, so she can only be reset. Built-in packs (Panam, Eve) are erased and hidden, and can be brought back.
 // Character packs: ready-made characters you can download in one tap (models live in the Cloudflare R2 bucket).
 const PACKS = 'https://pub-6a65aa34572c4cfeb022ee46852181f7.r2.dev';
+const PACK_FILES = { panam: 'panam-k7q2.vrm', eve: 'eve-k7q2.vrm' };   // always offered, even before packs.json exists
 let packList = null, packBusy = {};
 async function loadPacks() {
   if (packList) return packList;
-  try { const r = await fetch(PACKS + '/packs.json', { cache: 'no-store' }); packList = r.ok ? await r.json() : {}; } catch { packList = {}; }
+  try { const r = await fetch(PACKS + '/packs.json', { cache: 'no-store' }); packList = { ...PACK_FILES, ...(r.ok ? await r.json() : {}) }; } catch { packList = { ...PACK_FILES }; }
   return packList;
 }
 async function renderOffers() {

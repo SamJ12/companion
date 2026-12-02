@@ -678,7 +678,7 @@ $('#cards').addEventListener('click', async e => {
 // Shibu is the built-in default, so she can only be reset. Built-in packs (Panam, Eve) are erased and hidden, and can be brought back.
 // Character packs: ready-made characters you can download in one tap (models live in the Cloudflare R2 bucket).
 const PACKS = 'https://pub-6a65aa34572c4cfeb022ee46852181f7.r2.dev';
-const PACK_FILES = { panam: 'panam-k7q2.vrm', eve: 'eve-k7q2.vrm' };   // always offered, even before packs.json exists
+const PACK_FILES = { panam: 'panam_v4.vrm', eve: 'eve v4.vrm' };   // always offered, even before packs.json exists
 let packList = null, packBusy = {};
 async function loadPacks() {
   if (packList) return packList;
@@ -699,7 +699,7 @@ document.addEventListener('click', async e => {
   const show = t => { packBusy[c.id] = t; const el = document.querySelector(`[data-pack="${c.id}"]`); if (el) el.textContent = t; };
   try {
     show('Downloading ' + c.name + '…');
-    const res = await fetch(PACKS + '/' + file); if (!res.ok) throw new Error(res.status === 404 ? 'not uploaded yet' : 'error ' + res.status);
+    const res = await fetch(PACKS + '/' + encodeURIComponent(file)); if (!res.ok) throw new Error(res.status === 404 ? 'not uploaded yet' : 'error ' + res.status);
     const total = +res.headers.get('content-length') || 0, reader = res.body.getReader(), parts = []; let got = 0;
     for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) show(`${c.name} ${Math.round(got / total * 100)}%`); }
     await putModel(c.id, file, new Blob(parts, { type: 'model/gltf-binary' })); linked[c.id] = true;

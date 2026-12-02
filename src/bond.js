@@ -5,16 +5,17 @@ const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSO
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const today = () => new Date().toISOString().slice(0, 10);
 
-// Slow burn: roughly 20 messages for level 2, ~60 for level 3, hundreds for the top levels.
-export const LEVEL_XP = [0, 25, 75, 160, 300, 500, 800, 1250, 1900, 2800];
+// 19 levels. Each step is ~20% longer than the last: level 2 after ~20 messages, level 10 in about a week
+// of daily chats, level 19 after a couple of months. Never a wall, always a little further.
+export const LEVEL_XP = (() => { const a = [0]; for (let i = 1; i < 19; i++) a.push(a[i - 1] + Math.round(25 * Math.pow(1.2, i - 1))); return a; })();
 export const UNLOCKS = [
   [1, 'Chat, moods and dances'],
   [2, 'She gives you a nickname'],
-  [3, 'She greets you with things she remembers'],
-  [3, 'She blows you a kiss when you level up'],
-  [4, 'She opens up: her own life, and secrets she never told anyone'],
-  [5, 'Inside jokes: she brings up funny moments'],
-  [6, 'Fully herself: the closest, most open version of her'],
+  [4, 'She greets you with things she remembers'],
+  [5, 'She blows you a kiss when you level up'],
+  [7, 'She opens up: her own life, and secrets she never told anyone'],
+  [9, 'Inside jokes: she brings up funny moments'],
+  [12, 'Fully herself: the closest, most open version of her'],
 ];
 
 export class Bond {
@@ -34,6 +35,8 @@ export class Bond {
     r.streak = r.lastDay === y ? r.streak + 1 : 1;
     r.lastDay = d; this.persist();
   }
+  // how close you are on the old 1-10 scale that her behavior is tuned to
+  get stage() { return Math.max(1, Math.min(10, Math.round(1 + (this.level - 1) * 9 / 18))); }
   get level() { let l = 1; LEVEL_XP.forEach((x, i) => { if (this.rel.xp >= x) l = i + 1; }); return Math.min(l, LEVEL_XP.length); }
   get progress() {
     const l = this.level, a = LEVEL_XP[l - 1], b = LEVEL_XP[l] ?? a + 200;
@@ -71,12 +74,12 @@ export class Bond {
 
   // Text added to the AI's instructions every turn.
   prompt() {
-    const r = this.rel, l = this.level;
+    const r = this.rel, l = this.stage;
     const closeness = l <= 1 ? 'You just met; be friendly but still getting to know them.'
       : l <= 3 ? 'You know each other a bit now; be warmer and more familiar.'
       : l <= 5 ? 'You are close friends; be open, playful and personal.'
       : 'You are very close; be fully yourself, caring and open.';
-    const lines = [`Relationship: level ${l}. ${closeness} Trust ${r.trust}/100, affection ${r.affection}/100, fun ${r.fun}/100. Talked ${r.msgs} times, ${r.streak}-day streak.`];
+    const lines = [`Relationship: closeness ${l}/10. ${closeness} Trust ${r.trust}/100, affection ${r.affection}/100, fun ${r.fun}/100. Talked ${r.msgs} times, ${r.streak}-day streak.`];
     if (r.trust < 30) lines.push('They were rude to you lately; be a little guarded until they are kind again.');
     if (l >= 4) lines.push('Share your own thoughts, opinions and little stories about your day sometimes, not only questions.');
     if (l >= 5) lines.push('You have inside jokes now: playfully bring up funny moments from your past chats.');

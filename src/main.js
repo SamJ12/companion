@@ -39,7 +39,9 @@ let place = null;   // their city + weather, only if they switched it on
 const refreshPlace = (ask = false) => prefs.locate ? getPlace(ask).then(p => (place = p)).catch(() => null) : Promise.resolve(null);
 const paths = () => new Paths(bond);
 const romanceOn = () => !!packOf(current).adult && (prefs.mode || 'normal') !== 'family';
-const mind = () => bond.prompt() + '\n' + paths().prompt({ adult: romanceOn(), level: bond.level }) + '\n' + life.prompt(bond.level, place);
+const mind = () => bond.prompt() + '\n' + paths().prompt({ adult: romanceOn(), level: bond.stage }) + '\n' + stageText() + life.prompt(bond.stage, place);
+// characters like Panam change as they get to know you (stage = closeness 1-10)
+function stageText() { const st = packOf(current).stages; if (!st) return ''; const k = Object.keys(st).map(Number).filter(n => n <= bond.stage).sort((a, b) => b - a)[0]; return k ? 'How you are with them right now: ' + st[k] + '\n' : ''; }
 let history = bond.history(), busy = false, runId = 0;
 
 // ---------- small UI helpers
@@ -163,7 +165,7 @@ const GESTURES = {
 function caps() {
   const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
   const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
-  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.level >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.level, spice: packOf(current).spice || [], romanceTier: paths().s.tier.romance };
+  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.stage >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.stage, spice: packOf(current).spice || [], romanceTier: paths().s.tier.romance };
 }
 function pickDance(aiStyle, userText, mood) {
   const wantNew = /differ|another|other|new|else|again but|change/i.test(userText || '');
@@ -261,7 +263,7 @@ async function send(text) {
   const pv = paths().parse(reply, { adult: romanceOn() }); reply = pv.text;
   paths().apply(dlt, { adult: romanceOn(), lowMood: /sad|down|tired|stress|rough|bad|lonely|exhaust/i.test(life.s.day?.mood || ''), questDone: pv.questDone });
   if (pv.questDone) setTimeout(() => toast('Challenge complete! Bonus bond points.', 3500), 2500);
-  for (const mo of pv.moments) setTimeout(() => newMoment(mo), 2200);
+  for (const mo of pv.moments) { mo.quote = (reply.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim().match(/[^.!?]+[.!?]*$/) || [''])[0].trim().slice(0, 120); paths().s.moments.find(x => x.id === mo.id).quote = mo.quote; bond.persist(); setTimeout(() => newMoment(mo), 1800); }
   life.feel(dlt, userText); life.seen();
   if (/\[told\]/i.test(reply)) { life.told(); reply = reply.replace(/\[told\]/gi, ''); }
   const xp0 = bond.rel.xp; const up = bond.apply({ ...dlt, words: userText.trim().split(/\s+/).length }); xpPop(bond.rel.xp - xp0);
@@ -277,11 +279,9 @@ async function send(text) {
 }
 // A key Moment just happened: celebrate it, keep it in the album; some tiers come with a selfie from her.
 function newMoment(mo) {
-  toast(`✦ New Moment: ${mo.name}`, 5000);
-  if (mo.tier === 4) setTimeout(() => {
-    const shot = avatar.snapshot(360, 480);
-    if (shot) { store.set(`selfie_${current}_${mo.id}`, shot); toast(`${profile.name} sent you a selfie. It's in your Moments.`, 5000); }
-  }, 2500);
+  const shot = avatar.snapshot(360, 480);   // taken while she's living the moment
+  if (shot) store.set(`mo_${current}_${mo.id}`, shot);
+  toast(`✦ ${mo.name}. Kept in your Moments.`, 5000);
 }
 function checkLevel() {
   const l = bond.level;
@@ -412,7 +412,7 @@ function onTouch(part) {
   if (now - touch.last < 1500 && touch.n > 0) { avatar.doPoke(); return; }  // rapid taps: a flinch, no new line
   touch.n++; touch.last = now;
   avatar.doPoke(); voice.stop();
-  const c = packOf(current), lv = bond.level, T = c.touch || ROSTER[0].touch;
+  const c = packOf(current), lv = bond.stage, T = c.touch || ROSTER[0].touch;
   const band = lv >= 5 ? 'close' : lv >= 3 ? 'friend' : 'stranger';
   const patience = band === 'close' ? 2 : band === 'friend' ? 1 : 0;   // closer = more patience
   const n = touch.n - patience;
@@ -467,23 +467,23 @@ function renderBond() {
   const g = c.grad || ['rgba(255,255,255,.45)', '#ffffff', '#dfe6ff'], sb = $('#sh-bond').style;  // pearl white
   sb.setProperty('--acc', g[1]); sb.setProperty('--g1', g[0]); sb.setProperty('--g2', g[1]); sb.setProperty('--g3', g[2]);
   $('#bname').textContent = 'You & ' + profile.name;
-  $('#btitle').textContent = (c.titles || TITLES)[Math.min(l, 10) - 1];
+  $('#btitle').textContent = (c.titles || TITLES)[bond.stage - 1];
   const t = thumbOf(c); $('#bface').innerHTML = t ? `<img src="${t}" alt="">` : esc(profile.name[0] || '?');
   $('#blv').textContent = l;
   const f = l >= LEVEL_XP.length ? 1 : ringFrac(pr.frac);
   ringAnim($('#barc'), $('#btip'), 60, 54, 0, f, 1700, 220);  // fills from empty every time the sheet opens
   $('#bfeel').textContent = feeling(r, profile.name) + (r.nickname ? ` She calls you "${r.nickname}".` : '');
   const nextU = UNLOCKS.find(([lv]) => lv > l);
-  $('#bnext').innerHTML = l >= LEVEL_XP.length ? 'Max level reached' : `${pr.need - pr.cur} XP to Lv ${l + 1}${nextU && nextU[0] === l + 1 ? ` · <b>${esc(nextU[1])}</b>` : ''}`;
+  $('#bnext').innerHTML = l >= LEVEL_XP.length ? 'Max level reached' : `${pr.need - pr.cur} XP to Lv ${l + 1} · <b>a surprise</b>`;
   const word = v => v >= 85 ? 'Unshakable' : v >= 70 ? 'Strong' : v >= 50 ? 'Solid' : v >= 30 ? 'Growing' : 'Fragile';
   const energy = Math.round((avatar.energy ?? 1) * 100);
   $('#bstats').innerHTML = [['Trust', r.trust, word(r.trust)], ['Affection', r.affection, word(r.affection)], ['Fun', r.fun, r.fun >= 70 ? 'Hilarious' : r.fun >= 45 ? 'Good vibes' : 'Quiet'], ['Energy', energy, energy >= 70 ? 'Full of life' : energy >= 35 ? 'Okay' : 'Worn out']]
     .map(([n, v, w]) => `<div class="stat"><div class="row2"><b>${n}</b><span>${v}</span></div><div class="bar"><i style="width:0" data-w="${v}"></i></div><em>${w}</em></div>`).join('');
   requestAnimationFrame(() => $$('#bstats .bar i').forEach(i => i.style.width = i.dataset.w + '%'));
   $('#bfacts').innerHTML = `<div><b>${r.streak}</b><span>day streak</span></div><div><b>${r.msgs}</b><span>messages</span></div><div><b>${bond.mem.length}</b><span>memories</span></div>`;
-  const nextLv = UNLOCKS.find(([lv]) => lv > l)?.[0]; let shownNext = false;
-  $('#bunl').innerHTML = UNLOCKS.map(([lv, txt]) => { const done = lv <= l, nx = lv === nextLv;
-    const first = nx && !shownNext; if (nx) shownNext = true; return `<li class="${done ? '' : nx ? 'next lock' : 'lock'}"><em>LEVEL ${lv}${first ? ' · NEXT' : ''}</em>${esc(txt)}</li>`; }).join('');
+  // only what you've already earned; what's next stays a surprise until you get there
+  $('#bunl').innerHTML = UNLOCKS.filter(([lv]) => lv <= l).map(([lv, txt]) => `<li><em>LEVEL ${lv}</em>${esc(txt)}</li>`).join('')
+    + (l < LEVEL_XP.length ? `<li class="next lock"><em>LEVEL ${l + 1}</em>Something new. You'll see.</li>` : '');
   $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li><span style="color:var(--dim)">Nothing yet. Tell ${esc(profile.name)} about yourself.</span></li>`;
   renderPaths();
   renderLife();
@@ -494,15 +494,15 @@ function renderPaths() {
   $('#bpaths').innerHTML = open.map(k => {
     const d = PATHS[k], t = s.tier[k], lo = TIER_PTS[t - 1] ?? 0, hi = TIER_PTS[t], m = P.ready(k);
     const f = t >= 5 ? 1 : Math.max(0, Math.min(1, (s.pts[k] - lo) / (hi - lo)));
-    const next = t >= 5 ? '<em>The top. Nothing left to prove.</em>' : m ? '<em class="ready">✦ A moment is waiting to happen…</em>' : `<em>Next: ??? · ${esc(d.moments[t].hint)}</em>`;
+    const next = t >= 5 ? '<em>As close as it gets.</em>' : m ? '<em class="ready">✦ Something is in the air…</em>' : '';
     return `<div class="path"><div class="row2"><b>${d.name}</b><span>${d.tiers[t - 1]}</span></div><div class="bar"><i style="width:0" data-w="${Math.round(f * 100)}"></i></div><div class="pips">${d.tiers.map((_, i) => `<i class="${i < t ? 'on' : ''}"></i>`).join('')}</div>${next}</div>`;
   }).join('');
   requestAnimationFrame(() => $$('#bpaths .bar i').forEach(i => i.style.width = i.dataset.w + '%'));
-  const got = s.moments.filter(m => open.includes(m.path)), total = open.reduce((a, k) => a + 4, 0);
-  $('#bmoments').innerHTML = got.map(m => { const pic = store.get(`selfie_${current}_${m.id}`, null);
-    return `<div class="mo">${pic ? `<img src="${pic}" alt="">` : ''}<b>${esc(m.name)}</b><span>${new Date(m.t).toLocaleDateString()}</span></div>`; }).join('')
-    + Array.from({ length: Math.max(0, total - got.length) }, () => '<div class="mo lock">?</div>').join('');
-  const q = P.quest(bond.level, romanceOn());
+  const got = s.moments.filter(m => open.includes(m.path)).slice().reverse();
+  $('#bmoments').innerHTML = got.length ? got.map(m => { const pic = store.get(`mo_${current}_${m.id}`, null) || store.get(`selfie_${current}_${m.id}`, null);
+    return `<figure class="mo">${pic ? `<img src="${pic}" alt="">` : '<div class="mo-ph"></div>'}<figcaption><b>${esc(m.name)}</b>${m.quote ? `<q>${esc(m.quote)}</q>` : ''}<span>${PATHS[m.path].name} · ${new Date(m.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></figcaption></figure>`; }).join('')
+    : `<p class="note">The big moments between you two will be kept here, with a picture and what she said. The first one is still ahead.</p>`;
+  const q = P.quest(bond.stage, romanceOn());
   $('#bquestg').hidden = !q; if (q) $('#bquest').innerHTML = (q.done ? '✓ ' : '') + esc(q.text) + (q.done ? ' <span style="color:var(--dim)">(done)</span>' : '');
 }
 function renderLife() {
@@ -641,7 +641,7 @@ $('#cards').addEventListener('click', async e => {
 // Shibu is the built-in default, so she can only be reset. Built-in packs (Panam, Eve) are erased and hidden, and can be brought back.
 function renderOffers() {
   const own = new Set(imports.map(i => (packOf(i.id).name || i.name || '').trim().toLowerCase()));
-  const offers = chars().filter(c => c.model === 'private' && !c.imported && !linked[c.id] && c.id !== current && !own.has(c.name.toLowerCase()));
+  const offers = [];   // built-in characters appear once their model is on this device (import a file named after them)
   let row = $('#offerrow'); if (!row) { row = Object.assign(document.createElement('div'), { id: 'offerrow', className: 'hiddenrow' }); $('#cards').after(row); }
   row.innerHTML = offers.map(c => `<button type="button" data-offer="${esc(c.id)}">+ Add ${esc(c.name)}</button>`).join('');
 }
@@ -744,7 +744,7 @@ async function opener(minGap = 20 * 60 * 1000) {
   await Promise.race([day, sleep(8000)]);
   if (busy) return false;
   try {
-    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.level, bond.rel, place));
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.stage, bond.rel, place));
     if (!g || busy) return false;
     const clean = extractBond(g).text.replace(/\[told\]/gi, '');
     history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); voice.unlock(); perform(clean); return true;
@@ -763,7 +763,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 function presenceReset() { presence.q = 0; presence.stage = 0; presence.at = [rnd(16, 26), rnd(38, 55), rnd(100, 150), rnd(220, 300)]; }
 presenceReset();
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, presenceReset, { passive: true, capture: true }));
-const bandNow = () => bond.level >= 5 ? 'close' : bond.level >= 3 ? 'friend' : 'stranger';
+const bandNow = () => bond.stage >= 5 ? 'close' : bond.stage >= 3 ? 'friend' : 'stranger';
 const presenceReady = () => $('#loading').classList.contains('done') && !document.hidden && mode === 'home' && !busy && !rec && !hf.on;
 setInterval(() => {
   if (!presenceReady()) return presenceReset();

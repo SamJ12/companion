@@ -1,3 +1,4 @@
+// !!! TEMPORARY: the whole face lab, the side test buttons and the robot test voice get REMOVED once face testing is done.
 // Face lab (temporary tuning tool): tap an expression, see her face switch, drag sliders for every face shape the
 // model has, save. Saved recipes replace the default face for that character everywhere in the app.
 import { EMOTIONS, DEFAULT_FACES } from './avatar.js';
@@ -43,7 +44,7 @@ export function initFaceLab({ avatar, store, current, toast, perform, voice }) {
     <div class="fl-emos" id="fl-emos"></div>
     <div class="fl-emos" id="fl-looks"></div>
     <div class="fl-emos" id="fl-talks"></div>
-    <label class="fl-free"><input type="checkbox" id="fl-free" checked> Free test voice (device voice, no credits used)</label>
+    <label class="fl-free"><input type="checkbox" id="fl-free" checked> Robot test voice (temporary, for lip testing)</label>
     <div class="fl-sl" id="fl-sl"></div>
     <div class="fl-row"><button type="button" class="btn ghost" id="fl-talk">Say a line</button><button type="button" class="btn ghost" id="fl-reset">Reset</button><button type="button" class="btn" id="fl-save">Save</button></div>`;
   document.body.appendChild(el);
@@ -77,9 +78,10 @@ export function initFaceLab({ avatar, store, current, toast, perform, voice }) {
   // test lines never touch the AI; with "free voice" on they use the phone's own voice so no voice credits are spent either
   function say(line) {
     voice.unlock(); voice.stop();
-    const keep = voice.cfg.engine; if ($('#fl-free').checked) voice.cfg.engine = 'device';
+    // TEMPORARY (remove after lip testing): test lines use the phone's robot voice so you hear her while watching the lips
+    const robot = $('#fl-free').checked, keepEngine = voice.cfg.engine, keepMute = voice.muted; if (robot) { voice.cfg.engine = 'device'; voice.muted = false; }
     const keepFace = avatar.labFace; if (!look) avatar.labFace = null;   // talking lines use her real moods, not the slider face
-    Promise.resolve(perform(line)).finally(() => { voice.cfg.engine = keep; if (!look) avatar.labFace = keepFace; });
+    Promise.resolve(perform(line)).finally(() => { voice.cfg.engine = keepEngine; voice.muted = keepMute; if (!look) avatar.labFace = keepFace; });
   }
   $('#fl-looks').innerHTML = LOOKS.map(([n], i) => `<button type="button" data-l="${i}">${n}</button>`).join('');
   $('#fl-talks').innerHTML = TALKS.map(([n], i) => `<button type="button" data-t="${i}">${n}</button>`).join('');

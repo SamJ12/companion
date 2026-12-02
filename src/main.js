@@ -34,6 +34,8 @@ const prefs = store.get('prefs5', { scene: 'black', captions: true, xp: 0 });
 const avatar = new Avatar($('#stage'));
 const voice = new Voice(avatar);
 Object.assign(voice.cfg, store.get('voice', {}));
+// the robot device voice is never on unless picked on purpose
+if (voice.cfg.engine === 'device' && !store.get('voice', {}).deviceChosen) voice.cfg.engine = 'none';
 let bond = new Bond(current);
 let life = new Life(current);
 let place = null;   // their city + weather, only if they switched it on
@@ -1075,7 +1077,8 @@ for (const [id, k] of Object.entries(VKEYS)) $('#' + id)?.addEventListener('chan
 
 // Voice sheet
 const ENGINES = [
-  { id: 'device', name: 'Device voice', note: 'Free, works offline', icon: '<path d="M7 4h10v16H7z"/><path d="M11 17h2"/>' },
+  { id: 'none', name: 'Text only', note: 'No voice, just captions', icon: '<path d="M4 6h16M4 12h10M4 18h13"/>' },
+  { id: 'device', name: 'Device voice', note: 'Robotic phone voice, works offline', icon: '<path d="M7 4h10v16H7z"/><path d="M11 17h2"/>' },
   { id: 'eleven', name: 'ElevenLabs', note: 'Most natural, supports cloned voices · your key', icon: '<path d="M9 5v14M15 5v14"/>' },
   { id: 'openai', name: 'OpenAI', note: 'Expressive voices · your key', icon: '<circle cx="12" cy="12" r="7"/>' },
   { id: 'deepgram', name: 'Deepgram', note: 'Fast, natural Aura-2 voices · your key', icon: '<path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 12h-2"/>' },
@@ -1130,9 +1133,9 @@ function syncEngine() { $('#v-device').hidden = vEngine !== 'device'; $('#v-elev
 $('#engines').addEventListener('click', e => { const b = e.target.closest('.vopt'); if (b) { vEngine = b.dataset.e; syncEngine(); } });
 const readVoice = () => ({ engine: vEngine, voiceURI: $('#voicesel').value, rate: +$('#rate').value, pitch: +$('#pitch').value, openaiKey: $('#okey').value.trim(), openaiVoice: $('#ovoice').value, elevenKey: $('#ekey').value.trim(), elevenVoice: $('#evoice').value.trim(), deepgramKey: $('#dkey').value.trim(), deepgramVoice: $('#dvoice').value.trim() || 'aura-2-thalia-en', googleKey: $('#gkey').value.trim(), googleVoice: $('#gvoice').value.trim() || 'Kore', fishKey: $('#fkey').value.trim(), fishVoice: $('#fvoice').value.trim(), fishRelay: $('#frelay').value.trim() });
 $('#vtest').addEventListener('click', () => { voice.unlock(); Object.assign(voice.cfg, readVoice()); voice.stop(); perform('[happy] Hi! This is how I sound.'); });
-$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); store.set('voice', voice.cfg); const cv = store.get('charvoice', {}); cv[current] = voice.cfg.elevenVoice; store.set('charvoice', cv); select(page || 'home'); toast('Voice saved.'); });
+$('#vsave').addEventListener('click', () => { Object.assign(voice.cfg, readVoice()); voice.cfg.deviceChosen = voice.cfg.engine === 'device'; store.set('voice', voice.cfg); const cv = store.get('charvoice', {}); cv[current] = voice.cfg.elevenVoice; store.set('charvoice', cv); select(page || 'home'); toast('Voice saved.'); });
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => $('#sh-voice').classList.contains('open') && fillVoice();
-voice.onError = e => toast('Voice service failed (' + (e instanceof TypeError ? 'no connection' : e.message) + '). Using device voice.', 6000);
+voice.onError = e => toast('Voice service failed (' + (e instanceof TypeError ? 'no connection' : e.message) + '). Showing text only.', 6000);
 
 // Settings sheet
 const SCENES = { black: ['radial-gradient(#2c2c31,#050506)', 'Void'], construct: ['#fff', 'Construct'], void: ['repeating-linear-gradient(90deg,#f3f4f6 0 10px,#d7d9dd 10px 11px)', 'Grid'], concrete: ['linear-gradient(#d9dbdf,#a9acb2)', 'Concrete'] };

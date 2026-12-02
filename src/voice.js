@@ -30,9 +30,10 @@ function timeline(text, cps) {
     const c = text[i].toLowerCase();
     let d = 1 / cps, [shape, open] = viseme(text, i);
     if (shape) last = shape;
-    if (/[.!?]/.test(c)) { d = 0.28; }
-    else if (/[,;:]/.test(c)) { d = 0.16; }
-    else { open = 0.05; shape = last; }
+    if (/[.!?]/.test(c)) { d = 0.28; }                    // sentence end: lips close, short pause
+    else if (/[,;:]/.test(c)) { d = 0.16; }               // comma: brief close
+    else if (!/[a-z0-9']/i.test(c)) { open = 0.08; shape = last; }   // space between words: barely open, keep the shape
+    // letters keep their own mouth shape (that was missing, so the lips hardly moved)
     out.push({ t, d, shape, open, i }); t += d;
   }
   return { frames: out, total: t };
@@ -41,7 +42,7 @@ function timeline(text, cps) {
 export class Voice {
   constructor(avatar) {
     this.avatar = avatar;
-    this.cfg = { engine: 'device', voiceURI: '', rate: 1, pitch: 1.15, openaiKey: '', openaiVoice: 'nova', elevenKey: '', elevenVoice: 'cgSgspJ2msm6clMCkdW9', deepgramKey: '', deepgramVoice: 'aura-2-thalia-en', googleKey: '', googleVoice: 'Kore', fishKey: '', fishVoice: '', fishRelay: '' };
+    this.cfg = { engine: 'none', voiceURI: '', rate: 1, pitch: 1.15, openaiKey: '', openaiVoice: 'nova', elevenKey: '', elevenVoice: 'cgSgspJ2msm6clMCkdW9', deepgramKey: '', deepgramVoice: 'aura-2-thalia-en', googleKey: '', googleVoice: 'Kore', fishKey: '', fishVoice: '', fishRelay: '' };
     this.muted = false;
     this.synth = window.speechSynthesis;
   }
@@ -68,11 +69,14 @@ export class Voice {
     if (!clean) return;
     // Shouting (caps words, "!!") opens the mouth wider; one "!" a little.
     this.avatar.loud = /\b[A-Z]{3,}\b/.test(clean) || /!{2,}/.test(clean) ? 1 : /!/.test(clean) ? 0.4 : 0;
-    if (!this.muted && this.cfg.engine !== 'device') {
+    // The phone's robot voice only plays when it was chosen on purpose. Text only, muted, or a cloud voice that
+    // failed: no sound at all, her lips just move along with the caption.
+    if (!this.muted && this.cfg.engine === 'device') return this.speakDevice(clean);
+    if (!this.muted && this.cfg.engine !== 'none') {
       try { return await this.speakCloud(clean); }
       catch (e) { this.onError && this.onError(e); }
     }
-    return this.speakDevice(clean);
+    return this.mouthOnly(clean);
   }
 
   // Text timeline animation; plays alongside device speech, or silently when muted.
@@ -88,7 +92,7 @@ export class Voice {
         while (idx > 0 && tl.frames[idx].t > el) idx--;
         const f = tl.frames[idx];
         if (el > tl.total) { if (ctl.waitEnd && !ctl.ended) { this.avatar.setMouth({ aa: 0.3 + 0.3 * Math.abs(Math.sin(el * 9)) }); return requestAnimationFrame(step); } this.avatar.setMouth({}); return res(); }
-        if (ctl.ended && ctl.waitEnd) { this.avatar.setMouth({}); return res(); }
+        if (ctl.ended && ctl.waitEnd && el > tl.total * 0.7) { this.avatar.setMouth({}); return res(); }   // speech ended (but never cut the lips off early)
         this.avatar.setMouth(f.shape ? { [f.shape]: 1 } : {}, f.open);
         requestAnimationFrame(step);
       };
@@ -117,6 +121,13 @@ export class Voice {
     } else {
       await this.animate(text, 1, ctl);
     }
+    this.avatar.setTalking(false); this.avatar.setMouth({});
+  }
+
+  // No sound: the mouth follows the words at a natural speaking pace.
+  async mouthOnly(text) {
+    this.avatar.setTalking(true);
+    await this.animate(text, 1, {});
     this.avatar.setTalking(false); this.avatar.setMouth({});
   }
 

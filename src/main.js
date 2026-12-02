@@ -464,6 +464,17 @@ tabs.forEach(b => b.addEventListener('click', () => {
 }));
 $('#openvoice').addEventListener('click', () => select('voice'));
 $('#who').addEventListener('click', () => select(mode === 'bond' ? 'home' : 'bond'));
+const IC = {
+  trust: '<path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/>', affection: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  fun: '<circle cx="12" cy="12" r="8"/><path d="M8.5 14a4 4 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>', energy: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
+  streak: '<path d="M12 21c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-5 5-5 8 0 4 3 7 7 7z"/>', msgs: '<path d="M5 18l-2 3V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7z"/>',
+  mem: '<path d="M12 4a5 5 0 0 0-5 5v1a4 4 0 0 0 0 8h2v-6"/><path d="M12 4a5 5 0 0 1 5 5v1a4 4 0 0 1 0 8h-2v-6"/><path d="M12 4v16"/>',
+  friend: '<path d="M8 11l3 3 5-5"/><circle cx="12" cy="12" r="9"/>', crew: '<path d="M4 9c3-4 13-4 16 0l-2 5c-1 3-3 4-6 4s-5-1-6-4z"/><path d="M9 11h.01M15 11h.01"/>',
+  romance: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', quest: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>',
+  lock: '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>', check: '<path d="M6 12l4 4 8-8"/>',
+};
+const ico = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${IC[k]}</svg>`;
+const ringSvg = (f, size = 44) => { const r = size / 2 - 4, c = 2 * Math.PI * r; return `<svg class="mring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="t"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="a" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${c.toFixed(1)}" data-off="${(c * (1 - f)).toFixed(1)}"/></svg>`; };
 function renderBond() {
   const r = bond.rel, pr = bond.progress, l = bond.level, c = packOf(current);
   const g = c.grad || ['rgba(255,255,255,.45)', '#ffffff', '#dfe6ff'], sb = $('#sh-bond').style;  // pearl white
@@ -479,33 +490,34 @@ function renderBond() {
   $('#bnext').innerHTML = l >= LEVEL_XP.length ? 'Max level reached' : `${pr.need - pr.cur} XP to Lv ${l + 1} · <b>a surprise</b>`;
   const word = v => v >= 85 ? 'Unshakable' : v >= 70 ? 'Strong' : v >= 50 ? 'Solid' : v >= 30 ? 'Growing' : 'Fragile';
   const energy = Math.round((avatar.energy ?? 1) * 100);
-  $('#bstats').innerHTML = [['Trust', r.trust, word(r.trust)], ['Affection', r.affection, word(r.affection)], ['Fun', r.fun, r.fun >= 70 ? 'Hilarious' : r.fun >= 45 ? 'Good vibes' : 'Quiet'], ['Energy', energy, energy >= 70 ? 'Full of life' : energy >= 35 ? 'Okay' : 'Worn out']]
-    .map(([n, v, w]) => `<div class="stat"><div class="row2"><b>${n}</b><span>${v}</span></div><div class="bar"><i style="width:0" data-w="${v}"></i></div><em>${w}</em></div>`).join('');
-  requestAnimationFrame(() => $$('#bstats .bar i').forEach(i => i.style.width = i.dataset.w + '%'));
-  $('#bfacts').innerHTML = `<div><b>${r.streak}</b><span>day streak</span></div><div><b>${r.msgs}</b><span>messages</span></div><div><b>${bond.mem.length}</b><span>memories</span></div>`;
+  $('#bstats').innerHTML = [['trust', 'Trust', r.trust, word(r.trust)], ['affection', 'Affection', r.affection, word(r.affection)], ['fun', 'Fun', r.fun, r.fun >= 70 ? 'Hilarious' : r.fun >= 45 ? 'Good vibes' : 'Quiet'], ['energy', 'Energy', energy, energy >= 70 ? 'Full of life' : energy >= 35 ? 'Okay' : 'Worn out']]
+    .map(([k, n, v, w]) => `<div class="stat2"><div class="sring">${ringSvg(v / 100, 52)}${ico(k)}</div><div><b>${n}</b><span class="v">${v}</span><em>${w}</em></div></div>`).join('');
+  $('#bfacts').innerHTML = [['streak', r.streak, r.streak === 1 ? 'day streak' : 'day streak'], ['msgs', r.msgs, 'messages'], ['mem', bond.mem.length, 'memories']].map(([k, v, l]) => `<div>${ico(k)}<b>${v}</b><span>${l}</span></div>`).join('');
+  requestAnimationFrame(() => setTimeout(() => $$('#sh-bond .mring .a').forEach(c => c.style.strokeDashoffset = c.dataset.off), 60));
   // only what you've already earned; what's next stays a surprise until you get there
-  $('#bunl').innerHTML = UNLOCKS.filter(([lv]) => lv <= l).map(([lv, txt]) => `<li><em>LEVEL ${lv}</em>${esc(txt)}</li>`).join('')
-    + (l < LEVEL_XP.length ? `<li class="next lock"><em>LEVEL ${l + 1}</em></li>` : '');
-  $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li><span style="color:var(--dim)">Nothing yet. Tell ${esc(profile.name)} about yourself.</span></li>`;
+  $('#bunl').innerHTML = UNLOCKS.filter(([lv]) => lv <= l).map(([lv, txt]) => `<li><i class="node">${ico('check')}</i><em>LV ${lv}</em><span>${esc(txt)}</span></li>`).join('')
+    + (l < LEVEL_XP.length ? `<li class="next"><i class="node">${ico('lock')}</i><em>LV ${l + 1}</em><span></span></li>` : '');
+  requestAnimationFrame(() => { const t = $('#bunl'); t.scrollLeft = t.scrollWidth; });
+  $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li class="chip2"><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li class="empty">Nothing yet. Tell ${esc(profile.name)} about yourself.</li>`;
   renderPaths();
   renderLife();
   $('#bsub').textContent = `Together since ${new Date(r.first).toLocaleDateString()}. Stored only on this phone. Tap ✕ to make her forget something.`;
 }
 function renderPaths() {
   const P = paths(), s = P.s, open = P.open(romanceOn());
+  const PI = { friend: 'friend', crew: 'crew', romance: 'romance' };
   $('#bpaths').innerHTML = open.map(k => {
     const d = PATHS[k], t = s.tier[k], lo = TIER_PTS[t - 1] ?? 0, hi = TIER_PTS[t], m = P.ready(k);
     const f = t >= 5 ? 1 : Math.max(0, Math.min(1, (s.pts[k] - lo) / (hi - lo)));
-    const next = t >= 5 ? '<em>As close as it gets.</em>' : m ? '<em class="ready">✦ Something is in the air…</em>' : '';
-    return `<div class="path"><div class="row2"><b>${d.name}</b><span>${d.tiers[t - 1]}</span></div><div class="bar"><i style="width:0" data-w="${Math.round(f * 100)}"></i></div><div class="pips">${d.tiers.map((_, i) => `<i class="${i < t ? 'on' : ''}"></i>`).join('')}</div>${next}</div>`;
+    return `<div class="ptile ${m ? 'ready' : ''} p-${k}"><div class="sring">${ringSvg(f, 64)}${ico(PI[k])}</div><b>${d.tiers[t - 1]}</b><span>${d.name}</span><div class="pips">${d.tiers.map((_, i) => `<i class="${i < t ? 'on' : ''}"></i>`).join('')}</div>${m ? '<em>✦ something in the air</em>' : ''}</div>`;
   }).join('');
-  requestAnimationFrame(() => $$('#bpaths .bar i').forEach(i => i.style.width = i.dataset.w + '%'));
+  requestAnimationFrame(() => setTimeout(() => $$('#bpaths .mring .a').forEach(c => c.style.strokeDashoffset = c.dataset.off), 80));
   const got = s.moments.filter(m => open.includes(m.path)).slice().reverse();
   $('#bmoments').innerHTML = got.length ? got.map(m => { const pic = store.get(`mo_${current}_${m.id}`, null) || store.get(`selfie_${current}_${m.id}`, null);
     return `<figure class="mo">${pic ? `<img src="${pic}" alt="">` : '<div class="mo-ph"></div>'}<figcaption><b>${esc(m.name)}</b>${m.quote ? `<q>${esc(m.quote)}</q>` : ''}<span>${PATHS[m.path].name} · ${new Date(m.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></figcaption></figure>`; }).join('')
-    : `<p class="note">The big moments between you two will be kept here, with a picture and what she said. The first one is still ahead.</p>`;
+    : `<div class="moempty">${ico('romance')}<b>Your first moment is still ahead</b><span>The big ones get kept here, with a picture of her and what she said.</span></div>`;
   const q = P.quest(bond.stage, romanceOn());
-  $('#bquestg').hidden = !q; if (q) $('#bquest').innerHTML = (q.done ? '✓ ' : '') + esc(q.text) + (q.done ? ' <span style="color:var(--dim)">(done)</span>' : '');
+  $('#bquestg').hidden = !q; if (q) $('#bquest').innerHTML = `<div class="qicon">${ico(q.done ? 'check' : 'quest')}</div><div><em>${q.done ? 'Done today' : "Today's challenge"}</em><b>${esc(q.text)}</b></div>`;
 }
 function renderLife() {
   const w = life.s.world, d = life.s.day, pod = ['morning', 'afternoon', 'evening', 'night'];

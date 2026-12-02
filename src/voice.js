@@ -57,7 +57,7 @@ export class Voice {
   }
 
   stop() {
-    this.cancelled = true; this.stops = (this.stops || 0) + 1;
+    this.gate = null; this.cancelled = true; this.stops = (this.stops || 0) + 1;
     try { this.synth && this.synth.cancel(); } catch { }
     try { this.src && this.src.stop(); } catch { }
     this.avatar.setMouth({}); this.avatar.setTalking(false);
@@ -114,6 +114,7 @@ export class Voice {
   async speakDevice(text) {
     this.avatar.setTalking(true);
     const ctl = {};
+    if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
     const canSpeak = !this.muted && this.synth;
     if (canSpeak) {
@@ -138,6 +139,8 @@ export class Voice {
 
   // No sound: the mouth follows the words at a natural speaking pace.
   async mouthOnly(text) {
+    if (this.gate) { const g = this.gate; this.gate = null; await g; }
+    if (this.cancelled) return;
     this.avatar.setTalking(true);
     await this.animate(text, 1, {});
     this.avatar.setTalking(false); this.avatar.setMouth({});
@@ -163,6 +166,7 @@ export class Voice {
     if (!al) return this.playAnalysed(buf);
     const chars = al.characters, st = al.character_start_times_seconds, en = al.character_end_times_seconds, s = chars.join('');
     const vis = chars.map((_, i) => viseme(s, i));
+    if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
     const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src;
     const an = this.ctx.createAnalyser(); an.fftSize = 512; src.connect(an); an.connect(this.ctx.destination);
@@ -307,6 +311,7 @@ export class Voice {
 
   // Fallback lip-sync from the audio itself (used for OpenAI voices).
   async playAnalysed(buf) {
+    if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
     const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src;
     const an = this.ctx.createAnalyser(); an.fftSize = 1024;

@@ -218,15 +218,16 @@ async function perform(reply) {
     const g = GESTURES[gesture.split(':')[1]];
     if (g?.seq) danced = avatar.performSequence(g.seq);
     else if (g && avatar.clips?.[g.clip]) danced = avatar.perform(g.clip, 1);
-    // a kiss comes first, then she talks (so her lips do the kiss, not the words)
+    // the kiss and her "mwah" land together: her voice is held until the hand reaches her lips and lets go
+    if (g?.clip === 'gesture_blow_kiss' && danced) { const dur = avatar.clips[g.clip].duration || 3; voice.gate = new Promise(r => setTimeout(r, dur * 0.42 * 1000)); }
     if (g?.clip === 'gesture_blow_kiss' && danced) { await new Promise(r => setTimeout(r, Math.min(3200, (avatar.clips[g.clip].duration || 3) * 750))); if (my !== runId) return; }
   }
   const dance = parts.actions.find(a => a.startsWith('dance'));
   if (dance) {
     const lastUser = [...history].reverse().find(h => h.role === 'user')?.content || '';
     const mood = parts.find(p => p.emotion !== 'neutral')?.emotion || avatar.emotion;
-    const d = pickDance(dance.split(':')[1], lastUser, mood);
-    if (d) { lastDance = d; danced = avatar.perform(d); avatar.spend(0.27); }
+    var danceLater = pickDance(dance.split(':')[1], lastUser, mood);   // she says "watch this" first, then dances
+    if (danceLater) danced = true;
   }
   for (const p of parts) {
     if (my !== runId) return;
@@ -242,6 +243,7 @@ async function perform(reply) {
   }
   avatar.endTalk();
   if (my !== runId) return;
+  if (danceLater) { await new Promise(r => setTimeout(r, 350)); if (my !== runId) return; lastDance = danceLater; avatar.perform(danceLater); avatar.spend(0.27); }
   speakRun = -1; calmSince = Date.now(); if (mode === 'home') refreshChips(2500);
   if (danced) return setTimeout(() => my === runId && caption(''), 2500);
   // Strong moods linger like a real person's; light ones fade quickly.

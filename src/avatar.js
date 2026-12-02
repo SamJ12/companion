@@ -809,8 +809,11 @@ export class Avatar {
       if (kc && kc.name === 'gesture_blow_kiss') {
         const u = this.action.time / kc.duration, sm = (a, b, x) => { const v = Math.min(1, Math.max(0, (x - a) / (b - a))); return v * v * (3 - 2 * v); };
         const kiss = sm(0.18, 0.32, u) * (1 - sm(0.5, 0.62, u)), after = sm(0.55, 0.7, u) * (1 - sm(0.85, 1, u));
-        if (this.has('pucker')) face.pucker = Math.max(face.pucker || 0, kiss * 0.85); else face.ou = Math.max(face.ou || 0, kiss * 0.75);
-        face.blink = Math.max(face.blink || 0, kiss * 0.35);
+        // a real "kiss me" face: lips pushed forward, eyes softly closing, face relaxed and warm
+        if (this.has('pucker')) face.pucker = Math.max(face.pucker || 0, kiss); else face.ou = Math.max(face.ou || 0, kiss * 0.9);
+        face.blink = Math.max(face.blink || 0, kiss * 0.7);
+        face.relaxed = Math.max(face.relaxed || 0, kiss * 0.45); face.angry = (face.angry || 0) * (1 - kiss); face.sad = (face.sad || 0) * (1 - kiss);
+        if (this.has('browInnerUp')) face.browInnerUp = Math.max(face.browInnerUp || 0, kiss * 0.35);
         if (this.has('smileL')) { face.smileL = Math.max(face.smileL || 0, after * 0.45); face.smileR = Math.max(face.smileR || 0, after * 0.45); } else face.happy = Math.max(face.happy || 0, after * 0.4);
       }
       if (this.poke > 0.5) face.surprised = Math.max(face.surprised || 0, 0);

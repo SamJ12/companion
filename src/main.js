@@ -421,10 +421,21 @@ function startTalk(opt = {}) {
 // ---------- Her mood of the day (top right): what she needs today, and a quiet meter you fill by reading her right.
 const moodCard = Object.assign(document.createElement('button'), { id: 'moodq', className: 'glass', type: 'button' });
 $('header').appendChild(moodCard);
+const MQI = {  // solid icons for each kind of mood
+  fun: '<path d="M10 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z"/><path d="M18.5 13.5c.3 2 1.5 3.2 3.5 3.5-2 .3-3.2 1.5-3.5 3.5-.3-2-1.5-3.2-3.5-3.5 2-.3 3.2-1.5 3.5-3.5z"/>',
+  comfort: '<path d="M7 18.5a4.5 4.5 0 0 1-.6-9 5.6 5.6 0 0 1 10.6-1A4.6 4.6 0 0 1 17.4 18.5z"/>',
+  rest: '<path d="M12 3a9 9 0 1 0 9 9c0-.5-.6-.7-1-.4A5.5 5.5 0 0 1 12.4 4c.3-.4.1-1-.4-1z"/>',
+  calm: '<path d="M13.6 2L4.5 13.4h6.2L9.6 22l9.9-12.4h-6.3z"/>',
+  share: '<circle cx="12" cy="12" r="4.6"/><path d="M11 1.8h2v3.4h-2zM11 18.8h2v3.4h-2zM1.8 11h3.4v2H1.8zM18.8 11h3.4v2h-3.4z"/>',
+  talk: '<path d="M4.5 3.5h15a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H9.2L4.8 20.6A.8.8 0 0 1 3.5 20V5.5a2 2 0 0 1 1-2z"/>',
+  done: '<path d="M12 21s-8.5-5-8.5-11.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 8.5 3.2C20.5 16 12 21 12 21z"/>',
+};
 function renderMoodCard(pop) {
-  const d = mday.sync(life.s.day?.mood || ''), m = NEEDS[d.need];
-  moodCard.classList.toggle('done', d.done);
-  moodCard.innerHTML = `<span class="t">${esc(d.done ? `You made ${profile.name}'s day` : m.says(profile.name))}</span><span class="g">${esc(d.done ? 'She feels better now' : m.goal)}</span><i class="bar"><b style="width:${d.pts}%"></b></i>`;
+  const d = mday.sync(life.s.day?.mood || ''), m = NEEDS[d.need], C = 2 * Math.PI * 13, f = d.done ? 1 : d.pts / 100;
+  moodCard.classList.toggle('done', d.done); moodCard.style.setProperty('--mq', m.color);
+  moodCard.innerHTML = `<span class="tx"><b>${esc(d.done ? 'You made her day' : m.goal)}</b><small>${esc(d.done ? 'Feeling better' : m.label)}</small></span>
+    <span class="mr"><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" class="tr"/><circle cx="15" cy="15" r="13" class="ar" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - f)).toFixed(1)}"/></svg><svg viewBox="0 0 24 24" class="ic">${MQI[d.done ? 'done' : d.need]}</svg></span>
+    <span class="tip glass">${esc(d.done ? `You turned ${profile.name}'s day around. She won't forget it.` : `${m.says(profile.name)}. ${m.tip} The ring fills when it lands.`)}</span>`;
   if (pop) { moodCard.classList.remove('bump'); void moodCard.offsetWidth; moodCard.classList.add('bump'); }
 }
 function moodStep(dlt, text, answered) {
@@ -436,7 +447,7 @@ function moodStep(dlt, text, answered) {
     if (bond.level > before) setTimeout(() => levelUp(bond.level), 3400);
   }
 }
-moodCard.addEventListener('click', () => { moodCard.classList.toggle('open'); });
+moodCard.addEventListener('click', () => { moodCard.classList.toggle('open'); clearTimeout(moodCard.t); if (moodCard.classList.contains('open')) moodCard.t = setTimeout(() => moodCard.classList.remove('open'), 5000); });
 (function firstMood() { if (life.s.day) renderMoodCard(); else setTimeout(firstMood, 1500); })();
 
 // She asks you something herself (about a third of the quiet moments), with a few answers to tap.

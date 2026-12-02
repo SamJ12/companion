@@ -464,17 +464,24 @@ body.chipping #caption{bottom:calc(var(--sb) + 146px)}
 body.paged #chips,body.typing #chips,body.carded #chips{opacity:0;pointer-events:none}
 [data-tone=light] #chips .chip svg,[data-tone=light] #chips .offer b{fill:color-mix(in srgb,var(--acc) 40%,#2a2a33);color:color-mix(in srgb,var(--acc) 40%,#2a2a33)}
 
-/* her mood of the day */
-#moodq{margin-left:auto;max-width:min(56vw,260px);display:grid;gap:3px;text-align:right;padding:9px 14px 10px;border-radius:18px;font:inherit;color:var(--fg);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .5s cubic-bezier(.25,1.4,.45,1)}
-#moodq .t{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#moodq .g{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#moodq .bar{display:block;height:4px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:3px}
-#moodq .bar b{display:block;height:100%;border-radius:3px;background:var(--acc);transition:width 1.2s cubic-bezier(.3,1,.4,1)}
-#moodq.bump{animation:mqbump .7s cubic-bezier(.25,1.4,.45,1)}
-@keyframes mqbump{30%{transform:scale(1.05)}}
-#moodq.done .bar b{background:linear-gradient(90deg,var(--acc),#fff)}
+/* her mood of the day: a mirror of the name pill on the left */
+#moodq{margin-left:auto;position:relative;display:flex;align-items:center;gap:9px;padding:4px 4px 4px 14px;border-radius:99px;font:inherit;color:var(--fg);cursor:pointer;max-width:58vw;-webkit-tap-highlight-color:transparent;transition:transform .5s cubic-bezier(.25,1.4,.45,1)}
+#moodq .tx{display:grid;text-align:right;min-width:0}
+#moodq .tx b{font-weight:600;font-size:15px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#moodq .tx small{font-size:12px;color:var(--dim);white-space:nowrap}
+#moodq .mr{position:relative;width:30px;height:30px;flex:none}
+#moodq .mr svg:first-child{position:absolute;inset:0;transform:rotate(-90deg)}
+#moodq .tr{fill:none;stroke:rgba(255,255,255,.15);stroke-width:2.5}
+#moodq .ar{fill:none;stroke:var(--mq);stroke-width:2.5;stroke-linecap:round;transition:stroke-dashoffset 1.4s cubic-bezier(.3,1,.4,1)}
+#moodq .ic{position:absolute;inset:7px;width:16px;height:16px;fill:var(--mq)}
+#moodq.done .ic{animation:mqbeat 2.4s ease-in-out infinite}
+@keyframes mqbeat{0%,100%{transform:scale(1)}12%{transform:scale(1.18)}24%{transform:scale(1)}}
+#moodq.bump .mr{animation:mqbump .8s cubic-bezier(.25,1.5,.45,1)}
+@keyframes mqbump{35%{transform:scale(1.22)}}
+#moodq .tip{position:absolute;top:calc(100% + 8px);right:0;width:min(72vw,270px);padding:11px 14px;border-radius:16px;font-size:13.5px;line-height:1.4;text-align:left;font-weight:500;opacity:0;transform:translateY(-6px) scale(.97);transform-origin:top right;pointer-events:none;transition:opacity .25s,transform .45s cubic-bezier(.25,1.4,.45,1)}
+#moodq.open .tip{opacity:1;transform:none}
 body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
-[data-tone=light] #moodq .bar{background:rgba(0,0,0,.08)}[data-tone=light] #moodq .bar b{background:color-mix(in srgb,var(--acc) 40%,#2a2a33)}
+[data-tone=light] #moodq .tr{stroke:rgba(0,0,0,.1)}[data-tone=light] #moodq{--mq:color-mix(in srgb,var(--mq) 70%,#2a2a33)}
 </style>
 </head>
 <body>
@@ -618,6 +625,6 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796237359"></script>
+<script src="app.js?v=1796238496"></script>
 </body>
 </html>

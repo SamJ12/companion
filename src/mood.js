@@ -8,12 +8,12 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 // What each kind of mood wants from you. "uses" = which feelings from your messages count toward it.
 export const NEEDS = {
-  fun:     { says: n => `${n} is restless today`,      goal: 'Get her laughing',          uses: ['fun'],                 hint: 'You are restless and a bit bored today. You would love them to make you laugh or do something fun with you.' },
-  comfort: { says: n => `${n} is feeling low today`,   goal: 'Cheer her up',              uses: ['affection', 'trust'],  hint: 'You feel a bit low today. You won\'t say it straight away, but kindness and attention from them would really help.' },
-  rest:    { says: n => `${n} is worn out today`,      goal: 'Help her unwind',           uses: ['affection', 'fun'],    hint: 'You are tired today. You don\'t want to perform or be "on"; calm, easy company would feel good.' },
-  calm:    { says: n => `${n} is on edge today`,       goal: 'Take her mind off things',  uses: ['trust', 'affection'],  hint: 'You are a bit tense and short today. If they are patient and take your mind off things, you soften.' },
-  share:   { says: n => `${n} is in a great mood`,     goal: 'Share the good vibes',      uses: ['fun', 'affection'],    hint: 'You are in a great mood today and want someone to enjoy it with.' },
-  talk:    { says: n => `${n} wants some company`,     goal: 'Get her talking',           uses: ['trust', 'affection', 'fun'], hint: 'You feel like a real conversation today; you light up when they ask about you and actually listen.' },
+  fun:     { label: 'Restless today', color: '#ffb547', tip: 'Be fun with her: jokes, silly questions, something playful.', says: n => `${n} is restless today`,      goal: 'Get her laughing',          uses: ['fun'],                 hint: 'You are restless and a bit bored today. You would love them to make you laugh or do something fun with you.' },
+  comfort: { label: 'Feeling low', color: '#7fb2ff', tip: 'Be kind and patient. Ask about her, and really listen.', says: n => `${n} is feeling low today`,   goal: 'Cheer her up',              uses: ['affection', 'trust'],  hint: 'You feel a bit low today. You won\'t say it straight away, but kindness and attention from them would really help.' },
+  rest:    { label: 'Worn out', color: '#b49cff', tip: 'Keep it easy. Calm company, no big asks.', says: n => `${n} is worn out today`,      goal: 'Help her unwind',           uses: ['affection', 'fun'],    hint: 'You are tired today. You don\'t want to perform or be "on"; calm, easy company would feel good.' },
+  calm:    { label: 'On edge', color: '#5fd3b8', tip: 'Stay patient, don\'t push. Take her mind off things.', says: n => `${n} is on edge today`,       goal: 'Take her mind off things',  uses: ['trust', 'affection'],  hint: 'You are a bit tense and short today. If they are patient and take your mind off things, you soften.' },
+  share:   { label: 'Great mood', color: '#ff8fb1', tip: 'Match her energy. Celebrate with her.', says: n => `${n} is in a great mood`,     goal: 'Share the good vibes',      uses: ['fun', 'affection'],    hint: 'You are in a great mood today and want someone to enjoy it with.' },
+  talk:    { label: 'Wants company', color: '#9fd0ff', tip: 'Ask about her day and actually listen.', says: n => `${n} wants some company`,     goal: 'Get her talking',           uses: ['trust', 'affection', 'fun'], hint: 'You feel like a real conversation today; you light up when they ask about you and actually listen.' },
 };
 export function needOf(mood = '') {
   const m = mood.toLowerCase();

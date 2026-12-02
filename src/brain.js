@@ -93,18 +93,23 @@ export async function ask(cfg, sys, msgs, maxTokens) {
   let res, data;
   if (p === 'openai' || p === 'openrouter') {
     // OpenRouter: free models come and go, so if the chosen one is gone/busy, fall back to its free router
-    const tries = p === 'openrouter' ? [model, 'openrouter/free'].filter((m, i, a) => a.indexOf(m) === i) : [model];
+    const tries = p === 'openrouter' ? [model, 'openrouter/free', 'openrouter/free'] : [model];   // the free router picks a different model each try
     for (const m of tries) {
       res = await fetch(base + '/chat/completions', {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...(cfg.key ? { Authorization: 'Bearer ' + cfg.key } : {}), ...(p === 'openrouter' ? { 'X-Title': 'Companion' } : {}) },
-        body: JSON.stringify({ model: m, messages: [{ role: 'system', content: sys }, ...msgs.map(forOpenAI)], temperature: 0.9, max_tokens: maxTokens }),
+        // free models are often "thinking" models: keep their thinking short and out of the reply,
+        // and give enough room that the thinking doesn't eat the whole answer
+        body: JSON.stringify({ model: m, messages: [{ role: 'system', content: sys }, ...msgs.map(forOpenAI)], temperature: 0.9,
+          max_tokens: p === 'openrouter' ? Math.max(maxTokens || 0, 2000) : maxTokens, ...(p === 'openrouter' ? { reasoning: { effort: 'low', exclude: true } } : {}) }),
       });
       data = await res.json().catch(() => ({}));
-      if (res.ok && data.choices?.length) break;
-      if (!(p === 'openrouter' && [400, 404, 429, 502, 503].includes(res.status))) break;
+      if (res.ok && (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim()) break;
+      if (!(p === 'openrouter' && (res.ok || [400, 404, 429, 502, 503].includes(res.status)))) break;
     }
     if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
-    return data.choices?.[0]?.message?.content || '';
+    const out = (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim();
+    if (!out) throw new Error('the AI sent back an empty reply (that free model may be busy; try again)');
+    return out;
   }
   if (p === 'anthropic') {
     res = await fetch(base + '/messages', {

@@ -430,13 +430,29 @@ const MQI = {  // solid icons for each kind of mood
   talk: '<path d="M4.5 3.5h15a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H9.2L4.8 20.6A.8.8 0 0 1 3.5 20V5.5a2 2 0 0 1 1-2z"/>',
   done: '<path d="M12 21s-8.5-5-8.5-11.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 8.5 3.2C20.5 16 12 21 12 21z"/>',
 };
+let mqShown = false;
 function renderMoodCard(pop) {
   const d = mday.sync(life.s.day?.mood || ''), m = NEEDS[d.need], C = 2 * Math.PI * 13, f = d.done ? 1 : d.pts / 100;
   moodCard.classList.toggle('done', d.done); moodCard.style.setProperty('--mq', m.color);
-  moodCard.innerHTML = `<span class="tx"><b>${esc(d.done ? 'You made her day' : m.goal)}</b><small>${esc(d.done ? 'Feeling better' : m.label)}</small></span>
-    <span class="mr"><svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" class="tr"/><circle cx="15" cy="15" r="13" class="ar" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - f)).toFixed(1)}"/></svg><svg viewBox="0 0 24 24" class="ic">${MQI[d.done ? 'done' : d.need]}</svg></span>
-    <span class="tip glass">${esc(d.done ? `You turned ${profile.name}'s day around. She won't forget it.` : `${m.says(profile.name)}. ${m.tip} The ring fills when it lands.`)}</span>`;
+  const html = `<span class="fill"></span><span class="row"><span class="tx"><b>${esc(d.done ? 'You made her day' : m.goal)}</b><small>${esc(d.done ? 'Feeling better' : m.label)}</small></span>
+    <span class="mr"><svg viewBox="0 0 24 24" class="ic">${MQI[d.done ? 'done' : d.need]}</svg></span></span>
+    <span class="more">${esc(d.done ? `You turned ${profile.name}'s day around. She won't forget it.` : `${m.says(profile.name)}. ${m.tip}`)}<em>${d.done ? '' : 'The glow grows as it lands.'}</em></span>`;
+  if (moodCard.dataset.key !== d.need + d.done) { moodCard.innerHTML = html; moodCard.dataset.key = d.need + d.done; }
+  moodCard.style.setProperty('--p', (Math.max(0.06, f) * 100).toFixed(1) + '%');   // the glow behind the words fills as she warms up
+  mqSize();
+  if (!mqShown && moodCard.offsetParent) {   // first appearance: only the ring pops in, then the pill grows to fit the words
+    mqShown = true; moodCard.classList.add('closed'); moodCard.style.width = '38px';
+    requestAnimationFrame(() => requestAnimationFrame(() => { moodCard.classList.remove('closed'); mqSize(); }));
+  }
   if (pop) { moodCard.classList.remove('bump'); void moodCard.offsetWidth; moodCard.classList.add('bump'); }
+}
+function mqSize() {   // the container takes the exact shape of what it's showing
+  if (moodCard.classList.contains('closed')) return;
+  const row = moodCard.querySelector('.row'), more = moodCard.querySelector('.more'); if (!row) return;
+  const open = moodCard.classList.contains('open'), w = Math.min(innerWidth * 0.62, Math.max(row.scrollWidth, open ? 270 : 0));
+  moodCard.style.width = w + 'px';
+  if (open) { more.style.width = (w - 36) + 'px'; }
+  moodCard.style.height = (open ? 38 + more.scrollHeight + 14 : 38) + 'px';
 }
 function moodStep(dlt, text, answered) {
   const r = mday.add(dlt, { words: text.trim().split(/\s+/).length, answered });
@@ -447,8 +463,9 @@ function moodStep(dlt, text, answered) {
     if (bond.level > before) setTimeout(() => levelUp(bond.level), 3400);
   }
 }
-moodCard.addEventListener('click', () => { moodCard.classList.toggle('open'); clearTimeout(moodCard.t); if (moodCard.classList.contains('open')) moodCard.t = setTimeout(() => moodCard.classList.remove('open'), 5000); });
-(function firstMood() { if (life.s.day) renderMoodCard(); else setTimeout(firstMood, 1500); })();
+moodCard.addEventListener('click', () => { moodCard.classList.toggle('open'); mqSize(); clearTimeout(moodCard.t); if (moodCard.classList.contains('open')) moodCard.t = setTimeout(() => { moodCard.classList.remove('open'); mqSize(); }, 6000); });
+addEventListener('resize', mqSize);
+(function firstMood() { if ($('#loading').classList.contains('done')) { renderMoodCard(); if (!life.s.day) setTimeout(function again() { if (life.s.day) renderMoodCard(); else setTimeout(again, 2000); }, 2000); } else setTimeout(firstMood, 500); })();
 
 // She asks you something herself (about a third of the quiet moments), with a few answers to tap.
 function askQuestion() {

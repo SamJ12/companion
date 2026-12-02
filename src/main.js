@@ -496,7 +496,7 @@ function renderBond() {
   sb.setProperty('--acc', g[1]); sb.setProperty('--g1', g[0]); sb.setProperty('--g2', g[1]); sb.setProperty('--g3', g[2]);
   $('#bname').textContent = 'You & ' + profile.name;
   $('#btitle').textContent = (c.titles || TITLES)[bond.stage - 1];
-  const t = thumbOf(c); $('#bface').innerHTML = t ? `<img src="${t}" alt="">` : esc(profile.name[0] || '?');
+  renderCar();
   $('#blv').textContent = l;
   const f = l >= LEVEL_XP.length ? 1 : ringFrac(pr.frac);
   ringAnim($('#barc'), $('#btip'), 60, 54, 0, f, 1700, 220);  // fills from empty every time the sheet opens
@@ -518,6 +518,48 @@ function renderBond() {
   renderLife();
   $('#bsub').textContent = `Together since ${new Date(r.first).toLocaleDateString()}. Stored only on this phone. Tap ✕ to make her forget something.`;
 }
+
+// ---- character carousel on the Bond page: others peek in from behind, tap one to turn the ring to her ----
+let carRot = null, carBusy = false;
+function carList() { return chars(); }
+function carPlace(rot, list) {
+  const n = list.length, els = $$('#bcar .cf');
+  els.forEach((el, i) => {
+    let d = i - rot; if (n > 1) { d = ((d % n) + n) % n; if (d > n / 2) d -= n; }
+    if (n === 2 && Math.abs(d) === 1 && Math.abs(rot - Math.round(rot)) < 1e-6) d = 1;   // with two, the other one waits on the right
+    const a = Math.abs(d), s = 1 - .3 * Math.min(a, 1.4), op = a <= 1 ? 1 - .5 * a : Math.max(0, .5 * (1.5 - a) / .5);
+    el.style.transform = `translateX(${(d * 88).toFixed(1)}px) translateZ(${(-a * 60).toFixed(1)}px) rotateY(${(-d * 32).toFixed(1)}deg) scale(${s.toFixed(3)})`;
+    el.style.opacity = op.toFixed(3); el.style.zIndex = String(10 - Math.round(a * 4));
+    el.style.filter = `brightness(${(1 - .3 * Math.min(a, 1)).toFixed(2)}) blur(${(Math.min(a, 1) * 1.2).toFixed(2)}px)`;
+    el.classList.toggle('side', a > .5); el.style.pointerEvents = a > .5 && a < 1.2 ? 'auto' : a <= .5 ? 'auto' : 'none';
+  });
+}
+function renderCar() {
+  if (carBusy) return;
+  const list = carList(), i = Math.max(0, list.findIndex(c => c.id === current));
+  $('#bcar').innerHTML = list.map(c => { const p = packOf(c.id), t = thumbOf(p); return `<div class="cf" data-id="${c.id}">${t ? `<img src="${t}" alt="">` : esc((p.name || '?')[0])}</div>`; }).join('');
+  carRot = i; carPlace(i, list);
+}
+function carTurn(to, ms = 650) {
+  const list = carList(), n = list.length; let from = carRot, delta = to - from;
+  if (n > 1) { delta = ((delta % n) + n) % n; if (delta > n / 2) delta -= n; }
+  if (n === 2) delta = Math.abs(delta) || 1;
+  return new Promise(res => { const t0 = performance.now(), ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    const step = now => { const k = Math.min(1, (now - t0) / ms); carRot = from + delta * ease(k); carPlace(carRot, list); if (k < 1) requestAnimationFrame(step); else { carRot = to; carPlace(to, list); res(); } };
+    requestAnimationFrame(step); });
+}
+$('#bcar').addEventListener('click', async e => {
+  const el = e.target.closest('.cf'); if (!el || carBusy) return;
+  const id = el.dataset.id; if (id === current) return;
+  const list = carList(), to = list.findIndex(c => c.id === id), back = current, sh = $('#sh-bond'), ring = $('#sh-bond .bring');
+  carBusy = true; sh.classList.add('swap'); ring.classList.add('spin');
+  await carTurn(to);
+  const ok = await switchTo(id, { quiet: true });
+  carBusy = false;
+  if (!ok) { await (async () => { carBusy = true; await carTurn(list.findIndex(c => c.id === back)); carBusy = false; })(); }
+  renderBond(); $('#sh-bond .sbody').scrollTop = 0;
+  requestAnimationFrame(() => { sh.classList.remove('swap'); ring.classList.remove('spin'); });
+});
 function renderPaths() {
   const P = paths(), s = P.s, open = P.open(romanceOn());
   const PI = { friend: 'friend', crew: 'crew', romance: 'romance' };

@@ -39,7 +39,7 @@ if (voice.cfg.engine === 'device' && !store.get('voice', {}).deviceChosen) voice
 let bond = new Bond(current);
 let life = new Life(current);
 let mday = new MoodDay(current);
-let pendingQ = null, pendingChoices = null, lastQAt = 0, turnNote = '', chipScored = false;   // her question waiting for your answer / answers she suggested
+let pendingQ = null, pendingChoices = null, pendingMoves = null, lastQAt = 0, turnNote = '', chipScored = false;   // her question waiting for your answer / answers she suggested
 let place = null;   // their city + weather, only if they switched it on
 const refreshPlace = (ask = false) => prefs.locate ? getPlace(ask).then(p => (place = p)).catch(() => null) : Promise.resolve(null);
 const paths = () => new Paths(bond);
@@ -54,7 +54,7 @@ function herself() {
   if (turnNote) { L.push(turnNote); turnNote = ''; }
   if (pendingQ) L.push(`You just asked them: "${pendingQ.q}" Your own honest answer would be: "${tasteOf(current, pendingQ)}". React to what they answer like a real person: delighted if you agree, playfully argue or tease if you don't, maybe say why. Keep it short.`);
   L.push(`You are a person, not a puppet. If they ask you to dance, do push-ups or show off and you are tired (energy now ${Math.round((avatar.energy ?? 1) * 100)}%), annoyed, or it doesn't fit your mood, you can say no, bargain ("only if you...") or suggest something else instead. Usually you're happy to, though.`);
-  L.push('When you ask them something that has a few natural answers, end your reply with [choices: answer one | answer two | answer three], written the way THEY would say it (2-5 words each, 2-4 options). Only when you genuinely asked them something, not every time.');
+  L.push('After your reply, always add ONE hidden line for the app: [moves: kind: text | kind: text | kind: text] = three short, genuinely different things THEY could say next to carry on this exact conversation (their voice, 2-6 words each; kind is one of play, comfort, chill, talk, curious, share, flirt). But if you just asked them a direct question, add [choices: answer | answer | answer] with their likely answers instead.');
   return L.join('\n');
 }
 // characters like Panam change as they get to know you (stage = closeness 1-10)
@@ -225,7 +225,7 @@ let nextGesture = null, speakRun = -1, calmSince = Date.now();
 const isSpeaking = () => speakRun === runId;   // speaking: she's in the middle of a line or an action   // a bubble can ask for a gesture so it always happens
 async function perform(reply) {
   voice.stop();   // never two voices: whatever she was saying stops before the new line
-  const my = ++runId; speakRun = my; clearTimeout(chipsHideT); hideChips();
+  const my = ++runId; speakRun = my; clearTimeout(chipsHideT); if (!chipEl.querySelector('.row.answers')) hideChips();   // her questions' answers stay, even if you tap her
   const parts = parseReply(reply);
   let danced = false;
   const gesture = parts.actions.find(a => a.startsWith('gesture:')) || (nextGesture ? 'gesture:' + nextGesture : null); nextGesture = null;
@@ -282,7 +282,8 @@ async function send(text) {
     reply = await think({ provider: 'demo' }, profile, history);
   }
   avatar.listen(false);
-  const answeredQ = pendingQ; pendingQ = null; pendingChoices = null;
+  const answeredQ = pendingQ; pendingQ = null; pendingChoices = null; pendingMoves = null;
+  { const mm = reply.match(/\[moves?:\s*([^\]]+)\]/i); if (mm) { pendingMoves = mm[1].split('|').map(x => { const m = x.trim().match(/^(play|comfort|chill|talk|curious|share|flirt)\s*:\s*(.+)$/i); return m ? { k: m[1].toLowerCase(), t: m[2].trim().replace(/^["']|["']$/g, '') } : null; }).filter(Boolean).slice(0, 4); reply = reply.replace(mm[0], ''); } }
   { const cm = reply.match(/\[choices?:\s*([^\]]+)\]/i); if (cm) { pendingChoices = cm[1].split('|').map(x => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean).slice(0, 4); reply = reply.replace(cm[0], ''); } }
   // Relationship + memory bookkeeping (hidden tags are stripped before she speaks).
   const userText = text, bx = extractBond(reply);
@@ -575,6 +576,15 @@ function pickChips(k = 5) {   // one from each kind (shuffled), so the right mov
   chipLast = out.map(c => c.t); return out.sort(() => Math.random() - 0.5);
 }
 let chipsHideT = null;
+// Wingman: when you've gone quiet for a bit, a few ways to carry on THIS conversation (from the AI's read of it).
+// They're still moves in the reading game. No AI suggestions (demo/offline)? Then the classic set.
+function wingman() {
+  if (mode !== 'home' || sheBusy() || chipEl.classList.contains('on') || document.activeElement === $('#msg')) return false;
+  const ic = { play: 'star', comfort: 'cloud', chill: 'moon', talk: 'chat', curious: 'bulb', share: 'sun', flirt: 'heart' };
+  const list = pendingMoves?.length ? pendingMoves.map(m => ({ k: m.k, ic: ic[m.k], t: m.t, say: m.t })) : (bond.rel.msgs < 1 || brainCfg.provider === 'demo' ? pickChips(4) : null);
+  if (!list) return false;
+  showChips(list); return true;
+}
 function showChips(list, offer, answers) {
   if (mode !== 'home' || busy || hf.on) return;
   chipEl.innerHTML = (offer ? `<div class="offer glass"><b>${esc(profile.name)}</b><span>${esc(offer)}</span></div>` : '') +
@@ -596,14 +606,14 @@ chipEl.addEventListener('scroll', e => {   // endless: past the last bubble you'
   ribbon();
 }, { capture: true, passive: true });
 function hideChips() { chipEl.classList.remove('on'); document.body.classList.remove('chipping'); }
-const sheBusy = () => busy || isSpeaking() || !!avatar.performing || !!avatar.momentPlaying || avatar.talkTarget > 0 || !!rec || !!mrec;
+const sheBusy = () => busy || isSpeaking() || !!avatar.performing || avatar.talkTarget > 0 || !!rec || !!mrec;
 function refreshChips(delay = 1400) {
   clearTimeout(chipsHideT); hideChips();
   chipsHideT = setTimeout(function wait() { if (mode !== 'home') return; const waitingOnYou = !!(pendingQ || pendingChoices?.length), bz = waitingOnYou ? (busy || isSpeaking() || !!avatar.performing || !!rec || !!mrec) : sheBusy(); if (bz) calmSince = Date.now(); if (bz || Date.now() - calmSince < (waitingOnYou ? 300 : 1800) || document.activeElement === $('#msg')) { chipsHideT = setTimeout(wait, 400); return; }
+    // after she talks, bubbles only appear when she asked you something; otherwise you just talk (see wingman below)
     if (pendingQ) return showChips(pendingQ.a.map(a => ({ t: a, say: a, ic: '' })), null, true);
     if (pendingChoices?.length) return showChips(pendingChoices.map(a => ({ t: a, say: a, ic: '' })), null, true);
-    if (Date.now() - lastQAt > 150000 && bond.rel.msgs > 2 && Math.random() < 0.3 && askQuestion()) return;
-    showChips(pickChips(5)); }, delay);
+  }, delay);
 }
 $('#msg').addEventListener('focus', () => { clearTimeout(chipsHideT); hideChips(); });
 $('#msg').addEventListener('blur', () => refreshChips(900));
@@ -629,27 +639,8 @@ chipEl.addEventListener('click', e => {
   chipEl.classList.add('leaving');
   setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 600);
 });
-// When you're just looking at her for a while, the bubbles quietly swap for a fresh set.
-setInterval(() => { if (chipEl.classList.contains('on') && mode === 'home' && !busy && !avatar.talkTarget && Date.now() - lastAct > 45000 && !chipEl.querySelector('.offer')) { hideChips(); setTimeout(() => showChips(pickChips(5)), 650); lastAct = Date.now() - 20000; } }, 5000);
-// Now and then she offers something herself (only when you've been quiet on the main screen for a while).
-const OFFERS = [
-  { when: () => true, q: 'Bored? Want to see me dance?', yes: 'Yes! Show me a dance.' },
-  { when: () => true, q: 'I just remembered something funny. Want to hear it?', yes: 'Haha, go on, tell me!' },
-  { when: () => bond.level >= 3, q: 'Can I tell you something? Just between us.', yes: 'Of course. Tell me.' },
-  { when: () => new Date().getHours() >= 21, q: 'Want a little bedtime story?', yes: 'Yes please, tell me a story.' },
-  { when: () => bond.level >= 2, q: 'Want me to show off a little?', yes: 'Go on then, show off!' },
-];
-let lastOffer = Date.now(), lastAct = Date.now();
+let lastAct = Date.now();
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true }));
-setInterval(() => {
-  if (!presenceReady() || sheBusy() || document.activeElement === $('#msg')) return;
-  const quiet = Date.now() - lastAct, since = Date.now() - lastOffer;
-  if (quiet < 35000 || since < 150000) return;
-  const o = OFFERS.filter(x => x.when()); const pick = o[Math.floor(Math.random() * o.length)]; if (!pick) return;
-  lastOffer = Date.now(); avatar.setEmotion('happy', 0.5); setTimeout(() => avatar.setEmotion('neutral'), 2500);
-  showChips([{ ic: 'star', t: 'Yes!', say: pick.yes, w: 1 }, { ic: '', t: 'Maybe later', say: '', w: 1, no: 1 }], pick.q);
-  const later = chipEl.querySelector('[data-plain]'); if (later) later.dataset.no = '1';
-}, 5000);
 
 // ---------- Hands-free: hold the mic (or hold and slide left), let go, and just talk back and forth.
 const hf = { on: false, armed: false, tap: false, timer: null, x0: 0 };
@@ -1140,7 +1131,7 @@ document.addEventListener('visibilitychange', () => {
 // Any touch, typing or talking resets it. She only does this on the main screen, when nothing else is going on.
 const presence = { q: 0, stage: 0, at: [], lastMoment: 0 };
 const rnd = (a, b) => a + Math.random() * (b - a);
-function presenceReset() { presence.q = 0; presence.stage = 0; presence.at = [rnd(16, 26), rnd(38, 55), rnd(100, 150), rnd(220, 300)]; }
+function presenceReset() { presence.q = 0; presence.stage = 0; presence.at = [rnd(8, 12), rnd(18, 26), rnd(70, 100), rnd(180, 240)]; }
 presenceReset();
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, presenceReset, { passive: true, capture: true }));
 const bandNow = () => bond.stage >= 5 ? 'close' : bond.stage >= 3 ? 'friend' : 'stranger';
@@ -1156,9 +1147,10 @@ setInterval(() => {
   if (st === 0) {   // a look: she notices you're there
     const e = band === 'stranger' ? 'surprised' : band === 'close' ? 'shy' : 'happy';
     avatar.activity(); avatar.setEmotion(e, 0.4); setMood(e); setTimeout(() => { if (!busy && !avatar.talkTarget) { avatar.setEmotion('neutral'); setMood('neutral'); } }, 2600);
-  } else if (st === 1) { avatar.activity(); stareSay(S[band]); }
-  else if (st === 2) { avatar.activity(); breakSilence(); }
-  else stareSay(h >= 23 || h < 5 ? (S.sleepy || S.settle) : S.settle);
+  } else if (st === 1) { if (!wingman() && brainCfg.provider === 'demo') { avatar.activity(); stareSay(S[band]); } }   // you're stuck? a few ways to carry on
+  else if (st === 2) { avatar.activity(); breakSilence(); }                                                               // she picks the thread back up
+  else if (st === 3) { avatar.activity(); breakSilence(true); }
+  else if (brainCfg.provider === 'demo') stareSay(h >= 23 || h < 5 ? (S.sleepy || S.settle) : S.settle);
 }, 1000);
 // Her idle moments (yawn, bored, a fly, dozing off, push-ups) can turn into a conversation starter, like people do.
 // Rare on purpose: most of the time she just yawns and moves on, like a person. She only comments when there's a reason
@@ -1186,7 +1178,7 @@ avatar.onMoment = (clip, dur) => {
     if (brainCfg.provider === 'demo' || Math.random() < 0.4) return stareSay(pool);
     const note = `${MOMENT_NOTE[clip]} (your body really did this, the user saw it). Only if it feels natural, use it to say something, the way a real person would: a small honest remark about yourself (didn't sleep well, long day, that fly), and maybe a question for them. Vary it: do NOT ask them to entertain you or say "tell me something", and don't announce that you're bored. One or two short spoken sentences. Emotion tags as usual.`;
     try {
-      const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(sits there quietly)');
+      const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(sits there quietly)', history);
       if (!g || !presenceReady()) return;
       const clean = extractBond(g).text.replace(/\[told\]/gi, '');
       history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); perform(clean);
@@ -1194,17 +1186,22 @@ avatar.onMoment = (clip, dur) => {
   }, wait);
 };
 function stareSay(pool) { if (!pool?.length) return; const l = pool[Math.floor(Math.random() * pool.length)]; history.push({ role: 'assistant', content: l }); bond.saveHistory(history); perform(l); }
-async function breakSilence() {
+async function breakSilence(again) {
   const S = (packOf(current).stare || ROSTER[0].stare);
   if (brainCfg.provider === 'demo') return stareSay(['[relaxed] Okay, I\'ll start. [happy] What was the best part of your day so far?', '[happy] Tell me something random about you. [relaxed] Anything.', '[relaxed] So... [happy] what are you up to today?']);
-  const pick = life.pickOpeners(NaN, bond.rel, place)[0];
-  const note = `They are right here with you but have been quiet for a couple of minutes, just looking at you. Break the silence naturally, like a friend sitting with them would (don't comment on the staring again). ${pick ? 'Bring up: ' + pick.text : 'Ask them something real and specific about their life or day.'} One or two short spoken sentences. Emotion tags as usual.`;
+  const lastAt = bond.rel.lastAt || 0, fresh = history.length >= 2 && Date.now() - lastAt < 3 * 3600e3;
+  const pick = fresh ? null : life.pickOpeners(NaN, bond.rel, place)[0];
+  const note = fresh
+    ? `They've gone quiet for a bit, still here with you. Pick the conversation back up the way a friend would: go back to what you two were just talking about and take it one step further (a thought you had about it, a question about them, a little confession). ${again ? 'You already nudged once; this time keep it light and easy, or just share a small thought, no pressure.' : ''} Don't comment on the silence itself. It's about them.`
+    : `They're back with you after a while. Start like a friend who remembers them: pick up something from your last conversation or something you know about them${pick ? ' (or, if nothing fits, this: ' + pick.text + ')' : ''}. Short and warm, about them.`;
   try {
-    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(sits there quietly, looking at you)');
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(quiet, looking at you)', history);
     if (!g || !presenceReady()) return;
-    const clean = extractBond(g).text.replace(/\[told\]/gi, '');
+    let clean = extractBond(g).text.replace(/\[told\]/gi, '');
+    { const cm = clean.match(/\[choices?:\s*([^\]]+)\]/i); if (cm) { pendingChoices = cm[1].split('|').map(x => x.trim()).filter(Boolean).slice(0, 4); clean = clean.replace(cm[0], ''); } }
+    { const mm = clean.match(/\[moves?:\s*([^\]]+)\]/i); if (mm) { pendingMoves = mm[1].split('|').map(x => { const m = x.trim().match(/^(\w+)\s*:\s*(.+)$/); return m ? { k: m[1].toLowerCase(), t: m[2].trim() } : null; }).filter(Boolean).slice(0, 4); clean = clean.replace(mm[0], ''); } }
     history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); perform(clean);
-  } catch { stareSay(S[bandNow()]); }
+  } catch { }
 }
 function hello() {
   const c = packOf(current);

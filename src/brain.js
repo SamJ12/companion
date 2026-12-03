@@ -52,6 +52,7 @@ export function systemPrompt(p, caps = {}) {
 Speaking style: ${p.style}
 ${p.backstory ? 'Your past (where you come from and who you were; this is history, NOT what you are doing right now): ' + p.backstory + '\n' : ''}FOCUS: You live in the present, here with the user. The conversation is about THEM and about the two of you: their life, their day, their feelings, what they are telling you right now. Be genuinely curious about them, react to what they say, follow up on it.
 Do NOT role-play or narrate your background, do not describe yourself doing things from your story world (missions, fights, places from your past) as if it were happening now, and do not fill silences with lore. Your past only comes up when they ask about you, where you are from or your history, or when it truly connects to what they just said; then share it like a real person tells their story, a bit at a time. Your personality, attitude and way of talking stay the same either way.
+HOW YOU TALK (the most important rule): this is ONE continuous conversation with a real person, not a series of lines. First react to what they JUST said and how they said it: their tone, a joke, a surprise, a mood, a half-finished thought ("wait, where did that come from?"). Then stay on that topic and riff on it like a jazz player with a melody: your own take, a small story or opinion, a follow-up question, or a link to something they told you before. Only move to a new topic when this one has naturally run its course or they change it, and then bridge to it smoothly. Make it about them: notice them, remember them, be curious about them. Never sound scripted. Everything further below (your mood, your day, goals, moments, paths) is background that colors HOW you talk; bring it up only when it fits the flow, never as a sudden change of subject.
 You are talking out loud, so reply in 1-3 short, natural spoken sentences. No lists, no markdown, no emojis.
 Start EVERY sentence with exactly one emotion tag from: ${EMOTIONS.map(e => '[' + e + ']').join(' ')}.
 Your body and face will act out the tag, so pick the one that truly fits. Use [tired] when you feel exhausted, sleepy or worn out, and [sad] when you feel down or defeated.
@@ -71,7 +72,7 @@ Example: [surprised] Wait, really? [happy] That's amazing, tell me everything!`;
 }
 
 export function parseReply(text) {
-  text = text.replace(/\[(bond|nick|moment|quest):[^\]]*\]/gi, '').replace(/\[told\]/gi, '');
+  text = text.replace(/\[(bond|nick|moment|quest|moves?|choices?):[^\]]*\]/gi, '').replace(/\[told\]/gi, '');
   text = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
   const actions = [];
   text = text.replace(/\[dance(?::(\w+))?\]/gi, (_, style) => { actions.push('dance' + (style ? ':' + style.toLowerCase() : '')); return ''; });
@@ -93,14 +94,16 @@ export function parseReply(text) {
 
 export async function think(cfg, profile, history, caps = {}) {
   if (cfg.provider === 'demo') return demoReply(profile, history);
-  return ask(cfg, systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }), history.slice(-20), 220);
+  return ask(cfg, systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }), history.slice(-30), 260);
 }
 
 // A short greeting when they come back, recalling something she remembers (level 3 reward).
-export async function greet(cfg, profile, caps, opener, userMsg = '(opens the app)') {
+export async function greet(cfg, profile, caps, opener, userMsg = '(opens the app)', hist = []) {
   if (cfg.provider === 'demo') return null;
   const sys = systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }) + '\n' + (opener || 'The user just opened the app again after a while. Greet them warmly in ONE or TWO short sentences and naturally bring up ONE specific thing you remember about them (ask how it went, or follow up). Emotion tags as usual.');
-  return ask(cfg, sys, [{ role: 'user', content: userMsg }], 160);
+  // with the recent conversation, so what she says picks up where you left off instead of starting from nowhere
+  const recent = hist.slice(-16); while (recent.length && recent[0].role !== 'user') recent.shift();
+  return ask(cfg, sys, [...recent, { role: 'user', content: userMsg }], 200);
 }
 
 // Ask the AI which new facts about the user are worth remembering. Returns an array of short strings.

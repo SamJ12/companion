@@ -1750,7 +1750,16 @@ function fillSettings() {
   $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style; $('#pback').value = profile.backstory || '';
   $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model; provShown = brainCfg.provider;
   syncProvider(); syncKeyHints(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; renderVis(); $('#locchk').checked = !!prefs.locate; fillMusic();
+  setSums();
 }
+function setSums() {   // the one-line summaries on the folded Personality and Brain cards
+  const per = ($('#ppersona').value || '').replace(/\s+/g, ' ').trim();
+  $('#sumper').textContent = `${$('#pname').value || profile.name}${per ? ' · ' + per.slice(0, 48) + (per.length > 48 ? '…' : '') : ''}`;
+  const pv = $('#provider').value, lab = (PROVIDERS[pv]?.label || pv).replace(/\s*\(.*\)/, ''), m = $('#model').value || PROVIDERS[pv]?.model || '';
+  $('#sumbrain').textContent = pv === 'demo' ? 'Built-in demo brain' : `${lab}${m ? ' · ' + m.split('/').pop() : ''} · ${$('#key').value ? 'key saved' : 'no key yet'}`;
+}
+['#pname', '#ppersona', '#provider', '#key', '#model'].forEach(id => $(id).addEventListener('input', setSums));
+$('#provider').addEventListener('change', setSums);
 $('#save').addEventListener('click', () => {
   const o = overrides(current);
   Object.assign(o, { name: $('#pname').value.trim() || packOf(current).name, persona: $('#ppersona').value.trim(), style: $('#pstyle').value.trim(), backstory: $('#pback').value.trim() });

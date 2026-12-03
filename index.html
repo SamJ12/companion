@@ -661,13 +661,13 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 .hname h2{font-size:20px!important}
 
 /* hero: everything (picture and colour) melts away toward the bottom, no hard edge anywhere */
-.hero2{-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 55%,rgba(0,0,0,.6) 75%,transparent 100%)!important;mask-image:linear-gradient(180deg,#000 0%,#000 55%,rgba(0,0,0,.6) 75%,transparent 100%)!important}
+.hero2{-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 14%,#000 55%,rgba(0,0,0,.6) 75%,transparent 100%)!important;mask-image:linear-gradient(180deg,transparent 0%,#000 14%,#000 55%,rgba(0,0,0,.6) 75%,transparent 100%)!important}
 .hero2 .hpose{-webkit-mask-image:radial-gradient(100% 80% at 30% 30%,#000 45%,rgba(0,0,0,.5) 62%,transparent 80%)!important;mask-image:radial-gradient(100% 80% at 30% 30%,#000 45%,rgba(0,0,0,.5) 62%,transparent 80%)!important}
 /* light mode: the level reads in deep ink tinted with her colour, on a soft light veil */
 [data-tone=light] .hero2 .hbg{opacity:.75}
 [data-tone=light] .hinfo{text-shadow:0 0 18px rgba(255,255,255,.9),0 0 6px rgba(255,255,255,.7)}
 [data-tone=light] .hlv small{color:color-mix(in srgb,var(--pc2) 45%,#3a3a44)}
-[data-tone=light] .hlv b{background:linear-gradient(180deg,#22222a 20%,color-mix(in srgb,var(--pc2) 70%,#22222a));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 18px color-mix(in srgb,var(--pc2) 35%,transparent))}
+[data-tone=light] .hlv b{text-shadow:none;filter:none;background:linear-gradient(170deg,#1d1d1f 30%,color-mix(in srgb,var(--pc2) 75%,#1d1d1f) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 [data-tone=light] .hname h2{color:#1c1c22}
 [data-tone=light] .hname span{color:color-mix(in srgb,var(--pc2) 55%,#3a3a44)}
 [data-tone=light] .hbar{background:rgba(0,0,0,.08)}
@@ -831,6 +831,6 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796338997"></script>
+<script src="app.js?v=1796339321"></script>
 </body>
 </html>

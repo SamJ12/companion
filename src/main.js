@@ -1,7 +1,7 @@
 const BUILD = '__BUILD__';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
-import { think, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
+import { think, suggestMoves, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
 import { Paths, PATHS, TIER_PTS } from './paths.js';
 import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './bond.js';
 import { ROSTER, GENERIC } from './characters.js';
@@ -282,6 +282,7 @@ async function send(text) {
     reply = await think({ provider: 'demo' }, profile, history);
   }
   avatar.listen(false);
+  store.set('lastTalk_' + current, Date.now());
   const answeredQ = pendingQ; pendingQ = null; pendingChoices = null; pendingMoves = null;
   { const mm = reply.match(/\[moves?:\s*([^\]]+)\]/i); if (mm) { pendingMoves = mm[1].split('|').map(x => { const m = x.trim().match(/^(play|comfort|chill|talk|curious|share|flirt)\s*:\s*(.+)$/i); return m ? { k: m[1].toLowerCase(), t: m[2].trim().replace(/^["']|["']$/g, '') } : null; }).filter(Boolean).slice(0, 4); reply = reply.replace(mm[0], ''); } }
   { const cm = reply.match(/\[choices?:\s*([^\]]+)\]/i); if (cm) { pendingChoices = cm[1].split('|').map(x => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean).slice(0, 4); reply = reply.replace(cm[0], ''); } }
@@ -421,6 +422,8 @@ function startTalk(opt = {}) {
   } catch (e) { done(); if (hf.on && opt.auto) { hf.tap = true; caption('<span style="opacity:.6">Tap the circle to talk</span>'); } else toast('Mic problem: ' + (e.message || e)); }
 }
 
+
+document.addEventListener('click', e => { const t = e.target.closest('.fold>h3'); if (t) t.parentElement.classList.toggle('open'); });
 
 // ---------- Her mood of the day (top right): what she needs today, and a quiet meter you fill by reading her right.
 const moodCard = Object.assign(document.createElement('button'), { id: 'moodq', className: 'glass', type: 'button' });
@@ -578,12 +581,28 @@ function pickChips(k = 5) {   // one from each kind (shuffled), so the right mov
 let chipsHideT = null;
 // Wingman: when you've gone quiet for a bit, a few ways to carry on THIS conversation (from the AI's read of it).
 // They're still moves in the reading game. No AI suggestions (demo/offline)? Then the classic set.
+let lastChipsAt = 0, lastPickAt = 0;
 function wingman() {
   if (mode !== 'home' || sheBusy() || chipEl.classList.contains('on') || document.activeElement === $('#msg')) return false;
+  if (Date.now() - lastPickAt < 25000 || Date.now() - lastChipsAt < 30000) return false;   // spaced out: never one batch right after another
   const ic = { play: 'star', comfort: 'cloud', chill: 'moon', talk: 'chat', curious: 'bulb', share: 'sun', flirt: 'heart' };
   const list = pendingMoves?.length ? pendingMoves.map(m => ({ k: m.k, ic: ic[m.k], t: m.t, say: m.t })) : (bond.rel.msgs < 1 || brainCfg.provider === 'demo' ? pickChips(4) : null);
   if (!list) return false;
-  showChips(list); return true;
+  showChips(list); lastChipsAt = Date.now(); return true;
+}
+// When you arrive (open the app or switch to her), a first batch after a few seconds: ways to start or pick up where you left off.
+let firstFor = null;
+async function firstBatch() {
+  if (firstFor === current) return; firstFor = current;
+  const id = current, ic = { play: 'star', comfort: 'cloud', chill: 'moon', talk: 'chat', curious: 'bulb', share: 'sun', flirt: 'heart' };
+  let moves = null;
+  try { moves = await suggestMoves(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, history); } catch { }
+  const wait = () => new Promise(r => setTimeout(r, 500));
+  for (let i = 0; i < 40 && (sheBusy() || mode !== 'home'); i++) await wait();   // after her hello, when she's calm
+  await new Promise(r => setTimeout(r, 2500));
+  if (current !== id || mode !== 'home' || sheBusy() || chipEl.classList.contains('on') || busy) return;
+  const list = moves ? moves.map(m => ({ k: m.k, ic: ic[m.k], t: m.t, say: m.t })) : pickChips(4);
+  showChips(list); lastChipsAt = Date.now();
 }
 function showChips(list, offer, answers) {
   if (mode !== 'home' || busy || hf.on) return;
@@ -617,7 +636,7 @@ function refreshChips(delay = 1400) {
 }
 $('#msg').addEventListener('focus', () => { clearTimeout(chipsHideT); hideChips(); });
 $('#msg').addEventListener('blur', () => refreshChips(900));
-(function firstChips() { if ($('#loading').classList.contains('done')) refreshChips(2500); else setTimeout(firstChips, 600); })();
+(function firstChips() { if ($('#loading').classList.contains('done')) firstBatch(); else setTimeout(firstChips, 600); })();
 // Tapping a bubble: a soft press, then it rises toward her and fades, while the others drop away.
 chipEl.addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b || chipEl.classList.contains('leaving')) return;
@@ -636,6 +655,7 @@ chipEl.addEventListener('click', e => {
   b.classList.add('chosen');
   if (b.dataset.act) nextGesture = b.dataset.act;
   if (b.dataset.k) scoreMove(b.dataset.k);
+  lastPickAt = Date.now();
   chipEl.classList.add('leaving');
   setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); avatar.activity(); send(b.dataset.say); }, 600);
 });
@@ -967,6 +987,7 @@ async function switchTo(id, { quiet = false } = {}) {
 function activate(id) {
   const c = chars().find(x => x.id === id); if (!c) return;
   current = id; store.set('current', id); loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
+  firstFor = null; setTimeout(() => { if ($('#loading').classList.contains('done')) firstBatch(); }, 1500);
   bond = new Bond(id); life = new Life(id); mday = new MoodDay(id); pendingQ = null; pendingChoices = null; history = bond.history(); secretUsed = false; lastDance = null; renderMoodCard();
   applyCharVoice(id);
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
@@ -1189,7 +1210,7 @@ function stareSay(pool) { if (!pool?.length) return; const l = pool[Math.floor(M
 async function breakSilence(again) {
   const S = (packOf(current).stare || ROSTER[0].stare);
   if (brainCfg.provider === 'demo') return stareSay(['[relaxed] Okay, I\'ll start. [happy] What was the best part of your day so far?', '[happy] Tell me something random about you. [relaxed] Anything.', '[relaxed] So... [happy] what are you up to today?']);
-  const lastAt = bond.rel.lastAt || 0, fresh = history.length >= 2 && Date.now() - lastAt < 3 * 3600e3;
+  const lastAt = store.get('lastTalk_' + current, 0), fresh = history.length >= 2 && Date.now() - lastAt < 3 * 3600e3;
   const pick = fresh ? null : life.pickOpeners(NaN, bond.rel, place)[0];
   const note = fresh
     ? `They've gone quiet for a bit, still here with you. Pick the conversation back up the way a friend would: go back to what you two were just talking about and take it one step further (a thought you had about it, a question about them, a little confession). ${again ? 'You already nudged once; this time keep it light and easy, or just share a small thought, no pressure.' : ''} Don't comment on the silence itself. It's about them.`

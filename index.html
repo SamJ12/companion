@@ -508,6 +508,16 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 #moodq.meh .mr{animation:mqmeh .6s ease}
 @keyframes mqmeh{40%{transform:scale(.92)}}
 .xpf.miss{color:#ff8d8d}
+
+/* folding sections on the Bond page: closed until you tap the title */
+.fold>h3{cursor:pointer;display:flex;align-items:center;gap:8px;-webkit-tap-highlight-color:transparent}
+.fold>h3 .chev{width:16px;height:16px;margin-left:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;opacity:.6;transition:transform .45s cubic-bezier(.22,1.2,.36,1)}
+.fold.open>h3 .chev{transform:rotate(180deg)}
+.fold .fbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s cubic-bezier(.22,1,.36,1)}
+.fold.open .fbody{grid-template-rows:1fr}
+.fold .fbody>div{overflow:hidden;min-height:0;opacity:0;transition:opacity .3s}
+.fold.open .fbody>div{opacity:1;transition:opacity .4s .1s}
+.sect.fold>h3::after{display:none}
 </style>
 </head>
 <body>
@@ -572,8 +582,8 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
     <div class="sect"><h3>Moments</h3><div class="moments" id="bmoments"></div></div>
     <div class="sect"><h3>Your road</h3><ul class="road" id="bunl"></ul></div>
     <div class="grp lifecard" id="blifeg" hidden><h3>Her life lately</h3><div class="blife" id="blife"></div></div>
-    <div class="grp" id="bjokeg" hidden><h3 class="withico"><svg class="fi" viewBox="0 0 24 24"><circle class="b" cx="8" cy="7.5" r="3.4"/><circle class="b" cx="16" cy="7.5" r="3.4"/><path class="b" d="M1.8 20c.5-4 3-6.4 6.2-6.4 1.7 0 3.1.6 4 1.7.9-1.1 2.3-1.7 4-1.7 3.2 0 5.7 2.4 6.2 6.4z"/></svg>Just between you two</h3><ul class="mems" id="bjokes"></ul></div>
-    <div class="sect"><h3>What she remembers</h3><ul class="mems chips2" id="bmem"></ul><p class="note" id="bsub">Stored only on this phone. Tap ✕ to make her forget something.</p></div>
+    <div class="grp fold" id="bjokeg" hidden><h3 class="withico"><svg class="fi" viewBox="0 0 24 24"><circle class="b" cx="8" cy="7.5" r="3.4"/><circle class="b" cx="16" cy="7.5" r="3.4"/><path class="b" d="M1.8 20c.5-4 3-6.4 6.2-6.4 1.7 0 3.1.6 4 1.7.9-1.1 2.3-1.7 4-1.7 3.2 0 5.7 2.4 6.2 6.4z"/></svg>Just between you two<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></h3><div class="fbody"><div><ul class="mems" id="bjokes"></ul></div></div></div>
+    <div class="sect fold"><h3>What she remembers<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></h3><div class="fbody"><div><ul class="mems chips2" id="bmem"></ul><p class="note" id="bsub">Stored only on this phone. Tap ✕ to make her forget something.</p></div></div></div>
     <button class="btn ghost" id="resetbrain" type="button">Reset her memory &amp; relationship</button>
   </div>
 </section>
@@ -651,6 +661,6 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796319760"></script>
+<script src="app.js?v=1796320965"></script>
 </body>
 </html>

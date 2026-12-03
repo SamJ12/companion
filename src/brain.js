@@ -106,6 +106,17 @@ export async function greet(cfg, profile, caps, opener, userMsg = '(opens the ap
   return ask(cfg, sys, [...recent, { role: 'user', content: userMsg }], 200);
 }
 
+// Ideas for what YOU could say to her right now (the first bubbles when you arrive), from the recent conversation.
+export async function suggestMoves(cfg, profile, caps, hist = []) {
+  if (cfg.provider === 'demo') return null;
+  const sys = systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }) + '\nDo NOT reply as yourself this time. The user just arrived and hasn\'t said anything yet. Output ONLY one line: [moves: kind: text | kind: text | kind: text] = three short, different things THEY could say to you right now to start or pick up the conversation (their voice, 2-6 words), based on your recent conversation and what you know about them; kind is one of play, comfort, chill, talk, curious, share, flirt.';
+  const recent = hist.slice(-12); while (recent.length && recent[0].role !== 'user') recent.shift();
+  const txt = await ask(cfg, sys, [...recent, { role: 'user', content: '(arrives, says nothing yet)' }], 120);
+  const mm = (txt || '').match(/\[moves?:\s*([^\]]+)\]/i) || [null, txt || ''];
+  const out = mm[1].split('|').map(x => { const m = x.trim().match(/^(play|comfort|chill|talk|curious|share|flirt)\s*:\s*(.+)$/i); return m ? { k: m[1].toLowerCase(), t: m[2].trim().replace(/^["']|["']$/g, '').replace(/\]$/, '') } : null; }).filter(Boolean).slice(0, 4);
+  return out.length >= 2 ? out : null;
+}
+
 // Ask the AI which new facts about the user are worth remembering. Returns an array of short strings.
 export async function extractMemories(cfg, history, known) {
   if (cfg.provider === 'demo') return [];

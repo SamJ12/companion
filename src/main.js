@@ -860,12 +860,12 @@ const HERO_POSES = {
   cheek: { rightUpperArm: [0, 0, -72], rightLowerArm: [0, 152, 0], leftUpperArm: [0, 0, 70], head: [0, 0, -14], neck: [0, 0, -4] },
 };
 function heroShot(id) {   // today's pose for her, made once and kept for the day
-  const k = 'hero2_' + id, day = dayKey(), cached = store.get(k, null);
+  const k = 'hero3_' + id, day = dayKey(), cached = store.get(k, null);
   if (cached && cached.day === day && cached.img) return cached.img;
   if (id !== current || !avatar.vrm || switching) return cached?.img || null;
   const names = Object.keys(HERO_POSES), pose = names[(Math.abs([...day + id].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7))) % names.length];
   let img = null; try { img = avatar.posedShot(HERO_POSES[pose], 720, 900, { happy: 0.42, relaxed: 0.25 }, portraitColor(id)); /* eyes open, warm smile, looking at you */ } catch { }
-  if (img) { try { localStorage.removeItem('cmp_' + k); localStorage.removeItem('cmp_hero_' + id); } catch { } store.set(k, { day, img }); }
+  if (img) { try { localStorage.removeItem('cmp_' + k); localStorage.removeItem('cmp_hero_' + id); localStorage.removeItem('cmp_hero2_' + id); } catch { } store.set(k, { day, img }); }
   return img || cached?.img || null;
 }
 function renderHero(c, l, f) {

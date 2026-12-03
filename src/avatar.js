@@ -490,10 +490,10 @@ export class Avatar {
     // Photo-mode studio: a soft warm key from the front, a gentle fill, and two rim lights in her colour behind her
     // so her silhouette lights up against the background. Rendered at double size, then scaled down for crisp edges.
     const pc = new THREE.Color(color), studio = new THREE.Group();
-    const toon = !this.realistic, key = new THREE.DirectionalLight(0xfff4ea, toon ? 0.9 : 2.4); key.position.set(cam.position.x + 0.8, cam.position.y + 0.9, cam.position.z);
+    const toon = !this.realistic, key = new THREE.DirectionalLight(0xfff4ea, toon ? 0.9 : 2.2); key.position.set(cam.position.x + 0.7, cam.position.y + 0.5, cam.position.z);
     const fill = new THREE.DirectionalLight(0xe8eeff, toon ? 0.35 : 0.9); fill.position.set(cam.position.x - 1.2, cam.position.y - 0.2, cam.position.z * 0.8);
-    const rimL = new THREE.DirectionalLight(pc, toon ? 0.5 : 3.2); rimL.position.set(look.x - 1.4, look.y + 0.6, look.z - 1.6);
-    const rimR = new THREE.DirectionalLight(pc.clone().lerp(new THREE.Color('#ffffff'), 0.5), toon ? 0.4 : 2.6); rimR.position.set(look.x + 1.4, look.y + 0.4, look.z - 1.6);
+    const rimL = new THREE.DirectionalLight(pc, toon ? 0.5 : 1.8); rimL.position.set(look.x - 1.8, look.y - 0.1, look.z - 0.9);
+    const rimR = new THREE.DirectionalLight(pc.clone().lerp(new THREE.Color('#ffffff'), 0.5), toon ? 0.4 : 1.4); rimR.position.set(look.x + 1.8, look.y - 0.2, look.z - 0.9);
     for (const L of [key, fill, rimL, rimR]) { L.target.position.copy(look); studio.add(L, L.target); }
     const dim = [[this.key, this.key.intensity], [this.rim, this.rim.intensity], [this.amb, this.amb.intensity], [this.hemi, this.hemi.intensity]];
     this.key.intensity *= 0.25; this.rim.intensity *= 0.3; this.amb.intensity = toon ? 0.3 : 0.42; this.hemi.intensity *= 0.5;
@@ -516,7 +516,12 @@ export class Avatar {
     const halo = document.createElement('canvas'); halo.width = w; halo.height = h; const hg = halo.getContext('2d');
     hg.drawImage(big, 0, 0, w, h); hg.globalCompositeOperation = 'source-in'; hg.fillStyle = '#' + pc.getHexString(); hg.fillRect(0, 0, w, h);
     g.filter = `blur(${Math.round(w / 28)}px)`; g.globalAlpha = 0.55; g.drawImage(halo, 0, 0); g.globalAlpha = 1; g.filter = 'none';
-    g.filter = 'contrast(1.06) saturate(1.1)'; g.drawImage(big, 0, 0, w, h); g.filter = 'none';
+    const sharp = document.createElement('canvas'); sharp.width = w; sharp.height = h; const sg = sharp.getContext('2d'); sg.imageSmoothingQuality = 'high'; sg.drawImage(big, 0, 0, w, h);
+    { const d = sg.getImageData(0, 0, w, h), p = d.data, o = new Uint8ClampedArray(p), A = 0.55, W4 = w * 4;   // unsharp mask: crisper detail
+      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = (y * w + x) * 4; if (o[i + 3] < 8) continue;
+        for (let c = 0; c < 3; c++) { const v = o[i + c], bl = (o[i + c - 4] + o[i + c + 4] + o[i + c - W4] + o[i + c + W4]) / 4; p[i + c] = v + (v - bl) * A; } }
+      sg.putImageData(d, 0, 0); }
+    g.filter = 'contrast(1.06) saturate(1.1)'; g.drawImage(sharp, 0, 0); g.filter = 'none';
     g.globalCompositeOperation = 'screen'; g.globalAlpha = this.realistic ? 0.18 : 0.07; g.filter = `blur(${Math.round(w / 90)}px) brightness(1.1)`; g.drawImage(big, 0, 0, w, h);
     g.filter = 'none'; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     return c.toDataURL('image/webp', 0.92);

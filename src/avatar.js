@@ -194,15 +194,24 @@ export class Avatar {
       }
     });
   }
+  // free a model completely: GPU buffers, textures and the decoded pictures behind them
+  unload() {
+    if (!this.vrm) return;
+    const root = this.vrm.scene; this.scene.remove(root);
+    root.traverse(o => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture) { try { t.image?.close?.(); } catch { } if (t.image?.getContext) { t.image.width = t.image.height = 0; } } } });
+    VRMUtils.deepDispose(root); this.renderer.renderLists?.dispose?.(); this.vrm = null;
+  }
   async load(url, onProgress) {
     this.faceNames = null; this.labMix = null;
+    // on phones the old model goes first, so two models are never in memory at once (that's what made switching crash)
+    if (this.phone && this.vrm) { this.mixer?.stopAllAction?.(); this.unload(); await new Promise(r => setTimeout(r, 60)); }
     const loader = new GLTFLoader();
     loader.register(p => new VRMLoaderPlugin(p));
     if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(2048); } }));
     const gltf = await loader.loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
     const vrm = gltf.userData.vrm;
     if (!vrm) throw new Error('Not a VRM file');
-    if (this.vrm) { this.scene.remove(this.vrm.scene); VRMUtils.deepDispose(this.vrm.scene); }
+    if (this.vrm) this.unload();
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
     if (VRMUtils.combineSkeletons) VRMUtils.combineSkeletons(gltf.scene);
     VRMUtils.rotateVRM0(vrm);

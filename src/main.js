@@ -916,13 +916,10 @@ function swapProfile(dir) {
   const i = L.findIndex(c => c.id === current), next = L[(i + dir + L.length) % L.length]; if (!next || next.id === current) return;
   swapping = true; voice.stop(); runId++;
   const body = $('#sh-bond .sbody'), hero = $('#hero2');
-  const nums = [...$$('#sh-bond .stat2 .v, #sh-bond .facts b, #hlvn')].map(el => [el, parseFloat(el.textContent)]);
   hero.style.setProperty('--dir', dir); body.classList.add('swapout');
   setTimeout(() => {
     activate(next.id, true);
     renderBond(); renderSwapDots();
-    const after = [...$$('#sh-bond .stat2 .v, #sh-bond .facts b, #hlvn')];
-    flipNumbers(after.map((el, k) => [el, nums[k] ? nums[k][1] : NaN]));
     body.classList.remove('swapout'); body.classList.add('swapin');
     requestAnimationFrame(() => requestAnimationFrame(() => body.classList.remove('swapin')));
     setTimeout(() => { swapping = false; }, 450);

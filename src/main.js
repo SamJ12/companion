@@ -283,6 +283,7 @@ async function send(text) {
   }
   avatar.listen(false);
   store.set('lastTalk_' + current, Date.now());
+  if (new Date().getHours() >= 19 && history.length >= 10 && !diaryOf(current).some(e => e.date === dayKey())) setTimeout(writeDiary, 8000);   // her evening diary
   const answeredQ = pendingQ; pendingQ = null; pendingChoices = null; pendingMoves = null;
   { const mm = reply.match(/\[moves?:\s*([^\]]+)\]/i); if (mm) { pendingMoves = mm[1].split('|').map(x => { const m = x.trim().match(/^(play|comfort|chill|talk|curious|share|flirt)\s*:\s*(.+)$/i); return m ? { k: m[1].toLowerCase(), t: m[2].trim().replace(/^["']|["']$/g, '') } : null; }).filter(Boolean).slice(0, 4); reply = reply.replace(mm[0], ''); } }
   { const cm = reply.match(/\[choices?:\s*([^\]]+)\]/i); if (cm) { pendingChoices = cm[1].split('|').map(x => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean).slice(0, 4); reply = reply.replace(cm[0], ''); } }
@@ -765,7 +766,7 @@ function say(pool) {
 // ---------- tab bar: Cast / Talk / Type / Settings. Only one thing open at a time.
 const tabs = $$('nav button');
 let mode = 'home';
-const PAGES = ['chars', 'set', 'bond'], CARDS = ['voice', 'create', 'keyhelp'];
+const PAGES = ['chars', 'set', 'bond', 'thoughts'], CARDS = ['voice', 'create', 'keyhelp'];
 for (const id of [...PAGES, ...CARDS]) { const sh = $('#sh-' + id); if (sh) sh.insertAdjacentHTML('afterbegin', '<button type="button" class="x" aria-label="Close">✕</button>'); }
 $$('.sheet .x').forEach(b => b.addEventListener('click', () => { const id = b.parentElement.id.slice(3); if (id === 'keyhelp' && khFrom) return select(khFrom); select(CARDS.includes(id) ? (page || 'home') : 'home'); }));
 let page = null;  // the full-screen page underneath (Cast / Settings / Profile)
@@ -783,7 +784,7 @@ function select(t) {
   document.body.classList.toggle('carded', card);
   document.body.classList.toggle('typing', t === 'type');
   if (t === 'type') setTimeout(() => $('#msg').focus(), 50);
-  if (t === 'set') { fillSettings(); syncKeyHints(); } if (t === 'voice') { fillVoice(); syncKeyHints(); } if (t === 'chars') renderCards(); if (t === 'bond') renderBond();
+  if (t === 'set') { fillSettings(); syncKeyHints(); } if (t === 'voice') { fillVoice(); syncKeyHints(); } if (t === 'chars') renderCards(); if (t === 'bond') renderBond(); if (t === 'thoughts') { renderThoughts(); writeDiary().then(() => { if (mode === 'thoughts') renderThoughts(); }); }
 }
 $('#dim').addEventListener('click', () => select(mode === 'keyhelp' && khFrom ? khFrom : (page || 'home')));
 function closeSheets() { const open = mode !== 'home'; if (open) { $('#msg').blur(); select('home'); } return open; }
@@ -846,10 +847,9 @@ function renderBond() {
   $('#bunl').innerHTML = UNLOCKS.filter(([lv]) => lv <= l).map(([lv, txt]) => `<li><i class="node">${ico('check')}</i><em>LV ${lv}</em><span>${esc(txt)}</span></li>`).join('')
     + (l < LEVEL_XP.length ? `<li class="next"><i class="node">${ico('lock')}</i><em>LV ${l + 1}</em><span></span></li>` : '');
   requestAnimationFrame(() => { const t = $('#bunl'); t.scrollLeft = t.scrollWidth; });
-  $('#bmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li class="chip2"><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li class="empty">Nothing yet. Tell ${esc(profile.name)} about yourself.</li>`;
+  renderThoughtsEntry();
   renderPaths();
   renderLife();
-  $('#bsub').textContent = `Together since ${new Date(r.first).toLocaleDateString()}. Stored only on this phone. Tap ✕ to make her forget something.`;
 }
 function renderPaths() {
   const P = paths(), s = P.s, open = P.open(romanceOn());
@@ -875,11 +875,60 @@ function renderLife() {
   if (w) $('#blife').innerHTML = (d ? `<p>Today she feels <b>${esc(d.mood)}</b>.${now ? ` Right now: ${esc(now)}.` : ''}</p>` : '')
     + w.threads.map(t => `<p><b>${esc(t.title)}</b> <span class="dim">· ${esc(t.state)}</span></p>`).join('')
     + `<p class="dim">${w.cast.map(c => esc(c.name)).join(', ')}${w.secrets?.some(x => x.told) ? ` · She told you ${w.secrets.filter(x => x.told).length} of her secrets` : ''}</p>`;
-  const items = [...life.s.jokes.map(j => ['😂', j.text]), ...life.s.picked.map(p => ['🎧', 'You got her into: ' + p.text])];
-  $('#bjokeg').hidden = !items.length;
-  $('#bjokes').innerHTML = items.map(([, t]) => `<li><span>${esc(t)}</span></li>`).join('');
 }
-$('#bmem').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { bond.forget(+b.dataset.i); renderBond(); } });
+
+// ---------- Her thoughts: diary pages she writes about your days, your little world together, and what she remembers.
+const diaryOf = id => store.get('diary_' + id, []);
+const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
+function dayLabel(k) { const t = dayKey(), y = dayKey(new Date(Date.now() - 864e5)); return k === t ? 'Today' : k === y ? 'Yesterday' : new Date(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
+async function writeDiary() {   // once a day, after you two actually talked: she writes a page about it
+  const id = current, all = diaryOf(id), today = dayKey();
+  if (brainCfg.provider === 'demo' || all.some(e => e.date === today)) return;
+  if (store.get('lastTalk_' + id, 0) < new Date().setHours(0, 0, 0, 0) || history.length < 4) return;
+  const convo = history.slice(-24).map(m => (m.role === 'user' ? 'Them: ' : 'Me: ') + (typeof m.content === 'string' ? m.content : m.content.text || '').replace(/\[[^\]]*\]/g, '').trim()).filter(x => x.length > 6).join('\n');
+  const sys = `You are ${profile.name}. Personality: ${profile.persona}\nWrite a private diary entry about today with the person you talk to (call them "he" or "she" naturally, or by their name/nickname if you know it). Your own voice, honest, a little raw, lowercase like a real diary, 2-4 sentences: how it felt, something they said, something you didn't say out loud. Also a 2-4 word title. Output ONLY JSON: {"title":"","text":""}`;
+  try {
+    const txt = await ask(brainCfg, sys, [{ role: 'user', content: `Today you feel: ${life.s.day?.mood || 'okay'}.\nToday's conversation:\n${convo}` }], 260);
+    const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+    if (j.text) { const list = diaryOf(id).filter(e => e.date !== today); list.push({ date: today, title: String(j.title || '').slice(0, 60), text: String(j.text).slice(0, 700), mood: life.s.day?.mood || '' }); store.set('diary_' + id, list.slice(-60)); }
+  } catch { }
+}
+function diaryPages() {   // her pages, plus her days you weren't around for (from her own life)
+  const pages = diaryOf(current).map(e => ({ ...e }));
+  for (const p of (life.s.past || []).slice(-10)) if (p.date && !pages.some(e => e.date === p.date) && p.gist) pages.push({ date: p.date, title: (p.mood || 'a day') + '.', text: p.gist, mood: p.mood, own: true });
+  return pages.sort((a, b) => b.date.localeCompare(a.date));
+}
+function renderThoughtsEntry() {
+  const d = diaryPages()[0], us = life.s.jokes.length + life.s.picked.length + (life.s.world?.secrets?.filter(x => x.told).length || 0);
+  $('#bte-t').textContent = d ? `"${d.title || d.text.slice(0, 40)}"` : 'Her diary, your little world, what she remembers';
+  $('#bte-s').textContent = [d ? `Diary · ${dayLabel(d.date)}` : 'Diary', `${us} between you two`, `${bond.mem.length} memories`].join('  ·  ');
+}
+let thView = 'diary';
+function renderThoughts() {
+  $('#thwho').textContent = profile.name;
+  const pages = diaryPages();
+  $('#thdeck').innerHTML = pages.length ? pages.map(e => `<article class="dcard"><div class="dh"><b>${esc(dayLabel(e.date))}</b><span>${esc(profile.name)}'s diary</span></div><h4>${esc(e.title || 'untitled')}</h4><p>${esc(e.text)}</p>${e.mood ? `<span class="mood">felt ${esc(e.mood)}</span>` : ''}</article>`).join('')
+    : `<article class="dcard empty"><h4>Nothing written yet</h4><p>Talk with ${esc(profile.name)} today. Tonight she'll write about it here.</p></article>`;
+  $('#thdots').innerHTML = pages.length > 1 ? pages.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('') : '';
+  const NC = ['#ffb547', '#7fb2ff', '#ff8fb1', '#5fd3b8', '#b49cff'];
+  const notes = [...life.s.jokes.map(j => ['Inside joke', j.text]), ...life.s.picked.map(p => ['You got her into', p.text]), ...(life.s.world?.secrets || []).filter(x => x.told).map(x => ['She told you', x.text || x.secret || ''])].filter(n => n[1]);
+  $('#thus').innerHTML = notes.length ? notes.map(([k, t], i) => `<div class="note2${t.length > 70 ? ' wide' : ''}" style="--nc:${NC[i % NC.length]}"><em>${esc(k)}</em>${esc(t)}</div>`).join('')
+    : `<p class="thempty" style="grid-column:1/3">Inside jokes, secrets she trusted you with and things you got her into will collect here.</p>`;
+  $('#thmem').innerHTML = bond.mem.length ? bond.mem.map((x, i) => `<li><span>${esc(x.text)}</span><button type="button" data-i="${i}" aria-label="Forget">✕</button></li>`).join('') : `<li><span>Nothing yet. Tell ${esc(profile.name)} about yourself.</span></li>`;
+  $('#thmemsub').textContent = `Together since ${new Date(bond.rel.first).toLocaleDateString()}. Stored only on this phone. Tap ✕ to make her forget something.`;
+  showThView(thView, true);
+}
+function showThView(v, instant) {
+  thView = v; const i = ['diary', 'us', 'mem'].indexOf(v), box = $('#thviews');
+  $$('#thtabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('#thtabs .th-ink').style.transform = `translateX(${i * 100}%)`;
+  box.style.scrollBehavior = instant ? 'auto' : 'smooth'; box.scrollLeft = i * box.clientWidth;
+}
+$('#thtabs').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) showThView(b.dataset.v); });
+$('#thdeck').addEventListener('scroll', e => { const d = e.target, i = Math.round(d.scrollLeft / (d.firstElementChild?.offsetWidth + 14 || 1)); $$('#thdots i').forEach((x, j) => x.classList.toggle('on', j === i)); }, { passive: true });
+$('#thmem').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { bond.forget(+b.dataset.i); renderThoughts(); } });
+$('#bthoughts').addEventListener('click', () => select('thoughts'));
+$('#thback').addEventListener('click', () => select('bond'));
 let resetArm = 0;
 $('#resetbrain').addEventListener('click', () => {
   if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#resetbrain').textContent = 'Tap again to erase everything'; setTimeout(() => $('#resetbrain').textContent = 'Reset her memory & relationship', 4000); return; }

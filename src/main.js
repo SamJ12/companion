@@ -784,6 +784,7 @@ for (const id of [...PAGES, ...CARDS]) { const sh = $('#sh-' + id); if (sh) sh.i
 $$('.sheet .x').forEach(b => b.addEventListener('click', () => { const id = b.parentElement.id.slice(3); if (id === 'keyhelp' && khFrom) return select(khFrom); select(CARDS.includes(id) ? (page || 'home') : 'home'); }));
 let page = null;  // the full-screen page underneath (Cast / Settings / Profile)
 function select(t) {
+  const prevMode = mode;
   if (mode === 'create' && t !== 'create') creatorClosed();
   if (mode === 'talk' && t !== 'talk' && rec) rec.stop();
   const card = CARDS.includes(t);
@@ -797,6 +798,7 @@ function select(t) {
   document.body.classList.toggle('carded', card);
   document.body.classList.toggle('typing', t === 'type');
   if (t === 'type') setTimeout(() => $('#msg').focus(), 50);
+  if (['bond', 'thoughts', 'road'].includes(prevMode) && !['bond', 'thoughts', 'road'].includes(t) && loadedId && loadedId !== current) loadChosen();
   if (t === 'set') { fillSettings(); syncKeyHints(); } if (t === 'voice') { fillVoice(); syncKeyHints(); } if (t === 'chars') renderCards(); if (t === 'bond') renderBond(); if (t === 'road') renderRoad(); if (t === 'thoughts') { renderThoughts(); writeDiary().then(() => { if (mode === 'thoughts') renderThoughts(); }); }
 }
 $('#dim').addEventListener('click', () => select(mode === 'keyhelp' && khFrom ? khFrom : (page || 'home')));
@@ -846,7 +848,7 @@ function renderBond() {
   const t = thumbOf(c); $('#bface').innerHTML = t ? `<img src="${t}" alt="">` : esc(profile.name[0] || '?');
   $('#blv').textContent = l;
   const f = l >= LEVEL_XP.length ? 1 : ringFrac(pr.frac);
-  renderHero(c, l, pr.frac);
+  renderHero(c, l, pr.frac); renderSwapDots();
   ringAnim($('#barc'), $('#btip'), 60, 54, 0, f, 1700, 220);  // fills from empty every time the sheet opens
   $('#bfeel').textContent = feeling(r, profile.name) + (r.nickname ? ` She calls you "${r.nickname}".` : '');
   const nextU = UNLOCKS.find(([lv]) => lv > l);
@@ -875,7 +877,7 @@ const HERO_POSES = {
 function heroShot(id) {   // today's pose for her, made once and kept for the day
   const k = 'hero3_' + id, day = dayKey(), cached = store.get(k, null);
   if (cached && cached.day === day && cached.img) return cached.img;
-  if (id !== current || !avatar.vrm || switching) return cached?.img || null;
+  if (id !== current || id !== loadedId || !avatar.vrm || switching) return cached?.img || store.get('hero3_' + id, null)?.img || thumbOf(packOf(id)) || null;
   const names = Object.keys(HERO_POSES), pose = names[(Math.abs([...day + id].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7))) % names.length];
   let img = null; try { img = avatar.posedShot(HERO_POSES[pose], 720, 900, { happy: 0.42, relaxed: 0.25 }, portraitColor(id)); /* eyes open, warm smile, looking at you */ } catch { }
   if (img) { try { localStorage.removeItem('cmp_' + k); localStorage.removeItem('cmp_hero_' + id); localStorage.removeItem('cmp_hero2_' + id); } catch { } store.set(k, { day, img }); }
@@ -887,10 +889,60 @@ function renderHero(c, l, f) {
   $('#hlvn').textContent = l; $('#hname').textContent = 'You & ' + profile.name; $('#htitle').textContent = (c.titles || TITLES)[bond.stage - 1];
   const pr = bond.progress; $('#hxp').textContent = l >= LEVEL_XP.length ? 'Max level' : `${Math.max(0, Math.ceil(pr.need - pr.cur))} XP to level ${l + 1}`;
   $('#hbar').style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => { $('#hbar').style.width = Math.round((l >= LEVEL_XP.length ? 1 : f) * 100) + '%'; }));
-  img.classList.remove('in');
-  if (src) { if (img.src !== src) img.src = src; requestAnimationFrame(() => setTimeout(() => img.classList.add('in'), 60)); }
-  else if ((renderHero.tries = (renderHero.tries || 0) + 1) < 12) setTimeout(() => { if (mode === 'bond') renderHero(c, l, f); }, 1500);   // her model is still loading
-  else renderHero.tries = 0;
+  if (src && img.src === src && img.classList.contains('in')) { }
+  else { img.classList.remove('in'); if (src) { const show = () => requestAnimationFrame(() => setTimeout(() => img.classList.add('in'), 40)); if (img.src !== src) { img.onload = show; img.src = src; } else show(); } }
+  if (!src && (renderHero.tries = (renderHero.tries || 0) + 1) < 12) setTimeout(() => { if (mode === 'bond') renderHero(c, l, f); }, 1500);   // her model is still loading
+  else if (!src) renderHero.tries = 0;
+}
+
+// ---------- Browse profiles: swipe (or tap the arrows) to flip to another character's profile. Only her data changes;
+// her 3D model is NOT loaded until you leave the profile, so flipping is instant and smooth.
+const swapList = () => chars().filter(c => !(c.model === 'private' && !c.imported && !linked[c.id]));
+function flipNumbers(before) {   // numbers count from the old character's value to the new one
+  for (const [el, from] of before) {
+    const to = parseFloat(el.textContent); if (isNaN(to) || isNaN(from) || to === from) continue;
+    const t0 = performance.now(), D = 700, suffix = el.textContent.replace(/^[\d.]+/, '');
+    (function step(t) { const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e) + suffix; if (k < 1) requestAnimationFrame(step); })(t0);
+  }
+}
+function renderSwapDots() {
+  const L = swapList(), i = L.findIndex(c => c.id === current);
+  $('#hswap').hidden = L.length < 2;
+  $('#hdots').innerHTML = L.map((c, j) => `<i class="${j === i ? 'on' : ''}" style="--dc:${portraitColor(c.id)}"></i>`).join('');
+}
+let swapping = false;
+function swapProfile(dir) {
+  const L = swapList(); if (L.length < 2 || swapping) return;
+  const i = L.findIndex(c => c.id === current), next = L[(i + dir + L.length) % L.length]; if (!next || next.id === current) return;
+  swapping = true; voice.stop(); runId++;
+  const body = $('#sh-bond .sbody'), hero = $('#hero2');
+  const nums = [...$$('#sh-bond .stat2 .v, #sh-bond .facts b, #hlvn')].map(el => [el, parseFloat(el.textContent)]);
+  hero.style.setProperty('--dir', dir); body.classList.add('swapout');
+  setTimeout(() => {
+    activate(next.id, true);
+    renderBond(); renderSwapDots();
+    const after = [...$$('#sh-bond .stat2 .v, #sh-bond .facts b, #hlvn')];
+    flipNumbers(after.map((el, k) => [el, nums[k] ? nums[k][1] : NaN]));
+    body.classList.remove('swapout'); body.classList.add('swapin');
+    requestAnimationFrame(() => requestAnimationFrame(() => body.classList.remove('swapin')));
+    setTimeout(() => { swapping = false; }, 450);
+  }, 260);
+}
+$('#hprev').addEventListener('click', () => swapProfile(-1));
+$('#hnext').addEventListener('click', () => swapProfile(1));
+{ let x0 = null, y0 = 0; const hz = $('#hero2');
+  hz.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  hz.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) swapProfile(dx < 0 ? 1 : -1); }, { passive: true }); }
+// Leaving the profile with a different character chosen: now (and only now) her model loads, behind a calm loading veil.
+async function loadChosen() {
+  if (!current || loadedId === current || switching) return;
+  const id = current, c = chars().find(x => x.id === id); if (!c) return;
+  const url = await modelUrl(c); if (!url) return;
+  const veil = $('#charveil'); $('#charveil b').textContent = `${packOf(id).name}`; veil.style.setProperty('--vc', portraitColor(id)); veil.classList.add('on');
+  switching = true; store.set('loadingModel', id);
+  const ok = await loadModel(url, null); switching = false; store.set('loadingModel', null);
+  if (ok) { loadedId = id; activate(id); hello(); }
+  setTimeout(() => veil.classList.remove('on'), 250);
 }
 
 function renderPaths() {
@@ -1047,7 +1099,7 @@ const idb = (mode, fn) => new Promise((ok, bad) => {
 });
 const putModel = (id, name, blob) => idb('readwrite', st => st.put({ name, blob }, 'm:' + id)).catch(() => { });
 const getModel = id => idb('readonly', st => st.get('m:' + id)).catch(() => null);
-const linked = {};  // which private models are on this phone
+const linked = {};  /* which private models are on this phone */
 async function migrate() {  // older versions kept one model under 'last'
   const old = await idb('readonly', st => st.get('last')).catch(() => null);
   if (old?.blob) {
@@ -1099,16 +1151,17 @@ async function switchTo(id, { quiet = false } = {}) {
   store.set('loadingModel', id);   // if the phone closes the app while loading her, next start skips her
   const ok = await loadModel(url, quiet ? null : packOf(id).name); switching = false; store.set('loadingModel', null);
   if (!ok || !chars().some(x => x.id === id)) return false;   // deleted while loading: never bring her back
-  activate(id); return true;
+  loadedId = id; activate(id); return true;
 }
-function activate(id) {
+let loadedId = null;   // whose 3D model is on stage right now (can differ from `current` while browsing profiles)
+function activate(id, browse = false) {
   const c = chars().find(x => x.id === id); if (!c) return;
   current = id; store.set('current', id); loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
   firstFor = null; setTimeout(() => { if ($('#loading').classList.contains('done')) firstBatch(); }, 1500);
   bond = new Bond(id); life = new Life(id); mday = new MoodDay(id); pendingQ = null; pendingChoices = null; history = bond.history(); secretUsed = false; lastDance = null; renderMoodCard();
   applyCharVoice(id);
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
-  if (!store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(300, 400, portraitColor(id), true); if (t) { try { localStorage.removeItem('cmp_thumb2_' + id); localStorage.removeItem('cmp_thumb3_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);
+  if (!browse && !store.get(TK + id, null)) setTimeout(() => { if (current !== id || loadedId !== id) return; const t = avatar.snapshot(300, 400, portraitColor(id), true); if (t) { try { localStorage.removeItem('cmp_thumb2_' + id); localStorage.removeItem('cmp_thumb3_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);
 }
 let wantModelFor = null;
 // No file-type filter: iOS doesn't know what a .vrm is and greys it out, so any file can be picked and we check the name ourselves.

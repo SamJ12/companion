@@ -680,6 +680,33 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 .hero2{-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.08) 3%,rgba(0,0,0,.3) 7%,rgba(0,0,0,.62) 11%,rgba(0,0,0,.88) 15%,#000 19%,#000 52%,rgba(0,0,0,.88) 60%,rgba(0,0,0,.62) 70%,rgba(0,0,0,.3) 82%,rgba(0,0,0,.08) 93%,rgba(0,0,0,0) 100%)!important;
   mask-image:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.08) 3%,rgba(0,0,0,.3) 7%,rgba(0,0,0,.62) 11%,rgba(0,0,0,.88) 15%,#000 19%,#000 52%,rgba(0,0,0,.88) 60%,rgba(0,0,0,.62) 70%,rgba(0,0,0,.3) 82%,rgba(0,0,0,.08) 93%,rgba(0,0,0,0) 100%)!important}
 .hero2 .hbg{-webkit-mask-image:radial-gradient(130% 110% at 0% 0%,#000 30%,rgba(0,0,0,.7) 48%,rgba(0,0,0,.35) 62%,rgba(0,0,0,.1) 74%,transparent 84%);mask-image:radial-gradient(130% 110% at 0% 0%,#000 30%,rgba(0,0,0,.7) 48%,rgba(0,0,0,.35) 62%,rgba(0,0,0,.1) 74%,transparent 84%)}
+
+/* flip between characters' profiles */
+@property --pc2{syntax:'<color>';inherits:true;initial-value:#9fb4ff}
+.hero2{transition:--pc2 .7s ease}
+.hswap{position:absolute;right:16px;top:calc(var(--st) + 66px);z-index:3;display:flex;align-items:center;gap:6px;padding:4px;border-radius:99px;background:rgba(0,0,0,.18);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.hswap button{width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s,background .2s}
+.hswap button:active{transform:scale(.9);background:rgba(255,255,255,.25)}
+.hswap svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.hdots{display:flex;gap:5px;padding:0 3px}.hdots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.4);transition:width .4s cubic-bezier(.22,1.2,.36,1),background .4s}.hdots i.on{width:16px;background:var(--dc)}
+[data-tone=light] .hswap{background:rgba(255,255,255,.45)}[data-tone=light] .hswap button{background:rgba(0,0,0,.06);color:#1d1d1f}[data-tone=light] .hdots i{background:rgba(0,0,0,.2)}
+/* the swap: her picture glides out with a soft blur, the page below drifts, the colour blends to the next one */
+#sh-bond .sbody>*:not(.hero2){transition:opacity .28s ease,transform .45s cubic-bezier(.22,1,.36,1)}
+#sh-bond .sbody.swapout>*:not(.hero2){opacity:0;transform:translateY(10px)}
+#sh-bond .sbody.swapin>*:not(.hero2){opacity:0;transform:translateY(-6px);transition:none}
+.hero2 .hpose{transition:opacity .45s ease,transform .7s cubic-bezier(.22,1,.36,1),filter .45s!important}
+#sh-bond .sbody.swapout .hpose{opacity:0!important;transform:translateX(calc(var(--dir,1) * -40px)) scale(.97)!important;filter:blur(6px)}
+#sh-bond .sbody.swapin .hpose{transform:translateX(calc(var(--dir,1) * 40px))!important;transition:none!important}
+#sh-bond .sbody.swapout .hinfo{opacity:0;transform:translateY(6px);transition:opacity .25s,transform .3s}
+.hinfo{transition:opacity .45s ease .1s,transform .5s cubic-bezier(.22,1,.36,1) .1s}
+/* loading veil when you leave the profile with another character chosen */
+#charveil{position:fixed;inset:0;z-index:8;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .5s ease;
+  background:radial-gradient(70% 50% at 50% 45%,color-mix(in srgb,var(--vc,#888) 35%,transparent),transparent 70%),rgba(8,8,11,.55);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+#charveil.on{opacity:1;pointer-events:auto}
+#charveil .cv{display:grid;justify-items:center;gap:14px;color:#fff;font-size:15px;transform:translateY(8px);transition:transform .6s cubic-bezier(.22,1.2,.36,1)}
+#charveil.on .cv{transform:none}
+#charveil .spin{width:34px;height:34px;border-radius:50%;border:2.5px solid rgba(255,255,255,.18);border-top-color:var(--vc,#fff);animation:cvspin .9s linear infinite}
+@keyframes cvspin{to{transform:rotate(1turn)}}
 </style>
 </head>
 <body>
@@ -721,9 +748,10 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
   </div>
 </section>
 
+<div id="charveil"><div class="cv"><i class="spin"></i><span>Getting <b></b> ready</span></div></div>
 <section class="sheet glass page" id="sh-bond">
   <div class="sbody">
-    <div class="hero2" id="hero2"><div class="hbg"></div><img class="hpose" id="hpose" alt=""><div class="hinfo"><div class="hlv"><small>LEVEL</small><b id="hlvn">1</b></div><div class="hname"><h2 id="hname">You &amp; Shibu</h2><span id="htitle">Strangers</span><div class="hbar"><i id="hbar"></i></div><em id="hxp"></em></div></div></div>
+    <div class="hero2" id="hero2"><div class="hbg"></div><img class="hpose" id="hpose" alt=""><div class="hswap" id="hswap" hidden><button type="button" id="hprev" aria-label="Previous character"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><span class="hdots" id="hdots"></span><button type="button" id="hnext" aria-label="Next character"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div><div class="hinfo"><div class="hlv"><small>LEVEL</small><b id="hlvn">1</b></div><div class="hname"><h2 id="hname">You &amp; Shibu</h2><span id="htitle">Strangers</span><div class="hbar"><i id="hbar"></i></div><em id="hxp"></em></div></div></div>
     <div class="bhero">
       <div class="aura"><i></i><i></i><i></i></div>
       <div class="bring">
@@ -838,6 +866,6 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796339595"></script>
+<script src="app.js?v=1796340194"></script>
 </body>
 </html>

@@ -646,6 +646,19 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 .sfold>h3 .chev{width:28px;height:28px;padding:6px;border-radius:50%;background:rgba(255,255,255,.07);opacity:.85}
 .sfold .fbody>div{padding-top:8px;display:grid;gap:12px}
 .sfold:not(.open) .fbody{margin-top:-12px}
+
+/* hero v2: she takes the top-left corner and fades out to the right and bottom; level sits to her right */
+.hero2{height:min(62vh,520px)!important;-webkit-mask-image:none!important;mask-image:none!important;margin-bottom:-20px!important}
+.hero2::after{display:none}
+.hero2 .hbg{-webkit-mask-image:radial-gradient(130% 110% at 0% 0%,#000 40%,transparent 78%);mask-image:radial-gradient(130% 110% at 0% 0%,#000 40%,transparent 78%)}
+.hero2 .hpose{left:-6%!important;width:auto;height:96%!important;bottom:auto!important;top:calc(var(--st) + 4px);transform:none!important;
+  -webkit-mask-image:radial-gradient(115% 95% at 18% 22%,#000 46%,transparent 76%)!important;mask-image:radial-gradient(115% 95% at 18% 22%,#000 46%,transparent 76%)!important}
+.hero2 .hpose:not(.in){transform:translateX(-14px)!important}
+.hinfo{left:auto!important;right:18px!important;bottom:auto!important;top:calc(var(--st) + 120px);width:46%;flex-direction:column;align-items:flex-end!important;gap:6px!important;text-align:right!important}
+.hlv{justify-items:end}
+.hlv b{font-size:96px!important}
+.hname{padding-bottom:0!important;width:100%}
+.hname h2{font-size:20px!important}
 </style>
 </head>
 <body>
@@ -804,6 +817,6 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796337093"></script>
+<script src="app.js?v=1796337209"></script>
 </body>
 </html>

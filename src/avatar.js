@@ -470,7 +470,7 @@ export class Avatar {
   // Card portrait: straight-on head-and-shoulders, eyes on the camera, on a soft glow in her own colour.
   // A posed hero shot for the profile: she strikes a pose (peace sign, head tilt...) with a big smile, transparent
   // background, framed from the top of her head to her waist. Bones are restored right after the one frame.
-  posedShot(pose, w = 720, h = 900, face = { happy: 0.7 }) {
+  posedShot(pose, w = 720, h = 900, face = { happy: 0.7 }, color = '#ffffff') {
     if (!this.vrm) return null;
     const H = this.vrm.humanoid, saved = [], D = THREE.MathUtils.degToRad;
     const all = ['hips','spine','chest','upperChest','neck','head','leftShoulder','rightShoulder','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm','leftHand','rightHand',
@@ -487,18 +487,39 @@ export class Avatar {
     const tall = top - bottom, dist = tall / (2 * Math.tan(D(11))), look = new THREE.Vector3(head.x, (top + bottom) / 2, head.z);
     cam.position.set(look.x, look.y + 0.05, look.z + dist); cam.lookAt(look);
     const gz = this.gaze.position.clone(); this.gaze.position.copy(cam.position); this.gaze.updateMatrixWorld(); this.vrm.update(0);
-    const r = this.renderer, rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
+    // Photo-mode studio: a soft warm key from the front, a gentle fill, and two rim lights in her colour behind her
+    // so her silhouette lights up against the background. Rendered at double size, then scaled down for crisp edges.
+    const pc = new THREE.Color(color), studio = new THREE.Group();
+    const toon = !this.realistic, key = new THREE.DirectionalLight(0xfff4ea, toon ? 0.9 : 2.4); key.position.set(cam.position.x + 0.8, cam.position.y + 0.9, cam.position.z);
+    const fill = new THREE.DirectionalLight(0xe8eeff, toon ? 0.35 : 0.9); fill.position.set(cam.position.x - 1.2, cam.position.y - 0.2, cam.position.z * 0.8);
+    const rimL = new THREE.DirectionalLight(pc, toon ? 0.5 : 3.2); rimL.position.set(look.x - 1.4, look.y + 0.6, look.z - 1.6);
+    const rimR = new THREE.DirectionalLight(pc.clone().lerp(new THREE.Color('#ffffff'), 0.5), toon ? 0.4 : 2.6); rimR.position.set(look.x + 1.4, look.y + 0.4, look.z - 1.6);
+    for (const L of [key, fill, rimL, rimR]) { L.target.position.copy(look); studio.add(L, L.target); }
+    const dim = [[this.key, this.key.intensity], [this.rim, this.rim.intensity], [this.amb, this.amb.intensity], [this.hemi, this.hemi.intensity]];
+    this.key.intensity *= 0.25; this.rim.intensity *= 0.3; this.amb.intensity = toon ? 0.3 : 0.42; this.hemi.intensity *= 0.5;
+    this.scene.add(studio);
+    const r = this.renderer, SS = 2, W2 = w * SS, H2 = h * SS, rt = new THREE.WebGLRenderTarget(W2, H2, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
     const fl = this.floor.visible; this.floor.visible = false; if (this.contact) this.contact.visible = false; if (this.bd) this.bd.meshes.forEach(m => m.visible = false);
+    const exp = r.toneMappingExposure; r.toneMappingExposure = exp * (toon ? 1 : 1.08);
     r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, cam); r.setRenderTarget(null);
+    r.toneMappingExposure = exp; this.scene.remove(studio); for (const [L, v] of dim) L.intensity = v;
     this.floor.visible = fl; if (this.contact) this.contact.visible = true; if (this.bd) this.bd.meshes.forEach(m => m.visible = true);
-    const px = new Uint8Array(w * h * 4); r.readRenderTargetPixels(rt, 0, 0, w, h, px); rt.dispose();
+    const px = new Uint8Array(W2 * H2 * 4); r.readRenderTargetPixels(rt, 0, 0, W2, H2, px); rt.dispose();
     for (const [b, q] of saved) b.quaternion.copy(q);
     this.gaze.position.copy(gz); if (em) { names.forEach((n, i) => em.setValue(n, vals[i])); }
     this.vrm.update(0);
-    const c = document.createElement('canvas'); c.width = w; c.height = h; const img = new ImageData(w, h);
-    for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
-    c.getContext('2d').putImageData(img, 0, 0);
-    return c.toDataURL('image/webp', 0.9);
+    const big = document.createElement('canvas'); big.width = W2; big.height = H2; const img = new ImageData(W2, H2);
+    for (let y = 0; y < H2; y++) img.data.set(px.subarray((H2 - 1 - y) * W2 * 4, (H2 - y) * W2 * 4), y * W2 * 4);
+    big.getContext('2d').putImageData(img, 0, 0);
+    // finishing: a soft halo of her colour around her silhouette, a touch of bloom, a little extra contrast and colour
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    const halo = document.createElement('canvas'); halo.width = w; halo.height = h; const hg = halo.getContext('2d');
+    hg.drawImage(big, 0, 0, w, h); hg.globalCompositeOperation = 'source-in'; hg.fillStyle = '#' + pc.getHexString(); hg.fillRect(0, 0, w, h);
+    g.filter = `blur(${Math.round(w / 28)}px)`; g.globalAlpha = 0.55; g.drawImage(halo, 0, 0); g.globalAlpha = 1; g.filter = 'none';
+    g.filter = 'contrast(1.06) saturate(1.1)'; g.drawImage(big, 0, 0, w, h); g.filter = 'none';
+    g.globalCompositeOperation = 'screen'; g.globalAlpha = this.realistic ? 0.18 : 0.07; g.filter = `blur(${Math.round(w / 90)}px) brightness(1.1)`; g.drawImage(big, 0, 0, w, h);
+    g.filter = 'none'; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    return c.toDataURL('image/webp', 0.92);
   }
   snapshot(w = 300, h = 400, color = null, smile = false) {
     if (!this.vrm) return null;

@@ -62,7 +62,20 @@ function stageText() { const st = packOf(current).stages; if (!st) return ''; co
 let history = bond.history(), busy = false, runId = 0;
 
 // ---------- small UI helpers
-const toast = (msg, ms = 4200) => { const t = $('#toast'); t.textContent = msg; t.classList.remove('off'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('off'), ms); };
+// Short plain-language version of any service error (the full text stays in the console for debugging).
+function shortErr(e) {
+  if (e instanceof TypeError) return 'no connection';
+  const m = String(e?.message || e || '').toLowerCase(); console.warn(e);
+  if (/invalid.*key|api key|unauthor|401|403|permission|forbidden|incorrect/.test(m)) return 'key not accepted';
+  if (/quota|rate|429|limit|exhaust|credit|billing|payment|402/.test(m)) return 'limit reached';
+  if (/model|404|not found|decommission|no longer/.test(m)) return 'model unavailable';
+  if (/timeout|timed out|5\d\d|overload|unavailable/.test(m)) return 'service busy';
+  return 'something went wrong';
+}
+// Small pill: sized to its text, short by default, a bit longer for longer messages.
+const toast = (msg, ms) => { const t = $('#toast'); msg = String(msg).replace(/\s+/g, ' ').trim(); if (msg.length > 90) msg = msg.slice(0, 88).replace(/\s\S*$/, '') + '…';
+  t.textContent = msg; t.classList.remove('off'); void t.offsetWidth; t.classList.add('pop'); clearTimeout(toast.h);
+  toast.h = setTimeout(() => { t.classList.add('off'); t.classList.remove('pop'); }, Math.min(ms || 9e9, 1800 + msg.length * 35)); };
 const MOOD = { neutral: 'calm', happy: 'happy', angry: 'annoyed', sad: 'sad', surprised: 'surprised', relaxed: 'relaxed', shy: 'flustered', tired: 'exhausted' };
 let moodNow = 'neutral';
 const setMood = e => { moodNow = e; $('#mood').textContent = MOOD[e] || e; avatar.setMoodLight(e); };
@@ -156,7 +169,7 @@ async function loadModel(url, label) {
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (label) toast(`${label} is ready.`);
     return true;
-  } catch (e) { toast('That model could not be loaded: ' + e.message); return false; }
+  } catch (e) { toast('Could not load that model'); return false; }
 }
 
 // ---------- conversation
@@ -278,7 +291,7 @@ async function send(text) {
   let reply;
   try { reply = await think(brainCfg, profile, history, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }); }
   catch (e) {
-    toast(e instanceof TypeError ? 'Could not reach the AI service. Check your connection; the demo brain answered.' : 'AI error: ' + e.message, 6500);
+    toast(`AI: ${shortErr(e)} · demo brain answered`);
     reply = await think({ provider: 'demo' }, profile, history);
   }
   avatar.listen(false);
@@ -378,7 +391,7 @@ async function startMusicTalk(opt = {}) {
     mrec = null; $('#mic').classList.remove('live'); nav.classList.remove('listening'); avatar.listen(false);
     if (!spoke) { caption(''); if (hf.on) setTimeout(hfNext, 250); else if (mode === 'talk') select('home'); return; }
     caption('<span style="opacity:.6">…</span>');
-    let text = ''; try { text = await transcribe(new Blob(parts, { type: mr.mimeType || type })); } catch (e) { toast('Could not hear that: ' + e.message, 6000); }
+    let text = ''; try { text = await transcribe(new Blob(parts, { type: mr.mimeType || type })); } catch (e) { toast('Could not hear that: ' + shortErr(e), 6000); }
     caption(text ? '<span style="opacity:.7">' + esc(text) + '</span>' : '');
     if (!text) { if (hf.on) setTimeout(hfNext, 250); return; }
     if (hf.on) { nav.classList.add('thinking'); Promise.resolve(send(text)).finally(() => { nav.classList.remove('thinking'); setTimeout(hfNext, 350); }); }
@@ -420,7 +433,7 @@ function startTalk(opt = {}) {
     r.start();
     setTimeout(() => { if (rec === r && !r.live) { try { r.onend = null; r.abort(); } catch { } done();
       if (hf.on) { hf.tap = true; caption('<span style="opacity:.6">Tap the circle to talk</span>'); } else toast('The mic did not start. Tap Talk again.'); } }, 4000);
-  } catch (e) { done(); if (hf.on && opt.auto) { hf.tap = true; caption('<span style="opacity:.6">Tap the circle to talk</span>'); } else toast('Mic problem: ' + (e.message || e)); }
+  } catch (e) { done(); if (hf.on && opt.auto) { hf.tap = true; caption('<span style="opacity:.6">Tap the circle to talk</span>'); } else toast('Mic: ' + shortErr(e)); }
 }
 
 
@@ -1143,7 +1156,7 @@ document.addEventListener('click', async e => {
     for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) show(`${c.name} ${Math.round(got / total * 100)}%`); }
     await putModel(c.id, file, new Blob(parts, { type: 'model/gltf-binary' })); linked[c.id] = true;
     delete packBusy[c.id]; renderCards(); toast(`${c.name} is here. Tap her card to meet her.`);
-  } catch (err) { delete packBusy[c.id]; renderOffers(); toast(`Couldn't get ${c.name}: ${err.message || 'no connection'}`); }
+  } catch (err) { delete packBusy[c.id]; renderOffers(); toast(`Couldn't get ${c.name}: ${shortErr(err)}`); }
 });
 $('#replmodel').addEventListener('click', () => { const c = chars().find(x => x.id === current); if (c) askForModel(c); });   // straight from the tap (iPhone)
 function renderDelZone() {
@@ -1433,7 +1446,7 @@ Return JSON: {"known":true,"source":"","tagline":"","traits":[],"personality":""
       try { txt = await ask(brainCfg, sys, [{ role: 'user', content: image ? { text, image } : user }], 1200); }
       catch (e) { if (!image) throw e; txt = await ask(brainCfg, sys, [{ role: 'user', content: user }], 1200); }   // this AI can't see pictures: name only
       const d = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); apply(d);
-    } catch (e) { me.auto = null; if (cr === me) renderCreator(); return toast('Autofill failed (' + (e instanceof TypeError ? 'no connection' : e.message || 'bad answer') + '). Try again or fill it in yourself.', 6000); }
+    } catch (e) { me.auto = null; if (cr === me) renderCreator(); return toast('Autofill: ' + shortErr(e)); }
   }
   if (cr === me && cr.step === 1) renderCreator();
 }
@@ -1653,7 +1666,7 @@ function applyCharVoice(id) {
   if (voice.cfg.engine === 'device' && !voice.cfg.deviceChosen) voice.cfg.engine = 'none';
 }
 applyCharVoice(current);
-voice.onError = e => toast('Voice service failed (' + (e instanceof TypeError ? 'no connection' : e.message) + '). Showing text only.', 6000);
+voice.onError = e => toast(`Voice: ${shortErr(e)} · text only`);
 
 // Settings sheet
 const SCENES = { black: ['radial-gradient(#2c2c31,#050506)', 'Void'], construct: ['#fff', 'Construct'], void: ['repeating-linear-gradient(90deg,#f3f4f6 0 10px,#d7d9dd 10px 11px)', 'Grid'], concrete: ['linear-gradient(#d9dbdf,#a9acb2)', 'Concrete'] };
@@ -1789,11 +1802,11 @@ $('#check').addEventListener('click', async () => {
   const bc = { provider: $('#provider').value, key: $('#key').value.trim(), base: $('#base').value.trim(), model: $('#model').value.trim() };
   if (bc.provider === 'demo') lines.push('AI brain: set to Demo. Choose "Anthropic Claude" above.');
   else if (!bc.key) lines.push('AI brain: no key entered.');
-  else { try { await think(bc, profile, [{ role: 'user', content: 'Say hi in 3 words.' }]); lines.push('AI brain: working ✓'); } catch (e) { lines.push(`AI brain (${PROVIDERS[bc.provider]?.label || bc.provider}${bc.base ? ', ' + bc.base : ''}): ` + (e instanceof TypeError ? 'could not connect' : e.message)); } }
+  else { try { await think(bc, profile, [{ role: 'user', content: 'Say hi in 3 words.' }]); lines.push('AI brain: working ✓'); } catch (e) { lines.push(`AI brain (${(PROVIDERS[bc.provider]?.label || bc.provider).replace(/\s*\(.*\)/, '')}): ` + shortErr(e)); } }
   const vc = voice.cfg;
   const VN = { eleven: 'ElevenLabs', openai: 'OpenAI', deepgram: 'Deepgram', google: 'Google AI Studio', fish: 'Fish Audio' };
   if (vc.engine === 'device') lines.push('Voice: device voice (free). Pick a service in Voice settings for a more natural voice.');
-  else { try { await voice.speakCloud('Hi! My voice works.'); lines.push('Voice: ' + VN[vc.engine] + ' working ✓'); } catch (e) { lines.push('Voice (' + VN[vc.engine] + '): ' + (e instanceof TypeError ? 'could not connect' + (vc.engine === 'fish' ? ' (Fish Audio may block calls from browsers)' : '') : e.message)); } }
+  else { try { await voice.speakCloud('Hi! My voice works.'); lines.push('Voice: ' + VN[vc.engine] + ' working ✓'); } catch (e) { lines.push('Voice (' + VN[vc.engine] + '): ' + (e instanceof TypeError ? 'no connection' + (vc.engine === 'fish' ? ' (Fish Audio may block calls from browsers)' : '') : shortErr(e))); } }
   out.textContent = lines.join('\n');
 });
 

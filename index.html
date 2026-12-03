@@ -446,7 +446,7 @@ body.bd3d #vig{display:block}
 #chips{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 84px);z-index:3;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:10px}
 #chips .row{pointer-events:auto;display:flex;justify-content:safe center;gap:8px;scroll-snap-type:x proximity;scroll-padding:0 18px;-webkit-overflow-scrolling:touch;max-width:100vw;overflow-x:auto;padding:4px 18px 8px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
 #chips .row::-webkit-scrollbar{display:none}
-#chips .chip{pointer-events:auto;flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 15px 0 12px;border-radius:20px;font:inherit;font-size:14.5px;font-weight:600;color:var(--fg);white-space:nowrap;cursor:pointer;
+#chips .chip{pointer-events:auto;flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 15px 0 12px;border-radius:20px;font:inherit;font-size:14.5px;font-weight:600;color:var(--ink);white-space:nowrap;cursor:pointer;
   opacity:0;transform:translateY(18px) scale(.6);filter:blur(6px);transition:opacity .4s ease,transform .7s cubic-bezier(.2,1.6,.4,1),filter .45s ease,background .2s;transition-delay:calc(var(--i) * 85ms);-webkit-tap-highlight-color:transparent}
 #chips .chip[data-plain]{padding:0 16px;color:var(--dim)}
 #chips .chip svg{width:18px;height:18px;fill:var(--acc);flex:none}
@@ -468,7 +468,7 @@ body.paged #chips,body.typing #chips,body.carded #chips{opacity:0;pointer-events
 
 /* her mood of the day: a mirror of the name pill on the left; the container reshapes itself around what it shows */
 header{align-items:flex-start}
-#moodq{margin-left:auto;position:relative;display:block;height:44px;padding:0;border-radius:22px;font:inherit;color:var(--fg);cursor:pointer;overflow:hidden;text-align:left;-webkit-tap-highlight-color:transparent;
+#moodq{margin-left:auto;position:relative;display:block;height:44px;padding:0;border-radius:22px;font:inherit;color:var(--ink);cursor:pointer;overflow:hidden;text-align:left;-webkit-tap-highlight-color:transparent;
   transition:width .75s cubic-bezier(.22,1.2,.36,1),height .55s cubic-bezier(.22,1.15,.36,1),border-radius .5s ease,transform .5s cubic-bezier(.25,1.4,.45,1)}
 #moodq .row{position:absolute;top:0;right:0;height:42px;width:max-content;display:flex;align-items:center;gap:10px;padding:0 6px 0 16px;white-space:nowrap}
 #moodq .tx{display:grid;gap:1px;justify-items:end;min-width:0;max-width:var(--txw,none);transition:opacity .35s ease .18s,transform .6s cubic-bezier(.22,1.1,.36,1)}
@@ -494,7 +494,7 @@ header{align-items:flex-start}
 @keyframes mqbeat{0%,100%{transform:scale(1)}12%{transform:scale(1.18)}24%{transform:scale(1)}}
 #moodq.bump .mr{animation:mqbump .8s cubic-bezier(.25,1.5,.45,1)}
 @keyframes mqbump{35%{transform:scale(1.22)}}
-#moodq .more{position:absolute;top:48px;left:16px;display:block;font-size:13.5px;line-height:1.45;font-weight:500;white-space:normal;color:var(--fg);opacity:0;transform:translateY(-6px);transition:opacity .2s ease,transform .4s ease}
+#moodq .more{position:absolute;top:48px;left:16px;display:block;font-size:13.5px;line-height:1.45;font-weight:500;white-space:normal;color:var(--ink);opacity:0;transform:translateY(-6px);transition:opacity .2s ease,transform .4s ease}
 #moodq .more em{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:4px}
 #moodq.open{border-radius:22px}
 #moodq.open .more{opacity:1;transform:none;transition:opacity .35s ease .15s,transform .5s cubic-bezier(.22,1.2,.36,1) .1s}
@@ -520,22 +520,22 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 .sect.fold>h3::after{display:none}
 
 /* ---- Her thoughts: its own page, slides in like a new tab ---- */
-.thoughtsentry{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;text-align:left;width:100%;padding:18px 18px 18px 20px;border-radius:22px;border:1px solid rgba(255,255,255,.08);font:inherit;color:var(--fg);cursor:pointer;position:relative;overflow:hidden;
+.thoughtsentry{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;text-align:left;width:100%;padding:18px 18px 18px 20px;border-radius:22px;border:1px solid rgba(255,255,255,.08);font:inherit;color:var(--ink);cursor:pointer;position:relative;overflow:hidden;
   background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--acc) 18%,transparent),transparent 60%),linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));-webkit-tap-highlight-color:transparent;transition:transform .2s}
 .thoughtsentry:active{transform:scale(.98)}
 .thoughtsentry .te-k{grid-column:1;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 .thoughtsentry b{grid-column:1;font-size:17px;font-weight:650;line-height:1.3}
 .thoughtsentry .te-s{grid-column:1;font-size:13px;color:var(--dim)}
 .thoughtsentry .te-go{grid-column:2;grid-row:1/4;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;opacity:.6}
-#sh-thoughts{display:flex;flex-direction:column;background:var(--bg,#0b0b0e)!important;transform:translateX(104%)!important;opacity:1!important;transition:transform .55s cubic-bezier(.22,1,.36,1)!important;z-index:5}
-#sh-thoughts.open{transform:none!important}
+.sheet.page.subpage{display:flex;flex-direction:column;background:var(--bg,#0b0b0e)!important;transform:translateX(104%)!important;opacity:1!important;transition:transform .55s cubic-bezier(.22,1,.36,1)!important;z-index:5}
+.sheet.page.subpage.open{transform:none!important}
 .th-top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:6px 14px 10px}
-.th-back{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);display:grid;place-items:center;color:var(--fg);cursor:pointer}
+.th-back{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);display:grid;place-items:center;color:var(--ink);cursor:pointer}
 .th-back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .th-name{text-align:center;display:grid}.th-name small{font-size:12px;color:var(--dim);letter-spacing:.06em}.th-name b{font-size:18px}
 .th-tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin:4px 16px 14px;padding:4px;border-radius:16px;background:rgba(255,255,255,.06)}
 .th-tabs button{position:relative;z-index:1;border:0;background:none;color:var(--dim);font:inherit;font-size:13.5px;font-weight:600;padding:9px 4px;cursor:pointer;transition:color .3s}
-.th-tabs button.on{color:var(--fg)}
+.th-tabs button.on{color:var(--ink)}
 .th-ink{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/3);border-radius:12px;background:rgba(255,255,255,.1);transition:transform .45s cubic-bezier(.22,1.2,.36,1)}
 .th-views{flex:1;min-height:0;display:flex;overflow-x:hidden;scroll-behavior:smooth}
 .th-view{flex:0 0 100%;min-width:100%;overflow-y:auto;padding:0 16px calc(var(--sb) + 110px);transition:opacity .35s}
@@ -547,10 +547,10 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 .dcard .dh{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
 .dcard .dh b{font-weight:650}.dcard .dh span{color:var(--dim);font-style:italic}
 .dcard h4{margin:0;font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.3px}
-.dcard p{margin:0;font-size:17px;line-height:1.55;color:color-mix(in srgb,var(--fg) 88%,transparent)}
+.dcard p{margin:0;font-size:17px;line-height:1.55;color:color-mix(in srgb,var(--ink) 88%,transparent)}
 .dcard .mood{margin-top:auto;align-self:flex-start;font-size:12px;padding:6px 11px;border-radius:99px;background:rgba(255,255,255,.07);color:var(--dim)}
 .dcard.empty{align-items:center;justify-content:center;text-align:center}
-.dots{display:flex;justify-content:center;gap:6px;margin-top:6px}.dots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.25);transition:width .35s,background .35s}.dots i.on{width:22px;background:var(--fg)}
+.dots{display:flex;justify-content:center;gap:6px;margin-top:6px}.dots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.25);transition:width .35s,background .35s}.dots i.on{width:22px;background:var(--ink)}
 .notes{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .note2{border-radius:20px;padding:16px 15px;font-size:15px;line-height:1.4;position:relative;background:linear-gradient(160deg,color-mix(in srgb,var(--nc) 22%,#15151a),#121216);border:1px solid color-mix(in srgb,var(--nc) 25%,transparent)}
 .note2 em{display:block;font-style:normal;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--nc);margin-bottom:6px}
@@ -560,9 +560,53 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 .memlist li span{flex:1}.memlist li button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:var(--dim);cursor:pointer;flex:none}
 .thempty{color:var(--dim);text-align:center;padding:40px 20px;font-size:15px;line-height:1.5}
 [data-tone=light] .dcard{background:linear-gradient(170deg,#fff,#f4f4f7);border-color:rgba(0,0,0,.07);box-shadow:0 18px 40px rgba(0,0,0,.08)}
-[data-tone=light] #sh-thoughts{background:var(--bg,#f2f2f5)!important}
+[data-tone=light] .sheet.page.subpage{background:var(--bg,#f2f2f5)!important}
 [data-tone=light] .th-tabs,[data-tone=light] .memlist li{background:rgba(0,0,0,.04)}[data-tone=light] .th-ink{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 [data-tone=light] .note2{background:linear-gradient(160deg,color-mix(in srgb,var(--nc) 14%,#fff),#fff)}
+
+/* diary card glow: two soft lights in her colour drifting slowly, with a fine sheen on the edge */
+.dcard::before{inset:auto;top:-35%;right:-35%;width:85%;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--acc) 34%,transparent),color-mix(in srgb,var(--acc) 10%,transparent) 40%,transparent 68%);filter:blur(8px);animation:dglow 14s ease-in-out infinite alternate}
+.dcard::after{content:"";position:absolute;left:-30%;bottom:-40%;width:80%;aspect-ratio:1;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,color-mix(in srgb,var(--acc) 50%,#ff7fb6) 20%,transparent),transparent 65%);filter:blur(10px);animation:dglow2 18s ease-in-out infinite alternate}
+@keyframes dglow{0%{transform:translate(0,0) scale(1)}100%{transform:translate(-14%,10%) scale(1.15)}}
+@keyframes dglow2{0%{transform:translate(0,0) scale(1)}100%{transform:translate(12%,-12%) scale(1.1)}}
+.dcard{box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)}
+.dcard>*{position:relative;z-index:1}
+.dcard h4{color:var(--ink)}
+/* Her thoughts entry: an inviting little fanned stack of her pages */
+.thoughtsentry{grid-template-columns:1fr 92px;min-height:128px;padding-right:12px}
+.thoughtsentry .te-k,.thoughtsentry b,.thoughtsentry .te-s{grid-column:1}
+.te-stack{grid-column:2;grid-row:1/4;position:relative;height:96px}
+.te-stack i{position:absolute;left:14px;top:10px;width:58px;height:76px;border-radius:10px;background:linear-gradient(160deg,#24242b,#17171c);border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 18px rgba(0,0,0,.35);transform-origin:50% 120%;transition:transform .7s cubic-bezier(.22,1.4,.36,1)}
+.te-stack i:nth-child(1){transform:rotate(-14deg) translateX(-6px);opacity:.7}
+.te-stack i:nth-child(2){transform:rotate(-4deg);opacity:.85}
+.te-stack i:nth-child(3){transform:rotate(9deg) translateX(6px);background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 26%,#22222a),#18181d);display:grid;align-content:start;gap:6px;padding:14px 9px}
+.te-stack u{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.35);text-decoration:none}.te-stack u:nth-child(2){width:75%}.te-stack u:nth-child(3){width:55%}
+.thoughtsentry:hover .te-stack i:nth-child(1),.thoughtsentry:active .te-stack i:nth-child(1){transform:rotate(-20deg) translateX(-12px)}
+.thoughtsentry:hover .te-stack i:nth-child(3),.thoughtsentry:active .te-stack i:nth-child(3){transform:rotate(14deg) translateX(10px) translateY(-4px)}
+.thoughtsentry.seen .te-stack i{animation:tefan 1.1s cubic-bezier(.22,1.4,.36,1) both}
+@keyframes tefan{0%{transform:rotate(0) translateY(10px);opacity:0}}
+.golink{cursor:pointer}.golink span{order:3;font-size:11px;letter-spacing:.08em;color:var(--ink);opacity:.7;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.07);text-transform:none}
+/* Your road page */
+.rd{padding-top:4px}
+.rdhead{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:18px;border-radius:24px;background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--acc) 20%,transparent),transparent 60%),rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);margin-bottom:18px}
+.rdhead .big{font-size:44px;font-weight:800;line-height:1}.rdhead .big small{display:block;font-size:11px;letter-spacing:.14em;color:var(--dim);font-weight:600;margin-bottom:4px}
+.rdhead b{font-size:17px}.rdhead p{margin:4px 0 0;color:var(--dim);font-size:13.5px;line-height:1.4}
+.rdbar{grid-column:1/3;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.rdbar i{display:block;height:100%;border-radius:3px;background:var(--acc)}
+.rdlist{list-style:none;margin:0;padding:0 0 0 6px;position:relative}
+.rdlist::before{content:"";position:absolute;left:23px;top:20px;bottom:20px;width:2px;background:linear-gradient(var(--acc),rgba(255,255,255,.08) var(--doneh,30%),rgba(255,255,255,.08))}
+.rdlist li{display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;padding:10px 0;position:relative}
+.rdlist .n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:#1a1a20;border:1px solid rgba(255,255,255,.12);color:var(--dim);z-index:1}
+.rdlist li.done .n{background:var(--acc);color:#111;border-color:transparent}
+.rdlist li.now .n{background:#1a1a20;border:2px solid var(--acc);color:var(--ink);box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 15%,transparent)}
+.rdlist .t{padding-top:7px}.rdlist .t b{display:block;font-size:15px}.rdlist .t span{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+.rdlist li.locked .t b{color:var(--dim);font-weight:600}
+.rdlist .n svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.rdhow{margin-top:22px;display:grid;gap:10px}
+.rdhow h5{margin:0 0 2px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.rdhow div{display:flex;justify-content:space-between;gap:12px;padding:13px 16px;border-radius:16px;background:rgba(255,255,255,.04);font-size:14px}.rdhow div em{font-style:normal;color:var(--acc);font-weight:700;white-space:nowrap}
+[data-tone=light] .te-stack i{background:linear-gradient(160deg,#fff,#f1f1f4);border-color:rgba(0,0,0,.08);box-shadow:0 8px 18px rgba(0,0,0,.08)}
+[data-tone=light] .te-stack u{background:rgba(0,0,0,.2)}
+[data-tone=light] .rdlist .n{background:#fff;border-color:rgba(0,0,0,.12)}[data-tone=light] .rdlist li.done .n{background:var(--ac2,#333);color:#fff}
 </style>
 </head>
 <body>
@@ -625,15 +669,15 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
     <div class="qcard" id="bquestg" hidden><div class="quest" id="bquest"></div></div>
     <div class="sect"><h3>Paths</h3><div class="paths" id="bpaths"></div><p class="note">How you talk to her decides where this goes.</p></div>
     <div class="sect"><h3>Moments</h3><div class="moments" id="bmoments"></div></div>
-    <div class="sect"><h3>Your road</h3><ul class="road" id="bunl"></ul></div>
+    <div class="sect"><h3 class="golink" id="broadgo">Your road<span>See all</span></h3><ul class="road" id="bunl"></ul></div>
     <div class="grp lifecard" id="blifeg" hidden><h3>Her life lately</h3><div class="blife" id="blife"></div></div>
-    <button type="button" class="thoughtsentry" id="bthoughts"><span class="te-k">Her thoughts</span><b id="bte-t">Her diary, your little world together, and what she remembers</b><span class="te-s" id="bte-s"></span><svg class="te-go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button type="button" class="thoughtsentry" id="bthoughts"><span class="te-k">Her thoughts</span><b id="bte-t">Her diary, your little world together, and what she remembers</b><span class="te-s" id="bte-s"></span><span class="te-stack" aria-hidden="true"><i></i><i></i><i><u></u><u></u><u></u></i></span></button>
     <button class="btn ghost" id="resetbrain" type="button">Reset her memory &amp; relationship</button>
   </div>
 </section>
 
 
-<section class="sheet glass page" id="sh-thoughts">
+<section class="sheet glass page subpage" id="sh-thoughts">
   <div class="th-top"><button type="button" class="th-back" id="thback" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><div class="th-name"><small id="thwho">Shibu</small><b>Her thoughts</b></div><span></span></div>
   <div class="th-tabs" id="thtabs"><button type="button" data-v="diary" class="on">Diary</button><button type="button" data-v="us">Between you two</button><button type="button" data-v="mem">She remembers</button><i class="th-ink"></i></div>
   <div class="th-views" id="thviews">
@@ -641,6 +685,11 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
     <div class="th-view" data-v="us"><div class="notes" id="thus"></div></div>
     <div class="th-view" data-v="mem"><ul class="memlist" id="thmem"></ul><p class="note" id="thmemsub"></p></div>
   </div>
+</section>
+
+<section class="sheet glass page subpage" id="sh-road">
+  <div class="th-top"><button type="button" class="th-back" data-back="bond" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><div class="th-name"><small id="rdwho">You &amp; Shibu</small><b>Your road</b></div><span></span></div>
+  <div class="th-view rd" id="rdbody"></div>
 </section>
 
 <section class="sheet glass cardsheet" id="sh-create">
@@ -715,6 +764,6 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796324495"></script>
+<script src="app.js?v=1796324970"></script>
 </body>
 </html>

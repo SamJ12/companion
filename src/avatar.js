@@ -182,17 +182,31 @@ export class Avatar {
   // trimmed before they reach the GPU: pictures over 2048px are scaled down, and face shapes keep only their
   // shape (not their lighting normals), which halves the memory they take. Looks the same at phone size.
   lighten(root) {
-    const small = new Map(), cap = 2048;   // one smaller copy per picture, shared by every texture that uses it
+    // Graphics memory budget on phones: colour pictures up to 1024px, surface detail (bumps) 512px, and the subtle
+    // shine/shadow maps 256px. Same look at phone size, a fraction of the memory, so big models like Panam fit.
+    const CAP = { map: 1024, emissiveMap: 512, normalMap: 512, roughnessMap: 256, metalnessMap: 256, aoMap: 256, alphaMap: 512, lightMap: 256,
+      shadeMultiplyTexture: 512, matcapTexture: 256, rimMultiplyTexture: 256, shadingShiftTexture: 256, outlineWidthMultiplyTexture: 256, uvAnimationMaskTexture: 256 };
+    const need = new Map(), size = new Map();   // each picture gets the size its most demanding use needs
     root.traverse(o => {
       if (o.isMesh && o.geometry?.morphAttributes?.normal) { delete o.geometry.morphAttributes.normal; }
+      if (o.isMesh && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      const r = o.isMesh ? o.geometry.boundingSphere?.radius || 0 : 0;
+      for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && t.image) { need.set(t.image, Math.max(need.get(t.image) || 0, CAP[k] || 1024)); size.set(t.image, Math.max(size.get(t.image) || 0, r)); } }
+    });
+    // only the biggest surfaces (skin, face, main clothes) keep full detail; small parts (buckles, straps, hair bits) get half
+    const big = new Set([...size.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(e => e[0]));
+    for (const [im, c] of need) if (!big.has(im)) need.set(im, Math.max(128, c / 2));
+    const small = new Map();
+    root.traverse(o => {
       for (const m of [].concat(o.material || [])) for (const k in m) {
-        const t = m[k]; if (!t || !t.isTexture) continue;
-        const im = t.image, w = im?.width || 0, h = im?.height || 0; if (!im || Math.max(w, h) <= cap) continue;
+        const t = m[k]; if (!t || !t.isTexture || !t.image) continue;
+        const im = t.image, cap = need.get(im) || 1024, w = im.width || 0, h = im.height || 0; if (Math.max(w, h) <= cap) continue;
         let c = small.get(im);
-        if (!c) { const f = cap / Math.max(w, h); c = document.createElement('canvas'); c.width = Math.round(w * f); c.height = Math.round(h * f); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); small.set(im, c); }
+        if (!c) { const f = cap / Math.max(w, h); c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * f)); c.height = Math.max(1, Math.round(h * f)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); small.set(im, c); }
         t.image = c; t.needsUpdate = true;
       }
     });
+    for (const im of small.keys()) { try { im.close?.(); } catch { } }   // the full-size originals aren't needed anymore
   }
   // free a model completely: GPU buffers, textures and the decoded pictures behind them
   unload() {
@@ -207,7 +221,7 @@ export class Avatar {
     if (this.phone && this.vrm) { this.mixer?.stopAllAction?.(); this.unload(); await new Promise(r => setTimeout(r, 60)); }
     const loader = new GLTFLoader();
     loader.register(p => new VRMLoaderPlugin(p));
-    if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(2048); } }));
+    if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(1024); } }));
     const gltf = await loader.loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
     const vrm = gltf.userData.vrm;
     if (!vrm) throw new Error('Not a VRM file');

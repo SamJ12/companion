@@ -766,7 +766,7 @@ function say(pool) {
 // ---------- tab bar: Cast / Talk / Type / Settings. Only one thing open at a time.
 const tabs = $$('nav button');
 let mode = 'home';
-const PAGES = ['chars', 'set', 'bond', 'thoughts'], CARDS = ['voice', 'create', 'keyhelp'];
+const PAGES = ['chars', 'set', 'bond', 'thoughts', 'road'], CARDS = ['voice', 'create', 'keyhelp'];
 for (const id of [...PAGES, ...CARDS]) { const sh = $('#sh-' + id); if (sh) sh.insertAdjacentHTML('afterbegin', '<button type="button" class="x" aria-label="Close">✕</button>'); }
 $$('.sheet .x').forEach(b => b.addEventListener('click', () => { const id = b.parentElement.id.slice(3); if (id === 'keyhelp' && khFrom) return select(khFrom); select(CARDS.includes(id) ? (page || 'home') : 'home'); }));
 let page = null;  // the full-screen page underneath (Cast / Settings / Profile)
@@ -784,7 +784,7 @@ function select(t) {
   document.body.classList.toggle('carded', card);
   document.body.classList.toggle('typing', t === 'type');
   if (t === 'type') setTimeout(() => $('#msg').focus(), 50);
-  if (t === 'set') { fillSettings(); syncKeyHints(); } if (t === 'voice') { fillVoice(); syncKeyHints(); } if (t === 'chars') renderCards(); if (t === 'bond') renderBond(); if (t === 'thoughts') { renderThoughts(); writeDiary().then(() => { if (mode === 'thoughts') renderThoughts(); }); }
+  if (t === 'set') { fillSettings(); syncKeyHints(); } if (t === 'voice') { fillVoice(); syncKeyHints(); } if (t === 'chars') renderCards(); if (t === 'bond') renderBond(); if (t === 'road') renderRoad(); if (t === 'thoughts') { renderThoughts(); writeDiary().then(() => { if (mode === 'thoughts') renderThoughts(); }); }
 }
 $('#dim').addEventListener('click', () => select(mode === 'keyhelp' && khFrom ? khFrom : (page || 'home')));
 function closeSheets() { const open = mode !== 'home'; if (open) { $('#msg').blur(); select('home'); } return open; }
@@ -899,6 +899,7 @@ function diaryPages() {   // her pages, plus her days you weren't around for (fr
   return pages.sort((a, b) => b.date.localeCompare(a.date));
 }
 function renderThoughtsEntry() {
+  const te = $('#bthoughts'); te.classList.remove('seen'); void te.offsetWidth; te.classList.add('seen');
   const d = diaryPages()[0], us = life.s.jokes.length + life.s.picked.length + (life.s.world?.secrets?.filter(x => x.told).length || 0);
   $('#bte-t').textContent = d ? `"${d.title || d.text.slice(0, 40)}"` : 'Her diary, your little world, what she remembers';
   $('#bte-s').textContent = [d ? `Diary · ${dayLabel(d.date)}` : 'Diary', `${us} between you two`, `${bond.mem.length} memories`].join('  ·  ');
@@ -929,6 +930,31 @@ $('#thdeck').addEventListener('scroll', e => { const d = e.target, i = Math.roun
 $('#thmem').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { bond.forget(+b.dataset.i); renderThoughts(); } });
 $('#bthoughts').addEventListener('click', () => select('thoughts'));
 $('#thback').addEventListener('click', () => select('bond'));
+document.addEventListener('click', e => { const b = e.target.closest('[data-back]'); if (b) select(b.dataset.back); });
+$('#broadgo').addEventListener('click', () => select('road'));
+$('#bunl').addEventListener('click', () => select('road'));
+// ---------- Your road: the whole journey with her. What you've unlocked, where you are, how to grow.
+// Future levels stay a surprise: you only see that something is waiting.
+function renderRoad() {
+  const l = bond.level, pr = bond.progress, last = LEVEL_XP.length, un = Object.fromEntries(UNLOCKS);
+  $('#rdwho').textContent = `You & ${profile.name}`;
+  const lock = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const rows = []; for (let i = 1; i <= last; i++) {
+    const done = i < l, now = i === l, show = i <= l;
+    rows.push(`<li class="${done ? 'done' : now ? 'now' : 'locked'}"><i class="n">${show ? i : lock}</i><div class="t"><b>${show ? `Level ${i}${un[i] ? ' · ' + esc(un[i]) : ''}` : `Level ${i}`}</b><span>${now ? (l >= last ? "You reached the top." : `${Math.max(0, Math.ceil(pr.need - pr.cur))} XP to the next one`) : done ? (un[i] ? 'Unlocked' : 'Reached') : ''}</span></div></li>`);
+  }
+  const pct = l >= last ? 100 : Math.round(pr.frac * 100);
+  $('#rdbody').innerHTML = `<div class="rdhead"><div class="big"><small>LEVEL</small>${l}</div><div><b>${esc(TITLES[Math.min(TITLES.length - 1, bond.stage - 1)] || '')}</b><p>${esc(feeling(bond.rel, profile.name))}</p></div><div class="rdbar"><i style="width:${pct}%"></i></div></div>
+    <ol class="rdlist" style="--doneh:${Math.round((l - 0.5) / last * 100)}%">${rows.join('')}</ol>
+    <div class="rdhow"><h5>How you grow closer</h5>
+      <div><span>Read her mood right (hard days pay most)</span><em>up to +6</em></div>
+      <div><span>Make her day</span><em>+6 to +18</em></div>
+      <div><span>Days in a row you make her day</span><em>streak bonus</em></div>
+      <div><span>Real conversations, kindness, laughs</span><em>+XP</em></div>
+      <div><span>Paths: friendship, partner in crime${romanceOn() ? ', romance' : ''}</span><em>moments</em></div>
+    </div>`;
+  requestAnimationFrame(() => { const n = $('#rdbody .now'); n && n.scrollIntoView({ block: 'center' }); });
+}
 let resetArm = 0;
 $('#resetbrain').addEventListener('click', () => {
   if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#resetbrain').textContent = 'Tap again to erase everything'; setTimeout(() => $('#resetbrain').textContent = 'Reset her memory & relationship', 4000); return; }

@@ -134,7 +134,7 @@ export class Voice {
     } else {
       await this.animate(text, 1, ctl);
     }
-    this.avatar.setTalking(false); this.avatar.setMouth({});
+    this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
   }
 
   // No sound: the mouth follows the words at a natural speaking pace.
@@ -143,7 +143,7 @@ export class Voice {
     if (this.cancelled) return;
     this.avatar.setTalking(true);
     await this.animate(text, 1, {});
-    this.avatar.setTalking(false); this.avatar.setMouth({});
+    this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
   }
 
   pickDefault() {
@@ -183,6 +183,7 @@ export class Voice {
         while (idx > 0 && st[idx] > t) idx--;
         // loudness envelope scales how wide she opens (emphasis), smoothed
         an.getByteTimeDomainData(data); let sum = 0; for (let k = 0; k < data.length; k++) { const x = (data[k] - 128) / 128; sum += x * x; }
+        this.fx(an);
         const rms = Math.sqrt(sum / data.length); env += (Math.min(1.25, 0.45 + rms * 4) - env) * 0.3;
         const inChar = t >= st[idx] && t <= en[idx] + 0.02;
         const [sh, op] = inChar ? vis[idx] : [null, 0];
@@ -193,7 +194,7 @@ export class Voice {
       };
       step();
     });
-    this.avatar.setTalking(false); this.avatar.setMouth({});
+    this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
   }
 
   // Deepgram Aura-2. Its REST API blocks browser calls (no CORS), so we use the WebSocket, which accepts the
@@ -310,6 +311,13 @@ export class Voice {
   }
 
   // Fallback lip-sync from the audio itself (used for OpenAI voices).
+  // feed her voice into the speech-expression engine (brows, nods, glances)
+  fx(an) {
+    const A = this.avatar; if (!A.sfx) return;
+    const b = this.fxBuf && this.fxBuf.length === an.fftSize ? this.fxBuf : (this.fxBuf = new Float32Array(an.fftSize));
+    an.getFloatTimeDomainData(b); const now = performance.now(), dt = Math.min(0.05, ((now - (this.fxT || now)) / 1000) || 0.016); this.fxT = now;
+    A.sfx.feed(b, this.ctx.sampleRate, dt);
+  }
   async playAnalysed(buf) {
     if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
@@ -324,7 +332,7 @@ export class Voice {
       src.onended = res;
       const step = () => {
         if (this.cancelled) return res();
-        an.getByteFrequencyData(data);
+        an.getByteFrequencyData(data); this.fx(an);
         let lo = 0, mid = 0, hi = 0;
         for (let i = 0; i < data.length; i++) { const f = i * hz, v = data[i] / 255; if (f < 600) lo += v; else if (f < 1800) mid += v; else if (f < 4000) hi += v; }
         lo /= 600 / hz; mid /= 1200 / hz; hi /= 2200 / hz;
@@ -338,6 +346,6 @@ export class Voice {
       };
       step();
     });
-    this.avatar.setTalking(false); this.avatar.setMouth({});
+    this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
   }
 }

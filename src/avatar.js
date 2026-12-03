@@ -1,6 +1,7 @@
 // Avatar engine: loads any VRM, then drives it through ONE standard vocabulary
 // (emotions + mouth shapes + humanoid bones). Same code will run inside the
 // Android/iOS app (WebView), so everything here is platform-neutral.
+import { SpeechFX } from './speechfx.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -128,6 +129,7 @@ function liteImages(cap) {
 
 export class Avatar {
   constructor(canvas) {
+    this.sfx = new SpeechFX();   // her voice drives brows, nods and glances while she talks
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.phone = matchMedia('(pointer: coarse)').matches;
@@ -809,6 +811,8 @@ export class Avatar {
       add('head', 0, 0, 0.06 * f);
       add('leftHand', 0, 0, -0.15 * f); add('rightHand', 0, 0, 0.15 * f);
     }
+    // Speaking: small nods, tilts and turns that follow the rhythm of her voice (see speechfx.js)
+    if (this.sfx) { const F = this.sfx.s; if (!this.sfx.on) this.sfx.stop(dt); add('neck', F.nod * 0.4, F.turn * 0.4, F.tilt * 0.3); add('head', F.nod * 0.6, F.turn * 0.6, F.tilt * 0.7); }
     // Arm space: Mixamo motions are made for a slim body; push the arms out a bit so they don't cut into the chest or skirt.
     if (A) { add('leftUpperArm', 0, 0, this.armSpace); add('rightUpperArm', 0, 0, -this.armSpace); add('leftLowerArm', 0, 0, this.armSpace * 0.4); add('rightLowerArm', 0, 0, -this.armSpace * 0.4); }
     const onPose = A && this.action && this.action.getClip().userData?.pose;
@@ -898,6 +902,13 @@ export class Avatar {
         if (this.has('smileL')) { face.smileL = Math.max(face.smileL || 0, after * 0.45); face.smileR = Math.max(face.smileR || 0, after * 0.45); } else face.happy = Math.max(face.happy || 0, after * 0.4);
       }
       if (this.poke > 0.5) face.surprised = Math.max(face.surprised || 0, 0);
+      if (this.sfx) {   // brows and eyes speaking along with her voice
+        const F = this.sfx.s;
+        if (this.has('browInnerUp')) { face.browInnerUp = Math.max(face.browInnerUp || 0, F.brow * 0.8); if (this.has('browOuterUpL')) { face.browOuterUpL = Math.max(face.browOuterUpL || 0, F.brow * 0.6); face.browOuterUpR = Math.max(face.browOuterUpR || 0, F.brow * 0.6); } }
+        else face.surprised = Math.max(face.surprised || 0, F.brow * 0.22);
+        if (this.has('eyeWideL')) { face.eyeWideL = Math.max(face.eyeWideL || 0, F.wide); face.eyeWideR = Math.max(face.eyeWideR || 0, F.wide); }
+        if (this.has('squintL')) { face.squintL = Math.max(face.squintL || 0, F.squint); face.squintR = Math.max(face.squintR || 0, F.squint); }
+      }
       const set = (n, w) => { if (this.has(n)) em.setValue(n, Math.min(1, Math.max(0, w))); };
       // every face shape the model has (presets and its own extra ones), except mouth vowels, blink and gaze
       if (this.faceNamesOf !== em) { this.faceNamesOf = em; this.faceNames = null; }   // recompute for each newly loaded model
@@ -921,7 +932,8 @@ export class Avatar {
       this.jawFallback = 0;
     }
     // Eyes look at the camera, with tiny saccades
-    this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8), this.camera.position.y + 0.03 * Math.sin(t * 1.1), this.camera.position.z);
+    const gx = this.sfx ? this.sfx.s.lookX * 0.35 : 0, gy = this.sfx ? this.sfx.s.lookY * 0.25 : 0;   // a glance away while she thinks mid-sentence
+    this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8) + gx, this.camera.position.y + 0.03 * Math.sin(t * 1.1) + gy, this.camera.position.z);
     // Hair/cloth physics in small fixed steps: smooth swing even when the phone drops frames
     const sb = vrm.springBoneManager;
     if (sb) {

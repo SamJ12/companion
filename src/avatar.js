@@ -468,6 +468,38 @@ export class Avatar {
   }
 
   // Card portrait: straight-on head-and-shoulders, eyes on the camera, on a soft glow in her own colour.
+  // A posed hero shot for the profile: she strikes a pose (peace sign, head tilt...) with a big smile, transparent
+  // background, framed from the top of her head to her waist. Bones are restored right after the one frame.
+  posedShot(pose, w = 720, h = 900, face = { happy: 0.7 }) {
+    if (!this.vrm) return null;
+    const H = this.vrm.humanoid, saved = [], D = THREE.MathUtils.degToRad;
+    const all = ['hips','spine','chest','upperChest','neck','head','leftShoulder','rightShoulder','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm','leftHand','rightHand',
+      ...['Thumb','Index','Middle','Ring','Little'].flatMap(f => ['Proximal','Intermediate','Distal','Metacarpal'].flatMap(s => ['left' + f + s, 'right' + f + s]))];
+    for (const n of all) { const b = H.getNormalizedBoneNode(n); if (b) saved.push([b, b.quaternion.clone()]); }
+    for (const [b] of saved) b.quaternion.identity();   // start from her rest pose, then shape it
+    const v0 = this.vrm.meta?.metaVersion === '0' ? 1 : -1;   // poses are written for VRM 0.x (turned 180°); VRM 1 models get the axes mirrored
+    for (const [n, e] of Object.entries(pose)) { const b = H.getNormalizedBoneNode(n); if (b) b.quaternion.setFromEuler(new THREE.Euler(D(e[0] * v0), D(e[1]), D(e[2] * v0), 'XYZ')); }
+    const em = this.vrm.expressionManager, names = em ? em.expressions.map(x => x.expressionName) : [], vals = names.map(n => em.getValue(n));
+    if (em) { names.forEach(n => em.setValue(n, 0)); for (const [k, v] of Object.entries(face)) if (names.includes(k)) em.setValue(k, v); }
+    this.vrm.humanoid.update(); this.vrm.scene.updateMatrixWorld(true);
+    const head = this.bones.head.getWorldPosition(new THREE.Vector3()), hips = (H.getNormalizedBoneNode('hips') || this.bones.head).getWorldPosition(new THREE.Vector3());
+    const k = (head.y - hips.y) / 0.62, cam = new THREE.PerspectiveCamera(22, w / h, 0.1, 30), top = head.y + 0.3 * k, bottom = hips.y - 0.02 * k;
+    const tall = top - bottom, dist = tall / (2 * Math.tan(D(11))), look = new THREE.Vector3(head.x, (top + bottom) / 2, head.z);
+    cam.position.set(look.x, look.y + 0.05, look.z + dist); cam.lookAt(look);
+    const gz = this.gaze.position.clone(); this.gaze.position.copy(cam.position); this.gaze.updateMatrixWorld(); this.vrm.update(0);
+    const r = this.renderer, rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
+    const fl = this.floor.visible; this.floor.visible = false; if (this.contact) this.contact.visible = false; if (this.bd) this.bd.meshes.forEach(m => m.visible = false);
+    r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(this.scene, cam); r.setRenderTarget(null);
+    this.floor.visible = fl; if (this.contact) this.contact.visible = true; if (this.bd) this.bd.meshes.forEach(m => m.visible = true);
+    const px = new Uint8Array(w * h * 4); r.readRenderTargetPixels(rt, 0, 0, w, h, px); rt.dispose();
+    for (const [b, q] of saved) b.quaternion.copy(q);
+    this.gaze.position.copy(gz); if (em) { names.forEach((n, i) => em.setValue(n, vals[i])); }
+    this.vrm.update(0);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const img = new ImageData(w, h);
+    for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    c.getContext('2d').putImageData(img, 0, 0);
+    return c.toDataURL('image/webp', 0.9);
+  }
   snapshot(w = 300, h = 400, color = null, smile = false) {
     if (!this.vrm) return null;
     const r = this.renderer, W = w * 2, H = h * 2;

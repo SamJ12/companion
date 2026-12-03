@@ -833,6 +833,7 @@ function renderBond() {
   const t = thumbOf(c); $('#bface').innerHTML = t ? `<img src="${t}" alt="">` : esc(profile.name[0] || '?');
   $('#blv').textContent = l;
   const f = l >= LEVEL_XP.length ? 1 : ringFrac(pr.frac);
+  renderHero(c, l, pr.frac);
   ringAnim($('#barc'), $('#btip'), 60, 54, 0, f, 1700, 220);  // fills from empty every time the sheet opens
   $('#bfeel').textContent = feeling(r, profile.name) + (r.nickname ? ` She calls you "${r.nickname}".` : '');
   const nextU = UNLOCKS.find(([lv]) => lv > l);
@@ -851,6 +852,34 @@ function renderBond() {
   renderPaths();
   renderLife();
 }
+// ---------- Profile hero: a posed picture of her (a new pose each day), on her colour, with the level big over it.
+const HERO_POSES = {
+  peace: { spine: [0, -6, 2], rightUpperArm: [0, -15, -75], leftUpperArm: [0, 0, 40], leftLowerArm: [0, 0, 100], rightLowerArm: [0, 150, 0], rightIndexProximal: [0, 8, 0], rightMiddleProximal: [0, -6, 0], rightRingProximal: [0, 0, -85], rightRingIntermediate: [0, 0, -90], rightRingDistal: [0, 0, -60], rightLittleProximal: [0, 0, -85], rightLittleIntermediate: [0, 0, -90], rightLittleDistal: [0, 0, -60], rightThumbProximal: [0, -40, -20], rightThumbIntermediate: [0, -50, 0], rightThumbDistal: [0, -40, 0], head: [0, 0, -12] },
+  wave: { spine: [0, 6, 0], rightUpperArm: [0, -40, -70], rightLowerArm: [0, 140, 0], rightIndexProximal: [0, 10, 0], rightLittleProximal: [0, -12, 0], leftUpperArm: [0, 0, 40], leftLowerArm: [0, 0, 100], head: [0, 0, 8] },
+  confident: { spine: [0, 10, 0], rightUpperArm: [0, 0, -40], rightLowerArm: [0, 0, -100], leftUpperArm: [0, 0, 40], leftLowerArm: [0, 0, 100], head: [0, 0, 10] },
+  cheek: { rightUpperArm: [0, 0, -72], rightLowerArm: [0, 152, 0], leftUpperArm: [0, 0, 70], head: [0, 0, -14], neck: [0, 0, -4] },
+};
+function heroShot(id) {   // today's pose for her, made once and kept for the day
+  const k = 'hero_' + id, day = dayKey(), cached = store.get(k, null);
+  if (cached && cached.day === day && cached.img) return cached.img;
+  if (id !== current || !avatar.vrm || switching) return cached?.img || null;
+  const names = Object.keys(HERO_POSES), pose = names[(Math.abs([...day + id].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7))) % names.length];
+  let img = null; try { img = avatar.posedShot(HERO_POSES[pose], 720, 900, { happy: 0.75 }); } catch { }
+  if (img) { try { localStorage.removeItem('cmp_' + k); } catch { } store.set(k, { day, img }); }
+  return img || cached?.img || null;
+}
+function renderHero(c, l, f) {
+  const hero = $('#hero2'), img = $('#hpose'), src = heroShot(current);
+  hero.style.setProperty('--pc2', portraitColor(current));
+  $('#hlvn').textContent = l; $('#hname').textContent = 'You & ' + profile.name; $('#htitle').textContent = (c.titles || TITLES)[bond.stage - 1];
+  const pr = bond.progress; $('#hxp').textContent = l >= LEVEL_XP.length ? 'Max level' : `${Math.max(0, Math.ceil(pr.need - pr.cur))} XP to level ${l + 1}`;
+  $('#hbar').style.width = '0'; requestAnimationFrame(() => requestAnimationFrame(() => { $('#hbar').style.width = Math.round((l >= LEVEL_XP.length ? 1 : f) * 100) + '%'; }));
+  img.classList.remove('in');
+  if (src) { if (img.src !== src) img.src = src; requestAnimationFrame(() => setTimeout(() => img.classList.add('in'), 60)); }
+  else if ((renderHero.tries = (renderHero.tries || 0) + 1) < 12) setTimeout(() => { if (mode === 'bond') renderHero(c, l, f); }, 1500);   // her model is still loading
+  else renderHero.tries = 0;
+}
+
 function renderPaths() {
   const P = paths(), s = P.s, open = P.open(romanceOn());
   const PI = { friend: 'friend', crew: 'crew', romance: 'romance' };

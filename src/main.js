@@ -1111,11 +1111,14 @@ function activate(id) {
   if (!store.get(TK + id, null)) setTimeout(() => { if (current !== id) return; const t = avatar.snapshot(300, 400, portraitColor(id), true); if (t) { try { localStorage.removeItem('cmp_thumb2_' + id); localStorage.removeItem('cmp_thumb3_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);
 }
 let wantModelFor = null;
-const linkInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.vrm,.glb', hidden: true });
+// No file-type filter: iOS doesn't know what a .vrm is and greys it out, so any file can be picked and we check the name ourselves.
+const linkInput = Object.assign(document.createElement('input'), { type: 'file', hidden: true });
+const isModel = f => /\.(vrm|glb)$/i.test(f?.name || '');
 document.body.appendChild(linkInput);
 function askForModel(c) { wantModelFor = c.id; toast(`Pick ${c.name}'s .vrm file. It stays on this phone.`); linkInput.value = ''; linkInput.click(); }
 linkInput.addEventListener('change', async () => {
   const f = linkInput.files[0], id = wantModelFor; if (!f || !id) return;
+  if (!isModel(f)) return toast('That isn\'t a .vrm or .glb file');
   await putModel(id, f.name, f); linked[id] = true;
   if (await switchTo(id)) hello(); else { linked[id] = false; renderCards(); }
 });
@@ -1373,7 +1376,7 @@ function renderCreator() {
   $('#crback').textContent = st ? 'Back' : 'Cancel';
   $('#crnext').textContent = st === 6 ? 'Create ' + (cr.name || 'character') : 'Next';
   $('#crnext').disabled = st === 0 && !cr.model;
-  if (st === 0) b.innerHTML = `<label class="pick"><input type="file" id="crfile" accept=".vrm,.glb"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>${cr.model ? 'Change model' : 'Choose a .vrm model'}</b><span class="note">${cr.model ? '✓ ' + esc(cr.model) + ' is on stage' : 'VRoid, VRM or converted game models. Stays on this phone.'}</span></label>
+  if (st === 0) b.innerHTML = `<label class="pick"><input type="file" id="crfile"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>${cr.model ? 'Change model' : 'Choose a .vrm model'}</b><span class="note">${cr.model ? '✓ ' + esc(cr.model) + ' is on stage' : 'VRoid, VRM or converted game models. Stays on this phone.'}</span></label>
     <p class="note">The background is removed automatically for the character card.</p>`;
   if (st === 1) b.innerHTML = `<div class="grp"><label>Name<input id="crname" maxlength="24" value="${esc(cr.name)}" placeholder="What should we call them?"></label><label>One-line vibe<input id="crtag" maxlength="40" value="${esc(cr.tagline)}" placeholder="e.g. Space pirate with a soft heart"></label></div>` + autofillCard() +
     `<button type="button" class="skiplink" id="crskip">Skip to the end</button>`;
@@ -1481,6 +1484,7 @@ $('#crbody').addEventListener('change', async e => {
   if (e.target.id === 'cradult') { cr.adult = e.target.checked; const g = $('#crspice'); if (g) g.hidden = !cr.adult; return; }
   if (e.target.id === 'crfile') {
     const f = e.target.files[0]; if (!f) return;
+    if (!isModel(f)) return toast('That isn\'t a .vrm or .glb file');
     const name = f.name.replace(/\.(vrm|glb)$/i, '');
     toast('Loading model…', 60000);
     if (await loadModel(URL.createObjectURL(f), name)) { await putModel(cr.id, name, f); cr.model = name; if (!cr.name) cr.name = name.replace(/[_-]+/g, ' ').replace(/\b\w/g, m => m.toUpperCase()).slice(0, 24); renderCreator(); }

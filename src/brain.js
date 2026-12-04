@@ -197,16 +197,19 @@ export async function ask(cfg, sys, msgs, maxTokens) {
   if (p === 'gemini') {
     // newest model first; if this key can't use it (renamed/retired), fall back to the next one
     // a model typed in settings (or remembered from an older version) may be retired: then use the current ones
-    const tries = [model, 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash'].filter((m, i, a) => a.indexOf(m) === i);
+    // busy or out of free quota on one model? the next one has its own free allowance, the Lite ones are rarely busy
+    const tries = [model, 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'].filter((m, i, a) => m && a.indexOf(m) === i);
+    const busy = (st, msg) => st === 429 || st === 500 || st === 503 || /overload|busy|unavailable|exhausted|quota|rate limit|try again/i.test(msg || '');
     const gone = (st, msg) => st === 404 || /no longer available|not found|not supported|deprecated|retired/i.test(msg || '');
     for (const m of tries) {
       res = await fetch(`${base}/models/${m}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: msgs.map(forGemini) }),
       });
-      data = await res.json();
-      if (res.ok) break;
-      if (!gone(res.status, data.error?.message)) throw new Error(data.error?.message || 'AI error ' + res.status);
+      data = await res.json().catch(() => ({}));
+      if (res.ok && data.candidates?.[0]?.content) break;
+      if (res.ok) continue;   // empty answer: try the next model
+      if (!gone(res.status, data.error?.message) && !busy(res.status, data.error?.message)) throw new Error(data.error?.message || 'AI error ' + res.status);
     }
     if (!res.ok) throw new Error(data.error?.message || 'AI error ' + res.status);
     return (data.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('');

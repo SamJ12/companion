@@ -267,7 +267,8 @@ async function perform(reply) {
       if (secret) secretUsed = true;
       if (c) { avatar.queueTalk(c); lastTalk = c; } else avatar.queueTalk(null);   // starts when her voice actually starts
     }
-    await voice.speak(p.text);
+    const tV = performance.now(); voice.tFirst = null; await voice.speak(p.text);
+    if (timing && timing.voice == null && voice.tFirst) { timing.voice = voice.tFirst - tV; showTiming(); }
   }
   avatar.endTalk();
   if (my !== runId) return;
@@ -279,6 +280,13 @@ async function perform(reply) {
   setTimeout(() => { if (my === runId) caption(''); }, 2200);
   setTimeout(() => { if (my === runId) { avatar.setEmotion('neutral'); setMood('neutral'); } }, strong ? 7000 : lastEmo === 'neutral' ? 0 : 3000);
 }
+// Testing: how long each step took for the last message (brain = AI writing her reply, voice = time until her audio starts)
+let timing = null;
+function showTiming() {
+  if (!prefs.timer || !timing) return;
+  const f = ms => (ms / 1000).toFixed(1) + 's';
+  toast(`Brain ${f(timing.brain)}${timing.voice != null ? ' · Voice ' + f(timing.voice) : ''}`, 5000);
+}
 async function send(text) {
   text = text.trim(); if (!text || busy) return;
   clearTimeout(chipsHideT); hideChips();
@@ -288,13 +296,13 @@ async function send(text) {
   bond.saveHistory(history);
   caption('<span id="thinking"><i></i><i></i><i></i></span>');
   avatar.setEmotion('relaxed', 0.5); avatar.listen(true);
-  let reply;
+  let reply; const tB = performance.now(); timing = { brain: 0, voice: null };
   try { reply = await think(brainCfg, profile, history, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }); }
   catch (e) {
     toast(`AI: ${shortErr(e)} · demo brain answered`);
     reply = await think({ provider: 'demo' }, profile, history);
   }
-  avatar.listen(false);
+  avatar.listen(false); timing.brain = performance.now() - tB; if (!voice.cfg.engine || voice.cfg.engine === 'none' || voice.muted) setTimeout(showTiming, 50);
   store.set('lastTalk_' + current, Date.now());
   if (new Date().getHours() >= 19 && history.length >= 10 && !diaryOf(current).some(e => e.date === dayKey())) setTimeout(writeDiary, 8000);   // her evening diary
   const answeredQ = pendingQ; pendingQ = null; pendingChoices = null; pendingMoves = null;
@@ -1082,6 +1090,7 @@ $('#locchk').addEventListener('change', async e => {
   if (p?.city) toast(`Got it: ${p.city}${p.weather ? ', ' + p.weather : ''}.`);
   else { prefs.locate = false; store.set('prefs5', prefs); e.target.checked = false; toast('Location is blocked. Allow it for this app in your phone settings, then try again.', 6500); }
 });
+$('#timerchk').addEventListener('change', e => { prefs.timer = e.target.checked; store.set('prefs5', prefs); });
 $('#capt').addEventListener('change', e => { prefs.captions = e.target.checked; store.set('prefs5', prefs); if (!prefs.captions) caption(''); });
 
 // Characters
@@ -1816,7 +1825,7 @@ function syncProvider() { renderModes(); const p = $('#provider').value, d = PRO
 function fillSettings() {
   $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style; $('#pback').value = profile.backstory || '';
   $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model; provShown = brainCfg.provider;
-  syncProvider(); syncKeyHints(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; renderVis(); $('#locchk').checked = !!prefs.locate; fillMusic();
+  syncProvider(); syncKeyHints(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; $('#timerchk').checked = !!prefs.timer; renderVis(); $('#locchk').checked = !!prefs.locate; fillMusic();
   setSums();
 }
 function setSums() {   // the one-line summaries on the folded Personality and Brain cards

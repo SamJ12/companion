@@ -168,7 +168,7 @@ export class Voice {
     const vis = chars.map((_, i) => viseme(s, i));
     if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
-    const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src;
+    const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src; this.tFirst = this.tFirst || performance.now();
     const an = this.ctx.createAnalyser(); an.fftSize = 512; src.connect(an); an.connect(this.ctx.destination);
     const data = new Uint8Array(an.fftSize);
     this.avatar.setTalking(true);
@@ -321,7 +321,7 @@ export class Voice {
   async playAnalysed(buf) {
     if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
-    const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src;
+    const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src; this.tFirst = this.tFirst || performance.now();
     const an = this.ctx.createAnalyser(); an.fftSize = 1024;
     src.connect(an); an.connect(this.ctx.destination);
     const data = new Uint8Array(an.frequencyBinCount);

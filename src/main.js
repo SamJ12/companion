@@ -748,13 +748,13 @@ function hfNext() { if (!hf.on || hf.tap) return; if (busy) return setTimeout(hf
 // Tap = touch her (only when you actually hit her body), double tap = zoom.
 // Like a person: the first touch is just "hm?", annoyance builds only if you keep going, and it calms down again.
 // How patient she is depends on how close you two are.
-let lastTap = 0;
+let lastTap = 0, menuClosedAt = 0, stageDown = false;   // a tap only counts if it started on her while no menu was open
 const touch = { n: 0, last: 0, said: '' };
 // Drag on her = swing the camera around her (elastic). A drag never counts as a tap.
 {
   const st = $('#stage'); let p0 = null, dragging = false, last = null, ignoreClick = false;
   st.style.touchAction = 'none';
-  st.addEventListener('pointerdown', e => { if (!e.isPrimary) return; p0 = { x: e.clientX, y: e.clientY }; last = { x: e.clientX, y: e.clientY, t: performance.now() }; dragging = false; });
+  st.addEventListener('pointerdown', e => { if (!e.isPrimary) return; stageDown = mode === 'home' && Date.now() - menuClosedAt > 600; p0 = { x: e.clientX, y: e.clientY }; last = { x: e.clientX, y: e.clientY, t: performance.now() }; dragging = false; });
   st.addEventListener('pointermove', e => {
     if (!p0 || !e.isPrimary) return;
     if (!dragging && Math.hypot(e.clientX - p0.x, e.clientY - p0.y) > 9) { dragging = true; try { st.setPointerCapture(e.pointerId); } catch { } }
@@ -768,10 +768,12 @@ const touch = { n: 0, last: 0, said: '' };
 $('#stage').addEventListener('click', e => {
   voice.unlock(); avatar.activity();
   if (closeSheets()) return;
+  if (!stageDown) return;   // the finger came down on a menu (or right as one closed): never poke her through it
+  stageDown = false;
   const now = Date.now(), x = e.clientX, y = e.clientY;
   if (now - lastTap < 320) { avatar.toggleFraming(); lastTap = 0; return; }
   lastTap = now;
-  setTimeout(() => { if (lastTap === now && !busy) onTouch(avatar.hitTest(x, y)); }, 330);
+  setTimeout(() => { if (lastTap === now && !busy && mode === 'home') onTouch(avatar.hitTest(x, y)); }, 330);
 });
 function onTouch(part) {
   if (!part) return;  // tapped the background: nothing
@@ -803,7 +805,7 @@ for (const id of [...PAGES, ...CARDS]) { const sh = $('#sh-' + id); if (sh) sh.i
 $$('.sheet .x').forEach(b => b.addEventListener('click', () => { const id = b.parentElement.id.slice(3); if (id === 'keyhelp' && khFrom) return select(khFrom); select(CARDS.includes(id) ? (page || 'home') : 'home'); }));
 let page = null;  // the full-screen page underneath (Cast / Settings / Profile)
 function select(t) {
-  const prevMode = mode;
+  const prevMode = mode; if (prevMode !== 'home' && t === 'home') menuClosedAt = Date.now();
   if (mode === 'create' && t !== 'create') creatorClosed();
   if (mode === 'talk' && t !== 'talk' && rec) rec.stop();
   const card = CARDS.includes(t);

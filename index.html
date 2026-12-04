@@ -713,16 +713,8 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 body.typing #chips{display:none}
 
 /* voice glow: soft wisps of coloured light drifting in the air along the bottom of the screen, only while you speak */
-#micglow{position:fixed;left:0;right:0;bottom:0;height:40vh;overflow:hidden;z-index:7;pointer-events:none;--lv:0;opacity:0;transition:opacity .3s ease;mix-blend-mode:screen}
-#micglow.on{opacity:min(.85,calc(var(--lv) * 1.4))}
-#micglow i{position:absolute;border-radius:50%;filter:blur(22px);opacity:.95;transform:translate(0,0) scale(calc(.75 + var(--lv) * .45));transition:transform .35s ease-out}
-#micglow i:nth-child(1){left:-16vw;bottom:-5vh;width:34vw;height:18vh;background:radial-gradient(closest-side,#ff3d9a,transparent);animation:mw1 7s ease-in-out infinite alternate}
-#micglow i:nth-child(2){left:-14vw;bottom:14vh;width:22vw;height:20vh;background:radial-gradient(closest-side,#8a3dff,transparent);animation:mw2 9s ease-in-out infinite alternate}
-#micglow i:nth-child(3){left:38%;bottom:-10vh;width:30vw;height:12vh;background:radial-gradient(closest-side,#ff7a3d,transparent);opacity:.45!important;animation:mw1 8s ease-in-out infinite alternate-reverse}
-#micglow i:nth-child(4){right:-14vw;bottom:12vh;width:22vw;height:22vh;background:radial-gradient(closest-side,#2f7dff,transparent);animation:mw2 10s ease-in-out infinite alternate-reverse}
-#micglow i:nth-child(5){right:-16vw;bottom:-5vh;width:34vw;height:18vh;background:radial-gradient(closest-side,#ff8a2a,transparent);animation:mw1 11s ease-in-out infinite alternate}
-@keyframes mw1{0%{translate:0 0}50%{translate:1.5vw -1.5vh}100%{translate:-1vw .8vh}}
-@keyframes mw2{0%{translate:0 0}50%{translate:-1vw -2.5vh}100%{translate:1vw 1.5vh}}
+#micglow{position:fixed;inset:0;width:100vw;height:100vh;z-index:7;pointer-events:none;opacity:0;transition:opacity .4s ease}
+#micglow.on{opacity:1}
 </style>
 </head>
 <body>
@@ -764,7 +756,7 @@ body.typing #chips{display:none}
   </div>
 </section>
 
-<div id="micglow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<canvas id="micglow" aria-hidden="true"></canvas>
 <div id="charveil"><div class="cv"><i class="spin"></i><span>Getting <b></b> ready</span></div></div>
 <section class="sheet glass page" id="sh-bond">
   <div class="sbody">
@@ -884,6 +876,6 @@ body.typing #chips{display:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796352665"></script>
+<script src="app.js?v=1796353028"></script>
 </body>
 </html>

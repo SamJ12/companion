@@ -1,4 +1,5 @@
 const BUILD = '__BUILD__';
+import { GlowFX } from './glowfx.js';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
 import { think, suggestMoves, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
@@ -418,15 +419,17 @@ async function startMusicTalk(opt = {}) {
 }
 
 // ---------- Voice glow: while the mic listens, a soft colour glow rises from the bottom edge and swells with your voice.
+const glowFx = new GlowFX($('#micglow'));
 const glow = { el: $('#micglow'), lv: 0, target: 0, on: false, an: null, buf: null };
 function glowOn(an = null) { glow.on = true; glow.an = an; glow.el.classList.add('on'); if (!glow.raf) glowTick(); }
 function glowOff() { glow.on = false; glow.an = null; glow.el.classList.remove('on'); }
+window.__glow = v => { if (!glow.on) glowOn(); glowBump(v); };
 function glowBump(v) { glow.target = Math.min(1, Math.max(glow.target, v)); }
 function glowTick() {
   glow.raf = requestAnimationFrame(() => {
     if (glow.an) { const b = glow.buf && glow.buf.length === glow.an.fftSize ? glow.buf : (glow.buf = new Float32Array(glow.an.fftSize)); glow.an.getFloatTimeDomainData(b); let e = 0; for (const x of b) e += x * x; const r = Math.sqrt(e / b.length); glowBump(r < 0.012 ? 0 : Math.min(1, (r - 0.012) * 10)); }
     glow.lv += (glow.target - glow.lv) * (glow.target > glow.lv ? 0.4 : 0.12); glow.target *= 0.88;   // silence = gone
-    glow.el.style.setProperty('--lv', glow.lv.toFixed(3));
+    glowFx.draw(glow.lv);
     if (glow.on || glow.lv > 0.01) glowTick(); else glow.raf = null;
   });
 }

@@ -303,7 +303,7 @@ async function sendNow(text) {
   caption('<span id="thinking"><i></i><i></i><i></i></span>');
   avatar.setEmotion('relaxed', 0.5); avatar.listen(true);
   let reply; const tB = performance.now(); timing = { brain: 0, voice: null };
-  try { reply = await think(brainCfg, profile, history, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }); }
+  try { reply = await think({ ...brainCfg, relay: voice.cfg.fishRelay }, profile, history, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }); }
   catch (e) {
     toast(`AI: ${shortErr(e)} · demo brain answered`);
     reply = await think({ provider: 'demo' }, profile, history);
@@ -993,7 +993,7 @@ async function writeDiary() {   // once a day, after you two actually talked: sh
   const convo = history.slice(-24).map(m => (m.role === 'user' ? 'Them: ' : 'Me: ') + (typeof m.content === 'string' ? m.content : m.content.text || '').replace(/\[[^\]]*\]/g, '').trim()).filter(x => x.length > 6).join('\n');
   const sys = `You are ${profile.name}. Personality: ${profile.persona}\nWrite a private diary entry about today with the person you talk to (call them "he" or "she" naturally, or by their name/nickname if you know it). Your own voice, honest, a little raw, lowercase like a real diary, 2-4 sentences: how it felt, something they said, something you didn't say out loud. Also a 2-4 word title. Output ONLY JSON: {"title":"","text":""}`;
   try {
-    const txt = await ask(brainCfg, sys, [{ role: 'user', content: `Today you feel: ${life.s.day?.mood || 'okay'}.\nToday's conversation:\n${convo}` }], 260);
+    const txt = await ask({ ...brainCfg, relay: voice.cfg.fishRelay }, sys, [{ role: 'user', content: `Today you feel: ${life.s.day?.mood || 'okay'}.\nToday's conversation:\n${convo}` }], 260);
     const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
     if (j.text) { const list = diaryOf(id).filter(e => e.date !== today); list.push({ date: today, title: String(j.title || '').slice(0, 60), text: String(j.text).slice(0, 700), mood: life.s.day?.mood || '' }); store.set('diary_' + id, list.slice(-60)); }
   } catch { }
@@ -1321,7 +1321,7 @@ async function opener(minGap = 20 * 60 * 1000) {
   await Promise.race([day, sleep(8000)]);
   if (busy) return false;
   try {
-    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.stage, bond.rel, place));
+    const g = await greet({ ...brainCfg, relay: voice.cfg.fishRelay }, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.stage, bond.rel, place));
     if (!g || busy) return false;
     const clean = extractBond(g).text.replace(/\[told\]/gi, '');
     history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); voice.unlock(); perform(clean); return true;
@@ -1384,7 +1384,7 @@ avatar.onMoment = (clip, dur) => {
     if (brainCfg.provider === 'demo' || Math.random() < 0.4) return stareSay(pool);
     const note = `${MOMENT_NOTE[clip]} (your body really did this, the user saw it). Only if it feels natural, use it to say something, the way a real person would: a small honest remark about yourself (didn't sleep well, long day, that fly), and maybe a question for them. Vary it: do NOT ask them to entertain you or say "tell me something", and don't announce that you're bored. One or two short spoken sentences. Emotion tags as usual.`;
     try {
-      const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(sits there quietly)', history);
+      const g = await greet({ ...brainCfg, relay: voice.cfg.fishRelay }, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(sits there quietly)', history);
       if (!g || !presenceReady()) return;
       const clean = extractBond(g).text.replace(/\[told\]/gi, '');
       history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); perform(clean);
@@ -1401,7 +1401,7 @@ async function breakSilence(again) {
     ? `They've gone quiet for a bit, still here with you. Pick the conversation back up the way a friend would: go back to what you two were just talking about and take it one step further (a thought you had about it, a question about them, a little confession). ${again ? 'You already nudged once; this time keep it light and easy, or just share a small thought, no pressure.' : ''} Don't comment on the silence itself. It's about them.`
     : `They're back with you after a while. Start like a friend who remembers them: pick up something from your last conversation or something you know about them${pick ? ' (or, if nothing fits, this: ' + pick.text + ')' : ''}. Short and warm, about them.`;
   try {
-    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(quiet, looking at you)', history);
+    const g = await greet({ ...brainCfg, relay: voice.cfg.fishRelay }, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(quiet, looking at you)', history);
     if (!g || !presenceReady()) return;
     let clean = extractBond(g).text.replace(/\[told\]/gi, '');
     { const cm = clean.match(/\[choices?:\s*([^\]]+)\]/i); if (cm) { pendingChoices = cm[1].split('|').map(x => x.trim()).filter(Boolean).slice(0, 4); clean = clean.replace(cm[0], ''); } }
@@ -1511,8 +1511,8 @@ Return JSON: {"known":true,"source":"","tagline":"","traits":[],"personality":""
     const text = user + (image ? '\n\nA picture of their 3D model is attached. Use how they look (face, hair, outfit, style) to identify exactly which character this is; if several characters share the name, pick the one that matches the picture.' : '');
     try {
       let txt;
-      try { txt = await ask(brainCfg, sys, [{ role: 'user', content: image ? { text, image } : user }], 1200); }
-      catch (e) { if (!image) throw e; txt = await ask(brainCfg, sys, [{ role: 'user', content: user }], 1200); }   // this AI can't see pictures: name only
+      try { txt = await ask({ ...brainCfg, relay: voice.cfg.fishRelay }, sys, [{ role: 'user', content: image ? { text, image } : user }], 1200); }
+      catch (e) { if (!image) throw e; txt = await ask({ ...brainCfg, relay: voice.cfg.fishRelay }, sys, [{ role: 'user', content: user }], 1200); }   // this AI can't see pictures: name only
       const d = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); apply(d);
     } catch (e) { me.auto = null; if (cr === me) renderCreator(); return toast('Autofill: ' + shortErr(e)); }
   }
@@ -1872,7 +1872,7 @@ $('#check').addEventListener('click', async () => {
   const bc = { provider: $('#provider').value, key: $('#key').value.trim(), base: $('#base').value.trim(), model: $('#model').value.trim() };
   if (bc.provider === 'demo') lines.push('AI brain: set to Demo. Choose "Anthropic Claude" above.');
   else if (!bc.key) lines.push('AI brain: no key entered.');
-  else { try { await think(bc, profile, [{ role: 'user', content: 'Say hi in 3 words.' }]); lines.push('AI brain: working ✓'); } catch (e) { lines.push(`AI brain (${(PROVIDERS[bc.provider]?.label || bc.provider).replace(/\s*\(.*\)/, '')}): ` + shortErr(e)); } }
+  else { try { await think({ ...bc, relay: voice.cfg.fishRelay }, profile, [{ role: 'user', content: 'Say hi in 3 words.' }]); lines.push('AI brain: working ✓'); } catch (e) { lines.push(`AI brain (${(PROVIDERS[bc.provider]?.label || bc.provider).replace(/\s*\(.*\)/, '')}): ` + shortErr(e)); } }
   const vc = voice.cfg;
   const VN = { eleven: 'ElevenLabs', openai: 'OpenAI', deepgram: 'Deepgram', google: 'Google AI Studio', fish: 'Fish Audio' };
   if (vc.engine === 'device') lines.push('Voice: device voice (free). Pick a service in Voice settings for a more natural voice.');

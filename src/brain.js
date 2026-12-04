@@ -154,7 +154,9 @@ function forClaude(m) { if (typeof m.content === 'string') return m; const i = i
 function forGemini(m) { const role = m.role === 'assistant' ? 'model' : 'user'; if (typeof m.content === 'string') return { role, parts: [{ text: m.content }] }; const i = imgParts(m.content.image); return { role, parts: [...(i ? [{ inline_data: { mime_type: i.mime, data: i.data } }] : []), { text: m.content.text }] }; }
 export async function ask(cfg, sys, msgs, maxTokens) {
   const p = cfg.provider;
-  const base = (cfg.base || PROVIDERS[p].base).replace(/\/$/, '');
+  let base = (cfg.base || PROVIDERS[p].base).replace(/\/$/, '');
+  // SambaNova blocks calls from websites: go through your Cloudflare relay (same one as Fish Audio) when it's set
+  if (p === 'sambanova' && !cfg.base && cfg.relay) base = (/^https?:/.test(cfg.relay) ? cfg.relay : 'https://' + cfg.relay).replace(/\/+$/, '') + '/sambanova/v1';
   const model = cfg.model || PROVIDERS[p].model;
   let res, data;
   if (p === 'openai' || p === 'openrouter' || p === 'groq' || p === 'sambanova') {

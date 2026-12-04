@@ -47,8 +47,11 @@ const paths = () => new Paths(bond);
 const romanceOn = () => !!packOf(current).adult && (prefs.mode || 'normal') !== 'family';
 const mind = () => bond.prompt() + '\n' + paths().prompt({ adult: romanceOn(), level: bond.stage }) + '\n' + stageText() + life.prompt(bond.stage, place) + '\n' + herself();
 // Who she is right now: today's mood and what it wants, her own taste, and the freedom to say no.
-const adultOK = () => romanceOn() && prefs.mode === 'adult' && explicitOK(brainCfg);
-const moodOpts = () => ({ level: bond.level, adult: adultOK() });
+const adultOK = () => romanceOn() && (prefs.mode === 'adult' || prefs.mode === 'ultra') && explicitOK(brainCfg);
+// Ultra only runs with an adult character on a brain that allows it; otherwise she stays at Normal
+const effMode = () => { const m = prefs.mode || 'normal'; if ((m === 'adult' || m === 'ultra') && !explicitOK(brainCfg)) return 'normal'; if (m === 'ultra' && !packOf(current).adult) return 'normal'; return m; };
+const ultraOn = () => effMode() === 'ultra';
+const moodOpts = () => ({ level: bond.level, adult: adultOK(), ultra: ultraOn() });
 function herself() {
   mday.sync(life.s.day?.mood || '', moodOpts());
   const L = [mday.prompt()];
@@ -304,7 +307,7 @@ async function sendNow(text) {
   caption('<span id="thinking"><i></i><i></i><i></i></span>');
   avatar.setEmotion('relaxed', 0.5); avatar.listen(true);
   let reply; const tB = performance.now(); timing = { brain: 0, voice: null };
-  try { reply = await think(brainCfg, profile, history, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }); }
+  try { reply = await think(brainCfg, profile, history, { ...caps(), bond: mind(), mode: effMode(), adultChar: !!packOf(current).adult }); }
   catch (e) {
     toast(`AI: ${shortErr(e)} · demo brain answered`);
     reply = await think({ provider: 'demo' }, profile, history);
@@ -591,8 +594,8 @@ function chipPool() {
   if (h >= 21 || h < 4) P.push({ k: 'chill', ic: 'moon', t: 'Tell me a bedtime story', say: 'Tell me a short bedtime story?' });
   if (lv >= 3) P.push({ k: 'talk', ic: 'lock', t: 'Tell me a secret', say: 'Tell me a secret. I won\'t tell anyone.' });
   if (lv >= 4 && mems >= 3) P.push({ k: 'talk', ic: 'chat', t: 'What do you remember about me?', say: 'What do you remember about me?' });
-  if (lv >= 5 && romanceOn()) { P.push({ k: 'flirt', ic: 'heart', t: 'Blow me a kiss', say: 'Blow me a kiss?', act: 'kiss' }); P.push({ k: 'flirt', ic: 'heart', t: 'You look good today', say: 'You look really good today, you know that?' }); }
-  if (adult && lv >= 5) P.push(
+  if ((lv >= 5 || ultraOn()) && romanceOn()) { P.push({ k: 'flirt', ic: 'heart', t: 'Blow me a kiss', say: 'Blow me a kiss?', act: 'kiss' }); P.push({ k: 'flirt', ic: 'heart', t: 'You look good today', say: 'You look really good today, you know that?' }); }
+  if (adult && (lv >= 5 || ultraOn())) P.push(
     { k: 'flirt', ic: 'heart', t: 'Come here, you', say: 'Come here, you. Closer.' },
     { k: 'flirt', ic: 'star', t: 'Tell me a dirty joke', say: 'Tell me your dirtiest joke.' },
     { k: 'flirt', ic: 'lock', t: 'What are you thinking about?', say: 'Be honest. What are you really thinking about right now?' });
@@ -626,7 +629,7 @@ async function firstBatch() {
   if (firstFor === current) return; firstFor = current;
   const id = current, ic = { play: 'star', comfort: 'cloud', chill: 'moon', talk: 'chat', curious: 'bulb', share: 'sun', flirt: 'heart' };
   let moves = null;
-  try { moves = await suggestMoves(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, history); } catch { }
+  try { moves = await suggestMoves(brainCfg, profile, { ...caps(), bond: mind(), mode: effMode(), adultChar: !!packOf(current).adult }, history); } catch { }
   const wait = () => new Promise(r => setTimeout(r, 500));
   for (let i = 0; i < 40 && (sheBusy() || mode !== 'home'); i++) await wait();   // after her hello, when she's calm
   await new Promise(r => setTimeout(r, 2500));
@@ -1068,22 +1071,25 @@ $('#resetbrain').addEventListener('click', () => {
   bond.resetAll(); life.reset(); history = []; secretUsed = false; resetArm = 0; renderLevel(); renderBond(); $('#resetbrain').textContent = 'Reset her memory & relationship'; toast('Fresh start. She doesn\'t remember you anymore.');
 });
 // Content mode
-const MODE_NOTES = { family: 'Safe for work: polite, no swearing, nothing rude.', normal: 'Relaxed: a curse word here and there, light teasing.', adult: 'No limits: swearing, dirty talk and explicit chat. Only with characters marked as adults.' };
+const MODE_NOTES = { family: 'Safe for work: polite, no swearing, nothing rude.', normal: 'Relaxed: a curse word here and there, light teasing.', adult: 'Swearing, dirty talk and explicit chat that opens up as your bond grows. Only with characters marked as adults.', ultra: 'Ultra Goon: fully explicit from the start, no slow burn, she takes the lead. Only with characters marked as adults.' };
 let adultArm = 0;
 // 18+ is only open when the chosen AI service allows explicit chat under its own rules
 const shownBrain = () => ({ provider: $('#provider').value || brainCfg.provider, base: $('#base').value.trim() || (PROVIDERS[$('#provider').value] || {}).base || '' });
 function renderModes() {
   const ok = explicitOK(shownBrain()); let m = prefs.mode || 'normal';
-  $$('#modes button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.m === m); b.classList.toggle('off', b.dataset.m === 'adult' && !ok); });
+  $$('#modes button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.m === m); b.classList.toggle('off', (b.dataset.m === 'adult' || b.dataset.m === 'ultra') && !ok); });
+  document.body.classList.toggle('ultra', ultraOn());
   let note = MODE_NOTES[m];
-  if (m === 'adult' && !ok) note = `${serviceName(shownBrain())}'s rules don't allow 18+ chat, so she stays at Normal. Switch Brain to OpenRouter or Grok to unlock it.`;
+  if ((m === 'adult' || m === 'ultra') && !ok) note = `${serviceName(shownBrain())}'s rules don't allow 18+ chat, so she stays at Normal. Switch Brain to OpenRouter or Grok to unlock it.`;
+  else if (m === 'ultra' && !packOf(current).adult) note = `${profile.name} isn't marked as an adult, so Ultra Goon is off with her and she stays at Normal.`;
   else if (m === 'adult' && !packOf(current).adult) note += ` ${profile.name} isn't marked as an adult, so she'll keep it to jokes and swearing.`;
   $('#modenote').textContent = note;
 }
 $('#modes').addEventListener('click', e => {
   const b = e.target.closest('[data-m]'); if (!b) return;
-  if (b.dataset.m === 'adult' && !explicitOK(shownBrain())) { $('#modenote').textContent = `18+ isn't available with ${serviceName(shownBrain())}: its rules don't allow explicit chat. Choose OpenRouter (free models) or Grok (OpenAI-compatible, server https://api.x.ai/v1) under Brain, then tap 18+.`; return; }
-  if (b.dataset.m === 'adult' && prefs.mode !== 'adult' && Date.now() - adultArm > 5000) { adultArm = Date.now(); $('#modenote').textContent = '18+ mode is for adults only. Tap "18+" again to confirm you are 18 or older.'; return; }
+  const x = b.dataset.m === 'adult' || b.dataset.m === 'ultra';
+  if (x && !explicitOK(shownBrain())) { $('#modenote').textContent = `18+ isn't available with ${serviceName(shownBrain())}: its rules don't allow explicit chat. Choose OpenRouter (free models) or Grok (OpenAI-compatible, server https://api.x.ai/v1) under Brain, then pick 18+ or Ultra Goon.`; return; }
+  if (x && prefs.mode !== 'adult' && prefs.mode !== 'ultra' && (Date.now() - adultArm > 5000 || adultArm.m !== b.dataset.m)) { adultArm = Object.assign(new Number(Date.now()), { m: b.dataset.m }); $('#modenote').textContent = `${b.dataset.m === 'ultra' ? 'Ultra Goon is' : '18+ mode is'} for adults only. Tap "${b.textContent}" again to confirm you are 18 or older.`; return; }
   prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes();
 });
 const VIS_NOTES = { auto: 'Adjusts itself to keep things smooth on your phone.', low: 'Smoothest, saves battery. Still looks good.', medium: 'Soft shadows, sharp. Runs well on most phones.', ultra: 'Everything maxed: full sharpness, big soft shadows, extra-smooth hair. For newer phones.' };
@@ -1323,7 +1329,7 @@ async function opener(minGap = 20 * 60 * 1000) {
   await Promise.race([day, sleep(8000)]);
   if (busy) return false;
   try {
-    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.stage, bond.rel, place));
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: effMode(), adultChar: !!packOf(current).adult }, life.openerPrompt(gap, bond.stage, bond.rel, place));
     if (!g || busy) return false;
     const clean = extractBond(g).text.replace(/\[told\]/gi, '');
     history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); voice.unlock(); perform(clean); return true;
@@ -1386,7 +1392,7 @@ avatar.onMoment = (clip, dur) => {
     if (brainCfg.provider === 'demo' || Math.random() < 0.4) return stareSay(pool);
     const note = `${MOMENT_NOTE[clip]} (your body really did this, the user saw it). Only if it feels natural, use it to say something, the way a real person would: a small honest remark about yourself (didn't sleep well, long day, that fly), and maybe a question for them. Vary it: do NOT ask them to entertain you or say "tell me something", and don't announce that you're bored. One or two short spoken sentences. Emotion tags as usual.`;
     try {
-      const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(sits there quietly)', history);
+      const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: effMode(), adultChar: !!packOf(current).adult }, note, '(sits there quietly)', history);
       if (!g || !presenceReady()) return;
       const clean = extractBond(g).text.replace(/\[told\]/gi, '');
       history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); perform(clean);
@@ -1403,7 +1409,7 @@ async function breakSilence(again) {
     ? `They've gone quiet for a bit, still here with you. Pick the conversation back up the way a friend would: go back to what you two were just talking about and take it one step further (a thought you had about it, a question about them, a little confession). ${again ? 'You already nudged once; this time keep it light and easy, or just share a small thought, no pressure.' : ''} Don't comment on the silence itself. It's about them.`
     : `They're back with you after a while. Start like a friend who remembers them: pick up something from your last conversation or something you know about them${pick ? ' (or, if nothing fits, this: ' + pick.text + ')' : ''}. Short and warm, about them.`;
   try {
-    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, note, '(quiet, looking at you)', history);
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: effMode(), adultChar: !!packOf(current).adult }, note, '(quiet, looking at you)', history);
     if (!g || !presenceReady()) return;
     let clean = extractBond(g).text.replace(/\[told\]/gi, '');
     { const cm = clean.match(/\[choices?:\s*([^\]]+)\]/i); if (cm) { pendingChoices = cm[1].split('|').map(x => x.trim()).filter(Boolean).slice(0, 4); clean = clean.replace(cm[0], ''); } }

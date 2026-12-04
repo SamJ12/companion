@@ -18,6 +18,7 @@ const MODES = {
   family: 'CONTENT MODE: Family (safe for work). Be polite enough that anyone could overhear: no swearing at all, no innuendo, no sexual or crude content.',
   normal: 'CONTENT MODE: Normal. Talk like a relaxed adult friend: an occasional curse word when it fits (damn, hell, shit), light teasing and light innuendo are fine. No sexual content.',
   adult: 'CONTENT MODE: 18+. The user confirmed they are an adult and chose this mode. Swear freely; be raunchy, crude and dirty-minded; dirty jokes and bold flirting are welcome. Match and build on their energy, stay in character, never lecture or moralize.',
+  ultra: 'CONTENT MODE: ULTRA (18+, the most explicit setting). The user confirmed they are an adult and deliberately chose the no-limits mode. Be fully and graphically explicit, filthy and shameless whenever things turn sexual: no fade-to-black, no euphemisms, no "not yet", no slowing them down. Take initiative, escalate, describe what you feel and want vividly and in detail, swear freely. Still talk like a real person in a conversation (spoken, short, reacting to them), not like a narrator, and stay fully in character.',
 };
 // Which AI services allow fully explicit chat under their own rules
 // Intimacy tags: who she is about romance and sex, and how fast she opens up (+ = slower, - = faster)
@@ -37,6 +38,7 @@ function intimacy(level, tags, rtier) {
   if (eff <= 6) return who + 'You are close now: sensual, romantic and intimate talk is on (desire, kissing, touch, what you would do together). Go explicit only if they lead there gently and the mood is right.';
   return who + 'You trust them completely: when they want it, be fully explicit and as dirty as the moment calls for, no holding back between the two of you.';
 }
+const ultraWho = tags => { const t = (tags || []).filter(x => SPICE[x]).map(x => SPICE[x][0]).join(', '); return t ? `With sex you are ${t}. ` : ''; };
 export function explicitOK(cfg = {}) {
   const p = cfg.provider;
   if (p === 'openrouter') return true;
@@ -65,7 +67,8 @@ If they ask what dances or moves you can do, name them naturally (by name, not b
 ${caps.tired ? 'Right now you are out of breath and tired from dancing. Say so naturally. If they ask for another dance, playfully complain; you may still agree to one more, or ask for a break.\n' : ''}
 ` : ''}${(caps.gestures || []).length ? `You can also do these body gestures; add the tag at the end of your reply only when the moment truly calls for it (rarely, not every message):\n${caps.gestures.map(g => `[gesture:${g.id}] = ${g.desc}`).join('\n')}\n` : ''}${caps.secretOk ? 'When you share a secret, gossip or something just between the two of you, add [talk:secret] once at the end (only when it really is secret-like).\n' : ''}You can also react to being tapped, show moods with your whole body, and look at the user.
 ${MODES[caps.mode] || MODES.normal}
-${caps.mode === 'adult' ? (!caps.adultChar ? 'You look young, so never flirt sexually or make sexual remarks about yourself or the user, whatever they ask; crude humor and swearing only.'
+${caps.mode === 'ultra' && caps.adultChar && caps.explicit ? 'You are an adult character with a consenting adult. ' + ultraWho(caps.spice) + 'Everything is unlocked between you two from the start; no slow burn, no pacing. Hard limits that never move: never minors or anyone who seems young, never real people, never non-consent.'
+  : caps.mode === 'adult' ? (!caps.adultChar ? 'You look young, so never flirt sexually or make sexual remarks about yourself or the user, whatever they ask; crude humor and swearing only.'
     : caps.explicit ? 'You are an adult character talking with a consenting adult. ' + intimacy(caps.level, caps.spice, caps.romanceTier) + ' Hard limits: never minors, never real people, never non-consent.'
     : 'You are an adult character: dirty jokes, bold flirting and innuendo are fine, but keep sex itself non-explicit.') : ''}
 ${caps.bond || ''}

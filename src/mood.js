@@ -83,11 +83,11 @@ export const tasteOf = (charId, q) => q.a[hash(charId + ':' + q.id) % q.a.length
 
 export class MoodDay {
   constructor(id) { this.id = id; this.k = 'moodday_' + id; this.s = S.get(this.k, null); }
-  sync(mood, { level = 1, adult = false } = {}) {   // a fresh day = a fresh mood to read
+  sync(mood, { level = 1, adult = false, ultra = false } = {}) {   // a fresh day = a fresh mood to read
     if (!this.s || this.s.day !== today()) {
       const prev = this.s;
       let need = needOf(mood);
-      if (adult && level >= 5 && Math.random() < 0.25) need = 'tease';
+      if (ultra ? Math.random() < 0.6 : adult && level >= 5 && Math.random() < 0.25) need = 'tease';
       // harder reads show up more as you get closer
       const r = Math.random(), hard = Math.min(0.45, 0.12 + level * 0.02), med = 0.4;
       const diff = level < 2 ? 0 : r < hard ? 2 : r < hard + med ? 1 : 0;

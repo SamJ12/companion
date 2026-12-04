@@ -7,6 +7,7 @@ export const PROVIDERS = {
   demo: { label: 'Demo (no key needed)' },
   openai: { label: 'OpenAI-compatible (OpenAI, OpenRouter, Groq, Ollama…)', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
   openrouter: { label: 'OpenRouter (free models)', base: 'https://openrouter.ai/api/v1', model: 'openrouter/free' },
+  sambanova: { label: 'SambaNova Cloud', base: 'https://api.sambanova.ai/v1', model: 'Meta-Llama-3.3-70B-Instruct' },
   groq: { label: 'Groq (fast, free tier)', base: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b' },
   anthropic: { label: 'Anthropic Claude', base: 'https://api.anthropic.com/v1', model: 'claude-haiku-4-5' },
   gemini: { label: 'Google AI Studio (Gemini)', base: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-3.8-flash' },
@@ -44,7 +45,7 @@ export function explicitOK(cfg = {}) {
 }
 export function serviceName(cfg = {}) {
   const host = (cfg.base || '').toLowerCase();
-  return { anthropic: 'Claude', gemini: 'Google Gemini', openrouter: 'OpenRouter', groq: 'Groq', demo: 'Demo' }[cfg.provider] || (/x\.ai/.test(host) ? 'Grok' : /openai\.com/.test(host) || !host ? 'OpenAI' : 'this service');
+  return { anthropic: 'Claude', gemini: 'Google Gemini', openrouter: 'OpenRouter', groq: 'Groq', sambanova: 'SambaNova', demo: 'Demo' }[cfg.provider] || (/x\.ai/.test(host) ? 'Grok' : /openai\.com/.test(host) || !host ? 'OpenAI' : 'this service');
 }
 export function systemPrompt(p, caps = {}) {
   const dances = (caps.dances || []).map(d => `[dance:${d.id}] = ${d.name}: ${d.desc}`).join('\n');
@@ -156,7 +157,7 @@ export async function ask(cfg, sys, msgs, maxTokens) {
   const base = (cfg.base || PROVIDERS[p].base).replace(/\/$/, '');
   const model = cfg.model || PROVIDERS[p].model;
   let res, data;
-  if (p === 'openai' || p === 'openrouter' || p === 'groq') {
+  if (p === 'openai' || p === 'openrouter' || p === 'groq' || p === 'sambanova') {
     // OpenRouter: free models come and go, so if the chosen one is gone/busy, fall back to its free router
     const tries = p === 'openrouter' ? [model, 'openrouter/free', 'openrouter/free'] : [model];   // the free router picks a different model each try
     for (let ti = 0; ti < tries.length; ti++) {
@@ -172,10 +173,10 @@ export async function ask(cfg, sys, msgs, maxTokens) {
       data = await res.json().catch(() => ({}));
       if (res.ok && (data.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim()) break;
       // Groq retires models often: if hers is gone, ask Groq what it has now and use the best chat model
-      if (p === 'groq' && !res.ok && tries.length === 1 && [400, 404].includes(res.status) && /model|decommission|not exist|not found/i.test(data.error?.message || '')) {
+      if ((p === 'groq' || p === 'sambanova') && !res.ok && tries.length === 1 && [400, 404].includes(res.status) && /model|decommission|not exist|not found/i.test(data.error?.message || '')) {
         const list = await fetch(base + '/models', { headers: { Authorization: 'Bearer ' + cfg.key } }).then(r => r.json()).catch(() => ({}));
         const ids = (list.data || []).map(x => x.id).filter(id => !/whisper|guard|tts|orpheus|playai|safeguard|compound/i.test(id));
-        const pick = ['openai/gpt-oss-120b', 'moonshotai/kimi', 'qwen', 'meta-llama/llama-4', 'openai/gpt-oss-20b'].map(k => ids.find(id => id.includes(k))).find(Boolean) || ids[0];
+        const pick = ['openai/gpt-oss-120b', 'gpt-oss-120b', 'Meta-Llama-3.3-70B', 'Llama-4', 'DeepSeek-V3', 'moonshotai/kimi', 'qwen', 'meta-llama/llama-4', 'openai/gpt-oss-20b'].map(k => ids.find(id => id.includes(k))).find(Boolean) || ids[0];
         if (pick && pick !== m) { tries.push(pick); continue; }
       }
       if (!(p === 'openrouter' && (res.ok || [400, 404, 429, 502, 503].includes(res.status)))) break;

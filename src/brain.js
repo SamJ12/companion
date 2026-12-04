@@ -92,9 +92,29 @@ export function parseReply(text) {
   return res;
 }
 
+// Clean, alternating history: back-to-back lines from the same side are joined (free models get confused otherwise
+// and start writing both sides of the conversation).
+export function tidy(history) {
+  const out = [];
+  for (const m of history) { const c = typeof m.content === 'string' ? m.content : (m.content?.text || ''); if (!c.trim()) continue;
+    const last = out[out.length - 1]; if (last && last.role === m.role) last.content += '\n' + c; else out.push({ role: m.role, content: c }); }
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+// Only her own line: if the model kept going and wrote the user's turn (or another turn of hers), cut it there.
+export function ownLine(text, name) {
+  const n = (name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cut = text.search(new RegExp(`(^|\\n)\\s*(user|you|me|human|him|her|${n || 'zzzz'})\\s*[:：]`, 'i'));
+  let t = cut > 0 ? text.slice(0, cut) : text;
+  t = t.replace(new RegExp(`^\\s*${n || 'zzzz'}\\s*[:：]\\s*`, 'i'), '');   // "Panam: ..." prefix
+  return t.trim() || text.trim();
+}
 export async function think(cfg, profile, history, caps = {}) {
   if (cfg.provider === 'demo') return demoReply(profile, history);
-  return ask(cfg, systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }), history.slice(-30), 260);
+  // give up after 25s: a frozen free model must never block the conversation
+  const out = await Promise.race([ask(cfg, systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }), tidy(history.slice(-30)), 260),
+    new Promise((_, bad) => setTimeout(() => bad(new Error('timed out')), 25000))]);
+  return ownLine(out, profile.name);
 }
 
 // A short greeting when they come back, recalling something she remembers (level 3 reward).
@@ -102,8 +122,8 @@ export async function greet(cfg, profile, caps, opener, userMsg = '(opens the ap
   if (cfg.provider === 'demo') return null;
   const sys = systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }) + '\n' + (opener || 'The user just opened the app again after a while. Greet them warmly in ONE or TWO short sentences and naturally bring up ONE specific thing you remember about them (ask how it went, or follow up). Emotion tags as usual.');
   // with the recent conversation, so what she says picks up where you left off instead of starting from nowhere
-  const recent = hist.slice(-16); while (recent.length && recent[0].role !== 'user') recent.shift();
-  return ask(cfg, sys, [...recent, { role: 'user', content: userMsg }], 200);
+  const recent = tidy(hist.slice(-16)); if (recent.length && recent[recent.length - 1].role === 'user') recent.pop();
+  return ownLine(await ask(cfg, sys, [...recent, { role: 'user', content: userMsg }], 200), profile.name);
 }
 
 // Ideas for what YOU could say to her right now (the first bubbles when you arrive), from the recent conversation.

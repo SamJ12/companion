@@ -287,8 +287,14 @@ function showTiming() {
   const f = ms => (ms / 1000).toFixed(1) + 's';
   toast(`Brain ${f(timing.brain)}${timing.voice != null ? ' · Voice ' + f(timing.voice) : ''}`, 5000);
 }
+let queued = null;   // a message you sent while she was still thinking: it goes next, never lost
 async function send(text) {
-  text = text.trim(); if (!text || busy) return;
+  text = text.trim(); if (!text) return;
+  if (busy) { queued = text; toast('Got it, one sec'); return; }
+  try { await sendNow(text); } catch (e) { console.warn(e); busy = false; caption(''); }
+  finally { busy = false; if (queued) { const q = queued; queued = null; setTimeout(() => send(q), 150); } }
+}
+async function sendNow(text) {
   clearTimeout(chipsHideT); hideChips();
   voice.unlock(); voice.stop(); runId++; avatar.stopPerform(); avatar.activity();
   busy = true;

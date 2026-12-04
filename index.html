@@ -711,6 +711,18 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 /* hidden bubbles must never catch a tap (they sat invisibly over the message bar and sent their line) */
 #chips:not(.on) *,#chips.leaving *,body.paged #chips *,body.typing #chips *,body.carded #chips *{pointer-events:none!important}
 body.typing #chips{display:none}
+
+/* voice glow: rises from the bottom edge while you speak, breathing with your voice */
+#micglow{position:fixed;left:-10%;right:-10%;bottom:-6vh;height:46vh;z-index:2;pointer-events:none;opacity:0;transform:translateY(40px) scaleY(.6);transform-origin:50% 100%;
+  transition:opacity .5s ease,transform .7s cubic-bezier(.22,1.2,.36,1);--lv:0}
+#micglow.on{opacity:calc(.45 + var(--lv) * .55);transform:translateY(calc(18px - var(--lv) * 26px)) scaleY(calc(.82 + var(--lv) * .32))}
+#micglow i{position:absolute;inset:0;border-radius:50% 50% 0 0/100% 100% 0 0;filter:blur(38px);
+  background:conic-gradient(from var(--ga,0deg) at 50% 120%,#ff6fb1,#a77bff,#4fb3ff,#5fe3c0,#ffb35c,#ff6fb1);
+  -webkit-mask-image:radial-gradient(70% 100% at 50% 100%,#000 25%,rgba(0,0,0,.5) 55%,transparent 75%);mask-image:radial-gradient(70% 100% at 50% 100%,#000 25%,rgba(0,0,0,.5) 55%,transparent 75%)}
+#micglow i:nth-child(2){filter:blur(18px);opacity:calc(.25 + var(--lv) * .6);transform:scale(.7,.55);transform-origin:50% 100%;background:radial-gradient(60% 80% at 50% 100%,rgba(255,255,255,.55),transparent 70%)}
+@property --ga{syntax:'<angle>';inherits:true;initial-value:0deg}
+#micglow.on i:first-child{animation:mgspin 8s linear infinite}
+@keyframes mgspin{to{--ga:360deg}}
 </style>
 </head>
 <body>
@@ -752,6 +764,7 @@ body.typing #chips{display:none}
   </div>
 </section>
 
+<div id="micglow" aria-hidden="true"><i></i><i></i></div>
 <div id="charveil"><div class="cv"><i class="spin"></i><span>Getting <b></b> ready</span></div></div>
 <section class="sheet glass page" id="sh-bond">
   <div class="sbody">
@@ -871,6 +884,6 @@ body.typing #chips{display:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796349580"></script>
+<script src="app.js?v=1796352035"></script>
 </body>
 </html>

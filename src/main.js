@@ -389,6 +389,7 @@ async function startMusicTalk(opt = {}) {
   mr.ondataavailable = e => e.data.size && parts.push(e.data);
   // voice detection on top of the music: learn the room+music level first, then wait for you to rise above it
   const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 1024; src.connect(an);
+  glowOn(an);
   const buf = new Float32Array(an.fftSize); let base = 0, n = 0, spoke = false, quietFor = 0, t0 = performance.now(), ended = false;
   const level = () => { an.getFloatTimeDomainData(buf); let e = 0; for (const v of buf) e += v * v; return Math.sqrt(e / buf.length); };
   const finish = () => { if (ended) return; ended = true; clearInterval(tick); try { mr.stop(); } catch { } };
@@ -416,6 +417,20 @@ async function startMusicTalk(opt = {}) {
   return true;
 }
 
+// ---------- Voice glow: while the mic listens, a soft colour glow rises from the bottom edge and swells with your voice.
+const glow = { el: $('#micglow'), lv: 0, target: 0, on: false, an: null, buf: null };
+function glowOn(an = null) { glow.on = true; glow.an = an; glow.el.classList.add('on'); if (!glow.raf) glowTick(); }
+function glowOff() { glow.on = false; glow.an = null; glow.el.classList.remove('on'); }
+function glowBump(v) { glow.target = Math.min(1, Math.max(glow.target, v)); }
+function glowTick() {
+  glow.raf = requestAnimationFrame(() => {
+    if (glow.an) { const b = glow.buf && glow.buf.length === glow.an.fftSize ? glow.buf : (glow.buf = new Float32Array(glow.an.fftSize)); glow.an.getFloatTimeDomainData(b); let e = 0; for (const x of b) e += x * x; glowBump(Math.min(1, Math.sqrt(e / b.length) * 9)); }
+    glow.lv += (glow.target - glow.lv) * (glow.target > glow.lv ? 0.35 : 0.08); glow.target *= 0.92;
+    glow.el.style.setProperty('--lv', glow.lv.toFixed(3));
+    if (glow.on || glow.lv > 0.01) glowTick(); else glow.raf = null;
+  });
+}
+const mic$ = $('#mic'); new MutationObserver(() => { if (mic$.classList.contains('live')) { if (!glow.on) glowOn(); } else glowOff(); }).observe(mic$, { attributes: true, attributeFilter: ['class'] });
 function startTalk(opt = {}) {
   // Music playing and a Google key saved: use the music-friendly mic so the music keeps its full sound.
   if (mrec) { mrec.finish(); return; }
@@ -434,7 +449,8 @@ function startTalk(opt = {}) {
     avatar.listen(true); $('#mic').classList.add('live');
     let finalText = '';
     r.onstart = () => { r.live = true; if (hf.on) { hf.tap = false; nav.classList.add('listening'); caption('<span style="opacity:.6">Listening…</span>'); } };
-    r.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(''); finalText = t; caption('<span style="opacity:.7">' + esc(t) + '</span>'); };
+    r.onsoundstart = () => glowBump(0.35); r.onspeechstart = () => glowBump(0.6);
+    r.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(''); glowBump(Math.min(1, 0.45 + Math.max(0, t.length - finalText.length) * 0.06)); finalText = t; caption('<span style="opacity:.7">' + esc(t) + '</span>'); };
     r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return;
       if (hf.on && opt.auto) { hf.tap = true; return; }  // iPhone may refuse to restart on its own: fall back to tap-to-talk
       toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Mic is blocked. In Safari tap "aA" › Website Settings › Microphone › Allow, then reload.' : 'Mic problem: ' + e.error, 7000); };

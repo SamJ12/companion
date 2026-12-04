@@ -333,8 +333,8 @@ async function sendNow(text) {
   bond.saveHistory(history);
   busy = false; refreshChips(pendingChoices?.length ? 250 : 2500);
   if (brainCfg.provider === 'demo') bond.remember(guessFacts(userText));
-  else if (life.s.undigested >= 3) life.digest(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
-  if (brainCfg.provider !== 'demo') life.ensureDay(brainCfg, profile, nowContext(place)).catch(() => { });   // a new day started mid-chat
+  else if (life.s.undigested >= 3) life.digest({ ...brainCfg, relay: voice.cfg.fishRelay }, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { });
+  if (brainCfg.provider !== 'demo') life.ensureDay({ ...brainCfg, relay: voice.cfg.fishRelay }, profile, nowContext(place)).catch(() => { });   // a new day started mid-chat
   await perform(reply);
   checkLevel();
 }
@@ -624,7 +624,7 @@ async function firstBatch() {
   if (firstFor === current) return; firstFor = current;
   const id = current, ic = { play: 'star', comfort: 'cloud', chill: 'moon', talk: 'chat', curious: 'bulb', share: 'sun', flirt: 'heart' };
   let moves = null;
-  try { moves = await suggestMoves(brainCfg, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, history); } catch { }
+  try { moves = await suggestMoves({ ...brainCfg, relay: voice.cfg.fishRelay }, profile, { ...caps(), bond: mind(), mode: (prefs.mode === 'adult' && !explicitOK(brainCfg)) ? 'normal' : (prefs.mode || 'normal'), adultChar: !!packOf(current).adult }, history); } catch { }
   const wait = () => new Promise(r => setTimeout(r, 500));
   for (let i = 0; i < 40 && (sheBusy() || mode !== 'home'); i++) await wait();   // after her hello, when she's calm
   await new Promise(r => setTimeout(r, 2500));
@@ -1316,7 +1316,7 @@ async function opener(minGap = 20 * 60 * 1000) {
   const gap = life.noteOpen();
   if (brainCfg.provider === 'demo') return false;
   await Promise.race([refreshPlace(), sleep(4000)]);
-  const day = life.ensureDay(brainCfg, profile, nowContext(place)).catch(() => null);
+  const day = life.ensureDay({ ...brainCfg, relay: voice.cfg.fishRelay }, profile, nowContext(place)).catch(() => null);
   if (!bond.rel.msgs || gap < minGap || busy) return false;
   await Promise.race([day, sleep(8000)]);
   if (busy) return false;
@@ -1329,7 +1329,7 @@ async function opener(minGap = 20 * 60 * 1000) {
 }
 // Coming back to the app after a few hours counts as seeing each other again.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (life.s.undigested && brainCfg.provider !== 'demo') life.digest(brainCfg, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { }); return; }  // leaving: save where you left off
+  if (document.hidden) { if (life.s.undigested && brainCfg.provider !== 'demo') life.digest({ ...brainCfg, relay: voice.cfg.fishRelay }, history, bond.mem.map(x => x.text)).then(f => bond.remember(f)).catch(() => { }); return; }  // leaving: save where you left off
   if ($('#loading').classList.contains('done') && !busy) opener(30 * 60 * 1000);
 });
 // ---------- Presence: when you just sit there looking at her, she doesn't stay still like an object.

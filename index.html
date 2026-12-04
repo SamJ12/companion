@@ -712,17 +712,17 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 #chips:not(.on) *,#chips.leaving *,body.paged #chips *,body.typing #chips *,body.carded #chips *{pointer-events:none!important}
 body.typing #chips{display:none}
 
-/* voice glow: a thin light that hugs the bottom edges of the screen (like the phone's own outline), only while sound comes in */
-@property --ga{syntax:'<angle>';inherits:true;initial-value:0deg}
-#micglow{position:fixed;inset:0;z-index:7;pointer-events:none;--lv:0;opacity:0;transition:opacity .25s ease;
-  -webkit-mask-image:linear-gradient(0deg,#000 0%,#000 8%,rgba(0,0,0,.5) 22%,transparent 38%);mask-image:linear-gradient(0deg,#000 0%,#000 8%,rgba(0,0,0,.5) 22%,transparent 38%)}
-#micglow.on{opacity:min(1,calc(var(--lv) * 1.6))}
-#micglow i{position:absolute;inset:0;border-radius:var(--sr,46px);padding:calc(1.5px + var(--lv) * 2.5px);
-  background:conic-gradient(from var(--ga,0deg),#7cc8ff,#b49cff,#ff8fcf,#ffc38a,#7cf0d0,#7cc8ff);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-#micglow i:nth-child(2){padding:calc(6px + var(--lv) * 12px);filter:blur(calc(10px + var(--lv) * 10px));opacity:.7}
-#micglow.on i{animation:mgspin 6s linear infinite}
-@keyframes mgspin{to{--ga:360deg}}
+/* voice glow: soft wisps of coloured light drifting in the air along the bottom of the screen, only while you speak */
+#micglow{position:fixed;left:0;right:0;bottom:0;height:34vh;z-index:7;pointer-events:none;--lv:0;opacity:0;transition:opacity .3s ease;mix-blend-mode:screen}
+#micglow.on{opacity:min(.85,calc(var(--lv) * 1.4))}
+#micglow i{position:absolute;border-radius:50%;filter:blur(26px);opacity:.75;transform:translate(0,0) scale(calc(.75 + var(--lv) * .45));transition:transform .35s ease-out}
+#micglow i:nth-child(1){left:-8%;bottom:-6%;width:38vw;height:20vh;background:radial-gradient(closest-side,#7cc8ff,transparent);animation:mw1 7s ease-in-out infinite alternate}
+#micglow i:nth-child(2){left:18%;bottom:-9%;width:30vw;height:14vh;background:radial-gradient(closest-side,#b49cff,transparent);animation:mw2 9s ease-in-out infinite alternate}
+#micglow i:nth-child(3){left:42%;bottom:-8%;width:26vw;height:15vh;background:radial-gradient(closest-side,#ff9ad5,transparent);animation:mw1 8s ease-in-out infinite alternate-reverse}
+#micglow i:nth-child(4){right:14%;bottom:-9%;width:30vw;height:14vh;background:radial-gradient(closest-side,#ffc38a,transparent);animation:mw2 10s ease-in-out infinite alternate-reverse}
+#micglow i:nth-child(5){right:-8%;bottom:-6%;width:36vw;height:22vh;background:radial-gradient(closest-side,#7cf0d0,transparent);animation:mw1 11s ease-in-out infinite alternate}
+@keyframes mw1{0%{translate:0 0}50%{translate:4vw -2vh}100%{translate:-3vw 1vh}}
+@keyframes mw2{0%{translate:0 0}50%{translate:-5vw -3vh}100%{translate:3vw 0}}
 </style>
 </head>
 <body>
@@ -764,7 +764,7 @@ body.typing #chips{display:none}
   </div>
 </section>
 
-<div id="micglow" aria-hidden="true"><i></i><i></i></div>
+<div id="micglow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <div id="charveil"><div class="cv"><i class="spin"></i><span>Getting <b></b> ready</span></div></div>
 <section class="sheet glass page" id="sh-bond">
   <div class="sbody">
@@ -884,6 +884,6 @@ body.typing #chips{display:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796352327"></script>
+<script src="app.js?v=1796352543"></script>
 </body>
 </html>

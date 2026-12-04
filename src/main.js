@@ -424,8 +424,8 @@ function glowOff() { glow.on = false; glow.an = null; glow.el.classList.remove('
 function glowBump(v) { glow.target = Math.min(1, Math.max(glow.target, v)); }
 function glowTick() {
   glow.raf = requestAnimationFrame(() => {
-    if (glow.an) { const b = glow.buf && glow.buf.length === glow.an.fftSize ? glow.buf : (glow.buf = new Float32Array(glow.an.fftSize)); glow.an.getFloatTimeDomainData(b); let e = 0; for (const x of b) e += x * x; glowBump(Math.min(1, Math.sqrt(e / b.length) * 9)); }
-    glow.lv += (glow.target - glow.lv) * (glow.target > glow.lv ? 0.35 : 0.08); glow.target *= 0.92;
+    if (glow.an) { const b = glow.buf && glow.buf.length === glow.an.fftSize ? glow.buf : (glow.buf = new Float32Array(glow.an.fftSize)); glow.an.getFloatTimeDomainData(b); let e = 0; for (const x of b) e += x * x; const r = Math.sqrt(e / b.length); glowBump(r < 0.012 ? 0 : Math.min(1, (r - 0.012) * 10)); }
+    glow.lv += (glow.target - glow.lv) * (glow.target > glow.lv ? 0.4 : 0.12); glow.target *= 0.88;   // silence = gone
     glow.el.style.setProperty('--lv', glow.lv.toFixed(3));
     if (glow.on || glow.lv > 0.01) glowTick(); else glow.raf = null;
   });

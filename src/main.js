@@ -1767,18 +1767,27 @@ const bgb = bgw.querySelector('.bgb');
 let customBg = null;
 function renderScenes() {
   $('#scenes').innerHTML = Object.entries(SCENES).map(([k, g]) => `<button type="button" class="sc" data-s="${k}" style="background:${g[0]}" aria-label="${g[1]} scene" title="${g[1]}"></button>`).join('')
-    + (customBg ? `<button type="button" class="sc" data-s="custom" style="background:center/cover no-repeat url(${customBg})" aria-label="Your picture"></button>` : '')
-    + `<label class="sc add" aria-label="Use your own picture"><input type="file" accept="image/*" id="bgfile" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></label>`;
+    + (customBg ? `<button type="button" class="sc" data-s="custom" style="background:center/cover no-repeat url(${prefs.customKind === 'video' ? bgThumb || '' : customBg})" aria-label="Your picture"></button>` : '')
+    + `<label class="sc add" aria-label="Use your own picture"><input type="file" accept="image/*,video/*" id="bgfile" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></label>`;
   $$('.sc').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === prefs.scene));
 }
 $('#scenes').addEventListener('click', e => { const b = e.target.closest('.sc[data-s]'); if (!b) return; prefs.scene = b.dataset.s; applyScene(); store.set('prefs5', prefs); });
 $('#scenes').addEventListener('change', async e => {
   if (e.target.id !== 'bgfile') return; const f = e.target.files[0]; if (!f) return;
   await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'bg:custom')).catch(() => { });
-  if (customBg) URL.revokeObjectURL(customBg); customBg = URL.createObjectURL(f);
+  if (customBg) URL.revokeObjectURL(customBg); customBg = URL.createObjectURL(f); prefs.customKind = bgKind(f);
   prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; prefs.scene = 'custom'; store.set('prefs5', prefs); applyScene();
 });
-function imageInfo(url) {
+// GIFs and videos play on the wall; the first frame is used for her lighting and the UI tone
+const bgKind = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name || '') ? 'video' : /gif/.test(f.type) || /\.gif$/i.test(f.name || '') ? 'gif' : 'image';
+function firstFrame(url) {
+  return new Promise(ok => { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    v.onloadeddata = () => { const c = document.createElement('canvas'); c.width = Math.min(640, v.videoWidth); c.height = Math.round(c.width * v.videoHeight / v.videoWidth); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.8)); };
+    v.onerror = () => ok(url); setTimeout(() => ok(url), 6000); });
+}
+let bgThumb = null;
+async function imageInfo(url) { if (prefs.customKind === 'video') url = bgThumb = await firstFrame(url); return imageInfo0(url); }
+function imageInfo0(url) {
   // Colours for her lighting + which UI tone fits. The tone is judged only where the UI actually sits (top pill, bottom bar),
   // after the vignette darkens those areas; dark glass wins unless that area is genuinely bright.
   return new Promise(ok => { const im = new Image(); im.onload = () => {
@@ -1812,7 +1821,7 @@ function imageInfo(url) {
       neon: neon && best > 0.12 ? { c: hex(neon.c), x: +neon.x.toFixed(2), s: +Math.min(1, best).toFixed(2) } : null }); };
     im.onerror = () => ok({ v: 3, tone: 'dark', avg: '#808080', hi: '#ffffff', lum: 0.4 }); im.src = url; });
 }
-(async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); if (!prefs.customPic || prefs.customPic.v !== 4) { prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; store.set('prefs5', prefs); } if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
+(async () => { const r = await idb('readonly', st => st.get('bg:custom')).catch(() => null); if (r?.blob) { customBg = URL.createObjectURL(r.blob); prefs.customKind = bgKind({ type: r.blob.type, name: r.name }); if (prefs.customKind === 'video') bgThumb = await firstFrame(customBg); if (!prefs.customPic || prefs.customPic.v !== 4) { prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; store.set('prefs5', prefs); } if (prefs.scene === 'custom') applyScene(); else renderScenes(); } })();
 function applyScene() {
   if (!SCENES[prefs.scene] && !(prefs.scene === 'custom' && customBg)) prefs.scene = prefs.scene === 'custom' ? prefs.scene : 'black';
   const custom = prefs.scene === 'custom';
@@ -1820,7 +1829,7 @@ function applyScene() {
   const dark = custom ? (prefs.customTone || 'dark') === 'dark' : prefs.scene === 'black';
   document.documentElement.dataset.tone = dark ? 'dark' : 'light';
   renderScenes(); avatar.setLightMood(prefs.scene, custom ? prefs.customPic : null);
-  const use3d = custom && !!customBg; document.body.classList.toggle('bd3d', use3d); avatar.setBackdrop(use3d ? customBg : null);
+  const use3d = custom && !!customBg; document.body.classList.toggle('bd3d', use3d); avatar.setBackdrop(use3d ? customBg : null, prefs.customKind || 'image');
 }
 $('#provider').innerHTML = Object.entries(PROVIDERS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
 // each AI service remembers its own key, model and server, so switching never loses a key

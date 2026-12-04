@@ -3,6 +3,7 @@
 // Android/iOS app (WebView), so everything here is platform-neutral.
 import { SpeechFX } from './speechfx.js';
 import * as THREE from 'three';
+import { parseGIF, decompressFrames } from 'gifuct-js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
@@ -569,16 +570,46 @@ export class Avatar {
   // Your background picture as a big curved wall around her (a cylinder, 12 m away). At rest it fills the screen exactly
   // like a flat background; when the camera swings, it sweeps past like a real faraway place. Beyond the picture's edges
   // it continues as a mirror image, so there is never a gap. A blurred copy fades in when you zoom in on her (portrait look).
-  async setBackdrop(url) {
-    this.bdUrl = url;
+  // kind: 'image' | 'gif' | 'video'. GIFs and videos keep playing on the wall behind her.
+  async setBackdrop(url, kind = 'image') {
+    this.bdUrl = url; this.bdAnim = (this.bdAnim || 0) + 1; const run = this.bdAnim;
+    if (this.bdVideo) { this.bdVideo.pause(); this.bdVideo.removeAttribute('src'); this.bdVideo.load(); this.bdVideo = null; }
     if (this.bd) { for (const m of this.bd.meshes) { this.scene.remove(m); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } this.bd = null; }
     if (!url) return;
-    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; }).catch(() => null);
-    if (!img || this.bdUrl !== url) return;
     const mk = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h); const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
-    const ia = img.naturalWidth / img.naturalHeight, maxW = 2048, sw = Math.min(maxW, img.naturalWidth), sh = Math.round(sw / ia);
-    const sharp = mk(img, sw, sh), soft = mk(softCopy(img, 384, ia), 384, Math.round(384 / ia));   // a properly blurred copy (done once)
+    const live = t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
+    let sharp, soft, ia;
+    if (kind === 'video') {
+      const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.autoplay = true; v.src = url;
+      const ok = await new Promise(r => { v.onloadeddata = () => r(true); v.onerror = () => r(false); setTimeout(() => r(v.readyState >= 2), 8000); });
+      if (!ok || run !== this.bdAnim) return;
+      v.play().catch(() => { const go = () => { v.play().catch(() => { }); removeEventListener('pointerdown', go); }; addEventListener('pointerdown', go); });
+      this.bdVideo = v; ia = v.videoWidth / v.videoHeight;
+      sharp = live(new THREE.VideoTexture(v)); soft = mk(softCopy(v, 384, ia), 384, Math.round(384 / ia));
+    } else if (kind === 'gif') {
+      const frames = await fetch(url).then(r => r.arrayBuffer()).then(b => { const g = parseGIF(b); return { g, f: decompressFrames(g, true) }; }).catch(() => null);
+      if (!frames || !frames.f.length || run !== this.bdAnim) return;
+      const W = frames.g.lsd.width, H = frames.g.lsd.height, comp = document.createElement('canvas'); comp.width = W; comp.height = H;
+      const cg = comp.getContext('2d'), patch = document.createElement('canvas'), pg = patch.getContext('2d');
+      let i = 0, prev = null;
+      const draw = () => {
+        if (prev && prev.disposalType === 2) cg.clearRect(prev.dims.left, prev.dims.top, prev.dims.width, prev.dims.height);
+        const fr = frames.f[i], d = fr.dims; patch.width = d.width; patch.height = d.height;
+        pg.putImageData(new ImageData(fr.patch, d.width, d.height), 0, 0); cg.drawImage(patch, d.left, d.top); prev = fr;
+      };
+      draw(); ia = W / H;
+      sharp = live(new THREE.CanvasTexture(comp)); soft = mk(softCopy(comp, 384, ia), 384, Math.round(384 / ia));
+      if (frames.f.length > 1) {
+        const step = () => { if (run !== this.bdAnim) return; i = (i + 1) % frames.f.length; if (!i) { cg.clearRect(0, 0, W, H); prev = null; } draw(); sharp.needsUpdate = true; setTimeout(step, Math.max(20, frames.f[i].delay || 100)); };
+        setTimeout(step, Math.max(20, frames.f[0].delay || 100));
+      }
+    } else {
+      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; }).catch(() => null);
+      if (!img || this.bdUrl !== url) return;
+      ia = img.naturalWidth / img.naturalHeight; const maxW = 2048, sw = Math.min(maxW, img.naturalWidth), sh = Math.round(sw / ia);
+      sharp = mk(img, sw, sh); soft = mk(softCopy(img, 384, ia), 384, Math.round(384 / ia));   // a properly blurred copy (done once)
+    }
     const R = 12, geo = () => new THREE.CylinderGeometry(R, R, 1, 96, 1, true);
     const wall = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: sharp, side: THREE.BackSide, toneMapped: false, depthWrite: false, fog: false }));
     const blur = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: soft, side: THREE.BackSide, toneMapped: false, depthWrite: false, transparent: true, opacity: 0, fog: false }));

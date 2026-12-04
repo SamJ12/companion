@@ -707,6 +707,10 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 #charveil.on .cv{transform:none}
 #charveil .spin{width:34px;height:34px;border-radius:50%;border:2.5px solid rgba(255,255,255,.18);border-top-color:var(--vc,#fff);animation:cvspin .9s linear infinite}
 @keyframes cvspin{to{transform:rotate(1turn)}}
+
+/* hidden bubbles must never catch a tap (they sat invisibly over the message bar and sent their line) */
+#chips:not(.on) *,#chips.leaving *,body.paged #chips *,body.typing #chips *,body.carded #chips *{pointer-events:none!important}
+body.typing #chips{display:none}
 </style>
 </head>
 <body>
@@ -867,6 +871,6 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796341791"></script>
+<script src="app.js?v=1796342906"></script>
 </body>
 </html>

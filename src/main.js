@@ -653,7 +653,7 @@ $('#msg').addEventListener('blur', () => refreshChips(900));
 (function firstChips() { if ($('#loading').classList.contains('done')) firstBatch(); else setTimeout(firstChips, 600); })();
 // Tapping a bubble: a soft press, then it rises toward her and fades, while the others drop away.
 chipEl.addEventListener('click', e => {
-  const b = e.target.closest('.chip'); if (!b || chipEl.classList.contains('leaving')) return;
+  const b = e.target.closest('.chip'); if (!b || chipEl.classList.contains('leaving') || !chipEl.classList.contains('on') || mode !== 'home') return;   // only visible bubbles count
   try { navigator.vibrate && navigator.vibrate([8, 30, 14]); } catch { }
   if (b.dataset.no) { chipEl.classList.add('leaving'); setTimeout(() => { chipEl.classList.remove('leaving'); hideChips(); refreshChips(600); }, 450); return; }
   // The feel, not the look: a soft jelly squish where it is (like a water drop under your finger), then it settles

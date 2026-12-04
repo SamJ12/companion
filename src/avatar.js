@@ -259,6 +259,7 @@ export class Avatar {
     for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'])
       this.bones[n] = vrm.humanoid.getNormalizedBoneNode(n);
     this.hipsRest = this.bones.hips.position.clone();
+    this.allBones = Object.keys(vrm.humanoid.humanBones).map(n => [n, vrm.humanoid.getNormalizedBoneNode(n)]).filter(([, b]) => b); this.inert = null; this.gest = null;
     this.mixer = null; this.action = null; this.animActive = false; this.cleanQ = null; this.talkClip = null; this.clips = null; this.pendingClip = null; this.performing = null;
     vrm.scene.updateMatrixWorld(true);
     this.hipsWorldH = this.bones.hips.getWorldPosition(new THREE.Vector3()).y - vrm.scene.getWorldPosition(new THREE.Vector3()).y;
@@ -334,20 +335,55 @@ export class Avatar {
         this.clips[d.name].userData = { pose: !!d.pose };
       } catch (e) { console.warn('anim failed', url, e); }
     }
+    // Talking gestures become upper-body layers: only spine, arms, hands, neck and head. They blend with the idle on the
+    // upper body (mostly the gesture), while her legs and hips keep the idle's living motion underneath.
+    const UP = /spine|chest|neck|head|shoulder|upperarm|lowerarm|hand|thumb|index|middle|ring|little/i;
+    this.gestClips = {};
+    const byNode = {}; for (const hb of Object.keys(h.humanBones)) { const nd = h.getNormalizedBoneNode(hb); if (nd) byNode[nd.name] = hb; }
+    for (const [n, c] of Object.entries(this.clips)) {
+      if (!/^talk_/.test(n)) continue;
+      const tracks = c.tracks.filter(t => { const hb = byNode[t.name.split('.')[0]]; return hb && UP.test(hb) && t.name.endsWith('.quaternion'); }).map(t => t.clone());
+      if (!tracks.length) continue;
+      const g = new THREE.AnimationClip(n + '_upper', c.duration, tracks);
+      this.gestClips[n] = g;
+    }
     this.idles = (IDLE_SETS[this.bodyStyle || 'feminine'] || []).filter(n => this.clips[n]);
     if (!this.idles.length) this.idles = Object.keys(this.clips).slice(0, 1);
     this.idleClip = this.idles[0];
     this.updateBaseIdle();
     if (this.idleClip) this.play(this.idleClip, 0);
   }
+  // Inertialization (the trick games use for invisible transitions): the new motion starts immediately at full weight,
+  // and the difference between where her body WAS and where the new motion starts is carried along and melted away
+  // smoothly. No half-and-half crossfade mush, no snapping.
+  _switchTo(next, fade) {
+    const old = this.action;
+    if (old && old !== next && this.cleanQ && fade > 0) {
+      const from = {}; for (const [n, b] of this.allBones || []) from[n] = b.quaternion.clone();
+      this.inert = { from, hips: this.bones.hips?.position.clone(), t: 0, dur: Math.max(0.25, fade * 1.1), offs: null };
+    }
+    if (old && old !== next) old.stop();
+    next.setEffectiveWeight(1); next.play();
+  }
+  _applyInert(dt) {
+    const I = this.inert; if (!I) return;
+    if (!I.offs) {   // first frame after the switch: how far the new pose is from the old one
+      I.offs = {}; for (const [n, b] of this.allBones) { const f = I.from[n]; if (f) I.offs[n] = f.clone().multiply(b.quaternion.clone().invert()); }
+      if (I.hips && this.bones.hips) I.hipsOff = I.hips.clone().sub(this.bones.hips.position);
+    }
+    I.t += dt; const x = Math.min(1, I.t / I.dur), k = 1 - x * x * x * (x * (x * 6 - 15) + 10);   // smooth fade-out of the difference
+    const id = new THREE.Quaternion(), q = new THREE.Quaternion();
+    for (const [n, b] of this.allBones) { const o = I.offs[n]; if (o) b.quaternion.premultiply(q.copy(id).slerp(o, k)); }
+    if (I.hipsOff) this.bones.hips.position.addScaledVector(I.hipsOff, k);
+    if (x >= 1) this.inert = null;
+  }
   play(name, fade = 0.6) {
     const clip = this.clips?.[name]; if (!clip || !this.mixer) return;
     const next = this.mixer.clipAction(clip);
     if (this.action === next && next.isRunning()) return;
     next.reset().setLoop(THREE.LoopRepeat, Infinity); next.clampWhenFinished = false;
-    next.setEffectiveTimeScale(1).setEffectiveWeight(1);
-    if (this.action && this.action !== next) next.crossFadeFrom(this.action, fade, false); else next.fadeIn(fade);
-    next.play();
+    next.setEffectiveTimeScale(1);
+    this._switchTo(next, fade);
     this.action = next; this.animActive = true; this.since = 0; this.onceDone = null;
   }
   // Play a clip one time, then call done() (used for idle moments, transitions and gestures).
@@ -355,9 +391,8 @@ export class Avatar {
     const clip = this.clips?.[name]; if (!clip || !this.mixer) { done && done(); return false; }
     const next = this.mixer.clipAction(clip);
     next.reset().setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = true;
-    next.setEffectiveTimeScale(1).setEffectiveWeight(1);
-    if (this.action && this.action !== next) next.crossFadeFrom(this.action, fade, false); else next.fadeIn(fade);
-    next.play();
+    next.setEffectiveTimeScale(1);
+    this._switchTo(next, fade);
     this.action = next; this.animActive = true; this.since = 0; this.onceDone = done || null;
     return true;
   }
@@ -373,24 +408,35 @@ export class Avatar {
   // ---- Talking body language: a clip per sentence, started at a random point, kept going while the feeling stays the same.
   talk(clip) {
     if (this.performing || !this.mixer || !this.clips?.[clip]) return false;
-    if (this.talkClip && this.action?.isRunning()) return true;   // a gesture is still playing: let it finish, never restart it
-    const d = this.clips[clip].duration;
-    const ok = this.playOnce(clip, 0.45, () => {
+    if (this.talkClip && this.gest && this.gest.left > 0.4) return true;   // a gesture is still playing: let it finish
+    const g = this.gestClips?.[clip];
+    if (!g) return false;
+    // the gesture fades in on top of her idle; her legs and hips keep their own living motion underneath
+    if (this.gest) this.gest.act.fadeOut(0.5);
+    const act = this.mixer.clipAction(g); act.reset().setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true;
+    const d = g.duration, start = d > 8 ? Math.random() * (d - 5) : 0, speed = 0.94 + Math.random() * 0.12;
+    act.time = start; act.setEffectiveTimeScale(speed); act.setEffectiveWeight(1.7); act.fadeIn(0.55); act.play();
+    this.gest = { act, clip, left: (d - start) / speed };
+    this.talkClip = clip;
+    if (this.momentPlaying || (this.action && this.action.getClip().name !== this.idleClip && !this.performing)) this.backToIdle(0.6);   // legs back to a calm idle
+    return true;
+  }
+  _gestTick(dt) {
+    const G = this.gest; G.left -= dt;
+    if (G.left < 0.6 && !G.out) { G.out = true; G.act.fadeOut(0.6); }
+    if (G.left <= 0) {
+      this.gest = null; G.act.stop();
       const prev = this.talkClip; this.talkClip = null;
       if (this.performing) return;
       const alt = this.talkTarget && this.pickAltTalk ? this.pickAltTalk(prev) : null;
-      if (alt && alt !== prev) this.talk(alt); else this.backToIdle(0.6);
-    });
-    if (!ok) return false;
-    this.action.time = d > 8 ? Math.random() * (d - 5) : 0;   // long clips: start somewhere in the middle; it still only plays to the end once
-    this.action.setEffectiveTimeScale(0.94 + Math.random() * 0.12);
-    this.talkClip = clip;
-    return true;
+      if (alt && alt !== prev) this.talk(alt);
+    }
   }
+  _endGesture(fade = 0.6) { if (this.gest) { if (!this.gest.out) { this.gest.out = true; this.gest.act.fadeOut(fade); } this.gest.left = Math.min(this.gest.left, fade); } }
   endTalk() {
     this.nextTalk = null;
     if (!this.talkClip) return;
-    this.talkClip = null;
+    this._endGesture(0.8); this.talkClip = null;
     if (this.performing) return;
     const mood = EMO_CLIPS[this.emotion] && this.clips?.[EMO_CLIPS[this.emotion]];
     if (mood) this.playOnce(EMO_CLIPS[this.emotion], 0.8, () => this.backToIdle(0.9));
@@ -616,7 +662,7 @@ export class Avatar {
   // then optionally plays a follow-up (e.g. a blown kiss) before settling back to idle.
   perform(name, loops, then) {
     const clip = this.clips?.[name]; if (!clip) return false;
-    this.performing = name; this.perfThen = then || null; this.momentPlaying = null;
+    this.performing = name; this.perfThen = then || null; this.momentPlaying = null; this._endGesture(0.3);
     this.perfLoops = 1;   // every dance/gesture plays exactly once
     this.play(name, 0.6);
     this.setFraming('full');
@@ -675,7 +721,7 @@ export class Avatar {
     this.talkTarget = on ? 1 : 0;
     if (on) {
       clearTimeout(this.talkEndT);
-      if (this.nextTalk && !(this.talkClip && this.action?.isRunning())) { const c = this.nextTalk; this.nextTalk = null; this.talk(c); }
+      if (this.nextTalk && !(this.talkClip && this.gest)) { const c = this.nextTalk; this.nextTalk = null; this.talk(c); }
     } else {
       clearTimeout(this.talkEndT);
       this.talkEndT = setTimeout(() => this.stopTalkNow(), 350);   // short grace so a pause between sentences doesn't jerk
@@ -684,8 +730,7 @@ export class Avatar {
   queueTalk(clip) { this.nextTalk = clip; if (this.talkTarget) this.setTalking(true); }
   stopTalkNow() {
     if (!this.talkClip) return;   // (a gesture queued for the next sentence stays queued)
-    this.talkClip = null;
-    if (!this.performing) this.backToIdle(0.5);   // voice stopped: hands go still now, even mid-gesture
+    this._endGesture(0.5); this.talkClip = null;   // voice stopped: the hands settle back into her idle, legs never stopped
   }
   listen(on) { this.listenTarget = on ? 1 : 0; }
   setLightMood(s, pic) { this.lastLight = [s, pic]; this.applyLight(); }
@@ -785,6 +830,8 @@ export class Avatar {
       // Undo last frame's additive layers first, so offsets can never pile up.
       if (this.cleanQ) for (const n in this.cleanQ) this.bones[n]?.quaternion.copy(this.cleanQ[n]);
       this.mixer.update(dt);
+      this._applyInert(dt);
+      if (this.gest) this._gestTick(dt);
       this.cleanQ = this.cleanQ || {};
       for (const n in this.bones) { const b = this.bones[n]; if (b) (this.cleanQ[n] || (this.cleanQ[n] = b.quaternion.clone())).copy(b.quaternion); } this.since = (this.since || 0) + dt;
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }

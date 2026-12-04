@@ -713,8 +713,6 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 body.typing #chips{display:none}
 
 /* voice glow: soft wisps of coloured light drifting in the air along the bottom of the screen, only while you speak */
-#micglow{position:fixed;inset:0;width:100vw;height:100vh;z-index:7;pointer-events:none;opacity:0;transition:opacity .4s ease}
-#micglow.on{opacity:1}
 </style>
 </head>
 <body>
@@ -756,7 +754,7 @@ body.typing #chips{display:none}
   </div>
 </section>
 
-<canvas id="micglow" aria-hidden="true"></canvas>
+
 <div id="charveil"><div class="cv"><i class="spin"></i><span>Getting <b></b> ready</span></div></div>
 <section class="sheet glass page" id="sh-bond">
   <div class="sbody">
@@ -876,6 +874,6 @@ body.typing #chips{display:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796353028"></script>
+<script src="app.js?v=1796353239"></script>
 </body>
 </html>

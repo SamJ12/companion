@@ -165,26 +165,26 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 #mpfx{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 .mp{position:absolute;inset:0}
 .mp i{position:absolute;left:0;top:0;width:0;height:0}
-.mp b{--w:calc(var(--s) * var(--u) * 1.35);position:absolute;width:var(--w);height:var(--w);left:calc(var(--w) * -.5);top:calc(var(--w) * -.5);rotate:var(--r);filter:drop-shadow(0 1px 1.6px rgba(25,15,40,.3))}
-.mp b.glow-y{filter:drop-shadow(0 1px 1.4px rgba(25,15,40,.22)) drop-shadow(0 0 7px rgba(255,190,50,.6))}
-.mp b.glow-c{filter:drop-shadow(0 1px 1.4px rgba(25,15,40,.22)) drop-shadow(0 0 7px rgba(255,80,110,.5))}
-.mp b.glow-b{filter:drop-shadow(0 1px 1.4px rgba(25,15,40,.22)) drop-shadow(0 0 7px rgba(70,160,255,.5))}
+.mp b{--w:calc(var(--s) * var(--u) * 1.35);position:absolute;width:var(--w);height:var(--w);left:calc(var(--w) * -.5);top:calc(var(--w) * -.5);rotate:var(--r);filter:drop-shadow(0 1px 2px rgba(25,15,40,.3));will-change:transform}
+.mp i{will-change:transform}.mp i s{will-change:transform,opacity}
+#mpfx{contain:strict}
+.mp b.glow-y{filter:drop-shadow(0 0 7px rgba(255,190,50,.7))}
+.mp b.glow-c{filter:drop-shadow(0 0 8px rgba(255,70,105,.6))}
+.mp b.glow-b{filter:drop-shadow(0 0 7px rgba(70,160,255,.6))}
 .mp svg{width:100%;height:100%;display:block;overflow:visible}
 /* sparks: almost flat, glowing like real light */
-.mp b.glow-spark{filter:drop-shadow(0 0 3px #fff2a8) drop-shadow(0 0 9px rgba(255,205,70,.85)) drop-shadow(0 0 18px rgba(255,190,60,.45))}
+.mp b.glow-spark{filter:drop-shadow(0 0 8px rgba(255,210,80,.95))}
 .mp b.g-spark .tw{animation:mpTw2 .9s ease-in-out calc(var(--d) * 3) infinite alternate}
 @keyframes mpTw2{0%{transform:scale(.6) rotate(-10deg);opacity:.75}100%{transform:scale(1.08) rotate(12deg);opacity:1}}
 .mp i.halo b{filter:none;mix-blend-mode:screen}
 .mp .hl{animation:mpHalo 3.4s ease-in-out var(--d) both}
 @keyframes mpHalo{0%{opacity:0;transform:scale(.7)}25%{opacity:1;transform:scale(1)}50%{opacity:.8;transform:scale(1.04)}75%{opacity:1}100%{opacity:0;transform:scale(1.1)}}
 /* hearts: pop one after another like a 'like' burst — ring and dots fly out, then the heart floats up and fades */
-.mp b.g-heartb{filter:drop-shadow(0 0 5px rgba(255,70,105,.55)) drop-shadow(0 0 14px rgba(255,70,105,.3))}
-.mp b.g-heartb .hm{animation:mpHRise 2s cubic-bezier(.3,.6,.4,1) calc(var(--d) + .25s) both}
-@keyframes mpHRise{0%{transform:translate(0,0) rotate(0)}35%{transform:translate(5px,-16px) rotate(5deg)}70%{transform:translate(-4px,-34px) rotate(-4deg)}100%{transform:translate(2px,-46px) rotate(2deg)}}
-.mp b.g-heartb .hp{animation:mpPop .8s ease-out var(--d) both,mpHOut .38s cubic-bezier(.5,0,.75,0) calc(var(--d) + 2.15s) forwards}
+.mp i.rise{animation:mpRise2 2.2s cubic-bezier(.3,.6,.4,1) calc(var(--d) + .25s) both}
+@keyframes mpRise2{0%{translate:0 0}35%{translate:calc(var(--u) * .08) calc(var(--u) * -.32)}70%{translate:calc(var(--u) * -.06) calc(var(--u) * -.66)}100%{translate:calc(var(--u) * .03) calc(var(--u) * -.9)}}
+.mp i.rise b{animation:mpPop .8s ease-out var(--d) both,mpHOut .38s cubic-bezier(.5,0,.75,0) calc(var(--d) + 2.3s) forwards}
 @keyframes mpHOut{0%{transform:scale(1);opacity:1}40%{transform:scale(1.16);opacity:1}100%{transform:scale(.2);opacity:0}}
-.mp b.g-heartb .hd{opacity:0;animation:mpHd .65s cubic-bezier(.2,.8,.3,1) calc(var(--d) + 2.4s) both}
-@keyframes mpHd{0%{transform:translateY(14px) scale(.3);opacity:0}25%{opacity:1;transform:translateY(4px) scale(1.15)}100%{transform:translateY(-12px) scale(.15);opacity:0}}
+.mp i.rise s{animation:mpDot .6s cubic-bezier(.2,.7,.3,1) calc(var(--d) + 2.5s + var(--pd)) forwards}
 .mp svg [class]{transform-box:fill-box;transform-origin:center}
 .mp .e-pop{animation:mpPop .85s ease-out var(--d) both}
 @keyframes mpPop{0%{transform:scale(0,0);opacity:0}18%{transform:scale(.55,1.35);opacity:1}34%{transform:scale(1.3,.78)}50%{transform:scale(.86,1.16)}64%{transform:scale(1.09,.93)}77%{transform:scale(.96,1.04)}89%{transform:scale(1.02,.99)}100%{transform:scale(1)}}
@@ -998,6 +998,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 <div id="mptray"></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796479357"></script>
+<script src="app.js?v=1796479597"></script>
 </body>
 </html>

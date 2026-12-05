@@ -282,7 +282,9 @@ export class Avatar {
     const hp = head.getWorldPosition(new THREE.Vector3());
     const ey = ['leftEye', 'rightEye'].map(bone).filter(Boolean).map(b => b.getWorldPosition(new THREE.Vector3()));
     const eyeMid = ey.length === 2 ? ey[0].clone().add(ey[1]).multiplyScalar(0.5) : hp.clone().add(new THREE.Vector3(0, 0.07, 0.06));
-    const rc = this.renderer.domElement.getBoundingClientRect(), cam = this.camera;   // the canvas can be bigger than the screen and shifted
+    // the canvas can be bigger than the screen and shifted; its box is cached (reading it every frame forces a re-layout)
+    const now = performance.now(); if (!this._rc || now - this._rcT > 500) { this._rc = this.renderer.domElement.getBoundingClientRect(); this._rcT = now; }
+    const rc = this._rc, cam = this.camera;
     const P = v => { const q = v.clone().project(cam); return { x: rc.left + (q.x + 1) / 2 * rc.width, y: rc.top + (1 - q.y) / 2 * rc.height }; };
     const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
     const e = P(eyeMid), r = P(eyeMid.clone().add(right.clone().multiplyScalar(0.1)));

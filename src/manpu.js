@@ -13,9 +13,8 @@ const DROP = 'M50 6 C50 6 84 46 84 65 C84 83 69 96 50 96 C31 96 16 83 16 65 C16 
 const GL = {
   spark: svg(`<g class="tw"><path d="${star(50, 50, 48)}" fill="#fff3b8"/><path d="${star(50, 50, 22)}" fill="#ffffff"/></g>`),
   halo: svg(`<defs><radialGradient id="mpHalo"><stop offset="0" stop-color="#fff1b8" stop-opacity=".26"/><stop offset=".45" stop-color="#ffd76a" stop-opacity=".1"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient></defs><circle class="hl" cx="50" cy="50" r="50" fill="url(#mpHalo)"/>`),
-  // a solid heart with a soft glow: pops, drifts up, then bursts into little bubbles
-  heartb: svg(`<g class="hm"><g class="hp"><path d="${HEART}" transform="translate(20 20) scale(.6)" fill="#ff4d6d"/></g>`
-    + [0, 60, 120, 180, 240, 300].map((a, i) => `<g transform="rotate(${a} 50 50)"><circle class="hd" cx="50" cy="30" r="${i % 2 ? 3.4 : 4.4}" fill="${i % 2 ? '#ffa3b5' : '#ff5c79'}"/></g>`).join('') + `</g>`),
+  // a solid heart (it pops, drifts up and bursts into bubbles: all of that moves the HTML layer, so it stays smooth)
+  heartb: svg(`<path d="${HEART}" transform="translate(20 20) scale(.6)" fill="#ff4d6d"/>`),
   // two concave stars plus a few tiny glints
   sparkle: svg(`<path class="tw" style="--i:0" d="${star(40, 58, 36)}" fill="url(#mpY)"/><path class="tw" style="--i:2" d="${star(82, 16, 15)}" fill="url(#mpY)"/>
     <circle class="gl" style="--i:1" cx="88" cy="56" r="3" fill="#fff"/><circle class="gl" style="--i:3" cx="10" cy="20" r="2.4" fill="#fff"/><circle class="gl" style="--i:5" cx="66" cy="92" r="2" fill="#fff"/>`),
@@ -56,7 +55,7 @@ const E = {
   ouch:      { label: 'Ouch', parts: [['ouch', 'top', 0.55, -0.2, 0.5, 'pop', 0]] },
   sweat:     { label: '💧 Sweat', ms: 3700, self: true, parts: [['drop', 'eyeR', 0.45, -0.55, 0.36, 'pop', 0, 0, '', 'slide'], ['drop', 'eyeR', 0.7, -0.75, 0.24, 'pop', 500, 0, '', 'slide']] },
   notes:     { label: '♪ Notes', parts: [['note', 'ring', 0, 0, 0.46, 'pop', 0, 0, 'b', 'orbit:0:1.45:1.3:0:0.3'], ['note', 'ring', 0, 0, 0.38, 'pop', 150, 0, 'b', 'orbit:3.14:1.45:1.3:0:0.3']] },
-  hearts:    { label: '♥ Hearts', ms: 4200, self: true, parts: ([[1.15, 0.2, .85], [-1.2, -0.1, .75], [0.45, -0.75, .8], [-0.55, -1.05, .7], [1.35, -1.0, .72]].map(([x, y, sz], i) => ['heartb', 'ring', x, y, sz, 'none', i * 320, (i % 2 ? 1 : -1) * (6 + i * 3), 'c'])) },
+  hearts:    { label: '♥ Hearts', ms: 4300, self: true, parts: ([[1.35, 2.05, .8], [-1.4, 1.75, .72], [1.55, 1.1, .76], [-1.3, 0.85, .68], [1.05, 0.3, .7]].map(([x, y, sz], i) => ['heartb', 'ring', x, y, sz, 'none', i * 320, (i % 2 ? 1 : -1) * (6 + i * 3), 'c', 'rise'])) },
   sigh:      { label: 'Sigh', parts: [['curl', 'mouth', 0.6, -0.2, 0.85, 'none', 0]] },
   startled:  { label: 'Startled', parts: [['jolt', 'top', 0.05, -0.45, 0.85, 'pop', 0, 0, 'y']] },
   gotit:     { label: 'Got it!', parts: [['glint', 'top', 0.9, -0.1, 0.6, 'pop', 0, 0, 'y']] },
@@ -77,7 +76,7 @@ export class Manpu {
   play(kind, ms) {
     const e = E[kind]; if (!e) return; ms = ms || e.ms || 3000;
     const box = document.createElement('div'); box.className = 'mp';
-    box.innerHTML = e.parts.map(([g, a, x, y, s, en, d = 0, r = 0, glow = '', mv = '']) => `<i data-a="${a}" data-x="${x}" data-y="${y}" data-mv="${mv}" class="${mv.split(':')[0]}" style="--s:${s};--d:${d}ms;--r:${r}deg"><b class="g-${g} e-${en} ${glow ? 'glow-' + glow : ''}">${GL[g]}</b>${e.self && mv !== 'slide' ? '' : dots(PC[g] || '#e6e1f2', s)}</i>`).join('');
+    box.innerHTML = e.parts.map(([g, a, x, y, s, en, d = 0, r = 0, glow = '', mv = '']) => `<i data-a="${a}" data-x="${x}" data-y="${y}" data-mv="${mv}" class="${mv.split(':')[0]}" style="--s:${s};--d:${d}ms;--r:${r}deg"><b class="g-${g} e-${en} ${glow ? 'glow-' + glow : ''}">${GL[g]}</b>${e.self && mv !== 'slide' && mv !== 'rise' ? '' : dots(PC[g] || '#e6e1f2', s)}</i>`).join('');
     this.layer.appendChild(box);
     const item = { box, parts: [...box.children] };
     this.live.push(item);
@@ -89,7 +88,7 @@ export class Manpu {
     if (!this.live.length) { this.raf = 0; return; }
     const f = this.av.faceScreen?.();
     if (f) for (const it of this.live) {
-      it.box.style.setProperty('--u', f.u.toFixed(1) + 'px');
+      if (Math.abs((it.u || 0) - f.u) > 0.6) { it.u = f.u; it.box.style.setProperty('--u', f.u.toFixed(1) + 'px'); }   // only when it really changes (it restyles everything)
       const now = performance.now() / 1000;
       for (const p of it.parts) {
         const a = f[p.dataset.a] || f.face; let x = +p.dataset.x, y = +p.dataset.y;
@@ -99,7 +98,8 @@ export class Manpu {
           x = Math.cos(t) * rx; y = cy + depth * ry - 0.05 * Math.sin(t * 3);
           p.style.opacity = depth < 0 ? (0.5 + 0.5 * (1 + depth)).toFixed(2) : 1; p.dataset.k = (0.8 + 0.2 * depth).toFixed(3);
         }
-        p.style.transform = `translate(${(a.x + x * f.u).toFixed(1)}px,${(a.y + y * f.u).toFixed(1)}px)` + (p.dataset.k ? ` scale(${p.dataset.k})` : '');
+        const tf = `translate3d(${(a.x + x * f.u).toFixed(1)}px,${(a.y + y * f.u).toFixed(1)}px,0)` + (p.dataset.k ? ` scale(${p.dataset.k})` : '');
+        if (p._tf !== tf) { p._tf = tf; p.style.transform = tf; }
       }
     }
     this.raf = requestAnimationFrame(() => this.tick());

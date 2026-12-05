@@ -78,7 +78,7 @@ function shortErr(e) {
   return 'something went wrong';
 }
 // Small pill: sized to its text, short by default, a bit longer for longer messages.
-const toast = (msg, ms) => { const t = $('#toast'); msg = String(msg).replace(/\s+/g, ' ').trim(); if (msg.length > 90) msg = msg.slice(0, 88).replace(/\s\S*$/, '') + '…';
+const toast = (msg, ms) => { const t = $('#toast'); msg = String(msg).replace(/\s+/g, ' ').trim(); const lim = ms >= 5000 ? 200 : 90; if (msg.length > lim) msg = msg.slice(0, lim - 2).replace(/\s\S*$/, '') + '…';
   t.textContent = msg; t.classList.remove('off'); void t.offsetWidth; t.classList.add('pop'); clearTimeout(toast.h);
   toast.h = setTimeout(() => { t.classList.add('off'); t.classList.remove('pop'); }, Math.min(ms || 9e9, 1800 + msg.length * 35)); };
 const MOOD = { neutral: 'calm', happy: 'happy', angry: 'annoyed', sad: 'sad', surprised: 'surprised', relaxed: 'relaxed', shy: 'flustered', tired: 'exhausted' };
@@ -243,9 +243,9 @@ async function loadModel(url, label) {
     if (url === defaultUrl || /shibu\.vrm/.test(url)) avatar.vrm?.scene.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => /HAIR_02/.test(m?.name || ''))) o.visible = false; });
     await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_yawn', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss', 'talk_casual_attitude', 'talk_easygoing', 'talk_passionate', 'talk_sassy', 'talk_frustrated', 'talk_pointing_fed_up', 'talk_secret'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
-    if (label) toast(`${label} is ready.`);
+    if (avatar.importNote) toast(avatar.importNote, 6000); else if (label) toast(`${label} is ready.`);
     return true;
-  } catch (e) { toast('Could not load that model'); return false; }
+  } catch (e) { toast(e.friendly ? e.message : 'Could not load that model', e.friendly ? 7000 : undefined); return false; }
 }
 
 // ---------- conversation
@@ -1275,7 +1275,7 @@ let wantModelFor = null;
 const linkInput = Object.assign(document.createElement('input'), { type: 'file', hidden: true });
 const isModel = f => /\.(vrm|glb)$/i.test(f?.name || '');
 document.body.appendChild(linkInput);
-function askForModel(c) { wantModelFor = c.id; toast(`Pick ${c.name}'s .vrm file. It stays on this phone.`); linkInput.value = ''; linkInput.click(); }
+function askForModel(c) { wantModelFor = c.id; toast(`Pick ${c.name}'s .vrm or .glb file. It stays on this phone.`); linkInput.value = ''; linkInput.click(); }
 linkInput.addEventListener('change', async () => {
   const f = linkInput.files[0], id = wantModelFor; if (!f || !id) return;
   if (!isModel(f)) return toast('That isn\'t a .vrm or .glb file');

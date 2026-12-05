@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { parseGIF, decompressFrames } from 'gifuct-js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { glbToVrm } from './glbrig.js';
 
 
 // Which motion-capture clip plays for each mood (added as clips arrive).
@@ -226,8 +227,8 @@ export class Avatar {
     loader.register(p => new VRMLoaderPlugin(p));
     if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(1024); } }));
     const gltf = await loader.loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
-    const vrm = gltf.userData.vrm;
-    if (!vrm) throw new Error('Not a VRM file');
+    let vrm = gltf.userData.vrm; this.importNote = null;
+    if (!vrm || !vrm.humanoid) { const r = glbToVrm(gltf); vrm = r.vrm; this.importNote = r.note; }   // a plain rigged .glb
     if (this.vrm) this.unload();
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
     if (VRMUtils.combineSkeletons) VRMUtils.combineSkeletons(gltf.scene);

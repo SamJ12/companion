@@ -161,63 +161,70 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 [data-tone=light] #lvx small,[data-tone=light] #lvx p{color:#1d1d1f;text-shadow:none}
 [data-tone=light] #lvx .ln b{background:linear-gradient(170deg,#1d1d1f 30%,color-mix(in srgb,var(--lc) 75%,#1d1d1f));-webkit-background-clip:text;background-clip:text;filter:none}
 
-/* comic symbols around her head */
+/* comic symbols around her head: flat, no outlines; every piece moves on its own */
 #mpfx{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
-.mp{position:absolute;inset:0;transition:opacity .45s ease}.mp.out{opacity:0}
+.mp{position:absolute;inset:0}
 .mp i{position:absolute;left:0;top:0;width:0;height:0}
-.mp b{--w:calc(var(--s) * var(--u) * 1.35);position:absolute;width:var(--w);height:var(--w);left:calc(var(--w) * -.5);top:calc(var(--w) * -.5);rotate:var(--r);filter:drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .6px #fff) drop-shadow(0 3px 5px rgba(0,0,0,.3));will-change:transform}
-.mp i b[class]{animation-delay:var(--d),calc(var(--d) + .35s);animation-fill-mode:both,both}
-.mp svg{width:100%;height:100%;display:block}
-@keyframes popin{0%{transform:scale(0);opacity:0}55%{transform:scale(1.2);opacity:1}78%{transform:scale(.93)}100%{transform:scale(1);opacity:1}}
-@keyframes popinM{0%{transform:scale(0,0);opacity:0}55%{transform:scale(-1.2,1.2);opacity:1}100%{transform:scale(-1,1);opacity:1}}
-@keyframes throbL{0%,100%{transform:scale(1)}20%{transform:scale(1.22)}40%{transform:scale(.96)}}
-@keyframes bobL{0%,100%{transform:translateY(0)}50%{transform:translateY(calc(var(--u) * -.1))}}
-@keyframes jitterL{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(calc(var(--u) * .03),calc(var(--u) * -.02)) rotate(4deg)}50%{transform:translate(calc(var(--u) * -.03),calc(var(--u) * .02)) rotate(-3deg)}75%{transform:translate(calc(var(--u) * .02),calc(var(--u) * .03)) rotate(2deg)}100%{transform:translate(0,0)}}
-@keyframes twitchL{0%,60%,100%{transform:scale(1)}70%{transform:scale(1.18) rotate(6deg)}80%{transform:scale(.95)}}
-@keyframes flickL{0%{transform:scale(1,1)}100%{transform:scale(1.06,1.14)}}
-@keyframes spinL{to{transform:rotate(720deg)}}
-@keyframes rise{0%{transform:translateY(0) scale(.3);opacity:0}20%{transform:translateY(calc(var(--u) * -.1)) scale(1);opacity:1}100%{transform:translateY(calc(var(--u) * -.9)) scale(1.3);opacity:0}}
-@keyframes float{0%{transform:translateY(calc(var(--u) * .2)) scale(0);opacity:0}18%{transform:translateY(0) scale(1.1);opacity:1}55%{transform:translate(calc(var(--u) * .12),calc(var(--u) * -.45)) scale(1) rotate(8deg)}100%{transform:translate(calc(var(--u) * -.08),calc(var(--u) * -1.1)) scale(.9) rotate(-6deg);opacity:0}}
-@keyframes flash{0%{transform:scale(.4);opacity:0}30%{transform:scale(1.05);opacity:1}100%{transform:scale(1.25);opacity:0}}
-@keyframes twinkle{0%{transform:scale(0) rotate(0)}30%{transform:scale(1.15) rotate(40deg)}60%{transform:scale(.55) rotate(70deg)}80%{transform:scale(.95) rotate(85deg)}100%{transform:scale(0) rotate(100deg)}}
-@keyframes sway{0%{transform:translate(0,0) scale(0);opacity:0}15%{transform:scale(1.1);opacity:1}50%{transform:translate(calc(var(--u) * .18),calc(var(--u) * -.3)) rotate(12deg)}100%{transform:translate(calc(var(--u) * -.04),calc(var(--u) * -.8)) rotate(-8deg);opacity:0}}
-@keyframes bloom{0%{transform:scale(0) rotate(-120deg)}60%{transform:scale(1.12) rotate(12deg)}100%{transform:scale(1) rotate(0)}}
-@keyframes fadein{0%{transform:scale(.7);opacity:0}100%{transform:scale(1);opacity:1}}
-@keyframes slide{0%{transform:translateY(0) scale(0)}18%{transform:translateY(0) scale(1.15)}28%{transform:translateY(0) scale(1)}100%{transform:translateY(calc(var(--u) * .3)) scale(1)}}
-@keyframes flyR{0%{transform:translate(0,0) scale(0);opacity:0}20%{transform:scale(1);opacity:1}100%{transform:translate(calc(var(--u) * .45),calc(var(--u) * .25)) scale(.8);opacity:0}}
-@keyframes flyL{0%{transform:translate(0,0) scale(0);opacity:0}20%{transform:scale(1);opacity:1}100%{transform:translate(calc(var(--u) * -.45),calc(var(--u) * .25)) scale(.8);opacity:0}}
-@keyframes drawdown{0%{transform:scaleY(0);opacity:0}100%{transform:scaleY(1);opacity:1}}
-@keyframes rainfall{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(calc(var(--u) * .9));opacity:0}}
-@keyframes cry{0%{transform:translateY(0) scale(0)}20%{transform:translateY(0) scale(1)}100%{transform:translateY(calc(var(--u) * .65)) scale(.8);opacity:0}}
-@keyframes ghost{0%{transform:translate(0,0) scale(.2);opacity:0}20%{transform:scale(1);opacity:1}50%{transform:translate(calc(var(--u) * .15),calc(var(--u) * -.5)) rotate(8deg)}100%{transform:translate(calc(var(--u) * -.1),calc(var(--u) * -1.2)) rotate(-6deg);opacity:0}}
-@keyframes zfloat{0%{transform:translate(0,0) scale(0);opacity:0}20%{transform:scale(1);opacity:1}100%{transform:translate(calc(var(--u) * .35),calc(var(--u) * -.6));opacity:0}}
-@keyframes puffout{0%{transform:translate(0,0) scale(.2);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:translate(calc(var(--u) * .6),calc(var(--u) * -.15)) scale(1.4);opacity:0}}
-.mp .pop{animation:popin .45s cubic-bezier(.3,1.4,.5,1)}
-.mp .popM{animation:popinM .45s cubic-bezier(.3,1.4,.5,1)}
-.mp .bigpop{animation:popin .55s cubic-bezier(.25,1.6,.45,1),bobL 1.6s ease-in-out infinite}
-.mp .throb{animation:popin .4s cubic-bezier(.3,1.5,.5,1),throbL .7s ease-in-out infinite}
-.mp .bob{animation:popin .45s cubic-bezier(.3,1.5,.5,1),bobL 1.4s ease-in-out infinite}
-.mp .jitter{animation:popin .4s ease-out,jitterL .25s linear infinite}
-.mp .twitch{animation:popin .35s ease-out,twitchL .9s ease-in-out infinite}
-.mp .flicker{transform-origin:50% 90%;animation:popin .4s ease-out,flickL .28s ease-in-out infinite alternate}
-.mp .spin{animation:popin .3s ease-out,spinL 1.6s linear infinite}
-.mp .hover{animation:popin .45s cubic-bezier(.3,1.4,.5,1),bobL 2.2s ease-in-out infinite}
-.mp .rise{animation:rise 1.5s ease-out infinite}
-.mp .float{animation:float 2.1s ease-out infinite}
-.mp .flash{animation:flash .8s ease-out 2}
-.mp .twinkle{animation:twinkle 1.3s ease-in-out infinite}
-.mp .sway{animation:sway 1.9s ease-out infinite}
-.mp .bloom{animation:bloom .7s cubic-bezier(.3,1.4,.5,1)}
-.mp .fadein{animation:fadein .6s ease-out}
-.mp .slide{animation:slide 2.2s ease-in}
-.mp .flyR{animation:flyR .9s ease-out infinite}.mp .flyL{animation:flyL .9s ease-out infinite}
-.mp .drawdown{transform-origin:50% 0;animation:drawdown .9s ease-out}
-.mp .rainfall{animation:rainfall .8s ease-in infinite}
-.mp .cry{animation:cry 1.1s ease-in infinite}
-.mp .ghost{animation:ghost 2.4s ease-in-out}
-.mp .zfloat{animation:zfloat 1.8s ease-out infinite}
-.mp .puffout{animation:puffout 1.6s ease-out}
-.mp b.blush,.mp b.gloom,.mp b.drawdown,.mp b.fadein{filter:none}
+.mp b{--w:calc(var(--s) * var(--u) * 1.35);position:absolute;width:var(--w);height:var(--w);left:calc(var(--w) * -.5);top:calc(var(--w) * -.5);rotate:var(--r);filter:drop-shadow(0 1px 1.6px rgba(25,15,40,.3))}
+.mp b.glow-y{filter:drop-shadow(0 1px 1.4px rgba(25,15,40,.22)) drop-shadow(0 0 7px rgba(255,190,50,.6))}
+.mp b.glow-c{filter:drop-shadow(0 1px 1.4px rgba(25,15,40,.22)) drop-shadow(0 0 7px rgba(255,80,110,.5))}
+.mp b.glow-b{filter:drop-shadow(0 1px 1.4px rgba(25,15,40,.22)) drop-shadow(0 0 7px rgba(70,160,255,.5))}
+.mp svg{width:100%;height:100%;display:block;overflow:visible}
+.mp svg [class]{transform-box:fill-box;transform-origin:center}
+.mp .e-pop{animation:mpPop .55s cubic-bezier(.3,1.6,.5,1) var(--d) both}
+@keyframes mpPop{0%{transform:scale(0) rotate(-14deg);opacity:0}45%{transform:scale(1.2,1.1) rotate(4deg);opacity:1}68%{transform:scale(.93,1.04) rotate(-1deg)}84%{transform:scale(1.03,.98)}100%{transform:scale(1)}}
+/* leaving: a quick swell, then it pops into a few dots like a bubble */
+.mp.out b{animation:mpOut .42s cubic-bezier(.5,0,.75,0) forwards!important}
+@keyframes mpOut{0%{transform:scale(1);opacity:1}35%{transform:scale(1.16);opacity:1}100%{transform:scale(.3);opacity:0}}
+.mp i s{position:absolute;left:0;top:0;width:calc(var(--ps) * var(--u) * 1.35);height:calc(var(--ps) * var(--u) * 1.35);margin:calc(var(--ps) * var(--u) * -.675);border-radius:50%;background:var(--pc);opacity:0;pointer-events:none}
+.mp.out i s{animation:mpDot .6s cubic-bezier(.2,.7,.3,1) calc(.14s + var(--pd)) forwards}
+@keyframes mpDot{0%{transform:translate(0,0) scale(.4);opacity:0}20%{opacity:1;transform:translate(calc(var(--px) * var(--u) * .35),calc(var(--py) * var(--u) * .35)) scale(1.1)}100%{transform:translate(calc(var(--px) * var(--u)),calc(var(--py) * var(--u) - var(--u) * .12)) scale(.2);opacity:0}}
+.mp svg [style*="--i"]{--dl:calc(var(--d) + var(--i) * 110ms)}
+.mp .sh,.mp .dr,.mp .tk,.mp .gm,.mp .sl,.mp .pf{stroke-dasharray:1 1}
+@keyframes mpDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes mpShoot{0%{stroke-dashoffset:1;opacity:1}30%,62%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:-1;opacity:0}}
+.mp .sh{animation:mpShoot 1.25s cubic-bezier(.3,.7,.4,1) calc(var(--d) + var(--i) * 90ms) infinite both}
+.mp .pf{animation:mpShoot 1.1s ease-out calc(var(--d) + 200ms + var(--i) * 110ms) infinite both}
+.mp .dr{animation:mpDraw .6s ease-out calc(var(--d) + var(--i) * 120ms) both}
+.mp .tk{animation:mpDraw .22s ease-out calc(var(--d) + 350ms + var(--i) * 110ms) both}
+.mp .sl{animation:mpDraw .28s ease-out calc(var(--d) + var(--i) * 120ms) both}
+.mp .bf{animation:mpFade .8s ease-out var(--d) both}@keyframes mpFade{from{opacity:0}}
+.mp .gm{animation:mpDraw .7s cubic-bezier(.3,.8,.4,1) calc(var(--d) + var(--i) * 120ms) both,mpShim 2.2s ease-in-out calc(var(--d) + 900ms + var(--i) * 200ms) infinite alternate}
+@keyframes mpShim{to{opacity:.55}}
+.mp .tw{animation:mpTw 1s ease-in-out calc(var(--d) + var(--i) * 140ms) infinite alternate}
+@keyframes mpTw{from{transform:scale(.82) rotate(-6deg)}to{transform:scale(1.06) rotate(6deg)}}
+.mp .gl{animation:mpGl 1.5s ease-out calc(var(--d) + var(--i) * 230ms) infinite both}
+@keyframes mpGl{0%{opacity:0;transform:scale(0)}18%{opacity:1;transform:scale(1.7)}45%,100%{opacity:0;transform:scale(.3)}}
+.mp .vn{animation:mpVein .8s ease-in-out calc(var(--d) + var(--i) * 40ms) infinite}
+@keyframes mpVein{0%,100%{transform:translate(0,0)}35%{transform:translate(-4px,-4px) scale(1.06)}55%{transform:translate(-1px,-1px)}}
+.mp .wb{animation:mpWob .45s ease-in-out calc(var(--d) + .4s) 4 alternate both}
+@keyframes mpWob{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+.mp .dr1{animation:mpDrip 2.2s ease-in calc(var(--d) + .2s) infinite both}.mp .dr2{animation:mpDrip 2.2s ease-in calc(var(--d) + .9s) infinite both}
+@keyframes mpDrip{0%{transform:translateY(-3px);opacity:0}14%{transform:translateY(0);opacity:1}78%{opacity:1}100%{transform:translateY(16px);opacity:0}}
+.mp .nb{animation:mpBob .8s ease-in-out calc(var(--d) + var(--i) * 140ms) infinite alternate}
+@keyframes mpBob{from{transform:translateY(2px) rotate(-7deg)}to{transform:translateY(-8px) rotate(7deg)}}
+.mp .hb{animation:mpBeat 1.05s ease-in-out calc(var(--d) + var(--i) * 120ms) infinite}
+@keyframes mpBeat{0%,100%{transform:scale(1)}14%{transform:scale(1.18)}28%{transform:scale(.95)}42%{transform:scale(1.08)}60%{transform:scale(1)}}
+.mp .wh{animation:mpWh .55s ease-in-out calc(var(--d) + var(--i) * 80ms) infinite alternate}
+@keyframes mpWh{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
+.mp .g-curl{animation:mpRise 2.4s ease-out var(--d) both}
+@keyframes mpRise{0%{transform:translate(0,0)}100%{transform:translate(calc(var(--u) * .1),calc(var(--u) * -.35))}}
+.mp .g-jolt{animation:mpPop .4s cubic-bezier(.3,1.8,.5,1) var(--d) both,mpJit .14s steps(2) calc(var(--d) + .4s) 6}
+@keyframes mpJit{0%{transform:translate(1px,-1px) rotate(1deg)}100%{transform:translate(-1px,1px) rotate(-1deg)}}
+.mp .cl{animation:mpPuff 1.1s ease-in-out calc(var(--d) + .15s) infinite}
+@keyframes mpPuff{0%,100%{transform:scale(1)}20%{transform:scale(1.07,1.04)}45%{transform:scale(.98)}}
+.mp .tg{animation:mpFlash 1.6s ease-in-out calc(var(--d) + var(--i) * 120ms) infinite}
+@keyframes mpFlash{0%,100%{transform:scale(1);opacity:1}10%{transform:scale(1.15)}22%{transform:scale(.96)}50%{opacity:.75}}
+.mp .ex{animation:mpSwing 1s ease-in-out calc(var(--d) + .5s) infinite alternate}
+@keyframes mpSwing{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+.mp .zf{animation:mpZ 2.1s ease-out calc(var(--d) + var(--i) * 120ms) infinite both}
+@keyframes mpZ{0%{transform:translate(0,6px) scale(.5);opacity:0}22%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(8px,-16px) scale(1.05);opacity:0}}
+.mp .sp{animation:mpSpin 1.1s linear var(--d) infinite}@keyframes mpSpin{to{transform:rotate(360deg)}}
+.mp .cloud{animation:mpDrift 3s ease-in-out var(--d) infinite alternate}
+@keyframes mpDrift{from{transform:translateX(-3px)}to{transform:translateX(3px)}}
+.mp .cb{opacity:.95;animation:mpBreathe 2.4s ease-in-out calc(var(--d) + var(--i) * 260ms) infinite alternate}
+@keyframes mpBreathe{from{transform:scale(.93)}to{transform:scale(1.06)}}
+.mp .scr{animation:mpJit .16s steps(2) var(--d) infinite}
 #mptest{position:fixed;left:16px;top:calc(var(--st) + 112px);z-index:4;height:30px;padding:0 12px;border-radius:99px;font:inherit;font-size:12px;font-weight:600;color:var(--ink);opacity:.75}
 body.paged #mptest,body.carded #mptest,body.typing #mptest{display:none}
 #mptray{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 96px);z-index:4;display:none;gap:6px;overflow-x:auto;padding:4px 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -977,6 +984,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 <div id="mptray"></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796476997"></script>
+<script src="app.js?v=1796477852"></script>
 </body>
 </html>

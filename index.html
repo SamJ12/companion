@@ -258,9 +258,6 @@ body.paged #mptest,body.carded #mptest,body.typing #mptest{display:none}
 #mptray.on{display:flex}
 #mptray button{flex:none;height:34px;padding:0 13px;border-radius:99px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--glass,rgba(30,30,36,.6));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12)}
 #mptray.on~#chips,body:has(#mptray.on) #chips{display:none}
-#gtest{position:fixed;left:16px;top:calc(var(--st) + 76px);z-index:4;height:30px;padding:0 12px;border-radius:99px;font:inherit;font-size:12px;font-weight:600;color:var(--ink);opacity:.75}#gtest:disabled{opacity:.4}
-body.paged #gtest,body.carded #gtest,body.typing #gtest{display:none}
-#lvtest{position:fixed;left:16px;top:calc(var(--st) + 76px);z-index:4;height:30px;padding:0 12px;border-radius:99px;font:inherit;font-size:12px;font-weight:600;color:var(--ink);opacity:.75}
 body.paged #lvtest,body.carded #lvtest,body.typing #lvtest{display:none}
 #lvup.show{opacity:1;transform:translate(-50%,-50%) scale(1)}#lvup b{display:block;font-size:24px;margin:2px 0}
 #pulse{position:fixed;left:50%;top:42%;width:40px;height:40px;margin:-20px;border-radius:50%;pointer-events:none;z-index:1;border:2px solid rgba(255,255,255,.7);opacity:0}
@@ -1015,9 +1012,8 @@ body.typing #chips{display:none}
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="lvx" aria-live="polite"><div class="wash"></div><div class="lx"><small>LEVEL</small><div class="ln"><b class="old"></b><b class="new"></b></div><i class="bar"><i></i></i><p></p></div></div>
 <div id="mpfx" aria-hidden="true"></div>
-<button type="button" id="gtest" class="glass">Test gestures</button>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796495133"></script>
+<script src="app.js?v=1796495564"></script>
 </body>
 </html>

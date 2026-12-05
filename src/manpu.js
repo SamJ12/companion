@@ -13,9 +13,9 @@ const DROP = 'M50 6 C50 6 84 46 84 65 C84 83 69 96 50 96 C31 96 16 83 16 65 C16 
 const GL = {
   spark: svg(`<g class="tw"><path d="${star(50, 50, 48)}" fill="#fff3b8"/><path d="${star(50, 50, 22)}" fill="#ffffff"/></g>`),
   halo: svg(`<defs><radialGradient id="mpHalo"><stop offset="0" stop-color="#fff1b8" stop-opacity=".26"/><stop offset=".45" stop-color="#ffd76a" stop-opacity=".1"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient></defs><circle class="hl" cx="50" cy="50" r="50" fill="url(#mpHalo)"/>`),
-  heartb: svg(`<circle class="rg" cx="50" cy="50" r="30" fill="none" stroke="#ff5a78" stroke-width="3"/>`
-    + [0, 60, 120, 180, 240, 300].map((a, i) => `<g transform="rotate(${a} 50 50)"><circle class="hd" cx="50" cy="22" r="3.6" fill="${i % 2 ? '#ffb3c1' : '#ff5a78'}"/></g>`).join('')
-    + `<g class="hp"><path d="${HEART}" transform="translate(22 22) scale(.56)" fill="url(#mpC)"/><ellipse cx="36" cy="36" rx="5" ry="3" transform="rotate(-35 36 36)" fill="#fff" opacity=".6"/></g>`),
+  // a solid heart with a soft glow: pops, drifts up, then bursts into little bubbles
+  heartb: svg(`<g class="hm"><g class="hp"><path d="${HEART}" transform="translate(20 20) scale(.6)" fill="#ff4d6d"/></g>`
+    + [0, 60, 120, 180, 240, 300].map((a, i) => `<g transform="rotate(${a} 50 50)"><circle class="hd" cx="50" cy="30" r="${i % 2 ? 3.4 : 4.4}" fill="${i % 2 ? '#ffa3b5' : '#ff5c79'}"/></g>`).join('') + `</g>`),
   // two concave stars plus a few tiny glints
   sparkle: svg(`<path class="tw" style="--i:0" d="${star(40, 58, 36)}" fill="url(#mpY)"/><path class="tw" style="--i:2" d="${star(82, 16, 15)}" fill="url(#mpY)"/>
     <circle class="gl" style="--i:1" cx="88" cy="56" r="3" fill="#fff"/><circle class="gl" style="--i:3" cx="10" cy="20" r="2.4" fill="#fff"/><circle class="gl" style="--i:5" cx="66" cy="92" r="2" fill="#fff"/>`),
@@ -56,7 +56,7 @@ const E = {
   ouch:      { label: 'Ouch', parts: [['ouch', 'top', 0.55, -0.2, 0.5, 'pop', 0]] },
   sweat:     { label: '💧 Sweat', ms: 3700, self: true, parts: [['drop', 'eyeR', 0.45, -0.55, 0.36, 'pop', 0, 0, '', 'slide'], ['drop', 'eyeR', 0.7, -0.75, 0.24, 'pop', 500, 0, '', 'slide']] },
   notes:     { label: '♪ Notes', parts: [['note', 'ring', 0, 0, 0.46, 'pop', 0, 0, 'b', 'orbit:0:1.45:1.3:0:0.3'], ['note', 'ring', 0, 0, 0.38, 'pop', 150, 0, 'b', 'orbit:3.14:1.45:1.3:0:0.3']] },
-  hearts:    { label: '♥ Hearts', ms: 3600, self: true, parts: ([[1.15, 0.2, .85], [-1.2, -0.1, .75], [0.45, -0.75, .8], [-0.55, -1.05, .7], [1.35, -1.0, .72]].map(([x, y, sz], i) => ['heartb', 'ring', x, y, sz, 'none', i * 320, (i % 2 ? 1 : -1) * (6 + i * 3), 'c'])) },
+  hearts:    { label: '♥ Hearts', ms: 4200, self: true, parts: ([[1.15, 0.2, .85], [-1.2, -0.1, .75], [0.45, -0.75, .8], [-0.55, -1.05, .7], [1.35, -1.0, .72]].map(([x, y, sz], i) => ['heartb', 'ring', x, y, sz, 'none', i * 320, (i % 2 ? 1 : -1) * (6 + i * 3), 'c'])) },
   sigh:      { label: 'Sigh', parts: [['curl', 'mouth', 0.6, -0.2, 0.85, 'none', 0]] },
   startled:  { label: 'Startled', parts: [['jolt', 'top', 0.05, -0.45, 0.85, 'pop', 0, 0, 'y']] },
   gotit:     { label: 'Got it!', parts: [['glint', 'top', 0.9, -0.1, 0.6, 'pop', 0, 0, 'y']] },

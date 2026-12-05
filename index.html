@@ -178,12 +178,13 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .mp .hl{animation:mpHalo 3.4s ease-in-out var(--d) both}
 @keyframes mpHalo{0%{opacity:0;transform:scale(.7)}25%{opacity:1;transform:scale(1)}50%{opacity:.8;transform:scale(1.04)}75%{opacity:1}100%{opacity:0;transform:scale(1.1)}}
 /* hearts: pop one after another like a 'like' burst — ring and dots fly out, then the heart floats up and fades */
-.mp b.g-heartb .hp{animation:mpHp 1.5s cubic-bezier(.25,1,.4,1) var(--d) both}
-@keyframes mpHp{0%{transform:scale(0,0);opacity:0}9%{transform:scale(.6,1.35);opacity:1}18%{transform:scale(1.35,.8)}27%{transform:scale(.88,1.15)}36%{transform:scale(1.08,.94)}45%{transform:scale(.97,1.03)}56%{transform:scale(1) translateY(0);opacity:1}100%{transform:scale(.8) translateY(-26px);opacity:0}}
-.mp b.g-heartb .rg{animation:mpRing .55s ease-out calc(var(--d) + 60ms) both}
-@keyframes mpRing{0%{transform:scale(.3);opacity:0;stroke-width:9}25%{opacity:1}100%{transform:scale(1.5);opacity:0;stroke-width:1}}
-.mp b.g-heartb .hd{animation:mpHd .6s cubic-bezier(.2,.8,.3,1) calc(var(--d) + 90ms) both}
-@keyframes mpHd{0%{transform:translateY(16px) scale(0);opacity:0}30%{opacity:1;transform:translateY(4px) scale(1.2)}100%{transform:translateY(-12px) scale(.2);opacity:0}}
+.mp b.g-heartb{filter:drop-shadow(0 0 5px rgba(255,70,105,.55)) drop-shadow(0 0 14px rgba(255,70,105,.3))}
+.mp b.g-heartb .hm{animation:mpHRise 2s cubic-bezier(.3,.6,.4,1) calc(var(--d) + .25s) both}
+@keyframes mpHRise{0%{transform:translate(0,0) rotate(0)}35%{transform:translate(5px,-16px) rotate(5deg)}70%{transform:translate(-4px,-34px) rotate(-4deg)}100%{transform:translate(2px,-46px) rotate(2deg)}}
+.mp b.g-heartb .hp{animation:mpPop .8s ease-out var(--d) both,mpHOut .38s cubic-bezier(.5,0,.75,0) calc(var(--d) + 2.15s) forwards}
+@keyframes mpHOut{0%{transform:scale(1);opacity:1}40%{transform:scale(1.16);opacity:1}100%{transform:scale(.2);opacity:0}}
+.mp b.g-heartb .hd{opacity:0;animation:mpHd .65s cubic-bezier(.2,.8,.3,1) calc(var(--d) + 2.4s) both}
+@keyframes mpHd{0%{transform:translateY(14px) scale(.3);opacity:0}25%{opacity:1;transform:translateY(4px) scale(1.15)}100%{transform:translateY(-12px) scale(.15);opacity:0}}
 .mp svg [class]{transform-box:fill-box;transform-origin:center}
 .mp .e-pop{animation:mpPop .85s ease-out var(--d) both}
 @keyframes mpPop{0%{transform:scale(0,0);opacity:0}18%{transform:scale(.55,1.35);opacity:1}34%{transform:scale(1.3,.78)}50%{transform:scale(.86,1.16)}64%{transform:scale(1.09,.93)}77%{transform:scale(.96,1.04)}89%{transform:scale(1.02,.99)}100%{transform:scale(1)}}
@@ -997,6 +998,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 <div id="mptray"></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796479041"></script>
+<script src="app.js?v=1796479357"></script>
 </body>
 </html>

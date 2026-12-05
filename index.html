@@ -170,6 +170,20 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .mp b.glow-c{filter:drop-shadow(0 1px 1.4px rgba(25,15,40,.22)) drop-shadow(0 0 7px rgba(255,80,110,.5))}
 .mp b.glow-b{filter:drop-shadow(0 1px 1.4px rgba(25,15,40,.22)) drop-shadow(0 0 7px rgba(70,160,255,.5))}
 .mp svg{width:100%;height:100%;display:block;overflow:visible}
+/* sparks: almost flat, glowing like real light */
+.mp b.glow-spark{filter:drop-shadow(0 0 3px #fff2a8) drop-shadow(0 0 9px rgba(255,205,70,.85)) drop-shadow(0 0 18px rgba(255,190,60,.45))}
+.mp b.g-spark .tw{animation:mpTw2 .9s ease-in-out calc(var(--d) * 3) infinite alternate}
+@keyframes mpTw2{0%{transform:scale(.6) rotate(-10deg);opacity:.75}100%{transform:scale(1.08) rotate(12deg);opacity:1}}
+.mp i.halo b{filter:none;mix-blend-mode:screen}
+.mp .hl{animation:mpHalo 3.4s ease-in-out var(--d) both}
+@keyframes mpHalo{0%{opacity:0;transform:scale(.7)}25%{opacity:1;transform:scale(1)}50%{opacity:.8;transform:scale(1.04)}75%{opacity:1}100%{opacity:0;transform:scale(1.1)}}
+/* hearts: pop one after another like a 'like' burst — ring and dots fly out, then the heart floats up and fades */
+.mp b.g-heartb .hp{animation:mpHp 1.5s cubic-bezier(.25,1,.4,1) var(--d) both}
+@keyframes mpHp{0%{transform:scale(0);opacity:0}22%{transform:scale(1.3);opacity:1}36%{transform:scale(.9)}50%{transform:scale(1.06)}62%{transform:scale(1) translateY(0);opacity:1}100%{transform:scale(.85) translateY(-30px);opacity:0}}
+.mp b.g-heartb .rg{animation:mpRing .55s ease-out calc(var(--d) + 60ms) both}
+@keyframes mpRing{0%{transform:scale(.3);opacity:0;stroke-width:9}25%{opacity:1}100%{transform:scale(1.5);opacity:0;stroke-width:1}}
+.mp b.g-heartb .hd{animation:mpHd .6s cubic-bezier(.2,.8,.3,1) calc(var(--d) + 90ms) both}
+@keyframes mpHd{0%{transform:translateY(16px) scale(0);opacity:0}30%{opacity:1;transform:translateY(4px) scale(1.2)}100%{transform:translateY(-12px) scale(.2);opacity:0}}
 .mp svg [class]{transform-box:fill-box;transform-origin:center}
 .mp .e-pop{animation:mpPop .55s cubic-bezier(.3,1.6,.5,1) var(--d) both}
 @keyframes mpPop{0%{transform:scale(0) rotate(-14deg);opacity:0}45%{transform:scale(1.2,1.1) rotate(4deg);opacity:1}68%{transform:scale(.93,1.04) rotate(-1deg)}84%{transform:scale(1.03,.98)}100%{transform:scale(1)}}
@@ -186,33 +200,32 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 .mp .sh{animation:mpShoot 1.25s cubic-bezier(.3,.7,.4,1) calc(var(--d) + var(--i) * 90ms) infinite both}
 .mp .pf{animation:mpShoot 1.1s ease-out calc(var(--d) + 200ms + var(--i) * 110ms) infinite both}
 .mp .dr{animation:mpDraw .6s ease-out calc(var(--d) + var(--i) * 120ms) both}
-.mp .tk{animation:mpDraw .22s ease-out calc(var(--d) + 350ms + var(--i) * 110ms) both}
 .mp .sl{animation:mpDraw .28s ease-out calc(var(--d) + var(--i) * 120ms) both}
 .mp .bf{animation:mpFade .8s ease-out var(--d) both}@keyframes mpFade{from{opacity:0}}
-.mp .gm{animation:mpDraw .7s cubic-bezier(.3,.8,.4,1) calc(var(--d) + var(--i) * 120ms) both,mpShim 2.2s ease-in-out calc(var(--d) + 900ms + var(--i) * 200ms) infinite alternate}
-@keyframes mpShim{to{opacity:.55}}
 .mp .tw{animation:mpTw 1s ease-in-out calc(var(--d) + var(--i) * 140ms) infinite alternate}
 @keyframes mpTw{from{transform:scale(.82) rotate(-6deg)}to{transform:scale(1.06) rotate(6deg)}}
 .mp .gl{animation:mpGl 1.5s ease-out calc(var(--d) + var(--i) * 230ms) infinite both}
 @keyframes mpGl{0%{opacity:0;transform:scale(0)}18%{opacity:1;transform:scale(1.7)}45%,100%{opacity:0;transform:scale(.3)}}
-.mp .vn{animation:mpVein .8s ease-in-out calc(var(--d) + var(--i) * 40ms) infinite}
-@keyframes mpVein{0%,100%{transform:translate(0,0)}35%{transform:translate(-4px,-4px) scale(1.06)}55%{transform:translate(-1px,-1px)}}
+.mp .vn{animation:mpVein calc(.11s + var(--i) * .023s) steps(1) calc(var(--d) + var(--i) * 30ms) infinite,mpVeinT .7s ease-in-out var(--d) infinite}
+/* each of the four strokes trembles on its own beat (agitated), and the whole thing throbs */
+@keyframes mpVein{0%{translate:1.6px -1.2px}25%{translate:-1.4px 1.5px}50%{translate:1.2px 1.3px}75%{translate:-1.5px -1.4px}}
+@keyframes mpVeinT{0%,100%{transform:scale(1)}30%{transform:translate(-3px,-3px) scale(1.08)}}
 .mp .wb{animation:mpWob .45s ease-in-out calc(var(--d) + .4s) 4 alternate both}
 @keyframes mpWob{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
-.mp .dr1{animation:mpDrip 2.2s ease-in calc(var(--d) + .2s) infinite both}.mp .dr2{animation:mpDrip 2.2s ease-in calc(var(--d) + .9s) infinite both}
-@keyframes mpDrip{0%{transform:translateY(-3px);opacity:0}14%{transform:translateY(0);opacity:1}78%{opacity:1}100%{transform:translateY(16px);opacity:0}}
-.mp .nb{animation:mpBob .8s ease-in-out calc(var(--d) + var(--i) * 140ms) infinite alternate}
+/* sweat: the drop slowly runs down the side of her forehead, then pops away */
+.mp i.slide{animation:mpRun 2.3s cubic-bezier(.5,0,.8,.6) calc(var(--d) + .45s) both}
+@keyframes mpRun{from{translate:0 0}to{translate:0 calc(var(--u) * .5)}}
+.mp i.slide b{animation:mpPop .55s cubic-bezier(.3,1.6,.5,1) var(--d) both,mpGone .4s ease-in calc(var(--d) + 2.5s) forwards}
+.mp i.slide s{animation:mpDot .6s cubic-bezier(.2,.7,.3,1) calc(var(--d) + 2.55s + var(--pd)) forwards}
+@keyframes mpGone{0%{transform:scale(1)}35%{transform:scale(1.15)}100%{transform:scale(.3);opacity:0}}
+.mp .nb{animation:mpBob .5s ease-in-out var(--d) infinite alternate}
 @keyframes mpBob{from{transform:translateY(2px) rotate(-7deg)}to{transform:translateY(-8px) rotate(7deg)}}
 .mp .hb{animation:mpBeat 1.05s ease-in-out calc(var(--d) + var(--i) * 120ms) infinite}
 @keyframes mpBeat{0%,100%{transform:scale(1)}14%{transform:scale(1.18)}28%{transform:scale(.95)}42%{transform:scale(1.08)}60%{transform:scale(1)}}
-.mp .wh{animation:mpWh .55s ease-in-out calc(var(--d) + var(--i) * 80ms) infinite alternate}
-@keyframes mpWh{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
 .mp .g-curl{animation:mpRise 2.4s ease-out var(--d) both}
 @keyframes mpRise{0%{transform:translate(0,0)}100%{transform:translate(calc(var(--u) * .1),calc(var(--u) * -.35))}}
 .mp .g-jolt{animation:mpPop .4s cubic-bezier(.3,1.8,.5,1) var(--d) both,mpJit .14s steps(2) calc(var(--d) + .4s) 6}
 @keyframes mpJit{0%{transform:translate(1px,-1px) rotate(1deg)}100%{transform:translate(-1px,1px) rotate(-1deg)}}
-.mp .cl{animation:mpPuff 1.1s ease-in-out calc(var(--d) + .15s) infinite}
-@keyframes mpPuff{0%,100%{transform:scale(1)}20%{transform:scale(1.07,1.04)}45%{transform:scale(.98)}}
 .mp .tg{animation:mpFlash 1.6s ease-in-out calc(var(--d) + var(--i) * 120ms) infinite}
 @keyframes mpFlash{0%,100%{transform:scale(1);opacity:1}10%{transform:scale(1.15)}22%{transform:scale(.96)}50%{opacity:.75}}
 .mp .ex{animation:mpSwing 1s ease-in-out calc(var(--d) + .5s) infinite alternate}
@@ -984,6 +997,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 <div id="mptray"></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796477852"></script>
+<script src="app.js?v=1796478361"></script>
 </body>
 </html>

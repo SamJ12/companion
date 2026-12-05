@@ -1,9 +1,9 @@
 // Manpu: the little comic symbols around her head (anger vein, sweat drops, hearts…).
 // Flat and soft, no outlines: rounded strokes and gentle gradients. Every piece of a symbol moves on its own
 // (veins throb, lines shoot out one after another, sparkles twinkle with tiny glints), and they're pinned to her face.
-const Y = ['#ffe27a', '#ffb52e'], C = ['#ff8c8f', '#ff4f6a'], B = ['#9ad9ff', '#4aa6ff'], G = ['#f1eef7', '#c4bed6'], D = ['#cfc7e6', '#9a90bd'], K = ['#6e6788', '#4a4462'];
+const Y = ['#ffe27a', '#ffb52e'], C = ['#ff8c8f', '#ff4f6a'], R = ['#ff4a3d', '#d6081f'], B = ['#9ad9ff', '#4aa6ff'], G = ['#f1eef7', '#c4bed6'], D = ['#cfc7e6', '#9a90bd'], K = ['#6e6788', '#4a4462'];
 const gr = (id, [a, b]) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
-const DEFS = `<defs><filter id="mpSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>${gr('mpY', Y)}${gr('mpC', C)}${gr('mpB', B)}${gr('mpG', G)}${gr('mpD', D)}${gr('mpK', K)}</defs>`;
+const DEFS = `<defs><filter id="mpSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>${gr('mpY', Y)}${gr('mpC', C)}${gr('mpR', R)}${gr('mpB', B)}${gr('mpG', G)}${gr('mpD', D)}${gr('mpK', K)}</defs>`;
 const svg = body => `<svg viewBox="0 0 100 100" overflow="visible">${body}</svg>`;
 const ln = (d, col, w, cls, i = 0) => `<path class="${cls}" style="--i:${i}" d="${d}" pathLength="1" fill="none" stroke="url(#mp${col})" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const star = (cx, cy, r) => `M${cx} ${cy - r} Q${cx + r * .16} ${cy - r * .16} ${cx + r} ${cy} Q${cx + r * .16} ${cy + r * .16} ${cx} ${cy + r} Q${cx - r * .16} ${cy + r * .16} ${cx - r} ${cy} Q${cx - r * .16} ${cy - r * .16} ${cx} ${cy - r}Z`;
@@ -11,37 +11,31 @@ const HEART = 'M50 90 C24 72 6 56 6 36 C6 20 18 9 32 9 C41 9 47 14 50 21 C53 14 
 const DROP = 'M50 6 C50 6 84 46 84 65 C84 83 69 96 50 96 C31 96 16 83 16 65 C16 46 50 6 50 6 Z';
 
 const GL = {
+  spark: svg(`<g class="tw"><path d="${star(50, 50, 48)}" fill="#fff3b8"/><path d="${star(50, 50, 22)}" fill="#ffffff"/></g>`),
+  halo: svg(`<defs><radialGradient id="mpHalo"><stop offset="0" stop-color="#fff1b8" stop-opacity=".26"/><stop offset=".45" stop-color="#ffd76a" stop-opacity=".1"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient></defs><circle class="hl" cx="50" cy="50" r="50" fill="url(#mpHalo)"/>`),
+  heartb: svg(`<circle class="rg" cx="50" cy="50" r="30" fill="none" stroke="#ff5a78" stroke-width="3"/>`
+    + [0, 60, 120, 180, 240, 300].map((a, i) => `<g transform="rotate(${a} 50 50)"><circle class="hd" cx="50" cy="22" r="3.6" fill="${i % 2 ? '#ffb3c1' : '#ff5a78'}"/></g>`).join('')
+    + `<g class="hp"><path d="${HEART}" transform="translate(22 22) scale(.56)" fill="url(#mpC)"/><ellipse cx="36" cy="36" rx="5" ry="3" transform="rotate(-35 36 36)" fill="#fff" opacity=".6"/></g>`),
   // two concave stars plus a few tiny glints
   sparkle: svg(`<path class="tw" style="--i:0" d="${star(40, 58, 36)}" fill="url(#mpY)"/><path class="tw" style="--i:2" d="${star(82, 16, 15)}" fill="url(#mpY)"/>
     <circle class="gl" style="--i:1" cx="88" cy="56" r="3" fill="#fff"/><circle class="gl" style="--i:3" cx="10" cy="20" r="2.4" fill="#fff"/><circle class="gl" style="--i:5" cx="66" cy="92" r="2" fill="#fff"/>`),
   // three short lines shooting out of a corner (surprise / "!")
   burst: svg(ln('M22 50 L10 12', 'Y', 10, 'sh', 0) + ln('M44 56 L52 18', 'Y', 10, 'sh', 1) + ln('M58 76 L88 54', 'Y', 10, 'sh', 2)),
-  // a curved line with cross ticks (tension, about to snap)
-  tension: svg(ln('M6 76 Q48 40 94 22', 'D', 7, 'dr', 0) + ln('M22 54 L34 74', 'D', 7, 'tk', 1) + ln('M42 42 L52 62', 'D', 7, 'tk', 2) + ln('M60 32 L70 52', 'D', 7, 'tk', 3) + ln('M78 24 L86 42', 'D', 7, 'tk', 4)),
   // the anger vein: four bent strokes around an empty middle
-  vein: svg([0, 90, 180, 270].map((a, i) => `<g transform="rotate(${a} 50 50)">${ln('M40 12 Q42 36 14 40', 'C', 12, 'vn', i)}</g>`).join('')),
-  // gloom: grey lines dropping down over her
-  gloom: svg([[10, 70], [28, 92], [46, 60], [64, 84], [82, 66]].map(([x, h], i) => ln(`M${x} 6 L${x} ${h}`, 'D', 6, 'gm', i)).join('')),
+  vein: svg([0, 90, 180, 270].map((a, i) => `<g transform="rotate(${a} 50 50)">${ln('M40 12 Q42 36 14 40', 'R', 12, 'vn', i)}</g>`).join('')),
   // blush: three slashes
   blush: svg(`<ellipse class="bf" cx="50" cy="52" rx="50" ry="30" fill="#ff6f86" opacity=".22"/>` + [18, 44, 70].map((x, i) => ln(`M${x} 70 L${x + 16} 34`, 'C', 9, 'sl', i)).join('')),
   // puffy cross (ouch / bonk)
   ouch: svg(`<g class="wb"><g><rect x="38" y="4" width="24" height="92" rx="12" fill="url(#mpG)" transform="rotate(45 50 50)"/><rect x="38" y="4" width="24" height="92" rx="12" fill="url(#mpG)" transform="rotate(-45 50 50)"/></g></g>`),
-  // two sweat drops with a soft glint
-  sweat: svg(`<g class="dr1"><path d="${DROP}" transform="translate(-6 18) scale(.72)" fill="url(#mpB)"/><ellipse cx="22" cy="72" rx="4" ry="8" fill="#fff" opacity=".55"/></g>
-    <g class="dr2"><path d="${DROP}" transform="translate(52 -4) scale(.5)" fill="url(#mpB)"/></g>`),
-  // two notes, each bobbing on its own
-  notes: svg(`<g class="nb" style="--i:0"><ellipse cx="24" cy="62" rx="14" ry="11" transform="rotate(-20 24 62)" fill="url(#mpB)"/>${ln('M36 58 L36 14 Q48 18 52 30', 'B', 7, '', 0)}</g>
-    <g class="nb" style="--i:2"><ellipse cx="66" cy="86" rx="12" ry="9" transform="rotate(-20 66 86)" fill="url(#mpB)"/>${ln('M76 82 L76 44 Q90 46 92 60', 'B', 6, '', 0)}</g>`),
+  drop: svg(`<path d="${DROP}" fill="url(#mpB)"/><ellipse cx="38" cy="66" rx="6" ry="12" transform="rotate(14 38 66)" fill="#fff" opacity=".5"/>`),
+  // a music note (two of them circle her head)
+  note: svg(`<g class="nb"><ellipse cx="38" cy="74" rx="20" ry="15" transform="rotate(-20 38 74)" fill="url(#mpB)"/>${ln('M55 68 L55 10 Q74 16 80 34', 'B', 9, '', 0)}</g>`),
   // two hearts beating out of step
   hearts: svg(`<g class="hb" style="--i:0"><path d="${HEART}" transform="translate(2 34) scale(.6)" fill="url(#mpC)"/></g><g class="hb" style="--i:3"><path d="${HEART}" transform="translate(52 4) scale(.5) rotate(12 50 50)" fill="url(#mpC)"/></g>`),
-  // a little whirlwind (flustered, spinning out)
-  whirl: svg([[50, 18, 40, 9], [52, 38, 31, 8], [50, 56, 22, 7], [46, 72, 14, 6], [42, 86, 7, 5]].map(([x, y, rx, ry], i) => `<ellipse class="wh" style="--i:${i}" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="none" stroke="url(#mpG)" stroke-width="5.5"/>`).join('')),
   // a curl of breath (a sigh)
   curl: svg(ln('M40 96 Q12 84 18 58 Q24 36 46 40 Q62 46 54 60 Q46 70 38 60', 'G', 7, 'dr', 0) + ln('M64 34 Q66 22 76 22 Q86 24 84 34 Q80 42 72 38', 'G', 5, 'dr', 2)),
   // the yellow zigzag jolt (startled)
   jolt: svg(ln('M8 40 L24 76 L40 46 L56 80 L74 26 L92 58', 'Y', 9, 'dr', 0)),
-  // a huffing cloud with puffs shooting out below
-  huff: svg(`<path class="cl" d="M24 58 C10 58 8 40 20 36 C20 22 38 16 46 26 C52 14 74 16 76 30 C90 30 94 48 82 54 C80 60 74 62 68 60 Z" fill="url(#mpG)"/>` + ln('M34 70 L28 88', 'G', 6, 'pf', 0) + ln('M50 70 L50 92', 'G', 6, 'pf', 1) + ln('M66 70 L72 88', 'G', 6, 'pf', 2)),
   // two bright triangles (got it! / a glint)
   glint: svg(`<path class="tg" style="--i:0" d="M8 22 L44 30 L22 66 Z" fill="url(#mpY)" stroke="url(#mpY)" stroke-width="6" stroke-linejoin="round"/><path class="tg" style="--i:2" d="M58 34 L92 50 L60 80 Z" fill="url(#mpY)" stroke="url(#mpY)" stroke-width="6" stroke-linejoin="round"/>`),
   excl: svg(`<g class="ex"><path d="M38 6 Q50 2 62 6 L55 66 Q50 70 45 66 Z" fill="url(#mpC)"/><circle cx="50" cy="86" r="9" fill="url(#mpC)"/></g>`),
@@ -52,23 +46,20 @@ const GL = {
     + `<g class="scr">${ln((() => { let d = ''; for (let i = 0; i <= 160; i++) { const t = i / 160 * Math.PI * 9, R = 14 * (1 + .35 * Math.sin(t * .37 + 1)); const x = 50 + Math.cos(t) * R * 1.3 + 7 * Math.sin(t * .53), y = 56 + Math.sin(t * 1.08) * R * .8 + 4 * Math.cos(t * .71); d += (i ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } return d; })(), 'K', 2.6, '', 0)}</g>`),
 };
 
-const PC = { sparkle: '#ffcf4d', burst: '#ffcf4d', jolt: '#ffcf4d', glint: '#ffcf4d', vein: '#ff6577', hearts: '#ff6577', blush: '#ff7d8e', excl: '#ff6577', notes: '#6bbcff', sweat: '#6bbcff', spiral: '#6bbcff' };
+const PC = { spark: '#ffe27a', heartb: '#ff6f8a', drop: '#6bbcff', note: '#6bbcff', sparkle: '#ffcf4d', burst: '#ffcf4d', jolt: '#ffcf4d', glint: '#ffcf4d', vein: '#ff6577', hearts: '#ff6577', blush: '#ff7d8e', excl: '#ff6577', notes: '#6bbcff', sweat: '#6bbcff', spiral: '#6bbcff' };
 // part: [glyph, anchor, x, y (in u = 10 cm), size (u), entrance, delay ms, rotation, glow]
 const E = {
-  sparkles:  { label: '✨ Sparkles', parts: [['sparkle', 'top', 0.95, 0.05, 0.9, 'pop', 0, 0, 'y']] },
+  sparkles:  { label: '✨ Sparkles', ms: 3400, parts: [['halo', 'eye', 0, -0.25, 3.0, 'none', 0, 0, '', 'halo'],
+    ...[[0, 1.15, .42], [1.05, 1.0, .26], [2.1, 1.2, .34], [3.2, 1.05, .22], [4.2, 1.2, .38], [5.3, 0.95, .2]].map(([ph, r, sz], i) => ['spark', 'top', 0, 0, sz, 'pop', i * 90, 0, 'spark', `orbit:${ph}:${r}:0.55:-0.15:0.38`])] },
   surprise:  { label: 'Surprise lines', parts: [['burst', 'top', 0.85, -0.2, 0.75, 'pop', 0, 0, 'y']] },
-  irritated: { label: 'Irritated', parts: [['tension', 'top', 0.9, 0.25, 0.75, 'pop', 0, -10]] },
   anger:     { label: '💢 Anger', parts: [['vein', 'top', 0.8, 0.35, 0.7, 'pop', 0, 0, 'c']] },
-  gloom:     { label: 'Gloom', parts: [['gloom', 'top', -0.05, 0.25, 1.15, 'none', 0]] },
   blush:     { label: 'Blush', parts: [['blush', 'eyeL', -0.08, 0.3, 0.5, 'none', 0], ['blush', 'eyeR', 0.08, 0.3, 0.5, 'none', 80]] },
   ouch:      { label: 'Ouch', parts: [['ouch', 'top', 0.55, -0.2, 0.5, 'pop', 0]] },
-  sweat:     { label: '💧 Sweat', parts: [['sweat', 'top', 0.95, 0.35, 0.65, 'pop', 0]] },
-  notes:     { label: '♪ Notes', parts: [['notes', 'top', 0.95, -0.1, 0.75, 'pop', 0, 0, 'b']] },
-  hearts:    { label: '♥ Hearts', parts: [['hearts', 'top', 0.9, -0.15, 0.8, 'pop', 0, 0, 'c']] },
-  flustered: { label: 'Flustered', parts: [['whirl', 'top', 0.05, -0.55, 0.85, 'pop', 0], ['blush', 'eyeL', -0.08, 0.3, 0.5, 'none', 150], ['blush', 'eyeR', 0.08, 0.3, 0.5, 'none', 230]] },
+  sweat:     { label: '💧 Sweat', ms: 3700, parts: [['drop', 'eyeR', 0.45, -0.55, 0.36, 'pop', 0, 0, '', 'slide'], ['drop', 'eyeR', 0.7, -0.75, 0.24, 'pop', 500, 0, '', 'slide']] },
+  notes:     { label: '♪ Notes', parts: [['note', 'top', 0, 0, 0.42, 'pop', 0, 0, 'b', 'orbit:0:1.0:1.5:-0.1:0.3'], ['note', 'top', 0, 0, 0.34, 'pop', 150, 0, 'b', 'orbit:3.14:1.0:1.5:-0.1:0.3']] },
+  hearts:    { label: '♥ Hearts', ms: 3300, parts: ([[0.95, -0.05, .62], [0.55, -0.55, .5], [1.25, -0.6, .44], [0.25, -0.95, .54], [0.95, -1.1, .4]].map(([x, y, sz], i) => ['heartb', 'top', x, y, sz, 'none', i * 300, (i % 2 ? 1 : -1) * (6 + i * 3), 'c'])) },
   sigh:      { label: 'Sigh', parts: [['curl', 'mouth', 0.6, -0.2, 0.85, 'none', 0]] },
   startled:  { label: 'Startled', parts: [['jolt', 'top', 0.05, -0.45, 0.85, 'pop', 0, 0, 'y']] },
-  huff:      { label: 'Huff', parts: [['huff', 'top', 0.95, -0.25, 0.75, 'pop', 0]] },
   gotit:     { label: 'Got it!', parts: [['glint', 'top', 0.9, -0.1, 0.6, 'pop', 0, 0, 'y']] },
   excl:      { label: '❗ Exclamation', parts: [['excl', 'top', 0.8, -0.3, 0.6, 'pop', 0, 12, 'c']] },
   sleepy:    { label: '💤 Sleepy', parts: [['zz', 'top', 0.95, -0.15, 0.7, 'none', 0]] },
@@ -85,10 +76,10 @@ export class Manpu {
     this.layer = layer; this.av = avatar; this.live = []; this.raf = 0;
     layer.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute">${DEFS}</svg>`);
   }
-  play(kind, ms = 3000) {
-    const e = E[kind]; if (!e) return;
+  play(kind, ms) {
+    const e = E[kind]; if (!e) return; ms = ms || e.ms || 3000;
     const box = document.createElement('div'); box.className = 'mp';
-    box.innerHTML = e.parts.map(([g, a, x, y, s, en, d = 0, r = 0, glow = '']) => `<i data-a="${a}" data-x="${x}" data-y="${y}" style="--s:${s};--d:${d}ms;--r:${r}deg"><b class="g-${g} e-${en} ${glow ? 'glow-' + glow : ''}">${GL[g]}</b>${dots(PC[g] || '#e6e1f2', s)}</i>`).join('');
+    box.innerHTML = e.parts.map(([g, a, x, y, s, en, d = 0, r = 0, glow = '', mv = '']) => `<i data-a="${a}" data-x="${x}" data-y="${y}" data-mv="${mv}" class="${mv.split(':')[0]}" style="--s:${s};--d:${d}ms;--r:${r}deg"><b class="g-${g} e-${en} ${glow ? 'glow-' + glow : ''}">${GL[g]}</b>${dots(PC[g] || '#e6e1f2', s)}</i>`).join('');
     this.layer.appendChild(box);
     const item = { box, parts: [...box.children] };
     this.live.push(item);
@@ -101,7 +92,17 @@ export class Manpu {
     const f = this.av.faceScreen?.();
     if (f) for (const it of this.live) {
       it.box.style.setProperty('--u', f.u.toFixed(1) + 'px');
-      for (const p of it.parts) { const a = f[p.dataset.a] || f.face; p.style.transform = `translate(${(a.x + p.dataset.x * f.u).toFixed(1)}px,${(a.y + p.dataset.y * f.u).toFixed(1)}px)`; }
+      const now = performance.now() / 1000;
+      for (const p of it.parts) {
+        const a = f[p.dataset.a] || f.face; let x = +p.dataset.x, y = +p.dataset.y;
+        if (p.dataset.mv.startsWith('orbit')) {   // circle around her head, a little smaller and dimmer when passing behind
+          const [, ph = 0, rx = 1, sp = 1.5, cy = -0.15, ry = 0.3] = p.dataset.mv.split(':').map(Number);
+          const t = now * sp + ph, depth = Math.sin(t);
+          x = Math.cos(t) * rx; y = cy + depth * ry - 0.05 * Math.sin(t * 3);
+          p.style.opacity = depth < 0 ? (0.55 + 0.45 * (1 + depth)).toFixed(2) : 1; p.style.scale = (0.85 + 0.15 * depth).toFixed(2);
+        }
+        p.style.transform = `translate(${(a.x + x * f.u).toFixed(1)}px,${(a.y + y * f.u).toFixed(1)}px)`;
+      }
     }
     this.raf = requestAnimationFrame(() => this.tick());
   }

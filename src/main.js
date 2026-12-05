@@ -1,5 +1,6 @@
 const BUILD = '__BUILD__';
 import { Manpu, MANPU } from './manpu.js';
+import { MicWave } from './micwave.js';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
 import { think, suggestMoves, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
@@ -195,6 +196,10 @@ async function prepLevelLines() {
   try { for (const t of LV_LINES(Math.min(19, bond.level + 1))) { while (busy) await new Promise(r => setTimeout(r, 3000)); await voice.prerecord(t); } } catch { } finally { prepping = false; }
 }
 setTimeout(prepLevelLines, 15000);
+// Talk button: a soft wave of light in her colour that follows your voice while the mic is on
+const micWave = new MicWave($('#mic')); window.__mw = micWave;
+new MutationObserver(() => { if ($('#mic').classList.contains('live')) { micWave.setColor(portraitColor(current)); micWave.start(micWave.an); } else micWave.stop(); }).observe($('#mic'), { attributes: true, attributeFilter: ['class'] });
+
 // Demo (for testing): a short scripted scene using the new motion-capture moves the way they'll show up in chats
 $('#gtest')?.addEventListener('click', async e => {
   e.stopPropagation(); const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
@@ -491,7 +496,7 @@ async function startMusicTalk(opt = {}) {
   const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), parts = [];
   mr.ondataavailable = e => e.data.size && parts.push(e.data);
   // voice detection on top of the music: learn the room+music level first, then wait for you to rise above it
-  const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 1024; src.connect(an);
+  const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 1024; src.connect(an); micWave.start(an);
   const buf = new Float32Array(an.fftSize); let base = 0, n = 0, spoke = false, quietFor = 0, t0 = performance.now(), ended = false;
   const level = () => { an.getFloatTimeDomainData(buf); let e = 0; for (const v of buf) e += v * v; return Math.sqrt(e / buf.length); };
   const finish = () => { if (ended) return; ended = true; clearInterval(tick); try { mr.stop(); } catch { } };
@@ -538,7 +543,8 @@ function startTalk(opt = {}) {
     let finalText = '';
     r.onstart = () => { r.live = true; if (hf.on) { hf.tap = false; nav.classList.add('listening'); caption('<span style="opacity:.6">Listening…</span>'); } };
     
-    r.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(''); finalText = t; caption('<span style="opacity:.7">' + esc(t) + '</span>'); };
+    r.onsoundstart = () => micWave.bump(0.35); r.onspeechstart = () => micWave.bump(0.6);
+    r.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(''); micWave.bump(Math.min(1, 0.5 + Math.max(0, t.length - finalText.length) * 0.08)); finalText = t; caption('<span style="opacity:.7">' + esc(t) + '</span>'); };
     r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return;
       if (hf.on && opt.auto) { hf.tap = true; return; }  // iPhone may refuse to restart on its own: fall back to tap-to-talk
       toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Mic is blocked. In Safari tap "aA" › Website Settings › Microphone › Allow, then reload.' : 'Mic problem: ' + e.error, 7000); };

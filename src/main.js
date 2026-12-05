@@ -149,6 +149,23 @@ function confetti(ms = 4200) {
 // "Wait, we just hit level 7!" → "This calls for a dance!" → the dance → a blown kiss with "Mwah!" right on the kiss.
 // test = just a preview: nothing is saved, no progress changes.
 const LV_LINES = l => [`Wait, we just hit level ${l}!`, 'This calls for a dance!', 'Mwah!'];
+// Arrows of light rising behind her: different sizes and depths (far ones softer), in her colour and white.
+function levelArrows(color) {
+  const box = $('#lvarrows'); box.innerHTML = '';
+  const n = 16, out = [];
+  for (let k = 0; k < n; k++) {
+    const far = Math.random(), s = Math.round(34 + (1 - far) * 120), x = 50 + (Math.random() - 0.5) * (k % 3 ? 70 : 105);
+    const c = Math.random() < 0.3 ? '#ffffff' : color, id = 'la' + k;
+    const shape = Math.random() < 0.6
+      ? `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}"/><stop offset=".35" stop-color="${c}" stop-opacity=".8"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>
+         <path d="M50 4 L94 50 Q100 57 91 57 L68 57 L68 196 L32 196 L32 57 L9 57 Q0 57 6 50 Z" fill="url(#${id})"/>`
+      : `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".15"/></linearGradient></defs>
+         <path d="M12 62 L50 24 L88 62 M12 112 L50 74 L88 112" fill="none" stroke="url(#${id})" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>`;
+    out.push(`<i style="--x:${x.toFixed(1)}%;--s:${s}px;--b:${(far * far * 5).toFixed(1)}px;--o:${(0.35 + (1 - far) * 0.55).toFixed(2)};--dur:${(2.2 + far * 1.2).toFixed(2)}s;--dl:${Math.round(k * 95 + Math.random() * 120)}ms;--rise:${Math.round(70 + (1 - far) * 50)}vh;--dx:${Math.round((Math.random() - 0.5) * 30)}px"><svg viewBox="0 0 100 200">${shape}</svg></i>`);
+  }
+  box.innerHTML = out.join('');
+  clearTimeout(box.t); box.t = setTimeout(() => { box.innerHTML = ''; }, 5200);
+}
 async function levelUp(l, test = false) {
   const u = UNLOCKS.filter(x => x[0] === l).map(x => x[1]).join(' · ');
   const x = $('#lvx'); x.classList.remove('on'); void x.offsetWidth;
@@ -156,6 +173,7 @@ async function levelUp(l, test = false) {
   x.querySelector('.old').textContent = Math.max(1, l - 1); x.querySelector('.new').textContent = l;
   x.querySelector('p').textContent = u ? 'Unlocked: ' + u : `You and ${profile.name} are getting closer`;
   x.classList.add('on'); clearTimeout(x.t); x.t = setTimeout(() => x.classList.remove('on'), 6200);
+  levelArrows(portraitColor(current));
   try { navigator.vibrate && navigator.vibrate([30, 60, 30, 60, 140]); } catch { }
   voice.stop(); const my = ++runId;
   const [l1, l2, l3] = LV_LINES(l);

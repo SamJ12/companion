@@ -274,6 +274,26 @@ export class Avatar {
     return this.report();
   }
 
+  // Where her face is on screen (for comic symbols): eyes, face, mouth, top of head, and u = 10 cm in pixels.
+  faceScreen() {
+    const vrm = this.vrm; if (!vrm) return null;
+    const bone = n => vrm.humanoid.getRawBoneNode(n) || vrm.humanoid.getNormalizedBoneNode(n);
+    const head = bone('head'); if (!head) return null;
+    const hp = head.getWorldPosition(new THREE.Vector3());
+    const ey = ['leftEye', 'rightEye'].map(bone).filter(Boolean).map(b => b.getWorldPosition(new THREE.Vector3()));
+    const eyeMid = ey.length === 2 ? ey[0].clone().add(ey[1]).multiplyScalar(0.5) : hp.clone().add(new THREE.Vector3(0, 0.07, 0.06));
+    const rc = this.renderer.domElement.getBoundingClientRect(), cam = this.camera;   // the canvas can be bigger than the screen and shifted
+    const P = v => { const q = v.clone().project(cam); return { x: rc.left + (q.x + 1) / 2 * rc.width, y: rc.top + (1 - q.y) / 2 * rc.height }; };
+    const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    const e = P(eyeMid), r = P(eyeMid.clone().add(right.clone().multiplyScalar(0.1)));
+    const u = Math.hypot(r.x - e.x, r.y - e.y);
+    const eL = ey.length === 2 ? P(ey[0]) : { x: e.x - u * 0.3, y: e.y }, eR = ey.length === 2 ? P(ey[1]) : { x: e.x + u * 0.3, y: e.y };
+    let [L, R] = eL.x < eR.x ? [eL, eR] : [eR, eL];
+    // anime models often put the eye bones near the nose: then place the eyes where they're drawn
+    if ((R.x - L.x) / 2 < u * 0.25) { L = { x: e.x - u * 0.42, y: L.y }; R = { x: e.x + u * 0.42, y: R.y }; }
+    return { u, eye: e, eyeL: L, eyeR: R, face: P(eyeMid.clone().addScaledVector(up, -0.025)), mouth: P(eyeMid.clone().addScaledVector(up, -0.07)), top: P(eyeMid.clone().addScaledVector(up, 0.1)) };
+  }
+
   // Realistic models: glossy eyes that catch the studio lights, silky hair highlights, soft skin everywhere else.
   upgradeMaterials(vrm) {
     vrm.scene.updateMatrixWorld(true);

@@ -1,4 +1,5 @@
 const BUILD = '__BUILD__';
+import { Manpu, MANPU } from './manpu.js';
 import { Avatar } from './avatar.js';
 import { Voice } from './voice.js';
 import { think, suggestMoves, parseReply, PROVIDERS, greet, ask, explicitOK, serviceName, SPICE } from './brain.js';
@@ -159,6 +160,11 @@ async function levelUp(l, test = false) {
   if (d) { lastDance = d; avatar.perform(d, 1, 'gesture_blow_kiss'); }
   perform(`[happy] Wait, we just hit level ${l}! [happy] This calls for a dance!`);
 }
+// Comic symbols: a test tray to preview every one of them on her
+const manpu = new Manpu($('#mpfx'), avatar); window.__mp = manpu;
+$('#mptray').innerHTML = Object.entries(MANPU).map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('');
+$('#mptest').addEventListener('click', e => { e.stopPropagation(); $('#mptray').classList.toggle('on'); });
+$('#mptray').addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-k]'); if (b) manpu.play(b.dataset.k); });
 $('#lvtest').addEventListener('click', e => { e.stopPropagation(); levelUp(Math.min(19, bond.level + 1), true); });
 
 // ---------- model loading

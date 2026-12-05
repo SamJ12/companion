@@ -291,7 +291,12 @@ export class Avatar {
     let [L, R] = eL.x < eR.x ? [eL, eR] : [eR, eL];
     // anime models often put the eye bones near the nose: then place the eyes where they're drawn
     if ((R.x - L.x) / 2 < u * 0.25) { L = { x: e.x - u * 0.42, y: L.y }; R = { x: e.x + u * 0.42, y: R.y }; }
-    return { u, eye: e, eyeL: L, eyeR: R, face: P(eyeMid.clone().addScaledVector(up, -0.025)), mouth: P(eyeMid.clone().addScaledVector(up, -0.07)), top: P(eyeMid.clone().addScaledVector(up, 0.1)) };
+    // 'ring': a point above her head, centred between her shoulders and level with the world (a halo): it follows
+    // her body but never tilts with her head
+    const sh = ['leftUpperArm', 'rightUpperArm'].map(bone).filter(Boolean).map(b => b.getWorldPosition(new THREE.Vector3()));
+    const mid = sh.length === 2 ? sh[0].clone().add(sh[1]).multiplyScalar(0.5) : hp.clone();
+    const ring = P(new THREE.Vector3(mid.x, hp.y + 0.21, mid.z));
+    return { u, ring, eye: e, eyeL: L, eyeR: R, face: P(eyeMid.clone().addScaledVector(up, -0.025)), mouth: P(eyeMid.clone().addScaledVector(up, -0.07)), top: P(eyeMid.clone().addScaledVector(up, 0.1)) };
   }
 
   // Realistic models: glossy eyes that catch the studio lights, silky hair highlights, soft skin everywhere else.

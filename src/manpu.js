@@ -49,20 +49,20 @@ const GL = {
 const PC = { spark: '#ffe27a', heartb: '#ff6f8a', drop: '#6bbcff', note: '#6bbcff', sparkle: '#ffcf4d', burst: '#ffcf4d', jolt: '#ffcf4d', glint: '#ffcf4d', vein: '#ff6577', hearts: '#ff6577', blush: '#ff7d8e', excl: '#ff6577', notes: '#6bbcff', sweat: '#6bbcff', spiral: '#6bbcff' };
 // part: [glyph, anchor, x, y (in u = 10 cm), size (u), entrance, delay ms, rotation, glow]
 const E = {
-  sparkles:  { label: '✨ Sparkles', ms: 3400, parts: [['halo', 'eye', 0, -0.25, 3.0, 'none', 0, 0, '', 'halo'],
-    ...[[0, 1.15, .42], [1.05, 1.0, .26], [2.1, 1.2, .34], [3.2, 1.05, .22], [4.2, 1.2, .38], [5.3, 0.95, .2]].map(([ph, r, sz], i) => ['spark', 'top', 0, 0, sz, 'pop', i * 90, 0, 'spark', `orbit:${ph}:${r}:0.55:-0.15:0.38`])] },
-  surprise:  { label: 'Surprise lines', parts: [['burst', 'top', 0.85, -0.2, 0.75, 'pop', 0, 0, 'y']] },
+  sparkles:  { label: '✨ Sparkles', ms: 3600, parts: [['halo', 'ring', 0, 0.1, 3.4, 'none', 0, 0, '', 'halo'],
+    ...[[0, .5], [1.05, .32], [2.1, .44], [3.15, .3], [4.2, .48], [5.25, .28]].map(([ph, sz], i) => ['spark', 'ring', 0, 0, sz, 'pop', i * 90, 0, 'spark', `orbit:${ph}:1.55:0.6:0:0.32`])] },
+  surprise:  { label: 'Surprise lines', ms: 3400, parts: [['burst', 'top', 0.85, -0.2, 0.75, 'pop', 0, 0, 'y']] },
   anger:     { label: '💢 Anger', parts: [['vein', 'top', 0.8, 0.35, 0.7, 'pop', 0, 0, 'c']] },
   blush:     { label: 'Blush', parts: [['blush', 'eyeL', -0.08, 0.3, 0.5, 'none', 0], ['blush', 'eyeR', 0.08, 0.3, 0.5, 'none', 80]] },
   ouch:      { label: 'Ouch', parts: [['ouch', 'top', 0.55, -0.2, 0.5, 'pop', 0]] },
-  sweat:     { label: '💧 Sweat', ms: 3700, parts: [['drop', 'eyeR', 0.45, -0.55, 0.36, 'pop', 0, 0, '', 'slide'], ['drop', 'eyeR', 0.7, -0.75, 0.24, 'pop', 500, 0, '', 'slide']] },
-  notes:     { label: '♪ Notes', parts: [['note', 'top', 0, 0, 0.42, 'pop', 0, 0, 'b', 'orbit:0:1.0:1.5:-0.1:0.3'], ['note', 'top', 0, 0, 0.34, 'pop', 150, 0, 'b', 'orbit:3.14:1.0:1.5:-0.1:0.3']] },
-  hearts:    { label: '♥ Hearts', ms: 3300, parts: ([[0.95, -0.05, .62], [0.55, -0.55, .5], [1.25, -0.6, .44], [0.25, -0.95, .54], [0.95, -1.1, .4]].map(([x, y, sz], i) => ['heartb', 'top', x, y, sz, 'none', i * 300, (i % 2 ? 1 : -1) * (6 + i * 3), 'c'])) },
+  sweat:     { label: '💧 Sweat', ms: 3700, self: true, parts: [['drop', 'eyeR', 0.45, -0.55, 0.36, 'pop', 0, 0, '', 'slide'], ['drop', 'eyeR', 0.7, -0.75, 0.24, 'pop', 500, 0, '', 'slide']] },
+  notes:     { label: '♪ Notes', parts: [['note', 'ring', 0, 0, 0.46, 'pop', 0, 0, 'b', 'orbit:0:1.45:1.3:0:0.3'], ['note', 'ring', 0, 0, 0.38, 'pop', 150, 0, 'b', 'orbit:3.14:1.45:1.3:0:0.3']] },
+  hearts:    { label: '♥ Hearts', ms: 3600, self: true, parts: ([[1.15, 0.2, .85], [-1.2, -0.1, .75], [0.45, -0.75, .8], [-0.55, -1.05, .7], [1.35, -1.0, .72]].map(([x, y, sz], i) => ['heartb', 'ring', x, y, sz, 'none', i * 320, (i % 2 ? 1 : -1) * (6 + i * 3), 'c'])) },
   sigh:      { label: 'Sigh', parts: [['curl', 'mouth', 0.6, -0.2, 0.85, 'none', 0]] },
   startled:  { label: 'Startled', parts: [['jolt', 'top', 0.05, -0.45, 0.85, 'pop', 0, 0, 'y']] },
   gotit:     { label: 'Got it!', parts: [['glint', 'top', 0.9, -0.1, 0.6, 'pop', 0, 0, 'y']] },
   excl:      { label: '❗ Exclamation', parts: [['excl', 'top', 0.8, -0.3, 0.6, 'pop', 0, 12, 'c']] },
-  sleepy:    { label: '💤 Sleepy', parts: [['zz', 'top', 0.95, -0.15, 0.7, 'none', 0]] },
+  sleepy:    { label: '💤 Sleepy', ms: 2700, self: true, parts: [['zz', 'top', 0.95, -0.15, 0.7, 'none', 0]] },
   dizzy:     { label: 'Dizzy', parts: [['spiral', 'eyeL', 0, 0, 0.32, 'pop', 0], ['spiral', 'eyeR', 0, 0, 0.32, 'pop', 60]] },
   grumpy:    { label: 'Grumpy thoughts', parts: [['scribble', 'top', 0.05, -0.7, 1.05, 'pop', 0]] },
 };
@@ -79,11 +79,11 @@ export class Manpu {
   play(kind, ms) {
     const e = E[kind]; if (!e) return; ms = ms || e.ms || 3000;
     const box = document.createElement('div'); box.className = 'mp';
-    box.innerHTML = e.parts.map(([g, a, x, y, s, en, d = 0, r = 0, glow = '', mv = '']) => `<i data-a="${a}" data-x="${x}" data-y="${y}" data-mv="${mv}" class="${mv.split(':')[0]}" style="--s:${s};--d:${d}ms;--r:${r}deg"><b class="g-${g} e-${en} ${glow ? 'glow-' + glow : ''}">${GL[g]}</b>${dots(PC[g] || '#e6e1f2', s)}</i>`).join('');
+    box.innerHTML = e.parts.map(([g, a, x, y, s, en, d = 0, r = 0, glow = '', mv = '']) => `<i data-a="${a}" data-x="${x}" data-y="${y}" data-mv="${mv}" class="${mv.split(':')[0]}" style="--s:${s};--d:${d}ms;--r:${r}deg"><b class="g-${g} e-${en} ${glow ? 'glow-' + glow : ''}">${GL[g]}</b>${e.self && mv !== 'slide' ? '' : dots(PC[g] || '#e6e1f2', s)}</i>`).join('');
     this.layer.appendChild(box);
     const item = { box, parts: [...box.children] };
     this.live.push(item);
-    setTimeout(() => box.classList.add('out'), ms - 600);
+    if (!e.self) setTimeout(() => box.classList.add('out'), ms - 600);
     setTimeout(() => { box.remove(); this.live = this.live.filter(x => x !== item); }, ms);
     if (!this.raf) this.tick();
   }
@@ -99,9 +99,9 @@ export class Manpu {
           const [, ph = 0, rx = 1, sp = 1.5, cy = -0.15, ry = 0.3] = p.dataset.mv.split(':').map(Number);
           const t = now * sp + ph, depth = Math.sin(t);
           x = Math.cos(t) * rx; y = cy + depth * ry - 0.05 * Math.sin(t * 3);
-          p.style.opacity = depth < 0 ? (0.55 + 0.45 * (1 + depth)).toFixed(2) : 1; p.style.scale = (0.85 + 0.15 * depth).toFixed(2);
+          p.style.opacity = depth < 0 ? (0.5 + 0.5 * (1 + depth)).toFixed(2) : 1; p.dataset.k = (0.8 + 0.2 * depth).toFixed(3);
         }
-        p.style.transform = `translate(${(a.x + x * f.u).toFixed(1)}px,${(a.y + y * f.u).toFixed(1)}px)`;
+        p.style.transform = `translate(${(a.x + x * f.u).toFixed(1)}px,${(a.y + y * f.u).toFixed(1)}px)` + (p.dataset.k ? ` scale(${p.dataset.k})` : '');
       }
     }
     this.raf = requestAnimationFrame(() => this.tick());

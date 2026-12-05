@@ -156,11 +156,8 @@ function levelArrows(color) {
   for (let k = 0; k < n; k++) {
     const far = Math.random(), s = Math.round(34 + (1 - far) * 120), x = 50 + (Math.random() - 0.5) * (k % 3 ? 70 : 105);
     const c = Math.random() < 0.3 ? '#ffffff' : color, id = 'la' + k;
-    const shape = Math.random() < 0.6
-      ? `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}"/><stop offset=".35" stop-color="${c}" stop-opacity=".8"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>
-         <path d="M50 4 L94 50 Q100 57 91 57 L68 57 L68 196 L32 196 L32 57 L9 57 Q0 57 6 50 Z" fill="url(#${id})"/>`
-      : `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".15"/></linearGradient></defs>
-         <path d="M12 62 L50 24 L88 62 M12 112 L50 74 L88 112" fill="none" stroke="url(#${id})" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const shape = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}"/><stop offset=".35" stop-color="${c}" stop-opacity=".8"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs>
+         <path d="M50 4 L94 50 Q100 57 91 57 L68 57 L68 196 L32 196 L32 57 L9 57 Q0 57 6 50 Z" fill="url(#${id})"/>`;
     out.push(`<i style="--x:${x.toFixed(1)}%;--s:${s}px;--b:${(far * far * 5).toFixed(1)}px;--o:${(0.35 + (1 - far) * 0.55).toFixed(2)};--dur:${(2.2 + far * 1.2).toFixed(2)}s;--dl:${Math.round(k * 95 + Math.random() * 120)}ms;--rise:${Math.round(70 + (1 - far) * 50)}vh;--dx:${Math.round((Math.random() - 0.5) * 30)}px"><svg viewBox="0 0 100 200">${shape}</svg></i>`);
   }
   box.innerHTML = out.join('');

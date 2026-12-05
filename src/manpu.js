@@ -40,7 +40,6 @@ const GL = {
   glint: svg(`<path class="tg" style="--i:0" d="M8 22 L44 30 L22 66 Z" fill="url(#mpY)" stroke="url(#mpY)" stroke-width="6" stroke-linejoin="round"/><path class="tg" style="--i:2" d="M58 34 L92 50 L60 80 Z" fill="url(#mpY)" stroke="url(#mpY)" stroke-width="6" stroke-linejoin="round"/>`),
   excl: svg(`<g class="ex"><path d="M38 6 Q50 2 62 6 L55 66 Q50 70 45 66 Z" fill="url(#mpC)"/><circle cx="50" cy="86" r="9" fill="url(#mpC)"/></g>`),
   zz: svg(`<g class="zf" style="--i:0">${ln('M8 58 L34 58 L8 86 L34 86', 'D', 7, '', 0)}</g><g class="zf" style="--i:3">${ln('M54 22 L86 22 L54 56 L86 56', 'D', 8, '', 0)}</g>`),
-  spiral: svg((() => { let d = 'M50 50'; for (let i = 1; i <= 80; i++) { const t = i / 80 * Math.PI * 5.4, r = i / 80 * 44; d += ` L${(50 + Math.cos(t) * r).toFixed(1)} ${(50 + Math.sin(t) * r).toFixed(1)}`; } return `<g class="sp">${ln(d, 'B', 7, '', 0)}</g>`; })()),
   // the tangled scribble, sitting on a soft white thought-cloud that breathes and drifts
   scribble: svg(`<g class="cloud" filter="url(#mpSoft)">${[[30, 56, 26], [52, 46, 30], [74, 56, 24], [50, 66, 26], [20, 66, 16], [82, 68, 15]].map(([x, y, r], i) => `<circle class="cb" style="--i:${i}" cx="${x}" cy="${y}" r="${r}" fill="#fff"/>`).join('')}</g>`
     + `<g class="scr">${ln((() => { let d = ''; for (let i = 0; i <= 160; i++) { const t = i / 160 * Math.PI * 9, R = 14 * (1 + .35 * Math.sin(t * .37 + 1)); const x = 50 + Math.cos(t) * R * 1.3 + 7 * Math.sin(t * .53), y = 56 + Math.sin(t * 1.08) * R * .8 + 4 * Math.cos(t * .71); d += (i ? ' L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); } return d; })(), 'K', 2.6, '', 0)}</g>`),
@@ -63,7 +62,6 @@ const E = {
   gotit:     { label: 'Got it!', parts: [['glint', 'top', 0.9, -0.1, 0.6, 'pop', 0, 0, 'y']] },
   excl:      { label: '❗ Exclamation', parts: [['excl', 'top', 0.8, -0.3, 0.6, 'pop', 0, 12, 'c']] },
   sleepy:    { label: '💤 Sleepy', ms: 2700, self: true, parts: [['zz', 'top', 0.95, -0.15, 0.7, 'none', 0]] },
-  dizzy:     { label: 'Dizzy', parts: [['spiral', 'eyeL', 0, 0, 0.32, 'pop', 0], ['spiral', 'eyeR', 0, 0, 0.32, 'pop', 60]] },
   grumpy:    { label: 'Grumpy thoughts', parts: [['scribble', 'top', 0.05, -0.7, 1.05, 'pop', 0]] },
 };
 export const MANPU = Object.fromEntries(Object.entries(E).map(([k, v]) => [k, v.label]));

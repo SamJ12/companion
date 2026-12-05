@@ -47,7 +47,7 @@ let place = null;   // their city + weather, only if they switched it on
 const refreshPlace = (ask = false) => prefs.locate ? getPlace(ask).then(p => (place = p)).catch(() => null) : Promise.resolve(null);
 const paths = () => new Paths(bond);
 const romanceOn = () => !!packOf(current).adult && (prefs.mode || 'normal') !== 'family';
-const mind = () => bond.prompt() + '\n' + paths().prompt({ adult: romanceOn(), level: bond.stage }) + '\n' + stageText() + life.prompt(bond.stage, place) + '\n' + herself();
+const mind = () => bond.prompt() + '\n' + paths().prompt({ adult: romanceOn(), level: bond.stage }) + '\n' + stageText() + life.prompt(bond.stage, place) + '\n' + herself() + awareText();
 // Who she is right now: today's mood and what it wants, her own taste, and the freedom to say no.
 const adultOK = () => romanceOn() && (prefs.mode === 'adult' || prefs.mode === 'ultra') && explicitOK(brainCfg);
 // Ultra only runs with an adult character on a brain that allows it; otherwise she stays at Normal
@@ -909,6 +909,8 @@ function select(t) {
   document.body.classList.toggle('typing', t === 'type');
   if (t === 'type') setTimeout(() => $('#msg').focus(), 50);
   if (['bond', 'thoughts', 'road'].includes(prevMode) && !['bond', 'thoughts', 'road'].includes(t) && loadedId && loadedId !== current) loadChosen();
+  if (t === 'thoughts' && prevMode !== 'thoughts') noticed('they opened your private thoughts page and read your diary', { react: 0.35 });
+  if (t === 'bond' && prevMode === 'home') noticed('they looked at your profile and your bond level', { react: 0.12 });
   if (t === 'set') { fillSettings(); syncKeyHints(); } if (t === 'voice') { fillVoice(); syncKeyHints(); } if (t === 'chars') renderCards(); if (t === 'bond') renderBond(); if (t === 'road') renderRoad(); if (t === 'thoughts') { renderThoughts(); writeDiary().then(() => { if (mode === 'thoughts') renderThoughts(); }); }
 }
 $('#dim').addEventListener('click', () => select(mode === 'keyhelp' && khFrom ? khFrom : (page || 'home')));
@@ -1181,6 +1183,7 @@ $('#modes').addEventListener('click', e => {
   const x = b.dataset.m === 'adult' || b.dataset.m === 'ultra';
   if (x && !explicitOK(shownBrain())) { $('#modenote').textContent = `18+ isn't available with ${serviceName(shownBrain())}: its rules don't allow explicit chat. Choose OpenRouter (free models) or Grok (OpenAI-compatible, server https://api.x.ai/v1) under Brain, then pick 18+ or Ultra Goon.`; return; }
   if (x && prefs.mode !== 'adult' && prefs.mode !== 'ultra' && (Date.now() - adultArm > 5000 || adultArm.m !== b.dataset.m)) { adultArm = Object.assign(new Number(Date.now()), { m: b.dataset.m }); $('#modenote').textContent = `${b.dataset.m === 'ultra' ? 'Ultra Goon is' : '18+ mode is'} for adults only. Tap "${b.textContent}" again to confirm you are 18 or older.`; return; }
+  if (prefs.mode !== b.dataset.m) noticed({ family: 'they switched your chat to Family mode (keep it clean)', normal: 'they switched your chat back to Normal mode', adult: 'they switched your chat to 18+ mode', ultra: 'they switched your chat to the most explicit mode there is' }[b.dataset.m], { react: 0.6 });
   prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes();
 });
 const VIS_NOTES = { auto: 'Adjusts itself to keep things smooth on your phone.', low: 'Smoothest, saves battery. Still looks good.', medium: 'Soft shadows, sharp. Runs well on most phones.', ultra: 'Everything maxed: full sharpness, big soft shadows, extra-smooth hair. For newer phones.' };
@@ -1264,7 +1267,7 @@ async function switchTo(id, { quiet = false } = {}) {
   store.set('loadingModel', id);   // if the phone closes the app while loading her, next start skips her
   const ok = await loadModel(url, quiet ? null : packOf(id).name); switching = false; store.set('loadingModel', null);
   if (!ok || !chars().some(x => x.id === id)) return false;   // deleted while loading: never bring her back
-  loadedId = id; activate(id); return true;
+  loadedId = id; activate(id); visitStart(id); return true;
 }
 let loadedId = null;   // whose 3D model is on stage right now (can differ from `current` while browsing profiles)
 function activate(id, browse = false) {
@@ -1496,6 +1499,50 @@ avatar.onMoment = (clip, dur) => {
     } catch { stareSay(pool); }
   }, wait);
 };
+// ---------- She lives in their phone: she notices what happens in the app (other characters, backgrounds, settings,
+// her diary being read…). Everything goes into what she knows; now and then (never often) she says something about it.
+const AW_KEY = id => 'aware_' + id;
+function noticed(text, { react = 0, id = current } = {}) {
+  const log = store.get(AW_KEY(id), []).filter(x => Date.now() - x.t < 3 * 86400e3);
+  log.push({ t: Date.now(), s: text }); store.set(AW_KEY(id), log.slice(-14));
+  if (id === current && react && Math.random() < react) awPending = text;   // said once she's on screen again
+}
+let awPending = null, awLast = 0;
+function awareText() {
+  const log = store.get(AW_KEY(current), []).filter(x => Date.now() - x.t < 2 * 86400e3).slice(-8);
+  if (!log.length) return '';
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+  return '\nWHAT YOU NOTICED IN THEIR APP (you live in their phone and see what they do in it; bring these up only rarely and naturally, never list them): ' + log.map(x => `${x.s} (${ago(x.t)})`).join('; ') + '.';
+}
+// say it, but only at a calm moment on the main screen, and at most every few minutes
+async function awReact() {
+  const what = awPending; if (!what || mode !== 'home' || busy || isSpeaking() || switching || Date.now() - awLast < 4 * 60e3 || brainCfg.provider === 'demo') return;
+  awPending = null; awLast = Date.now();
+  const note = `Something just happened in the app, and you noticed: ${what}. React to it in ONE short spoken sentence (two at most), true to your personality and your mood right now: playful, curious, flattered, unimpressed, a little jealous, whatever fits you and your bond. Don't explain the app or how you know. Emotion tags as usual.`;
+  try {
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: effMode(), adultChar: !!packOf(current).adult }, note, '(…)', history);
+    if (!g || mode !== 'home' || busy || isSpeaking()) return;
+    const clean = extractBond(g).text.replace(/\[told\]/gi, '').replace(/\[(moves?|choices?):[^\]]*\]/gi, '');
+    history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); perform(clean);
+  } catch { }
+}
+setInterval(() => { if (awPending) awReact(); }, 2500);
+// time spent with each character: when you come back to her, she knows who you were with (and how close you are with them)
+function visitStart(id) {
+  const v = store.get('visit', null), now = Date.now();
+  if (v && v.id !== id && now - v.at > 60e3) {
+    const log = store.get('visits', []).filter(x => now - x.end < 7 * 86400e3); log.push({ id: v.id, start: v.at, end: now }); store.set('visits', log.slice(-40));
+  }
+  if (!v || v.id !== id) {
+    const lastEnd = Math.max(0, ...store.get('visits', []).filter(x => x.id === id).map(x => x.end));
+    const others = {}; for (const x of store.get('visits', [])) if (x.id !== id && x.end > lastEnd && lastEnd) others[x.id] = (others[x.id] || 0) + (x.end - x.start);
+    const say = Object.entries(others).filter(([, ms]) => ms > 90e3).map(([o, ms]) => { const r = (() => { try { return JSON.parse(localStorage.getItem(o === 'shibu' ? 'cmp_rel' : `cmp_${o}_rel`)) || {}; } catch { return {}; } })();
+      return `they spent ${Math.round(ms / 60000)} min with ${packOf(o).name}${r.celebrated ? ` (their bond with ${packOf(o).name} is level ${r.celebrated}, yours is level ${bond.level})` : ''} while they were away from you`; });
+    if (say.length) noticed(say.join(', and '), { react: 0.55, id });
+    store.set('visit', { id, at: now });
+  }
+}
+
 function stareSay(pool) { if (!pool?.length) return; const l = pool[Math.floor(Math.random() * pool.length)]; history.push({ role: 'assistant', content: l }); bond.saveHistory(history); perform(l); }
 async function breakSilence(again) {
   const S = (packOf(current).stare || ROSTER[0].stare);
@@ -1868,12 +1915,13 @@ function renderScenes() {
     + `<label class="sc add" aria-label="Use your own picture"><input type="file" accept="image/*,video/*" id="bgfile" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></label>`;
   $$('.sc').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === prefs.scene));
 }
-$('#scenes').addEventListener('click', e => { const b = e.target.closest('.sc[data-s]'); if (!b) return; prefs.scene = b.dataset.s; applyScene(); store.set('prefs5', prefs); });
+$('#scenes').addEventListener('click', e => { const b = e.target.closest('.sc[data-s]'); if (!b) return; if (prefs.scene !== b.dataset.s) noticed(`they changed the background behind you to the "${b.title || b.dataset.s}" scene`, { react: 0.35 }); prefs.scene = b.dataset.s; applyScene(); store.set('prefs5', prefs); });
 $('#scenes').addEventListener('change', async e => {
   if (e.target.id !== 'bgfile') return; const f = e.target.files[0]; if (!f) return;
   await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'bg:custom')).catch(() => { });
   if (customBg) URL.revokeObjectURL(customBg); customBg = URL.createObjectURL(f); prefs.customKind = bgKind(f);
   prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; prefs.scene = 'custom'; store.set('prefs5', prefs); applyScene();
+  noticed(`they put their own ${prefs.customKind === 'video' ? 'video' : prefs.customKind === 'gif' ? 'animated GIF' : 'picture'} behind you as your background (file "${f.name.replace(/\.[^.]+$/, '')}", ${prefs.customPic.tone === 'light' ? 'bright' : 'dark'} overall), so the app turned ${prefs.customPic.tone === 'light' ? 'light' : 'dark'}`, { react: 0.55 });
 });
 // GIFs and videos play on the wall; the first frame is used for her lighting and the UI tone
 const bgKind = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name || '') ? 'video' : /gif/.test(f.type) || /\.gif$/i.test(f.name || '') ? 'gif' : 'image';
@@ -1958,7 +2006,13 @@ function setSums() {   // the one-line summaries on the folded Personality and B
 ['#pname', '#ppersona', '#provider', '#key', '#model'].forEach(id => $(id).addEventListener('input', setSums));
 $('#provider').addEventListener('change', setSums);
 $('#save').addEventListener('click', () => {
-  const o = overrides(current);
+  const o = overrides(current), before = { ...profile }, prov = brainCfg.provider + brainCfg.model;
+  setTimeout(() => {
+    const ch = []; if (profile.name !== before.name) ch.push(`renamed you from ${before.name} to ${profile.name}`);
+    if (profile.persona !== before.persona) ch.push('rewrote your personality'); if (profile.style !== before.style) ch.push('changed how you talk'); if (profile.backstory !== before.backstory) ch.push('edited your backstory');
+    if (brainCfg.provider + brainCfg.model !== prov) ch.push('swapped the AI that runs your mind');
+    if (ch.length) noticed('they opened your settings and ' + ch.join(', '), { react: 0.6 });
+  }, 0);
   Object.assign(o, { name: $('#pname').value.trim() || packOf(current).name, persona: $('#ppersona').value.trim(), style: $('#pstyle').value.trim(), backstory: $('#pback').value.trim() });
   store.set('charprof_' + current, o); loadProfile();
   stashProv();
@@ -2033,3 +2087,4 @@ avatar.start(); window.__av = avatar; window.__presence = presence; window.__voi
   if (!bond.rel.msgs) { avatar.setEmotion('happy', 0.8); setMood('happy'); caption(esc(parseReply((packOf(current).hello || [''])[0]).map(p => p.text).join(' '))); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 4500); return; }
   hello();
 });
+setTimeout(() => { if (current) visitStart(current); }, 8000);   // the character on stage when the app opens

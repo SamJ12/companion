@@ -145,7 +145,10 @@ function confetti(ms = 4200) {
   })(t0);
 }
 // Level up: the screen slowly washes into her color, the old number rolls away and the new one rises in.
+// Her lines are pre-recorded in her voice (see prepLevelLines), so they follow each other with no waiting:
+// "Wait, we just hit level 7!" → "This calls for a dance!" → the dance → a blown kiss with "Mwah!" right on the kiss.
 // test = just a preview: nothing is saved, no progress changes.
+const LV_LINES = l => [`Wait, we just hit level ${l}!`, 'This calls for a dance!', 'Mwah!'];
 async function levelUp(l, test = false) {
   const u = UNLOCKS.filter(x => x[0] === l).map(x => x[1]).join(' · ');
   const x = $('#lvx'); x.classList.remove('on'); void x.offsetWidth;
@@ -154,12 +157,28 @@ async function levelUp(l, test = false) {
   x.querySelector('p').textContent = u ? 'Unlocked: ' + u : `You and ${profile.name} are getting closer`;
   x.classList.add('on'); clearTimeout(x.t); x.t = setTimeout(() => x.classList.remove('on'), 6200);
   try { navigator.vibrate && navigator.vibrate([30, 60, 30, 60, 140]); } catch { }
+  voice.stop(); const my = ++runId;
+  const [l1, l2, l3] = LV_LINES(l);
   const all = Object.keys(DANCE_INFO).filter(d => avatar.clips?.[d] && d !== lastDance);
   const d = all[Math.floor(Math.random() * all.length)];
-  await new Promise(r => setTimeout(r, 1600));
-  if (d) { lastDance = d; avatar.perform(d, 1, 'gesture_blow_kiss'); }
-  perform(`[happy] Wait, we just hit level ${l}! [happy] This calls for a dance!`);
+  await new Promise(r => setTimeout(r, 1300)); if (my !== runId) return;   // let the number land first
+  avatar.setEmotion('happy', 1); setMood('happy');
+  caption(esc(l1)); await voice.speak(l1); if (my !== runId) return;
+  caption(esc(l2)); await voice.speak(l2); if (my !== runId) return;
+  caption('');
+  if (!d) { avatar.setEmotion('neutral'); setMood('neutral'); prepLevelLines(); return; }
+  lastDance = d; avatar.perform(d, 1, 'gesture_blow_kiss');
+  const dd = avatar.clips[d].duration || 4, kd = avatar.clips.gesture_blow_kiss?.duration || 3;
+  setTimeout(() => { if (my !== runId) return; caption(esc(l3)); voice.speak(l3).then(() => { if (my === runId) caption(''); }); }, (dd + kd * 0.42) * 1000);
+  setTimeout(() => { if (my === runId) { avatar.setEmotion('neutral'); setMood('neutral'); } prepLevelLines(); }, (dd + kd) * 1000 + 500);
 }
+// Record the next level's lines ahead of time, quietly, when she isn't talking (Fish / OpenAI voices).
+let prepping = false;
+async function prepLevelLines() {
+  if (prepping || !voice.canKeep()) return; prepping = true;
+  try { for (const t of LV_LINES(Math.min(19, bond.level + 1))) { while (busy) await new Promise(r => setTimeout(r, 3000)); await voice.prerecord(t); } } catch { } finally { prepping = false; }
+}
+setTimeout(prepLevelLines, 15000);
 // Comic symbols: a test tray to preview every one of them on her
 const manpu = new Manpu($('#mpfx'), avatar); window.__mp = manpu;
 $('#mptray').innerHTML = Object.entries(MANPU).map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('');
@@ -1132,6 +1151,8 @@ const idb = (mode, fn) => new Promise((ok, bad) => {
     r.onerror = () => bad(r.error);
   } catch (e) { bad(e); }
 });
+// pre-recorded voice lines live next to the models on the device
+voice.store = { get: k => idb('readonly', st => st.get(k)), put: (k, v) => idb('readwrite', st => st.put(v, k)) };
 const putModel = (id, name, blob) => idb('readwrite', st => st.put({ name, blob }, 'm:' + id)).catch(() => { });
 const getModel = id => idb('readonly', st => st.get('m:' + id)).catch(() => null);
 const linked = {};  /* which private models are on this phone */

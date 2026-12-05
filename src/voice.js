@@ -83,6 +83,8 @@ export class Voice {
     // The phone's robot voice only plays when it was chosen on purpose. Text only, muted, or a cloud voice that
     // failed: no sound at all, her lips just move along with the caption.
     if (!this.muted && this.cfg.engine === 'device') return this.speakDevice(clean);
+    const kept = await this.kept(clean).catch(() => null);   // made ahead of time: plays instantly
+    if (kept) return this.playAnalysed(kept);
     if (!this.muted && this.cfg.engine !== 'none') {
       try { return await this.speakCloud(clean); }
       catch (e) { this.onError && this.onError(e); }
@@ -271,9 +273,38 @@ export class Voice {
   }
 
   async speakCloud(text) {
-    let res;
     if (this.cfg.engine === 'deepgram') return this.speakDeepgram(text);
     if (this.cfg.engine === 'google') return this.speakGoogle(text);
+    if (this.cfg.engine !== 'fish' && this.cfg.engine !== 'openai') return this.speakEleven(text);
+    const ab = await this.fetchCloud(text);
+    return this.playAnalysed(await this.decode(ab));
+  }
+  async decode(ab) {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    return new Promise((ok, bad) => this.ctx.decodeAudioData(ab, ok, bad));
+  }
+
+  // ---- Pre-recorded lines: fixed lines (level up, "Mwah!") are made ahead of time in her own voice and kept on
+  // the device, so they play the instant they're needed, perfectly in time with what she's doing.
+  clipKey(text) { const c = this.cfg, v = c.engine === 'fish' ? (c.fishVoice || '').trim() : c.engine === 'openai' ? c.openaiVoice : ''; return `vc:${c.engine}:${v}:${text}`; }
+  canKeep() { const c = this.cfg; return !this.muted && ((c.engine === 'fish' && !!c.fishKey) || (c.engine === 'openai' && !!c.openaiKey)); }
+  async kept(text) {
+    if (!this.canKeep()) return null;
+    const k = this.clipKey(text); this.mem = this.mem || new Map();
+    if (this.mem.has(k)) return this.mem.get(k);
+    const ab = await this.store?.get(k).catch(() => null); if (!ab) return null;
+    const buf = await this.decode(ab.slice(0)).catch(() => null); if (buf) this.mem.set(k, buf); return buf;
+  }
+  async prerecord(text) {
+    if (!this.canKeep()) return false;
+    if (await this.kept(text)) return true;
+    const k = this.clipKey(text), ab = await this.fetchCloud(text);
+    await this.store?.put(k, ab.slice(0)).catch(() => { });
+    const buf = await this.decode(ab); (this.mem = this.mem || new Map()).set(k, buf); return true;
+  }
+
+  async fetchCloud(text) {
+    let res;
     if (this.cfg.engine === 'fish') {
       // Fish Audio: paid model first; out of credit (402) -> their free model, so a new key works right away
       if (!this.cfg.fishKey) throw new Error('no Fish Audio key');
@@ -294,20 +325,14 @@ export class Voice {
       }
       if (!res) throw new Error('Fish Audio refused the connection from this web app' + (netErr ? '' : ''));
       if (!res.ok) { let d = ''; try { const j = await res.json(); d = j.message || j.detail || (Array.isArray(j) ? j[0]?.msg : '') || ''; } catch { } throw new Error(res.status + (res.status === 402 ? ': out of Fish Audio credit' : res.status === 401 ? ': key not accepted' : d ? ': ' + String(d).slice(0, 140) : '')); }
-    } else
-    if (this.cfg.engine === 'openai') {
+    } else {
       res = await fetch('https://api.openai.com/v1/audio/speech', {
         method: 'POST', headers: { Authorization: 'Bearer ' + this.cfg.openaiKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: this.cfg.openaiVoice || 'nova', input: text, response_format: 'mp3' }),
       });
-    } else {
-      return this.speakEleven(text);
     }
     if (!res.ok) { let d = ''; try { const j = await res.json(); d = j.detail?.message || j.detail?.status || j.error?.message || JSON.stringify(j.detail || j).slice(0, 140); } catch { } throw new Error(res.status + (d ? ': ' + d : '')); }
-    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const ab = await res.arrayBuffer();
-    const buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(ab, ok, bad));
-    return this.playAnalysed(buf);
+    return res.arrayBuffer();
   }
 
   // Fallback lip-sync from the audio itself (used for OpenAI voices).

@@ -360,7 +360,7 @@ export class Avatar {
           if (ut) { const u = ut.values; for (let i = 0; i < u.length; i += 4) q.fromArray(u, i).premultiply(R).toArray(u, i); }
         }
         this.clips[d.name] = new THREE.AnimationClip(d.name, d.duration, tracks);
-        this.clips[d.name].userData = { pose: !!d.pose };
+        this.clips[d.name].userData = { pose: !!d.pose, once: !!d.once };
       } catch (e) { console.warn('anim failed', url, e); }
     }
     this.idles = (IDLE_SETS[this.bodyStyle || 'feminine'] || []).filter(n => this.clips[n]);
@@ -673,13 +673,21 @@ export class Avatar {
   setFraming(f) { this.framing = f; this.frame(); }
   // One-off performance (dance, wave...). Ends exactly at the end of a loop (never mid-move),
   // then optionally plays a follow-up (e.g. a blown kiss) before settling back to idle.
-  perform(name, loops, then) {
+  perform(name, loops, then, { stay = false } = {}) {
     const clip = this.clips?.[name]; if (!clip) return false;
     this.performing = name; this.perfThen = then || null; this.momentPlaying = null;
     this.perfLoops = 1;   // every dance/gesture plays exactly once
-    this.play(name, 0.6);
-    this.setFraming('full');
+    // one-shot clips (not made to loop) play once and hold their last frame while blending back: never a jump to the start
+    if (clip.userData?.once) this.playOnce(name, 0.6, () => this._performDone());
+    else this.play(name, 0.6);
+    this.perfStay = stay;
+    if (!stay) this.setFraming('full');
     return true;
+  }
+  _performDone() {
+    const then = this.perfThen; this.perfThen = null;
+    if (then && this.clips[then]) { this.performing = then; this.playOnce(then, 0.5, () => this.stopPerform()); }
+    else this.stopPerform();
   }
   // A move made of one-shot pieces, e.g. the push-up (down, then back up).
   performSequence(names, cost = 0.15) {
@@ -691,13 +699,11 @@ export class Avatar {
   _onLoop(e) {
     if (!this.performing || e.action !== this.action || e.action.getClip().name !== this.performing) return;
     if (--this.perfLoops > 0) return;
-    const then = this.perfThen; this.perfThen = null;
-    if (then && this.clips[then]) { this.performing = then; this.playOnce(then, 0.5, () => this.stopPerform()); }
-    else this.stopPerform();
+    this._performDone();
   }
   stopPerform() {
     if (!this.performing) return;
-    clearTimeout(this.perfT); this.performing = null; this.setFraming('upper');
+    clearTimeout(this.perfT); this.performing = null; if (!this.perfStay) this.setFraming('upper'); this.perfStay = false;
     if (this.showTired && this.clips.idle_tired_wobbly) { this.showTired = false; this.momentPlaying = 'idle_tired_wobbly'; this.playOnce('idle_tired_wobbly', 0.6, () => this.backToIdle(0.9)); }
     else if (this.clips.idle_shift_weight && Math.random() < 0.5) { this.momentPlaying = 'idle_shift_weight'; this.playOnce('idle_shift_weight', 0.6, () => this.backToIdle(0.8)); }
     else this.backToIdle(0.9 + Math.random() * 0.5);

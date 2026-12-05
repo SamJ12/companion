@@ -195,6 +195,17 @@ async function prepLevelLines() {
   try { for (const t of LV_LINES(Math.min(19, bond.level + 1))) { while (busy) await new Promise(r => setTimeout(r, 3000)); await voice.prerecord(t); } } catch { } finally { prepping = false; }
 }
 setTimeout(prepLevelLines, 15000);
+// Demo (for testing): a short scripted scene using the new motion-capture moves the way they'll show up in chats
+$('#gtest')?.addEventListener('click', async e => {
+  e.stopPropagation(); const b = e.currentTarget; if (b.disabled) return; b.disabled = true;
+  const lines = ['[happy] Hey you! Good to see you.  [gesture:wave]', '[neutral] Honestly? I don\'t know. Whatever you want.  [gesture:shrug]',
+    '[happy] Hahaha! Okay, that one got me.  [gesture:laugh]', '[happy] Hahaha, stop it!  [gesture:laugh]', '[happy] Hehe, you\'re ridiculous.  [gesture:laugh]',
+    '[happy] You lost again! Bawk bawk!  [gesture:chicken]', '[happy] Chicken! Chicken!  [gesture:chicken]'];
+  const idle = () => new Promise(r => { const t = setInterval(() => { if (!avatar.performing && !isSpeaking()) { clearInterval(t); r(); } }, 200); });
+  for (const l of lines) { if (mode !== 'home') break; perform(l); await new Promise(r => setTimeout(r, 400)); await idle(); await new Promise(r => setTimeout(r, 900)); }
+  b.disabled = false;
+});
+
 // Comic symbols in her behaviour. They show up only for real moments (she's annoyed after being poked, lit up by a
 // compliment, dozing off), at most every ~25 s, never the same one twice in a row soon after, and never while a
 // page or card covers her. Big moments (level up, you made her day, a blown kiss) always get theirs.
@@ -241,7 +252,7 @@ async function loadModel(url, label) {
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
     // Shibu's red hair clip: hidden
     if (url === defaultUrl || /shibu\.vrm/.test(url)) avatar.vrm?.scene.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => /HAIR_02/.test(m?.name || ''))) o.visible = false; });
-    await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_yawn', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss', 'talk_casual_attitude', 'talk_easygoing', 'talk_passionate', 'talk_sassy', 'talk_frustrated', 'talk_pointing_fed_up', 'talk_secret'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
+    await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_yawn', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss', 'talk_casual_attitude', 'talk_easygoing', 'talk_passionate', 'talk_sassy', 'talk_frustrated', 'talk_pointing_fed_up', 'talk_secret', 'laugh_hearty', 'laugh_doubled', 'laugh_giggle', 'chicken_dance', 'chicken_dance_wild', 'shrug', 'wave'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (avatar.importNote) toast(avatar.importNote, 6000); else if (label) toast(`${label} is ready.`);
     return true;
@@ -268,10 +279,18 @@ const GESTURES = {
   pray: { clip: 'praying', desc: 'kneel and pray with hands together (wishing them luck, hoping for something, sad or scary news, begging "please", deep gratitude)' },
   kiss: { clip: 'gesture_blow_kiss', desc: 'blow a kiss with your hand (when they ask for a kiss, or a sweet flirty goodbye)' },
   pushup: { seq: ['pushup_down', 'pushup_up'], desc: 'drop and do a push-up (when asked, or to show off how strong or fit you are)' },
+  // real motion capture (CMU): a few ways to laugh, picked at random; she laughs where she stands (no camera move)
+  laugh: { pick: ['laugh_hearty', 'laugh_doubled', 'laugh_giggle'], stay: true, desc: 'burst out laughing with your whole body (only when something is genuinely hilarious to you)' },
+  shrug: { pick: ['shrug'], stay: true, desc: 'shrug (you honestly don\'t know, don\'t care, or "whatever")' },
+  wave: { pick: ['wave'], stay: true, desc: 'wave at them (saying hi, or bye)' },
+  chicken: { pick: ['chicken_dance', 'chicken_dance_wild'], desc: 'do a goofy, mocking chicken dance to tease them (they lost a game or a bet, chickened out, got scared, or asked for the chicken dance)' },
 };
+let lastPick = {};
+const gestureClip = g => { if (!g.pick) return g.clip; const ok = g.pick.filter(c => avatar.clips?.[c]); const fresh = ok.filter(c => c !== lastPick[g.pick[0]]); const c = (fresh.length ? fresh : ok)[Math.floor(Math.random() * (fresh.length || ok.length))]; lastPick[g.pick[0]] = c; return c; };
+let lastLaugh = 0, lastShrug = 0, lastWave = 0;
 function caps() {
   const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
-  const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
+  const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : GESTURES[g].pick ? GESTURES[g].pick.some(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
   return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.stage >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.stage, spice: packOf(current).spice || [], romanceTier: paths().s.tier.romance };
 }
 function pickDance(aiStyle, userText, mood) {
@@ -317,10 +336,18 @@ async function perform(reply) {
   const my = ++runId; speakRun = my; clearTimeout(chipsHideT); if (!chipEl.querySelector('.row.answers')) hideChips();   // her questions' answers stay, even if you tap her
   const parts = parseReply(reply);
   let danced = false;
-  const gesture = parts.actions.find(a => a.startsWith('gesture:')) || (nextGesture ? 'gesture:' + nextGesture : null); nextGesture = null;
+  let gesture = parts.actions.find(a => a.startsWith('gesture:')) || (nextGesture ? 'gesture:' + nextGesture : null); nextGesture = null;
+  // she writes "hahaha" and means it: sometimes her body laughs too (not every time, and not too often)
+  if (!gesture && !parts.actions.some(a => a.startsWith('dance')) && /\b(ha){2,}|\bhehe+|\blol\b|\blmao\b|😂|🤣/i.test(reply) && Date.now() - lastLaugh > 45000 && Math.random() < 0.55) gesture = 'gesture:laugh';
+  // a shrug when she says she doesn't know, a wave when she says hi or bye (sometimes)
+  const plain = !gesture && !parts.actions.some(a => a.startsWith('dance'));
+  if (plain && /\b(i don'?t know|idk|dunno|who knows|no idea|whatever)\b/i.test(reply) && Date.now() - lastShrug > 40000 && Math.random() < 0.5) { gesture = 'gesture:shrug'; lastShrug = Date.now(); }
+  else if (plain && /^(\[\w+\]\s*)?(hi+|hey+|hello|yo|bye+|good ?bye|see (you|ya)|night)\b/i.test(reply.trim()) && Date.now() - lastWave > 60000 && Math.random() < 0.5) { gesture = 'gesture:wave'; lastWave = Date.now(); }
+  if (gesture === 'gesture:laugh') lastLaugh = Date.now();
   if (gesture && !parts.actions.some(a => a.startsWith('dance'))) {
     const g = GESTURES[gesture.split(':')[1]];
     if (g?.seq) danced = avatar.performSequence(g.seq);
+    else if (g?.pick) { const c = gestureClip(g); if (c) danced = avatar.perform(c, 1, null, { stay: g.stay }); }
     else if (g && avatar.clips?.[g.clip]) danced = avatar.perform(g.clip, 1);
     // the kiss and her "mwah" land together: her voice is held until the hand reaches her lips and lets go
     if (g?.clip === 'gesture_blow_kiss' && danced) { const dur = avatar.clips[g.clip].duration || 3; voice.gate = new Promise(r => setTimeout(r, dur * 0.42 * 1000)); feel(romanceOn() ? 'hearts' : 'sparkles', { force: true, delay: dur * 0.5 * 1000 }); }

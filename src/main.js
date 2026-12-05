@@ -180,7 +180,8 @@ async function levelUp(l, test = false) {
   avatar.setEmotion('happy', 1); setMood('happy');
   if (d) { lastDance = d; avatar.perform(d, 1, 'gesture_blow_kiss'); }
   const dd = d ? avatar.clips[d].duration || 4 : 0, kd = avatar.clips.gesture_blow_kiss?.duration || 3;
-  if (d) setTimeout(() => { if (my !== runId) return; caption(esc(l3)); voice.speak(l3).then(() => { if (my === runId) caption(''); }); }, (dd + kd * 0.42) * 1000);
+  feel('sparkles', { force: true, delay: 2600 });
+  if (d) setTimeout(() => { if (my !== runId) return; feel(romanceOn() ? 'hearts' : 'sparkles', { force: true }); caption(esc(l3)); voice.speak(l3).then(() => { if (my === runId) caption(''); }); }, (dd + kd * 0.42) * 1000);
   setTimeout(() => { if (my === runId) { avatar.setEmotion('neutral'); setMood('neutral'); } prepLevelLines(); }, (dd + kd) * 1000 + 500);
   await new Promise(r => setTimeout(r, 500)); if (my !== runId) return;
   caption(esc(l1)); await voice.speak(l1); if (my !== runId) return;
@@ -194,6 +195,35 @@ async function prepLevelLines() {
   try { for (const t of LV_LINES(Math.min(19, bond.level + 1))) { while (busy) await new Promise(r => setTimeout(r, 3000)); await voice.prerecord(t); } } catch { } finally { prepping = false; }
 }
 setTimeout(prepLevelLines, 15000);
+// Comic symbols in her behaviour. They show up only for real moments (she's annoyed after being poked, lit up by a
+// compliment, dozing off), at most every ~25 s, never the same one twice in a row soon after, and never while a
+// page or card covers her. Big moments (level up, you made her day, a blown kiss) always get theirs.
+const fxGate = { last: 0, kind: '' };
+function feel(kind, { p = 1, force = false, delay = 0 } = {}) {
+  if (!kind || Math.random() > p) return false;
+  const now = Date.now();
+  if (kind === fxGate.kind && now - fxGate.last < 4000) return false;   // never the same one stacked on itself
+  if (!force && (now - fxGate.last < 25000 || (kind === fxGate.kind && now - fxGate.last < 90000))) return false;
+  fxGate.last = now + delay; fxGate.kind = kind;
+  setTimeout(() => { if (mode === 'home' && !document.body.classList.contains('paged')) manpu.play(kind); }, delay);
+  return true;
+}
+// what her reply feels like, from her emotions in it and what you just said
+const SWEET = /\b(love you|cute|adorable|beautiful|gorgeous|pretty|kiss|miss(ed)? you|sweet ?heart|babe|baby|darling|handsome|hot)\b/i;
+function fxForReply(parts, userText) {
+  const emos = parts.map(p => p.emotion), has = e => emos.includes(e);
+  const sweet = SWEET.test(userText || '');
+  if (has('angry')) return ['anger', 0.55];
+  if (has('shy')) return [sweet && romanceOn() && Math.random() < 0.5 ? 'hearts' : 'blush', 0.65];
+  if (sweet && has('happy')) return [romanceOn() ? 'hearts' : 'blush', 0.5];
+  if (has('surprised')) return [['excl', 'surprise', 'startled'][Math.floor(Math.random() * 3)], 0.45];
+  if (has('sad')) return ['sigh', 0.4];
+  if (has('tired')) return ['sleepy', 0.4];
+  if (has('happy')) return [Math.random() < 0.65 ? 'sparkles' : 'notes', 0.22];
+  if (has('relaxed')) return ['notes', 0.12];
+  return [null, 0];
+}
+
 // Comic symbols: a test tray to preview every one of them on her
 const manpu = new Manpu($('#mpfx'), avatar); window.__mp = manpu;
 $('#mptray').innerHTML = Object.entries(MANPU).map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('');
@@ -297,7 +327,7 @@ async function perform(reply) {
     if (g?.seq) danced = avatar.performSequence(g.seq);
     else if (g && avatar.clips?.[g.clip]) danced = avatar.perform(g.clip, 1);
     // the kiss and her "mwah" land together: her voice is held until the hand reaches her lips and lets go
-    if (g?.clip === 'gesture_blow_kiss' && danced) { const dur = avatar.clips[g.clip].duration || 3; voice.gate = new Promise(r => setTimeout(r, dur * 0.42 * 1000)); }
+    if (g?.clip === 'gesture_blow_kiss' && danced) { const dur = avatar.clips[g.clip].duration || 3; voice.gate = new Promise(r => setTimeout(r, dur * 0.42 * 1000)); feel(romanceOn() ? 'hearts' : 'sparkles', { force: true, delay: dur * 0.5 * 1000 }); }
     if (g?.clip === 'gesture_blow_kiss' && danced) { await new Promise(r => setTimeout(r, Math.min(3200, (avatar.clips[g.clip].duration || 3) * 750))); if (my !== runId) return; }
   }
   const dance = parts.actions.find(a => a.startsWith('dance'));
@@ -307,6 +337,7 @@ async function perform(reply) {
     var danceLater = pickDance(dance.split(':')[1], lastUser, mood);   // she says "watch this" first, then dances
     if (danceLater) danced = true;
   }
+  { const [k, pr] = fxForReply(parts, [...history].reverse().find(h => h.role === 'user')?.content); if (k) feel(k, { p: pr, delay: 500 }); }
   for (const p of parts) {
     if (my !== runId) return;
     avatar.setEmotion(p.emotion); setMood(p.emotion);
@@ -322,7 +353,7 @@ async function perform(reply) {
   }
   avatar.endTalk();
   if (my !== runId) return;
-  if (danceLater) { await new Promise(r => setTimeout(r, 350)); if (my !== runId) return; lastDance = danceLater; avatar.perform(danceLater); avatar.spend(0.27); }
+  if (danceLater) { await new Promise(r => setTimeout(r, 350)); if (my !== runId) return; lastDance = danceLater; avatar.perform(danceLater); avatar.spend(0.27); feel('notes', { p: 0.5, delay: 1200 }); }
   speakRun = -1; calmSince = Date.now(); if (mode === 'home') refreshChips(pendingQ || pendingChoices?.length ? 250 : 2500);
   if (danced) return setTimeout(() => my === runId && caption(''), 2500);
   // Strong moods linger like a real person's; light ones fade quickly.
@@ -573,6 +604,7 @@ function addXP(n) {   // XP can go down a little for a bad read, but never below
 }
 function xpMiss(n) { const w = $('#who'), t = Object.assign(document.createElement('span'), { className: 'xpf miss', textContent: n + ' XP' }); w.appendChild(t); setTimeout(() => t.remove(), 1400); }
 function madeHerDay() {   // you turned her day around: a real reward, bigger for harder reads and for streaks
+  feel(romanceOn() ? 'hearts' : 'sparkles', { force: true, delay: 1800 });
   const n = mday.dayBonus; bond.rel.affection = Math.min(100, bond.rel.affection + 6); renderMoodCard(true);
   setTimeout(() => { addXP(n); toast(`You made ${profile.name}'s day. +${n} XP${mday.streak > 1 ? ` · ${mday.streak}-day streak` : ''}`, 4500); }, 2400);
 }
@@ -587,6 +619,7 @@ function scoreMove(kind) {
   if (r.xp) setTimeout(() => addXP(r.xp), 900);
   moodCard.classList.remove('good', 'miss'); void moodCard.offsetWidth; moodCard.classList.add(r.fit >= 1 ? 'good' : r.fit < 0 ? 'miss' : 'meh');
   renderMoodCard(r.pts > 0);
+  if (r.fit >= 2) feel('sparkles', { p: 0.7, delay: 1500 }); else if (r.fit < 0) feel('sweat', { p: 0.55, delay: 1500 });
   if (r.reveal) setTimeout(() => toast(`You read her right: ${NEEDS[mday.s.need].label.toLowerCase()}.`, 3200), 1200);
   if (r.done) madeHerDay();
 }
@@ -835,7 +868,12 @@ function onTouch(part) {
   const band = lv >= 5 ? 'close' : lv >= 3 ? 'friend' : 'stranger';
   const patience = band === 'close' ? 2 : band === 'friend' ? 1 : 0;   // closer = more patience
   const n = touch.n - patience;
-  if (part === 'head' && band !== 'stranger' && touch.n <= 2 && T.head) return say(T.head);
+  if (part === 'head' && band !== 'stranger' && touch.n <= 2 && T.head) { feel(band === 'close' && romanceOn() ? 'hearts' : 'blush', { p: 0.6, delay: 300 }); return say(T.head); }
+  // she gets more and more fed up: a startle, a sweat drop, grumpy thoughts, then the anger vein
+  if (n <= 1 && band === 'stranger') feel('surprise', { p: 0.35, delay: 150 });
+  if (n === 2) feel('sweat', { p: 0.6, delay: 250 });
+  if (n === 3) feel('grumpy', { force: true, delay: 250 });
+  if (n >= 4) feel('anger', { force: true, delay: 200 });
   if (n <= 1) { if (Math.random() < 0.5) { const e = band === 'stranger' ? 'surprised' : 'happy'; avatar.setEmotion(e, 0.8); setMood(e); setTimeout(() => { avatar.setEmotion('neutral'); setMood('neutral'); }, 2200); return; } return say(T[band].first); }
   if (n === 2) return say(T[band].again);
   if (n === 3) return say(T[band].what);
@@ -1434,6 +1472,10 @@ function momentChance(clip) {
 }
 const MOMENT_NOTE = { idle_yawn: 'You just yawned', idle_bored_nails: 'You were just looking at your nails, bored', idle_swat_fly: 'You just swatted away an annoying fly', idle_dozing_off: 'You just nodded off for a second and woke up', pushup: 'You just did a few push-ups to show off' };
 avatar.onMoment = (clip, dur) => {
+  // little visible feelings for what she's doing on her own
+  ({ idle_dozing_off: () => feel('sleepy', { p: 0.75, delay: 1500 }), idle_yawn: () => feel('sleepy', { p: 0.35, delay: 900 }),
+     idle_swat_fly: () => feel('anger', { p: 0.3, delay: 600 }), idle_bored_nails: () => feel('sigh', { p: 0.3, delay: 1200 }),
+     idle_tired_wobbly: () => feel('sweat', { p: 0.35, delay: 800 }) })[clip]?.();
   if (!MOMENT_P[clip] || !presenceReady() || presence.q < 12 || presence.stage >= 4 || Date.now() - presence.lastMoment < 15 * 60000 || Math.random() > momentChance(clip)) return;
   presence.lastMoment = Date.now();
   { const log = store.get('momlog', {}), today = new Date().toDateString(); const l = log.day === today ? log : { day: today, n: 0, clips: [] }; l.n++; l.clips.push(clip); store.set('momlog', l); }

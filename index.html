@@ -699,8 +699,8 @@ body.paged #moodq,body.carded #moodq{opacity:0;pointer-events:none}
 [data-tone=light] .hswap{background:rgba(255,255,255,.45)}[data-tone=light] .hswap button{background:rgba(0,0,0,.06);color:#1d1d1f}[data-tone=light] .hdots i{background:rgba(0,0,0,.2)}
 /* the swap: her picture glides out with a soft blur, the page below drifts, the colour blends to the next one */
 #sh-bond .sbody>*:not(.hero2){transition:opacity .28s ease,transform .45s cubic-bezier(.22,1,.36,1)}
-#sh-bond .sbody.swapout>*:not(.hero2){opacity:0;transform:translateY(10px)}
-#sh-bond .sbody.swapin>*:not(.hero2){opacity:0;transform:translateY(-6px);transition:none}
+#sh-bond .sbody.swapout>*:not(.hero2):not(.hswap){opacity:0;transform:translateY(10px)}
+#sh-bond .sbody.swapin>*:not(.hero2):not(.hswap){opacity:0;transform:translateY(-6px);transition:none}
 .hero2 .hpose{transition:opacity .45s ease,transform .7s cubic-bezier(.22,1,.36,1),filter .45s!important}
 #sh-bond .sbody.swapout .hpose{opacity:0!important;transform:translateX(calc(var(--dir,1) * -40px)) scale(.97)!important;filter:blur(6px)}
 #sh-bond .sbody.swapin .hpose{transform:translateX(calc(var(--dir,1) * 40px))!important;transition:none!important}
@@ -881,6 +881,6 @@ body.typing #chips{display:none}
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796473184"></script>
+<script src="app.js?v=1796473811"></script>
 </body>
 </html>

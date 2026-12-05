@@ -1194,9 +1194,15 @@ $('#locchk').addEventListener('change', async e => {
   prefs.locate = e.target.checked; store.set('prefs5', prefs);
   if (!prefs.locate) { place = null; try { localStorage.removeItem('cmp_place'); } catch { } return; }
   toast('Finding your city…');
-  const p = await refreshPlace(true);
+  // say exactly what went wrong: blocked by the phone, no signal, or found but the city lookup failed
+  let err = null; const p = await getPlace(true).then(x => (place = x)).catch(x => { err = x; return null; });
   if (p?.city) toast(`Got it: ${p.city}${p.weather ? ', ' + p.weather : ''}.`);
-  else { prefs.locate = false; store.set('prefs5', prefs); e.target.checked = false; toast('Location is blocked. Allow it for this app in your phone settings, then try again.', 6500); }
+  else if (p) toast('Found you, but couldn\'t look up the city name right now. She\'ll know it next time.', 6000);
+  else {
+    prefs.locate = false; store.set('prefs5', prefs); e.target.checked = false;
+    toast(err?.code === 1 ? 'Your iPhone is blocking it. Settings › Privacy & Security › Location Services: turn it on, and set "Safari Websites" to "While Using the App". Then try again.'
+      : err?.code === 3 ? 'Couldn\'t find your location in time. Try again near a window or with Wi-Fi on.' : 'Couldn\'t get your location: ' + (err?.message || 'unknown error'), 9000);
+  }
 });
 $('#timerchk').addEventListener('change', e => { prefs.timer = e.target.checked; store.set('prefs5', prefs); });
 $('#capt').addEventListener('change', e => { prefs.captions = e.target.checked; store.set('prefs5', prefs); if (!prefs.captions) caption(''); });

@@ -143,19 +143,23 @@ function confetti(ms = 4200) {
     if (el < ms) requestAnimationFrame(step); else x.clearRect(0, 0, W, H);
   })(t0);
 }
-async function levelUp(l) {
+// Level up: the screen slowly washes into her color, the old number rolls away and the new one rises in.
+// test = just a preview: nothing is saved, no progress changes.
+async function levelUp(l, test = false) {
   const u = UNLOCKS.filter(x => x[0] === l).map(x => x[1]).join(' · ');
-  $('#lvupn').textContent = 'Level ' + l; $('#lvupt').textContent = u ? 'Unlocked: ' + u : 'You two are getting closer';
-  $('#lvup').classList.add('show'); setTimeout(() => $('#lvup').classList.remove('show'), 3400);
-  const pl = $('#pulse'); pl.classList.remove('go'); void pl.offsetWidth; pl.classList.add('go');
-  confetti();
-  try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch { }
+  const x = $('#lvx'); x.classList.remove('on'); void x.offsetWidth;
+  x.style.setProperty('--lc', portraitColor(current));
+  x.querySelector('.old').textContent = Math.max(1, l - 1); x.querySelector('.new').textContent = l;
+  x.querySelector('p').textContent = u ? 'Unlocked: ' + u : `You and ${profile.name} are getting closer`;
+  x.classList.add('on'); clearTimeout(x.t); x.t = setTimeout(() => x.classList.remove('on'), 6200);
+  try { navigator.vibrate && navigator.vibrate([30, 60, 30, 60, 140]); } catch { }
   const all = Object.keys(DANCE_INFO).filter(d => avatar.clips?.[d] && d !== lastDance);
   const d = all[Math.floor(Math.random() * all.length)];
-  await new Promise(r => setTimeout(r, 900));
+  await new Promise(r => setTimeout(r, 1600));
   if (d) { lastDance = d; avatar.perform(d, 1, 'gesture_blow_kiss'); }
   perform(`[happy] Wait, we just hit level ${l}! [happy] This calls for a dance!`);
 }
+$('#lvtest').addEventListener('click', e => { e.stopPropagation(); levelUp(Math.min(19, bond.level + 1), true); });
 
 // ---------- model loading
 let defaultUrl;

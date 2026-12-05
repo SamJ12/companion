@@ -136,6 +136,32 @@ input[type=range]{padding:0;min-height:30px;background:none;border:0;accent-colo
 #modes{grid-template-columns:repeat(4,1fr)}#modes button{font-size:13px;line-height:1.1;padding:0 4px}
 #modes button[data-m=ultra][aria-pressed=true]{background:linear-gradient(135deg,#ff5a87,#a3175f);color:#fff;box-shadow:0 4px 18px -6px rgba(255,60,120,.7)}
 #lvup{position:fixed;left:50%;top:calc(var(--st) + 150px);max-width:min(80vw,300px);font-size:13px;transform:translate(-50%,-50%) scale(.8);opacity:0;pointer-events:none;z-index:8;text-align:center;padding:12px 20px;border-radius:20px;transition:.5s cubic-bezier(.3,1.4,.5,1)}
+
+/* level up: the screen washes into her color, the number rolls over like the profile one */
+#lvx{position:fixed;inset:0;z-index:6;pointer-events:none;--lc:#9fb4ff;opacity:0;transition:opacity .9s ease}
+#lvx.on{opacity:1;transition:opacity 1.2s ease}
+#lvx .wash{position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 108%,color-mix(in srgb,var(--lc) 85%,transparent),transparent 62%),radial-gradient(90% 45% at 50% -6%,color-mix(in srgb,var(--lc) 70%,transparent),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--lc) 26%,transparent),color-mix(in srgb,var(--lc) 8%,transparent) 45%,color-mix(in srgb,var(--lc) 30%,transparent));mix-blend-mode:screen;opacity:0;transform:scale(1.15);transition:opacity 1.4s ease,transform 2.4s cubic-bezier(.2,.9,.3,1)}
+#lvx.on .wash{opacity:1;transform:none}
+[data-tone=light] #lvx .wash{mix-blend-mode:multiply}
+#lvx .lx{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 190px);display:grid;justify-items:center;text-align:center}
+#lvx small{font-size:12px;font-weight:800;letter-spacing:.42em;margin-right:-.42em;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .6s ease .35s,transform .8s cubic-bezier(.2,1,.3,1) .35s;text-shadow:0 2px 14px color-mix(in srgb,var(--lc) 70%,#000)}
+#lvx .ln{position:relative;height:128px;width:100%;overflow:hidden;margin-top:4px}
+#lvx .ln b{position:absolute;left:0;right:0;top:0;font-size:128px;line-height:1;font-weight:900;letter-spacing:-6px;background:linear-gradient(180deg,#fff 35%,color-mix(in srgb,var(--lc) 65%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 8px 30px color-mix(in srgb,var(--lc) 60%,transparent))}
+#lvx .ln .old{transform:translateY(0);opacity:0}
+#lvx .ln .new{transform:translateY(105%);opacity:0;filter:blur(10px) drop-shadow(0 8px 30px color-mix(in srgb,var(--lc) 60%,transparent))}
+#lvx.on .ln .old{opacity:.9;animation:lvold 1.1s cubic-bezier(.6,0,.3,1) .7s forwards}
+#lvx.on .ln .new{animation:lvnew 1.3s cubic-bezier(.2,1.25,.35,1) 1.05s forwards}
+@keyframes lvold{to{transform:translateY(-105%);opacity:0;filter:blur(8px)}}
+@keyframes lvnew{0%{transform:translateY(105%);opacity:0;filter:blur(10px)}100%{transform:none;opacity:1;filter:blur(0) drop-shadow(0 8px 30px color-mix(in srgb,var(--lc) 60%,transparent))}}
+#lvx .bar{display:block;width:120px;height:3px;border-radius:3px;background:rgba(255,255,255,.18);margin-top:14px;overflow:hidden;opacity:0;transition:opacity .5s ease 1.6s}
+#lvx .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#fff,color-mix(in srgb,var(--lc) 60%,#fff));box-shadow:0 0 12px #fff;transition:width 1.4s cubic-bezier(.22,1,.36,1) 1.8s}
+#lvx.on .bar{opacity:1}#lvx.on .bar i{width:100%}
+#lvx p{margin:14px 24px 0;max-width:300px;font-size:14px;line-height:1.4;font-weight:600;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .6s ease 2.3s,transform .8s cubic-bezier(.2,1,.3,1) 2.3s;text-shadow:0 2px 12px rgba(0,0,0,.45)}
+#lvx.on small,#lvx.on p{opacity:1;transform:none}
+[data-tone=light] #lvx small,[data-tone=light] #lvx p{color:#1d1d1f;text-shadow:none}
+[data-tone=light] #lvx .ln b{background:linear-gradient(170deg,#1d1d1f 30%,color-mix(in srgb,var(--lc) 75%,#1d1d1f));-webkit-background-clip:text;background-clip:text;filter:none}
+#lvtest{position:fixed;left:16px;top:calc(var(--st) + 76px);z-index:4;height:30px;padding:0 12px;border-radius:99px;font:inherit;font-size:12px;font-weight:600;color:var(--ink);opacity:.75}
+body.paged #lvtest,body.carded #lvtest,body.typing #lvtest{display:none}
 #lvup.show{opacity:1;transform:translate(-50%,-50%) scale(1)}#lvup b{display:block;font-size:24px;margin:2px 0}
 #pulse{position:fixed;left:50%;top:42%;width:40px;height:40px;margin:-20px;border-radius:50%;pointer-events:none;z-index:1;border:2px solid rgba(255,255,255,.7);opacity:0}
 #pulse.go{animation:pulse2 1.6s ease-out 2}
@@ -880,7 +906,9 @@ body.typing #chips{display:none}
 <canvas id="confetti" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:7"></canvas>
 <div id="pulse"></div>
 <div id="lvup" class="glass"><span>Level up</span><b id="lvupn">2</b><span id="lvupt"></span></div>
+<div id="lvx" aria-live="polite"><div class="wash"></div><div class="lx"><small>LEVEL</small><div class="ln"><b class="old"></b><b class="new"></b></div><i class="bar"><i></i></i><p></p></div></div>
+<button type="button" id="lvtest" class="glass">Test level up</button>
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796473811"></script>
+<script src="app.js?v=1796474723"></script>
 </body>
 </html>

@@ -5,9 +5,11 @@ const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSO
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 const today = () => new Date().toISOString().slice(0, 10);
 
-// 19 levels. Each step is ~20% longer than the last: level 2 after ~20 messages, level 10 in about a week
-// of daily chats, level 19 after a couple of months. Never a wall, always a little further.
-export const LEVEL_XP = (() => { const a = [0]; for (let i = 1; i < 19; i++) a.push(a[i - 1] + Math.round(25 * Math.pow(1.2, i - 1))); return a; })();
+// 19 levels. Early levels come quick, then each step asks a bit more than the last (+20% per level,
+// and that growth itself creeps up by 0.5% per level), so the top levels take real time together.
+const curve = (g0, dg) => { const a = [0]; let step = 25; for (let i = 1; i < 19; i++) { a.push(a[i - 1] + Math.round(step)); step *= g0 + dg * (i - 1); } return a; };
+const OLD_XP = curve(1.2, 0);
+export const LEVEL_XP = curve(1.2, 0.005);
 export const UNLOCKS = [
   [1, 'Chat, moods and dances'],
   [2, 'She gives you a nickname'],
@@ -23,9 +25,18 @@ export class Bond {
     this.K = keys(ns);
     this.mem = load(this.K.mem, []);           // [{t: timestamp, text}]
     this.rel = load(this.K.rel, null) || this.fresh();
+    this.migrate();
     this.touchDay();
   }
-  fresh() { return { celebrated: 1, xp: 0, trust: 50, affection: 30, fun: 40, streak: 0, lastDay: null, first: Date.now(), msgs: 0, nickname: '' }; }
+  fresh() { return { curve: 2, celebrated: 1, xp: 0, trust: 50, affection: 30, fun: 40, streak: 0, lastDay: null, first: Date.now(), msgs: 0, nickname: '' }; }
+  // the curve got steeper: move saved XP onto it so you keep your level and how far into it you were
+  migrate() {
+    const r = this.rel; if (r.curve === 2) return;
+    let l = 0; OLD_XP.forEach((x, i) => { if (r.xp >= x) l = i; });
+    const a = OLD_XP[l], b = OLD_XP[l + 1], A = LEVEL_XP[l], B = LEVEL_XP[l + 1];
+    r.xp = b == null ? A + (r.xp - a) : Math.round(A + (r.xp - a) / (b - a) * (B - A));
+    r.curve = 2; this.persist();
+  }
   persist() { save(this.K.mem, this.mem); save(this.K.rel, this.rel); }
 
   touchDay() {

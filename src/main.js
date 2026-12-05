@@ -226,10 +226,6 @@ function fxForReply(parts, userText) {
 
 // Comic symbols: a test tray to preview every one of them on her
 const manpu = new Manpu($('#mpfx'), avatar); window.__mp = manpu;
-$('#mptray').innerHTML = Object.entries(MANPU).map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('');
-$('#mptest').addEventListener('click', e => { e.stopPropagation(); $('#mptray').classList.toggle('on'); });
-$('#mptray').addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-k]'); if (b) manpu.play(b.dataset.k); });
-$('#lvtest').addEventListener('click', e => { e.stopPropagation(); levelUp(Math.min(19, bond.level + 1), true); });
 
 // ---------- model loading
 let defaultUrl;

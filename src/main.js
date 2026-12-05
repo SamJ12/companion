@@ -499,8 +499,11 @@ function mqSize() {   // the container takes the exact shape of what it's showin
   if (moodCard.classList.contains('closed')) return;
   const row = moodCard.querySelector('.row'), more = moodCard.querySelector('.more'); if (!row) return;
   // share the top row with the name pill: when this one opens, the name pill folds down to its ring to make room
-  const open = moodCard.classList.contains('open'); document.body.classList.toggle('mqopen', open);
-  const hw = $('header').clientWidth, whoW = open ? 44 : $('#who').scrollWidth, avail = hw - whoW - 10;
+  const open = moodCard.classList.contains('open'), was = document.body.classList.contains('mqopen'); document.body.classList.toggle('mqopen', open);
+  // while closing, the name pill is still folded: use its full width measured earlier, then measure again once it has settled
+  if (!open && !was) mqSize.who = $('#who').scrollWidth;
+  if (!open && was) { clearTimeout(mqSize.t); mqSize.t = setTimeout(mqSize, 800); }
+  const hw = $('header').clientWidth, whoW = open ? 44 : (was && mqSize.who) || $('#who').scrollWidth, avail = hw - whoW - 10;
   moodCard.style.setProperty('--txw', Math.max(60, avail - 64) + 'px');   // 16 left pad + 10 gap + 30 orb + 6 right pad: the left padding always stays
   const w = Math.min(avail, Math.max(Math.min(row.scrollWidth, avail), open ? Math.min(300, avail) : 0));
   moodCard.style.width = w + 'px';

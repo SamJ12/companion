@@ -176,16 +176,16 @@ async function levelUp(l, test = false) {
   const [l1, l2, l3] = LV_LINES(l);
   const all = Object.keys(DANCE_INFO).filter(d => avatar.clips?.[d] && d !== lastDance);
   const d = all[Math.floor(Math.random() * all.length)];
-  await new Promise(r => setTimeout(r, 1300)); if (my !== runId) return;   // let the number land first
+  // the dance starts right away; her lines play over it, and the blown kiss at the end gets its "Mwah!"
   avatar.setEmotion('happy', 1); setMood('happy');
+  if (d) { lastDance = d; avatar.perform(d, 1, 'gesture_blow_kiss'); }
+  const dd = d ? avatar.clips[d].duration || 4 : 0, kd = avatar.clips.gesture_blow_kiss?.duration || 3;
+  if (d) setTimeout(() => { if (my !== runId) return; caption(esc(l3)); voice.speak(l3).then(() => { if (my === runId) caption(''); }); }, (dd + kd * 0.42) * 1000);
+  setTimeout(() => { if (my === runId) { avatar.setEmotion('neutral'); setMood('neutral'); } prepLevelLines(); }, (dd + kd) * 1000 + 500);
+  await new Promise(r => setTimeout(r, 500)); if (my !== runId) return;
   caption(esc(l1)); await voice.speak(l1); if (my !== runId) return;
   caption(esc(l2)); await voice.speak(l2); if (my !== runId) return;
   caption('');
-  if (!d) { avatar.setEmotion('neutral'); setMood('neutral'); prepLevelLines(); return; }
-  lastDance = d; avatar.perform(d, 1, 'gesture_blow_kiss');
-  const dd = avatar.clips[d].duration || 4, kd = avatar.clips.gesture_blow_kiss?.duration || 3;
-  setTimeout(() => { if (my !== runId) return; caption(esc(l3)); voice.speak(l3).then(() => { if (my === runId) caption(''); }); }, (dd + kd * 0.42) * 1000);
-  setTimeout(() => { if (my === runId) { avatar.setEmotion('neutral'); setMood('neutral'); } prepLevelLines(); }, (dd + kd) * 1000 + 500);
 }
 // Record the next level's lines ahead of time, quietly, when she isn't talking (Fish / OpenAI voices).
 let prepping = false;

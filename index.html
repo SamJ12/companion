@@ -441,9 +441,9 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 nav button{min-width:0;overflow:hidden}
 #mic{touch-action:none}
 /* voice wave inside the Talk button */
-#mic .mw{position:absolute;inset:5px 6px;border-radius:16px;overflow:hidden;opacity:0;transition:opacity .4s ease;pointer-events:none;background:rgba(0,0,0,.28)}
+#mic .mw{position:absolute;inset:0;border-radius:26px;overflow:hidden;isolation:isolate;transform:translateZ(0);-webkit-mask-image:linear-gradient(#000,#000);mask-image:linear-gradient(#000,#000);opacity:0;transition:opacity .4s ease;pointer-events:none;background:rgba(0,0,0,.28)}
 #mic .mw.on{opacity:1}
-#mic .mw canvas{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);filter:blur(2.5px)}
+#mic .mw canvas{position:absolute;inset:0;width:100%;height:100%}
 #mic .mw i{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.95) .6px,transparent 1.1px) 0 0/5px 5px;mix-blend-mode:overlay;opacity:.55;--h:calc(var(--lv,0) * 80% + 10%);-webkit-mask:linear-gradient(to top,#000 0,#000 calc(var(--h) - 12%),transparent calc(var(--h) + 8%));mask:linear-gradient(to top,#000 0,#000 calc(var(--h) - 12%),transparent calc(var(--h) + 8%))}
 #mic .ic,#mic .lb{position:relative;z-index:1}
 #mic .lb{transition:opacity .2s}
@@ -1014,6 +1014,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796495564"></script>
+<script src="app.js?v=1796495696"></script>
 </body>
 </html>

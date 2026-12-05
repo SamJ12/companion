@@ -485,7 +485,7 @@ function renderMoodCard(pop) {
   moodCard.style.setProperty('--mq', hidden ? '#c9d2e3' : m.color);
   const html = `<span class="fill"></span><span class="row"><span class="tx"><b>${esc(title)}</b><small>${esc(sub)}</small></span>
     <span class="mr"><svg viewBox="0 0 24 24" class="ic">${MQI[d.done ? 'done' : hidden ? 'unknown' : d.need]}</svg></span></span>
-    <span class="more">${esc(more)}<em>${d.done ? '' : `Read: ${['easy', 'tricky', 'hard'][d.diff]} ${stars} · x${MULT[d.diff]} XP`}</em></span>`;
+    <span class="more"><span class="mt"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="mx">${esc(more)}</span><em>${d.done ? '' : `Read: ${['easy', 'tricky', 'hard'][d.diff]} ${stars} · x${MULT[d.diff]} XP`}</em></span>`;
   const key = d.need + d.done + d.revealed + d.diff; if (moodCard.dataset.key !== key) { moodCard.innerHTML = html; moodCard.dataset.key = key; }
   moodCard.style.setProperty('--p', (Math.max(0.06, f) * 100).toFixed(1) + '%');   // the glow behind the words fills as she warms up
   mqSize();
@@ -504,12 +504,12 @@ function mqSize() {   // the container takes the exact shape of what it's showin
   moodCard.style.setProperty('--txw', Math.max(60, avail - 64) + 'px');   // 16 left pad + 10 gap + 30 orb + 6 right pad: the left padding always stays
   const w = Math.min(avail, Math.max(Math.min(row.scrollWidth, avail), open ? Math.min(300, avail) : 0));
   moodCard.style.width = w + 'px';
-  if (open) { more.style.width = (w - 32) + 'px'; }
+  if (open) { more.style.width = (w - 32) + 'px'; }   // opened: full title, subtitle and explainer stacked, each wraps as long as it needs
   // on open the words glide over to the left edge (the small line lines up under the big one)
   const tx = row.querySelector('.tx'), b = tx.querySelector('b'), sm = tx.querySelector('small');
   moodCard.style.setProperty('--sh', Math.max(0, w - row.scrollWidth) + 'px');
   moodCard.style.setProperty('--sh2', Math.max(0, tx.offsetWidth - sm.offsetWidth) + 'px');
-  moodCard.style.height = (open ? 48 + more.scrollHeight + 14 : 44) + 'px';
+  moodCard.style.height = (open ? 14 + more.scrollHeight + 16 : 44) + 'px';
 }
 function moodStep(dlt, text, answered) {
   if (chipScored) { chipScored = false; return; }   // a bubble already counted for this turn

@@ -600,9 +600,14 @@ export class Avatar {
   // it continues as a mirror image, so there is never a gap. A blurred copy fades in when you zoom in on her (portrait look).
   // kind: 'image' | 'gif' | 'video'. GIFs and videos keep playing on the wall behind her.
   async setBackdrop(url, kind = 'image') {
+    if (url && url === this.bdUrl && this.bd) return;   // same picture: leave it (no replay of its entrance)
     this.bdUrl = url; this.bdAnim = (this.bdAnim || 0) + 1; const run = this.bdAnim;
     if (this.bdVideo) { this.bdVideo.pause(); this.bdVideo.removeAttribute('src'); this.bdVideo.load(); this.bdVideo = null; }
-    if (this.bd) { for (const m of this.bd.meshes) { this.scene.remove(m); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } this.bd = null; }
+    let hadOld = false;
+    if (this.bd) {   // the old picture dims away first (the lights go down), then the new room comes up
+      hadOld = true; this.dropOld(); this.bdOld = { bd: this.bd, t: performance.now() }; this.bd = null;
+    }
+    this.bdWait = hadOld ? 500 : 0;
     if (!url) return;
     const mk = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h); const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
@@ -645,20 +650,28 @@ export class Avatar {
     this.bd = { meshes: [wall, blur], wall, blur, ia, R };
     this.scene.add(wall, blur); this.fitBackdrop();
     // it appears softly: out of the dark and out of focus, settling sharp and bright; her light eases over with it
-    wall.material.color.setScalar(0); this.bdIn = { t: performance.now(), from: this.prevLit || this.lightSnap(), to: this.lightSnap() };
+    wall.material.color.setScalar(0); blur.material.color.setScalar(0);
+    this.bdIn = { t: performance.now() + (this.bdWait || 0), from: this.prevLit || this.lightSnap(), to: this.lightSnap() };
   }
   lightSnap() { return { key: this.key.intensity, rim: this.rim.intensity, amb: this.amb.intensity, hemi: this.hemi.intensity, env: this.scene.environmentIntensity, exp: this.renderer.toneMappingExposure,
     kc: this.key.color.clone(), ac: this.amb.color?.clone(), hc: this.hemi.color.clone(), gc: this.hemi.groundColor.clone() }; }
+  dropOld() { const o = this.bdOld; if (!o) return; for (const m of o.bd.meshes) { this.scene.remove(m); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } this.bdOld = null; }
+  // A room lighting up: dark → the lamps warm up to a faint glow → a slow, smooth rise to full light, coming into focus.
+  // It waits behind the loading screen, so on app start you see it happen.
   bdIntro() {
+    if (this.bdOld) { const k = Math.min(1, (performance.now() - this.bdOld.t) / 450); for (const m of this.bdOld.bd.meshes) m.material.color.setScalar(1 - k); if (k >= 1) this.dropOld(); }
+    if (this.bd) for (const m of this.bd.meshes) m.visible = !this.bdOld;   // the new picture waits until the old one has dimmed away
     const I = this.bdIn; if (!I || !this.bd) return 1;
-    const k = Math.max(0, Math.min(1, (performance.now() - I.t) / 1600)), e = 1 - Math.pow(1 - k, 3);
-    this.bd.wall.material.color.setScalar(e); this.bd.blur.material.color.setScalar(Math.min(1, e * 1.15));
+    const ld = document.getElementById('loading'); if (ld && !ld.classList.contains('done')) I.t = Math.max(I.t, performance.now() + 300);
+    const t = (performance.now() - I.t) / 1000, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    const glow = 0.13 * sm(t / 0.4), rise = sm((t - 0.75) / 2.1), e = glow + (1 - glow) * rise;
+    this.bd.wall.material.color.setScalar(e); this.bd.blur.material.color.setScalar(Math.min(1, e * 1.1));
     const a = I.from, b = I.to, L = (x, y) => x + (y - x) * e;
     this.key.intensity = L(a.key, b.key); this.rim.intensity = L(a.rim, b.rim); this.amb.intensity = L(a.amb, b.amb); this.hemi.intensity = L(a.hemi, b.hemi);
     this.scene.environmentIntensity = L(a.env, b.env); this.renderer.toneMappingExposure = L(a.exp, b.exp);
     this.key.color.copy(a.kc).lerp(b.kc, e); if (a.ac && b.ac) this.amb.color.copy(a.ac).lerp(b.ac, e); this.hemi.color.copy(a.hc).lerp(b.hc, e); this.hemi.groundColor.copy(a.gc).lerp(b.gc, e);
-    if (k >= 1) this.bdIn = null;
-    return e;
+    if (t >= 2.9) { this.bdIn = null; return 1; }
+    return rise;   // focus follows the main rise
   }
   fitBackdrop() {
     const bd = this.bd; if (!bd) return;
@@ -1047,6 +1060,7 @@ export class Avatar {
       if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); const ie = this.bdIntro(); this.bd.blur.material.opacity = Math.max(Math.min(0.9, zt * 2.2) * 0.9, (1 - ie) * 0.95); /* lens blur when you zoom in: on in every quality mode */ for (const m of this.bd.meshes) m.position.y = this.camLook.y; }
     }
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
+    if (this.bdOld && !this.bd) this.bdIntro();
     this.autoQuality();
     this.renderer.render(this.scene, this.camera);
   }

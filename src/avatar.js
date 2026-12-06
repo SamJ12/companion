@@ -665,16 +665,40 @@ export class Avatar {
       rg.addColorStop(0, '#fff'); rg.addColorStop(0.45, '#fff'); rg.addColorStop(0.9, '#000'); a.fillStyle = rg; a.fillRect(0, 0, 128, 128);
       floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * R * 0.95, 2 * R * 0.95), new THREE.MeshBasicMaterial({ map: tex, alphaMap: new THREE.CanvasTexture(ac), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
       floor.rotation.x = -Math.PI / 2; floor.position.y = 0; floor.renderOrder = -1.5;
-      // above the picture: its top edge, very softly, fading into the sky's average colour (no streaks)
-      const sc = document.createElement('canvas'); sc.width = 48; sc.height = 64; const sg = sc.getContext('2d');
-      sg.drawImage(groundSrc, 0, 0, iw, Math.max(2, ih * 0.05), 0, 0, 48, 1);
-      const row = sg.getImageData(0, 0, 48, 1).data; let ar = 0, ag = 0, ab = 0; for (let i = 0; i < 48; i++) { ar += row[i * 4]; ag += row[i * 4 + 1]; ab += row[i * 4 + 2]; } ar /= 48; ag /= 48; ab /= 48;
-      const img2 = sg.createImageData(48, 64);
-      for (let y = 0; y < 64; y++) { const k = Math.min(1, y / 40), d = 1 - 0.18 * (y / 63); for (let x = 0; x < 48; x++) { const o = (y * 48 + x) * 4;
-        img2.data[o] = (row[x * 4] * (1 - k) + ar * k) * d; img2.data[o + 1] = (row[x * 4 + 1] * (1 - k) + ag * k) * d; img2.data[o + 2] = (row[x * 4 + 2] * (1 - k) + ab * k) * d; img2.data[o + 3] = 255; } }
-      sg.putImageData(img2, 0, 0);
-      const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; st.wrapS = THREE.MirroredRepeatWrapping; st.wrapT = THREE.ClampToEdgeWrapping; st.flipY = false; st.magFilter = st.minFilter = THREE.LinearFilter; st.generateMipmaps = false;
-      cap = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1, 96, 1, true), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, toneMapped: false, depthWrite: false, fog: false }));
+      // Above the picture the sky goes on: a mirrored, softened copy of the photo's own top (stars, clouds, ceiling),
+      // laid exactly over the edge so there is no seam, getting softer and darker towards the zenith.
+      const O = 0.22, M = 0.5, T = 3.2;                           // overlap below the edge, mirrored part, cap height (all × picture height)
+      const CW = 1024, CH = 2048, px = CH / T, Op = Math.round(O * px), Mp = Math.round(M * px);
+      const sc = document.createElement('canvas'); sc.width = CW; sc.height = CH; const sg = sc.getContext('2d');
+      const part = (y0, y1, flip, scale) => {                       // image rows y0..y1 (fractions), softened by drawing small and scaling up
+        const t = document.createElement('canvas'); t.width = Math.max(8, Math.round(CW * scale)); t.height = Math.max(4, Math.round((y1 - y0) * px * scale));
+        const tg = t.getContext('2d'); if (flip) { tg.translate(0, t.height); tg.scale(1, -1); }
+        tg.drawImage(groundSrc, 0, y0 * ih, iw, (y1 - y0) * ih, 0, 0, t.width, t.height); return t; };
+      // the sky's own base colour: a darker-than-average pick of the top of the photo, so stars or bright clouds don't lighten it
+      const one = document.createElement('canvas'); one.width = 32; one.height = 8; const og = one.getContext('2d'); og.drawImage(groundSrc, 0, 0, iw, ih * 0.15, 0, 0, 32, 8);
+      const pd = og.getImageData(0, 0, 32, 8).data, pxs = []; for (let i = 0; i < pd.length; i += 4) pxs.push([pd[i], pd[i + 1], pd[i + 2]]);
+      pxs.sort((a, b) => (a[0] * 2 + a[1] * 5 + a[2]) - (b[0] * 2 + b[1] * 5 + b[2])); const [ar, ag, ab] = pxs[Math.floor(pxs.length * 0.35)];
+      sg.fillStyle = `rgb(${ar * 0.92 | 0},${ag * 0.92 | 0},${ab * 0.92 | 0})`; sg.fillRect(0, 0, CW, CH);
+      // canvas row 0 is the bottom of the cap (flipY off): first the overlap (the picture's own top rows, upside down = exactly what's under it)
+      sg.drawImage(part(0, O, true, 1), 0, 0, CW, Op);
+      // then the mirror above the edge: crisp at the edge, melting into a soft blur the higher it goes
+      sg.drawImage(part(0, M, false, 1), 0, Op, CW, Mp);
+      const bl = part(0, M, false, 0.12), bc = document.createElement('canvas'); bc.width = CW; bc.height = Mp; const bcg = bc.getContext('2d');
+      bcg.drawImage(bl, 0, 0, CW, Mp); bcg.globalCompositeOperation = 'destination-in';
+      const bm = bcg.createLinearGradient(0, 0, 0, Mp); bm.addColorStop(0, 'rgba(0,0,0,0)'); bm.addColorStop(0.8, 'rgba(0,0,0,.6)'); bcg.fillStyle = bm; bcg.fillRect(0, 0, CW, Mp);
+      sg.drawImage(bc, 0, Op);
+      // average sky colour, then a gentle fade into it (and a touch darker at the very top)
+      // the mirror melts completely into the plain sky colour by its top (no edge anywhere)
+      const sr = ar * 0.92 | 0, sgc = ag * 0.92 | 0, sb = ab * 0.92 | 0, gr = sg.createLinearGradient(0, Op, 0, Op + Mp);
+      gr.addColorStop(0, `rgba(${sr},${sgc},${sb},0)`); gr.addColorStop(0.35, `rgba(${sr},${sgc},${sb},.22)`); gr.addColorStop(0.75, `rgba(${sr},${sgc},${sb},.75)`); gr.addColorStop(1, `rgba(${sr},${sgc},${sb},1)`);
+      sg.fillStyle = gr; sg.fillRect(0, Op, CW, Mp);
+      const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; st.wrapS = THREE.MirroredRepeatWrapping; st.wrapT = THREE.ClampToEdgeWrapping; st.flipY = false; st.generateMipmaps = false; st.minFilter = THREE.LinearFilter;
+      // fade in over the overlap so the picture and the sky melt into each other
+      const am = document.createElement('canvas'); am.width = 4; am.height = 64; const amg = am.getContext('2d'), ag2 = amg.createLinearGradient(0, 0, 0, 64);
+      ag2.addColorStop(0, '#000'); ag2.addColorStop(O / T, '#fff'); ag2.addColorStop(1, '#fff'); amg.fillStyle = ag2; amg.fillRect(0, 0, 4, 64);
+      const amt = new THREE.CanvasTexture(am); amt.flipY = false; amt.generateMipmaps = false; amt.minFilter = THREE.LinearFilter;
+      cap = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1, 96, 1, true), new THREE.MeshBasicMaterial({ map: st, alphaMap: amt, transparent: true, side: THREE.BackSide, toneMapped: false, depthWrite: false, fog: false }));
+      cap.userData.T = T; cap.userData.O = O;
       cap.renderOrder = -2.5;
       for (const t of [sharp, soft]) t.wrapT = THREE.ClampToEdgeWrapping;   // below the picture: its own ground carries on, not the sky
     }
@@ -711,7 +735,7 @@ export class Avatar {
     let H = 2 * hh, Wd = H * bd.ia; if (Wd < 2 * hw) { Wd = 2 * hw; H = Wd / bd.ia; }   // "cover", like a CSS background
     const f = Math.min(1, (Wd / bd.R) / (Math.PI * 2)), rows = 3;                     // the picture's share of the full circle
     bd.H = H;
-    if (bd.cap) { const t = bd.cap.material.map; t.repeat.set(-1 / f, 1); t.offset.set(1 + (0.5 - f / 2) / f, 0); t.needsUpdate = true; bd.cap.scale.y = H * 2; }
+    if (bd.cap) { const t = bd.cap.material.map; t.repeat.set(-1 / f, 1); t.offset.set(1 + (0.5 - f / 2) / f, 0); t.needsUpdate = true; bd.cap.scale.y = H * bd.cap.userData.T; }
     for (const m of [bd.wall, bd.blur]) {
       const t = m.material.map; t.repeat.set(-1 / f, rows); t.offset.set(1 + (0.5 - f / 2) / f, -(rows - 1) / 2); t.needsUpdate = true;
       m.scale.y = H * rows; m.position.set(0, (this.camLook ? this.camLook.y : 1.2), 0);
@@ -1090,7 +1114,7 @@ export class Avatar {
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };
-      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); const ie = this.bdIntro(); this.bd.blur.material.opacity = Math.max(Math.min(0.9, zt * 2.2) * 0.9, (1 - ie) * 0.95); /* lens blur when you zoom in: on in every quality mode */ if (!this.bd.pano) { for (const m of [this.bd.wall, this.bd.blur]) m.position.y = this.camLook.y; if (this.bd.cap) this.bd.cap.position.y = this.camLook.y + this.bd.H / 2 + this.bd.H - 0.01; } else for (const m of this.bd.meshes) m.position.copy(this.camera.position); /* a panorama is a sky: it stays centred on the eye */ }
+      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); const ie = this.bdIntro(); this.bd.blur.material.opacity = Math.max(Math.min(0.9, zt * 2.2) * 0.9, (1 - ie) * 0.95); /* lens blur when you zoom in: on in every quality mode */ if (!this.bd.pano) { for (const m of [this.bd.wall, this.bd.blur]) m.position.y = this.camLook.y; if (this.bd.cap) { const c = this.bd.cap.userData; this.bd.cap.position.y = this.camLook.y + this.bd.H / 2 - c.O * this.bd.H + c.T * this.bd.H / 2; } } else for (const m of this.bd.meshes) m.position.copy(this.camera.position); /* a panorama is a sky: it stays centred on the eye */ }
     }
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
     if (this.bdOld && !this.bd) this.bdIntro();

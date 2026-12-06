@@ -639,54 +639,26 @@ export class Avatar {
       sharp = mk(img, sw, sh); soft = mk(softCopy(img, 384, ia), 384, Math.round(384 / ia));   // a properly blurred copy (done once)
     }
     const R = 12, geo = () => new THREE.CylinderGeometry(R, R, 1, 96, 1, true);
-    const wall = new THREE.Mesh(geo(), this.revealMat(new THREE.MeshBasicMaterial({ map: sharp, side: THREE.BackSide, toneMapped: false, depthWrite: false, fog: false })));
-    const blur = new THREE.Mesh(geo(), this.revealMat(new THREE.MeshBasicMaterial({ map: soft, side: THREE.BackSide, toneMapped: false, depthWrite: false, transparent: true, opacity: 0, fog: false })));
-    this.powerOn();
+    const wall = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: sharp, side: THREE.BackSide, toneMapped: false, depthWrite: false, fog: false }));
+    const blur = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: soft, side: THREE.BackSide, toneMapped: false, depthWrite: false, transparent: true, opacity: 0, fog: false }));
     blur.scale.setScalar(0.995); wall.renderOrder = -3; blur.renderOrder = -2;
     this.bd = { meshes: [wall, blur], wall, blur, ia, R };
     this.scene.add(wall, blur); this.fitBackdrop();
-  }
-  // ---- Power-on: a new background doesn't just appear. The room is dark; a faint glow wakes behind her, then the
-  // light spreads outward from her in a soft wave with a brighter leading edge, and settles. Her lighting follows
-  // the same curve, so the picture's colour (a red neon, a blue night) washes onto her as the room comes on.
-  revealMat(m) {
-    this.revU = this.revU || { uR: { value: 0 }, uB: { value: 0 }, uY: { value: 1.2 } };
-    m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, this.revU);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRevW;').replace('#include <project_vertex>', '#include <project_vertex>\nvRevW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRevW; uniform float uR; uniform float uB; uniform float uY;')
-        .replace('#include <map_fragment>', `#include <map_fragment>
-          float rx = atan(vRevW.x, -vRevW.z) / 0.62, ry = (vRevW.y - uY) / 9.0, rr = length(vec2(rx, ry));
-          float lit = smoothstep(uR, uR - 0.35, rr);                       // lit area grows outward from behind her
-          float edge = exp(-pow((rr - uR + 0.12) / 0.09, 2.0)) * (1.0 - smoothstep(0.75, 1.0, uB));   // soft bright leading edge
-          diffuseColor.rgb = diffuseColor.rgb * (0.04 + 0.96 * lit * uB + edge * 0.85);   // the wavefront glows in the picture's own colours`);
-    };
-    m.customProgramCacheKey = () => 'reveal';
-    return m;
-  }
-  powerOn() {
-    this.revU.uR.value = 0; this.revU.uB.value = 0; this.revT = performance.now(); this.revOn = true;
-    this.litTo = this.lightSnap(); this.litFrom = this.prevLit || this.litTo;   // from the light before the change to the new room's light
+    // it appears softly: out of the dark and out of focus, settling sharp and bright; her light eases over with it
+    wall.material.color.setScalar(0); this.bdIn = { t: performance.now(), from: this.prevLit || this.lightSnap(), to: this.lightSnap() };
   }
   lightSnap() { return { key: this.key.intensity, rim: this.rim.intensity, amb: this.amb.intensity, hemi: this.hemi.intensity, env: this.scene.environmentIntensity, exp: this.renderer.toneMappingExposure,
     kc: this.key.color.clone(), ac: this.amb.color?.clone(), hc: this.hemi.color.clone(), gc: this.hemi.groundColor.clone() }; }
-  revealTick() {
-    if (!this.revOn) return;
-    const t = (performance.now() - this.revT) / 1000, D = 2.6;
-    const k = Math.min(1, Math.max(0, (t - 0.25) / D)), ease = 1 - Math.pow(1 - k, 3);   // a short dark pause, then a smooth rise
-    this.revU.uR.value = 0.05 + 1.15 * Math.pow(ease, 1.3);                               // the wave reaches the screen edges at about 60%, then everything is lit
-    this.revU.uB.value = Math.min(1, 0.18 * Math.min(1, t / 0.25) + ease * 0.82);       // faint wake-up glow first, then full
-    if (this.camLook) this.revU.uY.value = this.camLook.y;
-    // her light follows the same curve: from a dimmed version of before to the new room's light
-    if (this.litTo && this.litFrom) {
-      const a = this.litFrom, b = this.litTo, m = x => x * (0.45 + 0.55 * ease);   // dips a little while the room is dark
-      const L = (x, y) => x + (y - x) * ease;
-      this.key.intensity = m(L(a.key, b.key)); this.rim.intensity = m(L(a.rim, b.rim)); this.amb.intensity = m(L(a.amb, b.amb)); this.hemi.intensity = L(a.hemi, b.hemi) * ease;
-      this.scene.environmentIntensity = L(a.env, b.env) * (0.6 + 0.4 * ease); this.renderer.toneMappingExposure = L(a.exp, b.exp);
-      this.key.color.copy(a.kc).lerp(b.kc, ease); if (a.ac && b.ac) this.amb.color.copy(a.ac).lerp(b.ac, ease);
-      this.hemi.color.copy(a.hc).lerp(b.hc, ease); this.hemi.groundColor.copy(a.gc).lerp(b.gc, ease);
-    }
-    if (k >= 1) { this.revOn = false; if (this.litTo) this.applyLight(); this.litTo = null; this.litFrom = null; }
+  bdIntro() {
+    const I = this.bdIn; if (!I || !this.bd) return 1;
+    const k = Math.max(0, Math.min(1, (performance.now() - I.t) / 1600)), e = 1 - Math.pow(1 - k, 3);
+    this.bd.wall.material.color.setScalar(e); this.bd.blur.material.color.setScalar(Math.min(1, e * 1.15));
+    const a = I.from, b = I.to, L = (x, y) => x + (y - x) * e;
+    this.key.intensity = L(a.key, b.key); this.rim.intensity = L(a.rim, b.rim); this.amb.intensity = L(a.amb, b.amb); this.hemi.intensity = L(a.hemi, b.hemi);
+    this.scene.environmentIntensity = L(a.env, b.env); this.renderer.toneMappingExposure = L(a.exp, b.exp);
+    this.key.color.copy(a.kc).lerp(b.kc, e); if (a.ac && b.ac) this.amb.color.copy(a.ac).lerp(b.ac, e); this.hemi.color.copy(a.hc).lerp(b.hc, e); this.hemi.groundColor.copy(a.gc).lerp(b.gc, e);
+    if (k >= 1) this.bdIn = null;
+    return e;
   }
   fitBackdrop() {
     const bd = this.bd; if (!bd) return;
@@ -796,7 +768,7 @@ export class Avatar {
     if (!this.performing) this.backToIdle(0.5);   // voice stopped: hands go still now, even mid-gesture
   }
   listen(on) { this.listenTarget = on ? 1 : 0; }
-  setLightMood(s, pic) { this.prevLit = this.key ? this.lightSnap() : null; this.lastLight = [s, pic]; this.applyLight(); if (this.revOn && pic) { this.litTo = this.lightSnap(); this.revealTick(); } }
+  setLightMood(s, pic) { this.prevLit = this.key ? this.lightSnap() : null; this.lastLight = [s, pic]; this.applyLight(); if (this.bdIn) this.bdIn.to = this.lightSnap(); }
   // Adaptive light: she's lit by the place she's in. Bright scenes light her brightly; the brighter side of your picture
   // becomes her main light; a neon colour in it tints her rim light from that side; sky and ground colours wrap around her.
   applyLight() {
@@ -1072,11 +1044,10 @@ export class Avatar {
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };
-      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); this.bd.blur.material.opacity = Math.min(0.9, zt * 2.2) * 0.9; /* lens blur when you zoom in: on in every quality mode */ for (const m of this.bd.meshes) m.position.y = this.camLook.y; }
+      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); const ie = this.bdIntro(); this.bd.blur.material.opacity = Math.max(Math.min(0.9, zt * 2.2) * 0.9, (1 - ie) * 0.95); /* lens blur when you zoom in: on in every quality mode */ for (const m of this.bd.meshes) m.position.y = this.camLook.y; }
     }
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
     this.autoQuality();
-    this.revealTick();
     this.renderer.render(this.scene, this.camera);
   }
 

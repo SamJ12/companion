@@ -240,7 +240,7 @@ async function packedModel() {
   const bin = Uint8Array.from(atob(inline.textContent.trim()), c => c.charCodeAt(0));
   return URL.createObjectURL(new Blob([bin], { type: 'model/gltf-binary' }));
 }
-async function loadModel(url, label) {
+async function loadModel(url, label, { fresh = false } = {}) {
   try {
     if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
@@ -248,7 +248,7 @@ async function loadModel(url, label) {
     if (url === defaultUrl || /shibu\.vrm/.test(url)) avatar.vrm?.scene.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => /HAIR_02/.test(m?.name || ''))) o.visible = false; });
     await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_yawn', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss', 'talk_casual_attitude', 'talk_easygoing', 'talk_passionate', 'talk_sassy', 'talk_frustrated', 'talk_pointing_fed_up', 'talk_secret'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
-    if (avatar.importNote) toast(avatar.importNote, 6000); else if (label) toast(`${label} is ready.`);
+    if (avatar.importNote && fresh) toast(avatar.importNote, 6000); else if (label) toast(`${label} is ready.`);   // the model report only right after you add it
     return true;
   } catch (e) { toast(e.friendly ? e.message : 'Could not load that model', e.friendly ? 7000 : undefined); return false; }
 }
@@ -1647,7 +1647,7 @@ function renderCreator() {
   $('#crback').textContent = st ? 'Back' : 'Cancel';
   $('#crnext').textContent = st === 6 ? 'Create ' + (cr.name || 'character') : 'Next';
   $('#crnext').disabled = st === 0 && !cr.model;
-  if (st === 0) b.innerHTML = `<label class="pick"><input type="file" id="crfile"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>${cr.model ? 'Change model' : 'Choose a .vrm model'}</b><span class="note">${cr.model ? '✓ ' + esc(cr.model) + ' is on stage' : 'VRoid, VRM or converted game models. Stays on this phone.'}</span></label>
+  if (st === 0) b.innerHTML = `<label class="pick"><input type="file" id="crfile"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>${cr.model ? 'Change model' : 'Choose a 3D model'}</b><span class="note">${cr.model ? '✓ ' + esc(cr.model) + ' is on stage' : 'Any rigged human model as .vrm or .glb: VRoid, Mixamo, Sketchfab, Ready Player Me, game models. Stays on this phone.'}</span></label>
     <p class="note">The background is removed automatically for the character card.</p>`;
   if (st === 1) b.innerHTML = `<div class="grp"><label>Name<input id="crname" maxlength="24" value="${esc(cr.name)}" placeholder="What should we call them?"></label><label>One-line vibe<input id="crtag" maxlength="40" value="${esc(cr.tagline)}" placeholder="e.g. Space pirate with a soft heart"></label></div>` + autofillCard() +
     `<button type="button" class="skiplink" id="crskip">Skip to the end</button>`;
@@ -1758,7 +1758,7 @@ $('#crbody').addEventListener('change', async e => {
     if (!isModel(f)) return toast('That isn\'t a .vrm or .glb file');
     const name = f.name.replace(/\.(vrm|glb)$/i, '');
     toast('Loading model…', 60000);
-    if (await loadModel(URL.createObjectURL(f), name)) { await putModel(cr.id, name, f); cr.model = name; if (!cr.name) cr.name = name.replace(/[_-]+/g, ' ').replace(/\b\w/g, m => m.toUpperCase()).slice(0, 24); renderCreator(); }
+    if (await loadModel(URL.createObjectURL(f), name, { fresh: true })) { await putModel(cr.id, name, f); cr.model = name; if (!cr.name) cr.name = name.replace(/[_-]+/g, ' ').replace(/\b\w/g, m => m.toUpperCase()).slice(0, 24); renderCreator(); }
   }
   if (e.target.id === 'crimport') {
     const f = e.target.files[0]; if (!f) return;

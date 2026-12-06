@@ -1296,12 +1296,12 @@ function activate(id, browse = false) {
 let wantModelFor = null;
 // No file-type filter: iOS doesn't know what a .vrm is and greys it out, so any file can be picked and we check the name ourselves.
 const linkInput = Object.assign(document.createElement('input'), { type: 'file', hidden: true });
-const isModel = f => /\.(vrm|glb)$/i.test(f?.name || '');
+const isModel = f => /\.(vrm|glb|gltf|fbx|pmx|pmd|zip)$/i.test(f?.name || '');
 document.body.appendChild(linkInput);
-function askForModel(c) { wantModelFor = c.id; toast(`Pick ${c.name}'s .vrm or .glb file. It stays on this phone.`); linkInput.value = ''; linkInput.click(); }
+function askForModel(c) { wantModelFor = c.id; toast(`Pick ${c.name}'s model file (.vrm, .glb, .fbx, .pmx or .zip). It stays on this phone.`); linkInput.value = ''; linkInput.click(); }
 linkInput.addEventListener('change', async () => {
   const f = linkInput.files[0], id = wantModelFor; if (!f || !id) return;
-  if (!isModel(f)) return toast('That isn\'t a .vrm or .glb file');
+  if (!isModel(f)) return toast('That isn\'t a 3D model. Use .vrm, .glb, .fbx, .pmx, or a .zip with one inside.');
   await putModel(id, f.name, f); linked[id] = true;
   if (await switchTo(id)) hello(); else { linked[id] = false; renderCards(); }
 });
@@ -1408,7 +1408,7 @@ async function eraseCharacter(id) {
 }
 async function importModel(e) {
   const f = e.target.files[0]; if (!f) return;
-  const name = f.name.replace(/\.(vrm|glb)$/i, '');
+  const name = f.name.replace(/\.(vrm|glb|gltf|fbx|pmx|pmd|zip)$/i, '');
   const pack = ROSTER.find(c => c.match && c.match.test(name));   // a known character's model goes to that character
   const id = pack ? pack.id : 'u' + Date.now();
   await putModel(id, name, f); linked[id] = true;
@@ -1647,7 +1647,7 @@ function renderCreator() {
   $('#crback').textContent = st ? 'Back' : 'Cancel';
   $('#crnext').textContent = st === 6 ? 'Create ' + (cr.name || 'character') : 'Next';
   $('#crnext').disabled = st === 0 && !cr.model;
-  if (st === 0) b.innerHTML = `<label class="pick"><input type="file" id="crfile"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>${cr.model ? 'Change model' : 'Choose a 3D model'}</b><span class="note">${cr.model ? '✓ ' + esc(cr.model) + ' is on stage' : 'Any rigged human model as .vrm or .glb: VRoid, Mixamo, Sketchfab, Ready Player Me, game models. Stays on this phone.'}</span></label>
+  if (st === 0) b.innerHTML = `<label class="pick"><input type="file" id="crfile"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>${cr.model ? 'Change model' : 'Choose a 3D model'}</b><span class="note">${cr.model ? '✓ ' + esc(cr.model) + ' is on stage' : 'Any rigged human model: .vrm, .glb, .fbx, .pmx (MMD), or a .zip with the model and its textures. Stays on this phone.'}</span></label>
     <p class="note">The background is removed automatically for the character card.</p>`;
   if (st === 1) b.innerHTML = `<div class="grp"><label>Name<input id="crname" maxlength="24" value="${esc(cr.name)}" placeholder="What should we call them?"></label><label>One-line vibe<input id="crtag" maxlength="40" value="${esc(cr.tagline)}" placeholder="e.g. Space pirate with a soft heart"></label></div>` + autofillCard() +
     `<button type="button" class="skiplink" id="crskip">Skip to the end</button>`;
@@ -1755,8 +1755,8 @@ $('#crbody').addEventListener('change', async e => {
   if (e.target.id === 'cradult') { cr.adult = e.target.checked; const g = $('#crspice'); if (g) g.hidden = !cr.adult; return; }
   if (e.target.id === 'crfile') {
     const f = e.target.files[0]; if (!f) return;
-    if (!isModel(f)) return toast('That isn\'t a .vrm or .glb file');
-    const name = f.name.replace(/\.(vrm|glb)$/i, '');
+    if (!isModel(f)) return toast('That isn\'t a 3D model. Use .vrm, .glb, .fbx, .pmx, or a .zip with one inside.');
+    const name = f.name.replace(/\.(vrm|glb|gltf|fbx|pmx|pmd|zip)$/i, '');
     toast('Loading model…', 60000);
     if (await loadModel(URL.createObjectURL(f), name, { fresh: true })) { await putModel(cr.id, name, f); cr.model = name; if (!cr.name) cr.name = name.replace(/[_-]+/g, ' ').replace(/\b\w/g, m => m.toUpperCase()).slice(0, 24); renderCreator(); }
   }

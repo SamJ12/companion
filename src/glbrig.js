@@ -34,27 +34,29 @@ const LIMB = [   // [kind, core pattern]: matched on the name without side words
   ['UpperLeg', /^(upleg|upperleg|thigh(bend)?|hip(joint)?|足)$/],
   ['LowerLeg', /^(leg|lowerleg|calf|shin|knee|ひざ|膝)$/],
   ['Foot', /^(foot|ankle|足首)$/],
-  ['Toes', /^(toe\d*|toes|toebase|ball|つま先)$/],
+  ['Toes', /^(toe\d*|toes|toebase|ball|つま先|足先ex)$/],
   ['Eye', /^(eye|eyeball|目)$/],
 ];
 const FINGER = [['Thumb', /thumb|親指|finger0/], ['Index', /index|人指|人差|finger1/], ['Middle', /middle|mid\d|^mid$|中指|finger2/], ['Ring', /ring|薬指|finger3/], ['Little', /pinky|little|小指|finger4/]];
-const CENTER = [['hips', /^(hips?|pelvis|下半身)$/], ['neck', /^(neck\d*|neck(lower|upper)|首)$/], ['head', /^(head|頭)$/], ['jaw', /^(jaw|lowerjaw|jawroot|chin|mandible|あご|顎)$/]];
+const CENTER = [['hips', /^(hips?|pelvis|下半身)$/], ['neck', /^(neck\d*|neck(lower|upper)|首)$/], ['head', /^(head|頭)$/], ['jaw', /^([a-z]*jaw(root|bone|joint)?\d?|chin|mandible|あご|顎)$/]];
 
 const depthOf = o => { let d = 0; while (o.parent) { d++; o = o.parent; } return d; };
 const isAnc = (a, b) => { for (let o = b; o; o = o.parent) if (o === a) return true; return false; };
 
 function byNames(bones) {
   const H = {}, fingers = {};
-  const pick = (key, o) => { if (!H[key] || depthOf(o) < depthOf(H[key])) H[key] = o; };
+  // MMD models deform through "D" bones (左足D) that follow the plain ones: those are the ones to move
+  const pri = {}, pick = (key, o, p = 0) => { if (!H[key] || p > pri[key] || (p === pri[key] && depthOf(o) < depthOf(H[key]))) { H[key] = o; pri[key] = p; } };
   for (const o of bones) {
-    if (SKIP.test(o.name)) continue;
-    const { side, core } = parse(o.name); if (!core) continue;
+    if (SKIP.test(o.name) || /ｉｋ|ＩＫ|ik$/i.test(o.name)) continue;
+    let { side, core } = parse(o.name); if (!core) continue;
+    const dBone = /[^\x00-\x7f]d$/.test(core); if (dBone) core = core.slice(0, -1);
     const f = side && FINGER.find(([, re]) => re.test(core));
     if (f && !/^(hand|wrist)$/.test(core)) { (fingers[side + f[0]] = fingers[side + f[0]] || []).push(o); continue; }
     let hit = false;
     for (const [k, re] of CENTER) if (re.test(core)) { pick(k, o); hit = true; break; }
     if (hit) continue;
-    if (side) for (const [k, re] of LIMB) if (re.test(core)) { pick((side === 'L' ? 'left' : 'right') + k, o); break; }
+    if (side) for (const [k, re] of LIMB) if (re.test(core)) { pick((side === 'L' ? 'left' : 'right') + k, o, dBone ? 1 : 0); break; }
   }
   return { H, fingers };
 }
@@ -227,16 +229,16 @@ function findBones(root) {
   return { H, fwd: S._fwd || null, how: byName >= NEED.length - 2 ? 'names' : 'shape' };
 }
 const MORPH = {
-  aa: /viseme_?aa|^aa$|^a$|mouth_?open|jaw_?open|^v_aa$|mth_a$/i, ih: /viseme_?i$|^ih$|^i$|^v_ih$|mth_i$/i, ou: /viseme_?u$|^ou$|^u$|^v_ou$|mth_u$/i,
-  ee: /viseme_?e$|^ee$|^e$|^v_e$|mth_e$/i, oh: /viseme_?o$|^oh$|^o$|^v_oh$|mth_o$/i,
-  blink: /^blink$|^eyes?_?close[d]?$|^eye_?blink$|eye_close$/i, blinkLeft: /blink_?l(eft)?$/i, blinkRight: /blink_?r(ight)?$/i,
-  happy: /^(happy|joy|smile|mouth_?smile)$|all_joy$/i, angry: /^(angry|anger|mad)$/i, sad: /^(sad|sorrow|mouth_?frown)$/i, surprised: /^(surprised?|shock)$/i, relaxed: /^(relaxed?|fun)$/i,
+  aa: /viseme_?aa|^aa$|^a$|mouth_?open|jaw_?open|^v_aa$|mth_a$|^あ$/i, ih: /viseme_?i$|^ih$|^i$|^v_ih$|mth_i$|^い$/i, ou: /viseme_?u$|^ou$|^u$|^v_ou$|mth_u$|^う$|^mouth_?pucker$/i,
+  ee: /viseme_?e$|^ee$|^e$|^v_e$|mth_e$|^え$/i, oh: /viseme_?o$|^oh$|^o$|^v_oh$|mth_o$|^お$|^mouth_?funnel$/i,
+  blink: /^blink$|^eyes?_?close[d]?$|^eye_?blink$|eye_close$|^まばたき$/i, blinkLeft: /blink_?l(eft)?$/i, blinkRight: /blink_?r(ight)?$/i,
+  happy: /^(happy|joy|smile|mouth_?smile|笑い|にこり)$|all_joy$|^mouth_?smile_?(l|r|left|right)$/i, angry: /^(angry|anger|mad|怒り)$/i, sad: /^(sad|sorrow|mouth_?frown|困る)$|^mouth_?frown_?(l|r|left|right)$/i, surprised: /^(surprised?|shock|びっくり)$/i, relaxed: /^(relaxed?|fun|なごみ)$/i,
 };
 function findFace(root) {
   const em = new VRMExpressionManager(), found = [];
   for (const [name, re] of Object.entries(MORPH)) {
     const binds = [];
-    root.traverse(o => { const d = o.isMesh && o.morphTargetDictionary; if (!d) return; for (const [k, i] of Object.entries(d)) if (re.test(k) || re.test(k.split('.').pop())) { binds.push([o, i]); break; } });
+    root.traverse(o => { const d = o.isMesh && o.morphTargetDictionary; if (!d) return; for (const [k, i] of Object.entries(d)) if (re.test(k) || re.test(k.split('.').pop())) { binds.push([o, i]); if (!/^(happy|sad)$/.test(name)) break; } });   // a smile can be two halves (left + right)
     if (!binds.length) continue;
     const ex = new VRMExpression(name);
     if (/^blink/.test(name)) ex.isBinary = false;
@@ -286,6 +288,21 @@ function standUp(inner) {
   inner.quaternion.copy(best && best.score > 3 ? best.q : base); inner.updateMatrixWorld(true);
 }
 
+// Upper eyelid bones (game rigs: "L_UpperLid", "eyelid_upper_l", "CC_Base_L_Eyelid"…): they close by turning down
+// around her left-right axis.
+function findLids(root, H) {
+  const out = [], X = new THREE.Vector3(1, 0, 0), wq = new THREE.Quaternion();
+  root.updateMatrixWorld(true);
+  root.traverse(o => {
+    if (!o.isBone) return; const { core } = parse(o.name);
+    if (!/^((upper|up|top)?(eye)?lid(upper|up|top)?\d*|uplid|eyelidupper|eyelidup)$/.test(core) || /low|bot|under/.test(core)) return;
+    if (H.head && !isAnc(H.head, o)) return;
+    o.getWorldQuaternion(wq); const axis = X.clone().applyQuaternion(wq.clone().invert()).normalize();
+    out.push({ bone: o, rest: o.quaternion.clone(), axis, max: 0.42, q: new THREE.Quaternion() });
+  });
+  return out.slice(0, 2);
+}
+
 export function glbToVrm(gltf) {
   const inner = gltf.scene; standUp(inner);
   const { H, fwd, how } = findBones(inner);
@@ -317,9 +334,11 @@ export function glbToVrm(gltf) {
   root.add(humanoid.normalizedHumanBonesRoot);
   const { em, found } = findFace(inner);
   for (const ex of found) root.add(ex);
-  const vrm = new VRM({ scene: root, meta: { metaVersion: '1', name: 'glb' }, humanoid, expressionManager: found.length ? em : undefined });
-  const mouth = ['aa', 'ih', 'ou', 'ee', 'oh'].some(n => em.getExpression(n)), blink = !!em.getExpression('blink'), moods = ['happy', 'angry', 'sad', 'surprised', 'relaxed'].filter(n => em.getExpression(n));
+  // always a face (even an empty one), so the jaw bone can do the talking when there are no mouth shapes
+  const vrm = new VRM({ scene: root, meta: { metaVersion: '1', name: 'glb' }, humanoid, expressionManager: em });
+  vrm.lids = findLids(inner, H);
+  const mouth = ['aa', 'ih', 'ou', 'ee', 'oh'].some(n => em.getExpression(n)) || (H.jaw && 'jaw'), blink = !!em.getExpression('blink') || (vrm.lids.length && 'lids'), moods = ['happy', 'angry', 'sad', 'surprised', 'relaxed'].filter(n => em.getExpression(n));
   const fingers = ['leftIndexProximal', 'rightIndexProximal'].every(k => H[k]);
-  const note = `Body: ready (skeleton recognised by its ${how === 'names' ? 'bone names' : 'shape'}${fingers ? ', fingers too' : ''}). Face: ${mouth || blink || moods.length ? [mouth && 'talking mouth', blink && 'blinking', moods.length && moods.length + ' expressions'].filter(Boolean).join(', ') : 'none (no face shapes in this model)'}. Hair physics: none.`;
+  const note = `Body: ready (skeleton recognised by its ${how === 'names' ? 'bone names' : 'shape'}${fingers ? ', fingers too' : ''}). Face: ${mouth || blink || moods.length ? [mouth && (mouth === 'jaw' ? 'talking jaw (bone)' : 'talking mouth'), blink && (blink === 'lids' ? 'blinking (eyelid bones)' : 'blinking'), moods.length && moods.length + ' expressions'].filter(Boolean).join(', ') : 'none (no face shapes in this model)'}. Hair physics: none.`;
   return { vrm, note };
 }

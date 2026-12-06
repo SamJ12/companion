@@ -7,6 +7,7 @@ import { parseGIF, decompressFrames } from 'gifuct-js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { glbToVrm } from './glbrig.js';
+import { openModel } from './importer.js';
 
 
 // Which motion-capture clip plays for each mood (added as clips arrive).
@@ -223,10 +224,15 @@ export class Avatar {
     this.faceNames = null; this.labMix = null;
     // on phones the old model goes first, so two models are never in memory at once (that's what made switching crash)
     if (this.phone && this.vrm) { this.mixer?.stopAllAction?.(); this.unload(); await new Promise(r => setTimeout(r, 60)); }
-    const loader = new GLTFLoader();
-    loader.register(p => new VRMLoaderPlugin(p));
-    if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(1024); } }));
-    const gltf = await loader.loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
+    const makeLoader = manager => {
+      const loader = new GLTFLoader(manager);
+      loader.register(p => new VRMLoaderPlugin(p));
+      if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(1024); } }));
+      return loader;
+    };
+    // files from this phone can be any kind of model (FBX, PMX, a zip…); the built-in ones are always VRM
+    const gltf = /^blob:/.test(url) ? (await openModel(url, makeLoader, onProgress)).gltf
+      : await makeLoader().loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
     let vrm = gltf.userData.vrm; this.importNote = null;
     if (!vrm || !vrm.humanoid) { const r = glbToVrm(gltf); vrm = r.vrm; this.importNote = r.note; }   // a plain rigged .glb
     if (this.vrm) this.unload();
@@ -1075,6 +1081,8 @@ export class Avatar {
       }
       for (const v of VOWELS) set(v, out[v] || 0);
       set('blink', Math.min(1, blink + (face.blink || 0)));
+      // game models blink with eyelid bones instead of face shapes
+      if (!this.has('blink') && vrm.lids) { const b = Math.min(1, blink + (face.blink || 0)); for (const l of vrm.lids) l.bone.quaternion.copy(l.rest).multiply(l.q.identity().setFromAxisAngle(l.axis, l.max * b)); }
     }
     if (this.jawFallback !== undefined) {
       const jaw = this.vrm.humanoid.getNormalizedBoneNode('jaw');

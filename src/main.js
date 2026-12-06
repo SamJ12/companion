@@ -464,19 +464,20 @@ async function startMusicTalk(opt = {}) {
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } }); }
   catch { return false; }
-  voice.stop(); avatar.listen(true); $('#mic').classList.add('live'); if (hf.on) nav.classList.add('listening');
+  voice.stop(); try { await ctx.resume(); } catch { }   // a sleeping audio engine hears nothing: wake it first
+  avatar.listen(true); $('#mic').classList.add('live'); if (hf.on) nav.classList.add('listening');
   caption('<span style="opacity:.6">Listening…</span>');
   const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => window.MediaRecorder?.isTypeSupported?.(t)) || '';
   const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), parts = [];
   mr.ondataavailable = e => e.data.size && parts.push(e.data);
   // voice detection on top of the music: learn the room+music level first, then wait for you to rise above it
   const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser(); an.fftSize = 1024; src.connect(an); micWave.start(an);
-  const buf = new Float32Array(an.fftSize); let base = 0, n = 0, spoke = false, quietFor = 0, t0 = performance.now(), ended = false;
+  const buf = new Float32Array(an.fftSize); let base = 0, n = 0, spoke = false, quietFor = 0, t0 = performance.now(), ended = false, peak = 0;
   const level = () => { an.getFloatTimeDomainData(buf); let e = 0; for (const v of buf) e += v * v; return Math.sqrt(e / buf.length); };
   const finish = () => { if (ended) return; ended = true; clearInterval(tick); try { mr.stop(); } catch { } };
   mrec = { finish };
   const tick = setInterval(() => {
-    const L = level(), t = performance.now() - t0;
+    const L = level(), t = performance.now() - t0; peak = Math.max(peak, L);
     if (t < 450) { base += L; n++; return; }
     const b = base / Math.max(1, n);
     if (L > b * 2 + 0.012) { spoke = true; quietFor = 0; } else if (spoke) quietFor += 60;
@@ -486,11 +487,11 @@ async function startMusicTalk(opt = {}) {
   mr.onstop = async () => {
     stream.getTracks().forEach(t => t.stop()); try { src.disconnect(); } catch { }
     mrec = null; $('#mic').classList.remove('live'); nav.classList.remove('listening'); avatar.listen(false);
-    if (!spoke) { caption(''); if (hf.on) setTimeout(hfNext, 250); else if (mode === 'talk') select('home'); return; }
+    if (!spoke && peak > 0.0005) { caption(''); if (hf.on) setTimeout(hfNext, 250); else if (mode === 'talk') select('home'); return; }
     caption('<span style="opacity:.6">…</span>');
     let text = ''; try { text = await transcribe(new Blob(parts, { type: mr.mimeType || type })); } catch (e) { toast('Could not hear that: ' + shortErr(e), 6000); }
     caption(text ? '<span style="opacity:.7">' + esc(text) + '</span>' : '');
-    if (!text) { if (hf.on) setTimeout(hfNext, 250); return; }
+    if (!text) { if (hf.on) setTimeout(hfNext, 250); else heardNothing(); return; }
     if (hf.on) { nav.classList.add('thinking'); Promise.resolve(send(text)).finally(() => { nav.classList.remove('thinking'); setTimeout(hfNext, 350); }); }
     else send(text);
   };
@@ -498,6 +499,13 @@ async function startMusicTalk(opt = {}) {
   return true;
 }
 
+// never end silently: if nothing came through, say so (and how to fix it if it keeps happening)
+let nothingCount = 0;
+function heardNothing() {
+  nothingCount++;
+  if (nothingCount >= 2) toast('Still not hearing you. Check Settings › Safari › Microphone (Allow), and that Siri & Dictation is on in iPhone Settings.', 8000);
+  else { caption('<span style="opacity:.6">Didn\'t catch that, tap Talk and try again</span>'); setTimeout(() => caption(''), 3500); }
+}
 function startTalk(opt = {}) {
   // Music playing and a Google key saved: use the music-friendly mic so the music keeps its full sound.
   if (mrec) { mrec.finish(); return; }
@@ -518,13 +526,13 @@ function startTalk(opt = {}) {
     r.onstart = () => { r.live = true; if (hf.on) { hf.tap = false; nav.classList.add('listening'); caption('<span style="opacity:.6">Listening…</span>'); } };
     
     r.onsoundstart = () => micWave.bump(0.35); r.onspeechstart = () => micWave.bump(0.6);
-    r.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(''); micWave.bump(Math.min(1, 0.5 + Math.max(0, t.length - finalText.length) * 0.08)); finalText = t; caption('<span style="opacity:.7">' + esc(t) + '</span>'); };
+    r.onresult = e => { nothingCount = 0; const t = [...e.results].map(x => x[0].transcript).join(''); micWave.bump(Math.min(1, 0.5 + Math.max(0, t.length - finalText.length) * 0.08)); finalText = t; caption('<span style="opacity:.7">' + esc(t) + '</span>'); };
     r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return;
       if (hf.on && opt.auto) { hf.tap = true; return; }  // iPhone may refuse to restart on its own: fall back to tap-to-talk
       toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Mic is blocked. In Safari tap "aA" › Website Settings › Microphone › Allow, then reload.' : 'Mic problem: ' + e.error, 7000); };
     r.onend = () => {
       if (rec !== r) return; done();
-      if (!hf.on) { if (finalText) send(finalText); return; }
+      if (!hf.on) { if (finalText.trim()) send(finalText); else heardNothing(); return; }
       if (hf.tap) { caption('<span style="opacity:.6">Tap the circle to talk</span>'); return; }
       if (finalText) { nav.classList.add('thinking'); Promise.resolve(send(finalText)).finally(() => { nav.classList.remove('thinking'); setTimeout(hfNext, 350); }); }
       else setTimeout(hfNext, 250);

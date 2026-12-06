@@ -1918,12 +1918,15 @@ let customBg = null;
 function renderScenes() {
   $('#scenes').innerHTML = Object.entries(SCENES).map(([k, g]) => `<button type="button" class="sc" data-s="${k}" style="background:${g[0]}" aria-label="${g[1]} scene" title="${g[1]}"></button>`).join('')
     + (customBg ? `<button type="button" class="sc" data-s="custom" style="background:center/cover no-repeat url(${prefs.customKind === 'video' ? bgThumb || '' : customBg})" aria-label="Your picture"></button>` : '')
-    + `<label class="sc add" aria-label="Use your own picture"><input type="file" accept="image/*,video/*" id="bgfile" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></label>`;
+    + `<label class="sc add" for="bgfile" aria-label="Use your own picture"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></label>`;
   $$('.sc').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === prefs.scene));
 }
 $('#scenes').addEventListener('click', e => { const b = e.target.closest('.sc[data-s]'); if (!b) return; if (prefs.scene !== b.dataset.s) noticed(`they changed the background behind you to the "${b.title || b.dataset.s}" scene`, { react: 0.35 }); prefs.scene = b.dataset.s; applyScene(); store.set('prefs5', prefs); });
-$('#scenes').addEventListener('change', async e => {
-  if (e.target.id !== 'bgfile') return; const f = e.target.files[0]; if (!f) return;
+// The picker's file input lives outside the scene row: that row gets redrawn, and on iPhone a redraw while the photo
+// picker is open used to throw the chosen picture away.
+document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/*,video/*" id="bgfile" hidden>');
+$('#bgfile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; setTimeout(() => { e.target.value = ''; }, 0);
   await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'bg:custom')).catch(() => { });
   if (customBg) URL.revokeObjectURL(customBg); customBg = URL.createObjectURL(f); prefs.customKind = bgKind(f);
   prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; prefs.scene = 'custom'; store.set('prefs5', prefs); applyScene();

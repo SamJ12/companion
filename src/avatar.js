@@ -603,11 +603,11 @@ export class Avatar {
     if (url && url === this.bdUrl && this.bd) return;   // same picture: leave it (no replay of its entrance)
     this.bdUrl = url; this.bdAnim = (this.bdAnim || 0) + 1; const run = this.bdAnim;
     if (this.bdVideo) { this.bdVideo.pause(); this.bdVideo.removeAttribute('src'); this.bdVideo.load(); this.bdVideo = null; }
-    let hadOld = false;
-    if (this.bd) {   // the old picture dims away first (the lights go down), then the new room comes up
-      hadOld = true; this.dropOld(); this.bdOld = { bd: this.bd, t: performance.now() }; this.bd = null;
+    if (this.bd) {   // the old picture dims away first (the lights go down) and is freed before the new one loads (phone memory)
+      this.dropOld(); this.bdOld = { bd: this.bd, t: performance.now() }; this.bd = null;
+      await new Promise(r => setTimeout(r, 470)); this.dropOld();
+      if (run !== this.bdAnim) return;
     }
-    this.bdWait = hadOld ? 500 : 0;
     if (!url) return;
     const mk = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h); const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
@@ -651,7 +651,7 @@ export class Avatar {
     this.scene.add(wall, blur); this.fitBackdrop();
     // it appears softly: out of the dark and out of focus, settling sharp and bright; her light eases over with it
     wall.material.color.setScalar(0); blur.material.color.setScalar(0);
-    this.bdIn = { t: performance.now() + (this.bdWait || 0), from: this.prevLit || this.lightSnap(), to: this.lightSnap() };
+    this.bdIn = { t: performance.now(), from: this.prevLit || this.lightSnap(), to: this.lightSnap() };
   }
   lightSnap() { return { key: this.key.intensity, rim: this.rim.intensity, amb: this.amb.intensity, hemi: this.hemi.intensity, env: this.scene.environmentIntensity, exp: this.renderer.toneMappingExposure,
     kc: this.key.color.clone(), ac: this.amb.color?.clone(), hc: this.hemi.color.clone(), gc: this.hemi.groundColor.clone() }; }
@@ -660,7 +660,6 @@ export class Avatar {
   // It waits behind the loading screen, so on app start you see it happen.
   bdIntro() {
     if (this.bdOld) { const k = Math.min(1, (performance.now() - this.bdOld.t) / 450); for (const m of this.bdOld.bd.meshes) m.material.color.setScalar(1 - k); if (k >= 1) this.dropOld(); }
-    if (this.bd) for (const m of this.bd.meshes) m.visible = !this.bdOld;   // the new picture waits until the old one has dimmed away
     const I = this.bdIn; if (!I || !this.bd) return 1;
     const ld = document.getElementById('loading'); if (ld && !ld.classList.contains('done')) I.t = Math.max(I.t, performance.now() + 300);
     const t = (performance.now() - I.t) / 1000, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };

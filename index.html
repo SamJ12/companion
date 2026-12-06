@@ -170,6 +170,8 @@ body.bd3d #lvarrows{z-index:6;opacity:.55}
 [data-tone=light] #lvx small,[data-tone=light] #lvx p{color:#1d1d1f;text-shadow:none}
 [data-tone=light] #lvx .ln b{background:linear-gradient(170deg,#1d1d1f 30%,color-mix(in srgb,var(--lc) 75%,#1d1d1f));-webkit-background-clip:text;background-clip:text;filter:none}
 
+#sctest{position:fixed;left:16px;top:calc(var(--st) + 124px);z-index:4;height:30px;padding:0 12px;border-radius:99px;font:inherit;font-size:12px;font-weight:600;color:var(--ink);opacity:.8}#sctest:disabled{opacity:.4}
+body.paged #sctest,body.carded #sctest,body.typing #sctest{display:none}
 /* comic symbols around her head: flat, no outlines; every piece moves on its own */
 #mpfx{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden;transition:opacity .3s ease}
 /* any page or card open: her effects and the level-up show get out of the way */
@@ -1019,6 +1021,6 @@ body.typing #chips{display:none}
 <button type="button" id="sctest" class="glass">Test scene</button>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v="></script>
+<script src="app.js?v=1796590248"></script>
 </body>
 </html>

@@ -612,7 +612,7 @@ export class Avatar {
     const mk = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h); const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; };
     const live = t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
-    let sharp, soft, ia;
+    let sharp, soft, ia, groundSrc = null;
     if (kind === 'video') {
       const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.autoplay = true; v.src = url;
       const ok = await new Promise(r => { v.onloadeddata = () => r(true); v.onerror = () => r(false); setTimeout(() => r(v.readyState >= 2), 8000); });
@@ -642,6 +642,7 @@ export class Avatar {
       if (!img || this.bdUrl !== url) return;
       ia = img.naturalWidth / img.naturalHeight; const maxW = 2048, sw = Math.min(maxW, img.naturalWidth), sh = Math.round(sw / ia);
       sharp = mk(img, sw, sh); soft = mk(softCopy(img, 384, ia), 384, Math.round(384 / ia));   // a properly blurred copy (done once)
+      groundSrc = img;
     }
     // a 2:1 panorama (360°) goes on a sphere around her: ground below, sky above, no mirroring
     const pano = ia > 1.85 && ia < 2.15;
@@ -650,16 +651,32 @@ export class Avatar {
     const wall = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: sharp, side: THREE.BackSide, toneMapped: false, depthWrite: false, fog: false }));
     const blur = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: soft, side: THREE.BackSide, toneMapped: false, depthWrite: false, transparent: true, opacity: 0, fog: false }));
     blur.scale.setScalar(0.995); wall.renderOrder = -3; blur.renderOrder = -2;
-    this.bd = { meshes: [wall, blur], wall, blur, ia, R, pano };
+    // A floor under her made from the picture's own ground: the bottom strip of the photo, softened, repeated outward
+    // and fading into the wall, so zooming in or looking down shows ground, never the picture flipping back up.
+    let floor = null;
+    if (!pano && groundSrc) {
+      const gw = 512, gh = 256, gc = document.createElement('canvas'); gc.width = gw; gc.height = gh; const g = gc.getContext('2d');
+      const iw = groundSrc.naturalWidth, ih = groundSrc.naturalHeight, strip = ih * 0.16;
+      g.drawImage(groundSrc, iw * 0.15, ih - strip, iw * 0.7, strip * 0.92, 0, 0, gw, gh);   // the ground, minus the very edges
+      const sm = document.createElement('canvas'); sm.width = 128; sm.height = 64; sm.getContext('2d').drawImage(gc, 0, 0, 128, 64);
+      g.globalAlpha = 0.55; g.drawImage(sm, 0, 0, gw, gh); g.globalAlpha = 1;               // soften: small repeating details disappear
+      const tex = new THREE.CanvasTexture(gc); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping; tex.repeat.set(10, 10); tex.anisotropy = 8;
+      const ac = document.createElement('canvas'); ac.width = ac.height = 128; const a = ac.getContext('2d'), rg = a.createRadialGradient(64, 64, 10, 64, 64, 64);
+      rg.addColorStop(0, '#fff'); rg.addColorStop(0.45, '#fff'); rg.addColorStop(0.9, '#000'); a.fillStyle = rg; a.fillRect(0, 0, 128, 128);
+      floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * R * 0.95, 2 * R * 0.95), new THREE.MeshBasicMaterial({ map: tex, alphaMap: new THREE.CanvasTexture(ac), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+      floor.rotation.x = -Math.PI / 2; floor.position.y = 0; floor.renderOrder = -1.5;
+      for (const t of [sharp, soft]) t.wrapT = THREE.ClampToEdgeWrapping;   // below the picture: its own ground carries on, not the sky
+    }
+    this.bd = { meshes: floor ? [wall, blur, floor] : [wall, blur], wall, blur, floor, ia, R, pano };
     if (pano) for (const m of [wall, blur]) { m.position.set(0, 1.6, 0); m.rotation.y = -Math.PI / 2; }   // horizon at eye height, the picture's middle behind her
-    this.scene.add(wall, blur); this.fitBackdrop();
+    this.scene.add(wall, blur); if (floor) this.scene.add(floor); this.fitBackdrop();
     // it appears softly: out of the dark and out of focus, settling sharp and bright; her light eases over with it
-    wall.material.color.setScalar(0); blur.material.color.setScalar(0);
+    wall.material.color.setScalar(0); blur.material.color.setScalar(0); floor?.material.color.setScalar(0);
     this.bdIn = { t: performance.now(), from: this.prevLit || this.lightSnap(), to: this.lightSnap() };
   }
   lightSnap() { return { key: this.key.intensity, rim: this.rim.intensity, amb: this.amb.intensity, hemi: this.hemi.intensity, env: this.scene.environmentIntensity, exp: this.renderer.toneMappingExposure,
     kc: this.key.color.clone(), ac: this.amb.color?.clone(), hc: this.hemi.color.clone(), gc: this.hemi.groundColor.clone() }; }
-  dropOld() { const o = this.bdOld; if (!o) return; for (const m of o.bd.meshes) { this.scene.remove(m); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } this.bdOld = null; }
+  dropOld() { const o = this.bdOld; if (!o) return; for (const m of o.bd.meshes) { this.scene.remove(m); m.geometry.dispose(); m.material.map?.dispose(); m.material.alphaMap?.dispose(); m.material.dispose(); } this.bdOld = null; }
   // A room lighting up: dark → the lamps warm up to a faint glow → a slow, smooth rise to full light, coming into focus.
   // It waits behind the loading screen, so on app start you see it happen.
   bdIntro() {
@@ -668,7 +685,7 @@ export class Avatar {
     const ld = document.getElementById('loading'); if (ld && !ld.classList.contains('done')) I.t = Math.max(I.t, performance.now() + 300);
     const t = (performance.now() - I.t) / 1000, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
     const glow = 0.13 * sm(t / 0.4), rise = sm((t - 0.75) / 2.1), e = glow + (1 - glow) * rise;
-    this.bd.wall.material.color.setScalar(e); this.bd.blur.material.color.setScalar(Math.min(1, e * 1.1));
+    this.bd.wall.material.color.setScalar(e); this.bd.blur.material.color.setScalar(Math.min(1, e * 1.1)); this.bd.floor?.material.color.setScalar(e * 0.92);
     const a = I.from, b = I.to, L = (x, y) => x + (y - x) * e;
     this.key.intensity = L(a.key, b.key); this.rim.intensity = L(a.rim, b.rim); this.amb.intensity = L(a.amb, b.amb); this.hemi.intensity = L(a.hemi, b.hemi);
     this.scene.environmentIntensity = L(a.env, b.env); this.renderer.toneMappingExposure = L(a.exp, b.exp);
@@ -682,7 +699,7 @@ export class Avatar {
     const hh = D * Math.tan(vf) * 1.06, hw = hh * this.camera.aspect;   // what the screen shows on the wall (+6% margin)
     let H = 2 * hh, Wd = H * bd.ia; if (Wd < 2 * hw) { Wd = 2 * hw; H = Wd / bd.ia; }   // "cover", like a CSS background
     const f = Math.min(1, (Wd / bd.R) / (Math.PI * 2)), rows = 3;                     // the picture's share of the full circle
-    for (const m of bd.meshes) {
+    for (const m of [bd.wall, bd.blur]) {
       const t = m.material.map; t.repeat.set(-1 / f, rows); t.offset.set(1 + (0.5 - f / 2) / f, -(rows - 1) / 2); t.needsUpdate = true;
       m.scale.y = H * rows; m.position.set(0, (this.camLook ? this.camLook.y : 1.2), 0);
     }
@@ -1060,7 +1077,7 @@ export class Avatar {
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };
-      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); const ie = this.bdIntro(); this.bd.blur.material.opacity = Math.max(Math.min(0.9, zt * 2.2) * 0.9, (1 - ie) * 0.95); /* lens blur when you zoom in: on in every quality mode */ if (!this.bd.pano) for (const m of this.bd.meshes) m.position.y = this.camLook.y; else for (const m of this.bd.meshes) m.position.copy(this.camera.position); /* a panorama is a sky: it stays centred on the eye */ }
+      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); const ie = this.bdIntro(); this.bd.blur.material.opacity = Math.max(Math.min(0.9, zt * 2.2) * 0.9, (1 - ie) * 0.95); /* lens blur when you zoom in: on in every quality mode */ if (!this.bd.pano) for (const m of [this.bd.wall, this.bd.blur]) m.position.y = this.camLook.y; else for (const m of this.bd.meshes) m.position.copy(this.camera.position); /* a panorama is a sky: it stays centred on the eye */ }
     }
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
     if (this.bdOld && !this.bd) this.bdIntro();

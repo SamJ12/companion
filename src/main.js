@@ -1518,7 +1518,7 @@ async function makeScene(desc, { auto = false } = {}) {
   const prompt = await scenePrompt(desc);
   try {
     let base = voice.cfg.fishRelay.trim().replace(/\/+$/, ''); if (!/^https?:/.test(base)) base = 'https://' + base;
-    const r = await fetch(base + '/img', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, width: 2048, height: 1024 }) });
+    const r = await fetch(base + '/img', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, width: 1152, height: 1536 }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.image) throw new Error(j.error || 'HTTP ' + r.status);
     if (current !== forId) return;
@@ -1538,12 +1538,13 @@ async function scenePrompt(desc) {
   if (brainCfg.provider !== 'demo') {
     try {
       const world = [profile.name, profile.persona, profile.backstory].filter(Boolean).join('. ').slice(0, 700);
-      const sys = `You write prompts for a photorealistic 360° panorama image model. The panorama is the place where a character is right now. Character (for the style of the world only, never draw her): ${world}\nDescribe the place in 70-110 words: the setting and era that fits this character's world, what stands where (the main thing centred in front of the viewer), what the ground is made of, what is overhead, time of day, weather, light sources and colours, atmosphere. Concrete visual nouns, no story, no people, no text. Reply with the description only.`;
+      const sys = `You write prompts for a photorealistic image model. The image is the place where a character is standing right now, seen behind her. Character (for the style of the world only, never draw her): ${world}\nDescribe the place in 70-110 words: the setting and era that fits this character's world, what stands where (the main thing centred in front of the viewer), what the ground is made of, what is overhead, time of day, weather, light sources and colours, atmosphere. Concrete visual nouns, no story, no people, no text. Reply with the description only.`;
       const r = await ask(brainCfg, sys, [{ role: 'user', content: 'Place: ' + desc }], 260);
       if (r && r.length > 40) place = r.replace(/^["'\s]+|["'\s]+$/g, '');
     } catch { }
   }
-  return `360-degree equirectangular panorama photo, 2:1, seamless left and right edges, horizon exactly in the middle, camera at standing eye height inside the scene. ${place} The ground is clearly visible in the lower half, the sky or ceiling in the upper half. Photorealistic, cinematic natural lighting, high detail, sharp, no people, no text, no watermark.`;
+  // one tall, sharp photo of what's behind her (the app wraps it around her seamlessly), not a blurry 360° spread
+  return `Photorealistic background plate, shot at standing eye height looking straight ahead, 35mm lens, everything in focus, horizon slightly below the middle of the frame, flat even ground in the lower third with clear texture, the sky or ceiling in the upper part. ${place} Symmetrical, balanced composition with the main feature in the centre, no foreground objects in the middle of the frame, natural cinematic lighting, high detail, sharp, no people, no text, no watermark.`;
 }
 
 // Test (temporary): she suggests going somewhere, and the place paints itself in behind her

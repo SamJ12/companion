@@ -643,11 +643,15 @@ export class Avatar {
       ia = img.naturalWidth / img.naturalHeight; const maxW = 2048, sw = Math.min(maxW, img.naturalWidth), sh = Math.round(sw / ia);
       sharp = mk(img, sw, sh); soft = mk(softCopy(img, 384, ia), 384, Math.round(384 / ia));   // a properly blurred copy (done once)
     }
-    const R = 12, geo = () => new THREE.CylinderGeometry(R, R, 1, 96, 1, true);
+    // a 2:1 panorama (360°) goes on a sphere around her: ground below, sky above, no mirroring
+    const pano = ia > 1.85 && ia < 2.15;
+    const R = pano ? 24 : 12, geo = () => pano ? new THREE.SphereGeometry(R, 72, 36) : new THREE.CylinderGeometry(R, R, 1, 96, 1, true);
+    if (pano) for (const t of [sharp, soft]) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(-1, 1); t.offset.set(1, 0); }
     const wall = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: sharp, side: THREE.BackSide, toneMapped: false, depthWrite: false, fog: false }));
     const blur = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: soft, side: THREE.BackSide, toneMapped: false, depthWrite: false, transparent: true, opacity: 0, fog: false }));
     blur.scale.setScalar(0.995); wall.renderOrder = -3; blur.renderOrder = -2;
-    this.bd = { meshes: [wall, blur], wall, blur, ia, R };
+    this.bd = { meshes: [wall, blur], wall, blur, ia, R, pano };
+    if (pano) for (const m of [wall, blur]) { m.position.set(0, 1.6, 0); m.rotation.y = -Math.PI / 2; }   // horizon at eye height, the picture's middle behind her
     this.scene.add(wall, blur); this.fitBackdrop();
     // it appears softly: out of the dark and out of focus, settling sharp and bright; her light eases over with it
     wall.material.color.setScalar(0); blur.material.color.setScalar(0);
@@ -673,7 +677,7 @@ export class Avatar {
     return rise;   // focus follows the main rise
   }
   fitBackdrop() {
-    const bd = this.bd; if (!bd) return;
+    const bd = this.bd; if (!bd || bd.pano) return;
     const camZ = (this.camBase || this.camera.position).z, D = bd.R + Math.max(0.5, camZ), vf = THREE.MathUtils.degToRad(this.camera.fov) / 2;
     const hh = D * Math.tan(vf) * 1.06, hw = hh * this.camera.aspect;   // what the screen shows on the wall (+6% margin)
     let H = 2 * hh, Wd = H * bd.ia; if (Wd < 2 * hw) { Wd = 2 * hw; H = Wd / bd.ia; }   // "cover", like a CSS background
@@ -1056,7 +1060,7 @@ export class Avatar {
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };
-      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); const ie = this.bdIntro(); this.bd.blur.material.opacity = Math.max(Math.min(0.9, zt * 2.2) * 0.9, (1 - ie) * 0.95); /* lens blur when you zoom in: on in every quality mode */ for (const m of this.bd.meshes) m.position.y = this.camLook.y; }
+      if (this.bd) { const v = this.view, zt = Math.max(0, Math.min(1, (v.zoom - 1) / (v.maxZoom - 1))); const ie = this.bdIntro(); this.bd.blur.material.opacity = Math.max(Math.min(0.9, zt * 2.2) * 0.9, (1 - ie) * 0.95); /* lens blur when you zoom in: on in every quality mode */ if (!this.bd.pano) for (const m of this.bd.meshes) m.position.y = this.camLook.y; else for (const m of this.bd.meshes) m.position.copy(this.camera.position); /* a panorama is a sky: it stays centred on the eye */ }
     }
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
     if (this.bdOld && !this.bd) this.bdIntro();

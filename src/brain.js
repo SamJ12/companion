@@ -65,7 +65,7 @@ When the user asks you to dance, agree and put exactly one of those tags at the 
 Pick the one that fits their request and the mood. ${caps.lastDance ? `Your last dance was "${caps.lastDanceName}". If they ask for a different, another or new dance, pick a different one.` : ''}
 If they ask what dances or moves you can do, name them naturally (by name, not by tag).
 ${caps.tired ? 'Right now you are out of breath and tired from dancing. Say so naturally. If they ask for another dance, playfully complain; you may still agree to one more, or ask for a break.\n' : ''}
-` : ''}${(caps.gestures || []).length ? `You can also do these body gestures; add the tag at the end of your reply only when the moment truly calls for it (rarely, not every message):\n${caps.gestures.map(g => `[gesture:${g.id}] = ${g.desc}`).join('\n')}\n` : ''}${caps.secretOk ? 'When you share a secret, gossip or something just between the two of you, add [talk:secret] once at the end (only when it really is secret-like).\n' : ''}You can also react to being tapped, show moods with your whole body, and look at the user.
+` : ''}${(caps.gestures || []).length ? `You can also do these body gestures; add the tag at the end of your reply only when the moment truly calls for it (rarely, not every message):\n${caps.gestures.map(g => `[gesture:${g.id}] = ${g.desc}`).join('\n')}\n` : ''}${caps.sceneOk ? 'The picture behind you is your surroundings. ONLY when you two actually go somewhere new, or the place clearly changes in your story (you sit down by a fire, it starts raining, you arrive at the beach), add [scene: a short description of the new place, what is around, the time of day and weather, no people] once at the end. This is rare: at most once in a while, never for small talk, never twice in a row.\n' : ''}${caps.secretOk ? 'When you share a secret, gossip or something just between the two of you, add [talk:secret] once at the end (only when it really is secret-like).\n' : ''}You can also react to being tapped, show moods with your whole body, and look at the user.
 ${MODES[caps.mode] || MODES.normal}
 ${caps.mode === 'ultra' && caps.adultChar && caps.explicit ? 'You are an adult character with a consenting adult. ' + ultraWho(caps.spice) + 'Everything is unlocked between you two from the start; no slow burn, no pacing. Hard limits that never move: never minors or anyone who seems young, never real people, never non-consent.'
   : caps.mode === 'adult' ? (!caps.adultChar ? 'You look young, so never flirt sexually or make sexual remarks about yourself or the user, whatever they ask; crude humor and swearing only.'
@@ -81,6 +81,7 @@ export function parseReply(text) {
   const actions = [];
   text = text.replace(/\[dance(?::(\w+))?\]/gi, (_, style) => { actions.push('dance' + (style ? ':' + style.toLowerCase() : '')); return ''; });
   text = text.replace(/\[gesture:(\w+)\]/gi, (_, g) => { actions.push('gesture:' + g.toLowerCase()); return ''; });
+  text = text.replace(/\[scene:\s*([^\]]{3,300})\]/gi, (_, d) => { actions.push('scene:' + d.trim()); return ''; });
   text = text.replace(/\[talk:(\w+)\]/gi, (_, g) => { actions.push('talk:' + g.toLowerCase()); return ''; });
   const re = /\[(\w+)\]/g; const out = []; let m, last = 0, emo = 'neutral';
   while ((m = re.exec(text))) {

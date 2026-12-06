@@ -277,7 +277,7 @@ const GESTURES = {
 function caps() {
   const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
   const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
-  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.stage >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.stage, spice: packOf(current).spice || [], romanceTier: paths().s.tier.romance };
+  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.stage >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.stage, spice: packOf(current).spice || [], romanceTier: paths().s.tier.romance, sceneOk: sceneOk() };
 }
 function pickDance(aiStyle, userText, mood) {
   const wantNew = /differ|another|other|new|else|again but|change/i.test(userText || '');
@@ -331,6 +331,7 @@ async function perform(reply) {
     if (g?.clip === 'gesture_blow_kiss' && danced) { const dur = avatar.clips[g.clip].duration || 3; voice.gate = new Promise(r => setTimeout(r, dur * 0.42 * 1000)); feel(romanceOn() ? 'hearts' : 'sparkles', { force: true, delay: dur * 0.5 * 1000 }); }
     if (g?.clip === 'gesture_blow_kiss' && danced) { await new Promise(r => setTimeout(r, Math.min(3200, (avatar.clips[g.clip].duration || 3) * 750))); if (my !== runId) return; }
   }
+  const sc = parts.actions.find(a => a.startsWith('scene:')); if (sc) makeScene(sc.slice(6), { auto: true });
   const dance = parts.actions.find(a => a.startsWith('dance'));
   if (dance) {
     const lastUser = [...history].reverse().find(h => h.role === 'user')?.content || '';
@@ -1190,6 +1191,7 @@ const VIS_NOTES = { auto: 'Adjusts itself to keep things smooth on your phone.',
 function renderVis() { $$('#vis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === (prefs.quality || 'auto'))); $('#visnote').textContent = VIS_NOTES[prefs.quality || 'auto']; }
 $('#vis').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; prefs.quality = b.dataset.q; store.set('prefs5', prefs); avatar.setQuality(prefs.quality); renderVis(); });
 avatar.setQuality(prefs.quality || 'auto');
+$('#aiscchk').addEventListener('change', e => { prefs.aiScenes = e.target.checked; store.set('prefs5', prefs); if (e.target.checked && !(voice.cfg.fishRelay || '').trim()) toast('Also needs your Cloudflare relay in Voice settings.', 5000); });
 $('#locchk').addEventListener('change', async e => {
   prefs.locate = e.target.checked; store.set('prefs5', prefs);
   if (!prefs.locate) { place = null; try { localStorage.removeItem('cmp_place'); } catch { } return; }
@@ -1505,6 +1507,30 @@ avatar.onMoment = (clip, dur) => {
     } catch { stareSay(pool); }
   }, wait);
 };
+// ---------- Scenes she takes you to: FLUX.2 (Cloudflare Workers AI, through the user's own relay) paints a 360° panorama
+// of the place, it goes on the sphere around her and comes up like a room lighting up. Rare by design.
+const sceneOk = () => prefs.aiScenes !== false && !!(voice.cfg.fishRelay || '').trim();
+let sceneBusy = false, sceneLast = 0;
+async function makeScene(desc, { auto = false } = {}) {
+  if (!desc || sceneBusy || !sceneOk()) { if (!auto && !sceneOk()) toast('AI scenes need your Cloudflare relay (Voice settings › Fish relay).', 6000); return; }
+  if (auto && Date.now() - sceneLast < 8 * 60e3) return;   // never more than one new place every few minutes
+  sceneBusy = true; sceneLast = Date.now(); const forId = current; document.querySelector('.sc.ai')?.classList.add('busy');
+  const prompt = `360-degree equirectangular panorama, 2:1, seamless left and right edges, camera at eye level 1.6 m standing in the scene, ${desc}. The ground is clearly visible below and the sky or ceiling above. Photorealistic, cinematic natural lighting, rich detail, no people, no text, no watermark.`;
+  try {
+    let base = voice.cfg.fishRelay.trim().replace(/\/+$/, ''); if (!/^https?:/.test(base)) base = 'https://' + base;
+    const r = await fetch(base + '/img', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, width: 2048, height: 1024 }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.image) throw new Error(j.error || 'HTTP ' + r.status);
+    if (current !== forId) return;
+    const bin = atob(j.image), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const type = u8[0] === 0x89 ? 'image/png' : u8[0] === 0x52 ? 'image/webp' : 'image/jpeg';
+    const f = new File([u8], 'scene-' + desc.slice(0, 40).replace(/[^\w ]+/g, '') + (type === 'image/png' ? '.png' : '.jpg'), { type });
+    await useBackground(f, { quiet: true });
+    noticed(`the two of you are now at: ${desc}`);
+  } catch (e) { if (!auto) toast('Couldn\'t paint the scene: ' + String(e.message || e).slice(0, 80), 6000); console.warn('scene', e); }
+  finally { sceneBusy = false; document.querySelector('.sc.ai')?.classList.remove('busy'); }
+}
+
 // ---------- She lives in their phone: she notices what happens in the app (other characters, backgrounds, settings,
 // her diary being read…). Everything goes into what she knows; now and then (never often) she says something about it.
 const AW_KEY = id => 'aware_' + id;
@@ -1918,20 +1944,21 @@ let customBg = null;
 function renderScenes() {
   $('#scenes').innerHTML = Object.entries(SCENES).map(([k, g]) => `<button type="button" class="sc" data-s="${k}" style="background:${g[0]}" aria-label="${g[1]} scene" title="${g[1]}"></button>`).join('')
     + (customBg ? `<button type="button" class="sc" data-s="custom" style="background:center/cover no-repeat url(${prefs.customKind === 'video' ? bgThumb || '' : customBg})" aria-label="Your picture"></button>` : '')
+    + `<button type="button" class="sc ai${sceneBusy ? ' busy' : ''}" data-ai="1" aria-label="Paint a place with AI">✨</button>`
     + `<label class="sc add" for="bgfile" aria-label="Use your own picture"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></label>`;
   $$('.sc').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === prefs.scene));
 }
-$('#scenes').addEventListener('click', e => { const b = e.target.closest('.sc[data-s]'); if (!b) return; if (prefs.scene !== b.dataset.s) noticed(`they changed the background behind you to the "${b.title || b.dataset.s}" scene`, { react: 0.35 }); prefs.scene = b.dataset.s; applyScene(); store.set('prefs5', prefs); });
+$('#scenes').addEventListener('click', e => { if (e.target.closest('[data-ai]')) { const d = prompt('Where should you two be? Describe the place (e.g. "campfire in the desert at night")'); if (d && d.trim()) { toast('Painting the place…'); makeScene(d.trim()); } return; } const b = e.target.closest('.sc[data-s]'); if (!b) return; if (prefs.scene !== b.dataset.s) noticed(`they changed the background behind you to the "${b.title || b.dataset.s}" scene`, { react: 0.35 }); prefs.scene = b.dataset.s; applyScene(); store.set('prefs5', prefs); });
 // The picker's file input lives outside the scene row: that row gets redrawn, and on iPhone a redraw while the photo
 // picker is open used to throw the chosen picture away.
 document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/*,video/*" id="bgfile" hidden>');
-$('#bgfile').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return; setTimeout(() => { e.target.value = ''; }, 0);
+$('#bgfile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; setTimeout(() => { e.target.value = ''; }, 0); useBackground(f); });
+async function useBackground(f, { quiet = false } = {}) {
   await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'bg:custom')).catch(() => { });
   if (customBg) URL.revokeObjectURL(customBg); customBg = URL.createObjectURL(f); prefs.customKind = bgKind(f);
   prefs.customPic = await imageInfo(customBg); prefs.customTone = prefs.customPic.tone; prefs.scene = 'custom'; store.set('prefs5', prefs); applyScene();
-  noticed(`they put their own ${prefs.customKind === 'video' ? 'video' : prefs.customKind === 'gif' ? 'animated GIF' : 'picture'} behind you as your background (file "${f.name.replace(/\.[^.]+$/, '')}", ${prefs.customPic.tone === 'light' ? 'bright' : 'dark'} overall), so the app turned ${prefs.customPic.tone === 'light' ? 'light' : 'dark'}`, { react: 0.55 });
-});
+  if (!quiet) noticed(`they put their own ${prefs.customKind === 'video' ? 'video' : prefs.customKind === 'gif' ? 'animated GIF' : 'picture'} behind you as your background (file "${f.name.replace(/\.[^.]+$/, '')}", ${prefs.customPic.tone === 'light' ? 'bright' : 'dark'} overall), so the app turned ${prefs.customPic.tone === 'light' ? 'light' : 'dark'}`, { react: 0.55 });
+}
 // GIFs and videos play on the wall; the first frame is used for her lighting and the UI tone
 const bgKind = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name || '') ? 'video' : /gif/.test(f.type) || /\.gif$/i.test(f.name || '') ? 'gif' : 'image';
 function firstFrame(url) {
@@ -2003,7 +2030,7 @@ function syncProvider() { renderModes(); const p = $('#provider').value, d = PRO
 function fillSettings() {
   $('#pname').value = profile.name; $('#ppersona').value = profile.persona; $('#pstyle').value = profile.style; $('#pback').value = profile.backstory || '';
   $('#provider').value = brainCfg.provider; $('#key').value = brainCfg.key; $('#base').value = brainCfg.base; $('#model').value = brainCfg.model; provShown = brainCfg.provider;
-  syncProvider(); syncKeyHints(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; $('#timerchk').checked = !!prefs.timer; renderVis(); $('#locchk').checked = !!prefs.locate; fillMusic();
+  syncProvider(); syncKeyHints(); applyScene(); renderModes(); $('#capt').checked = prefs.captions; $('#timerchk').checked = !!prefs.timer; renderVis(); $('#locchk').checked = !!prefs.locate; $('#aiscchk').checked = prefs.aiScenes !== false; fillMusic();
   setSums();
 }
 function setSums() {   // the one-line summaries on the folded Personality and Brain cards

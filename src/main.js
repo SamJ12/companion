@@ -1547,12 +1547,16 @@ async function scenePrompt(desc) {
   return `Photorealistic background plate, shot at standing eye height looking straight ahead, 35mm lens, everything in focus, horizon slightly below the middle of the frame, flat even ground in the lower third with clear texture, the sky or ceiling in the upper part. ${place} Symmetrical, balanced composition with the main feature in the centre, no foreground objects in the middle of the frame, natural cinematic lighting, high detail, sharp, no people, no text, no watermark.`;
 }
 
-// Test (temporary): she suggests going somewhere, and the place paints itself in behind her
-$('#sctest').addEventListener('click', async e => {
-  e.stopPropagation(); const b = e.currentTarget; if (b.disabled) return;
-  const d = prompt('Where do you two go? (a few words)', 'sitting by a campfire at night'); if (!d || !d.trim()) return;
-  b.disabled = true; perform(`[happy] Come on, follow me. [relaxed] I know just the place.`);
-  try { await makeScene(d.trim()); } finally { b.disabled = false; }
+// Test (temporary): pick a place from a few suggestions; she suggests going there and it paints itself in behind her
+const SC_TEST = ['Campfire at night', 'Neon noodle bar in the rain', 'Rooftop at sunset', 'Cozy coffee shop', 'Beach at golden hour', 'Snowy mountain cabin', 'Abandoned gas station', 'Garage workshop', 'Night market', 'Forest lake at dawn'];
+$('#sctray').innerHTML = SC_TEST.map(p => `<button type="button" data-p="${p}">${p}</button>`).join('') + '<button type="button" data-p="">✏️ Your own…</button>';
+$('#sctest').addEventListener('click', e => { e.stopPropagation(); $('#sctray').classList.toggle('on'); });
+$('#sctray').addEventListener('click', async e => {
+  e.stopPropagation(); const b = e.target.closest('[data-p]'); if (!b || sceneBusy) return;
+  let d = b.dataset.p || prompt('Where do you two go? (a few words)'); if (!d || !d.trim()) return;
+  $('#sctray').classList.remove('on'); $('#sctest').disabled = true;
+  perform(`[happy] Come on, follow me. [relaxed] I know just the place.`);
+  try { await makeScene(d.trim().toLowerCase()); } finally { $('#sctest').disabled = false; }
 });
 
 // ---------- She lives in their phone: she notices what happens in the app (other characters, backgrounds, settings,

@@ -171,7 +171,10 @@ body.bd3d #lvarrows{z-index:6;opacity:.55}
 [data-tone=light] #lvx .ln b{background:linear-gradient(170deg,#1d1d1f 30%,color-mix(in srgb,var(--lc) 75%,#1d1d1f));-webkit-background-clip:text;background-clip:text;filter:none}
 
 #sctest{position:fixed;left:16px;top:calc(var(--st) + 124px);z-index:4;height:30px;padding:0 12px;border-radius:99px;font:inherit;font-size:12px;font-weight:600;color:var(--ink);opacity:.8}#sctest:disabled{opacity:.4}
-body.paged #sctest,body.carded #sctest,body.typing #sctest{display:none}
+body.paged #sctest,body.carded #sctest,body.typing #sctest,body.paged #sctray,body.carded #sctray{display:none}
+#sctray{position:fixed;left:0;right:0;bottom:calc(var(--sb) + 96px);z-index:5;display:none;gap:6px;overflow-x:auto;padding:4px 14px;scrollbar-width:none}#sctray::-webkit-scrollbar{display:none}#sctray.on{display:flex}
+#sctray button{flex:none;height:36px;padding:0 14px;border-radius:99px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:rgba(30,30,36,.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.14)}
+[data-tone=light] #sctray button{background:rgba(255,255,255,.7);border-color:rgba(0,0,0,.08)}
 /* comic symbols around her head: flat, no outlines; every piece moves on its own */
 #mpfx{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden;transition:opacity .3s ease}
 /* any page or card open: her effects and the level-up show get out of the way */
@@ -1019,8 +1022,9 @@ body.typing #chips{display:none}
 <div id="lvx" aria-live="polite"><div class="wash"></div><div class="lx"><small>LEVEL</small><div class="ln"><b class="old"></b><b class="new"></b></div><i class="bar"><i></i></i><p></p></div></div>
 <div id="mpfx" aria-hidden="true"></div>
 <button type="button" id="sctest" class="glass">Test scene</button>
+<div id="sctray"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796590620"></script>
+<script src="app.js?v=1796590943"></script>
 </body>
 </html>

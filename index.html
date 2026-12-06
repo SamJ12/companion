@@ -85,9 +85,10 @@ body.typing #caption{bottom:calc(var(--sb) + 150px)}
 #composer{position:fixed;left:50%;bottom:calc(var(--sb) + 86px);width:min(calc(100vw - 32px),400px);transform:translate(-50%,12px);opacity:0;pointer-events:none;transition:.3s cubic-bezier(.3,1.2,.5,1);z-index:3}
 body.typing #composer{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 #field{display:flex;align-items:center;height:46px;border-radius:23px;padding:0 4px 0 16px}
-#msg{flex:1;height:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;outline:none}
+#msg{flex:1;min-width:0;height:100%;border:0;background:none;-webkit-appearance:none;appearance:none;border-radius:0;color:var(--ink);font:inherit;font-size:16px;outline:none}
 #msg::placeholder{color:var(--dim)}
-#send{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#111;transition:transform .2s,opacity .2s}
+#send{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#111;transition:transform .2s,opacity .2s;-webkit-appearance:none;appearance:none;overflow:hidden;isolation:isolate;box-shadow:none;outline:none;-webkit-tap-highlight-color:transparent}
+#send svg{display:block}
 #send:disabled{opacity:.25}
 /* Tab bar */
 nav{position:fixed;left:50%;bottom:calc(var(--sb) + 12px);transform:translateX(-50%);width:min(calc(100vw - 48px),320px);height:60px;border-radius:30px;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:4px;z-index:4}
@@ -1017,6 +1018,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796600025"></script>
+<script src="app.js?v=1796600177"></script>
 </body>
 </html>

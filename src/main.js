@@ -1515,7 +1515,7 @@ async function makeScene(desc, { auto = false } = {}) {
   if (!desc || sceneBusy || !sceneOk()) { if (!auto && !sceneOk()) toast('AI scenes need your Cloudflare relay (Voice settings › Fish relay).', 6000); return; }
   if (auto && Date.now() - sceneLast < 8 * 60e3) return;   // never more than one new place every few minutes
   sceneBusy = true; sceneLast = Date.now(); const forId = current; document.querySelector('.sc.ai')?.classList.add('busy');
-  const prompt = `360-degree equirectangular panorama, 2:1, seamless left and right edges, camera at eye level 1.6 m standing in the scene, ${desc}. The ground is clearly visible below and the sky or ceiling above. Photorealistic, cinematic natural lighting, rich detail, no people, no text, no watermark.`;
+  const prompt = await scenePrompt(desc);
   try {
     let base = voice.cfg.fishRelay.trim().replace(/\/+$/, ''); if (!/^https?:/.test(base)) base = 'https://' + base;
     const r = await fetch(base + '/img', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, width: 2048, height: 1024 }) });
@@ -1530,6 +1530,29 @@ async function makeScene(desc, { auto = false } = {}) {
   } catch (e) { if (!auto) toast('Couldn\'t paint the scene: ' + String(e.message || e).slice(0, 80), 6000); console.warn('scene', e); }
   finally { sceneBusy = false; document.querySelector('.sc.ai')?.classList.remove('busy'); }
 }
+
+// A few words ("campfire") become a rich panorama prompt that fits her world (Panam's badlands are not Shibu's Tokyo):
+// her brain writes the place, then the fixed 360° frame keeps it usable as a sky around her.
+async function scenePrompt(desc) {
+  let place = desc;
+  if (brainCfg.provider !== 'demo') {
+    try {
+      const world = [profile.name, profile.persona, profile.backstory].filter(Boolean).join('. ').slice(0, 700);
+      const sys = `You write prompts for a photorealistic 360° panorama image model. The panorama is the place where a character is right now. Character (for the style of the world only, never draw her): ${world}\nDescribe the place in 70-110 words: the setting and era that fits this character's world, what stands where (the main thing centred in front of the viewer), what the ground is made of, what is overhead, time of day, weather, light sources and colours, atmosphere. Concrete visual nouns, no story, no people, no text. Reply with the description only.`;
+      const r = await ask(brainCfg, sys, [{ role: 'user', content: 'Place: ' + desc }], 260);
+      if (r && r.length > 40) place = r.replace(/^["'\s]+|["'\s]+$/g, '');
+    } catch { }
+  }
+  return `360-degree equirectangular panorama photo, 2:1, seamless left and right edges, horizon exactly in the middle, camera at standing eye height inside the scene. ${place} The ground is clearly visible in the lower half, the sky or ceiling in the upper half. Photorealistic, cinematic natural lighting, high detail, sharp, no people, no text, no watermark.`;
+}
+
+// Test (temporary): she suggests going somewhere, and the place paints itself in behind her
+$('#sctest').addEventListener('click', async e => {
+  e.stopPropagation(); const b = e.currentTarget; if (b.disabled) return;
+  const d = prompt('Where do you two go? (a few words)', 'sitting by a campfire at night'); if (!d || !d.trim()) return;
+  b.disabled = true; perform(`[happy] Come on, follow me. [relaxed] I know just the place.`);
+  try { await makeScene(d.trim()); } finally { b.disabled = false; }
+});
 
 // ---------- She lives in their phone: she notices what happens in the app (other characters, backgrounds, settings,
 // her diary being read…). Everything goes into what she knows; now and then (never often) she says something about it.

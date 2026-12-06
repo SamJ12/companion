@@ -480,14 +480,13 @@ async function startMusicTalk(opt = {}) {
     const L = level(), t = performance.now() - t0; peak = Math.max(peak, L);
     if (t < 450) { base += L; n++; return; }
     const b = base / Math.max(1, n);
-    if (L > b * 2 + 0.012) { spoke = true; quietFor = 0; } else if (spoke) quietFor += 60;
+    if (L > b * 1.45 + 0.006) { spoke = true; quietFor = 0; } else if (spoke) quietFor += 60;   // gentler: loud music used to drown you out
     if (!spoke) base = (base / n * 0.98 + L * 0.02) * n;   // keep learning the music level until you start
-    if ((spoke && quietFor > 1200) || t > 20000 || (!spoke && t > 8000)) finish();
+    if ((spoke && quietFor > 1300) || t > 20000 || (!spoke && t > 9000)) finish();
   }, 60);
   mr.onstop = async () => {
     stream.getTracks().forEach(t => t.stop()); try { src.disconnect(); } catch { }
     mrec = null; $('#mic').classList.remove('live'); nav.classList.remove('listening'); avatar.listen(false);
-    if (!spoke && peak > 0.0005) { caption(''); if (hf.on) setTimeout(hfNext, 250); else if (mode === 'talk') select('home'); return; }
     caption('<span style="opacity:.6">…</span>');
     let text = ''; try { text = await transcribe(new Blob(parts, { type: mr.mimeType || type })); } catch (e) { toast('Could not hear that: ' + shortErr(e), 6000); }
     caption(text ? '<span style="opacity:.7">' + esc(text) + '</span>' : '');
@@ -1520,7 +1519,7 @@ const sceneOk = () => !!(voice.cfg.fishRelay || '').trim();   // part of every b
 let sceneBusy = false, sceneLast = 0;
 async function makeScene(desc, { auto = false } = {}) {
   if (!desc || sceneBusy || !sceneOk()) { if (!auto && !sceneOk()) toast('AI scenes need your Cloudflare relay (Voice settings › Fish relay).', 6000); return; }
-  if (auto && (Date.now() - sceneLast < 6 * 60e3 || Date.now() - userPicked < 60e3)) return;   // rare, and never right over a background they just picked
+  // testing: no time cap; she changes the place whenever the conversation goes somewhere (was: max every 6 min, not within 1 min of your own pick)
   sceneBusy = true; sceneLast = Date.now(); const forId = current;
   const prompt = await scenePrompt(desc);
   try {
@@ -1814,7 +1813,7 @@ const _unlock = voice.unlock.bind(voice);
 voice.unlock = () => { _unlock(); musicKick(); };
 setInterval(() => {  // fade in, and duck under her voice
   if (!music.gain || !voice.ctx) return;
-  const target = musicVol() * (avatar.talkTarget ? 0.4 : 1);
+  const target = musicVol() * (avatar.talkTarget ? 0.4 : 1) * (mrec ? 0.35 : 1);
   music.gain.gain.setTargetAtTime(target, voice.ctx.currentTime, 0.35);
 }, 150);
 function fillMusic() {

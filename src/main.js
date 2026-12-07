@@ -1452,7 +1452,10 @@ async function switchTo(id, { quiet = false } = {}) {
 let loadedId = null;   // whose 3D model is on stage right now (can differ from `current` while browsing profiles)
 function activate(id, browse = false) {
   const c = chars().find(x => x.id === id); if (!c) return;
-  const prevChar = current; current = id; store.set('current', id); if (prevChar !== id || placesOwner !== id) scenesFor(id, prevChar); loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
+  current = id; store.set('current', id);
+  // her background (and the UI's light/dark that follows it) only changes once you actually go to her, never while flicking through cards
+  if (!browse && placesOwner !== id) scenesFor(id, placesOwner);
+  loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
   firstFor = null; setTimeout(() => { if ($('#loading').classList.contains('done')) firstBatch(); }, 1500);
   bond = new Bond(id); life = new Life(id); mday = new MoodDay(id); pendingQ = null; pendingChoices = null; history = bond.history(); secretUsed = false; lastDance = null; renderMoodCard();
   applyCharVoice(id);

@@ -1292,7 +1292,6 @@ function activate(id, browse = false) {
   applyCharVoice(id);
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
   if (!browse && !store.get(TK + id, null)) setTimeout(() => { if (current !== id || loadedId !== id) return; const t = avatar.snapshot(300, 400, portraitColor(id), true); if (t) { try { localStorage.removeItem('cmp_thumb2_' + id); localStorage.removeItem('cmp_thumb3_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);
-  if (!browse) setTimeout(() => cinePortrait(id), 4000);   // once per character: the cinematic card picture
 }
 let wantModelFor = null;
 // No file-type filter: iOS doesn't know what a .vrm is and greys it out, so any file can be picked and we check the name ourselves.
@@ -1367,7 +1366,7 @@ async function eraseCharacter(id) {
   // Leave her first, so nothing of hers is still running (and saving) while we erase.
   if (!shibu && current === id) { if (!(await switchTo('shibu', { quiet: true }))) { current = 'shibu'; store.set('current', 'shibu'); bond = new Bond('shibu'); life = new Life('shibu'); history = bond.history(); } }
   for (const k of ['mem', 'rel', 'hist', 'life']) localStorage.removeItem(p + k);
-  for (const k of ['charprof_' + id, TK + id, 'cine_' + id, 'thumbraw_' + id]) localStorage.removeItem('cmp_' + k);
+  for (const k of ['charprof_' + id, TK + id]) localStorage.removeItem('cmp_' + k);
   if (shibu) localStorage.removeItem('cmp_profile');
   const cv = store.get('charvoice', {}); delete cv[id]; store.set('charvoice', cv); const cv2 = store.get('charvoice2', {}); delete cv2[id]; store.set('charvoice2', cv2);
   await idb('readwrite', st => { st.delete('mu:' + id); if (!shibu) st.delete('m:' + id); }).catch(() => { });
@@ -1536,29 +1535,6 @@ async function makeScene(desc, { auto = false } = {}) {
     noticed(`the two of you are now at: ${desc}`);
   } catch (e) { if (!auto) toast('Couldn\'t paint the scene: ' + String(e.message || e).slice(0, 80), 6000); console.warn('scene', e); }
   finally { sceneBusy = false; }
-}
-
-// ---------- Cinematic portrait: once per character, FLUX redraws her card picture as a high-end CG render
-// (same face, hair, outfit and pose; better light, skin and hair). Uses the same relay as the places.
-async function cinePortrait(id) {
-  const st = store.get('cine_' + id, 0);
-  if (!sceneOk() || st === 'done' || st >= 2 || current !== id || loadedId !== id || switching) return;
-  const src = avatar.snapshot(360, 480, portraitColor(id), true); if (!src) return;
-  store.set('cine_' + id, (+st || 0) + 1);   // at most two tries, ever
-  const png = await new Promise(ok => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 360; c.height = 480; c.getContext('2d').drawImage(im, 0, 0, 360, 480); ok(c.toDataURL('image/png')); }; im.src = src; });
-  const prompt = 'Re-render this exact 3D character as a cinematic, high-end CG portrait, like a modern AAA game cinematic. Keep everything about the character identical: the same face, eyes, eye colour, hairstyle, hair colour, skin tone, makeup, outfit, accessories, body, pose, head angle, expression and framing. Only improve the rendering: physically based materials, soft subsurface skin, fine detailed hair strands, realistic fabric, cinematic lighting with a soft key light from the front left and a gentle rim light, subtle depth of field, sharp focus on the eyes, film colour grade. Keep the same plain coloured background. No text, no extra people, no change of style or identity.';
-  try {
-    let base = voice.cfg.fishRelay.trim().replace(/\/+$/, ''); if (!/^https?:/.test(base)) base = 'https://' + base;
-    const r = await fetch(base + '/img', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, width: 768, height: 1024, images: [png.split(',')[1]] }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.image) throw new Error(j.error || 'HTTP ' + r.status);
-    if (!j.edited) { store.set('cine_' + id, 0); if (!store.get('cineWorkerNote', 0)) { store.set('cineWorkerNote', 1); toast('Cinematic portraits need the updated Cloudflare relay code.', 7000); } return; }
-    const im = new Image(); im.src = 'data:image/png;base64,' + j.image; await im.decode();
-    const c = document.createElement('canvas'); c.width = 600; c.height = 800; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-    const s = Math.max(600 / im.naturalWidth, 800 / im.naturalHeight); g.drawImage(im, (600 - im.naturalWidth * s) / 2, (800 - im.naturalHeight * s) / 2, im.naturalWidth * s, im.naturalHeight * s);
-    let out = c.toDataURL('image/webp', 0.86); if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/jpeg', 0.86);
-    store.set('thumbraw_' + id, store.get(TK + id, null)); store.set(TK + id, out); store.set('cine_' + id, 'done'); renderCards();
-  } catch (e) { console.warn('cine portrait', e); }
 }
 
 // A few words ("campfire") become a rich panorama prompt that fits her world (Panam's badlands are not Shibu's Tokyo):

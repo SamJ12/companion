@@ -803,10 +803,15 @@ export class Avatar {
       pos = knocked.lerp(base, ret);
       look = lookAt.clone().add(new THREE.Vector3(d * 0.35 * out, -0.1 * out, 0)).lerp(baseLook, ret);
       roll = d * Math.PI * 2 * spin;
+      // dizzy: a woozy sway once the spin ends, slowly calming down as the view floats home
+      const wob = sm(0.85, 1.15, s) * (1 - sm(1.6, 2.4, s)); roll += wob * 0.07 * Math.sin(s * 5.5); look.y += wob * 0.03 * Math.sin(s * 3.7);
+      // and blurry: strongest while spinning fast, a soft haze while dizzy, clear again by the time she's in view
+      const blur = 7 * Math.pow(1 - Math.min(1, s / 1.05), 2) * Math.min(1, s * 30) + 1.6 * wob;
+      this.renderer.domElement.style.filter = blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : '';
       const shake = Math.exp(-s * 9) * 0.03; pos.x += Math.sin(s * 90) * shake; pos.y += Math.cos(s * 77) * shake;
       fov = 28 + 16 * (1 - ret) + 10 * Math.exp(-s * 5) * Math.min(1, s * 20);   // a punch of lens on impact
       g.a = Math.min(g.a, 1 - ret);
-      if (s > 2.4) { this.kickCam = null; this.camera.fov = 28; this.camera.updateProjectionMatrix(); this.camera.lookAt(this.camLook); return; }
+      if (s > 2.4) { this.renderer.domElement.style.filter = ''; this.kickCam = null; this.camera.fov = 28; this.camera.updateProjectionMatrix(); this.camera.lookAt(this.camLook); return; }
     } else if (!on && g.a < 0.002) { this.kickCam = null; this.camera.fov = 28; this.camera.updateProjectionMatrix(); return; }
     this.camera.position.copy(pos); this.camera.lookAt(look); if (roll) this.camera.rotateZ(roll);
     this.camera.fov = fov; this.camera.updateProjectionMatrix();

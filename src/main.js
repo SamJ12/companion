@@ -112,8 +112,8 @@ function xpPop(n) {
 // icon, the percentage climbing), then the pill goes back to normal. A full Spark ends in a kiss (a blown one early
 // on, a real one once unlocked); a full Anger ends in the kick. Both cool down slowly on their own.
 const METER = {
-  spark: { name: 'Spark', color: '#ff7fa8', icon: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" fill="currentColor" stroke="none"/></svg>', perMin: 0.06 },
-  anger: { name: 'Anger', color: '#ff5a5f', icon: '<svg viewBox="0 0 24 24"><path d="M9 4c0 3-2 4-5 4M15 4c0 3 2 4 5 4M9 20c0-3-2-4-5-4M15 20c0-3 2-4 5-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>', perMin: 1 },
+  spark: { name: 'Spark', words: ['A flicker', 'Warming up', 'Heating up', 'Almost there…', 'Full!'], color: '#ff7fa8', icon: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" fill="currentColor" stroke="none"/></svg>', perMin: 0.06 },
+  anger: { name: 'Anger', words: ['Annoyed', 'Irritated', 'Fuming', 'About to snap', 'That\'s it!'], color: '#ff5a5f', icon: '<svg viewBox="0 0 24 24"><path d="M9 4c0 3-2 4-5 4M15 4c0 3 2 4 5 4M9 20c0-3-2-4-5-4M15 20c0-3 2-4 5-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>', perMin: 1 },
 };
 function meterGet(kind) {
   const m = (bond.rel.meters = bond.rel.meters || {})[kind] || (bond.rel.meters[kind] = { v: 0, t: Date.now() });
@@ -133,7 +133,7 @@ function meterFlash(kind, from, to, delay) {
     if (!w) return res();
     let mt = w.querySelector('.mt'); if (!mt) { mt = document.createElement('div'); mt.className = 'mt'; mt.innerHTML = '<div class="n"></div><div class="m"></div>'; w.prepend(mt); }
     let mi = w.querySelector('.ring i.mi'); if (!mi) { mi = document.createElement('i'); mi.className = 'mi'; w.querySelector('.ring').appendChild(mi); }
-    mi.innerHTML = M.icon; mt.children[0].textContent = M.name; mt.children[1].textContent = `${Math.round(to)}%  +${Math.round(to - from)}`;
+    mi.innerHTML = M.icon; mt.children[0].textContent = M.name; mt.children[1].textContent = M.words[Math.min(4, Math.floor(to / 25))];   // no numbers: the ring shows how full, a word says how it feels
     w.style.setProperty('--mc', M.color); w.classList.add('meter');
     ringAnim(arc, $('#lvtip'), 17, 15, from / 100, to / 100, 900, 120);
     setTimeout(() => { w.classList.remove('meter'); miniF = null; renderLevel(); setTimeout(res, 500); }, 2600);
@@ -526,7 +526,9 @@ async function sendNow(text) {
   if (pv.moments.some(m => m.id === 'first_kiss') && romanceOn()) nextGesture = 'kiss_you';   // the First kiss Moment is a real kiss
   {
     const pos = v => Math.max(0, v || 0), angryReply = /\[angry\]/i.test(reply);
-    const sparkGain = effMode() === 'family' || angryReply ? 0 : pos(dlt.flirt) * 4 + pos(dlt.affection) * 3 + pos(dlt.support) * 1.5 + (SWEET.test(userText) ? 4 : 0);
+    // early on (stages 1-4) about 10 sweet messages fill it; the closer you two are, the faster: about 3 at stage 9-10
+    const closeMul = bond.stage <= 4 ? 0.55 : 0.55 + (bond.stage - 4) * 0.25;
+    const sparkGain = effMode() === 'family' || angryReply ? 0 : (pos(dlt.flirt) * 4 + pos(dlt.affection) * 3 + pos(dlt.support) * 1.5 + (SWEET.test(userText) ? 4 : 0)) * closeMul;
     const angerGain = Math.max(0, -(dlt.trust || 0)) * 14 + (angryReply ? 10 : 0);
     if (sparkGain && meterAdd('spark', sparkGain, { delay: 1500 })) { meterGet('spark').v = 0; meterFull = 'spark'; }
     if (angerGain) { meterGet('spark').v = Math.max(0, meterGet('spark').v - angerGain / 2); if (meterAdd('anger', angerGain, { delay: 1500 })) { meterGet('anger').v = 0; meterFull = 'anger'; } }

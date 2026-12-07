@@ -762,6 +762,35 @@ export class Avatar {
   pitchToRaw(p) { return 240 * Math.atanh(Math.max(-0.999, Math.min(0.999, p / 0.42))); }
   toggleFraming() { this.framing = { upper: 'full', full: 'face', face: 'upper' }[this.framing] || 'upper'; this.frame(); }
   setFraming(f) { this.framing = f; this.frame(); }
+  // "She grabs the camera": during a move where her hands come up toward you (the kiss), the camera is caught in
+  // her hands, rides along with them looking at her face (a wider lens, like a phone held close, tilting with her
+  // hands), and floats back out to the normal view when she lets go.
+  grabKiss(name) {
+    if (!this.perform(name, 1, null, { stay: true })) return false;
+    this.grabCam = { name, w: 0, p: null, roll: 0 }; return true;
+  }
+  _grabCam(dt, k) {
+    const g = this.grabCam, h = this.vrm?.humanoid; if (!h) return;
+    const W = n => h.getRawBoneNode(n)?.getWorldPosition(new THREE.Vector3());
+    const L = W('leftHand'), R = W('rightHand'), C = W('upperChest') || W('chest') || W('spine'), H = W('head');
+    if (!L || !R || !C || !H) { this.grabCam = null; return; }
+    const mid = L.clone().add(R).multiplyScalar(0.5);
+    // caught when both hands are up in front of her (forward of the chest, above the waist)
+    const fwd = mid.z - C.z, up = mid.y - (C.y - 0.25), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const target = this.performing === g.name ? sm(0.1, 0.24, fwd) * sm(0, 0.2, up) : 0;
+    g.w += (target - g.w) * k(target > g.w ? 4.5 : 1.8);   // caught quickly, let go slowly
+    const e = g.w * g.w * (3 - 2 * g.w);
+    if (e < 0.002 && this.performing !== g.name) { this.grabCam = null; this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); return; }
+    const eye = H.clone().add(new THREE.Vector3(0, 0.07, 0.06));
+    // held just past her hands, at about her eye level, facing her (her face fills it as she leans in for the kiss)
+    const P = new THREE.Vector3(mid.x * 0.6 + eye.x * 0.4, eye.y + 0.025, Math.max(mid.z + 0.1, eye.z + 0.38));
+    g.p = g.p ? g.p.lerp(P, k(9)) : P;                 // a held camera is steady, not jittery
+    const roll = Math.atan2(L.y - R.y, L.x - R.x) * 0.5; g.roll += (roll - g.roll) * k(6);
+    this.camera.position.lerp(g.p, e);
+    const look = this.camLook.clone().lerp(eye.clone().add(new THREE.Vector3(0, -0.035, 0)), e);
+    this.camera.lookAt(look); this.camera.rotateZ(g.roll * e);
+    this.camera.fov = 28 + (48 - 28) * e; this.camera.near = 0.1 - 0.07 * e; this.camera.updateProjectionMatrix();
+  }
   // One-off performance (dance, wave...). Ends exactly at the end of a loop (never mid-move),
   // then optionally plays a follow-up (e.g. a blown kiss) before settling back to idle.
   perform(name, loops, then, { stay = false } = {}) {
@@ -1119,6 +1148,7 @@ export class Avatar {
       } else this.camera.position.copy(this.camBase);
       this.orbitView = o ? { yaw: o.yaw, pitch: o.pitch } : { yaw: 0, pitch: 0 };
       this.camera.lookAt(this.camLook);
+      if (this.grabCam) this._grabCam(dt, k);
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };

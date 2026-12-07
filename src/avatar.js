@@ -778,14 +778,14 @@ export class Avatar {
     // caught when both hands are up in front of her (forward of the chest, above the waist)
     const fwd = mid.z - C.z, up = mid.y - (C.y - 0.25), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const target = this.performing === g.name ? sm(0.1, 0.24, fwd) * sm(0, 0.2, up) : 0;
-    g.w += (target - g.w) * k(target > g.w ? 4.5 : 1.8);   // caught quickly, let go slowly
+    g.w += (target - g.w) * k(target > g.w ? 2.6 : 1.5);   // caught gently, let go slowly
     const e = g.w * g.w * (3 - 2 * g.w);
     if (e < 0.002 && this.performing !== g.name) { this.grabCam = null; this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); return; }
     const eye = H.clone().add(new THREE.Vector3(0, 0.07, 0.06));
     // held just past her hands, at about her eye level, facing her (her face fills it as she leans in for the kiss)
-    const P = new THREE.Vector3(mid.x * 0.6 + eye.x * 0.4, eye.y + 0.025, Math.max(mid.z + 0.1, eye.z + 0.38));
-    g.p = g.p ? g.p.lerp(P, k(9)) : P;                 // a held camera is steady, not jittery
-    const roll = Math.atan2(L.y - R.y, L.x - R.x) * 0.5; g.roll += (roll - g.roll) * k(6);
+    const P = new THREE.Vector3(mid.x * 0.6 + eye.x * 0.4, eye.y + 0.06, Math.max(mid.z + 0.1, eye.z + 0.38));
+    g.p = g.p ? g.p.lerp(P, k(5)) : P;                 // a held camera is steady, not jittery
+    const roll = Math.atan2(L.y - R.y, L.x - R.x) * 0.5; g.roll += (roll - g.roll) * k(3.5);
     this.camera.position.lerp(g.p, e);
     const look = this.camLook.clone().lerp(eye.clone().add(new THREE.Vector3(0, -0.035, 0)), e);
     this.camera.lookAt(look); this.camera.rotateZ(g.roll * e);
@@ -1068,6 +1068,22 @@ export class Avatar {
       this.blinkW = Math.max(0, this.blinkW - dt * 7);
       const blink = Math.sin(this.blinkW * Math.PI) * (1 - Math.min(1, (face.happy || 0) * 1.4)) * (this.emotion === 'surprised' ? 0.3 : 1);
       for (const v of VOWELS) { const tg = this.mouthTarget[v]; this.mouth[v] += (tg - this.mouth[v]) * k(tg < this.mouth[v] ? 30 : 24); }
+      // Kiss (kiss cam): lips gather into a pucker as she leans in, eyes close slowly just after; both melt away as she lets go
+      {
+        const on = this.performing === 'test_kiss_cam' && this.action && this.action.getClip() === this.clips.test_kiss_cam;
+        const tt = on ? this.action.time : 0, sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+        const lipT = on ? sm(1.2, 2.2, tt) : 0, eyeT = on ? sm(1.5, 2.6, tt) : 0;
+        this.kissLip = (this.kissLip || 0) + (lipT - (this.kissLip || 0)) * k(lipT > (this.kissLip || 0) ? 6 : 2.2);
+        this.kissEye = (this.kissEye || 0) + (eyeT - (this.kissEye || 0)) * k(eyeT > (this.kissEye || 0) ? 4 : 1.6);
+        if (this.kissLip > 0.002 || this.kissEye > 0.002) {
+          const pk = this.has('ou') ? 'ou' : 'oh', lw = this.kissLip;
+          for (const x of ['aa', 'ih', 'ee', 'oh', 'happy', 'angry', 'sad', 'surprised']) if (face[x]) face[x] *= 1 - lw;
+          face[pk] = Math.max(face[pk] || 0, lw * 0.9);
+          if (pk !== 'oh') face.oh = Math.max(face.oh || 0, lw * 0.12);          // a touch of roundness so it reads as a kiss, not a pout
+          face.blink = Math.max(face.blink || 0, this.kissEye * 0.94);
+          this.kissing = lw;                                                      // lets the talking mouth stay out of the way
+        } else this.kissing = 0;
+      }
       // Yawn: the body clip has no face, so open the mouth and narrow the eyes while the hand is at the mouth (3–6 s).
       if (this.momentPlaying === 'idle_yawn' && this.action && this.action.getClip() === this.clips.idle_yawn) {
         const tt = this.action.time, sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };

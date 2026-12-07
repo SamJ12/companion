@@ -817,27 +817,34 @@ export class Avatar {
   // "She really kisses you": the camera keeps drifting in toward her face, your eyelids close as you meet (dark
   // closing in from top and bottom), open again, and her face slowly draws back before the view settles home.
   kissClose(name) {
-    if (!this.perform(name, 1, null, { stay: true })) return false;
-    this.closeCam = { name, t0: performance.now(), from: this.camera.position.clone() }; return true;
+    if (!this.clips?.[name] || this.closeCam) return false;
+    // first the camera comes to her from wherever it is (any framing), then she starts the kiss
+    this.closeCam = { name, t0: performance.now(), from: this.camera.position.clone(), fromLook: this.camLook.clone(), started: false }; return true;
   }
   _closeCam(dt, k) {
     const g = this.closeCam, h = this.vrm?.humanoid; if (!h) return;
-    // her own clip time while the kiss plays (so the camera meets her lips exactly when she kisses), then real time
-    const on = this.performing === g.name && this.action?.getClip() === this.clips[g.name];
-    if (on) { g.ct = this.action.time; g.tEnd = performance.now(); }
-    const T = on ? this.action.time : (g.ct || 0) + (performance.now() - (g.tEnd || g.t0)) / 1000, sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+    const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
     const Hd = h.getRawBoneNode('head')?.getWorldPosition(new THREE.Vector3()); if (!Hd) { this.closeCam = null; return; }
     const lips = Hd.clone().add(new THREE.Vector3(0, 0.035, 0.07)), eye = Hd.clone().add(new THREE.Vector3(0, 0.07, 0.06));
-    // how far in front of her lips: drifting in (slowly at first, then closer and closer), meeting, then drawing back
-    const D0 = Math.max(0.6, this.camera.position.z - lips.z);
-    const inT = sm(0.5, 3.15, T), lids = sm(2.75, 3.12, T) * (1 - sm(3.6, 4.05, T));
-    let dist = D0 + (0.09 - D0) * (inT * inT * 0.35 + inT * 0.65);
+    const faceLook = lips.clone().lerp(eye, 0.4), APPROACH = 1.6, D1 = 0.75;
+    if (!g.started) {   // 1. coming in to her, face to face
+      const u = sm(0, 1, (performance.now() - g.t0) / 1000 / APPROACH);
+      this.camera.position.copy(g.from.clone().lerp(new THREE.Vector3(lips.x, eye.y + 0.02, lips.z + D1), u));
+      this.camera.lookAt(g.fromLook.clone().lerp(faceLook, u));
+      if (u >= 1) { g.started = true; g.t1 = performance.now(); this.perform(g.name, 1, null, { stay: true }); }
+      return;
+    }
+    // 2. the kiss: her own clip time while it plays (the camera meets her lips exactly when she kisses), then real time
+    const on = this.performing === g.name && this.action?.getClip() === this.clips[g.name];
+    if (on) { g.ct = this.action.time; g.tEnd = performance.now(); }
+    const T = on ? this.action.time : (g.ct || 0) + (performance.now() - (g.tEnd || g.t1)) / 1000;
+    const inT = sm(0.3, 3.15, T), lids = sm(2.1, 3.15, T) * (1 - sm(3.6, 4.3, T));   // eyelids: slow to close, slow to open
+    let dist = D1 + (0.09 - D1) * (inT * inT * 0.35 + inT * 0.65);
     if (T > 3.35) dist = 0.42 + 0.5 * sm(3.6, 5.6, T);                      // eyes closed: she's already easing back
     const home = sm(5.2, 6.8, T);
     const P = new THREE.Vector3(lips.x, eye.y + 0.02, lips.z + dist);   // at her eye level, never from below
-    this.camera.position.lerp(P, 1 - home);
-    const look = lips.clone().lerp(eye, 0.4).lerp(this.camLook, home);
-    this.camera.lookAt(look);
+    this.camera.position.copy(P.lerp(this.camera.position, home));
+    this.camera.lookAt(faceLook.clone().lerp(this.camLook, home));
     const close = Math.max(0, 1 - dist / 0.6) * (1 - home);
     this.camera.fov = 28 + 14 * close; this.camera.near = 0.1 - 0.08 * Math.min(1, close * 1.5); this.camera.updateProjectionMatrix();
     this.onLids && this.onLids(lids);

@@ -330,7 +330,14 @@ function karaoke(text, { dur = 0, chars, st } = {}) {
     html += `<span class="kw" style="animation-delay:${Math.max(0, t).toFixed(2)}s">${esc(w)}</span>`;
     at += w.length + 1;
   }
+  // the bubble takes the new line's size in one smooth move (never jittering word by word)
+  const c = $('#caption'), was = !c.classList.contains('off') && c.getBoundingClientRect();
   caption(`<span class="kara">${html}</span>`);
+  if (was && was.width && c.animate) {
+    const now = c.getBoundingClientRect();
+    if (Math.abs(now.width - was.width) > 2 || Math.abs(now.height - was.height) > 2)
+      c.animate([{ width: was.width + 'px', height: was.height + 'px' }, { width: now.width + 'px', height: now.height + 'px' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
+  }
 }
 async function perform(reply) {
   voice.stop();   // never two voices: whatever she was saying stops before the new line

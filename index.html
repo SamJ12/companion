@@ -76,7 +76,14 @@ header .sp{flex:1}
 /* Subtitles */
 #caption{position:fixed;left:50%;bottom:calc(var(--sb) + 96px);transition:bottom .3s,opacity .4s;transform:translateX(-50%);width:max-content;max-width:min(88vw,520px);padding:12px 18px;border-radius:20px;text-align:center;font-size:17px;font-weight:500;line-height:1.35;transition:opacity .4s;z-index:2;pointer-events:none}
 #caption.off{opacity:0}
-#caption .kw{opacity:0;animation:kw .32s cubic-bezier(.2,.8,.2,1) forwards}@keyframes kw{from{opacity:0;filter:blur(2px)}to{opacity:1;filter:none}}
+/* words drift up out of a soft blur and settle, a faint glow fading as they land; several are in motion at once,
+   so a sentence flows in like a wave rather than typing */
+#caption{overflow:hidden}
+#caption .kw{display:inline-block;opacity:0;animation:kw .75s cubic-bezier(.22,1,.36,1) both;will-change:transform,opacity,filter}
+@keyframes kw{0%{opacity:0;transform:translateY(.42em) scale(.985);filter:blur(7px);text-shadow:0 0 14px currentColor}
+  45%{opacity:1}
+  100%{opacity:1;transform:none;filter:blur(0);text-shadow:0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){#caption .kw{animation:kwFade .3s ease both}@keyframes kwFade{from{opacity:0}to{opacity:1}}}
 body.typing #caption{bottom:calc(var(--sb) + 150px)}
 #thinking{display:inline-flex;gap:5px}#thinking i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.4;animation:b 1s infinite}
 #thinking i:nth-child(2){animation-delay:.15s}#thinking i:nth-child(3){animation-delay:.3s}
@@ -1030,6 +1037,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796651019"></script>
+<script src="app.js?v=1796651480"></script>
 </body>
 </html>

@@ -107,6 +107,38 @@ function xpPop(n) {
   if (!n) return; const w = $('#who'); w.classList.remove('gain'); void w.offsetWidth; w.classList.add('gain');
   const t = Object.assign(document.createElement('span'), { className: 'xpf', textContent: '+' + n + ' XP' }); w.appendChild(t); setTimeout(() => t.remove(), 1400);
 }
+// ---------- Spark and Anger meters (per character). Sweet, romantic messages charge her Spark; rudeness, crossing
+// lines and pestering charge her Anger. Each charge flashes in the top-left pill for a moment (its own colour and
+// icon, the percentage climbing), then the pill goes back to normal. A full Spark ends in a kiss (a blown one early
+// on, a real one once unlocked); a full Anger ends in the kick. Both cool down slowly on their own.
+const METER = {
+  spark: { name: 'Spark', color: '#ff7fa8', icon: '<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" fill="currentColor" stroke="none"/></svg>', perMin: 0.06 },
+  anger: { name: 'Anger', color: '#ff5a5f', icon: '<svg viewBox="0 0 24 24"><path d="M9 4c0 3-2 4-5 4M15 4c0 3 2 4 5 4M9 20c0-3-2-4-5-4M15 20c0-3 2-4 5-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>', perMin: 1 },
+};
+function meterGet(kind) {
+  const m = (bond.rel.meters = bond.rel.meters || {})[kind] || (bond.rel.meters[kind] = { v: 0, t: Date.now() });
+  const mins = (Date.now() - m.t) / 60000; m.v = Math.max(0, m.v - mins * METER[kind].perMin); m.t = Date.now();   // cools down on its own
+  return m;
+}
+let meterQ = Promise.resolve();
+function meterAdd(kind, amt, { delay = 0 } = {}) {
+  amt = Math.round(amt); if (amt <= 0) return false;
+  const m = meterGet(kind), from = m.v; m.v = Math.min(100, m.v + amt); bond.persist();
+  const to = m.v; meterQ = meterQ.then(() => meterFlash(kind, from, to, delay));
+  return to >= 100;
+}
+function meterFlash(kind, from, to, delay) {
+  return new Promise(res => setTimeout(() => {
+    const w = $('#who'), M = METER[kind], arc = $('#lvarc');
+    if (!w) return res();
+    let mt = w.querySelector('.mt'); if (!mt) { mt = document.createElement('div'); mt.className = 'mt'; mt.innerHTML = '<div class="n"></div><div class="m"></div>'; w.prepend(mt); }
+    let mi = w.querySelector('.ring i.mi'); if (!mi) { mi = document.createElement('i'); mi.className = 'mi'; w.querySelector('.ring').appendChild(mi); }
+    mi.innerHTML = M.icon; mt.children[0].textContent = M.name; mt.children[1].textContent = `${Math.round(to)}%  +${Math.round(to - from)}`;
+    w.style.setProperty('--mc', M.color); w.classList.add('meter');
+    ringAnim(arc, $('#lvtip'), 17, 15, from / 100, to / 100, 900, 120);
+    setTimeout(() => { w.classList.remove('meter'); miniF = null; renderLevel(); setTimeout(res, 500); }, 2600);
+  }, delay));
+}
 const TITLES = ['Strangers', 'Acquaintances', 'Getting along', 'Friends', 'Good friends', 'Close friends', 'Best friends', 'Inseparable', 'Kindred spirits', 'Legendary bond'];
 function feeling(r, name) {
   const top = [['trust', r.trust, 'trusts you'], ['affection', r.affection, 'really likes you'], ['fun', r.fun, 'has a blast with you']].sort((a, b) => b[1] - a[1]);
@@ -362,7 +394,7 @@ function pickTalk(emotion) {
   for (const [c, w] of pool) if ((r -= w) <= 0) return c;
   return null;
 }
-let nextGesture = null, speakRun = -1, calmSince = Date.now();
+let nextGesture = null, speakRun = -1, calmSince = Date.now(), meterFull = null;
 const isSpeaking = () => speakRun === runId;   // speaking: she's in the middle of a line or an action   // a bubble can ask for a gesture so it always happens
 // Karaoke subtitles: the whole line is laid out at once (so nothing jumps), each word fades in when she says it
 function karaoke(text, { dur = 0, chars, st } = {}) {
@@ -396,16 +428,17 @@ async function perform(reply) {
   const gesture = parts.actions.find(a => a.startsWith('gesture:')) || (nextGesture ? 'gesture:' + nextGesture : null); nextGesture = null;
   // anger that keeps building up ends in the kick, even if she didn't ask for it herself
   const furious = parts.some(p => p.emotion === 'angry');
-  if (furious) { bond.rel.angerLog = (bond.rel.angerLog || []).filter(t => Date.now() - t < 10 * 60e3).concat(Date.now()); }
+  const full = meterFull; meterFull = null;
   let staged = gesture && GESTURES[gesture.split(':')[1]]?.stage;
   if (staged === 'kick' && !(furious && kickOk())) staged = null;                                        // a kick only in real anger
   if (staged === 'kiss' && (!kissOk() || parts.some(p => ['angry', 'sad'].includes(p.emotion)))) staged = null;
-  if (!staged && furious && (bond.rel.angerLog || []).length >= 3 && kickOk()) staged = 'kick';           // the third angry reply in a row
+  if (full === 'anger') staged = 'kick';                                                                  // Anger full: the kick
+  if (full === 'spark' && kissCamOk()) staged = 'kiss';                                                   // Spark full: a real kiss once unlocked…
   if (staged) {
     await runStage(staged); if (my !== runId) return;
     danced = true;
-  } else if (gesture && !parts.actions.some(a => a.startsWith('dance')) && !GESTURES[gesture.split(':')[1]]?.stage) {
-    const g = GESTURES[gesture.split(':')[1]];
+  } else if ((full === 'spark' || (gesture && !GESTURES[gesture.split(':')[1]]?.stage)) && !parts.actions.some(a => a.startsWith('dance'))) {
+    const g = full === 'spark' ? GESTURES.kiss : GESTURES[gesture.split(':')[1]];   // …and a blown kiss before that
     if (g?.seq) danced = avatar.performSequence(g.seq);
     else if (g && avatar.clips?.[g.clip]) danced = avatar.perform(g.clip, 1);
     // the kiss and her "mwah" land together: her voice is held until the hand reaches her lips and lets go
@@ -491,6 +524,14 @@ async function sendNow(text) {
   paths().apply(dlt, { adult: romanceOn(), lowMood: /sad|down|tired|stress|rough|bad|lonely|exhaust/i.test(life.s.day?.mood || ''), questDone: pv.questDone });
   if (pv.questDone) setTimeout(() => toast('Challenge complete! Bonus bond points.', 3500), 2500);
   if (pv.moments.some(m => m.id === 'first_kiss') && romanceOn()) nextGesture = 'kiss_you';   // the First kiss Moment is a real kiss
+  {
+    const pos = v => Math.max(0, v || 0), angryReply = /\[angry\]/i.test(reply);
+    const sparkGain = effMode() === 'family' || angryReply ? 0 : pos(dlt.flirt) * 4 + pos(dlt.affection) * 3 + pos(dlt.support) * 1.5 + (SWEET.test(userText) ? 4 : 0);
+    const angerGain = Math.max(0, -(dlt.trust || 0)) * 14 + (angryReply ? 10 : 0);
+    if (sparkGain && meterAdd('spark', sparkGain, { delay: 1500 })) { meterGet('spark').v = 0; meterFull = 'spark'; }
+    if (angerGain) { meterGet('spark').v = Math.max(0, meterGet('spark').v - angerGain / 2); if (meterAdd('anger', angerGain, { delay: 1500 })) { meterGet('anger').v = 0; meterFull = 'anger'; } }
+    bond.persist();
+  }
   for (const mo of pv.moments) { mo.quote = (reply.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim().match(/[^.!?]+[.!?]*$/) || [''])[0].trim().slice(0, 120); paths().s.moments.find(x => x.id === mo.id).quote = mo.quote; bond.persist(); setTimeout(() => newMoment(mo), 1800); }
   life.feel(dlt, userText); life.seen();
   if (/\[told\]/i.test(reply)) { life.told(); reply = reply.replace(/\[told\]/gi, ''); }
@@ -967,7 +1008,8 @@ function onTouch(part) {
   if (n <= 1 && band === 'stranger') feel('surprise', { p: 0.35, delay: 150 });
   if (n === 2) feel('sweat', { p: 0.6, delay: 250 });
   if (n === 3) feel('grumpy', { force: true, delay: 250 });
-  if (n >= 6 && kickOk()) { touch.n = 0; const L = ['[angry] I SAID STOP!', '[angry] That\'s IT!', '[angry] Enough!!']; return perform('[gesture:kick] ' + L[Math.floor(Math.random() * L.length)]); }   // way past her limit
+  // each poke past her patience charges her Anger; full: the kick
+  if (n >= 2 && meterAdd('anger', n === 2 ? 10 : n === 3 ? 16 : 24)) { meterGet('anger').v = 0; bond.persist(); meterFull = 'anger'; touch.n = 0; const L = ['[angry] I SAID STOP!', '[angry] That\'s IT!', '[angry] Enough!!']; return perform('[gesture:kick] ' + L[Math.floor(Math.random() * L.length)]); }   // way past her limit
   if (n >= 4) feel('anger', { force: true, delay: 200 });
   if (n <= 1) { if (Math.random() < 0.5) { const e = band === 'stranger' ? 'surprised' : 'happy'; avatar.setEmotion(e, 0.8); setMood(e); setTimeout(() => { avatar.setEmotion('neutral'); setMood('neutral'); }, 2200); return; } return say(T[band].first); }
   if (n === 2) return say(T[band].again);
@@ -2329,7 +2371,7 @@ avatar.recipes = store.get('faces_' + current, null);   // faces tuned earlier s
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
-avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__perform = r => perform(r); window.__runStage = k => runStage(k); window.__bond = bond; window.__lvup = l => levelUp(l); window.__music = music;
+avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__perform = r => perform(r); window.__runStage = k => runStage(k); window.__meter = (k, a) => meterAdd(k, a); window.__bond = bond; window.__lvup = l => levelUp(l); window.__music = music;
 (async () => {
   await migrate();
   let crashed = store.get('loadingModel', null); store.set('loadingModel', null);

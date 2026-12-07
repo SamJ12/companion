@@ -434,6 +434,15 @@ body.paged #lvtest,body.carded #lvtest,body.typing #lvtest{display:none}
 .ring .tipd{fill:#fff}
 
 .who.gain .ring{animation:gainr .9s ease-out}
+/* a meter charging: the pill takes the meter's colour and icon for a moment */
+#lvarc{transition:stroke .35s}.who.meter #lvarc{stroke:var(--mc)}.who.meter #lvtip{fill:var(--mc)}
+.ring i.mi{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;margin:0!important;transform:none!important;display:grid!important;place-items:center;color:var(--mc);opacity:0;transition:opacity .3s}.ring i.mi svg{display:block;position:static!important;transform:none!important;inset:auto!important;width:14px!important;height:14px!important;filter:drop-shadow(0 0 5px var(--mc))}
+.who.meter #lv{opacity:0}.who.meter .ring i.mi{opacity:1}#lv{transition:opacity .3s}
+.who .mt{position:absolute;left:44px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;transition:opacity .3s;white-space:nowrap}
+.who .mt .n{color:var(--mc)}.who .mt .m{text-transform:none;font-variant-numeric:tabular-nums}
+.who>div:last-child{transition:max-width .55s cubic-bezier(.22,1.1,.36,1),opacity .3s}
+.who.meter>div:last-child{opacity:0}.who.meter .mt{opacity:1}
+.who.meter{box-shadow:0 0 0 1px color-mix(in srgb,var(--mc) 40%,transparent),0 0 22px -4px var(--mc)}
 @keyframes gainr{30%{transform:scale(1.18);filter:drop-shadow(0 0 8px #fff)}}
 .xpf{position:absolute;left:22px;top:2px;font-size:12px;font-weight:700;pointer-events:none;animation:xpf 1.3s ease-out forwards;text-shadow:0 0 8px rgba(255,255,255,.7)}
 @keyframes xpf{0%{opacity:0;transform:translateY(4px)}20%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
@@ -1061,6 +1070,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796662528"></script>
+<script src="app.js?v=1796663097"></script>
 </body>
 </html>

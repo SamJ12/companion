@@ -204,10 +204,11 @@ new MutationObserver(() => { if ($('#mic').classList.contains('live')) { micWave
 // compliment, dozing off), at most every ~25 s, never the same one twice in a row soon after, and never while a
 // page or card covers her. Big moments (level up, you made her day, a blown kiss) always get theirs.
 const fxGate = { last: 0, kind: '' };
-function feel(kind, { p = 1, force = false, delay = 0 } = {}) {
+function feel(kind, { p = 1, force = false, delay = 0, scripted = false } = {}) {
   if (!kind || Math.random() > p) return false;
+  if (!scripted && (avatar.grabCam || avatar.closeCam || avatar.kickCam)) return false;   // a staged moment plays only its own effects
   const now = Date.now();
-  if (kind === fxGate.kind && now - fxGate.last < 4000) return false;   // never the same one stacked on itself
+  if (!scripted && kind === fxGate.kind && now - fxGate.last < 4000) return false;   // never the same one stacked on itself
   if (!force && (now - fxGate.last < 25000 || (kind === fxGate.kind && now - fxGate.last < 90000))) return false;
   fxGate.last = now + delay; fxGate.kind = kind;
   setTimeout(() => { if (mode === 'home' && !document.body.classList.contains('paged')) manpu.play(kind); }, delay);
@@ -2032,16 +2033,39 @@ document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kicktes
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="closetest" class="glass">Test kiss close</button><div id="lids"><i></i><i></i></div><div id="kissmark"></div>');
 $('#closetest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); kissMode = 'close'; if (!avatar.kissClose('test_kiss_cam')) toast('Kiss not loaded yet'); });
 // your eyelids (kiss close): dark closing in from top and bottom with soft, curved edges
-avatar.onKissEnd = () => feel('blush', { force: true });   // after a kiss: rosy cheeks
-avatar.onLids = c => { const L = $('#lids'); L.style.setProperty('--c', c.toFixed(3)); L.classList.toggle('on', c > 0.001); };
+// after each kiss: kiss cam ends with rosy cheeks as she pulls back; kiss close ends with hearts once the camera is home
+avatar.onKissEnd = kind => feel(kind === 'close' ? 'hearts' : 'blush', { force: true, scripted: true });
+let lidsShut = false;
+avatar.onLids = c => {
+  const L = $('#lids'); L.style.setProperty('--c', c.toFixed(3)); L.classList.toggle('on', c > 0.001);
+  if (c > 0.97) lidsShut = true;
+  else if (lidsShut && c < 0.85) { lidsShut = false; kissStamp(); }   // your eyes open: her lipstick is on the glass
+};
 // the kiss lands on the lens (kiss cam): a soft lipstick print that fades away
 let kissMode = 'grab';
-avatar.onKiss = () => {
-  if (kissMode !== 'grab') return;
-  const m = $('#kissmark'); if (!m.firstChild) m.innerHTML = '<img src="img/kissmark.webp" alt="">';
-  m.style.left = (38 + Math.random() * 24) + '%'; m.style.top = (34 + Math.random() * 14) + '%'; m.style.setProperty('--r', ((Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 10)).toFixed(1) + 'deg');
+avatar.onKiss = () => { if (kissMode === 'grab') kissStamp(); };
+// The lipstick print: stamped on with a little pump, sits a moment, then dissolves away like drying paint (grainy,
+// patchy fade with a soft blur)
+let stampRaf = 0;
+function kissStamp() {
+  const m = $('#kissmark');
+  if (!m.firstChild) m.innerHTML = '<img src="img/kissmark.webp" alt=""><svg width="0" height="0" style="position:absolute"><filter id="kmdis" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 2.4" result="m"/><feComponentTransfer in="m" result="t"><feFuncA type="linear" slope="3" intercept="0"/></feComponentTransfer><feComposite in="SourceGraphic" in2="t" operator="in"/></filter></svg>';
+  const img = m.querySelector('img'), fa = m.querySelector('feFuncA');
+  m.style.left = (40 + Math.random() * 20) + '%'; m.style.top = (36 + Math.random() * 12) + '%';
+  m.style.setProperty('--r', ((Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 10)).toFixed(1) + 'deg');
+  cancelAnimationFrame(stampRaf); img.style.filter = ''; img.style.opacity = '';
   m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
-};
+  const t0 = performance.now(), HOLD = 1400, OUT = 2000;
+  const step = () => {
+    const t = performance.now() - t0; if (t < HOLD) { stampRaf = requestAnimationFrame(step); return; }
+    const u = Math.min(1, (t - HOLD) / OUT);
+    fa.setAttribute('intercept', (1 - u * 4).toFixed(3));                 // the paint breaks up from its thin parts first
+    img.style.filter = `url(#kmdis) blur(${(u * 2.5).toFixed(2)}px)`;
+    img.style.opacity = String(1 - Math.max(0, (u - 0.6) / 0.4));
+    if (u < 1) stampRaf = requestAnimationFrame(step); else { m.classList.remove('on'); img.style.filter = ''; img.style.opacity = ''; }
+  };
+  stampRaf = requestAnimationFrame(step);
+}
 $('#kicktest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); if (!avatar.kickCamera('test_kick_cam')) toast('Kick not loaded yet'); });
 $('#kisstest').addEventListener('click', async e => { e.stopPropagation(); voice.stop(); if (!avatar.grabKiss('test_kiss_cam')) toast('Kiss not loaded yet'); });
 $('#bgfile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; setTimeout(() => { e.target.value = ''; }, 0); userPicked = Date.now(); useBackground(f); });

@@ -436,16 +436,17 @@ body.paged #lvtest,body.carded #lvtest,body.typing #lvtest{display:none}
 .who.gain .ring{animation:gainr .9s ease-out}
 /* a meter charging: the pill takes the meter's colour and icon for a moment */
 #lvarc{transition:stroke .35s}.who.meter #lvarc{stroke:var(--mc)}.who.meter #lvtip{fill:var(--mc)}
-.ring i.mi{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;margin:0!important;transform:none!important;display:grid!important;place-items:center;color:var(--mc);opacity:0;transition:opacity .3s}.ring i.mi svg{display:block;position:static!important;transform:none!important;inset:auto!important;width:14px!important;height:14px!important;filter:drop-shadow(0 0 5px var(--mc))}
+.ring i.mi{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;margin:0!important;transform:none!important;display:grid!important;place-items:center;color:var(--mc);opacity:0;transition:opacity .3s}.ring i.mi svg{display:block;position:static!important;transform:none!important;inset:auto!important;width:13px!important;height:13px!important}
 .who.meter #lv{opacity:0}.who.meter .ring i.mi{opacity:1}#lv{transition:opacity .3s}
 .who .mt{position:absolute;left:44px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;transition:opacity .3s;white-space:nowrap}
 .who .mt .n{color:var(--mc)}.who .mt .m{text-transform:none;font-variant-numeric:tabular-nums}
 .who>div:last-child{transition:max-width .55s cubic-bezier(.22,1.1,.36,1),opacity .3s}
 .who.meter>div:last-child{opacity:0}.who.meter .mt{opacity:1}body.mqopen .who .mt{display:none}
 .who{transition:padding .55s cubic-bezier(.22,1.1,.36,1),gap .55s,width .5s cubic-bezier(.22,1,.36,1),background-color .35s,box-shadow .35s,border-color .35s}
-/* charging: one clean outline in the meter's colour, as thick as the ring, softly glowing; a darker fill so the colour reads */
-.who.meter{border-color:transparent;background:color-mix(in srgb,var(--mc) 12%,rgba(14,12,16,.86));box-shadow:inset 0 0 0 2.5px var(--mc),0 0 16px -3px var(--mc)}
-[data-tone=light] .who.meter{background:color-mix(in srgb,var(--mc) 14%,rgba(24,20,26,.84));color:#fff}
+/* charging: the pill's own thin outline takes the meter's colour (no glow, same glass);
+   when the meter is full, the glass also gets a faint wash of the colour */
+.who.meter{border-color:color-mix(in srgb,var(--mc) 70%,transparent)}
+.who.meter.full{background:color-mix(in srgb,var(--mc) 10%,rgba(30,26,32,.55))}
 @keyframes gainr{30%{transform:scale(1.18);filter:drop-shadow(0 0 8px #fff)}}
 .xpf{position:absolute;left:22px;top:2px;font-size:12px;font-weight:700;pointer-events:none;animation:xpf 1.3s ease-out forwards;text-shadow:0 0 8px rgba(255,255,255,.7)}
 @keyframes xpf{0%{opacity:0;transform:translateY(4px)}20%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
@@ -1073,6 +1074,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796663770"></script>
+<script src="app.js?v=1796664180"></script>
 </body>
 </html>

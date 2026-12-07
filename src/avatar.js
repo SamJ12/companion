@@ -809,15 +809,19 @@ export class Avatar {
       const shake = Math.exp(-s * 9) * 0.03; pos.x += Math.sin(s * 90) * shake; pos.y += Math.cos(s * 77) * shake;
       fov = 28 + 16 * (1 - ret) + 10 * Math.exp(-s * 5) * Math.min(1, s * 20);   // a punch of lens on impact
       g.a = Math.min(g.a, 1 - ret);
-      if (s > 2.4) { this.renderer.domElement.style.filter = ''; this.kickCam = null; this.camera.fov = 28; this.camera.updateProjectionMatrix(); this.camera.lookAt(this.camLook); return; }
-    } else if (!on && g.a < 0.002) { this.kickCam = null; this.camera.fov = 28; this.camera.updateProjectionMatrix(); return; }
+      if (s > 2.4) { this.renderer.domElement.style.filter = ''; this.kickCam = null; this.onStageEnd && this.onStageEnd(); this.camera.fov = 28; this.camera.updateProjectionMatrix(); this.camera.lookAt(this.camLook); return; }
+    } else if (!on && g.a < 0.002) { this.kickCam = null; this.onStageEnd && this.onStageEnd(); this.camera.fov = 28; this.camera.updateProjectionMatrix(); return; }
     this.camera.position.copy(pos); this.camera.lookAt(look); if (roll) this.camera.rotateZ(roll);
     this.camera.fov = fov; this.camera.updateProjectionMatrix();
   }
   // "She really kisses you": the camera keeps drifting in toward her face, your eyelids close as you meet (dark
   // closing in from top and bottom), open again, and her face slowly draws back before the view settles home.
+  stopStage() {
+    this.grabCam = this.closeCam = this.kickCam = null; this.renderer.domElement.style.filter = '';
+    this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); this.onLids && this.onLids(0);
+  }
   kissClose(name) {
-    if (!this.clips?.[name] || this.closeCam) return false;
+    if (!this.clips?.[name]) return false;
     // first the camera comes to her from wherever it is (any framing), then she starts the kiss
     this.closeCam = { name, t0: performance.now(), from: this.camera.position.clone(), fromLook: this.camLook.clone(), started: false }; return true;
   }
@@ -846,7 +850,7 @@ export class Avatar {
     const close = Math.max(0, 1 - dist / 0.6) * (1 - home);
     this.camera.fov = 28 + 14 * close; this.camera.near = 0.1 - 0.08 * Math.min(1, close * 1.5); this.camera.updateProjectionMatrix();
     this.onLids && this.onLids(lids);
-    if (T > 6.9) { this.closeCam = null; this.onLids && this.onLids(0); this.onKissEnd && this.onKissEnd('close'); this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
+    if (T > 6.9) { this.closeCam = null; this.onLids && this.onLids(0); this.onKissEnd && this.onKissEnd('close'); this.onStageEnd && this.onStageEnd(); this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
   }
   _grabCam(dt, k) {
     const g = this.grabCam, h = this.vrm?.humanoid; if (!h) return;
@@ -859,8 +863,8 @@ export class Avatar {
     const target = this.performing === g.name ? sm(0.1, 0.24, fwd) * sm(0, 0.2, up) : 0;
     g.w += (target - g.w) * k(target > g.w ? 2.6 : 1.5);   // caught gently, let go slowly
     const e = g.w * g.w * (3 - 2 * g.w);
-    if (!g.blushed && g.w > 0.5 && target === 0) { g.blushed = true; this.onKissEnd && this.onKissEnd('grab'); }   // she pulls back: blushing
-    if (e < 0.002 && this.performing !== g.name) { this.grabCam = null; this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); return; }
+    if (!g.blushed && this.performing !== g.name && g.w > 0.2) { g.blushed = true; this.onKissEnd && this.onKissEnd('grab'); }   // kiss done, camera floating out: blushing
+    if (e < 0.002 && this.performing !== g.name) { this.grabCam = null; this.onStageEnd && this.onStageEnd(); this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); return; }
     const eye = H.clone().add(new THREE.Vector3(0, 0.07, 0.06));
     // held just past her hands, at about her eye level, facing her (her face fills it as she leans in for the kiss)
     const P = new THREE.Vector3(mid.x * 0.6 + eye.x * 0.4, eye.y + 0.06, Math.max(mid.z + 0.1, eye.z + 0.38));

@@ -204,14 +204,23 @@ new MutationObserver(() => { if ($('#mic').classList.contains('live')) { micWave
 // compliment, dozing off), at most every ~25 s, never the same one twice in a row soon after, and never while a
 // page or card covers her. Big moments (level up, you made her day, a blown kiss) always get theirs.
 const fxGate = { last: 0, kind: '' };
+// Staged moments (kiss cam, kiss close, kick): a strict sequence. Starting one clears every effect and stops any
+// other one; nothing else may appear while it runs or for a few seconds after its own last effect.
+let stage = null, stageQuietUntil = 0;
+const stageQuiet = () => !!stage || Date.now() < stageQuietUntil;
+function startStage(name) {
+  avatar.stopStage(); stopStamp(); manpu.clear(); voice.stop();
+  stage = name; stageQuietUntil = 0;
+}
+avatar.onStageEnd = () => { stage = null; stageQuietUntil = Date.now() + 8000; };
 function feel(kind, { p = 1, force = false, delay = 0, scripted = false } = {}) {
   if (!kind || Math.random() > p) return false;
-  if (!scripted && (avatar.grabCam || avatar.closeCam || avatar.kickCam)) return false;   // a staged moment plays only its own effects
+  if (!scripted && stageQuiet()) return false;   // a staged moment plays only its own effects, in its own order
   const now = Date.now();
   if (!scripted && kind === fxGate.kind && now - fxGate.last < 4000) return false;   // never the same one stacked on itself
   if (!force && (now - fxGate.last < 25000 || (kind === fxGate.kind && now - fxGate.last < 90000))) return false;
   fxGate.last = now + delay; fxGate.kind = kind;
-  setTimeout(() => { if (!scripted && (avatar.grabCam || avatar.closeCam || avatar.kickCam)) return; if (mode === 'home' && !document.body.classList.contains('paged')) manpu.play(kind); }, delay);
+  setTimeout(() => { if (!scripted && stageQuiet()) return; if (mode === 'home' && !document.body.classList.contains('paged')) manpu.play(kind); }, delay);
   return true;
 }
 // what her reply feels like, from her emotions in it and what you just said
@@ -2031,22 +2040,23 @@ document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kisstest" class="glass">Test kiss cam</button>');
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kicktest" class="glass">Test kick cam</button>');
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="closetest" class="glass">Test kiss close</button><div id="lids"><i></i><i></i></div><div id="kissmark"></div>');
-$('#closetest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); manpu.clear(); kissMode = 'close'; if (!avatar.kissClose('test_kiss_cam')) toast('Kiss not loaded yet'); });
+$('#closetest').addEventListener('click', e => { e.stopPropagation(); startStage('kiss close'); kissMode = 'close'; if (!avatar.kissClose('test_kiss_cam')) { stage = null; toast('Kiss not loaded yet'); } });
 // your eyelids (kiss close): dark closing in from top and bottom with soft, curved edges
 // after each kiss: kiss cam ends with rosy cheeks as she pulls back; kiss close ends with hearts once the camera is home
-avatar.onKissEnd = kind => feel(kind === 'close' ? 'hearts' : 'blush', { force: true, scripted: true });
+avatar.onKissEnd = kind => stage && feel(kind === 'close' ? 'hearts' : 'blush', { force: true, scripted: true });
 let lidsShut = false;
 avatar.onLids = c => {
   const L = $('#lids'); L.style.setProperty('--c', c.toFixed(3)); L.classList.toggle('on', c > 0.001);
   if (c > 0.97) lidsShut = true;
-  else if (lidsShut && c < 0.85) { lidsShut = false; kissStamp(); }   // your eyes open: her lipstick is on the glass
+  else if (lidsShut && c < 0.85) { lidsShut = false; if (stage === 'kiss close') kissStamp(); }   // your eyes open: her lipstick is on the glass
 };
 // the kiss lands on the lens (kiss cam): a soft lipstick print that fades away
 let kissMode = 'grab';
-avatar.onKiss = () => { if (kissMode === 'grab') kissStamp(); };
+avatar.onKiss = () => { };   // (kiss cam: no print; its only effect is the blush afterwards)
 // The lipstick print: stamped on with a little pump, sits a moment, then dissolves away like drying paint (grainy,
 // patchy fade with a soft blur)
 let stampRaf = 0;
+function stopStamp() { cancelAnimationFrame(stampRaf); const m = $('#kissmark'); if (m) { m.classList.remove('on'); const i = m.querySelector('img'); if (i) { i.style.filter = ''; i.style.opacity = ''; } } }
 function kissStamp() {
   const m = $('#kissmark');
   if (!m.firstChild) m.innerHTML = '<img src="img/kissmark.webp" alt=""><svg width="0" height="0" style="position:absolute"><filter id="kmdis" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.4 2.4" result="m"/><feComponentTransfer in="m" result="t"><feFuncA type="linear" slope="3" intercept="0"/></feComponentTransfer><feComposite in="SourceGraphic" in2="t" operator="in"/></filter></svg>';
@@ -2066,8 +2076,8 @@ function kissStamp() {
   };
   stampRaf = requestAnimationFrame(step);
 }
-$('#kicktest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); manpu.clear(); if (!avatar.kickCamera('test_kick_cam')) toast('Kick not loaded yet'); });
-$('#kisstest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); manpu.clear(); kissMode = 'grab'; if (!avatar.grabKiss('test_kiss_cam')) toast('Kiss not loaded yet'); });
+$('#kicktest').addEventListener('click', e => { e.stopPropagation(); startStage('kick'); if (!avatar.kickCamera('test_kick_cam')) { stage = null; toast('Kick not loaded yet'); } });
+$('#kisstest').addEventListener('click', e => { e.stopPropagation(); startStage('kiss cam'); kissMode = 'grab'; if (!avatar.grabKiss('test_kiss_cam')) { stage = null; toast('Kiss not loaded yet'); } });
 $('#bgfile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; setTimeout(() => { e.target.value = ''; }, 0); userPicked = Date.now(); useBackground(f); });
 async function useBackground(f, { quiet = false } = {}) {
   await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'bg:custom')).catch(() => { });

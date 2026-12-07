@@ -211,7 +211,7 @@ function feel(kind, { p = 1, force = false, delay = 0, scripted = false } = {}) 
   if (!scripted && kind === fxGate.kind && now - fxGate.last < 4000) return false;   // never the same one stacked on itself
   if (!force && (now - fxGate.last < 25000 || (kind === fxGate.kind && now - fxGate.last < 90000))) return false;
   fxGate.last = now + delay; fxGate.kind = kind;
-  setTimeout(() => { if (mode === 'home' && !document.body.classList.contains('paged')) manpu.play(kind); }, delay);
+  setTimeout(() => { if (!scripted && (avatar.grabCam || avatar.closeCam || avatar.kickCam)) return; if (mode === 'home' && !document.body.classList.contains('paged')) manpu.play(kind); }, delay);
   return true;
 }
 // what her reply feels like, from her emotions in it and what you just said
@@ -2031,7 +2031,7 @@ document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kisstest" class="glass">Test kiss cam</button>');
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kicktest" class="glass">Test kick cam</button>');
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="closetest" class="glass">Test kiss close</button><div id="lids"><i></i><i></i></div><div id="kissmark"></div>');
-$('#closetest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); kissMode = 'close'; if (!avatar.kissClose('test_kiss_cam')) toast('Kiss not loaded yet'); });
+$('#closetest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); manpu.clear(); kissMode = 'close'; if (!avatar.kissClose('test_kiss_cam')) toast('Kiss not loaded yet'); });
 // your eyelids (kiss close): dark closing in from top and bottom with soft, curved edges
 // after each kiss: kiss cam ends with rosy cheeks as she pulls back; kiss close ends with hearts once the camera is home
 avatar.onKissEnd = kind => feel(kind === 'close' ? 'hearts' : 'blush', { force: true, scripted: true });
@@ -2066,8 +2066,8 @@ function kissStamp() {
   };
   stampRaf = requestAnimationFrame(step);
 }
-$('#kicktest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); if (!avatar.kickCamera('test_kick_cam')) toast('Kick not loaded yet'); });
-$('#kisstest').addEventListener('click', async e => { e.stopPropagation(); voice.stop(); if (!avatar.grabKiss('test_kiss_cam')) toast('Kiss not loaded yet'); });
+$('#kicktest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); manpu.clear(); if (!avatar.kickCamera('test_kick_cam')) toast('Kick not loaded yet'); });
+$('#kisstest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); manpu.clear(); kissMode = 'grab'; if (!avatar.grabKiss('test_kiss_cam')) toast('Kiss not loaded yet'); });
 $('#bgfile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; setTimeout(() => { e.target.value = ''; }, 0); userPicked = Date.now(); useBackground(f); });
 async function useBackground(f, { quiet = false } = {}) {
   await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'bg:custom')).catch(() => { });

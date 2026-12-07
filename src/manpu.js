@@ -84,6 +84,11 @@ export class Manpu {
     setTimeout(() => { box.remove(); this.live = this.live.filter(x => x !== item); }, ms);
     if (!this.raf) this.tick();
   }
+  // clear the stage: every effect on her fades out at once (a staged moment like a kiss plays only its own)
+  clear() {
+    for (const it of this.live) { it.box.classList.add('out'); setTimeout(() => { it.box.remove(); }, 450); }
+    this.live = [];
+  }
   tick() {
     if (!this.live.length) { this.raf = 0; return; }
     const f = this.av.faceScreen?.();

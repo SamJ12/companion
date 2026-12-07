@@ -899,7 +899,7 @@ const tabs = $$('nav button');
 let mode = 'home';
 // iOS large titles on Characters and Settings, like iPhone Settings: the big title is part of the page and simply
 // scrolls up with it; once it's gone, a small centred title fades in on a frosted bar that the content slides under.
-// Let go halfway and it settles open or closed; pull down at the top and the big title grows a little.
+// Let go halfway and it settles open or closed.
 for (const id of ['sh-chars', 'sh-set']) {
   const sh = document.getElementById(id), h2 = sh?.querySelector(':scope > h2'), sub = sh?.querySelector(':scope > .sub'), body = sh?.querySelector('.sbody');
   if (!h2 || !body) continue;
@@ -909,10 +909,8 @@ for (const id of ['sh-chars', 'sh-set']) {
   let raf = 0, touching = false, idle = 0;
   const apply = () => {
     raf = 0; const y = body.scrollTop, th = h2.offsetHeight;
-    const m = Math.max(0, Math.min(1, (y - th * 0.55) / (th * 0.45)));            // small title: in as the big one goes under
-    t.style.opacity = String(m); t.style.transform = `translateY(${(6 * (1 - m)).toFixed(2)}px)`;
+    bar.classList.toggle('on', y > th * 0.85);                                     // small title: fades in, gliding up and slowing down
     frost.style.opacity = String(Math.max(0, Math.min(1, (y - th * 0.4) / 30)));     // the frosted bar once content runs under it
-    h2.style.transform = y < 0 ? `scale(${(1 + Math.min(0.12, -y / 420)).toFixed(4)})` : '';
   };
   const settle = () => {   // halfway: finish the move, like iOS
     if (touching) return; const y = body.scrollTop, th = h2.offsetHeight;

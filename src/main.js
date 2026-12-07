@@ -212,7 +212,24 @@ function startStage(name) {
   avatar.stopStage(); stopStamp(); manpu.clear(); voice.stop();
   stage = name; stageQuietUntil = 0;
 }
-avatar.onStageEnd = () => { stage = null; stageQuietUntil = Date.now() + 8000; };
+let stageDone = null;
+avatar.onStageEnd = () => { stage = null; stageQuietUntil = Date.now() + 8000; const d = stageDone; stageDone = null; d && d(); };
+// play a staged moment from the story and wait for it to finish (she speaks her line after)
+function runStage(kind) {
+  return new Promise(res => {
+    let ok = false;
+    if (kind === 'kick') { startStage('kick'); ok = avatar.kickCamera('test_kick_cam'); if (ok) { bond.rel.lastKick = Date.now(); kickLog().push(Date.now()); bond.rel.angerLog = []; touch.n = 0; } }
+    else {
+      const close = kissCloseOk() && Math.random() < 0.6;
+      startStage(close ? 'kiss close' : 'kiss cam'); kissMode = close ? 'close' : 'grab';
+      ok = close ? avatar.kissClose('test_kiss_cam') : avatar.grabKiss('test_kiss_cam');
+      if (ok) { bond.rel.lastKiss = Date.now(); bond.rel.kisses = (bond.rel.kisses || 0) + 1; }
+    }
+    bond.persist();
+    if (!ok) { stage = null; return res(); }
+    stageDone = res; setTimeout(() => { if (stageDone === res) { stageDone = null; res(); } }, 12000);   // never hang
+  });
+}
 function feel(kind, { p = 1, force = false, delay = 0, scripted = false } = {}) {
   if (!kind || Math.random() > p) return false;
   if (!scripted && stageQuiet()) return false;   // a staged moment plays only its own effects, in its own order
@@ -283,10 +300,30 @@ const GESTURES = {
   pray: { clip: 'praying', desc: 'kneel and pray with hands together (wishing them luck, hoping for something, sad or scary news, begging "please", deep gratitude)' },
   kiss: { clip: 'gesture_blow_kiss', desc: 'blow a kiss with your hand (when they ask for a kiss, or a sweet flirty goodbye)' },
   pushup: { seq: ['pushup_down', 'pushup_up'], desc: 'drop and do a push-up (when asked, or to show off how strong or fit you are)' },
+  // the two staged moments: real kisses (unlocked through romance) and the kick (her last line of defence)
+  kiss_you: { stage: 'kiss', clip: 'test_kiss_cam', desc: 'really kiss them (you take their face, the camera, in your hands and kiss). A reward moment: when they say something truly sweet, make your day, or ask for a kiss at the right moment. Rare and special' },
+  kick: { stage: 'kick', clip: 'test_kick_cam', desc: 'kick them, the camera, in a fit of rage. ONLY when they truly cross a line (see the rules about kicking). Never for teasing, jokes or flirting that fits how close you are' },
 };
+// ---------- Staged moments in the story: when kisses and the kick can happen
+const KISS_GAP = 12 * 60e3, KICK_GAP = 10 * 60e3, KICK_DAY = 3;
+const romanceTier = () => paths().s.tier.romance || 1;
+// Kiss cam: unlocked by your First kiss moment (Romance: Lovers). Kiss close: once you've shared a few kisses and
+// you're close (stage 5+), or straight away at Soulmates.
+const kissCamOk = () => romanceOn() && (romanceTier() >= 4 || paths().s.moments.some(m => m.id === 'first_kiss'));
+const kissCloseOk = () => kissCamOk() && (romanceTier() >= 5 || ((bond.rel.kisses || 0) >= 3 && bond.stage >= 5));
+const kickLog = () => (bond.rel.kicks = (bond.rel.kicks || []).filter(t => Date.now() - t < 864e5));
+const kickOk = () => Date.now() - (bond.rel.lastKick || 0) > KICK_GAP && kickLog().length < KICK_DAY;
+const kissOk = () => kissCamOk() && Date.now() - (bond.rel.lastKiss || 0) > KISS_GAP;
+// how far along you two are, in words she can use to judge "too much, too soon"
+function closenessNote() {
+  const t = romanceOn() ? ['Spark', 'Crush', 'Dating', 'Lovers', 'Soulmates'][romanceTier() - 1] : null;
+  return `You two are at closeness stage ${bond.stage}/10${t ? `, romance: ${t}` : ''}.`;
+}
 function caps() {
   const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
-  const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip]).map(id => ({ id, desc: GESTURES[id].desc }));
+  const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip])
+    .filter(g => g === 'kiss_you' ? kissOk() : g === 'kick' ? kickOk() : true)
+    .map(id => ({ id, desc: id !== 'kick' ? GESTURES[id].desc : GESTURES[id].desc + `. ${closenessNote()} Kick when: (1) they insult, degrade or threaten you; (2) they keep pushing after you clearly said no; (3) they come on far too strong for how close you are: heavy romance, crude or sexual talk while you're still strangers or just friends (stage 1-3, or romance only a Spark), like a stranger talking like your lover. When you kick, your reply is short and furious, and you are [angry]` }));
   return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.stage >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.stage, spice: packOf(current).spice || [], romanceTier: paths().s.tier.romance, sceneOk: sceneOk() };
 }
 function pickDance(aiStyle, userText, mood) {
@@ -357,7 +394,17 @@ async function perform(reply) {
   const parts = parseReply(reply);
   let danced = false;
   const gesture = parts.actions.find(a => a.startsWith('gesture:')) || (nextGesture ? 'gesture:' + nextGesture : null); nextGesture = null;
-  if (gesture && !parts.actions.some(a => a.startsWith('dance'))) {
+  // anger that keeps building up ends in the kick, even if she didn't ask for it herself
+  const furious = parts.some(p => p.emotion === 'angry');
+  if (furious) { bond.rel.angerLog = (bond.rel.angerLog || []).filter(t => Date.now() - t < 10 * 60e3).concat(Date.now()); }
+  let staged = gesture && GESTURES[gesture.split(':')[1]]?.stage;
+  if (staged === 'kick' && !(furious && kickOk())) staged = null;                                        // a kick only in real anger
+  if (staged === 'kiss' && (!kissOk() || parts.some(p => ['angry', 'sad'].includes(p.emotion)))) staged = null;
+  if (!staged && furious && (bond.rel.angerLog || []).length >= 3 && kickOk()) staged = 'kick';           // the third angry reply in a row
+  if (staged) {
+    await runStage(staged); if (my !== runId) return;
+    danced = true;
+  } else if (gesture && !parts.actions.some(a => a.startsWith('dance')) && !GESTURES[gesture.split(':')[1]]?.stage) {
     const g = GESTURES[gesture.split(':')[1]];
     if (g?.seq) danced = avatar.performSequence(g.seq);
     else if (g && avatar.clips?.[g.clip]) danced = avatar.perform(g.clip, 1);
@@ -443,6 +490,7 @@ async function sendNow(text) {
   moodStep(dlt, userText, !!answeredQ);
   paths().apply(dlt, { adult: romanceOn(), lowMood: /sad|down|tired|stress|rough|bad|lonely|exhaust/i.test(life.s.day?.mood || ''), questDone: pv.questDone });
   if (pv.questDone) setTimeout(() => toast('Challenge complete! Bonus bond points.', 3500), 2500);
+  if (pv.moments.some(m => m.id === 'first_kiss') && romanceOn()) nextGesture = 'kiss_you';   // the First kiss Moment is a real kiss
   for (const mo of pv.moments) { mo.quote = (reply.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim().match(/[^.!?]+[.!?]*$/) || [''])[0].trim().slice(0, 120); paths().s.moments.find(x => x.id === mo.id).quote = mo.quote; bond.persist(); setTimeout(() => newMoment(mo), 1800); }
   life.feel(dlt, userText); life.seen();
   if (/\[told\]/i.test(reply)) { life.told(); reply = reply.replace(/\[told\]/gi, ''); }
@@ -919,6 +967,7 @@ function onTouch(part) {
   if (n <= 1 && band === 'stranger') feel('surprise', { p: 0.35, delay: 150 });
   if (n === 2) feel('sweat', { p: 0.6, delay: 250 });
   if (n === 3) feel('grumpy', { force: true, delay: 250 });
+  if (n >= 6 && kickOk()) { touch.n = 0; const L = ['[angry] I SAID STOP!', '[angry] That\'s IT!', '[angry] Enough!!']; return perform('[gesture:kick] ' + L[Math.floor(Math.random() * L.length)]); }   // way past her limit
   if (n >= 4) feel('anger', { force: true, delay: 200 });
   if (n <= 1) { if (Math.random() < 0.5) { const e = band === 'stranger' ? 'surprised' : 'happy'; avatar.setEmotion(e, 0.8); setMood(e); setTimeout(() => { avatar.setEmotion('neutral'); setMood('neutral'); }, 2200); return; } return say(T[band].first); }
   if (n === 2) return say(T[band].again);
@@ -2250,7 +2299,7 @@ avatar.recipes = store.get('faces_' + current, null);   // faces tuned earlier s
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
-avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__lvup = l => levelUp(l); window.__music = music;
+avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__perform = r => perform(r); window.__runStage = k => runStage(k); window.__bond = bond; window.__lvup = l => levelUp(l); window.__music = music;
 (async () => {
   await migrate();
   let crashed = store.get('loadingModel', null); store.set('loadingModel', null);

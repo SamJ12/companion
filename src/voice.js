@@ -298,6 +298,29 @@ export class Voice {
     const ab = await this.store?.get(k).catch(() => null); if (!ab) return null;
     const buf = await this.decode(ab.slice(0)).catch(() => null); if (buf) this.mem.set(k, buf); return buf;
   }
+  // Play a short sound right now, outside the speaking queue (the "mwah" landing exactly on the kiss). Starts at the
+  // first audible moment of the clip, so no silence at the front delays it.
+  playNow(buf) {
+    if (!buf || !this.ctx) return;
+    this.ctx.resume?.();
+    if (buf._lead == null) { const d = buf.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < 0.02) i++; buf._lead = Math.max(0, i / buf.sampleRate - 0.015); }
+    const src = this.ctx.createBufferSource(); src.buffer = buf; src.connect(this.ctx.destination); src.start(0, buf._lead);
+  }
+  // A soft kiss smack made on the spot (when there's no recorded "mwah" in her voice)
+  smack() {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const c = this.ctx, t = c.currentTime + 0.005, sr = c.sampleRate, b = c.createBuffer(1, Math.floor(sr * 0.22), sr), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      const x = i / sr;
+      const pop = Math.exp(-((x - 0.012) ** 2) / 0.00002) * (Math.random() * 2 - 1);                    // the lips parting: a little click
+      const air = Math.exp(-x * 26) * (Math.random() * 2 - 1) * 0.25 * Math.min(1, x / 0.01);          // a breath of air after
+      const tone = Math.sin(2 * Math.PI * (520 - 900 * x) * x) * Math.exp(-x * 40) * 0.35;               // a tiny wet "wah"
+      d[i] = (pop * 0.9 + air + tone) * 0.6;
+    }
+    const src = c.createBufferSource(); src.buffer = b;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.7;
+    src.connect(f); f.connect(c.destination); src.start(t);
+  }
   async prerecord(text) {
     if (!this.canKeep()) return false;
     if (await this.kept(text)) return true;

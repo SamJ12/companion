@@ -209,7 +209,7 @@ const fxGate = { last: 0, kind: '' };
 let stage = null, stageQuietUntil = 0;
 const stageQuiet = () => !!stage || Date.now() < stageQuietUntil;
 function startStage(name) {
-  avatar.stopStage(); stopStamp(); manpu.clear(); voice.stop();
+  avatar.stopStage(); stopStamp(); manpu.clear(); voice.stop(); voice.unlock?.();
   stage = name; stageQuietUntil = 0;
 }
 let stageDone = null;
@@ -221,7 +221,7 @@ function runStage(kind) {
     if (kind === 'kick') { startStage('kick'); ok = avatar.kickCamera('test_kick_cam'); if (ok) { bond.rel.lastKick = Date.now(); kickLog().push(Date.now()); bond.rel.angerLog = []; touch.n = 0; } }
     else {
       const close = kissCloseOk() && Math.random() < 0.6;
-      startStage(close ? 'kiss close' : 'kiss cam'); kissMode = close ? 'close' : 'grab';
+      startStage(close ? 'kiss close' : 'kiss cam'); kissMode = close ? 'close' : 'grab'; if (!close) readyKissSound();
       ok = close ? avatar.kissClose('test_kiss_cam') : avatar.grabKiss('test_kiss_cam');
       if (ok) { bond.rel.lastKiss = Date.now(); bond.rel.kisses = (bond.rel.kisses || 0) + 1; }
     }
@@ -2102,6 +2102,10 @@ avatar.onLids = c => {
 // the kiss lands on the lens (kiss cam): a soft lipstick print that fades away
 let kissMode = 'grab';
 avatar.onKiss = () => { };   // (kiss cam: no print; its only effect is the blush afterwards)
+// the kiss cam's "mwah": her own voice when it's recorded (kept in memory, ready the moment the kiss starts), else a soft smack
+let kissBuf = null;
+function readyKissSound() { kissBuf = null; voice.kept('Mwah!').then(b => { kissBuf = b; }).catch(() => { }); }
+avatar.onKissSound = () => { if (stage !== 'kiss cam') return; if (kissBuf) voice.playNow(kissBuf); else voice.smack(); };
 // The lipstick print: stamped on with a little pump, sits a moment, then dissolves away like drying paint (grainy,
 // patchy fade with a soft blur)
 let stampRaf = 0;
@@ -2126,7 +2130,7 @@ function kissStamp() {
   stampRaf = requestAnimationFrame(step);
 }
 $('#kicktest').addEventListener('click', e => { e.stopPropagation(); startStage('kick'); if (!avatar.kickCamera('test_kick_cam')) { stage = null; toast('Kick not loaded yet'); } });
-$('#kisstest').addEventListener('click', e => { e.stopPropagation(); startStage('kiss cam'); kissMode = 'grab'; if (!avatar.grabKiss('test_kiss_cam')) { stage = null; toast('Kiss not loaded yet'); } });
+$('#kisstest').addEventListener('click', e => { e.stopPropagation(); startStage('kiss cam'); kissMode = 'grab'; readyKissSound(); if (!avatar.grabKiss('test_kiss_cam')) { stage = null; toast('Kiss not loaded yet'); } });
 $('#bgfile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; setTimeout(() => { e.target.value = ''; }, 0); userPicked = Date.now(); useBackground(f); });
 async function useBackground(f, { quiet = false } = {}) {
   await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'bg:custom')).catch(() => { });

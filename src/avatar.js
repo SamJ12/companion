@@ -1175,6 +1175,7 @@ export class Avatar {
         this.kissLip = (this.kissLip || 0) + (lipT - (this.kissLip || 0)) * k(14);
         this.kissEye = (this.kissEye || 0) + (eyeT - (this.kissEye || 0)) * k(10);
         if (pop && !this.kissPop && this.onKiss) this.onKiss();   // the moment of the kiss
+        if (on && tt >= 3.1 && !this.kissSnd) { this.kissSnd = true; this.onKissSound && this.onKissSound(); } else if (!on) this.kissSnd = false;   // the sound leads the lips by a hair: "m-wah"
         this.kissPop = pop;
         if (this.kissLip > 0.002 || this.kissEye > 0.002 || this.kissPop) {
           const pk = this.has('ou') ? 'ou' : 'oh', lw = this.kissLip;

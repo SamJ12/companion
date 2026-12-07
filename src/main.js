@@ -1397,7 +1397,7 @@ async function switchTo(id, { quiet = false } = {}) {
 let loadedId = null;   // whose 3D model is on stage right now (can differ from `current` while browsing profiles)
 function activate(id, browse = false) {
   const c = chars().find(x => x.id === id); if (!c) return;
-  current = id; store.set('current', id); loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
+  const prevChar = current; current = id; store.set('current', id); if (prevChar !== id || placesOwner !== id) scenesFor(id, prevChar); loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
   firstFor = null; setTimeout(() => { if ($('#loading').classList.contains('done')) firstBatch(); }, 1500);
   bond = new Bond(id); life = new Life(id); mday = new MoodDay(id); pendingQ = null; pendingChoices = null; history = bond.history(); secretUsed = false; lastDance = null; renderMoodCard();
   applyCharVoice(id);
@@ -2079,11 +2079,16 @@ function placeOf(s) { return places.find(p => 'ai:' + p.id === s); }
 function renderScenes() {
   $('#scenes').innerHTML = Object.entries(SCENES).map(([k, g]) => `<button type="button" class="sc" data-s="${k}" style="background:${g[0]}" aria-label="${g[1]} scene" title="${g[1]}"></button>`).join('')
     + (customBg ? `<button type="button" class="sc" data-s="custom" style="background:center/cover no-repeat url(${prefs.customKind === 'video' ? bgThumb || '' : customBg})" aria-label="Your picture"></button>` : '')
-    + places.map(p => `<button type="button" class="sc" data-s="ai:${p.id}" style="background:center/cover no-repeat url(${p.url})" aria-label="${esc(p.desc)}" title="${esc(p.desc)}"></button>`).join('')
     + `<label class="sc add" for="bgfile" aria-label="Use your own picture"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></label>`;
+  // her story places: separate, with what they are
+  const who = esc(profile?.name || 'She');
+  $('#storyscenes').innerHTML = places.length
+    ? places.map(p => `<button type="button" class="sc story" data-s="ai:${p.id}" style="background:center/cover no-repeat url(${p.url})" aria-label="${esc(p.desc)}" title="${esc(p.desc)}"><span>${esc(p.desc.split(/[,.]/)[0].slice(0, 26))}</span></button>`).join('')
+    : `<p class="note" style="margin:0;grid-column:1/-1;opacity:.7">None yet.</p>`;
+  const sn = $('#storynote'); if (sn) sn.textContent = `When the conversation takes you somewhere, ${who} paints the place around you. Her last 3 are kept here: they're only hers, and going back to one is instant.`;
   $$('.sc').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === prefs.scene));
 }
-$('#scenes').addEventListener('click', e => { const b = e.target.closest('.sc[data-s]'); if (!b) return; if (prefs.scene !== b.dataset.s) noticed(isPlace(b.dataset.s) ? `they took the two of you back to a place you went before: ${b.title}` : `they changed the background behind you to the "${b.title || b.dataset.s}" scene`, { react: 0.35 }); prefs.scene = b.dataset.s; userPicked = Date.now(); applyScene(); store.set('prefs5', prefs); });
+for (const row of ['#scenes', '#storyscenes']) $(row).addEventListener('click', e => { const b = e.target.closest('.sc[data-s]'); if (!b) return; if (prefs.scene !== b.dataset.s) noticed(isPlace(b.dataset.s) ? `they took the two of you back to a place you went before: ${b.title}` : `they changed the background behind you to the "${b.title || b.dataset.s}" scene`, { react: 0.35 }); prefs.scene = b.dataset.s; if (!isPlace(b.dataset.s)) prefs.baseScene = b.dataset.s; userPicked = Date.now(); applyScene(); store.set('prefs5', prefs); });
 // The picker's file input lives outside the scene row: that row gets redrawn, and on iPhone a redraw while the photo
 // picker is open used to throw the chosen picture away.
 document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/*,video/*" id="bgfile" hidden>');
@@ -2198,13 +2203,32 @@ function applyScene() {
 }
 // The last place she took you to is kept (on this phone) as its own tile, next to your own picture
 // The last 3 places she took you to stay on this phone as tiles: going back costs no new picture
-(async () => {
-  let list = await idb('readonly', st => st.get('bg:places')).catch(() => null);
-  if (!list) { const old = await idb('readonly', st => st.get('bg:ai')).catch(() => null); list = old?.blob ? [{ id: 'p' + Date.now().toString(36), name: old.name, blob: old.blob, desc: old.desc || prefs.aiDesc || 'Where you went', pic: prefs.aiPic }] : []; if (prefs.scene === 'ai' && list[0]) prefs.scene = 'ai:' + list[0].id; }
+// Places are each character's own story: the last 3 places SHE took you to belong to her, and each character
+// remembers which background was on when you left her. Your own uploaded picture is shared by everyone.
+var placesOwner = null;
+async function loadPlaces(id) {
+  placesLoading = true; places.forEach(o => URL.revokeObjectURL(o.url)); places = []; placesOwner = id;
+  let list = await idb('readonly', st => st.get('bg:places:' + id)).catch(() => null);
+  if (!list) {   // from before places were per character: they go to whoever you were with
+    const legacy = await idb('readonly', st => st.get('bg:places')).catch(() => null);
+    const old = !legacy && await idb('readonly', st => st.get('bg:ai')).catch(() => null);
+    list = legacy || (old?.blob ? [{ id: 'p' + Date.now().toString(36), name: old.name, blob: old.blob, desc: old.desc || prefs.aiDesc || 'Where you went', pic: prefs.aiPic }] : []);
+    if (legacy || old) { await idb('readwrite', st => st.put(list, 'bg:places:' + id)).catch(() => { }); idb('readwrite', st => st.delete('bg:places')).catch(() => { }); idb('readwrite', st => st.delete('bg:ai')).catch(() => { }); }
+    if (prefs.scene === 'ai' && list[0]) prefs.scene = 'ai:' + list[0].id;
+  }
+  if (placesOwner !== id) return;   // switched again meanwhile
   places = list.filter(p => p?.blob).slice(0, 3).map(p => ({ ...p, url: URL.createObjectURL(p.blob) })); placesLoading = false;
-  if (isPlace(prefs.scene)) applyScene(); else renderScenes();
-})();
-const savePlaces = () => idb('readwrite', st => st.put(places.map(({ url, ...p }) => p), 'bg:places')).catch(() => { });
+  applyScene();
+}
+function scenesFor(id, prev) {
+  prefs.sceneBy = prefs.sceneBy || {};
+  if (prev && prev !== id) prefs.sceneBy[prev] = prefs.scene;
+  const want = prefs.sceneBy[id];
+  // her own last background; never another character's place
+  prefs.scene = want != null ? want : isPlace(prefs.scene) ? (prefs.baseScene || 'black') : prefs.scene;
+  store.set('prefs5', prefs); loadPlaces(id);
+}
+const savePlaces = () => { const id = placesOwner; return id ? idb('readwrite', st => st.put(places.map(({ url, ...p }) => p), 'bg:places:' + id)).catch(() => { }) : Promise.resolve(); };
 async function useAiScene(f, desc) {
   const p = { id: 'p' + Date.now().toString(36), name: f.name, blob: f, desc: desc.replace(/^./, c => c.toUpperCase()), url: URL.createObjectURL(f) };
   p.pic = await imageInfo0(p.url);

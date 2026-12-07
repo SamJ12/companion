@@ -769,6 +769,48 @@ export class Avatar {
     if (!this.perform(name, 1, null, { stay: true })) return false;
     this.grabCam = { name, w: 0, p: null, roll: 0 }; return true;
   }
+  // "She kicks the camera": the camera eases in close to her face, her kick connects with it (the lens is your
+  // face), and it's knocked away spinning a full turn, then floats back to the normal view.
+  kickCamera(name) {
+    if (!this.perform(name, 1, null, { stay: true })) return false;
+    this.kickCam = { name, a: 0, hit: null, back: 0 }; return true;
+  }
+  _kickCam(dt, k) {
+    const g = this.kickCam, h = this.vrm?.humanoid; if (!h) return;
+    const on = this.performing === g.name && this.action?.getClip() === this.clips[g.name], tt = on ? this.action.time : 9;
+    const W = n => h.getRawBoneNode(n)?.getWorldPosition(new THREE.Vector3());
+    const H = W('head'), F = W('rightFoot'), F2 = W('leftFoot'); if (!H || !F) { this.kickCam = null; return; }
+    const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+    // 1. in close, face to face, before the kick
+    const near = new THREE.Vector3(0, 1.3, 1.3), lookAt = new THREE.Vector3(H.x * 0.6, Math.max(1.0, H.y - 0.12), 0);   // close, face to face, where her kick lands
+    g.a += ((on ? sm(0.05, 0.6, tt) : 0) - g.a) * k(on ? 4 : 2);
+    // 2. contact: the kicking foot reaches the lens
+    const foot = (F2 && F2.y > F.y) ? F2 : F;
+    if (!g.hit && on && (foot.distanceTo(this.camera.position) < 0.5 || tt > 1.0)) {
+      const v = g.lastFoot ? foot.clone().sub(g.lastFoot) : new THREE.Vector3(-1, 0, 0);
+      g.hit = { t: performance.now(), dir: Math.sign(v.x || -1), from: this.camera.position.clone() };
+    }
+    g.lastFoot = foot.clone();
+    const base = this.camera.position.clone(), baseLook = this.camLook.clone();
+    const ea = g.a * g.a * (3 - 2 * g.a);
+    let pos = base.clone().lerp(near, ea), look = baseLook.clone().lerp(lookAt, g.a), roll = 0, fov = 28 + 16 * ea;   // a wider lens up close, so her kick fits in
+    if (g.hit) {
+      const s = (performance.now() - g.hit.t) / 1000, d = g.hit.dir;
+      const out = 1 - Math.pow(1 - Math.min(1, s / 0.55), 3);                 // knocked back fast, slowing down
+      const spin = 1 - Math.pow(1 - Math.min(1, s / 1.05), 4);                // one full turn, winding down
+      const ret = sm(0.95, 2.3, s);                                            // then floats home
+      const knocked = near.clone().add(new THREE.Vector3(d * 0.35, -0.06, 0.55).multiplyScalar(out));
+      pos = knocked.lerp(base, ret);
+      look = lookAt.clone().add(new THREE.Vector3(d * 0.35 * out, -0.1 * out, 0)).lerp(baseLook, ret);
+      roll = d * Math.PI * 2 * spin;
+      const shake = Math.exp(-s * 9) * 0.03; pos.x += Math.sin(s * 90) * shake; pos.y += Math.cos(s * 77) * shake;
+      fov = 28 + 16 * (1 - ret) + 10 * Math.exp(-s * 5) * Math.min(1, s * 20);   // a punch of lens on impact
+      g.a = Math.min(g.a, 1 - ret);
+      if (s > 2.4) { this.kickCam = null; this.camera.fov = 28; this.camera.updateProjectionMatrix(); this.camera.lookAt(this.camLook); return; }
+    } else if (!on && g.a < 0.002) { this.kickCam = null; this.camera.fov = 28; this.camera.updateProjectionMatrix(); return; }
+    this.camera.position.copy(pos); this.camera.lookAt(look); if (roll) this.camera.rotateZ(roll);
+    this.camera.fov = fov; this.camera.updateProjectionMatrix();
+  }
   _grabCam(dt, k) {
     const g = this.grabCam, h = this.vrm?.humanoid; if (!h) return;
     const W = n => h.getRawBoneNode(n)?.getWorldPosition(new THREE.Vector3());
@@ -1068,19 +1110,36 @@ export class Avatar {
       this.blinkW = Math.max(0, this.blinkW - dt * 7);
       const blink = Math.sin(this.blinkW * Math.PI) * (1 - Math.min(1, (face.happy || 0) * 1.4)) * (this.emotion === 'surprised' ? 0.3 : 1);
       for (const v of VOWELS) { const tg = this.mouthTarget[v]; this.mouth[v] += (tg - this.mouth[v]) * k(tg < this.mouth[v] ? 30 : 24); }
+      // Kick (kick cam): full rage on her face for the whole move, fading after
+      {
+        const on = this.performing === 'test_kick_cam';
+        this.rageW = (this.rageW || 0) + ((on ? 1 : 0) - (this.rageW || 0)) * k(on ? 7 : 1.5);
+        if (this.rageW > 0.002) {
+          for (const x of ['happy', 'relaxed', 'sad', 'surprised']) if (face[x]) face[x] *= 1 - this.rageW;
+          face.angry = Math.max(face.angry || 0, this.rageW);
+          if (this.has('browDownL')) { face.browDownL = Math.max(face.browDownL || 0, this.rageW); face.browDownR = Math.max(face.browDownR || 0, this.rageW); }
+          if (this.has('noseSneerL')) { face.noseSneerL = Math.max(face.noseSneerL || 0, this.rageW * 0.7); face.noseSneerR = Math.max(face.noseSneerR || 0, this.rageW * 0.7); }
+          face.ee = Math.max(face.ee || 0, this.rageW * 0.35);   // teeth bared
+        }
+      }
       // Kiss (kiss cam): lips gather into a pucker as she leans in, eyes close slowly just after; both melt away as she lets go
       {
         const on = this.performing === 'test_kiss_cam' && this.action && this.action.getClip() === this.clips.test_kiss_cam;
         const tt = on ? this.action.time : 0, sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
-        const lipT = on ? sm(1.2, 2.2, tt) : 0, eyeT = on ? sm(1.5, 2.6, tt) : 0;
-        this.kissLip = (this.kissLip || 0) + (lipT - (this.kissLip || 0)) * k(lipT > (this.kissLip || 0) ? 6 : 2.2);
-        this.kissEye = (this.kissEye || 0) + (eyeT - (this.kissEye || 0)) * k(eyeT > (this.kissEye || 0) ? 4 : 1.6);
-        if (this.kissLip > 0.002 || this.kissEye > 0.002) {
+        // lips press together and push forward as she comes in, hold, then "mwah": a quick pop open and back to
+        // normal right at the kiss (never while she's pulling away); eyes close as she comes in, open after the kiss
+        const lipT = on ? sm(1.4, 2.1, tt) * (1 - sm(3.22, 3.36, tt)) : 0, eyeT = on ? sm(1.8, 2.6, tt) * (1 - sm(3.35, 3.7, tt)) : 0;
+        const pop = on && tt > 3.22 && tt < 3.46 ? Math.sin(Math.PI * (tt - 3.22) / 0.24) : 0;
+        this.kissLip = (this.kissLip || 0) + (lipT - (this.kissLip || 0)) * k(14);
+        this.kissEye = (this.kissEye || 0) + (eyeT - (this.kissEye || 0)) * k(10);
+        this.kissPop = pop;
+        if (this.kissLip > 0.002 || this.kissEye > 0.002 || this.kissPop) {
           const pk = this.has('ou') ? 'ou' : 'oh', lw = this.kissLip;
           for (const x of ['aa', 'ih', 'ee', 'oh', 'happy', 'angry', 'sad', 'surprised']) if (face[x]) face[x] *= 1 - lw;
-          face[pk] = Math.max(face[pk] || 0, lw * 0.9);
-          if (pk !== 'oh') face.oh = Math.max(face.oh || 0, lw * 0.12);          // a touch of roundness so it reads as a kiss, not a pout
+          // lips pressed small and forward (a light "u": round open mouths read as surprise, not a kiss); ARKit models pucker for real
+          if (this.has('mouthPucker')) face.mouthPucker = Math.max(face.mouthPucker || 0, lw); else face[pk] = Math.max(face[pk] || 0, lw * 0.55);
           face.blink = Math.max(face.blink || 0, this.kissEye * 0.94);
+          if (this.kissPop) face.aa = Math.max(face.aa || 0, this.kissPop * 0.32);   // the "wah" of mwah
           this.kissing = lw;                                                      // lets the talking mouth stay out of the way
         } else this.kissing = 0;
       }
@@ -1165,6 +1224,7 @@ export class Avatar {
       this.orbitView = o ? { yaw: o.yaw, pitch: o.pitch } : { yaw: 0, pitch: 0 };
       this.camera.lookAt(this.camLook);
       if (this.grabCam) this._grabCam(dt, k);
+      if (this.kickCam) this._kickCam(dt, k);
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };

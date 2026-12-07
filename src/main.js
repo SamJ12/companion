@@ -246,7 +246,7 @@ async function loadModel(url, label, { fresh = false } = {}) {
     const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
     // Shibu's red hair clip: hidden
     if (url === defaultUrl || /shibu\.vrm/.test(url)) avatar.vrm?.scene.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => /HAIR_02/.test(m?.name || ''))) o.visible = false; });
-    await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_yawn', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss', 'talk_casual_attitude', 'talk_easygoing', 'talk_passionate', 'talk_sassy', 'talk_frustrated', 'talk_pointing_fed_up', 'talk_secret', 'test_kiss_cam'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
+    await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_yawn', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss', 'talk_casual_attitude', 'talk_easygoing', 'talk_passionate', 'talk_sassy', 'talk_frustrated', 'talk_pointing_fed_up', 'talk_secret', 'test_kiss_cam', 'test_kick_cam'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (avatar.importNote && fresh) toast(avatar.importNote, 6000); else if (label) toast(`${label} is ready.`);   // the model report only right after you add it
     return true;
@@ -2028,6 +2028,8 @@ $('#scenes').addEventListener('click', e => { const b = e.target.closest('.sc[da
 document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/*,video/*" id="bgfile" hidden>');
 // TEST (temporary): the kiss where she grabs the camera
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kisstest" class="glass">Test kiss cam</button>');
+document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kicktest" class="glass">Test kick cam</button>');
+$('#kicktest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); if (!avatar.kickCamera('test_kick_cam')) toast('Kick not loaded yet'); });
 $('#kisstest').addEventListener('click', async e => { e.stopPropagation(); voice.stop(); if (!avatar.grabKiss('test_kiss_cam')) toast('Kiss not loaded yet'); });
 $('#bgfile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; setTimeout(() => { e.target.value = ''; }, 0); userPicked = Date.now(); useBackground(f); });
 async function useBackground(f, { quiet = false } = {}) {

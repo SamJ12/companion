@@ -604,7 +604,7 @@ export class Avatar {
   // Your background picture as a big curved wall around her (a cylinder, 12 m away). At rest it fills the screen exactly
   // like a flat background; when the camera swings, it sweeps past like a real faraway place. Beyond the picture's edges
   // it continues as a mirror image, so there is never a gap. A blurred copy fades in when you zoom in on her (portrait look).
-  // kind: 'image' | 'gif' | 'video'. GIFs and videos keep playing on the wall behind her.
+  // kind: 'image' | 'gif' | 'video'. GIFs and videos keep playing on the wall behind her (a GIF also gets a still floor).
   async setBackdrop(url, kind = 'image') {
     if (url && url === this.bdUrl && this.bd) return;   // same picture: leave it (no replay of its entrance)
     this.bdUrl = url; this.bdAnim = (this.bdAnim || 0) + 1; const run = this.bdAnim;
@@ -638,6 +638,9 @@ export class Avatar {
         pg.putImageData(new ImageData(fr.patch, d.width, d.height), 0, 0); cg.drawImage(patch, d.left, d.top); prev = fr;
       };
       draw(); ia = W / H;
+      // the floor (and the sky above) come from a still copy of the first frame: the picture moves, the ground stays put
+      const still = document.createElement('canvas'); still.width = W; still.height = H; still.getContext('2d').drawImage(comp, 0, 0);
+      still.naturalWidth = W; still.naturalHeight = H; groundSrc = still;
       sharp = live(new THREE.CanvasTexture(comp)); soft = mk(softCopy(comp, 384, ia), 384, Math.round(384 / ia));
       if (frames.f.length > 1) {
         const step = () => { if (run !== this.bdAnim) return; i = (i + 1) % frames.f.length; if (!i) { cg.clearRect(0, 0, W, H); prev = null; } draw(); sharp.needsUpdate = true; setTimeout(step, Math.max(20, frames.f[i].delay || 100)); };

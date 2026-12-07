@@ -134,9 +134,20 @@ function meterFlash(kind, from, to, delay) {
     let mt = w.querySelector('.mt'); if (!mt) { mt = document.createElement('div'); mt.className = 'mt'; mt.innerHTML = '<div class="n"></div><div class="m"></div>'; w.prepend(mt); }
     let mi = w.querySelector('.ring i.mi'); if (!mi) { mi = document.createElement('i'); mi.className = 'mi'; w.querySelector('.ring').appendChild(mi); }
     mi.innerHTML = M.icon; mt.children[0].textContent = M.name; mt.children[1].textContent = M.words[Math.min(4, Math.floor(to / 25))];   // no numbers: the ring shows how full, a word says how it feels
+    // the pill grows smoothly to fit the meter's words (and the card on the right makes room), then shrinks back
+    const folded = document.body.classList.contains('mqopen');   // name pill folded to its ring: the ring alone shows it
+    const cur = w.offsetWidth;
     w.style.setProperty('--mc', M.color); w.classList.add('meter');
+    if (!folded) {
+      const need = Math.ceil(6 + 30 + 8 + mt.scrollWidth + 14);
+      if (need > cur) { w.style.width = cur + 'px'; void w.offsetWidth; w.style.width = need + 'px'; setTimeout(mqSize, 20); }
+    }
     ringAnim(arc, $('#lvtip'), 17, 15, from / 100, to / 100, 900, 120);
-    setTimeout(() => { w.classList.remove('meter'); miniF = null; renderLevel(); setTimeout(res, 500); }, 2600);
+    setTimeout(() => {
+      w.classList.remove('meter');
+      if (w.style.width) { w.style.width = cur + 'px'; setTimeout(() => { w.style.width = ''; mqSize(); }, 520); setTimeout(mqSize, 20); }
+      miniF = null; renderLevel(); setTimeout(res, 560);
+    }, 2600);
   }, delay));
 }
 const TITLES = ['Strangers', 'Acquaintances', 'Getting along', 'Friends', 'Good friends', 'Close friends', 'Best friends', 'Inseparable', 'Kindred spirits', 'Legendary bond'];

@@ -793,22 +793,25 @@ export class Avatar {
     g.lastFoot = foot.clone();
     const base = this.camera.position.clone(), baseLook = this.camLook.clone();
     const ea = g.a * g.a * (3 - 2 * g.a);
-    let pos = base.clone().lerp(near, ea), look = baseLook.clone().lerp(lookAt, g.a), roll = 0, fov = 28 + 16 * ea;   // a wider lens up close, so her kick fits in
+    let pos = base.clone().lerp(near, ea), look = baseLook.clone().lerp(lookAt, g.a), roll = 0, yaw = 0, fov = 28 + 16 * ea;   // a wider lens up close, so her kick fits in
     if (g.hit) {
       const s = (performance.now() - g.hit.t) / 1000, d = g.hit.dir;
       const out = 1 - Math.pow(1 - Math.min(1, s / 0.55), 3);                 // knocked back fast, slowing down
       const spin = 1 - Math.pow(1 - Math.min(1, s / 1.05), 4);                // one full turn, winding down
       const ret = sm(0.95, 2.3, s);                                            // then floats home
-      const knocked = near.clone().add(new THREE.Vector3(d * 0.35, -0.06, 0.55).multiplyScalar(out));
+      const knocked = near.clone().add(new THREE.Vector3(d * 0.25, -0.04, 0.35).multiplyScalar(out));
       pos = knocked.lerp(base, ret);
       look = lookAt.clone().add(new THREE.Vector3(d * 0.35 * out, -0.1 * out, 0)).lerp(baseLook, ret);
-      roll = d * Math.PI * 2 * spin;
+      yaw = d * Math.PI * 2 * spin;                                           // her kick turns your head all the way round (a horizontal 360)
+      roll = d * 0.18 * Math.exp(-s * 4) * Math.min(1, s * 25);              // a little tilt from the blow
       const shake = Math.exp(-s * 9) * 0.03; pos.x += Math.sin(s * 90) * shake; pos.y += Math.cos(s * 77) * shake;
       fov = 28 + 16 * (1 - ret) + 10 * Math.exp(-s * 5) * Math.min(1, s * 20);   // a punch of lens on impact
       g.a = Math.min(g.a, 1 - ret);
       if (s > 2.4) { this.kickCam = null; this.camera.fov = 28; this.camera.updateProjectionMatrix(); this.camera.lookAt(this.camLook); return; }
     } else if (!on && g.a < 0.002) { this.kickCam = null; this.camera.fov = 28; this.camera.updateProjectionMatrix(); return; }
-    this.camera.position.copy(pos); this.camera.lookAt(look); if (roll) this.camera.rotateZ(roll);
+    this.camera.position.copy(pos); this.camera.lookAt(look);
+    if (yaw) this.camera.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), yaw);
+    if (roll) this.camera.rotateZ(roll);
     this.camera.fov = fov; this.camera.updateProjectionMatrix();
   }
   _grabCam(dt, k) {

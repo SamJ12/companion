@@ -2037,8 +2037,8 @@ avatar.onLids = c => { const L = $('#lids'); L.style.setProperty('--c', c.toFixe
 let kissMode = 'grab';
 avatar.onKiss = () => {
   if (kissMode !== 'grab') return;
-  const m = $('#kissmark'); m.innerHTML = '<svg viewBox="0 0 200 120"><path d="M10 55C30 26 70 14 100 36C130 14 170 26 190 55C150 61 122 59 100 52C78 59 50 61 10 55Z"/><path d="M14 61C50 67 80 65 100 60C120 65 150 67 186 61C170 96 135 110 100 110C65 110 30 96 14 61Z"/><path class="ln" d="M40 48l2 -10M55 42l1 -12M70 40l0 -11M85 44l0 -9M115 44l0 -9M130 40l0 -11M145 42l-1 -12M160 48l-2 -10M40 70l3 14M58 74l1 18M76 76l0 20M94 76l0 22M106 76l0 22M124 76l0 20M142 74l-1 18M160 70l-3 14"/></svg>';
-  m.style.left = (38 + Math.random() * 24) + '%'; m.style.top = (34 + Math.random() * 14) + '%'; m.style.setProperty('--r', (Math.random() * 24 - 12).toFixed(1) + 'deg');
+  const m = $('#kissmark'); if (!m.firstChild) m.innerHTML = '<img src="img/kissmark.webp" alt="">';
+  m.style.left = (38 + Math.random() * 24) + '%'; m.style.top = (34 + Math.random() * 14) + '%'; m.style.setProperty('--r', ((Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 10)).toFixed(1) + 'deg');
   m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
 };
 $('#kicktest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); if (!avatar.kickCamera('test_kick_cam')) toast('Kick not loaded yet'); });

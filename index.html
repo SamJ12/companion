@@ -83,11 +83,17 @@ header .sp{flex:1}
   background:linear-gradient(to bottom,#000 calc(var(--p) - var(--f)),rgba(0,0,0,.6) var(--p),transparent calc(var(--p) + var(--f))),
              linear-gradient(to top,#000 calc(var(--p) - var(--f)),rgba(0,0,0,.6) var(--p),transparent calc(var(--p) + var(--f)))}
 #lids.on{display:block}#lids i{display:none}
-#kissmark{position:fixed;z-index:1;pointer-events:none;width:46vw;max-width:260px;transform:translate(-50%,-50%) rotate(var(--r,0deg));opacity:0}
-#kissmark svg{width:100%;display:block;filter:blur(1.1px)}
-#kissmark svg path{fill:rgba(200,24,64,.82)!important;stroke:none!important}#kissmark svg path.ln{fill:none!important;stroke:rgba(90,0,20,.42)!important;stroke-width:2.2;stroke-linecap:round}
-#kissmark.on{animation:kissmark 3.4s ease-out forwards}
-@keyframes kissmark{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r)) scale(1.25)}6%{opacity:.92;transform:translate(-50%,-50%) rotate(var(--r)) scale(1)}35%{opacity:.8}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r)) scale(1.02);filter:blur(3px)}}
+#kissmark{position:fixed;z-index:1;pointer-events:none;width:58vw;max-width:320px;transform:translate(-50%,-50%) rotate(var(--r,0deg));opacity:0}
+#kissmark img{width:100%;display:block}
+/* stamped: lands from slightly above the glass with a little squash-and-pump, sits, then drifts up and melts away into a blur */
+#kissmark.on{animation:kissmark 4.2s forwards}
+@keyframes kissmark{
+  0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r)) scale(1.45);filter:blur(6px);animation-timing-function:cubic-bezier(.3,0,.6,1)}
+  9%{opacity:.95;transform:translate(-50%,-50%) rotate(var(--r)) scale(.93);filter:blur(.6px);animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+  16%{opacity:.92;transform:translate(-50%,-50%) rotate(var(--r)) scale(1.03);filter:blur(.8px)}
+  22%{opacity:.9;transform:translate(-50%,-50%) rotate(var(--r)) scale(1);filter:blur(.8px);animation-timing-function:ease-in}
+  45%{opacity:.85;transform:translate(-50%,-50%) rotate(var(--r)) scale(1);filter:blur(1px);animation-timing-function:cubic-bezier(.4,0,.7,1)}
+  100%{opacity:0;transform:translate(-50%,-56%) rotate(var(--r)) scale(1.08);filter:blur(9px)}}
 /* each word fades in while rising a few pixels, at the moment she says it */
 #caption{overflow:hidden}
 #caption .kw{display:inline-block;opacity:0;animation:kw .5s cubic-bezier(.22,1,.36,1) var(--t,0s) forwards}
@@ -1046,6 +1052,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796656692"></script>
+<script src="app.js?v=1796657054"></script>
 </body>
 </html>

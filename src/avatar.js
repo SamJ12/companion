@@ -625,6 +625,7 @@ export class Avatar {
       if (!ok || run !== this.bdAnim) return;
       v.play().catch(() => { const go = () => { v.play().catch(() => { }); removeEventListener('pointerdown', go); }; addEventListener('pointerdown', go); });
       this.bdVideo = v; ia = v.videoWidth / v.videoHeight;
+      { const st = document.createElement('canvas'); st.width = v.videoWidth; st.height = v.videoHeight; st.getContext('2d').drawImage(v, 0, 0); st.naturalWidth = st.width; st.naturalHeight = st.height; groundSrc = st; }   // videos get a still floor too
       sharp = live(new THREE.VideoTexture(v)); soft = mk(softCopy(v, 384, ia), 384, Math.round(384 / ia));
     } else if (kind === 'gif') {
       const frames = await fetch(url).then(r => r.arrayBuffer()).then(b => { const g = parseGIF(b); return { g, f: decompressFrames(g, true) }; }).catch(() => null);
@@ -663,7 +664,7 @@ export class Avatar {
     // A floor under her made from the picture's own ground: the bottom strip of the photo, softened, repeated outward
     // and fading into the wall, so zooming in or looking down shows ground, never the picture flipping back up.
     let floor = null, cap = null;
-    if (!pano && groundSrc) {
+    if (!pano && groundSrc && this.livingSet !== false) {   // the Living set (switchable in Settings)
       const gw = 512, gh = 256, gc = document.createElement('canvas'); gc.width = gw; gc.height = gh; const g = gc.getContext('2d');
       const iw = groundSrc.naturalWidth, ih = groundSrc.naturalHeight, strip = ih * 0.16;
       g.drawImage(groundSrc, iw * 0.15, ih - strip, iw * 0.7, strip * 0.92, 0, 0, gw, gh);   // the ground, minus the very edges

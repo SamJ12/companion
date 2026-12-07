@@ -1322,6 +1322,8 @@ $('#locchk').addEventListener('change', async e => {
   }
 });
 $('#timerchk').addEventListener('change', e => { prefs.timer = e.target.checked; store.set('prefs5', prefs); });
+$('#setchk').checked = prefs.livingSet !== false; avatar.livingSet = prefs.livingSet !== false;
+$('#setchk').addEventListener('change', e => { prefs.livingSet = avatar.livingSet = e.target.checked; store.set('prefs5', prefs); avatar.bdUrl = null; applyScene(); });
 $('#capt').addEventListener('change', e => { prefs.captions = e.target.checked; store.set('prefs5', prefs); if (!prefs.captions) caption(''); });
 
 // Characters

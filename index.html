@@ -76,6 +76,15 @@ header .sp{flex:1}
 /* Subtitles */
 #caption{position:fixed;left:50%;bottom:calc(var(--sb) + 96px);transition:bottom .3s,opacity .4s;transform:translateX(-50%);width:max-content;max-width:min(88vw,520px);padding:12px 18px;border-radius:20px;text-align:center;font-size:17px;font-weight:500;line-height:1.35;transition:opacity .4s;z-index:2;pointer-events:none}
 #caption.off{opacity:0}
+/* switches everywhere: a round mark. Off: a ring with a dark centre. On: a filled light circle with a check. */
+input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;box-sizing:border-box;padding:0!important;width:24px!important;height:24px!important;min-height:24px!important;max-width:24px;margin:0 0 0 12px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.55);background:#0b0b0e;display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s}
+input[type=checkbox]::after{content:'';width:10px;height:6px;border:solid #111;border-width:0 0 2.2px 2.2px;transform:translate(0,-1px) rotate(-45deg) scale(0);transition:transform .2s cubic-bezier(.3,1.5,.5,1)}
+input[type=checkbox]:checked{background:#fff;border-color:#fff}
+input[type=checkbox]:checked::after{transform:translate(0,-1px) rotate(-45deg) scale(1)}
+[data-tone=light] input[type=checkbox]{border-color:rgba(0,0,0,.45);background:#fff}
+[data-tone=light] input[type=checkbox]::after{border-color:#fff}
+[data-tone=light] input[type=checkbox]:checked{background:#111;border-color:#111}
 #kisstest{position:fixed;left:16px;top:calc(var(--st) + 124px);z-index:5;height:34px;padding:0 14px;border-radius:99px;font-size:13px;font-weight:600;color:inherit}body.paged #kisstest{display:none}
 #kicktest{position:fixed;left:16px;top:calc(var(--st) + 166px);z-index:5;height:34px;padding:0 14px;border-radius:99px;font-size:13px;font-weight:600;color:inherit}body.paged #kicktest{display:none}
 #closetest{position:fixed;left:16px;top:calc(var(--st) + 208px);z-index:5;height:34px;padding:0 14px;border-radius:99px;font-size:13px;font-weight:600;color:inherit}body.paged #closetest{display:none}
@@ -1050,6 +1059,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796661538"></script>
+<script src="app.js?v=1796661821"></script>
 </body>
 </html>

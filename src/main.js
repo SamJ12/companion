@@ -897,25 +897,31 @@ function say(pool) {
 // ---------- tab bar: Cast / Talk / Type / Settings. Only one thing open at a time.
 const tabs = $$('nav button');
 let mode = 'home';
-// iOS-style large titles on Characters and Settings: the big title shrinks and slides away as you scroll, a small
-// centred one fades in at the top; pulled past the top, the big one swells slightly (like Settings on iPhone)
+// iOS large titles on Characters and Settings, like iPhone Settings: the big title is part of the page and simply
+// scrolls up with it; once it's gone, a small centred title fades in on a frosted bar that the content slides under.
+// Let go halfway and it settles open or closed; pull down at the top and the big title grows a little.
 for (const id of ['sh-chars', 'sh-set']) {
   const sh = document.getElementById(id), h2 = sh?.querySelector(':scope > h2'), sub = sh?.querySelector(':scope > .sub'), body = sh?.querySelector('.sbody');
   if (!h2 || !body) continue;
-  const mini = document.createElement('div'); mini.className = 'mini'; mini.textContent = h2.textContent; sh.appendChild(mini);
-  let full = 0, raf = 0;
+  const head = document.createElement('div'); head.className = 'lt-head'; head.append(h2, ...(sub ? [sub] : [])); body.prepend(head);
+  const bar = document.createElement('div'); bar.className = 'lt-bar'; bar.innerHTML = `<i></i><span>${h2.textContent}</span>`; sh.appendChild(bar);
+  const t = bar.querySelector('span'), frost = bar.querySelector('i');
+  let raf = 0, touching = false, idle = 0;
   const apply = () => {
-    raf = 0; if (!full || !sh.classList.contains('open')) full = h2.offsetHeight + (sub ? sub.offsetHeight : 0);
-    const room = Math.max(1, full - 52), y = body.scrollTop, p = Math.max(0, Math.min(1, y / room)), e = p * p * (3 - 2 * p);
-    const pull = y < 0 ? Math.min(0.08, -y / 700) : 0;
-    h2.style.marginTop = (-room * e) + 'px';
-    h2.style.transform = `scale(${(1 - 0.22 * e + pull).toFixed(4)})`;
-    h2.style.opacity = String(Math.max(0, 1 - e * 1.35));
-    if (sub) sub.style.opacity = String(Math.max(0, 1 - p * 2.2));
-    const m = Math.max(0, Math.min(1, (p - 0.62) / 0.3)); mini.style.opacity = String(m); mini.style.transform = `translateY(${(4 * (1 - m)).toFixed(2)}px)`;
+    raf = 0; const y = body.scrollTop, th = h2.offsetHeight;
+    const m = Math.max(0, Math.min(1, (y - th * 0.55) / (th * 0.45)));            // small title: in as the big one goes under
+    t.style.opacity = String(m); t.style.transform = `translateY(${(6 * (1 - m)).toFixed(2)}px)`;
+    frost.style.opacity = String(Math.max(0, Math.min(1, (y - th * 0.4) / 30)));     // the frosted bar once content runs under it
+    h2.style.transform = y < 0 ? `scale(${(1 + Math.min(0.12, -y / 420)).toFixed(4)})` : '';
   };
-  body.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(apply); }, { passive: true });
-  new MutationObserver(() => { full = 0; apply(); }).observe(sh, { attributes: true, attributeFilter: ['class'] });
+  const settle = () => {   // halfway: finish the move, like iOS
+    if (touching) return; const y = body.scrollTop, th = h2.offsetHeight;
+    if (y > 2 && y < th - 2) body.scrollTo({ top: y < th / 2 ? 0 : th, behavior: 'smooth' });
+  };
+  body.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(apply); clearTimeout(idle); idle = setTimeout(settle, 140); }, { passive: true });
+  body.addEventListener('touchstart', () => { touching = true; clearTimeout(idle); }, { passive: true });
+  body.addEventListener('touchend', () => { touching = false; clearTimeout(idle); idle = setTimeout(settle, 140); }, { passive: true });
+  new MutationObserver(apply).observe(sh, { attributes: true, attributeFilter: ['class'] });
 }
 const PAGES = ['chars', 'set', 'bond', 'thoughts', 'road'], CARDS = ['voice', 'create', 'keyhelp'];
 for (const id of [...PAGES, ...CARDS]) { const sh = $('#sh-' + id); if (sh) sh.insertAdjacentHTML('afterbegin', '<button type="button" class="x" aria-label="Close">✕</button>'); }

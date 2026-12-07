@@ -424,10 +424,16 @@ body.paged header,body.paged #caption{opacity:0;pointer-events:none}
   -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - var(--sb) - 170px),transparent calc(100% - var(--sb) - 78px));
   mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - var(--sb) - 170px),transparent calc(100% - var(--sb) - 78px))}
 .sheet.page .x{top:calc(var(--st) + 22px);right:18px}
-/* iOS large title: shrinks away as you scroll, a small title takes its place up top; grows a touch when you pull down */
-.sheet.page > h2{transform-origin:22px 100%;will-change:transform,opacity}
-.sheet.page > .sub{will-change:opacity}
-.sheet.page .mini{position:absolute;left:110px;right:110px;top:calc(var(--st) + 22px);height:34px;display:grid;place-items:center;font-size:17px;font-weight:600;letter-spacing:-.01em;opacity:0;pointer-events:none;z-index:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translateY(4px)}
+/* iOS large title: scrolls with the page; a small title on a frosted bar takes over at the top */
+.sheet.page .lt-head{flex-shrink:0}
+.sheet.page .lt-head h2{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:0;padding:12px 6px 2px;transform-origin:6px 50%;will-change:transform}
+.sheet.page .lt-head .sub{font-size:15px;padding:0 6px 8px;margin:0}
+.sheet.page .lt-bar{position:absolute;left:0;right:0;top:0;height:calc(var(--st) + 66px);z-index:1;pointer-events:none}
+.sheet.page .lt-bar i{position:absolute;inset:0;opacity:0;background:linear-gradient(rgba(16,16,20,.6),rgba(16,16,20,.3));-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);
+  -webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+[data-tone=light] .sheet.page .lt-bar i{background:linear-gradient(rgba(255,255,255,.72),rgba(255,255,255,.35))}
+.sheet.page .lt-bar span{position:absolute;left:110px;right:110px;top:calc(var(--st) + 22px);height:34px;display:grid;place-items:center;font-size:17px;font-weight:600;letter-spacing:-.01em;opacity:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 .hsave{position:absolute;top:calc(var(--st) + 22px);right:62px;height:34px;padding:0 16px;border-radius:99px;background:#fff;color:#111;font-weight:600;font-size:14px;z-index:2}[data-tone=light] .hsave{background:#0d0d10;color:#fff}
 .sheet.page.behind{opacity:.35;transform:scale(.94);pointer-events:none;filter:none}
 /* stacked cards */
@@ -1022,6 +1028,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796634111"></script>
+<script src="app.js?v=1796634413"></script>
 </body>
 </html>

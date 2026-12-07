@@ -76,14 +76,15 @@ header .sp{flex:1}
 /* Subtitles */
 #caption{position:fixed;left:50%;bottom:calc(var(--sb) + 96px);transition:bottom .3s,opacity .4s;transform:translateX(-50%);width:max-content;max-width:min(88vw,520px);padding:12px 18px;border-radius:20px;text-align:center;font-size:17px;font-weight:500;line-height:1.35;transition:opacity .4s;z-index:2;pointer-events:none}
 #caption.off{opacity:0}
-/* words drift up out of a soft blur and settle, a faint glow fading as they land; several are in motion at once,
-   so a sentence flows in like a wave rather than typing */
+/* Like Apple Music's synced lyrics: the whole line is there, softly dimmed, and each word lights up left to right
+   as she says it (a gentle wipe lasting as long as the word). Readable ahead, calm to follow. */
 #caption{overflow:hidden}
-#caption .kw{display:inline-block;opacity:0;animation:kw .75s cubic-bezier(.22,1,.36,1) both;will-change:transform,opacity,filter}
-@keyframes kw{0%{opacity:0;transform:translateY(.42em) scale(.985);filter:blur(7px);text-shadow:0 0 14px currentColor}
-  45%{opacity:1}
-  100%{opacity:1;transform:none;filter:blur(0);text-shadow:0 0 0 transparent}}
-@media (prefers-reduced-motion:reduce){#caption .kw{animation:kwFade .3s ease both}@keyframes kwFade{from{opacity:0}to{opacity:1}}}
+#caption .kw{--on:#fff;--dim:rgba(255,255,255,.38);color:transparent;-webkit-background-clip:text;background-clip:text;
+  background-image:linear-gradient(90deg,var(--on) 0,var(--on) 45%,var(--dim) 55%,var(--dim) 100%);background-size:220% 100%;background-position:100% 0;
+  animation:kw var(--d,.3s) cubic-bezier(.4,0,.6,1) var(--t,0s) forwards}
+[data-tone=light] #caption .kw{--on:#111;--dim:rgba(0,0,0,.32)}
+@keyframes kw{to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){#caption .kw{animation-duration:.01s}}
 body.typing #caption{bottom:calc(var(--sb) + 150px)}
 #thinking{display:inline-flex;gap:5px}#thinking i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.4;animation:b 1s infinite}
 #thinking i:nth-child(2){animation-delay:.15s}#thinking i:nth-child(3){animation-delay:.3s}
@@ -1037,6 +1038,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796651480"></script>
+<script src="app.js?v=1796651789"></script>
 </body>
 </html>

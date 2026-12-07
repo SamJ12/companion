@@ -321,15 +321,17 @@ const isSpeaking = () => speakRun === runId;   // speaking: she's in the middle 
 function karaoke(text, { dur = 0, chars, st } = {}) {
   if (prefs.captions === false) return caption('');
   const words = text.split(/(\s+)/), real = words.filter(w => w.trim()), total = real.reduce((n, w) => n + w.length + 1, 0) || 1;
-  let at = 0, html = '';
+  let at = 0; const ws = [];
   for (const w of words) {
-    if (!w.trim()) { html += w; continue; }
+    if (!w.trim()) { ws.push({ space: w }); continue; }
     // when this word starts: from the voice's own timing when we have it, else spread over the line by length
     let t = (at / total) * dur * 0.9;
     if (chars && st) { const key = w.replace(/^[*("'“]+|[*)"'”.,!?…:;]+$/g, '').slice(0, 6); const i = key ? chars.indexOf(key, Math.max(0, Math.round((at / total) * chars.length) - 12)) : -1; if (i >= 0 && st[i] != null) t = st[i]; }
-    html += `<span class="kw" style="animation-delay:${Math.max(0, t).toFixed(2)}s">${esc(w)}</span>`;
-    at += w.length + 1;
+    ws.push({ w, t: Math.max(0, t) }); at += w.length + 1;
   }
+  const timed = ws.filter(x => x.w); let html = '';
+  timed.forEach((x, i) => { const next = timed[i + 1]; x.d = Math.max(0.16, Math.min(0.9, (next ? next.t : dur * 0.95) - x.t)); });
+  for (const x of ws) html += x.space != null ? x.space : `<span class="kw" style="--t:${x.t.toFixed(2)}s;--d:${x.d.toFixed(2)}s">${esc(x.w)}</span>`;
   // the bubble takes the new line's size in one smooth move (never jittering word by word)
   const c = $('#caption'), was = !c.classList.contains('off') && c.getBoundingClientRect();
   caption(`<span class="kara">${html}</span>`);

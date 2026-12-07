@@ -424,6 +424,10 @@ body.paged header,body.paged #caption{opacity:0;pointer-events:none}
   -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - var(--sb) - 170px),transparent calc(100% - var(--sb) - 78px));
   mask-image:linear-gradient(to bottom,transparent 0,#000 16px,#000 calc(100% - var(--sb) - 170px),transparent calc(100% - var(--sb) - 78px))}
 .sheet.page .x{top:calc(var(--st) + 22px);right:18px}
+/* iOS large title: shrinks away as you scroll, a small title takes its place up top; grows a touch when you pull down */
+.sheet.page > h2{transform-origin:22px 100%;will-change:transform,opacity}
+.sheet.page > .sub{will-change:opacity}
+.sheet.page .mini{position:absolute;left:110px;right:110px;top:calc(var(--st) + 22px);height:34px;display:grid;place-items:center;font-size:17px;font-weight:600;letter-spacing:-.01em;opacity:0;pointer-events:none;z-index:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transform:translateY(4px)}
 .hsave{position:absolute;top:calc(var(--st) + 22px);right:62px;height:34px;padding:0 16px;border-radius:99px;background:#fff;color:#111;font-weight:600;font-size:14px;z-index:2}[data-tone=light] .hsave{background:#0d0d10;color:#fff}
 .sheet.page.behind{opacity:.35;transform:scale(.94);pointer-events:none;filter:none}
 /* stacked cards */
@@ -1018,6 +1022,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796603926"></script>
+<script src="app.js?v=1796634111"></script>
 </body>
 </html>

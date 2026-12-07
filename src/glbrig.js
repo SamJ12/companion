@@ -24,6 +24,8 @@ function parse(raw) {
     if (w === 'l' || w === 'r' || w === 'left' || w === 'right') continue;
     core.push(w);
   }
+  // exporters like Sketchfab append a node number ("CC_Base_L_Thigh_04", "Hips_02"): that's not part of the name
+  if (core.length > 1 && /^\d+$/.test(core[core.length - 1]) && /[a-z]/.test(core[core.length - 2])) core.pop();
   return { side, core: core.join('') };
 }
 const LIMB = [   // [kind, core pattern]: matched on the name without side words and separators
@@ -303,8 +305,21 @@ function findLids(root, H) {
   return out.slice(0, 2);
 }
 
+// Exports from Sketchfab / Character Creator often mark whole skin, face and eye materials as see-through (blend).
+// Drawn that way, the GPU can't sort them, so faces get dark patches and the soft shadow rings around the eyes
+// cover the eyes. Draw them as solid with cut-out edges instead: same look, correct layering.
+function solidify(root) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      if (!m || !m.transparent || m.opacity < 0.99) continue;
+      m.transparent = false; m.depthWrite = true; m.alphaTest = Math.max(m.alphaTest || 0, 0.5); m.needsUpdate = true;
+    }
+  });
+}
+
 export function glbToVrm(gltf) {
-  const inner = gltf.scene; standUp(inner);
+  const inner = gltf.scene; standUp(inner); solidify(inner);
   const { H, fwd, how } = findBones(inner);
   const missing = NEED.filter(k => !H[k]);
   if (missing.length) {

@@ -2032,6 +2032,7 @@ document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kicktes
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="closetest" class="glass">Test kiss close</button><div id="lids"><i></i><i></i></div><div id="kissmark"></div>');
 $('#closetest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); kissMode = 'close'; if (!avatar.kissClose('test_kiss_cam')) toast('Kiss not loaded yet'); });
 // your eyelids (kiss close): dark closing in from top and bottom with soft, curved edges
+avatar.onKissEnd = () => feel('blush', { force: true });   // after a kiss: rosy cheeks
 avatar.onLids = c => { const L = $('#lids'); L.style.setProperty('--c', c.toFixed(3)); L.classList.toggle('on', c > 0.001); };
 // the kiss lands on the lens (kiss cam): a soft lipstick print that fades away
 let kissMode = 'grab';

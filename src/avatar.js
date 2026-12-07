@@ -826,29 +826,27 @@ export class Avatar {
     const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
     const Hd = h.getRawBoneNode('head')?.getWorldPosition(new THREE.Vector3()); if (!Hd) { this.closeCam = null; return; }
     const lips = Hd.clone().add(new THREE.Vector3(0, 0.035, 0.07)), eye = Hd.clone().add(new THREE.Vector3(0, 0.07, 0.06));
-    const faceLook = lips.clone().lerp(eye, 0.4), APPROACH = 1.6, D1 = 0.75;
-    if (!g.started) {   // 1. coming in to her, face to face
-      const u = sm(0, 1, (performance.now() - g.t0) / 1000 / APPROACH);
-      this.camera.position.copy(g.from.clone().lerp(new THREE.Vector3(lips.x, eye.y + 0.02, lips.z + D1), u));
-      this.camera.lookAt(g.fromLook.clone().lerp(faceLook, u));
-      if (u >= 1) { g.started = true; g.t1 = performance.now(); this.perform(g.name, 1, null, { stay: true }); }
-      return;
-    }
-    // 2. the kiss: her own clip time while it plays (the camera meets her lips exactly when she kisses), then real time
-    const on = this.performing === g.name && this.action?.getClip() === this.clips[g.name];
+    const faceLook = lips.clone().lerp(eye, 0.4), LEAD = 1.0;   // she starts the kiss this long after you start moving in
+    // one continuous move: time runs from the button press; once she's kissing, her clip's clock drives it (so the
+    // camera meets her lips exactly at the kiss), with no pause anywhere between coming in and the kiss
+    const wall = (performance.now() - g.t0) / 1000;
+    if (!g.started && wall >= LEAD) { g.started = true; g.t1 = performance.now(); this.perform(g.name, 1, null, { stay: true }); }
+    const on = g.started && this.performing === g.name && this.action?.getClip() === this.clips[g.name];
     if (on) { g.ct = this.action.time; g.tEnd = performance.now(); }
-    const T = on ? this.action.time : (g.ct || 0) + (performance.now() - (g.tEnd || g.t1)) / 1000;
-    const inT = sm(0.3, 3.15, T), lids = sm(2.1, 3.15, T) * (1 - sm(3.6, 4.3, T));   // eyelids: slow to close, slow to open
-    let dist = D1 + (0.09 - D1) * (inT * inT * 0.35 + inT * 0.65);
+    const T = !g.started ? wall - LEAD : on ? this.action.time : (g.ct || 0) + (performance.now() - (g.tEnd || g.t1)) / 1000;
+    const blendIn = sm(0, LEAD + 1.2, T + LEAD);                               // from wherever the camera was onto the path
+    const inT = sm(-LEAD, 3.15, T), lids = sm(2.1, 3.15, T) * (1 - sm(3.6, 4.3, T));   // eyelids: slow to close, slow to open
+    const D1 = 1.0; let dist = D1 + (0.09 - D1) * (inT * inT * 0.35 + inT * 0.65);
     if (T > 3.35) dist = 0.42 + 0.5 * sm(3.6, 5.6, T);                      // eyes closed: she's already easing back
     const home = sm(5.2, 6.8, T);
     const P = new THREE.Vector3(lips.x, eye.y + 0.02, lips.z + dist);   // at her eye level, never from below
-    this.camera.position.copy(P.lerp(this.camera.position, home));
-    this.camera.lookAt(faceLook.clone().lerp(this.camLook, home));
+    const w = blendIn * (1 - home);
+    this.camera.position.copy((g.from.clone().lerp(this.camera.position, home)).lerp(P, w));
+    this.camera.lookAt(g.fromLook.clone().lerp(this.camLook, home).lerp(faceLook, w));
     const close = Math.max(0, 1 - dist / 0.6) * (1 - home);
     this.camera.fov = 28 + 14 * close; this.camera.near = 0.1 - 0.08 * Math.min(1, close * 1.5); this.camera.updateProjectionMatrix();
     this.onLids && this.onLids(lids);
-    if (T > 6.9) { this.closeCam = null; this.onLids && this.onLids(0); this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
+    if (T > 6.9) { this.closeCam = null; this.onLids && this.onLids(0); this.onKissEnd && this.onKissEnd(); this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
   }
   _grabCam(dt, k) {
     const g = this.grabCam, h = this.vrm?.humanoid; if (!h) return;
@@ -861,6 +859,7 @@ export class Avatar {
     const target = this.performing === g.name ? sm(0.1, 0.24, fwd) * sm(0, 0.2, up) : 0;
     g.w += (target - g.w) * k(target > g.w ? 2.6 : 1.5);   // caught gently, let go slowly
     const e = g.w * g.w * (3 - 2 * g.w);
+    if (!g.blushed && g.w > 0.5 && target === 0) { g.blushed = true; this.onKissEnd && this.onKissEnd(); }   // she pulls back: blushing
     if (e < 0.002 && this.performing !== g.name) { this.grabCam = null; this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); return; }
     const eye = H.clone().add(new THREE.Vector3(0, 0.07, 0.06));
     // held just past her hands, at about her eye level, facing her (her face fills it as she leans in for the kiss)

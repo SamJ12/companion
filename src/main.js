@@ -317,6 +317,21 @@ function pickTalk(emotion) {
 }
 let nextGesture = null, speakRun = -1, calmSince = Date.now();
 const isSpeaking = () => speakRun === runId;   // speaking: she's in the middle of a line or an action   // a bubble can ask for a gesture so it always happens
+// Karaoke subtitles: the whole line is laid out at once (so nothing jumps), each word fades in when she says it
+function karaoke(text, { dur = 0, chars, st } = {}) {
+  if (prefs.captions === false) return caption('');
+  const words = text.split(/(\s+)/), real = words.filter(w => w.trim()), total = real.reduce((n, w) => n + w.length + 1, 0) || 1;
+  let at = 0, html = '';
+  for (const w of words) {
+    if (!w.trim()) { html += w; continue; }
+    // when this word starts: from the voice's own timing when we have it, else spread over the line by length
+    let t = (at / total) * dur * 0.9;
+    if (chars && st) { const key = w.replace(/^[*("'“]+|[*)"'”.,!?…:;]+$/g, '').slice(0, 6); const i = key ? chars.indexOf(key, Math.max(0, Math.round((at / total) * chars.length) - 12)) : -1; if (i >= 0 && st[i] != null) t = st[i]; }
+    html += `<span class="kw" style="animation-delay:${Math.max(0, t).toFixed(2)}s">${esc(w)}</span>`;
+    at += w.length + 1;
+  }
+  caption(`<span class="kara">${html}</span>`);
+}
 async function perform(reply) {
   voice.stop();   // never two voices: whatever she was saying stops before the new line
   const my = ++runId; speakRun = my; clearTimeout(chipsHideT); if (!chipEl.querySelector('.row.answers')) hideChips();   // her questions' answers stay, even if you tap her
@@ -343,7 +358,8 @@ async function perform(reply) {
   for (const p of parts) {
     if (my !== runId) return;
     avatar.setEmotion(p.emotion); setMood(p.emotion);
-    caption(esc(p.text));
+    // the subtitle waits for her voice, then appears word by word as she says it (until then: the thinking dots)
+    let shown = false; voice.onPlay = info => { shown = true; if (my === runId) karaoke(p.text, info); };
     if (!danced) {
       const secret = parts.actions.includes('talk:secret') && !secretUsed && avatar.clips?.talk_secret;
       const c = secret ? 'talk_secret' : pickTalk(p.emotion);
@@ -351,6 +367,7 @@ async function perform(reply) {
       if (c) { avatar.queueTalk(c); lastTalk = c; } else avatar.queueTalk(null);   // starts when her voice actually starts
     }
     const tV = performance.now(); voice.tFirst = null; await voice.speak(p.text);
+    if (!shown && my === runId) { voice.onPlay = null; caption(esc(p.text)); }   // nothing to say out loud (*action*): just show it
     if (timing && timing.voice == null && voice.tFirst) { timing.voice = voice.tFirst - tV; showTiming(); }
   }
   avatar.endTalk();

@@ -74,6 +74,8 @@ export class Voice {
       return await this._speak(text);
     } finally { done(); }
   }
+  // the moment her voice actually starts (and how long it lasts): the subtitles follow it
+  played(info) { const f = this.onPlay; this.onPlay = null; if (f) try { f(info); } catch { } }
   async _speak(text) {
     this.cancelled = false;
     const clean = text.replace(/\*[^*]*\*/g, '').trim();
@@ -96,6 +98,7 @@ export class Voice {
   animate(text, rateMul, ctl) {
     const tl = timeline(text, 14 * rateMul);
     let start = performance.now(), idx = 0;
+    this.played({ dur: tl.total });
     ctl.sync = (charIndex) => { const f = tl.frames.find(f => f.i >= charIndex); if (f) start = performance.now() - f.t * 1000; };
     return new Promise(res => {
       const step = () => {
@@ -174,7 +177,7 @@ export class Voice {
     const an = this.ctx.createAnalyser(); an.fftSize = 512; src.connect(an); an.connect(this.ctx.destination);
     const data = new Uint8Array(an.fftSize);
     this.avatar.setTalking(true);
-    const t0 = this.ctx.currentTime + 0.05; src.start(t0);
+    const t0 = this.ctx.currentTime + 0.05; src.start(t0); setTimeout(() => this.played({ dur: buf.duration, chars: s, st }), 50);
     let idx = 0, env = 0.6;
     await new Promise(done => {
       src.onended = done;
@@ -352,7 +355,7 @@ export class Voice {
     const data = new Uint8Array(an.frequencyBinCount);
     const hz = this.ctx.sampleRate / an.fftSize;
     this.avatar.setTalking(true);
-    src.start();
+    src.start(); this.played({ dur: buf.duration });
     await new Promise(res => {
       src.onended = res;
       const step = () => {

@@ -803,10 +803,8 @@ export class Avatar {
       pos = knocked.lerp(base, ret);
       look = lookAt.clone().add(new THREE.Vector3(d * 0.35 * out, -0.1 * out, 0)).lerp(baseLook, ret);
       roll = d * Math.PI * 2 * spin;
-      // dizzy: a woozy sway once the spin ends, slowly calming down as the view floats home
-      const wob = sm(0.85, 1.15, s) * (1 - sm(1.6, 2.4, s)); roll += wob * 0.07 * Math.sin(s * 5.5); look.y += wob * 0.03 * Math.sin(s * 3.7);
-      // and blurry: strongest while spinning fast, a soft haze while dizzy, clear again by the time she's in view
-      const blur = 7 * Math.pow(1 - Math.min(1, s / 1.05), 2) * Math.min(1, s * 30) + 1.6 * wob;
+      // motion blur: strongest while spinning fast, gone as the spin settles
+      const blur = 7 * Math.pow(1 - Math.min(1, s / 1.05), 2) * Math.min(1, s * 30);
       this.renderer.domElement.style.filter = blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : '';
       const shake = Math.exp(-s * 9) * 0.03; pos.x += Math.sin(s * 90) * shake; pos.y += Math.cos(s * 77) * shake;
       fov = 28 + 16 * (1 - ret) + 10 * Math.exp(-s * 5) * Math.min(1, s * 20);   // a punch of lens on impact
@@ -815,6 +813,35 @@ export class Avatar {
     } else if (!on && g.a < 0.002) { this.kickCam = null; this.camera.fov = 28; this.camera.updateProjectionMatrix(); return; }
     this.camera.position.copy(pos); this.camera.lookAt(look); if (roll) this.camera.rotateZ(roll);
     this.camera.fov = fov; this.camera.updateProjectionMatrix();
+  }
+  // "She really kisses you": the camera keeps drifting in toward her face, your eyelids close as you meet (dark
+  // closing in from top and bottom), open again, and her face slowly draws back before the view settles home.
+  kissClose(name) {
+    if (!this.perform(name, 1, null, { stay: true })) return false;
+    this.closeCam = { name, t0: performance.now(), from: this.camera.position.clone() }; return true;
+  }
+  _closeCam(dt, k) {
+    const g = this.closeCam, h = this.vrm?.humanoid; if (!h) return;
+    // her own clip time while the kiss plays (so the camera meets her lips exactly when she kisses), then real time
+    const on = this.performing === g.name && this.action?.getClip() === this.clips[g.name];
+    if (on) { g.ct = this.action.time; g.tEnd = performance.now(); }
+    const T = on ? this.action.time : (g.ct || 0) + (performance.now() - (g.tEnd || g.t0)) / 1000, sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+    const Hd = h.getRawBoneNode('head')?.getWorldPosition(new THREE.Vector3()); if (!Hd) { this.closeCam = null; return; }
+    const lips = Hd.clone().add(new THREE.Vector3(0, 0.035, 0.07)), eye = Hd.clone().add(new THREE.Vector3(0, 0.07, 0.06));
+    // how far in front of her lips: drifting in (slowly at first, then closer and closer), meeting, then drawing back
+    const D0 = Math.max(0.6, this.camera.position.z - lips.z);
+    const inT = sm(0.5, 3.15, T), lids = sm(2.75, 3.12, T) * (1 - sm(3.6, 4.05, T));
+    let dist = D0 + (0.09 - D0) * (inT * inT * 0.35 + inT * 0.65);
+    if (T > 3.35) dist = 0.42 + 0.5 * sm(3.6, 5.6, T);                      // eyes closed: she's already easing back
+    const home = sm(5.2, 6.8, T);
+    const P = new THREE.Vector3(lips.x, eye.y + 0.02, lips.z + dist);   // at her eye level, never from below
+    this.camera.position.lerp(P, 1 - home);
+    const look = lips.clone().lerp(eye, 0.4).lerp(this.camLook, home);
+    this.camera.lookAt(look);
+    const close = Math.max(0, 1 - dist / 0.6) * (1 - home);
+    this.camera.fov = 28 + 14 * close; this.camera.near = 0.1 - 0.08 * Math.min(1, close * 1.5); this.camera.updateProjectionMatrix();
+    this.onLids && this.onLids(lids);
+    if (T > 6.9) { this.closeCam = null; this.onLids && this.onLids(0); this.camera.fov = 28; this.camera.near = 0.1; this.camera.updateProjectionMatrix(); }
   }
   _grabCam(dt, k) {
     const g = this.grabCam, h = this.vrm?.humanoid; if (!h) return;
@@ -1137,6 +1164,7 @@ export class Avatar {
         const pop = on && tt > 3.22 && tt < 3.46 ? Math.sin(Math.PI * (tt - 3.22) / 0.24) : 0;
         this.kissLip = (this.kissLip || 0) + (lipT - (this.kissLip || 0)) * k(14);
         this.kissEye = (this.kissEye || 0) + (eyeT - (this.kissEye || 0)) * k(10);
+        if (pop && !this.kissPop && this.onKiss) this.onKiss();   // the moment of the kiss
         this.kissPop = pop;
         if (this.kissLip > 0.002 || this.kissEye > 0.002 || this.kissPop) {
           const pk = this.has('ou') ? 'ou' : 'oh', lw = this.kissLip;
@@ -1230,6 +1258,7 @@ export class Avatar {
       this.camera.lookAt(this.camLook);
       if (this.grabCam) this._grabCam(dt, k);
       if (this.kickCam) this._kickCam(dt, k);
+      if (this.closeCam) this._closeCam(dt, k);
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };

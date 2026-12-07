@@ -78,6 +78,16 @@ header .sp{flex:1}
 #caption.off{opacity:0}
 #kisstest{position:fixed;left:16px;top:calc(var(--st) + 124px);z-index:5;height:34px;padding:0 14px;border-radius:99px;font-size:13px;font-weight:600;color:inherit}body.paged #kisstest{display:none}
 #kicktest{position:fixed;left:16px;top:calc(var(--st) + 166px);z-index:5;height:34px;padding:0 14px;border-radius:99px;font-size:13px;font-weight:600;color:inherit}body.paged #kicktest{display:none}
+#closetest{position:fixed;left:16px;top:calc(var(--st) + 208px);z-index:5;height:34px;padding:0 14px;border-radius:99px;font-size:13px;font-weight:600;color:inherit}body.paged #closetest{display:none}
+#lids{position:fixed;inset:0;z-index:1;pointer-events:none;display:none}#lids.on{display:block}
+#lids i{position:absolute;left:-20%;right:-20%;height:calc(var(--c,0) * 62%);background:#000;transition:none}
+#lids i:first-child{top:0;border-radius:0 0 50% 50% / 0 0 38% 38%;box-shadow:0 18px 40px 26px #000}
+#lids i:last-child{bottom:0;border-radius:50% 50% 0 0 / 38% 38% 0 0;box-shadow:0 -18px 40px 26px #000}
+#kissmark{position:fixed;z-index:1;pointer-events:none;width:46vw;max-width:260px;transform:translate(-50%,-50%) rotate(var(--r,0deg));opacity:0}
+#kissmark svg{width:100%;display:block;filter:blur(1.1px)}
+#kissmark svg path{fill:rgba(200,24,64,.82)!important;stroke:none!important}#kissmark svg path.ln{fill:none!important;stroke:rgba(90,0,20,.42)!important;stroke-width:2.2;stroke-linecap:round}
+#kissmark.on{animation:kissmark 3.4s ease-out forwards}
+@keyframes kissmark{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r)) scale(1.25)}6%{opacity:.92;transform:translate(-50%,-50%) rotate(var(--r)) scale(1)}35%{opacity:.8}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r)) scale(1.02);filter:blur(3px)}}
 /* each word fades in while rising a few pixels, at the moment she says it */
 #caption{overflow:hidden}
 #caption .kw{display:inline-block;opacity:0;animation:kw .5s cubic-bezier(.22,1,.36,1) var(--t,0s) forwards}
@@ -1036,6 +1046,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796655812"></script>
+<script src="app.js?v=1796656373"></script>
 </body>
 </html>

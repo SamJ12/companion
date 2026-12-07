@@ -2029,6 +2029,18 @@ document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/
 // TEST (temporary): the kiss where she grabs the camera
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kisstest" class="glass">Test kiss cam</button>');
 document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kicktest" class="glass">Test kick cam</button>');
+document.body.insertAdjacentHTML('beforeend', '<button type="button" id="closetest" class="glass">Test kiss close</button><div id="lids"><i></i><i></i></div><div id="kissmark"></div>');
+$('#closetest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); kissMode = 'close'; if (!avatar.kissClose('test_kiss_cam')) toast('Kiss not loaded yet'); });
+// your eyelids (kiss close): dark closing in from top and bottom with soft, curved edges
+avatar.onLids = c => { const L = $('#lids'); L.style.setProperty('--c', c.toFixed(3)); L.classList.toggle('on', c > 0.001); };
+// the kiss lands on the lens (kiss cam): a soft lipstick print that fades away
+let kissMode = 'grab';
+avatar.onKiss = () => {
+  if (kissMode !== 'grab') return;
+  const m = $('#kissmark'); m.innerHTML = '<svg viewBox="0 0 200 120"><path d="M10 55C30 26 70 14 100 36C130 14 170 26 190 55C150 61 122 59 100 52C78 59 50 61 10 55Z"/><path d="M14 61C50 67 80 65 100 60C120 65 150 67 186 61C170 96 135 110 100 110C65 110 30 96 14 61Z"/><path class="ln" d="M40 48l2 -10M55 42l1 -12M70 40l0 -11M85 44l0 -9M115 44l0 -9M130 40l0 -11M145 42l-1 -12M160 48l-2 -10M40 70l3 14M58 74l1 18M76 76l0 20M94 76l0 22M106 76l0 22M124 76l0 20M142 74l-1 18M160 70l-3 14"/></svg>';
+  m.style.left = (38 + Math.random() * 24) + '%'; m.style.top = (34 + Math.random() * 14) + '%'; m.style.setProperty('--r', (Math.random() * 24 - 12).toFixed(1) + 'deg');
+  m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
+};
 $('#kicktest').addEventListener('click', e => { e.stopPropagation(); voice.stop(); if (!avatar.kickCamera('test_kick_cam')) toast('Kick not loaded yet'); });
 $('#kisstest').addEventListener('click', async e => { e.stopPropagation(); voice.stop(); if (!avatar.grabKiss('test_kiss_cam')) toast('Kiss not loaded yet'); });
 $('#bgfile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; setTimeout(() => { e.target.value = ''; }, 0); userPicked = Date.now(); useBackground(f); });

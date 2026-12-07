@@ -2147,11 +2147,7 @@ for (const row of ['#scenes', '#storyscenes']) $(row).addEventListener('click', 
 // The picker's file input lives outside the scene row: that row gets redrawn, and on iPhone a redraw while the photo
 // picker is open used to throw the chosen picture away.
 document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/*,video/*" id="bgfile" hidden>');
-// TEST (temporary): the kiss where she grabs the camera
-document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kisstest" class="glass">Test kiss cam</button>');
-document.body.insertAdjacentHTML('beforeend', '<button type="button" id="kicktest" class="glass">Test kick cam</button>');
-document.body.insertAdjacentHTML('beforeend', '<button type="button" id="closetest" class="glass">Test kiss close</button><div id="lids"><i></i><i></i></div><div id="kissmark"></div>');
-$('#closetest').addEventListener('click', e => { e.stopPropagation(); startStage('kiss close'); kissMode = 'close'; if (!avatar.kissClose('test_kiss_cam')) { stage = null; toast('Kiss not loaded yet'); } });
+document.body.insertAdjacentHTML('beforeend', '<div id="lids"><i></i><i></i></div><div id="kissmark"></div>');
 // your eyelids (kiss close): dark closing in from top and bottom with soft, curved edges
 // after each kiss: kiss cam ends with rosy cheeks as she pulls back; kiss close ends with hearts once the camera is home
 avatar.onKissEnd = kind => stage && feel(kind === 'close' ? 'hearts' : 'blush', { force: true, scripted: true });
@@ -2191,8 +2187,6 @@ function kissStamp() {
   };
   stampRaf = requestAnimationFrame(step);
 }
-$('#kicktest').addEventListener('click', e => { e.stopPropagation(); startStage('kick'); if (!avatar.kickCamera('test_kick_cam')) { stage = null; toast('Kick not loaded yet'); } });
-$('#kisstest').addEventListener('click', e => { e.stopPropagation(); startStage('kiss cam'); kissMode = 'grab'; readyKissSound(); if (!avatar.grabKiss('test_kiss_cam')) { stage = null; toast('Kiss not loaded yet'); } });
 $('#bgfile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; setTimeout(() => { e.target.value = ''; }, 0); userPicked = Date.now(); useBackground(f); });
 async function useBackground(f, { quiet = false } = {}) {
   await idb('readwrite', st => st.put({ name: f.name, blob: f }, 'bg:custom')).catch(() => { });

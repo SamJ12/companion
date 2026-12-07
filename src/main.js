@@ -1426,7 +1426,7 @@ function renderCards() {
   $('#cards').innerHTML = chars().filter(c => !waiting.includes(c)).map(c => {
     const t = thumbOf(c), need = c.model === 'private' && !linked[c.id];
     const bg = '';
-    return `<button class="card" data-id="${esc(c.id)}" aria-current="${c.id === current}" ${bg}>${t ? `<img src="${t}" alt="">` : `<div class="ph">${esc(c.name[0])}</div>`}<div class="cap"><b>${esc(packOf(c.id).name)}</b><span>${need ? 'Tap to add her model' : esc(packOf(c.id).tagline || '')}</span></div></button>`;
+    return `<button class="card" data-id="${esc(c.id)}" aria-current="${c.id === current}" ${bg}>${t ? `<img src="${t}" alt="">` : `<div class="ph">${esc(c.name[0])}</div>`}<div class="cap"><b>${esc(packOf(c.id).name)}</b><span>${need ? 'Tap to add her model' : esc(packOf(c.id).tagline || '')}</span></div>${c.id !== 'shibu' ? `<span class="cdel" role="button" aria-label="Delete ${esc(packOf(c.id).name)}" data-del="${esc(c.id)}">−</span>` : ''}</button>`;
   }).join('') +
     `<button class="card add" id="newchar" type="button"><div><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b style="color:#fff">New character</b><br><span class="note">Model, personality, voice</span></div></button>`;
 }
@@ -1471,7 +1471,25 @@ linkInput.addEventListener('change', async () => {
   await putModel(id, f.name, f); linked[id] = true;
   if (await switchTo(id)) hello(); else { linked[id] = false; renderCards(); }
 });
+// TEMPORARY: a quick − on each card to wipe a character (and her model) without opening her first
 $('#cards').addEventListener('click', async e => {
+  const del = e.target.closest('[data-del]'), ask = e.target.closest('[data-ask]');
+  if (ask) {
+    e.stopPropagation(); e.preventDefault();
+    const card = ask.closest('.card'), id = card.dataset.id;
+    if (ask.dataset.ask === 'yes') { const n = packOf(id).name; await eraseCharacter(id); renderCards(); toast(`${n} was deleted. Everything is erased.`, 5000); }
+    else card.querySelector('.cask')?.remove();
+    return;
+  }
+  if (del) {
+    e.stopPropagation(); e.preventDefault();
+    const card = del.closest('.card'); if (card.querySelector('.cask')) return;
+    card.insertAdjacentHTML('beforeend', `<span class="cask"><b>Delete ${esc(packOf(del.dataset.del).name)}?</b><small>Her model and everything you two have</small><span><i data-ask="no" role="button">No</i><i data-ask="yes" role="button">Yes</i></span></span>`);
+    return;
+  }
+});
+$('#cards').addEventListener('click', async e => {
+  if (e.target.closest('[data-del],[data-ask],.cask')) return;
   if (e.target.closest('#newchar')) return openCreator();
   const c = e.target.closest('.card[data-id]'); if (!c || c.dataset.id === current) return;
   const ch = chars().find(x => x.id === c.dataset.id);

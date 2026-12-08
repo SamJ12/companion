@@ -2170,15 +2170,19 @@ for (const row of ['#scenes', '#storyscenes']) $(row).addEventListener('click', 
 // The picker's file input lives outside the scene row: that row gets redrawn, and on iPhone a redraw while the photo
 // picker is open used to throw the chosen picture away.
 document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/*,video/*" id="bgfile" hidden>');
-// TEST (temporary): a chain of moves blending into each other, to watch the feet; and a switch to compare
-document.body.insertAdjacentHTML('beforeend', '<button type="button" id="fttest" class="glass">Test steps</button><button type="button" id="ftanchor" class="glass">Feet anchor: on</button>');
-$('#fttest').addEventListener('click', e => {
-  e.stopPropagation(); voice.stop();
-  const chain = ['idle_shift_weight', 'talk_casual_attitude', 'idle_bored_nails', 'talk_sassy', 'idle_swat_fly', 'talk_frustrated', 'idle_shift_weight'].filter(n => avatar.clips?.[n]);
-  const next = i => { if (i >= chain.length) { avatar.play(avatar.idleClip, 0.6); return; } avatar.playOnce(chain[i], 0.55, () => next(i + 1)); };
-  next(0);
+// TEST (temporary): a chain of moves to watch transitions, plus switches for the blending
+document.body.insertAdjacentHTML('beforeend', '<div id="bltest"><button type="button" class="glass" data-b="run">Test steps</button><button type="button" class="glass" data-b="mode">Blend: inertial</button><button type="button" class="glass" data-b="hl">Settle: 0.12s</button><button type="button" class="glass" data-b="foot">Foot lock: on</button></div>');
+$('#bltest').addEventListener('click', e => {
+  const b = e.target.closest('[data-b]'); if (!b) return; e.stopPropagation(); const B = avatar.blend;
+  if (b.dataset.b === 'run') {
+    voice.stop();
+    const chain = ['idle_shift_weight', 'talk_casual_attitude', 'idle_bored_nails', 'talk_sassy', 'idle_swat_fly', 'talk_frustrated', 'idle_shift_weight'].filter(n => avatar.clips?.[n]);
+    const next = i => { if (i >= chain.length) { avatar.play(avatar.idleClip, 0.6); return; } avatar.playOnce(chain[i], 0.55, () => next(i + 1)); };
+    next(0);
+  } else if (b.dataset.b === 'mode') { B.inertial = !B.inertial; b.textContent = 'Blend: ' + (B.inertial ? 'inertial' : 'cross-fade'); }
+  else if (b.dataset.b === 'hl') { const o = [0.08, 0.12, 0.18, 0.25]; B.halfLife = o[(o.indexOf(B.halfLife) + 1) % o.length]; b.textContent = `Settle: ${B.halfLife}s`; }
+  else { B.footLock = !B.footLock; b.textContent = 'Foot lock: ' + (B.footLock ? 'on' : 'off'); }
 });
-$('#ftanchor').addEventListener('click', e => { e.stopPropagation(); avatar.feetOff = !avatar.feetOff; e.currentTarget.textContent = 'Feet anchor: ' + (avatar.feetOff ? 'off' : 'on'); });
 document.body.insertAdjacentHTML('beforeend', '<div id="lids"><i></i><i></i></div><div id="kissmark"></div>');
 // your eyelids (kiss close): dark closing in from top and bottom with soft, curved edges
 // after each kiss: kiss cam ends with rosy cheeks as she pulls back; kiss close ends with hearts once the camera is home

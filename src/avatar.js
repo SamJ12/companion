@@ -13,6 +13,26 @@ import { openModel } from './importer.js';
 // Which motion-capture clip plays for each mood (added as clips arrive).
 export const EMO_CLIPS = { angry: 'angry', sad: 'defeated', tired: 'defeated' };
 // Idle groups per body style; the avatar rotates through them so it never looks frozen.
+// quaternion <-> rotation vector (axis * angle), for blending offsets as springs
+function qlog(q) {
+  if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+  const s = Math.sqrt(q.x * q.x + q.y * q.y + q.z * q.z); if (s < 1e-8) return new THREE.Vector3();
+  const a = 2 * Math.atan2(s, q.w); return new THREE.Vector3(q.x, q.y, q.z).multiplyScalar(a / s);
+}
+function qexp(v) { const a = v.length(); return a < 1e-8 ? new THREE.Quaternion() : new THREE.Quaternion().setFromAxisAngle(v.clone().multiplyScalar(1 / a), a); }
+// two-bone leg IK (thigh -> knee -> ankle) in world space: bend the knee to the right length, swing the thigh onto the target
+function legIK(up, lo, ft, T, scene) {
+  const a = up.getWorldPosition(new THREE.Vector3()), b = lo.getWorldPosition(new THREE.Vector3()), c = ft.getWorldPosition(new THREE.Vector3());
+  const lab = a.distanceTo(b), lbc = b.distanceTo(c), lat = Math.min(Math.max(a.distanceTo(T), 0.02), lab + lbc - 0.002);
+  const ba = a.clone().sub(b).normalize(), bc = c.clone().sub(b).normalize();
+  const cur = Math.acos(Math.min(1, Math.max(-1, ba.dot(bc)))), want = Math.acos(Math.min(1, Math.max(-1, (lab * lab + lbc * lbc - lat * lat) / (2 * lab * lbc))));
+  let axis = ba.clone().cross(bc); if (axis.lengthSq() < 1e-8) axis = new THREE.Vector3(1, 0, 0).applyQuaternion(scene.getWorldQuaternion(new THREE.Quaternion()));
+  axis.normalize();
+  const rotW = (bone, qw) => { const pq = bone.parent.getWorldQuaternion(new THREE.Quaternion()), wq = bone.getWorldQuaternion(new THREE.Quaternion()); bone.quaternion.copy(pq.invert().multiply(qw.multiply(wq))); bone.updateMatrixWorld(true); };
+  rotW(lo, new THREE.Quaternion().setFromAxisAngle(axis, want - cur));
+  ft.getWorldPosition(c);
+  rotW(up, new THREE.Quaternion().setFromUnitVectors(c.clone().sub(a).normalize(), T.clone().sub(a).normalize()));
+}
 export const IDLE_SETS = { feminine: ['idle_default'], masculine: ['breathing_idle'] };
 // Idle director: little moments that play once on top of the standard idle, picked by how long you've been quiet.
 //   when: quiet seconds needed; p: chance per idle loop; cd: cooldown seconds; night: extra chance late at night
@@ -267,6 +287,8 @@ export class Avatar {
     for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'])
       this.bones[n] = vrm.humanoid.getNormalizedBoneNode(n);
     this.hipsRest = this.bones.hips.position.clone();
+    this.blend = this.blend || { inertial: true, halfLife: 0.12, footLock: true };
+    this._inert = this._foot = null; this._lastQ = this._prevQ = null;
     this.mixer = null; this.action = null; this.animActive = false; this.cleanQ = null; this.talkClip = null; this.clips = null; this.pendingClip = null; this.performing = null;
     vrm.scene.updateMatrixWorld(true);
     this.hipsWorldH = this.bones.hips.getWorldPosition(new THREE.Vector3()).y - vrm.scene.getWorldPosition(new THREE.Vector3()).y;
@@ -375,30 +397,64 @@ export class Avatar {
     this.updateBaseIdle();
     if (this.idleClip) this.play(this.idleClip, 0);
   }
-  // ---------- Planted feet. When one move blends into the next, the two poses are mixed and her feet would glide
-  // over the floor. Like an animator checking frame by frame, we keep the foot she's standing on (the lower one)
-  // fixed to the floor and move her whole body with it: legs, hips and body stay one piece, the free foot moves as
-  // the move says, and when her weight passes to the other foot, that one becomes the anchor.
-  plantFeet(fade) {
-    if (!this.vrm?.humanoid || this.feetOff || !(fade > 0.05)) return;
-    this.anchor = { t: 0, until: fade, sup: this.anchor?.sup || null, pos: this.anchor?.pos || null };
-  }
-  _anchor(dt) {
-    const A = this.anchor, h = this.vrm.humanoid, root = this.vrm.scene;
-    const L = h.getRawBoneNode('leftFoot')?.getWorldPosition(new THREE.Vector3()), R = h.getRawBoneNode('rightFoot')?.getWorldPosition(new THREE.Vector3());
-    if (!L || !R) { this.anchor = null; return; }
-    // the foot carrying her weight: the lower one (with a little hysteresis so it doesn't flicker)
-    let sup = A.sup; const ly = L.y, ry = R.y;
-    if (!sup || (sup === 'L' && ly > ry + 0.012) || (sup === 'R' && ry > ly + 0.012)) { sup = ly <= ry ? 'L' : 'R'; A.pos = null; }
-    A.sup = sup; const F = sup === 'L' ? L : R;
-    if (A.pos) {
-      root.position.x += A.pos.x - F.x; root.position.z += A.pos.z - F.z;
-      // she may shift a little around her spot, but never wander off it
-      const r = Math.hypot(root.position.x, root.position.z), MAX = 0.18; if (r > MAX) { root.position.x *= MAX / r; root.position.z *= MAX / r; }
-      root.updateMatrixWorld(true);
+  // ---------- Grounded transitions
+  // Instead of cross-fading two clips (which mixes two poses and makes feet and limbs float and slide), the new
+  // clip takes over at once and the difference from where the body actually was is carried as an offset that
+  // dies away like a critically damped spring, keeping the body's momentum (inertialization). Meanwhile the foot
+  // she's standing on is locked to the floor with two-bone leg IK, so it can't skate while the body settles.
+  // Tunable (and switchable) for testing: avatar.blend.
+  _switch(next, fade) {
+    const B = this.blend;
+    if (B.inertial && this.action && this.action !== next && this._lastQ) {
+      this._inertStart();
+      this.action.stop(); next.setEffectiveWeight(1); next.play();
+    } else {
+      if (this.action && this.action !== next) next.crossFadeFrom(this.action, fade, false); else next.fadeIn(fade);
+      next.play();
+      if (B.footLock && this.action && this.action !== next) this._lockFoot(fade + 0.1);
     }
-    else A.pos = new THREE.Vector3(F.x, 0, F.z);
-    A.t += dt; if (A.t > A.until) this.anchor = null;
+  }
+  _inertStart() {
+    const src = {}, vel = {}, dtl = Math.max(1 / 240, this._lastDt || 1 / 60), q = new THREE.Quaternion();
+    for (const n in this._lastQ) {
+      src[n] = this._lastQ[n].clone();
+      const pv = this._prevQ?.[n]; vel[n] = pv ? qlog(q.copy(this._lastQ[n]).multiply(pv.clone().invert())).multiplyScalar(1 / dtl) : new THREE.Vector3();
+    }
+    const hp = this._lastHips?.clone(), hv = this._lastHips && this._prevHips ? this._lastHips.clone().sub(this._prevHips).multiplyScalar(1 / dtl) : new THREE.Vector3();
+    this._inert = { t: 0, src, vel, hp, hv, ready: false };
+    if (this.blend.footLock) this._lockFoot(this.blend.halfLife * 3);
+  }
+  _inertApply(dt) {
+    const I = this._inert, hl = Math.max(0.02, this.blend.halfLife), y = (4 * Math.LN2 / hl) / 2;
+    if (!I.ready) {   // first frame of the new clip: the offsets (where the body was, minus where the new clip starts)
+      I.x0 = {}; I.v0 = {};
+      for (const n in I.src) { const b = this.bones[n]; if (!b) continue; I.x0[n] = qlog(I.src[n].clone().multiply(b.quaternion.clone().invert())); I.v0[n] = I.vel[n]; }
+      const hb = this.bones.hips; if (hb && I.hp) { I.hx0 = I.hp.clone().sub(hb.position); I.hv0 = I.hv.clone(); }
+      I.ready = true;
+    }
+    I.t += dt; const t = I.t, e = Math.exp(-y * t);
+    const decay = (x0, v0) => x0.clone().add(v0.clone().add(x0.clone().multiplyScalar(y)).multiplyScalar(t)).multiplyScalar(e);
+    for (const n in I.x0) { const b = this.bones[n]; if (b) b.quaternion.premultiply(qexp(decay(I.x0[n], I.v0[n]))); }
+    if (I.hx0) this.bones.hips.position.add(decay(I.hx0, I.hv0));
+    if (t > hl * 6) this._inert = null;
+  }
+  // Foot lock: pin the grounded foot where it is (two-bone IK on the leg), then hand it back smoothly
+  _lockFoot(hold) {
+    const h = this.vrm?.humanoid; if (!h) return;
+    const L = h.getRawBoneNode('leftFoot'), R = h.getRawBoneNode('rightFoot'); if (!L || !R) return;
+    const pl = L.getWorldPosition(new THREE.Vector3()), pr = R.getWorldPosition(new THREE.Vector3());
+    const left = pl.y <= pr.y, ft = left ? L : R;
+    this._foot = { t: 0, hold, ft, up: h.getRawBoneNode(left ? 'leftUpperLeg' : 'rightUpperLeg'), lo: h.getRawBoneNode(left ? 'leftLowerLeg' : 'rightLowerLeg'),
+      pos: left ? pl : pr, rot: ft.getWorldQuaternion(new THREE.Quaternion()) };
+  }
+  _footApply(dt) {
+    const F = this._foot; F.t += dt;
+    const u = Math.min(1, Math.max(0, (F.t - F.hold) / 0.3)), w = 1 - u * u * (3 - 2 * u);
+    if (w <= 0) { this._foot = null; return; }
+    const anim = F.ft.getWorldPosition(new THREE.Vector3()), animRot = F.ft.getWorldQuaternion(new THREE.Quaternion());
+    legIK(F.up, F.lo, F.ft, anim.clone().lerp(F.pos, w), this.vrm.scene);
+    const pq = F.ft.parent.getWorldQuaternion(new THREE.Quaternion());
+    F.ft.quaternion.copy(pq.invert().multiply(animRot.slerp(F.rot, w))); F.ft.updateMatrixWorld(true);
   }
   play(name, fade = 0.6) {
     const clip = this.clips?.[name]; if (!clip || !this.mixer) return;
@@ -406,8 +462,7 @@ export class Avatar {
     if (this.action === next && next.isRunning()) return;
     next.reset().setLoop(THREE.LoopRepeat, Infinity); next.clampWhenFinished = false;
     next.setEffectiveTimeScale(1).setEffectiveWeight(1);
-    if (this.action && this.action !== next) { next.crossFadeFrom(this.action, fade, false); this.plantFeet(fade); } else next.fadeIn(fade);
-    next.play();
+    this._switch(next, fade);
     this.action = next; this.animActive = true; this.since = 0; this.onceDone = null;
   }
   // Play a clip one time, then call done() (used for idle moments, transitions and gestures).
@@ -416,8 +471,7 @@ export class Avatar {
     const next = this.mixer.clipAction(clip);
     next.reset().setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = true;
     next.setEffectiveTimeScale(1).setEffectiveWeight(1);
-    if (this.action && this.action !== next) { next.crossFadeFrom(this.action, fade, false); this.plantFeet(fade); } else next.fadeIn(fade);
-    next.play();
+    this._switch(next, fade);
     this.action = next; this.animActive = true; this.since = 0; this.onceDone = done || null;
     return true;
   }
@@ -1082,9 +1136,12 @@ export class Avatar {
     if (this.mixer) {
       // Undo last frame's additive layers first, so offsets can never pile up.
       if (this.cleanQ) for (const n in this.cleanQ) this.bones[n]?.quaternion.copy(this.cleanQ[n]);
+      if (this._hipsClean && this.bones.hips) this.bones.hips.position.copy(this._hipsClean);
       this.mixer.update(dt);
       this.cleanQ = this.cleanQ || {};
       for (const n in this.bones) { const b = this.bones[n]; if (b) (this.cleanQ[n] || (this.cleanQ[n] = b.quaternion.clone())).copy(b.quaternion); } this.since = (this.since || 0) + dt;
+      if (this.bones.hips) this._hipsClean = (this._hipsClean || new THREE.Vector3()).copy(this.bones.hips.position);
+      if (this._inert) this._inertApply(dt);
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
       // idle moments on a random schedule (not tied to the idle's loop), so nothing feels like one long chain
       if (!this.nextMomentAt) this.planNextMoment();
@@ -1276,7 +1333,11 @@ export class Avatar {
       this.sbAcc = Math.min((this.sbAcc || 0) + dt, 0.1);
       const st = 1 / (this.sbHz || 90); while (this.sbAcc >= st) { sb.update(st); this.sbAcc -= st; }
     } else vrm.update(dt);
-    if (this.anchor) this._anchor(dt);
+    if (this._foot) this._footApply(dt);
+    if (this.mixer && this.bones) {
+      this._prevQ = this._lastQ; this._lastQ = {}; for (const n in this.bones) { const b = this.bones[n]; if (b) this._lastQ[n] = b.quaternion.clone(); }
+      this._prevHips = this._lastHips; this._lastHips = this.bones.hips?.position.clone(); this._lastDt = dt;
+    }
 
     // Camera ease
     if (this.camTarget) {

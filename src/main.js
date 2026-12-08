@@ -85,7 +85,7 @@ const toast = (msg, ms) => { const t = $('#toast'); msg = String(msg).replace(/\
 const MOOD = { neutral: 'calm', happy: 'happy', angry: 'annoyed', sad: 'sad', surprised: 'surprised', relaxed: 'relaxed', shy: 'flustered', tired: 'exhausted' };
 let moodNow = 'neutral';
 const setMood = e => { moodNow = e; $('#mood').textContent = MOOD[e] || e; avatar.setMoodLight(e); };
-const who = () => profile?.name ? `<b class="who">${esc(profile.name)}</b>` : '';
+const who = () => { if (!profile?.name) return ''; const c = packOf(current) || {}; const col = c.accent || c.portrait || ''; return `<b class="who"${col ? ` style="--acc:${esc(col)}"` : ''}>${esc(profile.name)}</b>`; };
 const says = (t) => caption(who() + esc(t));   // her own words: name on top
 const caption = (html) => { const c = $('#caption'); if (!prefs.captions || !html) { c.classList.add('off'); return; } c.innerHTML = html; c.classList.remove('off'); };
 // Progress rings: always show a little arc + a glowing tip so you can see where you are.

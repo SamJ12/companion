@@ -13,6 +13,7 @@ import { openModel } from './importer.js';
 // Which motion-capture clip plays for each mood (added as clips arrive).
 export const EMO_CLIPS = { angry: 'angry', sad: 'defeated', tired: 'defeated' };
 // Idle groups per body style; the avatar rotates through them so it never looks frozen.
+export const MM_BONES = [['hips',2],['spine',1],['chest',1],['neck',0.5],['head',0.5],['leftUpperArm',1.5],['leftLowerArm',1],['leftHand',0.4],['rightUpperArm',1.5],['rightLowerArm',1],['rightHand',0.4],['leftUpperLeg',2],['leftLowerLeg',1.5],['rightUpperLeg',2],['rightLowerLeg',1.5]];
 export const IDLE_SETS = { feminine: ['idle_default'], masculine: ['breathing_idle'] };
 // Idle director: little moments that play once on top of the standard idle, picked by how long you've been quiet.
 //   when: quiet seconds needed; p: chance per idle loop; cd: cooldown seconds; night: extra chance late at night
@@ -133,6 +134,7 @@ function liteImages(cap) {
 export class Avatar {
   constructor(canvas) {
     this.sfx = new SpeechFX();   // her voice drives brows, nods and glances while she talks
+    this.mmOn = !/[?&]nomm/.test(location.search);   // motion matching on transitions
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.phone = matchMedia('(pointer: coarse)').matches;
@@ -375,13 +377,50 @@ export class Avatar {
     this.updateBaseIdle();
     if (this.idleClip) this.play(this.idleClip, 0);
   }
+  // ---- Motion matching (Clavet/Büttner, Ubisoft): when switching to a clip, don't start it at frame 0.
+  // Search the clip for the moment whose pose and movement are closest to what her body is doing right now, and start there.
+  // The normal crossfade then only has a tiny gap to cover, so limbs don't swing across or snap. ?nomm turns it off.
+  _mmDb(clip) {
+    if (clip.userData.mm) return clip.userData.mm;
+    const fps = 30, n = Math.max(1, Math.floor(clip.duration * fps) + 1), bones = [];
+    for (const [b, w] of MM_BONES) {
+      const node = this.bones[b]; const tr = node && clip.tracks.find(t => t.name === node.name + '.quaternion');
+      if (tr) bones.push({ b, w, it: tr.createInterpolant() });
+    }
+    const frames = [];
+    for (let i = 0; i < n; i++) { const t = Math.min(clip.duration, i / fps), f = new Float32Array(bones.length * 4); bones.forEach((x, j) => f.set(x.it.evaluate(t), j * 4)); frames.push(f); }
+    return (clip.userData.mm = { fps, n, bones: bones.map(x => [x.b, x.w]), frames });
+  }
+  _mmDist(db, f, pose) {
+    let c = 0;
+    db.bones.forEach(([b, w], j) => { const q = pose[b]; if (!q) return; const d = Math.abs(f[j*4]*q.x + f[j*4+1]*q.y + f[j*4+2]*q.z + f[j*4+3]*q.w); c += w * (1 - Math.min(1, d)); });
+    return c;
+  }
+  // Best start time in [from, to] of clip; null when matching is off or there's no pose to match yet.
+  mmStart(clip, from = 0, to = clip.duration, loop = false) {
+    if (!this.mmOn || !this.cleanQ || !this.cleanQ.hips) return null;
+    const db = this._mmDb(clip), H = this.mmHist, age = H ? Math.min(0.4, performance.now() / 1000 - H.at) : 0;
+    let best = null, bc = Infinity;
+    const i0 = Math.max(0, Math.floor(from * db.fps)), i1 = Math.min(db.n - 1, Math.ceil(to * db.fps));
+    for (let i = i0; i <= i1; i++) {
+      let c = this._mmDist(db, db.frames[i], this.cleanQ);
+      if (H && age > 0.05) {   // movement: where she was a moment ago must match where the clip was a moment before
+        let k = i - Math.round(age * db.fps); if (k < 0) k = loop ? ((k % db.n) + db.n) % db.n : 0;
+        c += 0.6 * this._mmDist(db, db.frames[k], H.pose);
+      }
+      if (c < bc) { bc = c; best = i / db.fps; }
+    }
+    return best;
+  }
   play(name, fade = 0.6) {
     const clip = this.clips?.[name]; if (!clip || !this.mixer) return;
     const next = this.mixer.clipAction(clip);
     if (this.action === next && next.isRunning()) return;
     next.reset().setLoop(THREE.LoopRepeat, Infinity); next.clampWhenFinished = false;
     next.setEffectiveTimeScale(1).setEffectiveWeight(1);
-    if (this.action && this.action !== next) next.crossFadeFrom(this.action, fade, false); else next.fadeIn(fade);
+    const from = this.action;
+    if (from && from !== next) next.crossFadeFrom(from, fade, false); else next.fadeIn(fade);
+    if (from && from !== next) { const t = this.mmStart(clip, 0, clip.duration, true); if (t != null) next.time = t; }
     next.play();
     this.action = next; this.animActive = true; this.since = 0; this.onceDone = null;
   }
@@ -417,7 +456,8 @@ export class Avatar {
       if (alt && alt !== prev) this.talk(alt); else this.backToIdle(0.6);
     });
     if (!ok) return false;
-    this.action.time = d > 8 ? Math.random() * (d - 5) : 0;   // long clips: start somewhere in the middle; it still only plays to the end once
+    const mt = this.mmStart(this.clips[clip], 0, d > 8 ? d - 5 : Math.min(1, d * 0.3));
+    this.action.time = mt != null ? mt : d > 8 ? Math.random() * (d - 5) : 0;   // long clips: start somewhere in the middle; it still only plays to the end once
     this.action.setEffectiveTimeScale(0.94 + Math.random() * 0.12);
     this.talkClip = clip;
     return true;
@@ -445,7 +485,7 @@ export class Avatar {
     this.momentPlaying = null; this.play(this.idleClip, fade);
     // pick up the idle at a random point and a slightly different speed, so returns never look identical
     const act = this.action, d = act?.getClip().duration || 0;
-    if (act && d) { act.time = Math.random() * d; act.setEffectiveTimeScale(0.94 + Math.random() * 0.1); }
+    if (act && d) { if (!this.mmOn || act.time === 0) act.time = Math.random() * d; act.setEffectiveTimeScale(0.94 + Math.random() * 0.1); }
     this.planNextMoment();
   }
   planNextMoment(min = 4, max = 10) { this.nextMomentAt = performance.now() / 1000 + min + Math.random() * (max - min); }
@@ -1059,6 +1099,8 @@ export class Avatar {
       if (this.cleanQ) for (const n in this.cleanQ) this.bones[n]?.quaternion.copy(this.cleanQ[n]);
       this.mixer.update(dt);
       this.cleanQ = this.cleanQ || {};
+      const nowS = performance.now() / 1000;
+      if (this.cleanQ.hips && (!this.mmHist || nowS - this.mmHist.at >= 0.15)) { const H = this.mmHist || (this.mmHist = { pose: {}, at: 0 }); for (const n in this.cleanQ) (H.pose[n] || (H.pose[n] = new THREE.Quaternion())).copy(this.cleanQ[n]); H.at = nowS; }
       for (const n in this.bones) { const b = this.bones[n]; if (b) (this.cleanQ[n] || (this.cleanQ[n] = b.quaternion.clone())).copy(b.quaternion); } this.since = (this.since || 0) + dt;
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
       // idle moments on a random schedule (not tied to the idle's loop), so nothing feels like one long chain

@@ -9,6 +9,8 @@ import { Bond, UNLOCKS, LEVEL_XP, extractBond, guessBond, guessFacts } from './b
 import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
 import { MoodDay, NEEDS, tasteOf, MULT, fitOf } from './mood.js';
+import { createGame } from './game.js';
+let game = null, gameTalk = false;   // Mind Cards (game.js): while it runs, only the game makes her speak
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -252,7 +254,7 @@ const fxGate = { last: 0, kind: '' };
 // Staged moments (kiss cam, kiss close, kick): a strict sequence. Starting one clears every effect and stops any
 // other one; nothing else may appear while it runs or for a few seconds after its own last effect.
 let stage = null, stageQuietUntil = 0;
-const stageQuiet = () => !!stage || Date.now() < stageQuietUntil;
+const stageQuiet = () => !!stage || !!game?.on || Date.now() < stageQuietUntil;
 function startStage(name) {
   avatar.stopStage(); stopStamp(); manpu.clear(); voice.stop(); voice.unlock?.();
   stage = name; stageQuietUntil = 0;
@@ -434,6 +436,7 @@ function karaoke(text, { dur = 0, chars, st } = {}) {
   }
 }
 async function perform(reply) {
+  if (game?.on && !gameTalk) return;   // nothing else talks over the game
   voice.stop();   // never two voices: whatever she was saying stops before the new line
   const my = ++runId; speakRun = my; clearTimeout(chipsHideT); if (!chipEl.querySelector('.row.answers')) hideChips();   // her questions' answers stay, even if you tap her
   const parts = parseReply(reply);
@@ -504,6 +507,7 @@ function showTiming() {
 let queued = null;   // a message you sent while she was still thinking: it goes next, never lost
 async function send(text) {
   text = text.trim(); if (!text) return;
+  if (game?.on) return game.input(text);
   if (busy) { queued = text; toast('Got it, one sec'); return; }
   try { await sendNow(text); } catch (e) { console.warn(e); busy = false; caption(''); }
   finally { busy = false; if (queued) { const q = queued; queued = null; setTimeout(() => send(q), 150); } }
@@ -895,6 +899,7 @@ function hideChips() { chipEl.classList.remove('on'); document.body.classList.re
 const sheBusy = () => busy || isSpeaking() || !!avatar.performing || avatar.talkTarget > 0 || !!rec || !!mrec;
 function refreshChips(delay = 1400) {
   clearTimeout(chipsHideT); hideChips();
+  if (game?.on) return;
   chipsHideT = setTimeout(function wait() { if (mode !== 'home') return; const waitingOnYou = !!(pendingQ || pendingChoices?.length), bz = waitingOnYou ? (busy || isSpeaking() || !!avatar.performing || !!rec || !!mrec) : sheBusy(); if (bz) calmSince = Date.now(); if (bz || Date.now() - calmSince < (waitingOnYou ? 300 : 1800) || document.activeElement === $('#msg')) { chipsHideT = setTimeout(wait, 400); return; }
     // after she talks, bubbles only appear when she asked you something; otherwise you just talk (see wingman below)
     if (pendingQ) return showChips(pendingQ.a.map(a => ({ t: a, say: a, ic: '' })), null, true);
@@ -2409,6 +2414,15 @@ avatar.recipes = store.get('faces_' + current, null);   // faces tuned earlier s
 // ---------- boot
 $('#cname').textContent = profile.name;
 renderLevel(); applyScene(); setMood('neutral');
+game = createGame({
+  avatar, voice, ask, esc, toast, confetti, micTap, caption,
+  cfg: () => brainCfg, name: () => profile.name || packOf(current).name, persona: () => profile.persona,
+  accent: () => { const c = packOf(current) || {}; return /^#[0-9a-f]{6}$/i.test(c.accent || '') ? c.accent : /^#[0-9a-f]{6}$/i.test(c.portrait || '') ? c.portrait : '#ff7aa8'; },
+  say: async line => { gameTalk = true; try { voice.unlock(); await perform(line); } finally { gameTalk = false; } },
+  select: t => select(t), remember: f => { try { bond.remember(f); } catch { } },
+  prompt: t => { const m = $('#msg'); if (!m.dataset.ph) m.dataset.ph = m.placeholder; m.placeholder = t || m.dataset.ph; },
+});
+$('#gplay').addEventListener('click', () => game.start()); window.__game = game;
 avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__perform = r => perform(r); window.__runStage = k => runStage(k); window.__meter = (k, a) => meterAdd(k, a); window.__bond = bond; window.__lvup = l => levelUp(l); window.__music = music;
 (async () => {
   await migrate();

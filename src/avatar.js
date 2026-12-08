@@ -1076,6 +1076,38 @@ export class Avatar {
     else b.rotation.set(x * this.S, y, z * this.S);
   }
 
+  // ---- Game card: a real card in her right hand (back towards you). reveal() lifts it in front of her and flips it.
+  holdCard(o) {
+    if (this.card) { this.scene.remove(this.card.g); this.card.g.traverse(m => { m.material?.map?.dispose(); m.material?.dispose(); m.geometry?.dispose(); }); this.card = null; }
+    if (!o) return;
+    const W = 0.13, H = 0.19, g = new THREE.Group();
+    const face = (cv, ry) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: t, toneMapped: false, transparent: true })); m.rotation.y = ry; m.renderOrder = 5; g.add(m); return m; };
+    face(o.back, 0); face(o.front, Math.PI);
+    g.scale.setScalar(0.0001); this.scene.add(g);
+    this.card = { g, inn: 0, innT: 1, lift: 0, liftT: 0, flip: 0, flipT: 0, done: null };
+  }
+  cardReveal() { if (this.card) { this.card.liftT = 1; this.card.flipT = 1; } }
+  cardAway() { return new Promise(r => { if (!this.card) return r(); this.card.innT = 0; this.card.done = () => { this.holdCard(null); r(); }; }); }
+  _cardTick(dt) {
+    const c = this.card; if (!c || !this.vrm) return;
+    const h = this.vrm.humanoid, P = n => (h.getRawBoneNode(n) || h.getNormalizedBoneNode(n))?.getWorldPosition(new THREE.Vector3());
+    const ease = (v, to, k) => v + (to - v) * Math.min(1, dt * k);
+    c.inn = ease(c.inn, c.innT, 7); c.lift = ease(c.lift, c.liftT, 4); c.flip = ease(c.flip, c.flipT, 3.2);
+    if (c.innT === 0 && c.inn < 0.02 && c.done) { const d = c.done; c.done = null; d(); return; }
+    const hand = P('rightHand') || P('chest'), chest = P('upperChest') || P('chest') || hand, cam = this.camera.position;
+    if (!hand) return;
+    const toCam = cam.clone().sub(hand).normalize();
+    const held = hand.clone().addScaledVector(toCam, 0.05).add(new THREE.Vector3(0, 0.04, 0));
+    const toCam2 = cam.clone().sub(chest).normalize();
+    const shown = chest.clone().addScaledVector(toCam2, 0.28).add(new THREE.Vector3(0, -0.02, 0));
+    const k = c.lift * c.lift * (3 - 2 * c.lift);
+    c.g.position.copy(held.lerp(shown, k));
+    c.g.lookAt(cam);
+    c.g.rotateZ(0.22 * (1 - k)); c.g.rotateY(Math.PI * (c.flip * c.flip * (3 - 2 * c.flip)));
+    const pop = c.inn < 1 ? 1 - Math.pow(1 - c.inn, 3) : 1;
+    c.g.scale.setScalar(Math.max(0.0001, pop * (1 + 0.7 * k)));
+  }
   update() {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.t += dt;
@@ -1324,6 +1356,7 @@ export class Avatar {
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
     if (this.bdOld && !this.bd) this.bdIntro();
     this.autoQuality();
+    try { this._cardTick(dt); } catch { }
     this.renderer.render(this.scene, this.camera);
   }
 

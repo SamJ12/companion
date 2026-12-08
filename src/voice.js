@@ -329,25 +329,41 @@ export class Voice {
     const buf = await this.decode(ab); (this.mem = this.mem || new Map()).set(k, buf); return true;
   }
 
+  // Fish Audio reads delivery cues written into the text ([soft tone], [angry], [laughing]…). Each line gets the
+  // cue for the feeling it was written with; when she's simply at ease she sounds warm, soft and feminine (and
+  // flirty, if romance is on between you), never shouting by default.
+  fishStyle(text) {
+    const flirt = this.flirty;
+    const base = flirt ? '[soft tone][warm, flirty and a little teasing]' : '[soft tone][warm and friendly]';
+    const cue = { neutral: base, relaxed: base, happy: flirt ? '[delighted][soft tone]' : '[delighted]', shy: '[embarrassed][soft tone]', sad: '[sad][soft tone]',
+      angry: '[angry]', surprised: '[surprised]', tired: '[sleepy][soft tone]' }[this.tone || 'neutral'] || base;
+    // laughter in the words becomes real laughter
+    const t = text.replace(/\b(ha(ha)+|ahah\w*|lol)\b/gi, '[laughing] $1').replace(/\b(he(he)+|hihi\w*|tee-?hee)\b/gi, '[chuckling] $1');
+    return cue + ' ' + t;
+  }
+
   async fetchCloud(text) {
     let res;
     if (this.cfg.engine === 'fish') {
+      const styled = this.tone !== undefined && this.tone !== null ? this.fishStyle(text) : null;
       // Fish Audio: paid model first; out of credit (402) -> their free model, so a new key works right away
       if (!this.cfg.fishKey) throw new Error('no Fish Audio key');
       const ref = (this.cfg.fishVoice || '').trim().match(/[0-9a-f]{32}/i)?.[0];
       // No custom 'model' header first: Fish's browser (CORS) rules may not allow it, and without it the server
       // uses its standard model. Only if the account has no credit do we ask for the free model by header.
-      const tries = this.cfg.fishModel === 's2.1-pro-free' ? ['s2.1-pro-free', ''] : ['', 's2.1-pro-free'];
+      // cues need a model that understands [brackets] (S2.1); if that can't be reached, plain text on the standard model
+      const tries = styled ? (this.cfg.fishModel === 's2.1-pro-free' ? ['s2.1-pro-free', 's2.1-pro', ''] : ['s2.1-pro', 's2.1-pro-free', ''])
+        : this.cfg.fishModel === 's2.1-pro-free' ? ['s2.1-pro-free', ''] : ['', 's2.1-pro-free'];
       let netErr = null; res = null;
       for (const model of tries) {
         try {
           res = await this.fishFetch('https://api.fish.audio/v1/tts', {
             method: 'POST', headers: { Authorization: 'Bearer ' + this.cfg.fishKey, 'Content-Type': 'application/json', ...(model ? { model } : {}) },
-            body: JSON.stringify({ text, ...(ref ? { reference_id: ref } : {}), format: 'mp3', mp3_bitrate: 128, latency: 'balanced' }),
+            body: JSON.stringify({ text: styled && model ? styled : text, ...(ref ? { reference_id: ref } : {}), format: 'mp3', mp3_bitrate: 128, latency: 'balanced' }),
           });
         } catch (e) { netErr = e; res = null; continue; }
         if (res.ok) { this.cfg.fishModel = model; break; }
-        if (res.status !== 402 && res.status !== 403) break;
+        if (res.status !== 402 && res.status !== 403 && !styled) break;   // with cues: try the next model whatever went wrong
       }
       if (!res) throw new Error('Fish Audio refused the connection from this web app' + (netErr ? '' : ''));
       if (!res.ok) { let d = ''; try { const j = await res.json(); d = j.message || j.detail || (Array.isArray(j) ? j[0]?.msg : '') || ''; } catch { } throw new Error(res.status + (res.status === 402 ? ': out of Fish Audio credit' : res.status === 401 ? ': key not accepted' : d ? ': ' + String(d).slice(0, 140) : '')); }

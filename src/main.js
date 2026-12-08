@@ -476,7 +476,9 @@ async function perform(reply) {
       if (secret) secretUsed = true;
       if (c) { avatar.queueTalk(c); lastTalk = c; } else avatar.queueTalk(null);   // starts when her voice actually starts
     }
+    voice.tone = p.emotion || 'neutral'; voice.flirty = effMode() !== 'family' && romanceOn();   // how her voice should sound on this line
     const tV = performance.now(); voice.tFirst = null; await voice.speak(p.text);
+    voice.tone = null;
     if (!shown && my === runId) { voice.onPlay = null; caption(esc(p.text)); }   // nothing to say out loud (*action*): just show it
     if (timing && timing.voice == null && voice.tFirst) { timing.voice = voice.tFirst - tV; showTiming(); }
   }

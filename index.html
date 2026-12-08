@@ -1075,6 +1075,16 @@ body.game.typing #gbar{opacity:0;pointer-events:none;transform:translateX(-50%) 
 [data-tone=light] #gbar button.big.yes{color:#141419}
 #gbar button:active{transform:scale(.9)}
 #gbar .gst{font-weight:700}
+
+/* Mind Cards: her question pinned until you answer, fibs, XP */
+#gask{position:fixed;left:50%;bottom:calc(var(--sb) + 150px);transform:translate(-50%,12px) scale(.96);width:max-content;max-width:min(calc(100vw - 40px),360px);padding:10px 16px 12px;border-radius:20px;z-index:6;opacity:0;pointer-events:none;transition:opacity .3s,transform .45s cubic-bezier(.3,1.5,.5,1);text-align:left;font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
+#gask.on{opacity:1;transform:translate(-50%,0)}
+#gask small{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gacc);margin-bottom:2px}
+#gask b{font-size:17px;font-weight:800;line-height:1.25;color:var(--ink)}
+body.game #gask.on~#caption,body.game:has(#gask.on) #caption{opacity:0}
+.gfly.neg{color:#ff5a5a}.gfly.neg i{text-shadow:0 4px 0 #7a1010,0 10px 30px rgba(0,0,0,.45)}
+.gfly small{display:block;font-size:14px;font-weight:800;text-align:center;letter-spacing:.04em;text-transform:uppercase;margin-top:-4px}
+#gend .gxp{display:block;margin-top:12px;font-style:normal;font-size:14px;font-weight:800;color:var(--gacc)}
 </style>
 </head>
 <body>
@@ -1242,6 +1252,6 @@ body.game.typing #gbar{opacity:0;pointer-events:none;transform:translateX(-50%) 
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796769420"></script>
+<script src="app.js?v=1796770731"></script>
 </body>
 </html>

@@ -97,11 +97,12 @@ export function createGame(d) {
 <div id="gclues"></div>
 <div id="gbanner"><small></small><b></b></div>
 <div id="gstamp"></div>
+<div id="gask" class="glass"><small></small><b></b></div>
 <div id="gpick"><small>Pick a deck</small><div class="gtiles">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" class="glass" style="--dc:${DECK_COL[k]};--i:${i}"><span class="fan"><i></i><i></i><i></i></span><b>${k}</b><span>${DECKS[k].length} cards</span></button>`).join('')}</div></div>
 <div id="gcard" aria-label="Your card"><div class="cin"><div class="cf back"></div><div class="cf front"></div></div><span class="hint">Tap to peek</span></div>
-<div id="gend"><small>Final score</small><b class="gt"></b><span class="gsc"></span></div>
+<div id="gend"><small>Final score</small><b class="gt"></b><span class="gsc"></span><em class="gxp"></em></div>
 <div id="gbar" class="glass"></div>`);
-    ui = { stamp: $('#gstamp'), hud: $('#ghud'), clues: $('#gclues'), banner: $('#gbanner'), pickEl: $('#gpick'), card: $('#gcard'), end: $('#gend'), bar: $('#gbar') };
+    ui = { ask: $('#gask'), stamp: $('#gstamp'), hud: $('#ghud'), clues: $('#gclues'), banner: $('#gbanner'), pickEl: $('#gpick'), card: $('#gcard'), end: $('#gend'), bar: $('#gbar') };
     ui.hud.querySelector('.gx').addEventListener('click', () => stop(true));
     ui.pickEl.addEventListener('click', e => { const b = e.target.closest('[data-deck]'); if (b && S?.onPick) { b.classList.add('on'); const f = S.onPick; S.onPick = null; f(b.dataset.deck); } });
     ui.card.addEventListener('click', () => { if (!ui.card.classList.contains('corner')) return; ui.card.classList.add('peek'); sfx('flip'); clearTimeout(ui.peekT); ui.peekT = setTimeout(() => ui.card.classList.remove('peek'), 1800); });
@@ -131,11 +132,11 @@ export function createGame(d) {
     ui.hud.querySelector('.gturn').textContent = S.turn === 'you' ? 'Your guess' : S.turn === 'her' ? `${d.name()}'s guess` : S.deck || 'Get ready';
     ui.hud.querySelector('.gpips').innerHTML = S.turn ? Array.from({ length: QS }, (_, i) => `<i class="${i < QS - S.qLeft ? 'used' : ''}"></i>`).join('') + `<em>${S.qLeft}</em>` : '';
   }
-  function points(who, n) {
+  function points(who, n, note = '') {
     const cell = ui.hud.querySelector(`[data-s="${who}"]`), num = cell.querySelector('b'), from = S.score[who];
-    S.score[who] += n; const to = S.score[who];
-    const p = document.createElement('div'); p.className = 'gfly ' + who; p.innerHTML = pop('+' + n); document.body.appendChild(p);
-    sfx(who === 'you' ? 'point' : 'miss');
+    S.score[who] = Math.max(0, S.score[who] + n); const to = S.score[who];
+    const p = document.createElement('div'); p.className = 'gfly ' + who + (n < 0 ? ' neg' : ''); p.innerHTML = pop((n < 0 ? '−' + -n : '+' + n)) + (note ? `<small>${esc(note)}</small>` : ''); document.body.appendChild(p);
+    sfx(n < 0 ? 'miss' : who === 'you' ? 'point' : 'miss');
     setTimeout(() => {
       const r = num.getBoundingClientRect(), q = p.getBoundingClientRect();
       const dx = r.left + r.width / 2 - (q.left + q.width / 2), dy = r.top + r.height / 2 - (q.top + q.height / 2);
@@ -153,6 +154,11 @@ export function createGame(d) {
   function stamp(ans) {
     const t = ans === 'yes' ? 'Yes!' : ans === 'no' ? 'Nope' : 'Kind of';
     ui.stamp.className = ''; ui.stamp.innerHTML = pop(t); void ui.stamp.offsetWidth; ui.stamp.className = 'on ' + ans.replace(/\s/g, '');
+  }
+  function pin(q) {
+    if (!q) { ui.ask.classList.remove('on'); return; }
+    ui.ask.querySelector('small').textContent = d.name(); ui.ask.querySelector('b').textContent = q;
+    ui.ask.classList.remove('on'); void ui.ask.offsetWidth; ui.ask.classList.add('on');
   }
   async function banner(top, big) {
     ui.banner.querySelector('small').textContent = top; ui.banner.querySelector('b').innerHTML = pop(big);
@@ -208,7 +214,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     if (d.cfg().provider === 'demo') { d.toast('The game needs an AI brain. Add one in Settings › Brain.'); return; }
     build(); d.voice.unlock(); d.voice.stop();
     document.documentElement.style.setProperty('--gacc', d.accent());
-    S = { id: ++gid, score: { you: 0, her: 0 }, round: 0, turn: null, deck: null, used: new Set(), clues: [], qLeft: QS, mode: '' };
+    S = { id: ++gid, liesTotal: 0, score: { you: 0, her: 0 }, round: 0, turn: null, deck: null, used: new Set(), clues: [], qLeft: QS, mode: '' };
     const id = S.id;
     ui.clues.innerHTML = ''; ui.end.classList.remove('on'); ui.card.className = '';
     document.body.classList.add('game'); d.select('home'); hud(); bar('wait', 'Shuffling');
@@ -218,7 +224,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
   }
   async function play(id) {
     if (!alive(id)) return;
-    S.score = { you: 0, her: 0 }; S.round = 0; S.turn = null; S.used = new Set(); hud();
+    S.score = { you: 0, her: 0 }; S.liesTotal = 0; S.round = 0; S.turn = null; S.used = new Set(); hud();
     ui.end.classList.remove('on'); ui.clues.innerHTML = '';
     // pick a deck
     bar('wait', 'Pick a deck');
@@ -282,7 +288,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
 
   // You hold a card, she guesses.
   async function yourCard(id) {
-    S.turn = 'her'; S.qLeft = QS; S.clues = []; S.qa = []; ui.clues.innerHTML = ''; hud();
+    S.turn = 'her'; S.qLeft = QS; S.clues = []; S.qa = []; S.mine = []; ui.clues.innerHTML = ''; hud();
     await banner(`Round ${S.round}`, `${d.name()}'s guess!`); if (!alive(id)) return;
     S.word = draw();
     ui.card.querySelector('.back').style.backgroundImage = `url(${cardCanvas('back').toDataURL()})`;
@@ -302,14 +308,16 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
       if (!j || !j.say) { d.caption(''); if (++fails >= 3) { d.toast('Her brain isn\'t answering. Check Settings › Brain.'); break; } d.toast('She got distracted. Trying again.'); await wait(800); continue; }
       const type = S.qLeft === 1 ? 'guess' : j.type === 'guess' ? 'guess' : 'ask', emo = EMO.includes(j.emotion) ? j.emotion : 'happy';
       const short = String(j.clue || j.say).replace(/\s+/g, ' ').trim().slice(0, 28);
+      pin(j.say);   // her question stays on screen until you answer it
       await say(`[${emo}] ${j.say}`, id); if (!alive(id)) return;
       const a = await new Promise(r => { S.answer = r; bar(type === 'guess' ? 'judge' : 'answer'); });
-      if (!alive(id)) return; S.answer = null;
+      pin(null); if (!alive(id)) return; S.answer = null;
       S.qLeft--; hud();
       if (type === 'guess' && a === 'right') { won = true; break; }
       const ans = type === 'guess' ? 'no' : a;
       clue(type === 'guess' ? short.replace(/\?*$/, '?') : short, ans); sfx('tick');
       S.qa.push({ type, q: type === 'guess' ? short : j.say, a: type === 'guess' ? 'wrong' : ans });
+      if (type !== 'guess') S.mine.push({ q: j.say, a: ans });
       if (type === 'guess' && S.qLeft > 0) { bar('wait', ''); await say(pick(['[sad] Hm. Not that.', '[relaxed] No? Okay, okay.', '[surprised] Really? Hm.']), id); }
     }
     if (!alive(id)) return;
@@ -317,7 +325,25 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     ui.card.className = 'deal face reveal'; sfx('flip');
     if (won) { points('her', S.qLeft + 1); await say(pick(LINES.sheWins), id); }
     else { points('you', STUMP); await say(pick(LINES.sheStumped(S.word)), id); }
-    await wait(1200); ui.card.className = 'gone'; await wait(450); ui.card.className = '';
+    if (!alive(id)) return;
+    await honesty(id);
+    await wait(900); ui.card.className = 'gone'; await wait(450); ui.card.className = '';
+  }
+
+  // With the card face-up, she checks your answers. Each clear lie costs you points.
+  const LIE = 2;
+  async function honesty(id) {
+    const list = S.mine.filter(m => m.a !== 'kind of'); if (!list.length) return;
+    const j = await llm(`You check a guessing game for honesty. The card was "${S.word}" (category ${S.deck}). For each question below, decide if the user's answer was clearly false for a typical ${S.word.toLowerCase()}. Only count answers that are plainly wrong, not debatable ones.
+Reply ONLY with JSON: {"lies":[question numbers that were clearly false],"say":"what ${d.name()} says, in character, max 14 words: if there were lies, call one out playfully by name (e.g. 'You said yes to red meat!'); if none, praise their honesty"}`,
+      list.map((m, i) => `${i + 1}. "${m.q}" → user answered ${m.a}`).join('\n'));
+    if (!alive(id) || !j) return;
+    const lies = [...new Set((j.lies || []).map(Number).filter(n => n >= 1 && n <= list.length))];
+    if (lies.length) {
+      S.liesTotal = (S.liesTotal || 0) + lies.length;
+      points('you', -LIE * lies.length, lies.length > 1 ? `${lies.length} fibs` : 'fib');
+      await say(`[angry] ${j.say || 'Hey! Some of your answers were lies.'}`, id);
+    } else if (j.say) await say(`[happy] ${j.say}`, id);
   }
 
   async function finish(id) {
@@ -325,7 +351,11 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     const { you, her } = S.score, res = you > her ? 'you' : her > you ? 'her' : 'draw';
     ui.end.querySelector('.gt').innerHTML = pop(res === 'you' ? 'You win!' : res === 'her' ? `${d.name()} wins!` : 'Draw!');
     ui.end.querySelector('.gsc').innerHTML = `<span class="${res === 'you' ? 'w' : ''}"><small>You</small>${you}</span><span class="${res === 'her' ? 'w' : ''}"><small>${esc(d.name())}</small>${her}</span>`;
+    // finishing a whole game together is worth real XP, winning it far more
+    const xp = 12 + (res === 'you' ? 18 : 0);
+    ui.end.querySelector('.gxp').textContent = `+${xp} XP${S.liesTotal ? ` · ${S.liesTotal} fib${S.liesTotal > 1 ? 's' : ''} caught` : ''}`;
     ui.end.classList.add('on'); bar('wait', '');
+    setTimeout(() => d.xp(xp), 900);
     if (res === 'you') { sfx('win'); d.confetti(3200); } else sfx(res === 'her' ? 'point' : 'tick');
     d.remember([`Played Mind Cards (a card guessing game) together: ${res === 'you' ? 'the user won' : res === 'her' ? 'you won' : 'it was a draw'}, ${you}-${her}`]);
     await say(pick(res === 'you' ? LINES.youWinGame : res === 'her' ? LINES.sheWinsGame : LINES.draw), id);
@@ -361,7 +391,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     if (!S) return;
     const id = S.id; S.turnDone?.({ won: false }); S.answer?.('wrong'); S.onPick?.(null);
     S = null; d.voice.stop(); d.caption(''); d.prompt(null);
-    d.avatar.holdCard(null);
+    d.avatar.holdCard(null); ui.ask.classList.remove('on');
     ui.end.classList.remove('on'); ui.pickEl.classList.remove('on'); ui.card.className = ''; ui.clues.innerHTML = '';
     document.body.classList.remove('game'); d.select('home');
     if (early && id) d.say(pick(LINES.leave), true);

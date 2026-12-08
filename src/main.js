@@ -1015,6 +1015,7 @@ $('#stage').addEventListener('click', e => {
   setTimeout(() => { if (lastTap === now && !busy && mode === 'home') onTouch(avatar.hitTest(x, y)); }, 330);
 });
 function onTouch(part) {
+  if (game?.on) return;   // no poke reactions mid-game: they'd bury her question
   if (!part) return;  // tapped the background: nothing
   const now = Date.now();
   if (now - touch.last > 25000) touch.n = 0;  // she calms down after a while
@@ -2419,7 +2420,7 @@ game = createGame({
   cfg: () => brainCfg, name: () => profile.name || packOf(current).name, persona: () => profile.persona,
   accent: () => { const c = packOf(current) || {}; return /^#[0-9a-f]{6}$/i.test(c.accent || '') ? c.accent : /^#[0-9a-f]{6}$/i.test(c.portrait || '') ? c.portrait : '#ff7aa8'; },
   say: async line => { gameTalk = true; try { voice.unlock(); await perform(line); } finally { gameTalk = false; } },
-  select: t => select(t), remember: f => { try { bond.remember(f); } catch { } },
+  select: t => select(t), remember: f => { try { bond.remember(f); } catch { } }, xp: n => addXP(n),
   prompt: t => { const m = $('#msg'); if (!m.dataset.ph) m.dataset.ph = m.placeholder; m.placeholder = t || m.dataset.ph; },
 });
 $('#gplay').addEventListener('click', () => game.start()); window.__game = game;

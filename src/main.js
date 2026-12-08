@@ -85,6 +85,8 @@ const toast = (msg, ms) => { const t = $('#toast'); msg = String(msg).replace(/\
 const MOOD = { neutral: 'calm', happy: 'happy', angry: 'annoyed', sad: 'sad', surprised: 'surprised', relaxed: 'relaxed', shy: 'flustered', tired: 'exhausted' };
 let moodNow = 'neutral';
 const setMood = e => { moodNow = e; $('#mood').textContent = MOOD[e] || e; avatar.setMoodLight(e); };
+const who = () => profile?.name ? `<b class="who">${esc(profile.name)}</b>` : '';
+const says = (t) => caption(who() + esc(t));   // her own words: name on top
 const caption = (html) => { const c = $('#caption'); if (!prefs.captions || !html) { c.classList.add('off'); return; } c.innerHTML = html; c.classList.remove('off'); };
 // Progress rings: always show a little arc + a glowing tip so you can see where you are.
 const ringFrac = f => Math.max(0.04, Math.min(1, f));
@@ -225,11 +227,11 @@ async function levelUp(l, test = false) {
   if (d) { lastDance = d; avatar.perform(d, 1, 'gesture_blow_kiss'); }
   const dd = d ? avatar.clips[d].duration || 4 : 0, kd = avatar.clips.gesture_blow_kiss?.duration || 3;
   feel('sparkles', { force: true, delay: 2600 });
-  if (d) setTimeout(() => { if (my !== runId) return; feel(romanceOn() ? 'hearts' : 'sparkles', { force: true }); caption(esc(l3)); voice.speak(l3).then(() => { if (my === runId) caption(''); }); }, (dd + kd * 0.42) * 1000);
+  if (d) setTimeout(() => { if (my !== runId) return; feel(romanceOn() ? 'hearts' : 'sparkles', { force: true }); says(l3); voice.speak(l3).then(() => { if (my === runId) caption(''); }); }, (dd + kd * 0.42) * 1000);
   setTimeout(() => { if (my === runId) { avatar.setEmotion('neutral'); setMood('neutral'); } prepLevelLines(); }, (dd + kd) * 1000 + 500);
   await new Promise(r => setTimeout(r, 500)); if (my !== runId) return;
-  caption(esc(l1)); await voice.speak(l1); if (my !== runId) return;
-  caption(esc(l2)); await voice.speak(l2); if (my !== runId) return;
+  says(l1); await voice.speak(l1); if (my !== runId) return;
+  says(l2); await voice.speak(l2); if (my !== runId) return;
   caption('');
 }
 // Record the next level's lines ahead of time, quietly, when she isn't talking (Fish / OpenAI voices).
@@ -424,7 +426,7 @@ function karaoke(text, { dur = 0, chars, st } = {}) {
   for (const x of ws) html += x.space != null ? x.space : `<span class="kw" style="--t:${x.t.toFixed(2)}s;--d:${x.d.toFixed(2)}s">${esc(x.w)}</span>`;
   // the bubble takes the new line's size in one smooth move (never jittering word by word)
   const c = $('#caption'), was = !c.classList.contains('off') && c.getBoundingClientRect();
-  caption(`<span class="kara">${html}</span>`);
+  caption(`${who()}<span class="kara">${html}</span>`);
   if (was && was.width && c.animate) {
     const now = c.getBoundingClientRect();
     if (Math.abs(now.width - was.width) > 2 || Math.abs(now.height - was.height) > 2)
@@ -479,7 +481,7 @@ async function perform(reply) {
     voice.tone = p.emotion || 'neutral'; voice.flirty = effMode() !== 'family' && romanceOn();   // how her voice should sound on this line
     const tV = performance.now(); voice.tFirst = null; await voice.speak(p.text);
     voice.tone = null;
-    if (!shown && my === runId) { voice.onPlay = null; caption(esc(p.text)); }   // nothing to say out loud (*action*): just show it
+    if (!shown && my === runId) { voice.onPlay = null; says(p.text); }   // nothing to say out loud (*action*): just show it
     if (timing && timing.voice == null && voice.tFirst) { timing.voice = voice.tFirst - tV; showTiming(); }
   }
   avatar.endTalk();
@@ -1808,7 +1810,7 @@ function hello() {
   const c = packOf(current);
   if (!bond.rel.msgs) { voice.unlock(); perform((c.hello || [])[0] || `[happy] Hi, I'm ${c.name}.`); return; }
   avatar.setEmotion('happy', 0.8); setMood('happy');
-  caption(`Hey${bond.rel.nickname ? ' ' + esc(bond.rel.nickname) : ''}, you're back!`);
+  says(`Hey${bond.rel.nickname ? ' ' + bond.rel.nickname : ''}, you're back!`);
   setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 3500);
 }
 
@@ -2415,7 +2417,7 @@ avatar.start(); window.__av = avatar; window.__presence = presence; window.__voi
   if (checkLevel()) return; // an uncelebrated level-up comes first
   bond.rel.lastSeen = Date.now(); bond.persist();
   if (await opener()) return;
-  if (!bond.rel.msgs) { avatar.setEmotion('happy', 0.8); setMood('happy'); caption(esc(parseReply((packOf(current).hello || [''])[0]).map(p => p.text).join(' '))); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 4500); return; }
+  if (!bond.rel.msgs) { avatar.setEmotion('happy', 0.8); setMood('happy'); says(parseReply((packOf(current).hello || [''])[0]).map(p => p.text).join(' ')); setTimeout(() => { caption(''); avatar.setEmotion('neutral'); setMood('neutral'); }, 4500); return; }
   hello();
 });
 setTimeout(() => { if (current) visitStart(current); }, 8000);   // the character on stage when the app opens

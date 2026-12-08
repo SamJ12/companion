@@ -106,6 +106,12 @@ input[type=checkbox]:checked::after{transform:scale(1);opacity:1}
 @keyframes kw{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#caption .kw{animation-name:kwf}@keyframes kwf{to{opacity:1}}}
 body.typing #caption{bottom:calc(var(--sb) + 150px)}
+/* no bubble: just her name in her colour and the words, with a soft shadow so they read on any scene */
+#caption.glass,[data-tone=light] #caption.glass{background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#caption{text-shadow:0 1px 2px rgba(0,0,0,.6),0 0 14px rgba(0,0,0,.4)}
+[data-tone=light] #caption{text-shadow:0 0 2px rgba(255,255,255,.8),0 0 14px rgba(255,255,255,.6)}
+#caption .who{display:block;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);margin-bottom:4px;animation:kw .4s cubic-bezier(.22,1,.36,1) both}
+[data-tone=light] #caption .who{color:color-mix(in srgb,var(--acc) 40%,#2a2a33)}
 #thinking{display:inline-flex;gap:5px}#thinking i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.4;animation:b 1s infinite}
 #thinking i:nth-child(2){animation-delay:.15s}#thinking i:nth-child(3){animation-delay:.3s}
 @keyframes b{50%{opacity:1;transform:translateY(-3px)}}
@@ -1075,6 +1081,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796739819"></script>
+<script src="app.js?v=1796740825"></script>
 </body>
 </html>

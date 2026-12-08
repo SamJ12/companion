@@ -1561,6 +1561,12 @@ async function eraseCharacter(id) {
   if (shibu) localStorage.removeItem('cmp_profile');
   const cv = store.get('charvoice', {}); delete cv[id]; store.set('charvoice', cv); const cv2 = store.get('charvoice2', {}); delete cv2[id]; store.set('charvoice2', cv2);
   await idb('readwrite', st => { st.delete('mu:' + id); if (!shibu) st.delete('m:' + id); }).catch(() => { });
+  // Sweep everything else stored under her id: diary, faces, last talk, mood, calendar, portraits, story places…
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('cmp_') && (k.endsWith('_' + id) || (!shibu && k.startsWith(`cmp_${id}_`)) || k.endsWith(':' + id))) localStorage.removeItem(k); } catch { }
+  const ks = await idb('readonly', st => st.getAllKeys()).catch(() => []);
+  const mine = (ks || []).filter(k => typeof k === 'string' && (k.endsWith(':' + id) || k.endsWith('_' + id)) && !(shibu && k === 'm:shibu'));
+  if (mine.length) await idb('readwrite', st => { mine.forEach(k => st.delete(k)); }).catch(() => { });
+  if (prefs.sceneBy && prefs.sceneBy[id]) { delete prefs.sceneBy[id]; store.set('prefs5', prefs); }
   if (music.id === id) stopMusic();
   if (shibu) {
     if (current === 'shibu') { bond = new Bond('shibu'); life = new Life('shibu'); history = []; loadProfile(); $('#cname').textContent = profile.name; renderLevel(); setMusicFor('shibu'); }

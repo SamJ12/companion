@@ -2170,6 +2170,15 @@ for (const row of ['#scenes', '#storyscenes']) $(row).addEventListener('click', 
 // The picker's file input lives outside the scene row: that row gets redrawn, and on iPhone a redraw while the photo
 // picker is open used to throw the chosen picture away.
 document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/*,video/*" id="bgfile" hidden>');
+// TEST (temporary): a chain of moves blending into each other, to watch the feet; and a switch to compare
+document.body.insertAdjacentHTML('beforeend', '<button type="button" id="fttest" class="glass">Test steps</button><button type="button" id="ftanchor" class="glass">Feet anchor: on</button>');
+$('#fttest').addEventListener('click', e => {
+  e.stopPropagation(); voice.stop();
+  const chain = ['idle_shift_weight', 'talk_casual_attitude', 'idle_bored_nails', 'talk_sassy', 'idle_swat_fly', 'talk_frustrated', 'idle_shift_weight'].filter(n => avatar.clips?.[n]);
+  const next = i => { if (i >= chain.length) { avatar.play(avatar.idleClip, 0.6); return; } avatar.playOnce(chain[i], 0.55, () => next(i + 1)); };
+  next(0);
+});
+$('#ftanchor').addEventListener('click', e => { e.stopPropagation(); avatar.feetOff = !avatar.feetOff; e.currentTarget.textContent = 'Feet anchor: ' + (avatar.feetOff ? 'off' : 'on'); });
 document.body.insertAdjacentHTML('beforeend', '<div id="lids"><i></i><i></i></div><div id="kissmark"></div>');
 // your eyelids (kiss close): dark closing in from top and bottom with soft, curved edges
 // after each kiss: kiss cam ends with rosy cheeks as she pulls back; kiss close ends with hearts once the camera is home

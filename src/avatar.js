@@ -375,13 +375,66 @@ export class Avatar {
     this.updateBaseIdle();
     if (this.idleClip) this.play(this.idleClip, 0);
   }
+  // ---------- Planted feet. When one move blends into the next, both poses are mixed, and the feet would glide
+  // across the floor ("moonwalking"). Instead each foot that's on the ground stays exactly where it is (legs bend
+  // to keep it there, solved per frame), and once the new move has taken over, the feet step into their new
+  // places one after the other: a small lift and set down, never a slide.
+  plantFeet(fade) {
+    const h = this.vrm?.humanoid; if (!h || this.feetOff || !(fade > 0.05)) return;
+    const prev = this.footLock;
+    const lock = { t: 0, hold: fade, feet: [] };
+    const ground = Math.min(...['leftFoot', 'rightFoot'].map(n => h.getRawBoneNode(n)?.getWorldPosition(new THREE.Vector3()).y ?? 9));
+    ['rightFoot', 'leftFoot'].forEach((n, i) => {
+      const ft = h.getRawBoneNode(n), up = h.getRawBoneNode(n === 'leftFoot' ? 'leftUpperLeg' : 'rightUpperLeg'), lo = h.getRawBoneNode(n === 'leftFoot' ? 'leftLowerLeg' : 'rightLowerLeg');
+      if (!ft || !up || !lo) return;
+      const old = prev && prev.feet.find(f => f.ft === ft);
+      const pos = old ? old.cur.clone() : ft.getWorldPosition(new THREE.Vector3());
+      if (pos.y - ground > 0.07) return;                                  // a raised foot isn't planted
+      lock.feet.push({ ft, up, lo, pos, rot: old ? old.rotCur.clone() : ft.getWorldQuaternion(new THREE.Quaternion()), cur: pos.clone(), rotCur: new THREE.Quaternion(), delay: i * 0.16 });
+    });
+    this.footLock = lock.feet.length ? lock : null;
+  }
+  _feet(dt) {
+    const L = this.footLock; L.t += dt; let alive = false;
+    const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+    for (const f of L.feet) {
+      const u = Math.min(1, Math.max(0, (L.t - L.hold - f.delay) / 0.38));   // 0 = planted, 1 = handed back to the move
+      if (u < 1) alive = true;
+      const e = u * u * (3 - 2 * u);
+      const anim = f.ft.getWorldPosition(new THREE.Vector3()), animRot = f.ft.getWorldQuaternion(new THREE.Quaternion());
+      const dist = Math.hypot(anim.x - f.pos.x, anim.z - f.pos.z);
+      const T = f.pos.clone().lerp(anim, e);
+      if (dist > 0.025) T.y += Math.sin(Math.PI * u) * Math.min(0.06, 0.02 + dist * 0.4);   // a small step, not a slide
+      this._legIK(f.up, f.lo, f.ft, T, v1, v2, v3, q1, q2);
+      f.ft.quaternion.copy(q1.copy(f.ft.parent.getWorldQuaternion(q2)).invert().multiply(f.rot.clone().slerp(animRot, e)));
+      f.ft.updateMatrixWorld(true);
+      f.cur.copy(T); f.rotCur.copy(f.rot).slerp(animRot, e);
+    }
+    if (!alive) this.footLock = null;
+  }
+  // Two-bone leg IK: bend the knee to the right length, then swing the thigh so the ankle lands on the target
+  _legIK(up, lo, ft, T, a, b, c, q, pq) {
+    up.getWorldPosition(a); lo.getWorldPosition(b); ft.getWorldPosition(c);
+    const lab = a.distanceTo(b), lbc = b.distanceTo(c), lat = Math.min(Math.max(a.distanceTo(T), 0.02), lab + lbc - 0.002);
+    const ba = a.clone().sub(b).normalize(), bc = c.clone().sub(b).normalize();
+    const cur = Math.acos(Math.min(1, Math.max(-1, ba.dot(bc))));
+    const want = Math.acos(Math.min(1, Math.max(-1, (lab * lab + lbc * lbc - lat * lat) / (2 * lab * lbc))));
+    let axis = ba.clone().cross(bc);
+    if (axis.lengthSq() < 1e-8) axis = new THREE.Vector3(1, 0, 0).applyQuaternion(this.vrm.scene.getWorldQuaternion(q));   // straight leg: bend forward
+    axis.normalize();
+    const rotW = (bone, qw) => { bone.parent.getWorldQuaternion(pq); bone.getWorldQuaternion(q); bone.quaternion.copy(pq.invert().multiply(qw.multiply(q))); bone.updateMatrixWorld(true); };
+    rotW(lo, new THREE.Quaternion().setFromAxisAngle(axis, want - cur));
+    ft.getWorldPosition(c);
+    const from = c.clone().sub(a).normalize(), to = T.clone().sub(a).normalize();
+    rotW(up, new THREE.Quaternion().setFromUnitVectors(from, to));
+  }
   play(name, fade = 0.6) {
     const clip = this.clips?.[name]; if (!clip || !this.mixer) return;
     const next = this.mixer.clipAction(clip);
     if (this.action === next && next.isRunning()) return;
     next.reset().setLoop(THREE.LoopRepeat, Infinity); next.clampWhenFinished = false;
     next.setEffectiveTimeScale(1).setEffectiveWeight(1);
-    if (this.action && this.action !== next) next.crossFadeFrom(this.action, fade, false); else next.fadeIn(fade);
+    if (this.action && this.action !== next) { next.crossFadeFrom(this.action, fade, false); this.plantFeet(fade); } else next.fadeIn(fade);
     next.play();
     this.action = next; this.animActive = true; this.since = 0; this.onceDone = null;
   }
@@ -391,7 +444,7 @@ export class Avatar {
     const next = this.mixer.clipAction(clip);
     next.reset().setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = true;
     next.setEffectiveTimeScale(1).setEffectiveWeight(1);
-    if (this.action && this.action !== next) next.crossFadeFrom(this.action, fade, false); else next.fadeIn(fade);
+    if (this.action && this.action !== next) { next.crossFadeFrom(this.action, fade, false); this.plantFeet(fade); } else next.fadeIn(fade);
     next.play();
     this.action = next; this.animActive = true; this.since = 0; this.onceDone = done || null;
     return true;
@@ -1251,6 +1304,7 @@ export class Avatar {
       this.sbAcc = Math.min((this.sbAcc || 0) + dt, 0.1);
       const st = 1 / (this.sbHz || 90); while (this.sbAcc >= st) { sb.update(st); this.sbAcc -= st; }
     } else vrm.update(dt);
+    if (this.footLock) this._feet(dt);
 
     // Camera ease
     if (this.camTarget) {

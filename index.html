@@ -1007,6 +1007,74 @@ body.game.typing #gbar{opacity:0;pointer-events:none;transform:translateX(-50%) 
 [data-tone=light] #ghud .gpips i.used{opacity:.22}
 [data-tone=light] #gbanner,[data-tone=light] #gend,[data-tone=light] #gpick>small,[data-tone=light] #gcard .hint{color:var(--ink);text-shadow:0 0 2px rgba(255,255,255,.8),0 0 14px rgba(255,255,255,.6)}
 [data-tone=light] #gbanner small,[data-tone=light] #gend small{color:color-mix(in srgb,var(--gacc) 55%,#2a2a33)}
+
+/* ---------- Mind Cards: game look (rounded heavy type, bouncy pops) ---------- */
+#ghud,#gbar,#gclues,#gbanner,#gstamp,#gend,#gpick,.gfly{font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif}
+#ghud .gs small{display:table;margin:0 auto 3px;padding:2px 7px;border-radius:8px;background:rgba(255,255,255,.12);color:var(--ink);font-weight:800;letter-spacing:.06em;margin-bottom:3px}
+#ghud .gs .gname{background:var(--gacc);color:#141419}
+[data-tone=light] #ghud .gs small{background:rgba(0,0,0,.07)}
+#ghud .gs b{font-size:27px;font-weight:900;letter-spacing:-.02em}
+#ghud .gs.bump b{animation:gbump .55s cubic-bezier(.3,1.8,.5,1)}
+@keyframes gbump{0%{transform:scale(1)}35%{transform:scale(1.5) rotate(-6deg)}100%{transform:scale(1)}}
+#ghud .gturn{font-size:14.5px;font-weight:800}
+#ghud .gr{font-weight:800}
+#ghud .gpips{gap:2px;height:7px;align-items:center}
+#ghud .gpips i{width:8px;height:7px;border-radius:3px;background:var(--gacc);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18);transition:transform .35s cubic-bezier(.3,1.6,.5,1),opacity .3s,background .3s}
+#ghud .gpips i.used{background:var(--ink);opacity:.16;transform:scale(.7);box-shadow:none}
+#ghud .gpips em{font-style:normal;font-size:10px;font-weight:900;margin-left:5px;color:var(--gacc);line-height:7px}
+#gclues span{font-size:12.5px;font-weight:700;padding:4px 5px 4px 11px;border-radius:15px}
+#gclues b{font-size:10px;font-weight:900;padding:3px 7px;border-radius:9px;letter-spacing:.05em}
+#gclues b.yes{background:var(--gacc);color:#141419}
+#gclues b.no{background:rgba(127,127,127,.28);color:var(--ink)}
+#gclues b.kindof{background:rgba(255,255,255,.85);color:#141419}
+#gclues span.new{animation:gclue .6s cubic-bezier(.3,1.7,.5,1)}
+@keyframes gclue{0%{transform:scale(.3) rotate(-8deg);opacity:0}100%{transform:none;opacity:1}}
+/* letters that hop in one by one */
+#gbanner b i,#gstamp i,#gend .gt i,.gfly i{display:inline-block;font-style:normal;animation:ghop .55s cubic-bezier(.3,1.8,.5,1) both;animation-delay:calc(var(--i) * 35ms)}
+@keyframes ghop{0%{opacity:0;transform:translateY(22px) scale(.4) rotate(-12deg)}100%{opacity:1;transform:none}}
+#gbanner small{display:inline-block;padding:4px 12px;border-radius:12px;background:var(--gacc);color:#141419 !important;text-shadow:none;font-weight:900;letter-spacing:.14em;margin-bottom:8px;animation:gchip .5s cubic-bezier(.3,1.7,.5,1) both}
+@keyframes gchip{0%{transform:scale(0) rotate(-10deg)}100%{transform:none}}
+#gbanner b{font-size:44px;font-weight:900;letter-spacing:-.02em;display:block;-webkit-text-stroke:0}
+#gbanner b i{text-shadow:0 4px 0 color-mix(in srgb,var(--gacc) 70%,#000),0 8px 24px rgba(0,0,0,.45)}
+#gbanner.on{animation:gban 1.75s ease forwards}
+@keyframes gban{0%{opacity:1;transform:none}80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px) scale(.96)}}
+#gstamp{position:fixed;left:0;right:0;top:30%;text-align:center;z-index:6;pointer-events:none;opacity:0;font-size:54px;font-weight:900;letter-spacing:-.02em;color:#fff}
+#gstamp.on{animation:gstamp 1.3s ease forwards}
+#gstamp i{text-shadow:0 5px 0 rgba(0,0,0,.35),0 10px 30px rgba(0,0,0,.4)}
+#gstamp.yes{color:var(--gacc)} #gstamp.yes i{text-shadow:0 5px 0 color-mix(in srgb,var(--gacc) 55%,#000),0 10px 30px rgba(0,0,0,.4)}
+@keyframes gstamp{0%{opacity:1;transform:rotate(-6deg)}70%{opacity:1;transform:rotate(-6deg)}100%{opacity:0;transform:rotate(-6deg) translateY(-30px) scale(.7)}}
+.gfly{position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;font-size:64px;font-weight:900;color:var(--gacc);letter-spacing:-.03em}
+.gfly i{text-shadow:0 5px 0 color-mix(in srgb,var(--gacc) 55%,#000),0 12px 30px rgba(0,0,0,.45)}
+.gfly.her{color:#fff}
+#gend .gt{font-size:50px;font-weight:900;letter-spacing:-.02em;margin:6px 0 12px}
+#gend .gt i{text-shadow:0 5px 0 color-mix(in srgb,var(--gacc) 60%,#000),0 12px 30px rgba(0,0,0,.45)}
+#gend small{display:inline-block;padding:4px 12px;border-radius:12px;background:var(--gacc);color:#141419 !important;text-shadow:none;font-weight:900}
+#gend .gsc{display:flex;gap:10px;justify-content:center;font-size:30px;font-weight:900}
+#gend .gsc span{min-width:84px;padding:8px 14px 10px;border-radius:20px;background:rgba(20,20,25,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);text-shadow:none;color:#fff}
+#gend .gsc span.w{background:var(--gacc);color:#141419;transform:scale(1.08) rotate(-3deg)}
+#gend .gsc small{display:block;background:none !important;padding:0;color:inherit !important;opacity:.7;font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+#gpick>small{font-size:13px;font-weight:900;letter-spacing:.14em}
+#gpick .gtiles{grid-template-columns:repeat(2,148px);gap:12px}
+#gpick button{height:104px;border-radius:24px;gap:1px;padding-top:6px;position:relative;overflow:hidden;transform:rotate(calc((var(--i) - 1.5) * 1.6deg))}
+#gpick.on button{animation:gtile .6s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--i) * 70ms)}
+@keyframes gtile{0%{opacity:0;transform:translateY(30px) scale(.6)}}
+#gpick button b{font-size:19px;font-weight:900} #gpick button>span:last-child{font-size:11.5px;font-weight:700}
+#gpick .fan{position:relative;height:34px;width:60px;margin:0 auto 4px;display:block}
+#gpick .fan i{position:absolute;left:50%;bottom:0;width:22px;height:31px;margin-left:-11px;border-radius:5px;background:var(--dc);border:2px solid rgba(255,255,255,.85);box-shadow:0 3px 8px rgba(0,0,0,.25);transform-origin:50% 120%;transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+#gpick .fan i:nth-child(1){transform:rotate(-18deg)} #gpick .fan i:nth-child(3){transform:rotate(18deg)}
+#gpick button:hover .fan i:nth-child(1),#gpick button.on .fan i:nth-child(1){transform:rotate(-30deg)} #gpick button.on .fan i:nth-child(3){transform:rotate(30deg)}
+#gpick button.on{border-color:var(--dc);transform:scale(1.08) rotate(0)}
+#gcard .cf{background-size:cover;background-position:center;border-radius:clamp(8px,8%,18px);border:0;outline:0;box-shadow:0 14px 34px rgba(0,0,0,.4)}
+#gcard .back,#gcard .front{background-color:transparent}
+#gcard.corner{width:70px;height:102px;transform:translateY(-50%) rotate(-5deg)}
+#gcard.corner:active{transform:translateY(-50%) rotate(-5deg) scale(.94)}
+#gcard .hint{font-family:ui-rounded,system-ui,sans-serif;font-weight:800}
+#gbar button{font-family:ui-rounded,system-ui,sans-serif;font-weight:700;font-size:11px}
+#gbar button.big{font-size:17px;font-weight:900}
+#gbar button.big.yes{background:var(--gacc);color:#141419;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+[data-tone=light] #gbar button.big.yes{color:#141419}
+#gbar button:active{transform:scale(.9)}
+#gbar .gst{font-weight:700}
 </style>
 </head>
 <body>
@@ -1174,6 +1242,6 @@ body.game.typing #gbar{opacity:0;pointer-events:none;transform:translateX(-50%) 
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796768412"></script>
+<script src="app.js?v=1796769420"></script>
 </body>
 </html>

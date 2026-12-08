@@ -33,29 +33,52 @@ export function createGame(d) {
   let S = null, gid = 0, ui = null;
 
   // ---------- look
+  const RF = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif';
+  const DECK_COL = { Animals: '#2fd38a', Food: '#ff9a3c', Places: '#3f9bff', Things: '#ff5fae' };
+  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.round(v * (1 - k)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+  const star = (x, cx, cy, r) => { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.22 : r; x.lineTo(cx + Math.cos(a - Math.PI / 2) * rr, cy + Math.sin(a - Math.PI / 2) * rr); } x.closePath(); x.fill(); };
+  // Card art, drawn like a real game card: glossy coloured back with a chunky printed "?", cream face with a coloured header.
   function cardCanvas(kind, word = '', cat = '') {
     const W = 512, H = 748, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const x = c.getContext('2d'), acc = d.accent();
+    const x = c.getContext('2d'), acc = kind === 'back' ? d.accent() : (DECK_COL[cat] || d.accent());
     const rr = (px, py, w, h, r) => { x.beginPath(); x.roundRect(px, py, w, h, r); };
+    rr(0, 0, W, H, 44); x.save(); x.clip();
     if (kind === 'back') {
-      rr(0, 0, W, H, 40); x.fillStyle = '#141419'; x.fill();
-      x.save(); x.clip(); const g = x.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, H * 0.7); g.addColorStop(0, acc + '33'); g.addColorStop(1, '#00000000'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-      x.strokeStyle = acc + '14'; x.lineWidth = 2; for (let i = -H; i < W + H; i += 26) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + H, H); x.stroke(); }
+      const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, acc); g.addColorStop(1, shade(acc, 0.45)); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      // diamond lattice, like a deck of playing cards
+      x.save(); x.translate(W / 2, H / 2); x.rotate(Math.PI / 4); x.fillStyle = 'rgba(255,255,255,.07)';
+      for (let i = -14; i < 14; i++) for (let j = -14; j < 14; j++) if ((i + j) % 2 === 0) x.fillRect(i * 44, j * 44, 44, 44);
       x.restore();
-      rr(22, 22, W - 44, H - 44, 26); x.strokeStyle = acc + 'aa'; x.lineWidth = 3; x.stroke();
-      x.beginPath(); x.arc(W / 2, H / 2, 92, 0, Math.PI * 2); x.fillStyle = '#141419'; x.fill(); x.strokeStyle = acc; x.lineWidth = 4; x.stroke();
-      x.fillStyle = acc; x.font = '600 120px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', W / 2, H / 2 + 6);
+      // a glossy sheen across it
+      const sh = x.createLinearGradient(0, H * 0.1, W, H * 0.6); sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.22)'); sh.addColorStop(0.65, 'rgba(255,255,255,0)'); x.fillStyle = sh; x.fillRect(0, 0, W, H);
+      x.restore();
+      rr(22, 22, W - 44, H - 44, 30); x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 6; x.stroke();
+      rr(38, 38, W - 76, H - 76, 22); x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 2.5; x.stroke();
+      // the big printed question mark: extruded, slightly tilted
+      x.save(); x.translate(W / 2 + 6, H / 2 + 10); x.rotate(-0.14);
+      x.font = `900 380px ${RF}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = shade(acc, 0.72); for (let i = 16; i > 0; i -= 2) x.fillText('?', i * 0.5, i);
+      x.lineJoin = 'round'; x.lineWidth = 14; x.strokeStyle = shade(acc, 0.72); x.strokeText('?', 0, 0);
+      x.fillStyle = '#fff'; x.fillText('?', 0, 0);
+      x.restore();
+      x.fillStyle = '#fff'; star(x, 108, 118, 30); star(x, W - 104, H - 120, 34); x.globalAlpha = 0.7; star(x, W - 128, 150, 16); star(x, 126, H - 160, 14); x.globalAlpha = 1;
     } else {
-      rr(0, 0, W, H, 40); x.fillStyle = '#f5f2ec'; x.fill();
-      rr(22, 22, W - 44, H - 44, 26); x.strokeStyle = acc; x.lineWidth = 3; x.stroke();
+      x.fillStyle = '#fff8ef'; x.fillRect(0, 0, W, H);
+      x.fillStyle = acc; x.fillRect(0, 0, W, 150);
+      x.fillStyle = 'rgba(255,255,255,.18)'; for (let i = -2; i < 14; i++) { x.beginPath(); x.moveTo(i * 48, 0); x.lineTo(i * 48 + 24, 0); x.lineTo(i * 48 - 46, 150); x.lineTo(i * 48 - 70, 150); x.fill(); }
+      x.restore();
       x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = acc; x.font = '700 30px -apple-system, system-ui, sans-serif'; x.letterSpacing = '6px'; x.fillText(cat.toUpperCase(), W / 2, 92);
-      x.letterSpacing = '0px'; x.fillStyle = '#18181d';
-      let fs = 96; do { x.font = `700 ${fs}px -apple-system, system-ui, sans-serif`; fs -= 4; } while (x.measureText(word).width > W - 90 && fs > 36);
-      x.fillText(word, W / 2, H / 2);
+      x.fillStyle = '#fff'; x.font = `800 40px ${RF}`; x.letterSpacing = '8px'; x.fillText(cat.toUpperCase(), W / 2 + 4, 78); x.letterSpacing = '0px';
+      x.fillStyle = '#1b1b22'; let fs = 112; do { x.font = `900 ${fs}px ${RF}`; fs -= 4; } while (x.measureText(word).width > W - 80 && fs > 40);
+      x.fillText(word, W / 2, H / 2 + 50);
+      x.fillStyle = acc; rr(W / 2 - 46, H / 2 + 50 + fs * 0.62, 92, 12, 6); x.fill();
+      x.font = `900 54px ${RF}`; x.fillText(word[0].toUpperCase(), 62, 212); x.save(); x.translate(W - 62, H - 62); x.rotate(Math.PI); x.fillText(word[0].toUpperCase(), 0, 0); x.restore();
+      star(x, W - 70, 214, 20); star(x, 70, H - 66, 20);
+      rr(10, 10, W - 20, H - 20, 36); x.strokeStyle = 'rgba(0,0,0,.08)'; x.lineWidth = 4; x.stroke();
     }
     return c;
   }
+  const pop = t => [...t].map((ch, i) => ch === ' ' ? ' ' : `<i style="--i:${i}">${esc(ch)}</i>`).join('');
   const ICON = {
     talk: '<svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
     type: '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg>',
@@ -73,11 +96,12 @@ export function createGame(d) {
 </div>
 <div id="gclues"></div>
 <div id="gbanner"><small></small><b></b></div>
-<div id="gpick"><small>Pick a deck</small><div class="gtiles">${Object.keys(DECKS).map(k => `<button data-deck="${k}" class="glass"><b>${k}</b><span>${DECKS[k].length} cards</span></button>`).join('')}</div></div>
-<div id="gcard" aria-label="Your card"><div class="cin"><div class="cf back"><i>?</i></div><div class="cf front"><small></small><b></b></div></div><span class="hint">Tap to peek</span></div>
+<div id="gstamp"></div>
+<div id="gpick"><small>Pick a deck</small><div class="gtiles">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" class="glass" style="--dc:${DECK_COL[k]};--i:${i}"><span class="fan"><i></i><i></i><i></i></span><b>${k}</b><span>${DECKS[k].length} cards</span></button>`).join('')}</div></div>
+<div id="gcard" aria-label="Your card"><div class="cin"><div class="cf back"></div><div class="cf front"></div></div><span class="hint">Tap to peek</span></div>
 <div id="gend"><small>Final score</small><b class="gt"></b><span class="gsc"></span></div>
 <div id="gbar" class="glass"></div>`);
-    ui = { hud: $('#ghud'), clues: $('#gclues'), banner: $('#gbanner'), pickEl: $('#gpick'), card: $('#gcard'), end: $('#gend'), bar: $('#gbar') };
+    ui = { stamp: $('#gstamp'), hud: $('#ghud'), clues: $('#gclues'), banner: $('#gbanner'), pickEl: $('#gpick'), card: $('#gcard'), end: $('#gend'), bar: $('#gbar') };
     ui.hud.querySelector('.gx').addEventListener('click', () => stop(true));
     ui.pickEl.addEventListener('click', e => { const b = e.target.closest('[data-deck]'); if (b && S?.onPick) { b.classList.add('on'); const f = S.onPick; S.onPick = null; f(b.dataset.deck); } });
     ui.card.addEventListener('click', () => { if (!ui.card.classList.contains('corner')) return; ui.card.classList.add('peek'); sfx('flip'); clearTimeout(ui.peekT); ui.peekT = setTimeout(() => ui.card.classList.remove('peek'), 1800); });
@@ -102,25 +126,36 @@ export function createGame(d) {
   function hud() {
     if (!S) return;
     ui.hud.querySelector('.gname').textContent = d.name();
-    ui.hud.querySelector('[data-s="you"] b').textContent = S.score.you;
-    ui.hud.querySelector('[data-s="her"] b').textContent = S.score.her;
+    if (!S.round && !S.turn) { ui.hud.querySelector('[data-s="you"] b').textContent = S.score.you; ui.hud.querySelector('[data-s="her"] b').textContent = S.score.her; }
     ui.hud.querySelector('.gr').textContent = S.round ? `Round ${S.round} of ${ROUNDS}` : 'Mind Cards';
-    ui.hud.querySelector('.gturn').textContent = S.turn === 'you' ? 'You guess' : S.turn === 'her' ? `${d.name()} guesses` : S.deck || 'Get ready';
-    ui.hud.querySelector('.gpips').innerHTML = S.turn ? Array.from({ length: QS }, (_, i) => `<i class="${i < QS - S.qLeft ? 'used' : ''}"></i>`).join('') : '';
+    ui.hud.querySelector('.gturn').textContent = S.turn === 'you' ? 'Your guess' : S.turn === 'her' ? `${d.name()}'s guess` : S.deck || 'Get ready';
+    ui.hud.querySelector('.gpips').innerHTML = S.turn ? Array.from({ length: QS }, (_, i) => `<i class="${i < QS - S.qLeft ? 'used' : ''}"></i>`).join('') + `<em>${S.qLeft}</em>` : '';
   }
   function points(who, n) {
-    S.score[who] += n; hud();
-    const cell = ui.hud.querySelector(`[data-s="${who}"]`), p = document.createElement('span');
-    p.className = 'gplus'; p.textContent = '+' + n; cell.appendChild(p); setTimeout(() => p.remove(), 1600);
-    cell.classList.remove('bump'); void cell.offsetWidth; cell.classList.add('bump');
+    const cell = ui.hud.querySelector(`[data-s="${who}"]`), num = cell.querySelector('b'), from = S.score[who];
+    S.score[who] += n; const to = S.score[who];
+    const p = document.createElement('div'); p.className = 'gfly ' + who; p.innerHTML = pop('+' + n); document.body.appendChild(p);
     sfx(who === 'you' ? 'point' : 'miss');
+    setTimeout(() => {
+      const r = num.getBoundingClientRect(), q = p.getBoundingClientRect();
+      const dx = r.left + r.width / 2 - (q.left + q.width / 2), dy = r.top + r.height / 2 - (q.top + q.height / 2);
+      const an = p.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.25)`, opacity: .9 }], { duration: 520, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+      an.onfinish = () => {
+        p.remove(); cell.classList.remove('bump'); void cell.offsetWidth; cell.classList.add('bump'); sfx('tick');
+        const t0 = performance.now(); (function up(t) { const k = Math.min(1, (t - t0) / 500); num.textContent = Math.round(from + (to - from) * k); if (k < 1) requestAnimationFrame(up); })(t0);
+      };
+    }, 900);
   }
   function clue(text, ans) {
     S.clues.push({ text, ans });
     ui.clues.innerHTML = S.clues.slice(-6).map((c, i, a) => `<span class="glass${i === a.length - 1 ? ' new' : ''}">${esc(c.text)}<b class="${c.ans.replace(/\s/g, '')}">${esc(c.ans)}</b></span>`).join('');
   }
+  function stamp(ans) {
+    const t = ans === 'yes' ? 'Yes!' : ans === 'no' ? 'Nope' : 'Kind of';
+    ui.stamp.className = ''; ui.stamp.innerHTML = pop(t); void ui.stamp.offsetWidth; ui.stamp.className = 'on ' + ans.replace(/\s/g, '');
+  }
   async function banner(top, big) {
-    ui.banner.querySelector('small').textContent = top; ui.banner.querySelector('b').textContent = big;
+    ui.banner.querySelector('small').textContent = top; ui.banner.querySelector('b').innerHTML = pop(big);
     ui.banner.classList.remove('on'); void ui.banner.offsetWidth; ui.banner.classList.add('on');
     await wait(1700);
   }
@@ -130,8 +165,8 @@ export function createGame(d) {
     const B = (a, html, cls = '') => `<button data-a="${a}" class="${cls}">${html}</button>`;
     let h = '';
     if (mode === 'ask') h = B('talk', ICON.talk + 'Ask') + B('type', ICON.type + 'Type') + B('guess', ICON.guess + 'Guess') + B('giveup', ICON.flag + 'Give up');
-    else if (mode === 'answer') h = B('yes', 'Yes', 'big yes') + B('kind of', 'Kind of', 'big') + B('no', 'No', 'big');
-    else if (mode === 'judge') h = B('wrong', 'Nope', 'big') + B('right', 'Correct', 'big yes');
+    else if (mode === 'answer') h = B('yes', 'Yes!', 'big yes') + B('kind of', 'Kind of', 'big') + B('no', 'Nope', 'big');
+    else if (mode === 'judge') h = B('wrong', 'Nope', 'big') + B('right', 'Got it!', 'big yes');
     else if (mode === 'end') h = B('again', 'Rematch', 'big yes') + B('done', 'Done', 'big');
     else h = `<span class="gst">${esc(label)}<i></i><i></i><i></i></span>`;
     ui.bar.dataset.mode = mode; ui.bar.style.gridTemplateColumns = `repeat(${(h.match(/data-a=/g) || [1]).length},1fr)`;
@@ -208,7 +243,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
   // She holds a card, you guess.
   async function herCard(id) {
     S.turn = 'you'; S.qLeft = QS; S.clues = []; S.qa = []; ui.clues.innerHTML = ''; hud();
-    await banner(`Round ${S.round}`, 'You guess'); if (!alive(id)) return;
+    await banner(`Round ${S.round}`, 'Your guess!'); if (!alive(id)) return;
     S.word = draw();
     d.avatar.holdCard({ back: cardCanvas('back'), front: cardCanvas('front', S.word, S.deck) }); sfx('deal');
     await say(pick(LINES.hold), id); if (!alive(id)) return;
@@ -239,7 +274,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     if (kind === 'guess' && j.correct) { S.turnDone?.({ won: true, line: `[${emo === 'happy' ? 'surprised' : emo}] ${line}` }); return; }
     const ans = kind === 'guess' ? 'no' : ansW;
     const short = String(j.clue || text).replace(/\s+/g, ' ').trim().slice(0, 28);
-    clue(kind === 'guess' ? short.replace(/\?*$/, '?') : short, ans); sfx('tick');
+    stamp(ans); clue(kind === 'guess' ? short.replace(/\?*$/, '?') : short, ans); sfx(ans === 'yes' ? 'point' : 'tick');
     S.qa.push({ q: text, a: kind === 'guess' ? 'wrong guess' : ans });
     await say(`[${emo}] ${line}`, id); if (!alive(id)) return;
     if (S.qLeft <= 0) S.turnDone?.({ won: false }); else bar('ask');
@@ -248,9 +283,10 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
   // You hold a card, she guesses.
   async function yourCard(id) {
     S.turn = 'her'; S.qLeft = QS; S.clues = []; S.qa = []; ui.clues.innerHTML = ''; hud();
-    await banner(`Round ${S.round}`, `${d.name()} guesses`); if (!alive(id)) return;
+    await banner(`Round ${S.round}`, `${d.name()}'s guess!`); if (!alive(id)) return;
     S.word = draw();
-    ui.card.querySelector('.front small').textContent = S.deck; ui.card.querySelector('.front b').textContent = S.word;
+    ui.card.querySelector('.back').style.backgroundImage = `url(${cardCanvas('back').toDataURL()})`;
+    ui.card.querySelector('.front').style.backgroundImage = `url(${cardCanvas('front', S.word, S.deck).toDataURL()})`;
     ui.card.className = 'deal'; sfx('deal');
     await wait(450); ui.card.classList.add('face'); sfx('flip');
     ui.card.querySelector('.hint').textContent = 'Only you can see this';
@@ -287,8 +323,8 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
   async function finish(id) {
     S.turn = null; S.round = 0; hud(); ui.clues.innerHTML = '';
     const { you, her } = S.score, res = you > her ? 'you' : her > you ? 'her' : 'draw';
-    ui.end.querySelector('.gt').textContent = res === 'you' ? 'You win' : res === 'her' ? `${d.name()} wins` : 'Draw';
-    ui.end.querySelector('.gsc').textContent = `${you} – ${her}`;
+    ui.end.querySelector('.gt').innerHTML = pop(res === 'you' ? 'You win!' : res === 'her' ? `${d.name()} wins!` : 'Draw!');
+    ui.end.querySelector('.gsc').innerHTML = `<span class="${res === 'you' ? 'w' : ''}"><small>You</small>${you}</span><span class="${res === 'her' ? 'w' : ''}"><small>${esc(d.name())}</small>${her}</span>`;
     ui.end.classList.add('on'); bar('wait', '');
     if (res === 'you') { sfx('win'); d.confetti(3200); } else sfx(res === 'her' ? 'point' : 'tick');
     d.remember([`Played Mind Cards (a card guessing game) together: ${res === 'you' ? 'the user won' : res === 'her' ? 'you won' : 'it was a draw'}, ${you}-${her}`]);

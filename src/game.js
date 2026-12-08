@@ -34,6 +34,7 @@ export function createGame(d) {
 
   // ---------- look
   const RF = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif';
+  const EDGE_COL = { Animals: '#ff7aa8', Food: '#ffa63d', Places: '#3d9bff', Things: '#7b7dff' };   // deck picker: matches each deck's icon
   const DECK_COL = { Animals: '#2fd38a', Food: '#ff9a3c', Places: '#3f9bff', Things: '#ff5fae' };
   const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.round(v * (1 - k)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
   const star = (x, cx, cy, r) => { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.22 : r; x.lineTo(cx + Math.cos(a - Math.PI / 2) * rr, cy + Math.sin(a - Math.PI / 2) * rr); } x.closePath(); x.fill(); };
@@ -98,7 +99,7 @@ export function createGame(d) {
 <div id="gbanner"><small></small><b></b></div>
 <div id="gstamp"></div>
 <div id="gask" class="glass"><small></small><b></b></div>
-<div id="gpick"><small>Pick a deck</small><div class="gtiles">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" class="glass" style="--dc:${DECK_COL[k]};--i:${i}"><span class="fan"><i></i><i></i><i></i></span><b>${k}</b><span>${DECKS[k].length} cards</span></button>`).join('')}</div></div>
+<div id="gpick"><small>Pick a deck</small><div class="gtiles">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" class="dk" style="--dc:${EDGE_COL[k]};--i:${i}"><span class="ix">0${i + 1}</span><b>${k}</b><span class="cn">${DECKS[k].length} cards</span><img src="img/decks/${k.toLowerCase()}.webp" alt=""></button>`).join('')}</div></div>
 <div id="gcard" aria-label="Your card"><div class="cin"><div class="cf back"></div><div class="cf front"></div></div><span class="hint">Tap to peek</span></div>
 <div id="gend"><small>Final score</small><b class="gt"></b><span class="gsc"></span><em class="gxp"></em></div>
 <div id="gbar" class="glass"></div>`);

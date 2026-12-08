@@ -476,7 +476,7 @@ async function perform(reply) {
       if (secret) secretUsed = true;
       if (c) { avatar.queueTalk(c); lastTalk = c; } else avatar.queueTalk(null);   // starts when her voice actually starts
     }
-    voice.tone = p.emotion || 'neutral'; voice.flirty = effMode() !== 'family' && romanceOn();   // how her voice should sound on this line
+    voice.tone = p.emotion || 'neutral'; voice.flirty = voiceTestFlirt || (effMode() !== 'family' && romanceOn());   // how her voice should sound on this line
     const tV = performance.now(); voice.tFirst = null; await voice.speak(p.text);
     voice.tone = null;
     if (!shown && my === runId) { voice.onPlay = null; caption(esc(p.text)); }   // nothing to say out loud (*action*): just show it
@@ -2170,6 +2170,26 @@ for (const row of ['#scenes', '#storyscenes']) $(row).addEventListener('click', 
 // The picker's file input lives outside the scene row: that row gets redrawn, and on iPhone a redraw while the photo
 // picker is open used to throw the chosen picture away.
 document.body.insertAdjacentHTML('beforeend', '<input type="file" accept="image/*,video/*" id="bgfile" hidden>');
+// TEST (temporary): hear each kind of voice. Each button makes her say a fresh line in that feeling.
+let voiceTestFlirt = false;
+const VT = {
+  seductive: { tag: 'relaxed', flirt: true, lines: ['Mm, there you are. I was hoping you\'d come back to me.', 'Come a little closer… I like it when it\'s just us.', 'You know exactly what you do to me, don\'t you?', 'Keep talking. I could listen to your voice all night.'] },
+  happy: { tag: 'happy', lines: ['Oh my gosh, that is the best news I\'ve heard all day!', 'You always know how to make me smile.', 'Yes! Let\'s do it, right now!'] },
+  laughing: { tag: 'happy', lines: ['Haha, stop it, you\'re ridiculous!', 'Hehe, okay, that was actually really cute.', 'Hahaha, I can\'t believe you just said that!'] },
+  shy: { tag: 'shy', lines: ['W-wait, you really think so? That\'s… really sweet.', 'Don\'t look at me like that, I\'m blushing.', 'I, um… I kind of missed you.'] },
+  sad: { tag: 'sad', lines: ['I just… I thought you\'d at least say goodbye.', 'Some days it all feels a little too heavy.', 'It\'s fine. I\'m used to it.'] },
+  angry: { tag: 'angry', lines: ['Are you serious right now? Don\'t talk to me like that!', 'I\'m done. Don\'t even try to sweet-talk me.', 'You knew that would hurt and you said it anyway!'] },
+  surprised: { tag: 'surprised', lines: ['Wait, what? Since when?!', 'No way. You did that? For me?', 'Oh! You scared me!'] },
+  sleepy: { tag: 'tired', lines: ['Mmh… five more minutes. You\'re warm.', 'I\'m so sleepy… stay with me till I drift off?', 'Long day. Just talk to me softly, okay?'] },
+};
+document.body.insertAdjacentHTML('beforeend', `<button type="button" id="vtbtn" class="glass">Test voice</button><div id="vttray">${Object.keys(VT).map(k => `<button type="button" data-vt="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>`);
+$('#vtbtn').addEventListener('click', e => { e.stopPropagation(); $('#vttray').classList.toggle('on'); });
+$('#vttray').addEventListener('click', e => {
+  const b = e.target.closest('[data-vt]'); if (!b) return; e.stopPropagation();
+  const t = VT[b.dataset.vt], line = t.lines[Math.floor(Math.random() * t.lines.length)];
+  voice.stop(); voiceTestFlirt = !!t.flirt; $('#vttray').classList.remove('on');
+  perform(`[${t.tag}] ${line}`).finally(() => { voiceTestFlirt = false; });
+});
 document.body.insertAdjacentHTML('beforeend', '<div id="lids"><i></i><i></i></div><div id="kissmark"></div>');
 // your eyelids (kiss close): dark closing in from top and bottom with soft, curved edges
 // after each kiss: kiss cam ends with rosy cheeks as she pulls back; kiss close ends with hearts once the camera is home

@@ -2,6 +2,7 @@
 // Each round she holds a secret card and you ask yes/no questions to guess it, then you hold one and she guesses.
 // Fewer questions = more points: guess on your first question = 10 points, on your last = 1. Stump the guesser = 3 points.
 // Two rounds, highest score wins. Started from the test button for now.
+import { gameArt } from './game3d.js';
 
 const DECKS = {
   Animals: ['Penguin', 'Giraffe', 'Octopus', 'Elephant', 'Kangaroo', 'Owl', 'Shark', 'Butterfly', 'Horse', 'Snake', 'Dolphin', 'Panda', 'Frog', 'Eagle', 'Camel', 'Bee', 'Turtle', 'Lion', 'Rabbit', 'Crocodile', 'Flamingo', 'Wolf', 'Squirrel', 'Jellyfish'],
@@ -73,27 +74,44 @@ export function createGame(d) {
     guess: '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>',
     flag: '<svg class="ic" viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-2 4 2 4H6"/></svg>',
   };
+  const DOBJ = { Animals: 'paw', Food: 'donut', Places: 'pin', Things: 'bulb' };
+  let art = {};
+  const im = (n, lit) => art[n + (lit ? '' : '-g')] || '';
+  function paintArt() { document.querySelectorAll('img[data-o]').forEach(i => { const lit = !!i.closest('.lit'); const src = im(i.dataset.o, lit); if (i.getAttribute('src') !== src) i.src = src; }); }
   function build() {
     if (ui) return;
     document.body.insertAdjacentHTML('beforeend', `
-<div id="ghud" class="glass" aria-live="polite">
-  <button class="gx" aria-label="Leave the game"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-  <div class="gs" data-s="you"><small>You</small><b>0</b></div>
-  <div class="gmid"><small class="gr"></small><span class="gturn"></span><span class="gpips"></span></div>
-  <div class="gs" data-s="her"><small class="gname"></small><b>0</b></div>
+<div id="mhud" aria-live="polite">
+  <button class="gx glass" aria-label="Leave the game"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="mt gs" data-s="you"><h5>you</h5><b>0</b><img data-o="coins" alt=""></div>
+  <div class="mt gs" data-s="her"><h5 class="gname"></h5><b>0</b><img data-o="coins" alt=""></div>
+  <div class="mt gs lit" data-s="left"><h5 class="gr">left</h5><b class="gleft">10</b><img data-o="stopwatch" alt=""></div>
 </div>
 <div id="gclues"></div>
 <div id="gbanner"><small></small><b></b></div>
 <div id="gstamp"></div>
-<div id="gpick"><small>Pick a deck</small><div class="grows glass">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" style="--i:${i}"><i>0${i + 1}</i><b>${k}</b><span>${DECKS[k].length}</span></button>`).join('')}</div></div>
-<div id="gcard" aria-label="Your card"><div class="cin"><div class="cf back"></div><div class="cf front"></div></div><span class="hint">Tap to peek</span></div>
-<div id="gend"><small>Final score</small><b class="gt"></b><span class="gsc"></span></div>
-<div id="gbar" class="glass"></div>`);
-    ui = { stamp: $('#gstamp'), hud: $('#ghud'), clues: $('#gclues'), banner: $('#gbanner'), pickEl: $('#gpick'), card: $('#gcard'), end: $('#gend'), bar: $('#gbar') };
+<div id="mpick"><p>pick a deck</p><div class="g2">${Object.keys(DECKS).map((k, i) => `<button class="mt mdeck" data-deck="${k}" style="--i:${i}"><h4>${k.toLowerCase()}</h4><img data-o="${DOBJ[k]}" alt=""><span class="mpl dim">${DECKS[k].length} cards</span></button>`).join('')}</div></div>
+<div id="gcard" aria-label="Your card"><div class="cin"><div class="cf back"><img class="cfi" alt=""></div><div class="cf front"><small></small><b></b></div></div><span class="hint">Tap to peek</span></div>
+<div id="mend"><div class="mt lit big"><h5>final score</h5><h4 class="gt"></h4><img data-o="trophy" alt=""><span class="mpl gsc"></span></div></div>
+<div id="mbar"></div>`);
+    ui = { stamp: $('#gstamp'), hud: $('#mhud'), clues: $('#gclues'), banner: $('#gbanner'), pickEl: $('#mpick'), card: $('#gcard'), end: $('#mend'), bar: $('#mbar') };
     ui.hud.querySelector('.gx').addEventListener('click', () => stop(true));
-    ui.pickEl.addEventListener('click', e => { const b = e.target.closest('[data-deck]'); if (b && S?.onPick) { b.classList.add('on'); const f = S.onPick; S.onPick = null; f(b.dataset.deck); } });
+    ui.pickEl.addEventListener('click', e => { const b = e.target.closest('[data-deck]'); if (b && S?.onPick) { ui.pickEl.querySelectorAll('.mdeck').forEach(x => { x.classList.toggle('lit', x === b); x.querySelector('.mpl').classList.toggle('dim', x !== b); }); b.classList.add('on'); paintArt(); const f = S.onPick; S.onPick = null; f(b.dataset.deck); } });
     ui.card.addEventListener('click', () => { if (!ui.card.classList.contains('corner')) return; ui.card.classList.add('peek'); sfx('flip'); clearTimeout(ui.peekT); ui.peekT = setTimeout(() => ui.card.classList.remove('peek'), 1800); });
     ui.bar.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act(b.dataset.a); });
+  }
+  const loadImg = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  // the card in her hand: the glass card on the back, her colour on the face
+  async function heldCard(word, cat) {
+    const W = 512, H = 716, back = document.createElement('canvas'); back.width = W; back.height = H;
+    const bi = await loadImg(art.cardFlat); if (bi) back.getContext('2d').drawImage(bi, 0, 0, W, H);
+    const front = document.createElement('canvas'); front.width = W; front.height = H;
+    const x = front.getContext('2d'), acc = d.accent();
+    x.beginPath(); x.roundRect(14, 14, W - 28, H - 28, 46); x.fillStyle = acc; x.fill();
+    x.fillStyle = 'rgba(20,8,2,.85)'; x.font = `800 30px ${SF}`; x.letterSpacing = '4px'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText(cat.toLowerCase(), 56, 92); x.letterSpacing = '-3px';
+    let fs = 120; do { x.font = `800 ${fs}px ${SF}`; fs -= 4; } while (x.measureText(word.toLowerCase()).width > W - 110 && fs > 44);
+    x.fillStyle = '#160602'; x.fillText(word.toLowerCase(), 54, H - 70);
+    return { back, front };
   }
 
   // ---------- sound: small, quiet card sounds
@@ -113,11 +131,12 @@ export function createGame(d) {
   // ---------- HUD
   function hud() {
     if (!S) return;
-    ui.hud.querySelector('.gname').textContent = d.name();
+    ui.hud.querySelector('.gname').textContent = d.name().toLowerCase();
     if (!S.round && !S.turn) { ui.hud.querySelector('[data-s="you"] b').textContent = S.score.you; ui.hud.querySelector('[data-s="her"] b').textContent = S.score.her; }
-    ui.hud.querySelector('.gr').textContent = S.round ? `Round ${S.round} of ${ROUNDS}` : 'Mind Cards';
-    ui.hud.querySelector('.gturn').textContent = S.turn === 'you' ? 'Your guess' : S.turn === 'her' ? `${d.name()}'s guess` : S.deck || 'Get ready';
-    ui.hud.querySelector('.gpips').innerHTML = S.turn ? Array.from({ length: QS }, (_, i) => `<i class="${i < QS - S.qLeft ? 'used' : ''}"></i>`).join('') + `<em>${S.qLeft}</em>` : '';
+    ui.hud.querySelector('.gr').textContent = S.round ? `round ${S.round} · left` : 'left';
+    ui.hud.querySelector('.gleft').textContent = S.turn ? S.qLeft : QS;
+    ui.hud.querySelector('[data-s="you"]').classList.toggle('turn', S.turn === 'you');
+    ui.hud.querySelector('[data-s="her"]').classList.toggle('turn', S.turn === 'her');
   }
   function points(who, n) {
     const cell = ui.hud.querySelector(`[data-s="${who}"]`), num = cell.querySelector('b'), from = S.score[who];
@@ -150,16 +169,17 @@ export function createGame(d) {
   // the bottom bar changes with what you can do right now
   function bar(mode, label = '') {
     if (!S) return; S.mode = mode;
-    const B = (a, html, cls = '') => `<button data-a="${a}" class="${cls}">${html}</button>`;
-    let h = '';
-    if (mode === 'ask') h = B('talk', 'Ask') + B('type', 'Type') + B('guess', 'Guess') + B('giveup', 'Give up');
-    else if (mode === 'answer') h = B('yes', 'Yes', 'big yes') + B('kind of', 'Kind of', 'small') + B('no', 'No', 'big');
-    else if (mode === 'judge') h = B('wrong', 'Nope', 'big') + B('right', 'Got it', 'big yes');
-    else if (mode === 'end') h = B('again', 'Rematch', 'big yes') + B('done', 'Done', 'big');
-    else h = `<span class="gst">${esc(label)}<i></i><i></i><i></i></span>`;
-    ui.bar.dataset.mode = mode; ui.bar.style.gridTemplateColumns = mode === 'answer' ? '1.3fr .9fr 1.3fr' : `repeat(${(h.match(/data-a=/g) || [1]).length},1fr)`;
+    const T = (a, name, o, cls = '') => `<button data-a="${a}" class="mt act ${cls}"><img data-o="${o}" alt=""><h5>${name}</h5></button>`;
+    const W = (a, name, cls = '') => `<button data-a="${a}" class="mt word ${cls}"><h4>${name}</h4></button>`;
+    let h = '', cols = '';
+    if (mode === 'ask') { h = T('talk', 'ask', 'bubble', 'lit') + T('type', 'type', 'stack') + T('guess', 'guess', 'card') + T('giveup', 'give up', 'die'); cols = 'repeat(4,1fr)'; }
+    else if (mode === 'answer') { h = W('yes', 'yes', 'solid') + W('kind of', 'kind of', 'soft') + W('no', 'no'); cols = '1.3fr 1fr 1.3fr'; }
+    else if (mode === 'judge') { h = W('wrong', 'nope') + W('right', 'got it', 'solid'); cols = '1fr 1fr'; }
+    else if (mode === 'end') { h = W('again', 'rematch', 'solid') + W('done', 'done'); cols = '1.4fr 1fr'; }
+    else { h = `<div class="mt word wait"><span class="gst">${esc(label.toLowerCase())}<i></i><i></i><i></i></span></div>`; cols = '1fr'; }
+    ui.bar.dataset.mode = mode; ui.bar.style.gridTemplateColumns = cols;
     ui.bar.classList.remove('swap'); void ui.bar.offsetWidth; ui.bar.classList.add('swap');
-    ui.bar.innerHTML = h;
+    ui.bar.innerHTML = h; paintArt();
   }
   const think = () => d.caption('<span id="thinking"><i></i><i></i><i></i></span>');
   const alive = id => S && S.id === id;
@@ -201,7 +221,9 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     ui.clues.innerHTML = ''; ui.end.classList.remove('on'); ui.card.className = '';
     document.body.classList.add('game'); d.select('home'); hud(); bar('wait', 'Shuffling');
     d.prompt('Ask a yes/no question…');
+    const artP = gameArt(d.accent()).then(a => { art = a; paintArt(); }).catch(e => console.warn('game art', e));
     await say(pick(LINES.open), id);
+    await artP;
     await play(id);
   }
   async function play(id) {
@@ -210,7 +232,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     ui.end.classList.remove('on'); ui.clues.innerHTML = '';
     // pick a deck
     bar('wait', 'Pick a deck');
-    ui.pickEl.querySelectorAll('.on').forEach(b => b.classList.remove('on'));
+    ui.pickEl.querySelectorAll('.mdeck').forEach(b => { b.classList.remove('on', 'lit'); b.querySelector('.mpl').classList.add('dim'); }); paintArt();
     ui.pickEl.classList.add('on');
     const deck = await new Promise(r => { S.onPick = r; S.pickVoice = r; });
     if (!alive(id) || !deck) return;
@@ -233,7 +255,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     S.turn = 'you'; S.qLeft = QS; S.clues = []; S.qa = []; ui.clues.innerHTML = ''; hud();
     await banner(`Round ${S.round}`, 'Your guess!'); if (!alive(id)) return;
     S.word = draw();
-    d.avatar.holdCard({ back: cardCanvas('back'), front: cardCanvas('front', S.word, S.deck) }); sfx('deal');
+    d.avatar.holdCard(await heldCard(S.word, S.deck)); sfx('deal'); if (!alive(id)) return;
     await say(pick(LINES.hold), id); if (!alive(id)) return;
     const result = await new Promise(r => { S.turnDone = r; bar('ask'); });
     if (!alive(id)) return;
@@ -273,8 +295,8 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     S.turn = 'her'; S.qLeft = QS; S.clues = []; S.qa = []; ui.clues.innerHTML = ''; hud();
     await banner(`Round ${S.round}`, `${d.name()}'s guess!`); if (!alive(id)) return;
     S.word = draw();
-    ui.card.querySelector('.back').style.backgroundImage = `url(${cardCanvas('back').toDataURL()})`;
-    ui.card.querySelector('.front').style.backgroundImage = `url(${cardCanvas('front', S.word, S.deck).toDataURL()})`;
+    ui.card.querySelector('.cfi').src = art.cardFlat || '';
+    ui.card.querySelector('.front small').textContent = S.deck.toLowerCase(); ui.card.querySelector('.front b').textContent = S.word.toLowerCase();
     ui.card.className = 'deal'; sfx('deal');
     await wait(450); ui.card.classList.add('face'); sfx('flip');
     ui.card.querySelector('.hint').textContent = 'Only you can see this';
@@ -311,9 +333,10 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
   async function finish(id) {
     S.turn = null; S.round = 0; hud(); ui.clues.innerHTML = '';
     const { you, her } = S.score, res = you > her ? 'you' : her > you ? 'her' : 'draw';
-    ui.end.querySelector('.gt').innerHTML = pop(res === 'you' ? 'You win!' : res === 'her' ? `${d.name()} wins!` : 'Draw!');
-    ui.end.querySelector('.gsc').innerHTML = `<span class="${res === 'you' ? 'w' : ''}"><small>You</small>${you}</span><span class="${res === 'her' ? 'w' : ''}"><small>${esc(d.name())}</small>${her}</span>`;
-    ui.end.classList.add('on'); bar('wait', '');
+    ui.end.querySelector('.gt').innerHTML = pop(res === 'you' ? 'you win!' : res === 'her' ? `${d.name().toLowerCase()} wins!` : 'draw!');
+    ui.end.querySelector('.gsc').textContent = `${you} – ${her}`;
+    ui.end.querySelector('img').dataset.o = res === 'her' ? 'crown' : 'trophy';
+    ui.end.classList.add('on'); paintArt(); bar('wait', '');
     if (res === 'you') { sfx('win'); d.confetti(3200); } else sfx(res === 'her' ? 'point' : 'tick');
     d.remember([`Played Mind Cards (a card guessing game) together: ${res === 'you' ? 'the user won' : res === 'her' ? 'you won' : 'it was a draw'}, ${you}-${her}`]);
     await say(pick(res === 'you' ? LINES.youWinGame : res === 'her' ? LINES.sheWinsGame : LINES.draw), id);
@@ -334,7 +357,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
   function input(text) {
     if (!S) return;
     text = text.trim(); if (!text) return;
-    if (S.pickVoice) { const k = Object.keys(DECKS).find(k => new RegExp(k.slice(0, 4), 'i').test(text)); if (k) { ui.pickEl.querySelector(`[data-deck="${k}"]`)?.classList.add('on'); S.pickVoice(k); } else d.toast('Pick one of the decks'); return; }
+    if (S.pickVoice) { const k = Object.keys(DECKS).find(k => new RegExp(k.slice(0, 4), 'i').test(text)); if (k) { ui.pickEl.querySelector(`[data-deck="${k}"]`)?.click(); return; } else d.toast('Pick one of the decks'); return; }
     if (S.mode === 'ask') { const g = S.guessNext; S.guessNext = false; d.prompt('Ask a yes/no question…'); return askHer(text, g); }
     if (S.mode === 'answer' || S.mode === 'judge') {
       const t = text.toLowerCase();

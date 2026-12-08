@@ -34,49 +34,33 @@ export function createGame(d) {
 
   // ---------- look
   const RF = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif';
-  const EDGE_COL = { Animals: '#ff7aa8', Food: '#ffa63d', Places: '#3d9bff', Things: '#7b7dff' };   // deck picker: matches each deck's icon
+  const EDGE_COL = { Animals: '#ff7aa8', Food: '#ffc23d', Places: '#3d9bff', Things: '#5b7bff' };   // deck picker: matches each deck's icon
   const DECK_COL = { Animals: '#2fd38a', Food: '#ff9a3c', Places: '#3f9bff', Things: '#ff5fae' };
   const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.round(v * (1 - k)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
   const star = (x, cx, cy, r) => { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.22 : r; x.lineTo(cx + Math.cos(a - Math.PI / 2) * rr, cy + Math.sin(a - Math.PI / 2) * rr); } x.closePath(); x.fill(); };
-  // Card art, drawn like a real game card: glossy coloured back with a chunky printed "?", cream face with a coloured header.
+  // Card art, "milky glass": a light frosted card. Back: her colour strip and a big ? in her colour off the corner.
+  // Face: the deck's strip colour, its first letter, the category and the word.
   function cardCanvas(kind, word = '', cat = '') {
-    const W = 512, H = 748, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const x = c.getContext('2d'), acc = kind === 'back' ? d.accent() : (DECK_COL[cat] || d.accent());
+    const W = 512, H = 740, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), acc = d.accent(), strip = kind === 'back' ? acc : (EDGE_COL[cat] || acc);
     const rr = (px, py, w, h, r) => { x.beginPath(); x.roundRect(px, py, w, h, r); };
-    rr(0, 0, W, H, 44); x.save(); x.clip();
+    rr(0, 0, W, H, 70); x.save(); x.clip();
+    const g = x.createLinearGradient(0, 0, W * 0.6, H); g.addColorStop(0, 'rgba(255,255,255,.93)'); g.addColorStop(1, 'rgba(244,244,247,.82)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const sh = x.createLinearGradient(0, 0, 0, 120); sh.addColorStop(0, 'rgba(255,255,255,.9)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = sh; x.fillRect(0, 0, W, 120);
+    x.fillStyle = strip; rr(52, 52, 96, 18, 9); x.fill();
+    x.textBaseline = 'alphabetic'; x.textAlign = 'left';
     if (kind === 'back') {
-      const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, acc); g.addColorStop(1, shade(acc, 0.45)); x.fillStyle = g; x.fillRect(0, 0, W, H);
-      // diamond lattice, like a deck of playing cards
-      x.save(); x.translate(W / 2, H / 2); x.rotate(Math.PI / 4); x.fillStyle = 'rgba(255,255,255,.07)';
-      for (let i = -14; i < 14; i++) for (let j = -14; j < 14; j++) if ((i + j) % 2 === 0) x.fillRect(i * 44, j * 44, 44, 44);
-      x.restore();
-      // a glossy sheen across it
-      const sh = x.createLinearGradient(0, H * 0.1, W, H * 0.6); sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.22)'); sh.addColorStop(0.65, 'rgba(255,255,255,0)'); x.fillStyle = sh; x.fillRect(0, 0, W, H);
-      x.restore();
-      rr(22, 22, W - 44, H - 44, 30); x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 6; x.stroke();
-      rr(38, 38, W - 76, H - 76, 22); x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 2.5; x.stroke();
-      // the big printed question mark: extruded, slightly tilted
-      x.save(); x.translate(W / 2 + 6, H / 2 + 10); x.rotate(-0.14);
-      x.font = `900 380px ${RF}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = shade(acc, 0.72); for (let i = 16; i > 0; i -= 2) x.fillText('?', i * 0.5, i);
-      x.lineJoin = 'round'; x.lineWidth = 14; x.strokeStyle = shade(acc, 0.72); x.strokeText('?', 0, 0);
-      x.fillStyle = '#fff'; x.fillText('?', 0, 0);
-      x.restore();
-      x.fillStyle = '#fff'; star(x, 108, 118, 30); star(x, W - 104, H - 120, 34); x.globalAlpha = 0.7; star(x, W - 128, 150, 16); star(x, 126, H - 160, 14); x.globalAlpha = 1;
+      x.fillStyle = 'rgba(23,23,27,.6)'; x.font = `800 30px ${RF}`; x.letterSpacing = '5px'; x.fillText('MIND CARDS', 52, 118); x.letterSpacing = '0px';
+      x.fillStyle = acc; x.font = `900 700px ${RF}`; x.textAlign = 'right'; x.fillText('?', W + 40, H + 150);
     } else {
-      x.fillStyle = '#fff8ef'; x.fillRect(0, 0, W, H);
-      x.fillStyle = acc; x.fillRect(0, 0, W, 150);
-      x.fillStyle = 'rgba(255,255,255,.18)'; for (let i = -2; i < 14; i++) { x.beginPath(); x.moveTo(i * 48, 0); x.lineTo(i * 48 + 24, 0); x.lineTo(i * 48 - 46, 150); x.lineTo(i * 48 - 70, 150); x.fill(); }
-      x.restore();
-      x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = '#fff'; x.font = `800 40px ${RF}`; x.letterSpacing = '8px'; x.fillText(cat.toUpperCase(), W / 2 + 4, 78); x.letterSpacing = '0px';
-      x.fillStyle = '#1b1b22'; let fs = 112; do { x.font = `900 ${fs}px ${RF}`; fs -= 4; } while (x.measureText(word).width > W - 80 && fs > 40);
-      x.fillText(word, W / 2, H / 2 + 50);
-      x.fillStyle = acc; rr(W / 2 - 46, H / 2 + 50 + fs * 0.62, 92, 12, 6); x.fill();
-      x.font = `900 54px ${RF}`; x.fillText(word[0].toUpperCase(), 62, 212); x.save(); x.translate(W - 62, H - 62); x.rotate(Math.PI); x.fillText(word[0].toUpperCase(), 0, 0); x.restore();
-      star(x, W - 70, 214, 20); star(x, 70, H - 66, 20);
-      rr(10, 10, W - 20, H - 20, 36); x.strokeStyle = 'rgba(0,0,0,.08)'; x.lineWidth = 4; x.stroke();
+      x.fillStyle = 'rgba(23,23,27,.55)'; x.font = `800 30px ${RF}`; x.letterSpacing = '5px'; x.fillText(cat.toUpperCase(), 52, 118); x.letterSpacing = '0px';
+      x.fillStyle = 'rgba(23,23,27,.85)'; x.font = `900 54px ${RF}`; x.textAlign = 'right'; x.fillText(word[0].toUpperCase(), W - 48, 96);
+      x.textAlign = 'left'; x.fillStyle = '#17171b';
+      let fs = 112; do { x.font = `900 ${fs}px ${RF}`; fs -= 4; } while (x.measureText(word).width > W - 100 && fs > 44);
+      x.fillText(word, 50, H - 70);
     }
+    x.restore();
+    rr(2, 2, W - 4, H - 4, 68); x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 4; x.stroke();
     return c;
   }
   const pop = t => [...t].map((ch, i) => ch === ' ' ? ' ' : `<i style="--i:${i}">${esc(ch)}</i>`).join('');
@@ -99,7 +83,7 @@ export function createGame(d) {
 <div id="gbanner"><small></small><b></b></div>
 <div id="gstamp"></div>
 <div id="gask" class="glass"><small></small><b></b></div>
-<div id="gpick"><small>Pick a deck</small><div class="gtiles">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" class="dk" style="--dc:${EDGE_COL[k]};--i:${i}"><span class="ix">0${i + 1}</span><b>${k}</b><span class="cn">${DECKS[k].length} cards</span><img src="img/decks/${k.toLowerCase()}.webp" alt=""></button>`).join('')}</div></div>
+<div id="gpick"><small>Pick a deck</small><div class="gtiles">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" class="dk glass" style="--dc:${EDGE_COL[k]};--i:${i}"><i class="strip"></i><b>${k}</b><span class="cn">${DECKS[k].length} cards</span><img src="img/decks/${k.toLowerCase()}.webp" alt=""></button>`).join('')}</div></div>
 <div id="gcard" aria-label="Your card"><div class="cin"><div class="cf back"></div><div class="cf front"></div></div><span class="hint">Tap to peek</span></div>
 <div id="gend"><small>Final score</small><b class="gt"></b><span class="gsc"></span><em class="gxp"></em></div>
 <div id="gbar" class="glass"></div>`);

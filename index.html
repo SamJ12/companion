@@ -1094,23 +1094,18 @@ body.game #gask.on~#caption,body.game:has(#gask.on) #caption{opacity:0}
 .gfly.neg i{color:#fff;text-shadow:3px 3px 0 #ff4d4d,6px 6px 0 #8a1515!important}
 #gbanner b{font-size:40px}#gend .gt{font-size:44px}
 
-/* Mind Cards deck picker: dark cards, a light running round the edge, the deck's glossy icon bleeding off the corner */
-@property --dang{syntax:'<angle>';inherits:false;initial-value:0deg}
-@keyframes dspin{to{--dang:360deg}}
-#gpick .gtiles{grid-template-columns:repeat(2,156px);gap:14px}
-#gpick .gtiles button.dk{position:relative;display:block;height:176px;padding:0;border-radius:28px;overflow:hidden;text-align:left;color:#fff;transform:none;
-  background:linear-gradient(#111015,#111015) padding-box,conic-gradient(from var(--dang),var(--dc),transparent 25%,transparent 50%,var(--gacc),transparent 75%,var(--dc)) border-box;border:2px solid transparent;
-  animation:dspin 5s linear infinite;transition:transform .45s cubic-bezier(.3,1.6,.5,1),opacity .3s,box-shadow .3s}
-#gpick.on .gtiles button.dk{animation:dspin 5s linear infinite,gtile .6s cubic-bezier(.3,1.6,.5,1) both;animation-delay:0s,calc(var(--i) * 70ms)}
-#gpick .gtiles button.dk::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 60% at 70% 90%,color-mix(in srgb,var(--dc) 40%,transparent),transparent 70%)}
-#gpick .gtiles button.dk .ix{position:absolute;left:16px;top:16px;font-size:11px;font-weight:800;letter-spacing:.12em;opacity:.55}
-#gpick .gtiles button.dk b{position:absolute;left:16px;top:33px;font-size:23px;font-weight:800;letter-spacing:-.03em;font-family:-apple-system,system-ui,sans-serif}
-#gpick .gtiles button.dk .cn{position:absolute;left:16px;top:62px;font-size:11px;font-weight:700;opacity:.7;color:#fff}
-#gpick .gtiles button.dk img{position:absolute;right:-30px;bottom:-26px;height:132px;rotate:-14deg;pointer-events:none;filter:drop-shadow(0 0 20px color-mix(in srgb,var(--dc) 55%,transparent)) drop-shadow(0 14px 12px rgba(0,0,0,.4));transition:transform .5s cubic-bezier(.3,1.7,.5,1)}
+/* Mind Cards deck picker: glass + strip. Frosted like the game bar, a colour strip per deck, its glossy icon peeking from the corner */
+#gpick .gtiles{grid-template-columns:repeat(2,150px);gap:12px}
+#gpick .gtiles button.dk{position:relative;display:block;height:150px;padding:0;border-radius:22px;overflow:hidden;text-align:left;color:var(--ink);transition:transform .4s cubic-bezier(.3,1.6,.5,1),opacity .3s,box-shadow .3s,border-color .3s}
+#gpick .gtiles button.dk .strip{position:absolute;left:14px;top:14px;width:26px;height:5px;border-radius:3px;background:var(--dc)}
+#gpick .gtiles button.dk b{position:absolute;left:14px;top:26px;font-size:21px;font-weight:900}
+#gpick .gtiles button.dk .cn{position:absolute;left:14px;top:52px;font-size:11px;font-weight:700;opacity:.6;color:var(--ink)}
+#gpick .gtiles button.dk img{position:absolute;right:-18px;bottom:-16px;height:96px;rotate:-10deg;pointer-events:none;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35));transition:transform .5s cubic-bezier(.3,1.7,.5,1)}
 #gpick .gtiles button.dk:active{transform:scale(.95)}
-#gpick .gtiles button.dk.on{transform:scale(1.05);box-shadow:0 0 34px -4px var(--gacc)}
-#gpick .gtiles button.dk.on img{transform:scale(1.1) rotate(8deg)}
+#gpick .gtiles button.dk.on{border-color:var(--gacc);box-shadow:0 0 0 1px var(--gacc),0 0 26px -6px var(--gacc)}
+#gpick .gtiles button.dk.on img{transform:scale(1.1) rotate(-8deg)}
 #gpick:has(button.on) .gtiles button.dk:not(.on){opacity:.4}
+#gcard .cf{border-radius:16px;box-shadow:0 14px 30px -10px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>
@@ -1278,6 +1273,6 @@ body.game #gask.on~#caption,body.game:has(#gask.on) #caption{opacity:0}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796773340"></script>
+<script src="app.js?v=1796774340"></script>
 </body>
 </html>

@@ -37,45 +37,33 @@ export function createGame(d) {
   const DECK_COL = { Animals: '#2fd38a', Food: '#ff9a3c', Places: '#3f9bff', Things: '#ff5fae' };
   const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.round(v * (1 - k)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
   const star = (x, cx, cy, r) => { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.22 : r; x.lineTo(cx + Math.cos(a - Math.PI / 2) * rr, cy + Math.sin(a - Math.PI / 2) * rr); } x.closePath(); x.fill(); };
-  // Card art, drawn like a real game card: glossy coloured back with a chunky printed "?", cream face with a coloured header.
+  // Card art, "Big Type": quiet dark glass, small labels, a huge letter in her colour.
+  const SF = '-apple-system, "SF Pro Display", system-ui, sans-serif';
   function cardCanvas(kind, word = '', cat = '') {
-    const W = 512, H = 748, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const x = c.getContext('2d'), acc = kind === 'back' ? d.accent() : (DECK_COL[cat] || d.accent());
+    const W = 512, H = 740, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), acc = d.accent();
     const rr = (px, py, w, h, r) => { x.beginPath(); x.roundRect(px, py, w, h, r); };
-    rr(0, 0, W, H, 44); x.save(); x.clip();
+    const num = String((DECKS[cat || S?.deck]?.indexOf(word) ?? -1) + 1 || 1).padStart(2, '0'), tot = DECKS[cat || S?.deck]?.length || 24;
+    rr(0, 0, W, H, 60); x.save(); x.clip();
+    x.fillStyle = kind === 'back' ? 'rgba(16,16,22,.82)' : 'rgba(58,58,66,.78)'; x.fillRect(0, 0, W, H);
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,.10)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.textBaseline = 'alphabetic';
     if (kind === 'back') {
-      const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, acc); g.addColorStop(1, shade(acc, 0.45)); x.fillStyle = g; x.fillRect(0, 0, W, H);
-      // diamond lattice, like a deck of playing cards
-      x.save(); x.translate(W / 2, H / 2); x.rotate(Math.PI / 4); x.fillStyle = 'rgba(255,255,255,.07)';
-      for (let i = -14; i < 14; i++) for (let j = -14; j < 14; j++) if ((i + j) % 2 === 0) x.fillRect(i * 44, j * 44, 44, 44);
-      x.restore();
-      // a glossy sheen across it
-      const sh = x.createLinearGradient(0, H * 0.1, W, H * 0.6); sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.22)'); sh.addColorStop(0.65, 'rgba(255,255,255,0)'); x.fillStyle = sh; x.fillRect(0, 0, W, H);
-      x.restore();
-      rr(22, 22, W - 44, H - 44, 30); x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 6; x.stroke();
-      rr(38, 38, W - 76, H - 76, 22); x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 2.5; x.stroke();
-      // the big printed question mark: extruded, slightly tilted
-      x.save(); x.translate(W / 2 + 6, H / 2 + 10); x.rotate(-0.14);
-      x.font = `900 380px ${RF}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = shade(acc, 0.72); for (let i = 16; i > 0; i -= 2) x.fillText('?', i * 0.5, i);
-      x.lineJoin = 'round'; x.lineWidth = 14; x.strokeStyle = shade(acc, 0.72); x.strokeText('?', 0, 0);
-      x.fillStyle = '#fff'; x.fillText('?', 0, 0);
-      x.restore();
-      x.fillStyle = '#fff'; star(x, 108, 118, 30); star(x, W - 104, H - 120, 34); x.globalAlpha = 0.7; star(x, W - 128, 150, 16); star(x, 126, H - 160, 14); x.globalAlpha = 1;
+      x.fillStyle = acc; x.font = `900 860px ${SF}`; x.textAlign = 'right'; x.fillText('?', W + 70, H + 180);
+      x.font = `800 30px ${SF}`; x.letterSpacing = '5px'; x.textAlign = 'left'; x.fillText('MIND', 44, 76); x.textAlign = 'right'; x.fillText('CARDS', W - 40, 76);
     } else {
-      x.fillStyle = '#fff8ef'; x.fillRect(0, 0, W, H);
-      x.fillStyle = acc; x.fillRect(0, 0, W, 150);
-      x.fillStyle = 'rgba(255,255,255,.18)'; for (let i = -2; i < 14; i++) { x.beginPath(); x.moveTo(i * 48, 0); x.lineTo(i * 48 + 24, 0); x.lineTo(i * 48 - 46, 150); x.lineTo(i * 48 - 70, 150); x.fill(); }
-      x.restore();
-      x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = '#fff'; x.font = `800 40px ${RF}`; x.letterSpacing = '8px'; x.fillText(cat.toUpperCase(), W / 2 + 4, 78); x.letterSpacing = '0px';
-      x.fillStyle = '#1b1b22'; let fs = 112; do { x.font = `900 ${fs}px ${RF}`; fs -= 4; } while (x.measureText(word).width > W - 80 && fs > 40);
-      x.fillText(word, W / 2, H / 2 + 50);
-      x.fillStyle = acc; rr(W / 2 - 46, H / 2 + 50 + fs * 0.62, 92, 12, 6); x.fill();
-      x.font = `900 54px ${RF}`; x.fillText(word[0].toUpperCase(), 62, 212); x.save(); x.translate(W - 62, H - 62); x.rotate(Math.PI); x.fillText(word[0].toUpperCase(), 0, 0); x.restore();
-      star(x, W - 70, 214, 20); star(x, 70, H - 66, 20);
-      rr(10, 10, W - 20, H - 20, 36); x.strokeStyle = 'rgba(0,0,0,.08)'; x.lineWidth = 4; x.stroke();
+      x.fillStyle = '#fff'; x.font = `800 30px ${SF}`; x.letterSpacing = '5px'; x.textAlign = 'left'; x.fillText(cat.toUpperCase(), 44, 76);
+      x.textAlign = 'right'; x.fillText(`${num}/${tot}`, W - 40, 76); x.letterSpacing = '-4px';
+      // big word bottom-left, broken into lines that fit
+      x.textAlign = 'left'; let fs = 150, lines;
+      const fit = () => { x.font = `900 ${fs}px ${SF}`; const parts = word.split(' '); lines = [];
+        for (const p of parts) { if (x.measureText(p).width <= W - 80 || fs > 92) { lines.push(p); continue; } let cut = Math.ceil(p.length / 2); lines.push(p.slice(0, cut) + '-', p.slice(cut)); }
+        return lines.every(l => x.measureText(l).width <= W - 80) && lines.length * fs * 0.92 < H - 180; };
+      while (!fit() && fs > 50) fs -= 6;
+      lines.forEach((l, i) => x.fillText(l, 40, H - 48 - (lines.length - 1 - i) * fs * 0.92));
     }
+    x.restore();
+    rr(1.5, 1.5, W - 3, H - 3, 59); x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 3; x.stroke();
     return c;
   }
   const pop = t => [...t].map((ch, i) => ch === ' ' ? ' ' : `<i style="--i:${i}">${esc(ch)}</i>`).join('');
@@ -97,7 +85,7 @@ export function createGame(d) {
 <div id="gclues"></div>
 <div id="gbanner"><small></small><b></b></div>
 <div id="gstamp"></div>
-<div id="gpick"><small>Pick a deck</small><div class="gtiles">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" class="glass" style="--dc:${DECK_COL[k]};--i:${i}"><span class="fan"><i></i><i></i><i></i></span><b>${k}</b><span>${DECKS[k].length} cards</span></button>`).join('')}</div></div>
+<div id="gpick"><small>Pick a deck</small><div class="grows glass">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" style="--i:${i}"><i>0${i + 1}</i><b>${k}</b><span>${DECKS[k].length}</span></button>`).join('')}</div></div>
 <div id="gcard" aria-label="Your card"><div class="cin"><div class="cf back"></div><div class="cf front"></div></div><span class="hint">Tap to peek</span></div>
 <div id="gend"><small>Final score</small><b class="gt"></b><span class="gsc"></span></div>
 <div id="gbar" class="glass"></div>`);
@@ -164,12 +152,12 @@ export function createGame(d) {
     if (!S) return; S.mode = mode;
     const B = (a, html, cls = '') => `<button data-a="${a}" class="${cls}">${html}</button>`;
     let h = '';
-    if (mode === 'ask') h = B('talk', ICON.talk + 'Ask') + B('type', ICON.type + 'Type') + B('guess', ICON.guess + 'Guess') + B('giveup', ICON.flag + 'Give up');
-    else if (mode === 'answer') h = B('yes', 'Yes!', 'big yes') + B('kind of', 'Kind of', 'big') + B('no', 'Nope', 'big');
-    else if (mode === 'judge') h = B('wrong', 'Nope', 'big') + B('right', 'Got it!', 'big yes');
+    if (mode === 'ask') h = B('talk', 'Ask') + B('type', 'Type') + B('guess', 'Guess') + B('giveup', 'Give up');
+    else if (mode === 'answer') h = B('yes', 'Yes', 'big yes') + B('kind of', 'Kind of', 'small') + B('no', 'No', 'big');
+    else if (mode === 'judge') h = B('wrong', 'Nope', 'big') + B('right', 'Got it', 'big yes');
     else if (mode === 'end') h = B('again', 'Rematch', 'big yes') + B('done', 'Done', 'big');
     else h = `<span class="gst">${esc(label)}<i></i><i></i><i></i></span>`;
-    ui.bar.dataset.mode = mode; ui.bar.style.gridTemplateColumns = `repeat(${(h.match(/data-a=/g) || [1]).length},1fr)`;
+    ui.bar.dataset.mode = mode; ui.bar.style.gridTemplateColumns = mode === 'answer' ? '1.3fr .9fr 1.3fr' : `repeat(${(h.match(/data-a=/g) || [1]).length},1fr)`;
     ui.bar.classList.remove('swap'); void ui.bar.offsetWidth; ui.bar.classList.add('swap');
     ui.bar.innerHTML = h;
   }

@@ -1098,13 +1098,15 @@ export class Avatar {
     const hand = P('rightHand') || P('chest'), chest = P('upperChest') || P('chest') || hand, cam = this.camera.position;
     if (!hand) return;
     const toCam = cam.clone().sub(hand).normalize();
-    const held = hand.clone().addScaledVector(toCam, 0.05).add(new THREE.Vector3(0, 0.04, 0));
+    // keep it clear of her body and clothes: in front of the hand, nudged out to her side
+    const hips = P('hips') || chest, side = hand.clone().sub(hips); side.y = 0; if (side.lengthSq() > 1e-6) side.normalize();
+    const held = hand.clone().addScaledVector(toCam, 0.09).addScaledVector(side, 0.035).add(new THREE.Vector3(0, 0.05, 0));
     const toCam2 = cam.clone().sub(chest).normalize();
     const shown = chest.clone().addScaledVector(toCam2, 0.28).add(new THREE.Vector3(0, -0.02, 0));
     const k = c.lift * c.lift * (3 - 2 * c.lift);
     c.g.position.copy(held.lerp(shown, k));
     c.g.lookAt(cam);
-    c.g.rotateZ(0.22 * (1 - k)); c.g.rotateY(Math.PI * (c.flip * c.flip * (3 - 2 * c.flip)));
+    c.g.rotateZ(0.12 * (1 - k)); c.g.rotateY(Math.PI * (c.flip * c.flip * (3 - 2 * c.flip)));
     const pop = c.inn < 1 ? 1 - Math.pow(1 - c.inn, 3) : 1;
     c.g.scale.setScalar(Math.max(0.0001, pop * (1 + 0.7 * k)));
   }

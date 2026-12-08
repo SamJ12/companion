@@ -1009,7 +1009,7 @@ body.game.typing #gbar{opacity:0;pointer-events:none;transform:translateX(-50%) 
 [data-tone=light] #gbanner small,[data-tone=light] #gend small{color:color-mix(in srgb,var(--gacc) 55%,#2a2a33)}
 
 /* ---------- Mind Cards: game look (rounded heavy type, bouncy pops) ---------- */
-#ghud,#gbar,#gclues,#gbanner,#gstamp,#gend,#gpick,.gfly{font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif}
+#ghud,#gbar,#gclues,#gbanner,#gstamp,#gend,#gpick,.gfly{font-family:inherit}
 #ghud .gs small{display:table;margin:0 auto 3px;padding:2px 7px;border-radius:8px;background:rgba(255,255,255,.12);color:var(--ink);font-weight:800;letter-spacing:.06em;margin-bottom:3px}
 #ghud .gs .gname{background:var(--gacc);color:#141419}
 [data-tone=light] #ghud .gs small{background:rgba(0,0,0,.07)}
@@ -1068,13 +1068,35 @@ body.game.typing #gbar{opacity:0;pointer-events:none;transform:translateX(-50%) 
 #gcard .back,#gcard .front{background-color:transparent}
 #gcard.corner{width:70px;height:102px;transform:translateY(-50%) rotate(-5deg)}
 #gcard.corner:active{transform:translateY(-50%) rotate(-5deg) scale(.94)}
-#gcard .hint{font-family:ui-rounded,system-ui,sans-serif;font-weight:800}
-#gbar button{font-family:ui-rounded,system-ui,sans-serif;font-weight:700;font-size:11px}
+#gcard .hint{font-weight:700}
+#gbar button{font-weight:700;font-size:15px}
 #gbar button.big{font-size:17px;font-weight:900}
 #gbar button.big.yes{background:var(--gacc);color:#141419;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
 [data-tone=light] #gbar button.big.yes{color:#141419}
 #gbar button:active{transform:scale(.9)}
 #gbar .gst{font-weight:700}
+
+/* ---------- Mind Cards: "Big Type" (app font, quiet glass, huge letters in her colour) ---------- */
+#gpick{width:min(calc(100vw - 40px),340px)}
+#gpick>small{text-align:left;font-size:11px;letter-spacing:.14em;margin:0 0 8px 4px}
+#gpick .grows{border-radius:22px;padding:4px 16px;text-align:left}
+#gpick .grows button{height:auto;border-radius:0;background:none;border-top:0;border-left:0;border-right:0;transform:none;display:flex;justify-content:flex-start;align-items:baseline;gap:12px;width:100%;padding:12px 0;border-bottom:1px solid rgba(127,127,127,.2);color:var(--ink);transition:color .2s,opacity .3s}
+#gpick .grows button:last-child{border:0}
+#gpick .grows i{font-style:normal;font-size:11px;font-weight:700;color:var(--dim);width:18px}
+#gpick .grows b{flex:1;text-align:left;font-size:24px;font-weight:800;letter-spacing:-.03em}
+#gpick .grows span{font-size:12px;color:var(--dim)}
+#gpick .grows button.on b{color:var(--gacc)}
+#gpick:has(button.on) .grows button:not(.on){opacity:.35}
+#gpick.on .grows button,#gpick .grows button.on{transform:none}
+#gpick.on .grows button{animation:grow .5s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--i) * 60ms)}
+@keyframes grow{0%{opacity:0;transform:translateY(10px)}}
+#gcard .cf{border-radius:15px;box-shadow:0 14px 34px rgba(0,0,0,.35);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%)}
+#gcard.corner .cf{border-radius:8px}
+#gbar button.big{font-size:22px;font-weight:900;letter-spacing:-.02em}
+#gbar button.small{font-size:13px;font-weight:600;color:var(--dim)}
+#gbar button.big.yes{box-shadow:none}
+#gbanner b,#gstamp,#gend .gt,.gfly{letter-spacing:-.04em}
+#gbanner b{font-weight:900}
 </style>
 </head>
 <body>
@@ -1242,6 +1264,6 @@ body.game.typing #gbar{opacity:0;pointer-events:none;transform:translateX(-50%) 
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796760144"></script>
+<script src="app.js?v=1796762945"></script>
 </body>
 </html>

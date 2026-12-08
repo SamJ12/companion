@@ -112,6 +112,7 @@ body.typing #caption{bottom:calc(var(--sb) + 150px)}
 [data-tone=light] #caption{text-shadow:0 0 2px rgba(255,255,255,.8),0 0 14px rgba(255,255,255,.6)}
 #caption .who{display:block;font-size:11px;line-height:1.1;font-weight:700;letter-spacing:.12em;text-indent:.12em;text-transform:uppercase;color:var(--acc);margin-bottom:1px;animation:kw .4s cubic-bezier(.22,1,.36,1) both}
 [data-tone=light] #caption .who{color:color-mix(in srgb,var(--acc) 40%,#2a2a33)}
+#caption .who.you,[data-tone=light] #caption .who.you{color:var(--dim)}   /* your words: plain grey label, hers is in her colour */
 #thinking{display:inline-flex;gap:5px}#thinking i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.4;animation:b 1s infinite}
 #thinking i:nth-child(2){animation-delay:.15s}#thinking i:nth-child(3){animation-delay:.3s}
 @keyframes b{50%{opacity:1;transform:translateY(-3px)}}
@@ -1081,6 +1082,6 @@ body.typing #chips{display:none}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796741043"></script>
+<script src="app.js?v=1796741131"></script>
 </body>
 </html>

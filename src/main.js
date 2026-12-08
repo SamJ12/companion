@@ -631,7 +631,7 @@ async function startMusicTalk(opt = {}) {
     mrec = null; $('#mic').classList.remove('live'); nav.classList.remove('listening'); avatar.listen(false);
     caption('<span style="opacity:.6">…</span>');
     let text = ''; try { text = await transcribe(new Blob(parts, { type: mr.mimeType || type })); } catch (e) { toast('Could not hear that: ' + shortErr(e), 6000); }
-    caption(text ? '<span style="opacity:.7">' + esc(text) + '</span>' : '');
+    caption(text ? '<b class="who you">You</b><span style="opacity:.7">' + esc(text) + '</span>' : '');
     if (!text) { if (hf.on) setTimeout(hfNext, 250); else heardNothing(); return; }
     if (hf.on) { nav.classList.add('thinking'); Promise.resolve(send(text)).finally(() => { nav.classList.remove('thinking'); setTimeout(hfNext, 350); }); }
     else send(text);
@@ -667,7 +667,7 @@ function startTalk(opt = {}) {
     r.onstart = () => { r.live = true; if (hf.on) { hf.tap = false; nav.classList.add('listening'); caption('<span style="opacity:.6">Listening…</span>'); } };
     
     r.onsoundstart = () => micWave.bump(0.35); r.onspeechstart = () => micWave.bump(0.6);
-    r.onresult = e => { nothingCount = 0; const t = [...e.results].map(x => x[0].transcript).join(''); micWave.bump(Math.min(1, 0.5 + Math.max(0, t.length - finalText.length) * 0.08)); finalText = t; caption('<span style="opacity:.7">' + esc(t) + '</span>'); };
+    r.onresult = e => { nothingCount = 0; const t = [...e.results].map(x => x[0].transcript).join(''); micWave.bump(Math.min(1, 0.5 + Math.max(0, t.length - finalText.length) * 0.08)); finalText = t; caption('<b class="who you">You</b><span style="opacity:.7">' + esc(t) + '</span>'); };
     r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return;
       if (hf.on && opt.auto) { hf.tap = true; return; }  // iPhone may refuse to restart on its own: fall back to tap-to-talk
       toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Mic is blocked. In Safari tap "aA" › Website Settings › Microphone › Allow, then reload.' : 'Mic problem: ' + e.error, 7000); };

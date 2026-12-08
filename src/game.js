@@ -189,10 +189,10 @@ export function createGame(d) {
   function holderSys(word, cat) {
     return `You are ${d.name()}, playing a guessing card game with the user. ${persona()}
 You secretly hold a card: "${word}" (category: ${cat}). The user asks yes/no questions about it, or guesses it. Be a fair, accurate game host: answer truthfully about a typical ${word.toLowerCase()}. Stay consistent with your earlier answers.
-Reply ONLY with JSON: {"kind":"question"|"guess"|"other","answer":"yes"|"no"|"kind of","correct":true|false,"clue":"the question in 2-4 words, like 'Has fur?' or for a guess the guessed thing","say":"what you say out loud, in character, playful, max 14 words","emotion":"${EMO}"}
+Reply ONLY with JSON, keys in this order: {"kind":"question"|"guess"|"other","check":"one short honest fact check about a typical ${word.toLowerCase()} and their exact words","answer":"yes"|"no"|"kind of","correct":true|false,"clue":"the question in 2-4 words, like 'Has fur?', or for a guess the guessed thing","remark":"a short reaction after your answer, in character, playful, max 10 words","emotion":"${EMO}"}
 - "guess": they name a specific thing as their answer ("is it a dog?", "a cat", "dog"). correct=true only if it is the same thing (synonyms and plural count).
-- "question": a yes/no question about its features. Start "say" with your answer (Yes / No / Kind of), then a short teasing remark.
-- "other": not a yes/no question or a guess; "say" nudges them to ask a yes/no question.
+- "question": a yes/no question about its features. Decide "answer" from your "check". The game says your answer out loud first ("Yes!", "No.", "Kind of."), then your remark, so the remark must agree with that answer, react to what they actually asked, and must not start with yes/no.
+- "other": not a yes/no question or a guess; the remark nudges them to ask a yes/no question.
 Never say or hint the word unless they guessed it correctly.`;
   }
   function guesserSys(cat, left) {
@@ -262,14 +262,17 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     const j = await llm(holderSys(S.word, S.deck), user);
     if (!alive(id)) return;
     if (!j) { d.caption(''); d.toast('She lost her train of thought. Ask again.'); bar('ask'); return; }
-    let kind = forceGuess ? 'guess' : j.kind, line = String(j.say || '').trim(), emo = EMO.includes(j.emotion) ? j.emotion : 'happy';
-    if (!line) line = kind === 'guess' ? (j.correct ? 'Yes! You got it.' : 'Nope.') : j.answer || 'Hm.';
-    // she must never give her own card away by accident
-    if (!(kind === 'guess' && j.correct) && line.toLowerCase().includes(S.word.toLowerCase())) line = kind === 'guess' ? 'Nope, not that.' : `${(j.answer || 'kind of').replace(/^./, c => c.toUpperCase())}.`;
+    let kind = forceGuess ? 'guess' : j.kind, emo = EMO.includes(j.emotion) ? j.emotion : 'happy';
+    const ansW = ['yes', 'no', 'kind of'].includes(j.answer) ? j.answer : 'kind of';
+    // her words always match the game: the answer is said first, her remark follows (stripped of any yes/no of its own)
+    let rem = String(j.remark || j.say || '').trim().replace(/^(yes|yeah|yep|no|nope|nah|kind of|sort of)\b[\s,.!…-]*/i, '');
+    if (rem && rem.toLowerCase().includes(S.word.toLowerCase()) && !(kind === 'guess' && j.correct)) rem = '';
+    const lead = kind === 'guess' ? (j.correct ? 'Yes! You got it.' : 'Nope, not that.') : kind === 'other' ? '' : ({ yes: 'Yes!', no: 'No.', 'kind of': 'Kind of.' })[ansW];
+    let line = [lead, rem].filter(Boolean).join(' ') || 'Ask me a yes or no question.';
     if (kind === 'other') { await say(`[${emo}] ${line}`, id); if (alive(id)) bar('ask'); return; }
     S.qLeft--; hud();
     if (kind === 'guess' && j.correct) { S.turnDone?.({ won: true, line: `[${emo === 'happy' ? 'surprised' : emo}] ${line}` }); return; }
-    const ans = kind === 'guess' ? 'no' : (['yes', 'no', 'kind of'].includes(j.answer) ? j.answer : 'kind of');
+    const ans = kind === 'guess' ? 'no' : ansW;
     const short = String(j.clue || text).replace(/\s+/g, ' ').trim().slice(0, 28);
     stamp(ans); clue(kind === 'guess' ? short.replace(/\?*$/, '?') : short, ans); sfx(ans === 'yes' ? 'point' : 'tick');
     S.qa.push({ q: text, a: kind === 'guess' ? 'wrong guess' : ans });

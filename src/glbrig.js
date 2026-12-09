@@ -394,6 +394,14 @@ export function glbToVrm(gltf) {
   // feet on the floor
   inner.updateMatrixWorld(true); box = new THREE.Box3().setFromObject(inner); inner.position.y -= box.min.y; inner.updateMatrixWorld(true);
 
+  // Loose (not skinned) parts like a separate face, glasses or a hat don't follow her bones and get left behind when she
+  // moves. Pin each to the body bone it sits on (usually the head), keeping it exactly where it is.
+  { const loose = []; inner.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) { let p = o.parent; while (p && !p.isBone) p = p.parent; if (!p) loose.push(o); } });
+    const cand = ['head', 'neck', 'upperChest', 'chest', 'spine', 'hips', 'leftHand', 'rightHand'].map(k => H[k]).filter(Boolean);
+    const c = new THREE.Vector3(), w = new THREE.Vector3();
+    for (const m of loose) { new THREE.Box3().setFromObject(m).getCenter(c); let best = null, bd = Infinity;
+      for (const b of cand) { const d = b.getWorldPosition(w).distanceTo(c); if (d < bd) { bd = d; best = b; } }
+      if (best && bd < 0.5) best.attach(m); } }
   const bones = {}; for (const [k, node] of Object.entries(H)) if (node) bones[k] = { node };
   const humanoid = new VRMHumanoid(bones);
   root.add(humanoid.normalizedHumanBonesRoot);

@@ -8,12 +8,14 @@ import { TGALoader } from 'three/examples/jsm/loaders/TGALoader.js';
 import * as fflate from 'three/examples/jsm/libs/fflate.module.js';
 
 const MODEL_EXT = ['vrm', 'glb', 'gltf', 'fbx', 'pmx', 'pmd'];
-export const MODEL_FILE = /\.(vrm|glb|gltf|fbx|pmx|pmd|zip)$/i;
+export const MODEL_FILE = /\.(vrm|glb|gltf|fbx|pmx|pmd|zip|7z|rar)$/i;
 
 function sniff(buf) {
   const b = new Uint8Array(buf, 0, Math.min(32, buf.byteLength)), s = String.fromCharCode(...b);
   if (s.startsWith('glTF')) return 'glb';
   if (s.startsWith('PK\x03\x04')) return 'zip';
+  if (s.startsWith('7z\xBC\xAF\x27\x1C')) return '7z';
+  if (s.startsWith('Rar!')) return 'rar';
   if (s.startsWith('Kaydara FBX Binary')) return 'fbx';
   if (s.startsWith('PMX ')) return 'pmx';
   if (s.startsWith('Pmd')) return 'pmd';
@@ -58,17 +60,40 @@ function modernise(root) {
 }
 
 // returns something shaped like a glTF result ({ scene, userData }) whatever the file was
-export async function openModel(url, makeGltfLoader, onProgress) {
+// .7z and .rar: 7-Zip itself (compiled for the browser), loaded only the first time one is opened
+let seven = null;
+async function unpack7z(buf, onProgress) {
+  onProgress && onProgress(0.35);
+  if (!seven) { const { default: SevenZip } = await import('7z-wasm'); seven = await SevenZip({ locateFile: f => 'lib/' + f, print: () => { }, printErr: () => { } }); }
+  const FS = seven.FS, dir = '/x' + Date.now(); FS.mkdir(dir);
+  FS.writeFile(dir + '/in', new Uint8Array(buf));
+  seven.callMain(['x', dir + '/in', '-o' + dir + '/out', '-y', '-bso0', '-bsp0']);
+  const files = {}, walk = (p, rel) => { for (const n of FS.readdir(p)) { if (n === '.' || n === '..') continue; const fp = p + '/' + n, st = FS.stat(fp);
+    if (FS.isDir(st.mode)) walk(fp, rel + n + '/'); else files[rel + n] = FS.readFile(fp); } };
+  try { walk(dir + '/out', ''); } catch { }
+  try { FS.unlink(dir + '/in'); } catch { }
+  if (!Object.keys(files).length) { const e = new Error('Couldn\'t open this archive (it may be damaged or password-protected).'); e.friendly = true; throw e; }
+  onProgress && onProgress(0.5);
+  return files;
+}
+
+export async function openModel(url, makeGltfLoader, onProgress, choose) {
   const buf = await (await fetch(url)).arrayBuffer(); onProgress && onProgress(0.3);
   let kind = sniff(buf), main = buf, files = null, free = () => { };
-  if (kind === 'zip') {
-    files = fflate.unzipSync(new Uint8Array(buf));
+  if (kind === 'zip' || kind === '7z' || kind === 'rar') {
+    files = kind === 'zip' ? fflate.unzipSync(new Uint8Array(buf)) : await unpack7z(buf, onProgress);
     for (const k of Object.keys(files)) if (/(^|\/)__MACOSX\/|\/\._/.test(k) || !files[k].length) delete files[k];
-    // the model inside: by file type, preferring the biggest (the full model rather than an accessory)
-    const pick = Object.keys(files).filter(n => MODEL_EXT.includes(n.split('.').pop().toLowerCase()))
-      .sort((a, b) => MODEL_EXT.indexOf(a.split('.').pop().toLowerCase()) - MODEL_EXT.indexOf(b.split('.').pop().toLowerCase()) || files[b].length - files[a].length)[0];
-    if (!pick) { const e = new Error('There is no 3D model in this zip (looked for .vrm, .glb, .fbx, .pmx).'); e.friendly = true; throw e; }
-    main = files[pick].buffer.slice(files[pick].byteOffset, files[pick].byteOffset + files[pick].byteLength); kind = sniff(main) || pick.split('.').pop().toLowerCase();
+    // the models inside: downloads often hold several (outfits, versions, props). One: take it. More: ask which.
+    const extOf = n => n.split('.').pop().toLowerCase();
+    const models = Object.keys(files).filter(n => MODEL_EXT.includes(extOf(n)))
+      .sort((a, b) => MODEL_EXT.indexOf(extOf(a)) - MODEL_EXT.indexOf(extOf(b)) || files[b].length - files[a].length);
+    if (!models.length) { const e = new Error(`There is no 3D model in this ${kind === 'zip' ? 'zip' : 'archive'} (looked for .vrm, .glb, .fbx, .pmx).`); e.friendly = true; throw e; }
+    let pick = models[0];
+    if (models.length > 1 && choose) {
+      pick = await choose(models.map(n => ({ name: n, size: files[n].length })));
+      if (!pick) { const e = new Error('No model picked.'); e.friendly = true; e.quiet = true; throw e; }
+    }
+    main = files[pick].buffer.slice(files[pick].byteOffset, files[pick].byteOffset + files[pick].byteLength); kind = sniff(main) || extOf(pick);
   }
   const mg = managerFor(files || {}); free = mg.free;
   try {
@@ -88,7 +113,7 @@ export async function openModel(url, makeGltfLoader, onProgress) {
         return { gltf: { scene, userData: {}, animations: [] }, kind };
       } finally { URL.revokeObjectURL(u); }
     }
-    const e = new Error('This file type can\'t be opened yet. Use .vrm, .glb, .fbx, .pmx or a .zip with one inside.'); e.friendly = true; throw e;
+    const e = new Error('This file type can\'t be opened yet. Use .vrm, .glb, .fbx, .pmx, or a .zip / .7z / .rar with one inside.'); e.friendly = true; throw e;
   } finally { setTimeout(free, 30000); }   // texture pictures keep their links until they've been read
 }
 

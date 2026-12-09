@@ -1475,12 +1475,20 @@ function activate(id, browse = false) {
 let wantModelFor = null;
 // No file-type filter: iOS doesn't know what a .vrm is and greys it out, so any file can be picked and we check the name ourselves.
 const linkInput = Object.assign(document.createElement('input'), { type: 'file', hidden: true });
-const isModel = f => /\.(vrm|glb|gltf|fbx|pmx|pmd|zip)$/i.test(f?.name || '');
+const isModel = f => /\.(vrm|glb|gltf|fbx|pmx|pmd|zip|7z|rar)$/i.test(f?.name || '');
+// an archive with several models in it: show them and let you tap the one you want
+avatar.chooseModel = list => new Promise(done => {
+  const mb = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+  const w = document.createElement('div'); w.id = 'mpickm';
+  w.innerHTML = `<div class="glass mpk"><b>This file has ${list.length} models</b><p>Pick the one to use. The biggest is usually the full character.</p><div class="mpl">${list.map((m, i) => `<button type="button" data-i="${i}"><span>${esc(m.name.split('/').pop())}</span><small>${esc(m.name.includes('/') ? m.name.slice(0, m.name.lastIndexOf('/')) + ' · ' : '')}${mb(m.size)}</small></button>`).join('')}</div><button type="button" class="btn ghost" data-x>Cancel</button></div>`;
+  document.body.appendChild(w);
+  w.onclick = e => { const b = e.target.closest('[data-i],[data-x]'); if (!b && e.target !== w) return; const i = b?.dataset.i; w.remove(); done(i != null ? list[+i].name : null); };
+});
 document.body.appendChild(linkInput);
-function askForModel(c) { wantModelFor = c.id; toast(`Pick ${c.name}'s model file (.vrm, .glb, .fbx, .pmx or .zip). It stays on this phone.`); linkInput.value = ''; linkInput.click(); }
+function askForModel(c) { wantModelFor = c.id; toast(`Pick ${c.name}'s model file (.vrm, .glb, .fbx, .pmx, .zip, .7z or .rar). It stays on this phone.`); linkInput.value = ''; linkInput.click(); }
 linkInput.addEventListener('change', async () => {
   const f = linkInput.files[0], id = wantModelFor; if (!f || !id) return;
-  if (!isModel(f)) return toast('That isn\'t a 3D model. Use .vrm, .glb, .fbx, .pmx, or a .zip with one inside.');
+  if (!isModel(f)) return toast('That isn\'t a 3D model. Use .vrm, .glb, .fbx, .pmx, or a .zip / .7z / .rar with one inside.');
   await putModel(id, f.name, f); linked[id] = true;
   if (await switchTo(id)) hello(); else { linked[id] = false; renderCards(); }
 });
@@ -1850,7 +1858,7 @@ function renderCreator() {
   $('#crback').textContent = st ? 'Back' : 'Cancel';
   $('#crnext').textContent = st === 6 ? 'Create ' + (cr.name || 'character') : 'Next';
   $('#crnext').disabled = st === 0 && !cr.model;
-  if (st === 0) b.innerHTML = `<label class="pick"><input type="file" id="crfile"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>${cr.model ? 'Change model' : 'Choose a 3D model'}</b><span class="note">${cr.model ? '✓ ' + esc(cr.model) + ' is on stage' : 'Any rigged human model: .vrm, .glb, .fbx, .pmx (MMD), or a .zip with the model and its textures. Stays on this phone.'}</span></label>
+  if (st === 0) b.innerHTML = `<label class="pick"><input type="file" id="crfile"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b>${cr.model ? 'Change model' : 'Choose a 3D model'}</b><span class="note">${cr.model ? '✓ ' + esc(cr.model) + ' is on stage' : 'Any rigged human model: .vrm, .glb, .fbx, .pmx (MMD), or a .zip / .7z / .rar with the model and its textures. Stays on this phone.'}</span></label>
     <p class="note">The background is removed automatically for the character card.</p>`;
   if (st === 1) b.innerHTML = `<div class="grp"><label>Name<input id="crname" maxlength="24" value="${esc(cr.name)}" placeholder="What should we call them?"></label><label>One-line vibe<input id="crtag" maxlength="40" value="${esc(cr.tagline)}" placeholder="e.g. Space pirate with a soft heart"></label></div>` + autofillCard() +
     `<button type="button" class="skiplink" id="crskip">Skip to the end</button>`;
@@ -1958,7 +1966,7 @@ $('#crbody').addEventListener('change', async e => {
   if (e.target.id === 'cradult') { cr.adult = e.target.checked; const g = $('#crspice'); if (g) g.hidden = !cr.adult; return; }
   if (e.target.id === 'crfile') {
     const f = e.target.files[0]; if (!f) return;
-    if (!isModel(f)) return toast('That isn\'t a 3D model. Use .vrm, .glb, .fbx, .pmx, or a .zip with one inside.');
+    if (!isModel(f)) return toast('That isn\'t a 3D model. Use .vrm, .glb, .fbx, .pmx, or a .zip / .7z / .rar with one inside.');
     const name = f.name.replace(/\.(vrm|glb|gltf|fbx|pmx|pmd|zip)$/i, '');
     toast('Loading model…', 60000);
     if (await loadModel(URL.createObjectURL(f), name, { fresh: true })) { await putModel(cr.id, name, f); cr.model = name; if (!cr.name) cr.name = name.replace(/[_-]+/g, ' ').replace(/\b\w/g, m => m.toUpperCase()).slice(0, 24); renderCreator(); }

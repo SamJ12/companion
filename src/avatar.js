@@ -233,7 +233,7 @@ export class Avatar {
       return loader;
     };
     // files from this phone can be any kind of model (FBX, PMX, a zip…); the built-in ones are always VRM
-    const gltf = /^blob:/.test(url) ? (await openModel(url, makeLoader, onProgress)).gltf
+    const gltf = /^blob:/.test(url) ? (await openModel(url, makeLoader, onProgress, this.chooseModel)).gltf
       : await makeLoader().loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
     let vrm = gltf.userData.vrm; this.importNote = null;
     if (!vrm || !vrm.humanoid) { const r = glbToVrm(gltf); vrm = r.vrm; this.importNote = r.note; }   // a plain rigged .glb

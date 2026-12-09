@@ -753,6 +753,7 @@ export class Avatar {
       for (const t of [sharp, soft]) t.wrapT = THREE.ClampToEdgeWrapping;   // below the picture: its own ground carries on, not the sky
     }
     this.bd = { meshes: [wall, blur, floor, cap].filter(Boolean), wall, blur, floor, cap, ia, R, pano };
+    if (this.bdHidden) this.bd.meshes.forEach(m => m.visible = false);
     if (pano) for (const m of [wall, blur]) { m.position.set(0, 1.6, 0); m.rotation.y = -Math.PI / 2; }   // horizon at eye height, the picture's middle behind her
     this.scene.add(wall, blur); if (floor) this.scene.add(floor, cap); this.fitBackdrop();
     // it appears softly: out of the dark and out of focus, settling sharp and bright; her light eases over with it
@@ -1077,6 +1078,8 @@ export class Avatar {
   }
 
   // ---- Game card: a real card in her right hand (back towards you). reveal() lifts it in front of her and flips it.
+  // Game mode: hide the background picture so the page's own glow shows through the transparent canvas
+  hideBackdrop(on) { this.bdHidden = !!on; this.bd?.meshes.forEach(m => m.visible = !on); if (this.bdOld?.bd) this.bdOld.bd.meshes.forEach(m => m.visible = !on); }
   holdCard(o) {
     if (this.card) { this.scene.remove(this.card.g); this.card.g.traverse(m => { m.material?.map?.dispose(); m.material?.dispose(); m.geometry?.dispose(); }); this.card = null; }
     if (!o) return;

@@ -2,7 +2,7 @@
 // PMX/PMD (MikuMikuDance), or a .zip with the model and its texture pictures inside.
 // It looks at the file's first bytes (not its name), so a file renamed by iOS still opens.
 import * as THREE from 'three';
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { FBXLoader } from './vendor/FBXLoader.js';
 import { MMDLoader } from 'three/examples/jsm/loaders/MMDLoader.js';
 import { TGALoader } from 'three/examples/jsm/loaders/TGALoader.js';
 import * as fflate from 'three/examples/jsm/libs/fflate.module.js';

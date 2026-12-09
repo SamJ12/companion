@@ -73,11 +73,10 @@ export function createGame(d) {
   function build() {
     if (ui) return;
     document.body.insertAdjacentHTML('beforeend', `
-<div id="gfade"></div>
 <div id="ghud" class="glass" aria-live="polite">
   <button class="gx" aria-label="Leave the game"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="gs" data-s="you"><small>You</small><b>0</b></div>
-  <div class="gmid"><svg class="gstar" viewBox="0 0 24 24"><defs><linearGradient id="gstarG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#ffab1f"/></linearGradient></defs><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z" fill="url(#gstarG)"/></svg><div class="gline"><small class="gr"></small><span class="gturn"></span></div><span class="gpips"></span></div>
+  <div class="gmid"><small class="gr"></small><span class="gturn"></span><span class="gpips"></span></div>
   <div class="gs" data-s="her"><small class="gname"></small><b>0</b></div>
 </div>
 <div id="gclues"></div>
@@ -146,12 +145,6 @@ export function createGame(d) {
     ui.ask.querySelector('small').textContent = d.name(); ui.ask.querySelector('b').textContent = q;
     ui.ask.classList.remove('on'); void ui.ask.offsetWidth; ui.ask.classList.add('on');
   }
-  // Fade to black, swap the scene for the game's glow (or back), fade in again
-  async function scene(on) {
-    ui.fade.classList.add('on'); await wait(650);
-    d.avatar.hideBackdrop(on); ui.glow.classList.toggle('on', on); document.body.classList.toggle('gdark', on);
-    await wait(80); ui.fade.classList.remove('on');
-  }
   async function banner(top, big) {
     ui.banner.querySelector('small').textContent = top; ui.banner.querySelector('b').innerHTML = pop(big);
     ui.banner.classList.remove('on'); void ui.banner.offsetWidth; ui.banner.classList.add('on');
@@ -166,7 +159,7 @@ export function createGame(d) {
     else if (mode === 'answer') h = B('yes', 'Yes!', 'big yes') + B('kind of', 'Kind of', 'big') + B('no', 'Nope', 'big');
     else if (mode === 'judge') h = B('wrong', 'Nope', 'big') + B('right', 'Got it!', 'big yes');
     else if (mode === 'end') h = B('again', 'Rematch', 'big yes') + B('done', 'Done', 'big');
-    else h = `<span class="gst">${esc(label)}<i></i><i></i><i></i></span><span class="gchev"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>`;
+    else h = `<span class="gst">${esc(label)}<i></i><i></i><i></i></span>`;
     ui.bar.dataset.mode = mode; ui.bar.style.gridTemplateColumns = `repeat(${(h.match(/data-a=/g) || [1]).length},1fr)`;
     ui.bar.classList.remove('swap'); void ui.bar.offsetWidth; ui.bar.classList.add('swap');
     ui.bar.innerHTML = h;
@@ -210,7 +203,6 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     const id = S.id;
     ui.clues.innerHTML = ''; ui.end.classList.remove('on'); ui.card.className = '';
     document.body.classList.add('game'); d.select('home'); hud(); bar('wait', 'Shuffling');
-    scene(true);
     d.prompt('Ask a yes/no question…');
     await say(pick(LINES.open), id);
     await play(id);
@@ -387,7 +379,6 @@ Reply ONLY with JSON: {"lies":[question numbers that were clearly false],"say":"
     d.avatar.holdCard(null); ui.ask.classList.remove('on');
     ui.end.classList.remove('on'); ui.pickEl.classList.remove('on'); ui.card.className = ''; ui.clues.innerHTML = '';
     document.body.classList.remove('game'); d.select('home');
-    if (ui.glow.classList.contains('on')) scene(false);
     if (early && id) d.say(pick(LINES.leave), true);
   }
   return { get on() { return !!S; }, start, input, stop };

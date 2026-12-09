@@ -83,7 +83,7 @@ export function createGame(d) {
 <div id="gbanner"><small></small><b></b></div>
 <div id="gstamp"></div>
 <div id="gask" class="glass"><small></small><b></b></div>
-<div id="gpick"><small>Pick a deck</small><div class="gtiles">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" class="dk glass" style="--dc:${EDGE_COL[k]};--i:${i}"><i class="strip"></i><b>${k}</b><span class="cn">${DECKS[k].length} cards</span><img src="img/decks/${k.toLowerCase()}.webp" alt=""></button>`).join('')}</div></div>
+<div id="gpick"><small>Pick a deck</small><div class="gtiles">${Object.keys(DECKS).map((k, i) => `<button data-deck="${k}" class="dk glass" style="--dc:${EDGE_COL[k]};--i:${i}"><i class="strip"></i><b>${k}</b><span class="cn">${DECKS[k].length} cards</span></button>`).join('')}</div></div>
 <div id="gcard" aria-label="Your card"><div class="cin"><div class="cf back"></div><div class="cf front"></div></div><span class="hint">Tap to peek</span></div>
 <div id="gend"><small>Final score</small><b class="gt"></b><span class="gsc"></span><em class="gxp"></em></div>
 <div id="gbar" class="glass"></div>`);

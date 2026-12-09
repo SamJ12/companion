@@ -1077,6 +1077,12 @@ export class Avatar {
   }
 
   // ---- Game card: a real card in her right hand (back towards you). reveal() lifts it in front of her and flips it.
+  // helper bones beside elbows/knees/wrists/hips turn half as far as the joint next to them (see glbrig)
+  _helpers(vrm) {
+    if (!vrm.helpers?.length) return;
+    const R = this._hq || (this._hq = new THREE.Quaternion()), I = this._hi || (this._hi = new THREE.Quaternion());
+    for (const x of vrm.helpers) { R.copy(x.src.quaternion).multiply(x.sInv); I.identity().slerp(R, x.k); x.h.quaternion.copy(I).multiply(x.hRest); }
+  }
   holdCard(o) {
     if (this.card) { this.scene.remove(this.card.g); this.card.g.traverse(m => { m.material?.map?.dispose(); m.material?.dispose(); m.geometry?.dispose(); }); this.card = null; }
     if (!o) return;
@@ -1323,10 +1329,10 @@ export class Avatar {
     // Hair/cloth physics in small fixed steps: smooth swing even when the phone drops frames
     const sb = vrm.springBoneManager;
     if (sb) {
-      vrm.springBoneManager = null; vrm.update(dt); vrm.springBoneManager = sb;
+      vrm.springBoneManager = null; vrm.update(dt); vrm.springBoneManager = sb; this._helpers(vrm);
       this.sbAcc = Math.min((this.sbAcc || 0) + dt, 0.1);
       const st = 1 / (this.sbHz || 90); while (this.sbAcc >= st) { sb.update(st); this.sbAcc -= st; }
-    } else vrm.update(dt);
+    } else { vrm.update(dt); this._helpers(vrm); }
 
     // Camera ease
     if (this.camTarget) {

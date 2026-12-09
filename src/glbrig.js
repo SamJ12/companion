@@ -2,7 +2,7 @@
 // stand the model up straight (right size, facing forward, arms out in a T), and wrap it as a VRM so the whole app
 // can animate it. Face shapes are picked up too when the model has them. Returns what worked, in plain words.
 import * as THREE from 'three';
-import { VRM, VRMHumanoid, VRMExpressionManager, VRMExpression, VRMExpressionMorphTargetBind } from '@pixiv/three-vrm';
+import { VRM, VRMHumanoid, VRMExpressionManager, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneManager, VRMSpringBoneJoint, VRMSpringBoneCollider, VRMSpringBoneColliderShapeSphere, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
 
 // ---------- Which bone is which. Two ways, used together:
 // 1. Names: every big tool names bones its own way (Mixamo "LeftForeArm", Unreal "lowerarm_l", 3ds Max "Bip01 L Forearm",
@@ -10,7 +10,7 @@ import { VRM, VRMHumanoid, VRMExpressionManager, VRMExpression, VRMExpressionMor
 // 2. Shape: when names mean nothing ("joint_17"), the skeleton itself says it: two chains reach the floor (legs),
 //    one reaches the top (spine → head), two reach far out to the sides (arms), and the bone where the arm splits
 //    into fingers is the hand. Left and right come from which way the feet (or eyes) point.
-const PREFIX = /^(mixamorig\d*[:_]?|cc_base_|j_bip_[clr]_|j_|bip0?1[\s_]?|b_|def[-_.]|org[-_.]|armature[|_:]?|rig[|_:]|character\d*_|valvebiped\.bip01_|bn_|bone_|jnt_|skeleton_)/i;
+const PREFIX = /^(mixamorig\d*[:_]?|cc_base_|j_bip_[clr]_|j_|bip0*1[\s_]?|b_|def[-_.]|org[-_.]|armature[|_:]?|rig[|_:]|character\d*_|valvebiped\.bip01_|bn_|bone_|jnt_|skeleton_)/i;
 const SKIP = /twist|roll|(^|[^a-z])ik([^a-z]|$)|pole|target|ctrl|ctl|helper|corrective|share|offset|nub|end$|_end|null|socket|attach|weapon|prop/i;
 function parse(raw) {
   let n = String(raw || ''); for (let i = 0; i < 3; i++) n = n.replace(PREFIX, '');
@@ -56,9 +56,11 @@ function byNames(bones) {
     const f = side && FINGER.find(([, re]) => re.test(core));
     if (f && !/^(hand|wrist)$/.test(core)) { (fingers[side + f[0]] = fingers[side + f[0]] || []).push(o); continue; }
     let hit = false;
-    for (const [k, re] of CENTER) if (re.test(core)) { pick(k, o); hit = true; break; }
+    for (const [k, re] of CENTER) if (re.test(core)) { pick(k, o, side ? -1 : 0); hit = true; break; }
     if (hit) continue;
-    if (side) for (const [k, re] of LIMB) if (re.test(core)) { pick((side === 'L' ? 'left' : 'right') + k, o, dBone ? 1 : 0); break; }
+    // joint-named helpers ("Bone_L_Elbow", "Bone_L_Knee") sit beside the real forearm/calf: only use them if nothing better
+    const helper = /^(elbow|knee|wrist|hip|hipjoint)$/.test(core) && /^bone[\s_]/i.test(o.name) ? -1 : 0;
+    if (side) for (const [k, re] of LIMB) if (re.test(core)) { pick((side === 'L' ? 'left' : 'right') + k, o, dBone ? 1 : helper); break; }
   }
   return { H, fingers };
 }
@@ -318,8 +320,56 @@ function solidify(root) {
   });
 }
 
+
+// ---------- Jiggle: plain models come with extra bones for hair, breasts, skirts, frills and earrings, but no physics.
+// Find those chains by name and give each kind its own springiness, plus invisible body shapes (head, chest, hips,
+// thighs, shins, upper arms) so hair and skirts swing around her instead of through her.
+const JIGGLE = [
+  // kind, name test, settings (stiffness = pull back to shape, drag = how fast it calms, gravity = droop)
+  ['breast', /breast|bust|boob|oppai|乳|胸(?!.*上)|pecs?(?![a-z])/i, { stiffness: 2.2, dragForce: 0.22, gravityPower: 0.04, hitRadius: 0.02 }],
+  ['skirt', /skirt|スカート|dress|coat_?tail|apron|loincloth/i, { stiffness: 0.9, dragForce: 0.42, gravityPower: 0.35, hitRadius: 0.025 }],
+  ['hair', /hair|髪|bang|ponytail|twintail|braid|ahoge|fringe|sidelock|もみあげ/i, { stiffness: 1.1, dragForce: 0.45, gravityPower: 0.2, hitRadius: 0.02 }],
+  ['frill', /frill|ribbon|リボン|ruffle|lace|cape|cloak|scarf|sash|tie(?![a-z])|tassel|strap|belt_?(?:end|tip)|chain(?!.*arm)/i, { stiffness: 0.7, dragForce: 0.32, gravityPower: 0.3, hitRadius: 0.015 }],
+  ['dangle', /earring|ear_?ring|pierc|pendant|necklace|charm|bell|tail(?!.*(bone|end_?bone))|しっぽ/i, { stiffness: 0.5, dragForce: 0.25, gravityPower: 0.5, hitRadius: 0.01 }],
+];
+function addJiggle(inner, H) {
+  const human = new Set(Object.values(H).filter(Boolean));
+  const kindOf = b => b.isBone && !human.has(b) ? JIGGLE.find(([, re]) => re.test(b.name)) : null;
+  const chains = [];
+  inner.traverse(b => { const k = kindOf(b); if (k && !(b.parent && kindOf(b.parent)?.[0] === k[0])) chains.push([b, k]); });   // the first bone of each chain
+  if (!chains.length) return { sb: null, kinds: [] };
+  inner.updateMatrixWorld(true);
+  const ws = new THREE.Vector3(), scl = o => o.getWorldScale(ws).x || 1;
+  // the body, as simple shapes on her bones (sizes in metres, she's ~1.65 m tall)
+  const sphere = (bone, r, off = [0, 0, 0]) => { if (!bone) return null; const s = scl(bone), c = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeSphere({ radius: r / s, offset: new THREE.Vector3(...off).divideScalar(s) })); bone.add(c); return c; };
+  const capsule = (bone, to, r) => { if (!bone || !to) return null; const s = scl(bone), tail = bone.worldToLocal(to.getWorldPosition(new THREE.Vector3())); const c = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeCapsule({ radius: r / s, offset: new THREE.Vector3(), tail })); bone.add(c); return c; };
+  const head = { name: 'head', colliders: [sphere(H.head, 0.1, [0, 0.07, 0]), sphere(H.neck, 0.055)].filter(Boolean) };
+  const torso = { name: 'torso', colliders: [sphere(H.upperChest || H.chest, 0.11), sphere(H.spine, 0.1), sphere(H.hips, 0.12)].filter(Boolean) };
+  const legs = { name: 'legs', colliders: [capsule(H.leftUpperLeg, H.leftLowerLeg, 0.075), capsule(H.rightUpperLeg, H.rightLowerLeg, 0.075), capsule(H.leftLowerLeg, H.leftFoot, 0.05), capsule(H.rightLowerLeg, H.rightFoot, 0.05)].filter(Boolean) };
+  const arms = { name: 'arms', colliders: [capsule(H.leftUpperArm, H.leftLowerArm, 0.045), capsule(H.rightUpperArm, H.rightLowerArm, 0.045)].filter(Boolean) };
+  const groups = { hair: [head, torso, arms], skirt: [legs, torso], frill: [torso, arms, legs], dangle: [head, torso], breast: [] };
+  const sb = new VRMSpringBoneManager(), kinds = {};
+  for (const [root, [kind, , set]] of chains) {
+    const walk = b => {
+      const kids = b.children.filter(c => c.isBone && !human.has(c));
+      const joint = new VRMSpringBoneJoint(b, kids[0] || null, { ...set, gravityDir: new THREE.Vector3(0, -1, 0) }, groups[kind]);
+      sb.addJoint(joint); kinds[kind] = (kinds[kind] || 0) + 1;
+      kids.forEach(walk);
+    };
+    walk(root);
+  }
+  sb.setInitState();
+  return { sb, kinds: Object.keys(kinds) };
+}
+
 export function glbToVrm(gltf) {
-  const inner = gltf.scene; standUp(inner); solidify(inner);
+  const inner = gltf.scene;
+  // Some exporters only turn the bones that carry skin into real bones; the main arm bones in between (e.g. 3ds Max
+  // "Bip001 L UpperArm" when the mesh hangs on helper bones under it) stay plain nodes. Count those as bones too.
+  inner.traverse(o => { if (o.isBone || o.isMesh || o === inner) return; let up = false, down = false;
+    for (let p = o.parent; p && !up; p = p.parent) up = p.isBone; o.traverse(c => { if (c !== o && c.isBone) down = true; });
+    if (up && down) o.isBone = true; });
+  standUp(inner); solidify(inner);
   const { H, fwd, how } = findBones(inner);
   const missing = NEED.filter(k => !H[k]);
   if (missing.length) {
@@ -350,10 +400,19 @@ export function glbToVrm(gltf) {
   const { em, found } = findFace(inner);
   for (const ex of found) root.add(ex);
   // always a face (even an empty one), so the jaw bone can do the talking when there are no mouth shapes
-  const vrm = new VRM({ scene: root, meta: { metaVersion: '1', name: 'glb' }, humanoid, expressionManager: em });
+  const jig = addJiggle(inner, H);
+  const vrm = new VRM({ scene: root, meta: { metaVersion: '1', name: 'glb' }, humanoid, expressionManager: em, springBoneManager: jig.sb || undefined });
   vrm.lids = findLids(inner, H);
+  // Game rigs keep helper bones beside the elbow, knee, wrist and hip ("Bone_L_Elbow") that their engine turns halfway
+  // with the joint, so bends keep their volume instead of pinching. Do the same: each follows its neighbour by half.
+  vrm.helpers = [];
+  for (const k of ['leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftLowerLeg', 'rightLowerLeg', 'leftUpperLeg', 'rightUpperLeg']) {
+    const src = H[k]; if (!src?.parent) continue;
+    for (const h of src.parent.children) if (h !== src && h.isBone && !Object.values(H).includes(h) && /elbow|knee|wrist|hip|ひじ|ひざ/i.test(h.name))
+      vrm.helpers.push({ h, src, hRest: h.quaternion.clone(), sInv: src.quaternion.clone().invert(), k: 0.5 });
+  }
   const mouth = ['aa', 'ih', 'ou', 'ee', 'oh'].some(n => em.getExpression(n)) || (H.jaw && 'jaw'), blink = !!em.getExpression('blink') || (vrm.lids.length && 'lids'), moods = ['happy', 'angry', 'sad', 'surprised', 'relaxed'].filter(n => em.getExpression(n));
   const fingers = ['leftIndexProximal', 'rightIndexProximal'].every(k => H[k]);
-  const note = `Body: ready (skeleton recognised by its ${how === 'names' ? 'bone names' : 'shape'}${fingers ? ', fingers too' : ''}). Face: ${mouth || blink || moods.length ? [mouth && (mouth === 'jaw' ? 'talking jaw (bone)' : 'talking mouth'), blink && (blink === 'lids' ? 'blinking (eyelid bones)' : 'blinking'), moods.length && moods.length + ' expressions'].filter(Boolean).join(', ') : 'none (no face shapes in this model)'}. Hair physics: none.`;
+  const note = `Body: ready (skeleton recognised by its ${how === 'names' ? 'bone names' : 'shape'}${fingers ? ', fingers too' : ''}). Face: ${mouth || blink || moods.length ? [mouth && (mouth === 'jaw' ? 'talking jaw (bone)' : 'talking mouth'), blink && (blink === 'lids' ? 'blinking (eyelid bones)' : 'blinking'), moods.length && moods.length + ' expressions'].filter(Boolean).join(', ') : 'none (no face shapes in this model)'}. ${jig.kinds.length ? 'Physics: ' + jig.kinds.join(', ') + ' move on their own.' : 'Physics: none (no hair or cloth bones).'}`;
   return { vrm, note };
 }

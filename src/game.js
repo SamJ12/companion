@@ -214,7 +214,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     const id = S.id;
     ui.clues.innerHTML = ''; ui.end.classList.remove('on'); ui.card.className = '';
     document.body.classList.add('game'); d.select('home'); hud(); bar('wait', 'Shuffling');
-    d.avatar.setStage?.(true);   // lights down, spotlight on
+    d.avatar.setStage?.(true, d.accent());   // lights down, spotlight on
     d.prompt('Ask a yes/no question…');
     await say(pick(LINES.open), id);
     await play(id);

@@ -1132,28 +1132,63 @@ export class Avatar {
     const sk = this.stageE || 0, a = Math.max(this.hero ? 1 : 0, sk);   // how much hero light
     if (!force && Math.abs(a - this._heroA) < 1e-4 && !(sk > 0 && sk < 1)) return; this._heroA = a;
     const f = a * (1 - B.lit * 0.4 * (1 - sk)), R = B.R;   // on the dark stage the rims run full
-    this.heroK1.intensity = f * (R ? 4.2 : 3) * (1 + sk * 0.15); this.heroK2.intensity = f * (R ? 2.8 : 2) * (1 + sk * 0.15); this.heroFill.intensity = f * (R ? 0.6 : 0.3);
+    this.heroK1.intensity = f * (R ? 4.2 : 3 - sk) * (1 + sk * 0.15); this.heroK2.intensity = f * (R ? 2.8 : 2 - sk * 0.6) * (1 + sk * 0.15); this.heroFill.intensity = f * (R ? 0.6 : 0.3);
     this.key.intensity = B.key * (1 - 0.38 * a - 0.38 * sk); this.amb.intensity = B.amb * (1 - 0.4 * a - 0.35 * sk); this.hemi.intensity = B.hemi * (1 - 0.3 * a - 0.45 * sk);
     this.scene.environmentIntensity = B.env * (1 - 0.45 * sk);
-    if (this.stageSpot) this.stageSpot.intensity = sk * (R ? 4.5 : 3);
+    if (this.stageSpot) this.stageSpot.intensity = sk * (R ? 4.5 : 1.5);
+    if (this.stageCol && sk > 0) { this.heroK1.color.lerp(this.stageCol.A, sk * 0.5); this.heroK2.color.lerp(this.stageCol.B, sk * 0.45); }
   }
   // ---------- Game stage: the room goes dark, a spotlight comes on above her and she's lit like a game hero
-  setStage(on) {
+  setStage(on, color) {
     if (!!this.stage?.on === !!on) return;
     if (!this.stageSpot) this._buildStage();
+    if (on) {   // her colour + a contrasting partner colour
+      const A = new THREE.Color(color || '#ff3b6b'), hsl = {}; A.getHSL(hsl);
+      const Bc = new THREE.Color().setHSL((hsl.h + (hsl.h > 0.45 && hsl.h < 0.75 ? 0.42 : 0.55)) % 1, 0.85, 0.6);
+      A.setHSL(hsl.h, Math.max(0.75, hsl.s), 0.58);
+      const U = this.stageFx.userData; this.stageCol = { A, B: Bc };
+      U.top.userData.m.material.uniforms.halo.value.copy(A).lerp(new THREE.Color(0xffffff), 0.35);
+      U.left.userData.m.material.uniforms.halo.value.copy(A); U.left.userData.m.material.uniforms.core.value.copy(A).lerp(new THREE.Color(0xffffff), 0.5);
+      U.right.userData.m.material.uniforms.halo.value.copy(Bc); U.right.userData.m.material.uniforms.core.value.copy(Bc).lerp(new THREE.Color(0xffffff), 0.5);
+      U.bg.material.uniforms.a.value.copy(A); U.bg.material.uniforms.b.value.copy(Bc);
+      U.pool.material.color.copy(A).lerp(new THREE.Color(0xffffff), 0.6);
+    }
     this.stage = { on: !!on, t: performance.now() };
-    if (on) this._stageWipe();
+    if (on) this.heroMats();
   }
   _buildStage() {
     const S = new THREE.SpotLight(0xfff1e0, 0, 0, Math.PI / 7, 0.85, 0); S.position.set(0, 4.2, 0.5); this.scene.add(S, S.target); this.stageSpot = S;
-    // the visible beam: a soft additive cone, brightest at the lamp, fading toward the floor and at its edges
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.62, 4, 48, 1, true), new THREE.ShaderMaterial({
-      uniforms: { amt: { value: 0 }, col: { value: new THREE.Color(0xf2f0ec) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV; void main(){ vY = uv.y; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform float amt; uniform vec3 col; varying float vY; varying vec3 vN; varying vec3 vV;
-        void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 3.0); float h = smoothstep(0.05, 0.7, vY) * (0.5 + 0.5 * vY); gl_FragColor = vec4(col * amt * 0.16 * edge * h, 1.0); }`,
-    }));
-    beam.position.set(0, 2.2, 0); beam.renderOrder = 5;
+    // Light beams as soft camera-facing sheets: a gaussian falloff across (no edges anywhere), fading toward the floor,
+    // with slow drifting haze and a gentle breathe so the light feels alive
+    const BEAM_FS = `uniform float amt, time, spread, seed; uniform vec3 core, halo; varying vec2 vUv;
+      float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float nn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * nn(p); p *= 2.03; a *= 0.5; } return v; }
+      void main(){
+        float y = vUv.y, x = vUv.x - 0.5, w = mix(spread, 0.03, pow(y, 1.25));
+        float q = x * x / (w * w), glow = exp(-q * 2.0), hot = exp(-q * 10.0);
+        float fall = smoothstep(0.0, 0.6, y) * (0.3 + 0.7 * y) * smoothstep(1.0, 0.86, y);
+        float haze = fbm(vec2(x * 5.0 + seed, y * 2.2 - time * 0.07)) * 0.8 + 0.4;
+        float breathe = 0.9 + 0.1 * sin(time * 1.1 + seed * 3.0);
+        vec3 c = mix(halo, core, hot) * (glow * 0.6 + hot * 0.5) * fall * haze * breathe * amt;
+        gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); }`;
+    const LIGHT = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor };
+    const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+    const sheet = (w, h, spread, seed) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({
+      uniforms: { amt: { value: 0 }, time: { value: 0 }, spread: { value: spread }, seed: { value: seed }, core: { value: new THREE.Color(0xfff3e6) }, halo: { value: new THREE.Color(0xffffff) } },
+      vertexShader: VS, fragmentShader: BEAM_FS, ...LIGHT }));
+    const beams = [];
+    const mk = (x, z, tilt, w, h, spread, seed, gain) => { const g = new THREE.Group(), m = sheet(w, h, spread, seed); m.position.y = h / 2; m.rotation.z = tilt; g.position.set(x, 0, z); g.add(m); g.userData = { m, gain }; beams.push(g); return g; };
+    const top = mk(0, -0.3, 0, 3.2, 4.6, 0.14, 1.3, 0.42);            // the main light from above
+    const left = mk(-0.9, -1.0, -0.42, 2.6, 5.2, 0.09, 7.1, 0.5);   // coloured stage beams crossing behind her
+    const right = mk(0.9, -1.0, 0.42, 2.6, 5.2, 0.09, 3.7, 0.5);
+    // a soft coloured glow on the dark wall behind her
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(6, 5), new THREE.ShaderMaterial({
+      uniforms: { amt: { value: 0 }, time: { value: 0 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() } }, ...LIGHT, vertexShader: VS,
+      fragmentShader: `uniform float amt, time; uniform vec3 a, b; varying vec2 vUv;
+        void main(){ vec2 p = vUv - vec2(0.5, 0.42); float r1 = exp(-dot(p - vec2(-0.12 + 0.03 * sin(time * 0.3), 0.0), p - vec2(-0.12 + 0.03 * sin(time * 0.3), 0.0)) * 9.0), r2 = exp(-dot(p - vec2(0.13, 0.06 + 0.03 * cos(time * 0.25)), p - vec2(0.13, 0.06 + 0.03 * cos(time * 0.25))) * 10.0);
+          vec3 c = (a * r1 + b * r2) * amt * 0.09; gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); }` }));
+    bg.position.set(0, 1.7, -1.6);
     // the pool of light on the floor
     const pc = document.createElement('canvas'); pc.width = pc.height = 128; const g = pc.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
     gr.addColorStop(0, 'rgba(255,241,224,1)'); gr.addColorStop(0.45, 'rgba(255,241,224,.45)'); gr.addColorStop(1, 'rgba(255,241,224,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
@@ -1166,34 +1201,31 @@ export class Avatar {
     const dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ size: 0.022, map: new THREE.CanvasTexture(dc), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1e0 }));
     dust.userData.seed = seed;
-    this.stageFx = new THREE.Group(); this.stageFx.add(beam, pool, dust); this.stageFx.visible = false; this.scene.add(this.stageFx);
-    Object.assign(this.stageFx.userData, { beam, pool, dust });
-  }
-  // Pokemon-style encounter: two quick flashes, then bars sweep in from alternating sides; behind them the room goes dark
-  _stageWipe() {
-    let w = document.getElementById('stagewipe');
-    if (!w) { w = document.createElement('div'); w.id = 'stagewipe'; w.innerHTML = '<i></i>'.repeat(8); document.body.appendChild(w); }
-    w.className = ''; void w.offsetWidth; w.className = 'go';
-    this.stage.cover = performance.now() + 950;   // the moment the bars fully cover the screen
-    clearTimeout(this._wipeT); this._wipeT = setTimeout(() => { w.className = ''; }, 2000);
+    this.stageFx = new THREE.Group(); this.stageFx.add(...beams, bg, pool, dust); this.stageFx.visible = false; this.scene.add(this.stageFx);
+    Object.assign(this.stageFx.userData, { beams, top, left, right, bg, pool, dust });
   }
   _stageTick(dt) {
     const st = this.stage; if (!st && !this.stageK) return;
     const now = performance.now(), on = !!st?.on;
     let target = 0;
-    if (on) { if (st.cover && now < st.cover) target = 0; else { if (st.cover) { st.cover = 0; this.stageK = Math.max(this.stageK || 0, 0.0001); this.heroMats(); /* swapped while the bars hide her */ } target = 1; } }
-    // in: the room is already dark (snapped while covered), the light rises slowly; out: everything eases back
-    const sp = on ? 0.55 : 0.9; this.stageK = Math.max(0, Math.min(1, (this.stageK || 0) + Math.sign(target - (this.stageK || 0)) * dt * sp));
-    if (!on && this.stageK <= 0) { this.stageK = 0; this._dark = 0; this.stageE = 0; this.stage = null; if (this.stageFx) this.stageFx.visible = false; this.heroMats(); this.heroFrame(true); this._bdTint(1); return; }
+    if (on) target = 1;
+    // one smooth move, everything together: the room dims, the lamps fade in and she glows up (about 2.5 s in, 1.5 s out)
+    const sp = on ? 0.4 : 0.65; this.stageK = Math.max(0, Math.min(1, (this.stageK || 0) + Math.sign(target - (this.stageK || 0)) * dt * sp));
+    if (!on && this.stageK <= 0) { this.stageK = 0; this._dark = 0; this.stageE = 0; this.stage = null; if (this.stageFx) this.stageFx.visible = false; this.heroMats(); this._bdTint(1); const dm = document.getElementById('stagedim'); if (dm) dm.style.opacity = 0; this.applyLight(); return; }
     const k = this.stageK, e = k * k * (3 - 2 * k);
-    this._dark = on ? (st.cover ? 0 : 1) : e;   // room darkness: instant under the wipe, eases back on the way out
+    this._dark = e;
     this._bdTint(1 - this._dark * 0.95);
+    const dim = document.getElementById('stagedim'); if (dim) dim.style.opacity = (this._dark * 0.94).toFixed(3);
     const fx = this.stageFx;
     if (fx) {
       fx.visible = e > 0.001;
       const hp = this.vrm?.scene.position; if (hp) fx.position.set(hp.x, 0, hp.z);
-      const beamK = Math.min(1, e * 1.6);   // the lamp snaps on first, then she warms up into the light
-      fx.userData.beam.material.uniforms.amt.value = beamK; fx.userData.pool.material.opacity = 0.32 * beamK; fx.userData.dust.material.opacity = 0.55 * beamK;
+      const beamK = e, U = fx.userData, tt = now / 1000;   // the lamps come on first, then she warms up into the light
+      for (const g of U.beams) { const u = g.userData.m.material.uniforms; u.amt.value = beamK * g.userData.gain; u.time.value = tt;
+        g.rotation.y = Math.atan2(this.camera.position.x - fx.position.x - g.position.x, this.camera.position.z - g.position.z); }   // always face the camera
+      U.left.children[0].rotation.z = -0.42 + 0.04 * Math.sin(tt * 0.4); U.right.children[0].rotation.z = 0.42 + 0.04 * Math.sin(tt * 0.35 + 1);   // the side beams sway a touch
+      U.bg.material.uniforms.amt.value = Math.min(1, e * 1.3); U.bg.material.uniforms.time.value = tt;
+      U.pool.material.opacity = 0.3 * beamK; U.dust.material.opacity = 0.55 * beamK;
       const d = fx.userData.dust, P = d.geometry.attributes.position, sd = d.userData.seed, t = now / 1000;
       for (let i = 0; i < sd.length; i++) { const q = sd[i]; q.y += q.s * dt; if (q.y > 3.6) q.y = 0; const rr = q.r * (1 + 0.12 * Math.sin(t * 0.7 + q.w)); P.setXYZ(i, Math.cos(q.t + t * 0.05) * rr, q.y, Math.sin(q.t + t * 0.05) * rr); }
       P.needsUpdate = true;

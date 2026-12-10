@@ -170,8 +170,8 @@ export class Avatar {
     // Hero light (test): game-menu style. The front light drops to a soft fill, two spot lights behind her draw a
     // bright rim that separates her from the background, the studio environment gives subtle reflections, and her
     // materials switch to physical ones with sheen (cloth, hair) and a warm sheen on skin as a cheap stand-in for subsurface.
-    const spot = (c, x, y, z) => { const L = new THREE.SpotLight(c, 0, 0, Math.PI / 5, 0.7, 0); L.position.set(x, y, z); this.scene.add(L.target); return L; };
-    this.heroK1 = spot(0xdbe6ff, -1.4, 2.3, -1.6); this.heroK2 = spot(0xffe2cc, 1.5, 1.9, -1.4);
+    const spot = (c, x, y, z) => { const L = new THREE.SpotLight(c, 0, 0, Math.PI / 3, 1, 0); L.position.set(x, y, z); this.scene.add(L.target); return L; };
+    this.heroK1 = spot(0xc9dcff, -1.4, 2.3, -1.6); this.heroK2 = spot(0xffd7b8, 1.5, 1.9, -1.4);
     this.heroFill = new THREE.DirectionalLight(0xe6ecff, 0); this.heroFill.position.set(-1.4, 1.3, 1.8);
     key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4;
     Object.assign(key.shadow.camera, { left: -1, right: 1, top: 2, bottom: -0.2, near: 0.1, far: 6 }); key.shadow.bias = -0.0005;
@@ -1102,11 +1102,16 @@ export class Avatar {
         if (m.userData.phys) return m.userData.phys;
         const P = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(P, m);
         P.userData = { std: m };   // no wrap-lighting on the twin: it would pull the back rim around onto her front
-        const n = (m.name || '').toLowerCase(), lum = luminanceOf(m);
-        if (m.alphaTest > 0 || /hair|lash|brow/.test(n)) { P.sheen = 0.25; P.sheenRoughness = 0.3; P.sheenColor.set(0xe8eeff); }   // hair: soft silky edge
-        else if (/skin|face|body|torso|arm|leg|head|neck|hand/.test(n)) { P.sheen = 0.12; P.sheenRoughness = 0.3; P.sheenColor.set(0xff7a5c); }   // skin: warm light bleeding at the edges
-        else if (!/eye|iris|pupil|sclera|cornea|teeth|tongue|mouth|nail/.test(n) && lum > 0) { P.sheen = 0.2; P.sheenRoughness = 0.35; P.sheenColor.copy(m.color).lerp(new THREE.Color(0xffffff), 0.5); }   // cloth
-        P.envMapIntensity = (m.envMapIntensity || 1) * 0.9;
+        // Auto surface profiles (most models ship no shine maps): every part gets a believable finish from its name
+        const n = (m.name || '').toLowerCase(); let inner = false;
+        P.normalScale?.multiplyScalar(0.7);   // softer bumps: hides baked flaws under side light
+        if (m.alphaTest > 0 || /hair|lash|brow/.test(n)) { P.roughness = 0.7; P.specularIntensity = 0.15; P.sheen = 0.08; P.sheenRoughness = 0.7; P.sheenColor.set(0xd8c8b8); P.envMapIntensity = 0.35; }
+        else if (/eye|iris|pupil|sclera|cornea/.test(n)) { P.roughness = Math.min(P.roughness, 0.08); }
+        else if (/teeth|mouth|tongue|nail/.test(n)) { P.roughness = 0.45; P.specularIntensity = 0.4; }
+        else if (/skin|face|body|torso|arm|leg|head|neck|hand|foot|feet/.test(n)) { P.roughness = 0.58; P.specularIntensity = 0.5; P.sheen = 0.18; P.sheenRoughness = 0.55; P.sheenColor.set(0xff9a80); P.envMapIntensity = 0.6; inner = true; }
+        else { P.roughness = Math.max(m.roughness, 0.75); P.specularIntensity = 0.3; P.sheen = 0.25; P.sheenRoughness = 0.7; P.sheenColor.copy(m.color).multiplyScalar(0.6).addScalar(0.12); P.envMapIntensity = 0.5; inner = true; }   // cloth
+        // inner surfaces (inside of clothes and body) stay in shade: no more glowing from within
+        if (inner) { P.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n if (!gl_FrontFacing) { reflectedLight.directDiffuse *= 0.15; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.2; }'); }; P.customProgramCacheKey = () => 'heroinner'; }
         m.userData.phys = P; return P;
       };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
@@ -1116,9 +1121,9 @@ export class Avatar {
     const on = !!this.hero, lit = this.heroLit ?? 0.3, R = !!this.realistic, f = on ? 1 - lit * 0.4 : 0;   // a touch softer in bright rooms
     const tgt = this.bones?.chest || this.bones?.spine;
     for (const L of [this.heroK1, this.heroK2]) { if (tgt) tgt.getWorldPosition(L.target.position); else L.target.position.set(0, 1.2, 0); L.target.updateMatrixWorld(); }
-    this.heroK1.color.set(0xdbe6ff).lerp(this.rimBase || new THREE.Color(0xffffff), 0.35); this.heroK2.color.set(0xffe2cc).lerp(this.key.color, 0.3);
-    this.heroK1.intensity = f * (R ? 12 : 4); this.heroK2.intensity = f * (R ? 7 : 2.5); this.heroFill.intensity = f * (R ? 0.45 : 0.3);
-    if (on) { this.key.intensity *= 0.5; this.amb.intensity *= 0.6; this.hemi.intensity *= 0.7; }   // front light becomes a soft fill: shape, not brightness
+    this.heroK1.color.set(0xc9dcff).lerp(this.rimBase || new THREE.Color(0xffffff), 0.3); this.heroK2.color.set(0xffd7b8).lerp(this.key.color, 0.25);
+    this.heroK1.intensity = f * (R ? 4.2 : 3); this.heroK2.intensity = f * (R ? 2.8 : 2); this.heroFill.intensity = f * (R ? 0.6 : 0.3);
+    if (on) { this.key.intensity *= 0.62; this.amb.intensity *= 0.6; this.hemi.intensity *= 0.7; }   // front light becomes a soft fill: shape, not brightness
   }
   setMoodLight(e) {
     const c = { happy: 0xffb27a, angry: 0xff4a3a, sad: 0x6f9dff, surprised: 0xffd35a, relaxed: 0x8fe0b5, shy: 0xff8fb0 }[e];

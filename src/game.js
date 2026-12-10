@@ -38,29 +38,40 @@ export function createGame(d) {
   const DECK_COL = { Animals: '#2fd38a', Food: '#ff9a3c', Places: '#3f9bff', Things: '#ff5fae' };
   const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.round(v * (1 - k)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
   const star = (x, cx, cy, r) => { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.22 : r; x.lineTo(cx + Math.cos(a - Math.PI / 2) * rr, cy + Math.sin(a - Math.PI / 2) * rr); } x.closePath(); x.fill(); };
-  // Card art, "milky glass": a light frosted card. Back: her colour strip and a big ? in her colour off the corner.
-  // Face: the deck's strip colour, its first letter, the category and the word.
+  // Card art, UNO-style: white border, solid colour of the deck, a big tilted white oval.
+  // Back (what you see while she holds it): the deck's glossy icon in the oval, "?" in two corners.
+  // Face: the word across the oval, its first letter in the corners.
+  const UNO = { Animals: '#f2557f', Food: '#f5a300', Places: '#2f86f0', Things: '#5a5ff0' };
+  const ICONS = {};
+  async function prepArt() {
+    try { await document.fonts.load('40px LilitaMC'); } catch { }
+    await Promise.all(Object.keys(DECKS).map(k => ICONS[k]?.complete ? null : new Promise(r => { const i = new Image(); i.onload = i.onerror = () => r(); i.src = `img/decks/${k.toLowerCase()}.webp`; ICONS[k] = i; })));
+  }
   function cardCanvas(kind, word = '', cat = '') {
-    const W = 512, H = 740, c = document.createElement('canvas'); c.width = W; c.height = H;
-    const x = c.getContext('2d'), acc = d.accent(), strip = kind === 'back' ? acc : (EDGE_COL[cat] || acc);
+    const W = 512, H = 750, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), col = UNO[cat] || d.accent(), LF = '"LilitaMC", ' + RF;
     const rr = (px, py, w, h, r) => { x.beginPath(); x.roundRect(px, py, w, h, r); };
-    rr(0, 0, W, H, 70); x.save(); x.clip();
-    const g = x.createLinearGradient(0, 0, W * 0.6, H); g.addColorStop(0, 'rgba(255,255,255,.93)'); g.addColorStop(1, 'rgba(244,244,247,.82)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-    const sh = x.createLinearGradient(0, 0, 0, 120); sh.addColorStop(0, 'rgba(255,255,255,.9)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = sh; x.fillRect(0, 0, W, 120);
-    x.fillStyle = strip; rr(52, 52, 96, 18, 9); x.fill();
-    x.textBaseline = 'alphabetic'; x.textAlign = 'left';
-    if (kind === 'back') {
-      x.fillStyle = 'rgba(23,23,27,.6)'; x.font = `800 30px ${RF}`; x.letterSpacing = '5px'; x.fillText('MIND CARDS', 52, 118); x.letterSpacing = '0px';
-      x.fillStyle = acc; x.font = `900 700px ${RF}`; x.textAlign = 'right'; x.fillText('?', W + 40, H + 150);
-    } else {
-      x.fillStyle = 'rgba(23,23,27,.55)'; x.font = `800 30px ${RF}`; x.letterSpacing = '5px'; x.fillText(cat.toUpperCase(), 52, 118); x.letterSpacing = '0px';
-      x.fillStyle = 'rgba(23,23,27,.85)'; x.font = `900 54px ${RF}`; x.textAlign = 'right'; x.fillText(word[0].toUpperCase(), W - 48, 96);
-      x.textAlign = 'left'; x.fillStyle = '#17171b';
-      let fs = 112; do { x.font = `900 ${fs}px ${RF}`; fs -= 4; } while (x.measureText(word).width > W - 100 && fs > 44);
-      x.fillText(word, 50, H - 70);
-    }
+    rr(0, 0, W, H, 44); x.fillStyle = '#fff'; x.fill();
+    rr(26, 26, W - 52, H - 52, 30); x.fillStyle = col; x.fill();
+    x.save(); x.clip();
+    const sh = x.createLinearGradient(0, 26, 0, H); sh.addColorStop(0, 'rgba(255,255,255,.14)'); sh.addColorStop(.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.12)'); x.fillStyle = sh; x.fillRect(0, 0, W, H);
+    x.translate(W / 2, H / 2); x.rotate(Math.PI / 6); x.beginPath(); x.ellipse(0, 0, 196, 298, 0, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
     x.restore();
-    rr(2, 2, W - 4, H - 4, 68); x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 4; x.stroke();
+    const corner = (t, px, py, flip) => { x.save(); x.translate(px, py); if (flip) x.rotate(Math.PI); x.font = `84px ${LF}`; x.textAlign = 'left'; x.textBaseline = 'top';
+      x.lineJoin = 'round'; x.lineWidth = 12; x.strokeStyle = 'rgba(0,0,0,.25)'; x.strokeText(t, 0, 0); x.fillStyle = '#fff'; x.fillText(t, 0, 0); x.restore(); };
+    if (kind === 'back') {
+      const ic = ICONS[cat];
+      if (ic?.naturalWidth) { const h = 320, w = h * ic.naturalWidth / ic.naturalHeight; x.save(); x.translate(W / 2, H / 2); x.rotate(-0.14);
+        x.shadowColor = 'rgba(0,0,0,.14)'; x.shadowOffsetY = 12; x.drawImage(ic, -w / 2, -h / 2, w, h); x.restore(); }
+      else { x.font = `300px ${LF}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = col; x.fillText('?', W / 2, H / 2); }
+      corner('?', 52, 46, false); corner('?', W - 52, H - 46, true);
+    } else {
+      x.save(); x.translate(W / 2, H / 2); x.rotate(-0.24); x.textAlign = 'center'; x.textBaseline = 'middle';
+      let fs = 96; do { x.font = `${fs}px ${LF}`; fs -= 4; } while (x.measureText(word).width > 380 && fs > 40);
+      x.lineJoin = 'round'; x.lineWidth = 18; x.strokeStyle = '#fff'; x.strokeText(word, 0, 0);
+      x.fillStyle = 'rgba(0,0,0,.18)'; x.fillText(word, 5, 6); x.fillStyle = col; x.fillText(word, 0, 0); x.restore();
+      corner(word[0].toUpperCase(), 52, 46, false); corner(word[0].toUpperCase(), W - 52, H - 46, true);
+    }
     return c;
   }
   const pop = t => [...t].map((ch, i) => ch === ' ' ? ' ' : `<i style="--i:${i}">${esc(ch)}</i>`).join('');
@@ -218,6 +229,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     const deck = await new Promise(r => { S.onPick = r; S.pickVoice = r; });
     if (!alive(id) || !deck) return;
     S.deck = deck; S.pickVoice = null; S.onPick = null;
+    await prepArt();
     sfx('tick'); hud();
     await wait(350); ui.pickEl.classList.remove('on');
     await say(pick(LINES.deck(S.deck)), id);
@@ -236,7 +248,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     S.turn = 'you'; S.qLeft = QS; S.clues = []; S.qa = []; ui.clues.innerHTML = ''; hud();
     await banner(`Round ${S.round}`, 'Your guess!'); if (!alive(id)) return;
     S.word = draw();
-    d.avatar.holdCard({ back: cardCanvas('back'), front: cardCanvas('front', S.word, S.deck) }); sfx('deal');
+    d.avatar.holdCard({ back: cardCanvas('back', '', S.deck), front: cardCanvas('front', S.word, S.deck) }); sfx('deal');
     await say(pick(LINES.hold), id); if (!alive(id)) return;
     const result = await new Promise(r => { S.turnDone = r; bar('ask'); });
     if (!alive(id)) return;
@@ -276,7 +288,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     S.turn = 'her'; S.qLeft = QS; S.clues = []; S.qa = []; S.mine = []; ui.clues.innerHTML = ''; hud();
     await banner(`Round ${S.round}`, `${d.name()}'s guess!`); if (!alive(id)) return;
     S.word = draw();
-    ui.card.querySelector('.back').style.backgroundImage = `url(${cardCanvas('back').toDataURL()})`;
+    ui.card.querySelector('.back').style.backgroundImage = `url(${cardCanvas('back', '', S.deck).toDataURL()})`;
     ui.card.querySelector('.front').style.backgroundImage = `url(${cardCanvas('front', S.word, S.deck).toDataURL()})`;
     ui.card.className = 'deal'; sfx('deal');
     await wait(450); ui.card.classList.add('face'); sfx('flip');

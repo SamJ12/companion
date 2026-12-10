@@ -173,6 +173,7 @@ export class Avatar {
     const spot = (c, x, y, z) => { const L = new THREE.SpotLight(c, 0, 0, Math.PI / 3, 1, 0); L.position.set(x, y, z); this.scene.add(L.target); return L; };
     this.heroK1 = spot(0xc9dcff, -1.4, 2.3, -1.6); this.heroK2 = spot(0xffd7b8, 1.5, 1.9, -1.4);
     this.heroFill = new THREE.DirectionalLight(0xe6ecff, 0); this.heroFill.position.set(-1.4, 1.3, 1.8);
+    this.faceFill = { value: 0 };   // soft light that only the face receives
     key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4;
     Object.assign(key.shadow.camera, { left: -1, right: 1, top: 2, bottom: -0.2, near: 0.1, far: 6 }); key.shadow.bias = -0.0005;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // soft, and far cheaper than blurred VSM on phones
@@ -1111,8 +1112,19 @@ export class Avatar {
         else if (/teeth|mouth|tongue|nail/.test(n)) { P.roughness = 0.45; P.specularIntensity = 0.4; }
         else if (/skin|face|body|torso|arm|leg|head|neck|hand|foot|feet/.test(n)) { P.roughness = 0.58; P.specularIntensity = 0.5; P.sheen = 0.18; P.sheenRoughness = 0.55; P.sheenColor.set(0xff9a80); P.envMapIntensity = 0.6; inner = true; }
         else { P.roughness = Math.max(m.roughness, 0.75); P.specularIntensity = 0.3; P.sheen = 0.25; P.sheenRoughness = 0.7; P.sheenColor.copy(m.color).multiplyScalar(0.6).addScalar(0.12); P.envMapIntensity = 0.5; inner = true; }   // cloth
+        // the face gets beauty light: matte, no hard shine, and a soft fill of its own so dark lighting never carves it into something scary
+        const face = /face|head/.test(n) || (Object.keys(o.morphTargetDictionary || {}).length >= 10 && !/hair|eye|iris|teeth|tongue|mouth|lash|brow/.test(n) && !(m.alphaTest > 0));
+        if (face) { P.roughness = 0.62; P.specularIntensity = 0.28; P.sheen = 0.06; P.normalScale?.multiplyScalar(0.7); inner = true; }
         // inner surfaces (inside of clothes and body) stay in shade: no more glowing from within
-        if (inner) { P.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n if (!gl_FrontFacing) { reflectedLight.directDiffuse *= 0.15; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.2; }'); }; P.customProgramCacheKey = () => 'heroinner'; }
+        if (inner) {
+          const FU = this.faceFill;
+          P.onBeforeCompile = sh => {
+            if (face) sh.uniforms.faceFill = FU;
+            sh.fragmentShader = (face ? 'uniform float faceFill;\n' : '') + sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n if (!gl_FrontFacing) { reflectedLight.directDiffuse *= 0.15; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.2; }'
+              + (face ? '\n reflectedLight.indirectDiffuse += diffuseColor.rgb * faceFill; reflectedLight.directSpecular *= 1.0 - faceFill;' : ''));
+          };
+          P.customProgramCacheKey = () => face ? 'heroface' : 'heroinner';
+        }
         m.userData.phys = P; return P;
       };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
@@ -1136,6 +1148,7 @@ export class Avatar {
     this.key.intensity = B.key * (1 - 0.38 * a - 0.38 * sk); this.amb.intensity = B.amb * (1 - 0.4 * a - 0.35 * sk); this.hemi.intensity = B.hemi * (1 - 0.3 * a - 0.45 * sk);
     this.scene.environmentIntensity = B.env * (1 - 0.45 * sk);
     if (this.stageSpot) this.stageSpot.intensity = sk * (R ? 4.5 : 1.5);
+    this.faceFill.value = a * 0.16 + sk * 0.14;   // more fill the darker it gets around her
     if (this.stageCol && sk > 0) { this.heroK1.color.lerp(this.stageCol.A, sk * 0.5); this.heroK2.color.lerp(this.stageCol.B, sk * 0.45); }
   }
   // ---------- Game stage: the room goes dark, a spotlight comes on above her and she's lit like a game hero
@@ -1157,7 +1170,7 @@ export class Avatar {
     if (on) this.heroMats();
   }
   _buildStage() {
-    const S = new THREE.SpotLight(0xfff1e0, 0, 0, Math.PI / 7, 0.85, 0); S.position.set(0, 4.2, 0.5); this.scene.add(S, S.target); this.stageSpot = S;
+    const S = new THREE.SpotLight(0xfff1e0, 0, 0, Math.PI / 6, 1, 0); S.position.set(0, 3.4, 2.1); this.scene.add(S, S.target); this.stageSpot = S;   // front-high: lights the eyes, no sockets or nose shadows
     // Light beams as soft camera-facing sheets: a gaussian falloff across (no edges anywhere), fading toward the floor,
     // with slow drifting haze and a gentle breathe so the light feels alive
     const BEAM_FS = `uniform float amt, time, spread, seed; uniform vec3 core, halo; varying vec2 vUv;

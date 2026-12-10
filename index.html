@@ -1116,6 +1116,21 @@ body.game #gask.on~#caption,body.game:has(#gask.on) #caption{opacity:0}
 #mpickm .mpl button{text-align:left;padding:11px 14px;border-radius:14px;background:rgba(127,127,127,.14);color:var(--ink);display:grid;gap:2px}
 #mpickm .mpl button span{font-size:15px;font-weight:600;word-break:break-all}#mpickm .mpl button small{font-size:12px;color:var(--dim)}
 #mpickm .btn{width:100%}
+
+/* 3D model row: swap her model, keep everything else */
+.mgrp{--mc:#f2557f}
+.mrow{display:flex;align-items:center;gap:12px;min-width:0}
+.mcube{width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.08);display:grid;place-items:center;flex:none}
+.mcube svg{width:24px;height:24px;stroke:var(--mc);fill:none;stroke-width:1.7;stroke-linejoin:round}
+.mrow .mt{flex:1;min-width:0;display:grid;gap:2px}
+.mrow .mt b{font-weight:600;font-size:15px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .mt small{font-size:13px;color:var(--dim)}
+.mswap{border:0;border-radius:999px;padding:8px 16px;font:600 14px/1 inherit;font-family:inherit;color:#fff;background:var(--mc);flex:none;transition:transform .15s}
+.mswap:active{transform:scale(.94)}
+.mkeeps{display:flex;flex-wrap:wrap;gap:6px;padding-left:58px}
+.mkeeps span{font-size:12px;color:var(--dim);background:rgba(255,255,255,.07);border-radius:8px;padding:4px 8px}
+.mgrp .note{margin:0}
+[data-tone=light] .mcube,[data-tone=light] .mkeeps span{background:rgba(0,0,0,.05)}
 </style>
 </head>
 <body>
@@ -1150,7 +1165,11 @@ body.game #gask.on~#caption,body.game:has(#gask.on) #caption{opacity:0}
     <div class="cards" id="cards"></div>
     <label class="grp" id="adultrow" style="display:flex;align-items:center;justify-content:space-between;color:var(--ink)" hidden>This character is an adult (18+)<input type="checkbox" id="adultchk" style="width:22px;min-height:22px"></label>
     <div class="grp" id="spicerow" hidden><h3>Intimacy (18+)</h3><div class="chips" id="spice"></div><p class="note" id="spicenote">How she is with romance and intimacy. Things open up as your bond grows, never all at once.</p></div>
-    <div class="grp"><h3>What this model supports</h3><ul id="rig"></ul><p class="note">Missing parts are filled in automatically so every model can talk and emote.</p><button type="button" class="btn ghost" id="replmodel">Replace model file</button><p class="note">Swap in a newer .vrm. Memories, bond and voice stay.</p></div>
+    <div class="grp mgrp" id="mgrp"><h3>3D model</h3>
+      <div class="mrow"><i class="mcube"><svg viewBox="0 0 24 24"><path d="M12 2.8 20 7.3v9.4L12 21.2 4 16.7V7.3z"/><path d="M4 7.3l8 4.5 8-4.5M12 11.8v9.4"/></svg></i><div class="mt"><b id="mname"></b><small id="msub"></small></div><button type="button" class="mswap" id="replmodel">Swap</button></div>
+      <div class="mkeeps"><span>Memories</span><span>Bond</span><span>Chats</span><span>Voice</span><span>Look &amp; scene</span></div>
+      <p class="note">Only the 3D model changes. Everything else about her stays.</p></div>
+    <div class="grp"><h3>What this model supports</h3><ul id="rig"></ul><p class="note">Missing parts are filled in automatically so every model can talk and emote.</p></div>
     <div class="grp delzone" id="delzone">
       <div class="delhead"><div class="delface" id="delface"></div><div><b id="deltitle"></b><span id="delsub"></span></div></div>
       <ul class="dellist" id="dellist"></ul>
@@ -1283,6 +1302,6 @@ body.game #gask.on~#caption,body.game:has(#gask.on) #caption{opacity:0}
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1796910806"></script>
+<script src="app.js?v=1796913681"></script>
 </body>
 </html>

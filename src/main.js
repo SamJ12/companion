@@ -1410,7 +1410,7 @@ const idb = (mode, fn) => new Promise((ok, bad) => {
 });
 // pre-recorded voice lines live next to the models on the device
 voice.store = { get: k => idb('readonly', st => st.get(k)), put: (k, v) => idb('readwrite', st => st.put(v, k)) };
-const putModel = (id, name, blob) => idb('readwrite', st => st.put({ name, blob }, 'm:' + id)).catch(() => { });
+const putModel = (id, name, blob) => idb('readwrite', st => st.put({ name, blob, at: Date.now() }, 'm:' + id)).catch(() => { });
 const getModel = id => idb('readonly', st => st.get('m:' + id)).catch(() => null);
 const linked = {};  /* which private models are on this phone */
 async function migrate() {  // older versions kept one model under 'last'
@@ -1496,8 +1496,12 @@ function askForModel(c) { wantModelFor = c.id; toast(`Pick ${c.name}'s model fil
 linkInput.addEventListener('change', async () => {
   const f = linkInput.files[0], id = wantModelFor; if (!f || !id) return;
   if (!isModel(f)) return toast('That isn\'t a 3D model. Use .vrm, .glb, .fbx, .pmx, or a .zip / .7z / .rar with one inside.');
+  const prev = await getModel(id), swap = !!prev?.blob;   // she already had a model: this is a swap, everything else stays
   await putModel(id, f.name, f); linked[id] = true;
-  if (await switchTo(id)) hello(); else { linked[id] = false; renderCards(); }
+  if (swap) { try { for (const k of [TK, 'thumb4_', 'thumb3_', 'thumb2_', 'hero4_', 'hero3_']) localStorage.removeItem('cmp_' + k + id); } catch { } }   // her pictures get retaken with the new model
+  if (await switchTo(id, { quiet: swap })) { if (swap) { toast(`${packOf(id).name} has her new model. Everything else stayed.`); renderModelRow(id); renderCards(); } else hello(); }
+  else if (swap) { await idb('readwrite', st => st.put(prev, 'm:' + id)).catch(() => { }); toast('That model didn\'t load, so she kept her old one.', 6000); await switchTo(id, { quiet: true }); renderModelRow(id); }
+  else { linked[id] = false; renderCards(); }
 });
 // TEMPORARY: a quick − on each card to wipe a character (and her model) without opening her first
 $('#cards').addEventListener('click', async e => {
@@ -1557,9 +1561,17 @@ document.addEventListener('click', async e => {
   } catch (err) { delete packBusy[c.id]; renderOffers(); toast(`Couldn't get ${c.name}: ${shortErr(err)}`); }
 });
 $('#replmodel').addEventListener('click', () => { const c = chars().find(x => x.id === current); if (c) askForModel(c); });   // straight from the tap (iPhone)
+// the "3D model" row: which file she is, its size and when it came in
+async function renderModelRow(id) {
+  $('#mgrp').style.setProperty('--mc', portraitColor(id));
+  const rec = await getModel(id); if (id !== current) return;
+  const mb = rec?.blob ? rec.blob.size / 1048576 : 0;
+  $('#mname').textContent = rec?.name || 'No model file';
+  $('#msub').textContent = rec?.blob ? `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB${rec.at ? ' · added ' + new Date(rec.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}` : 'Tap Swap to add one';
+}
 function renderDelZone() {
   const c = packOf(current), shibu = current === 'shibu', t = thumbOf(c);
-  $('#replmodel').hidden = shibu; $('#replmodel').nextElementSibling.hidden = shibu;
+  $('#mgrp').hidden = shibu; if (!shibu) renderModelRow(current);
   $('#delface').innerHTML = t ? `<img src="${t}" alt="">` : esc(c.name[0] || '?');
   $('#deltitle').textContent = shibu ? `Start over with ${c.name}` : `Delete ${c.name}`;
   $('#delsub').textContent = shibu ? `${c.name} is built in, so she stays. This erases everything you two have.` : `Gone from this phone for good. This can't be undone.`;

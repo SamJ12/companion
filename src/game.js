@@ -214,6 +214,7 @@ Reply ONLY with JSON: {"type":"ask"|"guess","clue":"the question in 2-4 words, l
     const id = S.id;
     ui.clues.innerHTML = ''; ui.end.classList.remove('on'); ui.card.className = '';
     document.body.classList.add('game'); d.select('home'); hud(); bar('wait', 'Shuffling');
+    d.avatar.setStage?.(true);   // lights down, spotlight on
     d.prompt('Ask a yes/no question…');
     await say(pick(LINES.open), id);
     await play(id);
@@ -390,7 +391,7 @@ Reply ONLY with JSON: {"lies":[question numbers that were clearly false],"say":"
     S = null; d.voice.stop(); d.caption(''); d.prompt(null);
     d.avatar.holdCard(null); ui.ask.classList.remove('on');
     ui.end.classList.remove('on'); ui.pickEl.classList.remove('on'); ui.card.className = ''; ui.clues.innerHTML = '';
-    document.body.classList.remove('game'); d.select('home');
+    document.body.classList.remove('game'); d.select('home'); d.avatar.setStage?.(false);
     if (early && id) d.say(pick(LINES.leave), true);
   }
   return { get on() { return !!S; }, start, input, stop };

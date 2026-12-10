@@ -1090,6 +1090,7 @@ export class Avatar {
     this.rimTarget = this.rimTarget || rimCol.clone(); this.rimTarget.copy(this.moodCol ? rimCol.clone().lerp(this.moodCol, 0.7) : rimCol);
   }
   setHero(on) { this.hero = !!on; this.heroMats(); this.applyLight(); }
+  heroOn() { return !!this.hero || !!this.stage?.on || (this.stageK || 0) > 0.001; }
   // swap every PBR material for a physical twin (and back); the twins are made once per model
   heroMats() {
     if (!this.vrm) return;
@@ -1097,7 +1098,7 @@ export class Avatar {
       if (!o.isMesh) return;
       const swap = m => {
         if (!m) return m;
-        if (!this.hero) return m.userData.std || m;
+        if (!this.heroOn()) return m.userData.std || m;
         if (m.isMeshPhysicalMaterial || !m.isMeshStandardMaterial) return m;
         if (m.userData.phys) return m.userData.phys;
         const P = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(P, m);
@@ -1117,14 +1118,89 @@ export class Avatar {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
   }
+  // the hero lights' full strength is worked out here; heroFrame() scales it by how far 'on' it is (button = fully, stage = ramping)
   applyHero() {
-    const on = !!this.hero, lit = this.heroLit ?? 0.3, R = !!this.realistic, f = on ? 1 - lit * 0.4 : 0;   // a touch softer in bright rooms
+    const lit = this.heroLit ?? 0.3, R = !!this.realistic;
     const tgt = this.bones?.chest || this.bones?.spine;
-    for (const L of [this.heroK1, this.heroK2]) { if (tgt) tgt.getWorldPosition(L.target.position); else L.target.position.set(0, 1.2, 0); L.target.updateMatrixWorld(); }
+    for (const L of [this.heroK1, this.heroK2, this.stageSpot]) { if (!L) continue; if (tgt) tgt.getWorldPosition(L.target.position); else L.target.position.set(0, 1.2, 0); L.target.updateMatrixWorld(); }
     this.heroK1.color.set(0xc9dcff).lerp(this.rimBase || new THREE.Color(0xffffff), 0.3); this.heroK2.color.set(0xffd7b8).lerp(this.key.color, 0.25);
-    this.heroK1.intensity = f * (R ? 4.2 : 3); this.heroK2.intensity = f * (R ? 2.8 : 2); this.heroFill.intensity = f * (R ? 0.6 : 0.3);
-    if (on) { this.key.intensity *= 0.62; this.amb.intensity *= 0.6; this.hemi.intensity *= 0.7; }   // front light becomes a soft fill: shape, not brightness
+    this.heroBase = { key: this.key.intensity, amb: this.amb.intensity, hemi: this.hemi.intensity, env: this.scene.environmentIntensity, lit, R };
+    this._heroA = -1; this.heroFrame(true);
   }
+  heroFrame(force) {
+    const B = this.heroBase; if (!B) return;
+    const sk = this.stageE || 0, a = Math.max(this.hero ? 1 : 0, sk);   // how much hero light
+    if (!force && Math.abs(a - this._heroA) < 1e-4 && !(sk > 0 && sk < 1)) return; this._heroA = a;
+    const f = a * (1 - B.lit * 0.4 * (1 - sk)), R = B.R;   // on the dark stage the rims run full
+    this.heroK1.intensity = f * (R ? 4.2 : 3) * (1 + sk * 0.15); this.heroK2.intensity = f * (R ? 2.8 : 2) * (1 + sk * 0.15); this.heroFill.intensity = f * (R ? 0.6 : 0.3);
+    this.key.intensity = B.key * (1 - 0.38 * a - 0.38 * sk); this.amb.intensity = B.amb * (1 - 0.4 * a - 0.35 * sk); this.hemi.intensity = B.hemi * (1 - 0.3 * a - 0.45 * sk);
+    this.scene.environmentIntensity = B.env * (1 - 0.45 * sk);
+    if (this.stageSpot) this.stageSpot.intensity = sk * (R ? 4.5 : 3);
+  }
+  // ---------- Game stage: the room goes dark, a spotlight comes on above her and she's lit like a game hero
+  setStage(on) {
+    if (!!this.stage?.on === !!on) return;
+    if (!this.stageSpot) this._buildStage();
+    this.stage = { on: !!on, t: performance.now() };
+    if (on) this._stageWipe();
+  }
+  _buildStage() {
+    const S = new THREE.SpotLight(0xfff1e0, 0, 0, Math.PI / 7, 0.85, 0); S.position.set(0, 4.2, 0.5); this.scene.add(S, S.target); this.stageSpot = S;
+    // the visible beam: a soft additive cone, brightest at the lamp, fading toward the floor and at its edges
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.62, 4, 48, 1, true), new THREE.ShaderMaterial({
+      uniforms: { amt: { value: 0 }, col: { value: new THREE.Color(0xf2f0ec) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: `varying float vY; varying vec3 vN; varying vec3 vV; void main(){ vY = uv.y; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float amt; uniform vec3 col; varying float vY; varying vec3 vN; varying vec3 vV;
+        void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 3.0); float h = smoothstep(0.05, 0.7, vY) * (0.5 + 0.5 * vY); gl_FragColor = vec4(col * amt * 0.16 * edge * h, 1.0); }`,
+    }));
+    beam.position.set(0, 2.2, 0); beam.renderOrder = 5;
+    // the pool of light on the floor
+    const pc = document.createElement('canvas'); pc.width = pc.height = 128; const g = pc.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,241,224,1)'); gr.addColorStop(0.45, 'rgba(255,241,224,.45)'); gr.addColorStop(1, 'rgba(255,241,224,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(1.15, 48), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pool.rotation.x = -Math.PI / 2; pool.position.y = 0.012;
+    // dust drifting in the beam
+    const N = 70, pos = new Float32Array(N * 3), seed = [];
+    for (let i = 0; i < N; i++) { const y = Math.random() * 3.6, r = Math.sqrt(Math.random()) * (0.05 + 1.0 * (1 - y / 4)) * 0.85, t = Math.random() * 6.283; seed.push({ y, r, t, s: 0.02 + Math.random() * 0.05, w: Math.random() * 6.283 }); pos.set([Math.cos(t) * r, y, Math.sin(t) * r], i * 3); }
+    const dc = document.createElement('canvas'); dc.width = dc.height = 32; const dg = dc.getContext('2d'), dr = dg.createRadialGradient(16, 16, 0, 16, 16, 16); dr.addColorStop(0, 'rgba(255,255,255,1)'); dr.addColorStop(1, 'rgba(255,255,255,0)'); dg.fillStyle = dr; dg.fillRect(0, 0, 32, 32);
+    const dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ size: 0.022, map: new THREE.CanvasTexture(dc), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1e0 }));
+    dust.userData.seed = seed;
+    this.stageFx = new THREE.Group(); this.stageFx.add(beam, pool, dust); this.stageFx.visible = false; this.scene.add(this.stageFx);
+    Object.assign(this.stageFx.userData, { beam, pool, dust });
+  }
+  // Pokemon-style encounter: two quick flashes, then bars sweep in from alternating sides; behind them the room goes dark
+  _stageWipe() {
+    let w = document.getElementById('stagewipe');
+    if (!w) { w = document.createElement('div'); w.id = 'stagewipe'; w.innerHTML = '<i></i>'.repeat(8); document.body.appendChild(w); }
+    w.className = ''; void w.offsetWidth; w.className = 'go';
+    this.stage.cover = performance.now() + 950;   // the moment the bars fully cover the screen
+    clearTimeout(this._wipeT); this._wipeT = setTimeout(() => { w.className = ''; }, 2000);
+  }
+  _stageTick(dt) {
+    const st = this.stage; if (!st && !this.stageK) return;
+    const now = performance.now(), on = !!st?.on;
+    let target = 0;
+    if (on) { if (st.cover && now < st.cover) target = 0; else { if (st.cover) { st.cover = 0; this.stageK = Math.max(this.stageK || 0, 0.0001); this.heroMats(); /* swapped while the bars hide her */ } target = 1; } }
+    // in: the room is already dark (snapped while covered), the light rises slowly; out: everything eases back
+    const sp = on ? 0.55 : 0.9; this.stageK = Math.max(0, Math.min(1, (this.stageK || 0) + Math.sign(target - (this.stageK || 0)) * dt * sp));
+    if (!on && this.stageK <= 0) { this.stageK = 0; this._dark = 0; this.stageE = 0; this.stage = null; if (this.stageFx) this.stageFx.visible = false; this.heroMats(); this.heroFrame(true); this._bdTint(1); return; }
+    const k = this.stageK, e = k * k * (3 - 2 * k);
+    this._dark = on ? (st.cover ? 0 : 1) : e;   // room darkness: instant under the wipe, eases back on the way out
+    this._bdTint(1 - this._dark * 0.95);
+    const fx = this.stageFx;
+    if (fx) {
+      fx.visible = e > 0.001;
+      const hp = this.vrm?.scene.position; if (hp) fx.position.set(hp.x, 0, hp.z);
+      const beamK = Math.min(1, e * 1.6);   // the lamp snaps on first, then she warms up into the light
+      fx.userData.beam.material.uniforms.amt.value = beamK; fx.userData.pool.material.opacity = 0.32 * beamK; fx.userData.dust.material.opacity = 0.55 * beamK;
+      const d = fx.userData.dust, P = d.geometry.attributes.position, sd = d.userData.seed, t = now / 1000;
+      for (let i = 0; i < sd.length; i++) { const q = sd[i]; q.y += q.s * dt; if (q.y > 3.6) q.y = 0; const rr = q.r * (1 + 0.12 * Math.sin(t * 0.7 + q.w)); P.setXYZ(i, Math.cos(q.t + t * 0.05) * rr, q.y, Math.sin(q.t + t * 0.05) * rr); }
+      P.needsUpdate = true;
+    }
+    this.stageE = e; this.heroFrame();
+  }
+  _bdTint(v) { const bd = this.bd; if (!bd || this.bdIn) return; bd.wall.material.color.setScalar(v); bd.blur.material.color.setScalar(Math.min(1, v * 1.1)); bd.floor?.material.color.setScalar(v * 0.92); bd.cap?.material.color.setScalar(v); }
   setMoodLight(e) {
     const c = { happy: 0xffb27a, angry: 0xff4a3a, sad: 0x6f9dff, surprised: 0xffd35a, relaxed: 0x8fe0b5, shy: 0xff8fb0 }[e];
     this.moodCol = c ? new THREE.Color(c) : null;
@@ -1449,6 +1525,7 @@ export class Avatar {
     }
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
     if (this.bdOld && !this.bd) this.bdIntro();
+    this._stageTick(Math.min(0.1, dt));
     this.autoQuality();
     try { this._cardTick(dt); } catch { }
     this.renderer.render(this.scene, this.camera);

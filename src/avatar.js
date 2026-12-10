@@ -167,12 +167,12 @@ export class Avatar {
     const rim = new THREE.DirectionalLight(0xffffff, 1.6); rim.position.set(-1.2, 1.4, -1.5);
     this.amb = new THREE.AmbientLight(0xffffff, 0.55);
     this.key = key; this.rim = rim;
-    // Hero light (test): two kicker lights behind her draw a bright outline on hair and shoulders, a faint fill lifts
-    // the shadow side, and a soft edge glow; colours and strength follow the room light set in applyLight()
-    this.heroK1 = new THREE.DirectionalLight(0xcfe0ff, 0); this.heroK1.position.set(-1.6, 1.9, -1.4);
-    this.heroK2 = new THREE.DirectionalLight(0xffd9c2, 0); this.heroK2.position.set(1.7, 1.5, -1.2);
-    this.heroFill = new THREE.DirectionalLight(0xdfe7ff, 0); this.heroFill.position.set(-1.5, 1.0, 1.6);
-    this.heroU = { value: 0 };   // edge glow strength, shared by every material (no shader rebuild when toggled)
+    // Hero light (test): game-menu style. The front light drops to a soft fill, two spot lights behind her draw a
+    // bright rim that separates her from the background, the studio environment gives subtle reflections, and her
+    // materials switch to physical ones with sheen (cloth, hair) and a warm sheen on skin as a cheap stand-in for subsurface.
+    const spot = (c, x, y, z) => { const L = new THREE.SpotLight(c, 0, 0, Math.PI / 5, 0.7, 0); L.position.set(x, y, z); this.scene.add(L.target); return L; };
+    this.heroK1 = spot(0xdbe6ff, -1.4, 2.3, -1.6); this.heroK2 = spot(0xffe2cc, 1.5, 1.9, -1.4);
+    this.heroFill = new THREE.DirectionalLight(0xe6ecff, 0); this.heroFill.position.set(-1.4, 1.3, 1.8);
     key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4;
     Object.assign(key.shadow.camera, { left: -1, right: 1, top: 2, bottom: -0.2, near: 0.1, far: 6 }); key.shadow.bias = -0.0005;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // soft, and far cheaper than blurred VSM on phones
@@ -252,6 +252,7 @@ export class Avatar {
   unload() {
     if (!this.vrm) return;
     const root = this.vrm.scene; this.scene.remove(root);
+    root.traverse(o => { if (o.isMesh) o.material = [].concat(o.material).map(m => m?.userData?.std || m).length > 1 ? [].concat(o.material).map(m => m?.userData?.std || m) : (o.material?.userData?.std || o.material); for (const m of [].concat(o.material || [])) m?.userData?.phys?.dispose(); });   // hero twins go too
     root.traverse(o => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture) { try { t.image?.close?.(); } catch { } if (t.image?.getContext) { t.image.width = t.image.height = 0; } } } });
     VRMUtils.deepDispose(root); this.renderer.renderLists?.dispose?.(); this.vrm = null;
   }
@@ -288,7 +289,7 @@ export class Avatar {
       for (const m of [].concat(o.material || [])) {
         if (m.alphaTest > 0) m.alphaToCoverage = true;   // cut-out hair: soft edges via alpha-to-coverage
         if (m.isMToonMaterial) { m.toneMapped = false; mtoon++; }
-        else if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1; pbr++; this.heroGlow(m); }
+        else if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1; pbr++; }
       }
     });
     // Realistic (game-style) models get a softer, warmer, more sculpted light: less flat fill, gentler reflections,
@@ -327,6 +328,7 @@ export class Avatar {
     try { await this.renderer.compileAsync?.(this.scene, this.camera); } catch { }
     vrm.scene.traverse(o => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && t.image) try { this.renderer.initTexture(t); } catch { } } });
     this.texOK = !this.texFail && !this.ctxLost;
+    if (this.hero) { this.heroMats(); this.applyLight(); }
     return this.report();
   }
 
@@ -1087,24 +1089,36 @@ export class Avatar {
     this.rimBase = rimCol; this.heroLit = lit; this.applyHero();
     this.rimTarget = this.rimTarget || rimCol.clone(); this.rimTarget.copy(this.moodCol ? rimCol.clone().lerp(this.moodCol, 0.7) : rimCol);
   }
-  heroGlow(m) {
-    if (m.alphaTest > 0 || m.transparent || m.userData.heroGlow) return; m.userData.heroGlow = 1;
-    const U = this.heroU, prev = m.onBeforeCompile;
-    m.onBeforeCompile = (sh, r) => {
-      prev && prev.call(m, sh, r); sh.uniforms.heroAmt = U;
-      sh.fragmentShader = 'uniform float heroAmt;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (heroAmt > 0.0) { float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 5.0); totalEmissiveRadiance += fr * vec3(0.87, 0.91, 1.0) * heroAmt; }`);
-    };
-    m.customProgramCacheKey = () => 'hero';
-    m.needsUpdate = true;
+  setHero(on) { this.hero = !!on; this.heroMats(); this.applyLight(); }
+  // swap every PBR material for a physical twin (and back); the twins are made once per model
+  heroMats() {
+    if (!this.vrm) return;
+    this.vrm.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const swap = m => {
+        if (!m) return m;
+        if (!this.hero) return m.userData.std || m;
+        if (m.isMeshPhysicalMaterial || !m.isMeshStandardMaterial) return m;
+        if (m.userData.phys) return m.userData.phys;
+        const P = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(P, m);
+        P.userData = { std: m };   // no wrap-lighting on the twin: it would pull the back rim around onto her front
+        const n = (m.name || '').toLowerCase(), lum = luminanceOf(m);
+        if (m.alphaTest > 0 || /hair|lash|brow/.test(n)) { P.sheen = 0.25; P.sheenRoughness = 0.3; P.sheenColor.set(0xe8eeff); }   // hair: soft silky edge
+        else if (/skin|face|body|torso|arm|leg|head|neck|hand/.test(n)) { P.sheen = 0.12; P.sheenRoughness = 0.3; P.sheenColor.set(0xff7a5c); }   // skin: warm light bleeding at the edges
+        else if (!/eye|iris|pupil|sclera|cornea|teeth|tongue|mouth|nail/.test(n) && lum > 0) { P.sheen = 0.2; P.sheenRoughness = 0.35; P.sheenColor.copy(m.color).lerp(new THREE.Color(0xffffff), 0.5); }   // cloth
+        P.envMapIntensity = (m.envMapIntensity || 1) * 0.9;
+        m.userData.phys = P; return P;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+    });
   }
-  setHero(on) { this.hero = !!on; this.canvas.style.filter = on ? 'contrast(1.07) saturate(1.1)' : ''; document.body.classList.toggle('herolit', !!on); this.applyHero(); }
   applyHero() {
-    const on = !!this.hero, lit = this.heroLit ?? 0.3, R = !!this.realistic, f = on ? (1 - lit * 0.5) : 0;   // softer in bright rooms, stronger in dark ones
-    const rc = this.rimBase || new THREE.Color(0xffffff), kc = this.key.color;
-    this.heroK1.color.set(0xcfe0ff).lerp(rc, 0.45); this.heroK2.color.set(0xffd9c2).lerp(kc, 0.4);
-    this.heroK1.intensity = f * (R ? 5 : 2.2); this.heroK2.intensity = f * (R ? 4 : 1.8); this.heroFill.intensity = f * (R ? 0.35 : 0.2);
-    this.heroU.value = on ? 0.14 * (1 - lit * 0.4) : 0;
+    const on = !!this.hero, lit = this.heroLit ?? 0.3, R = !!this.realistic, f = on ? 1 - lit * 0.4 : 0;   // a touch softer in bright rooms
+    const tgt = this.bones?.chest || this.bones?.spine;
+    for (const L of [this.heroK1, this.heroK2]) { if (tgt) tgt.getWorldPosition(L.target.position); else L.target.position.set(0, 1.2, 0); L.target.updateMatrixWorld(); }
+    this.heroK1.color.set(0xdbe6ff).lerp(this.rimBase || new THREE.Color(0xffffff), 0.35); this.heroK2.color.set(0xffe2cc).lerp(this.key.color, 0.3);
+    this.heroK1.intensity = f * (R ? 12 : 4); this.heroK2.intensity = f * (R ? 7 : 2.5); this.heroFill.intensity = f * (R ? 0.45 : 0.3);
+    if (on) { this.key.intensity *= 0.5; this.amb.intensity *= 0.6; this.hemi.intensity *= 0.7; }   // front light becomes a soft fill: shape, not brightness
   }
   setMoodLight(e) {
     const c = { happy: 0xffb27a, angry: 0xff4a3a, sad: 0x6f9dff, surprised: 0xffd35a, relaxed: 0x8fe0b5, shy: 0xff8fb0 }[e];

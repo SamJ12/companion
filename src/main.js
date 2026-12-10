@@ -1497,10 +1497,12 @@ linkInput.addEventListener('change', async () => {
   const f = linkInput.files[0], id = wantModelFor; if (!f || !id) return;
   if (!isModel(f)) return toast('That isn\'t a 3D model. Use .vrm, .glb, .fbx, .pmx, or a .zip / .7z / .rar with one inside.');
   const prev = await getModel(id), swap = !!prev?.blob;   // she already had a model: this is a swap, everything else stays
+  const ui = swap && id === current ? swapUI(f) : null;
   await putModel(id, f.name, f); linked[id] = true;
   if (swap) { try { for (const k of [TK, 'thumb4_', 'thumb3_', 'thumb2_', 'hero4_', 'hero3_']) localStorage.removeItem('cmp_' + k + id); } catch { } }   // her pictures get retaken with the new model
-  if (await switchTo(id, { quiet: swap })) { if (swap) { toast(`${packOf(id).name} has her new model. Everything else stayed.`); renderModelRow(id); renderCards(); } else hello(); }
-  else if (swap) { await idb('readwrite', st => st.put(prev, 'm:' + id)).catch(() => { }); toast('That model didn\'t load, so she kept her old one.', 6000); await switchTo(id, { quiet: true }); renderModelRow(id); }
+  const ok = await switchTo(id, { quiet: swap }); avatar.onStage = null;
+  if (ok) { if (swap) { ui ? ui.done() : renderModelRow(id); toast(`${packOf(id).name} has her new model. Everything else stayed.`); renderCards(); } else hello(); }
+  else if (swap) { ui?.fail(); await idb('readwrite', st => st.put(prev, 'm:' + id)).catch(() => { }); toast('That model didn\'t load, so she kept her old one.', 6000); await switchTo(id, { quiet: true }); renderModelRow(id); }
   else { linked[id] = false; renderCards(); }
 });
 // TEMPORARY: a quick − on each card to wipe a character (and her model) without opening her first
@@ -1561,8 +1563,26 @@ document.addEventListener('click', async e => {
   } catch (err) { delete packBusy[c.id]; renderOffers(); toast(`Couldn't get ${c.name}: ${shortErr(err)}`); }
 });
 $('#replmodel').addEventListener('click', () => { const c = chars().find(x => x.id === current); if (c) askForModel(c); });   // straight from the tap (iPhone)
+// Swap progress, right in the row: the bar fills and one line says what's happening (option A)
+function swapUI(f) {
+  const btn = $('#replmodel'), bar = $('#mbar'), fill = bar.firstElementChild, sub = $('#msub'), mb = f.size / 1048576, size = `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+  swapBusy = true; $('#mname').textContent = f.name; btn.className = 'mswap busy'; btn.textContent = 'Swapping'; bar.hidden = false; bar.className = 'mbar'; fill.style.width = '2%';
+  let top = 0;
+  avatar.onStage = (p, t) => { if (p < top) return; top = p; fill.style.width = Math.min(97, p) + '%'; sub.textContent = /Reading/.test(t) ? `${t.replace('…', '')} · ${size}` : t; };
+  return {
+    done() {
+      const info = avatar.loadInfo || {}, rep = Object.values(avatar.report?.() || {}).filter(Boolean).length;
+      fill.style.width = '100%'; btn.className = 'mswap ok'; btn.textContent = 'Done';
+      sub.textContent = ['✓ Ready', info.textures ? `${info.textures} textures` : null, info.physics ? 'physics' : rep ? 'face' : null].filter(Boolean).join(' · ');
+      setTimeout(() => { swapBusy = false; bar.hidden = true; fill.style.width = '0'; btn.className = 'mswap'; btn.textContent = 'Swap'; renderModelRow(current); }, 3200);
+    },
+    fail() { bar.className = 'mbar fail'; fill.style.width = '100%'; btn.className = 'mswap'; btn.textContent = 'Swap'; sub.textContent = 'Didn\'t load · kept her old model'; setTimeout(() => { swapBusy = false; bar.hidden = true; renderModelRow(current); }, 3000); },
+  };
+}
 // the "3D model" row: which file she is, its size and when it came in
+let swapBusy = false;   // while the swap bar is showing, the row is the bar's
 async function renderModelRow(id) {
+  if (swapBusy) return;
   $('#mgrp').style.setProperty('--mc', portraitColor(id));
   const rec = await getModel(id); if (id !== current) return;
   const mb = rec?.blob ? rec.blob.size / 1048576 : 0;

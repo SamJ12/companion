@@ -137,7 +137,7 @@ function liteImages(cap, stats) {
             blob = blob || await (await fetch(url)).blob();
             const bmp = i < 2 ? await shrink(await createImageBitmap(blob, opts)) : await viaImg(blob);
             if (!bmp.width) throw new Error('empty picture');
-            stats.ok++; onLoad(bmp); return;
+            stats.ok++; stats.tick?.(); onLoad(bmp); return;
           } catch (e) { last = e; await wait([150, 400, 900, 0][i]); }
         }
         stats.fail++; console.warn('picture failed after retries', last); onError && onError(last);
@@ -253,16 +253,19 @@ export class Avatar {
     this.faceNames = null; this.labMix = null;
     // on phones the old model goes first, so two models are never in memory at once (that's what made switching crash)
     if (this.phone && this.vrm) { this.mixer?.stopAllAction?.(); this.unload(); await new Promise(r => setTimeout(r, 60)); }
-    const stats = { ok: 0, fail: 0 }; this.texOK = false;
+    const stage = (p, t) => { try { this.onStage?.(p, t); } catch { } };
+    const stats = { ok: 0, fail: 0, total: 0, tick: () => stats.total && stage(40 + 30 * stats.ok / stats.total, `Textures · ${stats.ok} of ${stats.total}`) }; this.texOK = false;
+    stage(4, 'Reading file…');
     const makeLoader = manager => {
       const loader = new GLTFLoader(manager);
       loader.register(p => new VRMLoaderPlugin(p));
-      if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(this.texCap().map, stats); } }));
+      if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(this.texCap().map, stats); stats.total = p.json.images?.length || 0; stage(38, 'Building skeleton…'); } }));
       return loader;
     };
     // files from this phone can be any kind of model (FBX, PMX, a zip…); the built-in ones are always VRM
     const gltf = /^blob:/.test(url) ? (await openModel(url, makeLoader, onProgress, this.chooseModel)).gltf
-      : await makeLoader().loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
+      : await makeLoader().loadAsync(url, e => { if (e.total) { onProgress && onProgress(e.loaded / e.total); stage(4 + 30 * e.loaded / e.total, 'Reading file…'); } });
+    stage(74, 'Fitting her rig…');
     let vrm = gltf.userData.vrm; this.importNote = null;
     this.texFail = stats.fail;
     if (!vrm || !vrm.humanoid) { const r = glbToVrm(gltf); vrm = r.vrm; this.importNote = r.note; }   // a plain rigged .glb
@@ -307,10 +310,13 @@ export class Avatar {
     vrm.springBoneManager?.joints?.forEach(j => {
       if (/skirt|スカート/i.test(j.bone?.name || '')) { j.settings.stiffness = Math.max(j.settings.stiffness * 4, 2.5); j.settings.dragForce = Math.max(j.settings.dragForce, 0.7); j.settings.gravityPower = Math.max(j.settings.gravityPower, 0.6); j.settings.gravityDir?.set(0, -1, 0); }
     });
+    stage(86, 'Setting up hair physics…');
     vrm.springBoneManager?.reset();
     for (let i = 0; i < 90; i++) vrm.update(1 / 60); // let hair/skirt physics settle before showing
     this.headY = this.bones.head.getWorldPosition(new THREE.Vector3()).y;
     this.resize();
+    stage(93, 'Preparing her look…');
+    this.loadInfo = { textures: stats.ok, physics: vrm.springBoneManager?.joints?.size || vrm.springBoneManager?.joints?.length || 0 };
     // upload every picture to the GPU now, so the first frames (and her portrait) never show her half-loaded
     try { await this.renderer.compileAsync?.(this.scene, this.camera); } catch { }
     vrm.scene.traverse(o => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && t.image) try { this.renderer.initTexture(t); } catch { } } });

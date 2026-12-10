@@ -239,7 +239,9 @@ export class Avatar {
     if (!vrm || !vrm.humanoid) { const r = glbToVrm(gltf); vrm = r.vrm; this.importNote = r.note; }   // a plain rigged .glb
     if (this.vrm) this.unload();
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
-    if (VRMUtils.combineSkeletons) VRMUtils.combineSkeletons(gltf.scene);
+    // Merging skeletons is only for real VRM files (they often carry one per mesh). On plain .glb models it can
+    // re-point vertices at the wrong bones (eyes glued to hair bones, chest to physics bones), so it's skipped there.
+    if (gltf.userData.vrm && VRMUtils.combineSkeletons) VRMUtils.combineSkeletons(gltf.scene);
     VRMUtils.rotateVRM0(vrm);
     if (this.phone) this.lighten(vrm.scene);
     let pbr = 0, mtoon = 0;

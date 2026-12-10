@@ -317,7 +317,9 @@ async function packedModel() {
 async function loadModel(url, label, { fresh = false } = {}) {
   try {
     if (url === 'default') url = defaultUrl || (defaultUrl = await packedModel());
-    const rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
+    let rep = await avatar.load(url, p => $('#loadbar').style.width = (p * 100).toFixed(0) + '%');
+    // a picture failed even after its retries: give the phone a moment to free memory, then load her once more
+    if (avatar.texFail) { await new Promise(r => setTimeout(r, 700)); rep = await avatar.load(url); if (avatar.texFail) toast(avatar.texTier() === 'low' ? 'Some of her textures didn\'t load. Close other apps and reopen.' : 'Some of her textures didn\'t load. Graphics: Low fixes this.', 7000); }
     // Shibu's red hair clip: hidden
     if (url === defaultUrl || /shibu\.vrm/.test(url)) avatar.vrm?.scene.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => /HAIR_02/.test(m?.name || ''))) o.visible = false; });
     await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_yawn', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss', 'talk_casual_attitude', 'talk_easygoing', 'talk_passionate', 'talk_sassy', 'talk_frustrated', 'talk_pointing_fed_up', 'talk_secret', 'test_kiss_cam', 'test_kick_cam'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
@@ -1169,12 +1171,12 @@ const HERO_POSES = {
   cheek: { rightUpperArm: [0, 0, -72], rightLowerArm: [0, 152, 0], leftUpperArm: [0, 0, 70], head: [0, 0, -14], neck: [0, 0, -4] },
 };
 function heroShot(id) {   // today's pose for her, made once and kept for the day
-  const k = 'hero3_' + id, day = dayKey(), cached = store.get(k, null);
+  const k = 'hero4_' + id, day = dayKey(), cached = store.get(k, null);
   if (cached && cached.day === day && cached.img) return cached.img;
-  if (id !== current || id !== loadedId || !avatar.vrm || switching) return cached?.img || store.get('hero3_' + id, null)?.img || thumbOf(packOf(id)) || null;
+  if (id !== current || id !== loadedId || !avatar.vrm || switching) return cached?.img || thumbOf(packOf(id)) || null;
   const names = Object.keys(HERO_POSES), pose = names[(Math.abs([...day + id].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7))) % names.length];
   let img = null; try { img = avatar.posedShot(HERO_POSES[pose], 720, 900, { happy: 0.42, relaxed: 0.25 }, portraitColor(id)); /* eyes open, warm smile, looking at you */ } catch { }
-  if (img) { try { localStorage.removeItem('cmp_' + k); localStorage.removeItem('cmp_hero_' + id); localStorage.removeItem('cmp_hero2_' + id); } catch { } store.set(k, { day, img }); }
+  if (img) { try { localStorage.removeItem('cmp_' + k); localStorage.removeItem('cmp_hero_' + id); localStorage.removeItem('cmp_hero2_' + id); localStorage.removeItem('cmp_hero3_' + id); } catch { } store.set(k, { day, img }); }
   return img || cached?.img || null;
 }
 function renderHero(c, l, f) {
@@ -1368,9 +1370,14 @@ $('#modes').addEventListener('click', e => {
   if (prefs.mode !== b.dataset.m) noticed({ family: 'they switched your chat to Family mode (keep it clean)', normal: 'they switched your chat back to Normal mode', adult: 'they switched your chat to 18+ mode', ultra: 'they switched your chat to the most explicit mode there is' }[b.dataset.m], { react: 0.6 });
   prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes();
 });
-const VIS_NOTES = { auto: 'Adjusts itself to keep things smooth on your phone.', low: 'Smoothest, saves battery. Still looks good.', medium: 'Soft shadows, sharp. Runs well on most phones.', ultra: 'Everything maxed: full sharpness, big soft shadows, extra-smooth hair. For newer phones.' };
+const VIS_NOTES = { auto: 'Adjusts itself to keep things smooth on your phone.', low: 'Smoothest, saves battery, lightest on memory: never fails to load. Still looks good.', medium: 'Soft shadows, sharp. Runs well on most phones.', ultra: 'Everything maxed: full sharpness, sharper skin and clothes, big soft shadows, extra-smooth hair. For newer phones.' };
 function renderVis() { $$('#vis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === (prefs.quality || 'auto'))); $('#visnote').textContent = VIS_NOTES[prefs.quality || 'auto']; }
-$('#vis').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; prefs.quality = b.dataset.q; store.set('prefs5', prefs); avatar.setQuality(prefs.quality); renderVis(); });
+$('#vis').addEventListener('click', async e => {
+  const b = e.target.closest('[data-q]'); if (!b) return;
+  const was = avatar.texTier(); prefs.quality = b.dataset.q; store.set('prefs5', prefs); avatar.setQuality(prefs.quality); renderVis();
+  // picture detail changed (phones): reload her so the new sizes take effect
+  if (avatar.texTier() !== was && loadedId && !switching) { const c = chars().find(x => x.id === loadedId), url = c && await modelUrl(c); if (url) { switching = true; await loadModel(url, null); switching = false; } }
+});
 avatar.setQuality(prefs.quality || 'auto');
 $('#locchk').addEventListener('change', async e => {
   prefs.locate = e.target.checked; store.set('prefs5', prefs);
@@ -1416,7 +1423,7 @@ async function migrate() {  // older versions kept one model under 'last'
   }
   for (const c of chars()) if (c.model === 'private') linked[c.id] = !!(await getModel(c.id));
 }
-const TK = 'thumb4_';  // v3 portraits: straight to camera on her colour
+const TK = 'thumb5_';  // v5: only ever taken once every picture of her is loaded (v4 ones could be dark)
 // every character gets her own portrait colour; new ones pick from the palette by name
 const PORTRAIT = ['#2fc7a9', '#ffc145', '#4aa8ff', '#ff5c7a', '#9ad85c', '#c77dff', '#ff7ac8', '#45d0e6'];
 function portraitColor(id) {
@@ -1424,7 +1431,7 @@ function portraitColor(id) {
   const same = ROSTER.find(r => r.portrait && r.name.toLowerCase() === (p.name || '').trim().toLowerCase()); if (same) return same.portrait;
   let h = 0; for (const ch of (p.name || id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PORTRAIT[h % PORTRAIT.length];
 }
-const thumbOf = c => store.get(TK + c.id, null) || store.get('thumb3_' + c.id, null) || store.get('thumb2_' + c.id, null) || c.thumb || null;
+const thumbOf = c => store.get(TK + c.id, null) || store.get('thumb4_' + c.id, null) || store.get('thumb3_' + c.id, null) || store.get('thumb2_' + c.id, null) || c.thumb || null;
 function renderCards() {
   renderDelZone();
   queueMicrotask(renderOffers);
@@ -1470,7 +1477,7 @@ function activate(id, browse = false) {
   bond = new Bond(id); life = new Life(id); mday = new MoodDay(id); pendingQ = null; pendingChoices = null; history = bond.history(); secretUsed = false; lastDance = null; renderMoodCard();
   applyCharVoice(id);
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
-  if (!browse && !store.get(TK + id, null)) setTimeout(() => { if (current !== id || loadedId !== id) return; const t = avatar.snapshot(300, 400, portraitColor(id), true); if (t) { try { localStorage.removeItem('cmp_thumb2_' + id); localStorage.removeItem('cmp_thumb3_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);
+  if (!browse && !store.get(TK + id, null)) setTimeout(() => { if (current !== id || loadedId !== id) return; const t = avatar.snapshot(300, 400, portraitColor(id), true); if (t) { try { for (const v of [2, 3, 4]) localStorage.removeItem('cmp_thumb' + v + '_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);
 }
 let wantModelFor = null;
 // No file-type filter: iOS doesn't know what a .vrm is and greys it out, so any file can be picked and we check the name ourselves.

@@ -108,24 +108,39 @@ function softCopy(img, w, ia) {
 
 // Phones/tablets: unpack a model's pictures one at a time, shrinking any over the cap right away,
 // so memory never spikes the way it does when every picture is unpacked at full size at once.
-function liteImages(cap) {
+// Phone picture loader: decodes one picture at a time, shrinks it to the cap, and never gives up quietly.
+// Safari sometimes fails a decode under memory pressure; three.js would then drop the texture and she'd render dark.
+// So each picture is retried (with a pause so memory can settle), then decoded a second way; failures are counted.
+function liteImages(cap, stats) {
   let chain = Promise.resolve();
   const opts = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const shrink = async src => {
+    const w = src.width, h = src.height; if (!w || !h) throw new Error('empty picture');
+    if (Math.max(w, h) <= cap && src instanceof ImageBitmap) return src;
+    const f = Math.min(1, cap / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * f)); c.height = Math.max(1, Math.round(h * f));
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); try { src.close?.(); } catch { }
+    const out = await createImageBitmap(c, opts); c.width = c.height = 0; return out;
+  };
+  const viaImg = async blob => {   // second way: the browser's normal image decoder
+    const u = URL.createObjectURL(blob), im = new Image(); im.src = u;
+    try { await im.decode(); return await shrink(im); } finally { URL.revokeObjectURL(u); }
+  };
   return {
     isImageBitmapLoader: true, setCrossOrigin() { return this; }, setRequestHeader() { return this; }, setPath() { return this; }, setOptions() { return this; },
     load(url, onLoad, _p, onError) {
       chain = chain.then(async () => {
-        try {
-          const blob = await (await fetch(url)).blob();
-          let bmp = await createImageBitmap(blob, opts);
-          if (Math.max(bmp.width, bmp.height) > cap) {
-            const f = cap / Math.max(bmp.width, bmp.height), c = document.createElement('canvas');
-            c.width = Math.round(bmp.width * f); c.height = Math.round(bmp.height * f);
-            c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
-            bmp = await createImageBitmap(c, opts); c.width = c.height = 0;
-          }
-          onLoad(bmp);
-        } catch (e) { onError && onError(e); }
+        let blob, last;
+        for (let i = 0; i < 4; i++) {
+          try {
+            blob = blob || await (await fetch(url)).blob();
+            const bmp = i < 2 ? await shrink(await createImageBitmap(blob, opts)) : await viaImg(blob);
+            if (!bmp.width) throw new Error('empty picture');
+            stats.ok++; onLoad(bmp); return;
+          } catch (e) { last = e; await wait([150, 400, 900, 0][i]); }
+        }
+        stats.fail++; console.warn('picture failed after retries', last); onError && onError(last);
       });
     },
   };
@@ -138,6 +153,10 @@ export class Avatar {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.phone = matchMedia('(pointer: coarse)').matches;
+    // iOS can take the GPU away (memory pressure, app in background). Keep the page alive and let three.js rebuild
+    // everything when it comes back; no portraits are taken while it's gone.
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ctxLost = true; this.texOK = false; });
+    canvas.addEventListener('webglcontextrestored', () => { this.ctxLost = false; this.texOK = !this.texFail && !!this.vrm; this.onRestore?.(); });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.phone ? 1.5 : 2));   // phones start at 1.5x; auto quality raises it when there's room
     // Film-like tone mapping: bright areas roll off softly instead of clipping to white (the "papery" look).
     // Neutral keeps colours true. Anime (MToon) materials opt out below so they look exactly as designed.
@@ -191,8 +210,7 @@ export class Avatar {
   lighten(root) {
     // Graphics memory budget on phones: colour pictures up to 1024px, surface detail (bumps) 512px, and the subtle
     // shine/shadow maps 256px. Same look at phone size, a fraction of the memory, so big models like Panam fit.
-    const CAP = { map: 1024, emissiveMap: 512, normalMap: 512, roughnessMap: 256, metalnessMap: 256, aoMap: 256, alphaMap: 512, lightMap: 256,
-      shadeMultiplyTexture: 512, matcapTexture: 256, rimMultiplyTexture: 256, shadingShiftTexture: 256, outlineWidthMultiplyTexture: 256, uvAnimationMaskTexture: 256 };
+    const CAP = this.texCap();
     const need = new Map(), size = new Map();   // each picture gets the size its most demanding use needs
     root.traverse(o => {
       if (o.isMesh && o.geometry?.morphAttributes?.normal) { delete o.geometry.morphAttributes.normal; }
@@ -215,6 +233,15 @@ export class Avatar {
     });
     for (const im of small.keys()) { try { im.close?.(); } catch { } }   // the full-size originals aren't needed anymore
   }
+  // Picture size limits on phones, by the Graphics setting. Low is the guaranteed-safe one; Ultra doubles detail.
+  texTier() { return !this.phone ? 'full' : this.quality === 'low' ? 'low' : this.quality === 'ultra' ? 'ultra' : 'std'; }
+  texCap() {
+    const base = { map: 1024, emissiveMap: 512, normalMap: 512, roughnessMap: 256, metalnessMap: 256, aoMap: 256, alphaMap: 512, lightMap: 256,
+      shadeMultiplyTexture: 512, matcapTexture: 256, rimMultiplyTexture: 256, shadingShiftTexture: 256, outlineWidthMultiplyTexture: 256, uvAnimationMaskTexture: 256 };
+    const t = this.texTier(), out = {};
+    for (const k in base) out[k] = t === 'ultra' ? base[k] * 2 : t === 'low' && k !== 'map' ? Math.max(128, base[k] / 2) : base[k];
+    return out;
+  }
   // free a model completely: GPU buffers, textures and the decoded pictures behind them
   unload() {
     if (!this.vrm) return;
@@ -226,16 +253,18 @@ export class Avatar {
     this.faceNames = null; this.labMix = null;
     // on phones the old model goes first, so two models are never in memory at once (that's what made switching crash)
     if (this.phone && this.vrm) { this.mixer?.stopAllAction?.(); this.unload(); await new Promise(r => setTimeout(r, 60)); }
+    const stats = { ok: 0, fail: 0 }; this.texOK = false;
     const makeLoader = manager => {
       const loader = new GLTFLoader(manager);
       loader.register(p => new VRMLoaderPlugin(p));
-      if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(1024); } }));
+      if (this.phone) loader.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = liteImages(this.texCap().map, stats); } }));
       return loader;
     };
     // files from this phone can be any kind of model (FBX, PMX, a zip…); the built-in ones are always VRM
     const gltf = /^blob:/.test(url) ? (await openModel(url, makeLoader, onProgress, this.chooseModel)).gltf
       : await makeLoader().loadAsync(url, e => onProgress && e.total && onProgress(e.loaded / e.total));
     let vrm = gltf.userData.vrm; this.importNote = null;
+    this.texFail = stats.fail;
     if (!vrm || !vrm.humanoid) { const r = glbToVrm(gltf); vrm = r.vrm; this.importNote = r.note; }   // a plain rigged .glb
     if (this.vrm) this.unload();
     VRMUtils.removeUnnecessaryVertices(gltf.scene);
@@ -282,6 +311,10 @@ export class Avatar {
     for (let i = 0; i < 90; i++) vrm.update(1 / 60); // let hair/skirt physics settle before showing
     this.headY = this.bones.head.getWorldPosition(new THREE.Vector3()).y;
     this.resize();
+    // upload every picture to the GPU now, so the first frames (and her portrait) never show her half-loaded
+    try { await this.renderer.compileAsync?.(this.scene, this.camera); } catch { }
+    vrm.scene.traverse(o => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && t.image) try { this.renderer.initTexture(t); } catch { } } });
+    this.texOK = !this.texFail && !this.ctxLost;
     return this.report();
   }
 
@@ -550,7 +583,7 @@ export class Avatar {
   // A posed hero shot for the profile: she strikes a pose (peace sign, head tilt...) with a big smile, transparent
   // background, framed from the top of her head to her waist. Bones are restored right after the one frame.
   posedShot(pose, w = 720, h = 900, face = { happy: 0.7 }, color = '#ffffff') {
-    if (!this.vrm) return null;
+    if (!this.vrm || !this.texOK) return null;
     const H = this.vrm.humanoid, saved = [], D = THREE.MathUtils.degToRad;
     const all = ['hips','spine','chest','upperChest','neck','head','leftShoulder','rightShoulder','leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm','leftHand','rightHand',
       ...['Thumb','Index','Middle','Ring','Little'].flatMap(f => ['Proximal','Intermediate','Distal','Metacarpal'].flatMap(s => ['left' + f + s, 'right' + f + s]))];
@@ -606,6 +639,7 @@ export class Avatar {
     return c.toDataURL('image/webp', 0.92);
   }
   snapshot(w = 300, h = 400, color = null, smile = false) {
+    if (!this.texOK) return null;   // never save a picture of her half-loaded
     if (!this.vrm) return null;
     const r = this.renderer, W = w * 2, H = h * 2;
     const head = this.bones.head.getWorldPosition(new THREE.Vector3());

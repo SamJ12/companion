@@ -167,12 +167,18 @@ export class Avatar {
     const rim = new THREE.DirectionalLight(0xffffff, 1.6); rim.position.set(-1.2, 1.4, -1.5);
     this.amb = new THREE.AmbientLight(0xffffff, 0.55);
     this.key = key; this.rim = rim;
+    // Hero light (test): two kicker lights behind her draw a bright outline on hair and shoulders, a faint fill lifts
+    // the shadow side, and a soft edge glow; colours and strength follow the room light set in applyLight()
+    this.heroK1 = new THREE.DirectionalLight(0xcfe0ff, 0); this.heroK1.position.set(-1.6, 1.9, -1.4);
+    this.heroK2 = new THREE.DirectionalLight(0xffd9c2, 0); this.heroK2.position.set(1.7, 1.5, -1.2);
+    this.heroFill = new THREE.DirectionalLight(0xdfe7ff, 0); this.heroFill.position.set(-1.5, 1.0, 1.6);
+    this.heroU = { value: 0 };   // edge glow strength, shared by every material (no shader rebuild when toggled)
     key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4;
     Object.assign(key.shadow.camera, { left: -1, right: 1, top: 2, bottom: -0.2, near: 0.1, far: 6 }); key.shadow.bias = -0.0005;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // soft, and far cheaper than blurred VSM on phones
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.16 }));
     this.floor.rotation.x = -Math.PI / 2; this.floor.receiveShadow = true;
-    this.scene.add(this.floor);
+    this.scene.add(this.floor, this.heroK1, this.heroK2, this.heroFill);
     { // soft contact shadow right under her (a blurred blob, follows her hips): grounds her without any extra rendering
       const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
       gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
@@ -282,7 +288,7 @@ export class Avatar {
       for (const m of [].concat(o.material || [])) {
         if (m.alphaTest > 0) m.alphaToCoverage = true;   // cut-out hair: soft edges via alpha-to-coverage
         if (m.isMToonMaterial) { m.toneMapped = false; mtoon++; }
-        else if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1; pbr++; }
+        else if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1; pbr++; this.heroGlow(m); }
       }
     });
     // Realistic (game-style) models get a softer, warmer, more sculpted light: less flat fill, gentler reflections,
@@ -1078,8 +1084,27 @@ export class Avatar {
       this.hemi.intensity = sky ? 0.15 + lit * 0.25 : 0;
     }
     if (sky) { this.hemi.color.copy(sky).lerp(W, 0.35); this.hemi.groundColor.copy(ground).lerp(W, 0.2); }
-    this.rimBase = rimCol;
+    this.rimBase = rimCol; this.heroLit = lit; this.applyHero();
     this.rimTarget = this.rimTarget || rimCol.clone(); this.rimTarget.copy(this.moodCol ? rimCol.clone().lerp(this.moodCol, 0.7) : rimCol);
+  }
+  heroGlow(m) {
+    if (m.alphaTest > 0 || m.transparent || m.userData.heroGlow) return; m.userData.heroGlow = 1;
+    const U = this.heroU, prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      prev && prev.call(m, sh, r); sh.uniforms.heroAmt = U;
+      sh.fragmentShader = 'uniform float heroAmt;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (heroAmt > 0.0) { float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 5.0); totalEmissiveRadiance += fr * vec3(0.87, 0.91, 1.0) * heroAmt; }`);
+    };
+    m.customProgramCacheKey = () => 'hero';
+    m.needsUpdate = true;
+  }
+  setHero(on) { this.hero = !!on; this.canvas.style.filter = on ? 'contrast(1.07) saturate(1.1)' : ''; document.body.classList.toggle('herolit', !!on); this.applyHero(); }
+  applyHero() {
+    const on = !!this.hero, lit = this.heroLit ?? 0.3, R = !!this.realistic, f = on ? (1 - lit * 0.5) : 0;   // softer in bright rooms, stronger in dark ones
+    const rc = this.rimBase || new THREE.Color(0xffffff), kc = this.key.color;
+    this.heroK1.color.set(0xcfe0ff).lerp(rc, 0.45); this.heroK2.color.set(0xffd9c2).lerp(kc, 0.4);
+    this.heroK1.intensity = f * (R ? 5 : 2.2); this.heroK2.intensity = f * (R ? 4 : 1.8); this.heroFill.intensity = f * (R ? 0.35 : 0.2);
+    this.heroU.value = on ? 0.14 * (1 - lit * 0.4) : 0;
   }
   setMoodLight(e) {
     const c = { happy: 0xffb27a, angry: 0xff4a3a, sad: 0x6f9dff, surprised: 0xffd35a, relaxed: 0x8fe0b5, shy: 0xff8fb0 }[e];

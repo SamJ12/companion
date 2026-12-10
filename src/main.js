@@ -1379,6 +1379,9 @@ $('#vis').addEventListener('click', async e => {
   if (avatar.texTier() !== was && loadedId && !switching) { const c = chars().find(x => x.id === loadedId), url = c && await modelUrl(c); if (url) { switching = true; await loadModel(url, null); switching = false; } }
 });
 avatar.setQuality(prefs.quality || 'auto');
+// TEST: hero light on/off (remembered), so you can compare on your phone
+{ const b = $('#hlbtn'), set = on => { avatar.setHero(on); b.setAttribute('aria-pressed', on); store.set('herolight', on); };
+  set(!!store.get('herolight', false)); b.addEventListener('click', () => { set(!avatar.hero); toast(avatar.hero ? 'Hero light on' : 'Hero light off', 1400); }); }
 $('#locchk').addEventListener('change', async e => {
   prefs.locate = e.target.checked; store.set('prefs5', prefs);
   if (!prefs.locate) { place = null; try { localStorage.removeItem('cmp_place'); } catch { } return; }

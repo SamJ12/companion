@@ -1371,26 +1371,19 @@ $('#modes').addEventListener('click', e => {
   prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes();
 });
 const VIS_NOTES = { auto: 'Adjusts itself to keep things smooth on your phone.', low: 'Smoothest, saves battery, lightest on memory: never fails to load. Still looks good.', medium: 'Soft shadows, sharp. Runs well on most phones.', ultra: 'Everything maxed: full sharpness, sharper skin and clothes, big soft shadows, extra-smooth hair. For newer phones.' };
-// ---------- Light mode per character. Auto = GTA VI key art for GTA VI characters, studio light for everyone else
+// ---------- Showcase light per character: what her light turns into when she's in the spotlight (the card game,
+// and any showcase moment later). Talking to her always uses the normal light. Auto = GTA VI key art for GTA VI characters, spotlight for the rest.
 const GTA_RX = /\b(lucia(\s+caminos)?|jason(\s+duval)?|gta\s*(6|vi)|grand\s+theft\s+auto\s*(6|vi))\b/i;
-const lightModeOf = id => store.get('light_' + id, 'auto');
+const showcaseOf = id => { const v = store.get('showcase_' + id, 'auto'); return ['auto', 'spotlight', 'keyart'].includes(v) ? v : 'auto'; };
 const isGtaChar = id => { const p = packOf(id); return GTA_RX.test([p.name, p.persona, p.backstory, p.style, p.desc].filter(x => typeof x === 'string').join(' ')); };
-const wantsKeyArt = id => { const m = lightModeOf(id); return m === 'auto' ? isGtaChar(id) : m === 'keyart'; };
-function applyLightMode() {
-  const on = wantsKeyArt(current);
-  if (on !== !!avatar.keyArtOn) {
-    avatar.setKeyArt(on);
-    const pl = placeOf(prefs.scene), custom = prefs.scene === 'custom' || !!pl, pic = pl ? pl.pic : prefs.customPic;
-    document.documentElement.dataset.tone = (custom ? (pic?.tone || 'dark') === 'dark' : prefs.scene === 'black' || on) ? 'dark' : 'light';
-  }
-  renderLightMode();
-}
-const LM_NOTES = { auto: g => g ? 'Key art, because she\'s a GTA VI character.' : 'Studio light. GTA VI characters get key art.', studio: () => 'Clean studio light, matched to her room.', keyart: () => 'GTA VI poster light: soft warm front light, magenta and amber rim lines, purple backdrop when there\'s no picture behind her.' };
+const showcaseStyle = id => { const m = showcaseOf(id); return m === 'auto' ? (isGtaChar(id) ? 'keyart' : 'spotlight') : m; };
+function applyLightMode() { avatar.showcaseStyle = showcaseStyle(current); renderLightMode(); }
+const LM_NOTES = { auto: g => g ? 'Key art, because she\'s a GTA VI character. Used when she\'s in the spotlight, like the card game.' : 'Spotlight. GTA VI characters get key art. Used when she\'s in the spotlight, like the card game.', spotlight: () => 'The room dims and a soft spotlight lights her up, in the card game and other showcase moments.', keyart: () => 'GTA VI poster light in the card game and other showcase moments: warm front light, magenta and amber rim lines, purple backdrop.' };
 function renderLightMode() {
-  const m = lightModeOf(current); $$('#lmode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lm === m));
+  const m = showcaseOf(current); $$('#lmode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lm === m));
   $('#lmname').textContent = packOf(current).name || 'her'; $('#lmnote').textContent = LM_NOTES[m](isGtaChar(current));
 }
-$('#lmode').addEventListener('click', e => { const b = e.target.closest('[data-lm]'); if (!b) return; store.set('light_' + current, b.dataset.lm); applyLightMode(); });
+$('#lmode').addEventListener('click', e => { const b = e.target.closest('[data-lm]'); if (!b) return; store.set('showcase_' + current, b.dataset.lm); applyLightMode(); });
 function renderVis() { $$('#vis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === (prefs.quality || 'auto'))); $('#visnote').textContent = VIS_NOTES[prefs.quality || 'auto']; }
 $('#vis').addEventListener('click', async e => {
   const b = e.target.closest('[data-q]'); if (!b) return;
@@ -2352,7 +2345,7 @@ function applyScene() {
   const pl = placeOf(prefs.scene), custom = prefs.scene === 'custom' || !!pl;
   const url = pl ? pl.url : customBg, pic = pl ? pl.pic : prefs.customPic, kind = pl ? 'image' : prefs.customKind || 'image';
   const sc = $('#scene'); sc.dataset.s = custom ? 'custom' : prefs.scene; sc.style.background = ''; if (custom && url) sc.style.setProperty('--bgimg', `url(${url})`); else sc.style.removeProperty('--bgimg');
-  const dark = custom ? (pic?.tone || 'dark') === 'dark' : prefs.scene === 'black' || !!avatar.keyArtOn;   // key art paints its own dark purple backdrop
+  const dark = custom ? (pic?.tone || 'dark') === 'dark' : prefs.scene === 'black';
   document.documentElement.dataset.tone = dark ? 'dark' : 'light';
   renderScenes(); avatar.setLightMood(custom ? 'custom' : prefs.scene, custom ? pic : null);
   const use3d = custom && !!url; document.body.classList.toggle('bd3d', use3d); avatar.setBackdrop(use3d ? url : null, kind);

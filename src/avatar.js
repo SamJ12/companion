@@ -1089,15 +1089,6 @@ export class Avatar {
       this.hemi.intensity = sky ? 0.15 + lit * 0.25 : 0;
     }
     if (sky) { this.hemi.color.copy(sky).lerp(W, 0.35); this.hemi.groundColor.copy(ground).lerp(W, 0.2); }
-    // GTA VI key art: soft warm front light, no rim light (the rim is painted in the shader), warm ambient
-    if (this.keyArtOn) {
-      this.key.color.setHex(0xfff0e2); this.key.intensity = 2.3; this.key.position.set(0.2, 1.6, 2.2);
-      this.rim.intensity = 0; this.amb.color.setHex(0xffeedd); this.amb.intensity = 0.5; this.hemi.intensity = 0;
-      if (R) { this.scene.environmentIntensity = 0.55; this.renderer.toneMappingExposure = 1; }
-    }
-    const sc = document.getElementById('scene');   // the purple poster background, only when there's no picture behind her
-    if (sc) sc.style.background = this.keyArtOn && !pic ? 'radial-gradient(120% 90% at 0% 100%, #a2337f 0%, transparent 45%), radial-gradient(110% 80% at 100% 0%, #b8752e 0%, transparent 45%), #241a2e' : '';
-    sc?.classList.toggle('keyart', !!this.keyArtOn && !pic);
     this.rimBase = rimCol; this.heroLit = lit; this.applyHero();
     this.rimTarget = this.rimTarget || rimCol.clone(); this.rimTarget.copy(this.moodCol ? rimCol.clone().lerp(this.moodCol, 0.7) : rimCol);
   }
@@ -1124,9 +1115,8 @@ export class Avatar {
     m.customProgramCacheKey = () => ock() + 'keyart1';
     m.needsUpdate = true;
   }
-  setKeyArt(on) { this.keyArtOn = !!on; this.keyArtU.cRim.value = on ? 1 : 0; this.applyLight(); }
   setHero(on) { this.hero = !!on; this.heroMats(); this.applyLight(); }
-  heroOn() { return !!this.hero || !!this.stage?.on || (this.stageK || 0) > 0.001; }
+  heroOn() { return !!this.hero || (this.stageStyle !== 'keyart' && (!!this.stage?.on || (this.stageK || 0) > 0.001)); }
   // swap every PBR material for a physical twin (and back); the twins are made once per model
   heroMats() {
     if (!this.vrm) return;
@@ -1172,11 +1162,12 @@ export class Avatar {
     const tgt = this.bones?.chest || this.bones?.spine;
     for (const L of [this.heroK1, this.heroK2, this.stageSpot]) { if (!L) continue; if (tgt) tgt.getWorldPosition(L.target.position); else L.target.position.set(0, 1.2, 0); L.target.updateMatrixWorld(); }
     this.heroK1.color.set(0xc9dcff).lerp(this.rimBase || new THREE.Color(0xffffff), 0.3); this.heroK2.color.set(0xffd7b8).lerp(this.key.color, 0.25);
-    this.heroBase = { key: this.key.intensity, amb: this.amb.intensity, hemi: this.hemi.intensity, env: this.scene.environmentIntensity, lit, R };
+    this.heroBase = { key: this.key.intensity, amb: this.amb.intensity, hemi: this.hemi.intensity, env: this.scene.environmentIntensity, lit, R, rim: this.rim.intensity, keyCol: this.key.color.clone(), keyPos: this.key.position.clone(), ambCol: this.amb.color.clone(), exp: this.renderer.toneMappingExposure };
     this._heroA = -1; this.heroFrame(true);
   }
   heroFrame(force) {
     const B = this.heroBase; if (!B) return;
+    if (this.stageStyle === 'keyart') return this.keyArtFrame(force);
     const sk = this.stageE || 0, a = Math.max(this.hero ? 1 : 0, sk);   // how much hero light
     if (!force && Math.abs(a - this._heroA) < 1e-4 && !(sk > 0 && sk < 1)) return; this._heroA = a;
     const f = a * (1 - B.lit * 0.4 * (1 - sk)), R = B.R;   // on the dark stage the rims run full
@@ -1187,9 +1178,22 @@ export class Avatar {
     this.faceFill.value = a * 0.16 + sk * 0.14;   // more fill the darker it gets around her
     if (this.stageCol && sk > 0) { this.heroK1.color.lerp(this.stageCol.A, sk * 0.5); this.heroK2.color.lerp(this.stageCol.B, sk * 0.45); }
   }
+  // Showcase in GTA VI key art: blends from her normal light into the poster light (soft warm front light, no rim light,
+  // magenta/amber rim lines painted by the shader). Every value eases with the stage, nothing pops.
+  keyArtFrame(force) {
+    const B = this.heroBase; if (!B) return;
+    const k = this.stageE || 0, h = this.hero ? 1 : 0; if (!force && Math.abs(k - this._heroA) < 1e-4 && !(k > 0 && k < 1)) return; this._heroA = k;
+    const L = (x, y) => x + (y - x) * k;
+    this.key.color.copy(B.keyCol).lerp(new THREE.Color(0xfff0e2), k); this.key.position.copy(B.keyPos).lerp(new THREE.Vector3(0.2, 1.6, 2.2), k);
+    this.key.intensity = L(B.key, 2.3); this.rim.intensity = L(B.rim, 0); this.amb.color.copy(B.ambCol).lerp(new THREE.Color(0xffeedd), k); this.amb.intensity = L(B.amb, 0.5);
+    this.hemi.intensity = L(B.hemi, 0); if (B.R) { this.scene.environmentIntensity = L(B.env, 0.55); this.renderer.toneMappingExposure = L(B.exp, 1); }
+    this.keyArtU.cRim.value = k;
+    this.heroK1.intensity = this.heroK2.intensity = this.heroFill.intensity = 0; if (this.stageSpot) this.stageSpot.intensity = 0; this.faceFill.value = h * 0.16;
+  }
   // ---------- Game stage: the room goes dark, a spotlight comes on above her and she's lit like a game hero
-  setStage(on, color) {
+  setStage(on, color, style) {
     if (!!this.stage?.on === !!on) return;
+    if (on) this.stageStyle = style || this.showcaseStyle || 'spotlight';
     if (!this.stageSpot) this._buildStage();
     if (on) {   // her colour + a contrasting partner colour
       const A = new THREE.Color(color || '#ff3b6b'), hsl = {}; A.getHSL(hsl);
@@ -1203,7 +1207,7 @@ export class Avatar {
       U.pool.material.color.copy(A).lerp(new THREE.Color(0xffffff), 0.6);
     }
     this.stage = { on: !!on, t: performance.now() };
-    if (on) this.heroMats();
+    if (on && this.stageStyle !== 'keyart') this.heroMats();
   }
   _buildStage() {
     const S = new THREE.SpotLight(0xfff1e0, 0, 0, Math.PI / 6, 1, 0); S.position.set(0, 3.4, 2.1); this.scene.add(S, S.target); this.stageSpot = S;   // front-high: lights the eyes, no sockets or nose shadows
@@ -1260,14 +1264,16 @@ export class Avatar {
     if (on) target = 1;
     // one smooth move, everything together: the room dims, the lamps fade in and she glows up (about 2.5 s in, 1.5 s out)
     const sp = on ? 0.4 : 0.65; this.stageK = Math.max(0, Math.min(1, (this.stageK || 0) + Math.sign(target - (this.stageK || 0)) * dt * sp));
-    if (!on && this.stageK <= 0) { this.stageK = 0; this._dark = 0; this.stageE = 0; this.stage = null; if (this.stageFx) this.stageFx.visible = false; this.heroMats(); this._bdTint(1); const dm = document.getElementById('stagedim'); if (dm) dm.style.opacity = 0; this.applyLight(); return; }
+    if (!on && this.stageK <= 0) { this.stageK = 0; this._dark = 0; this.stageE = 0; this.stage = null; this.stageStyle = null; this.keyArtU.cRim.value = 0; if (this.stageFx) this.stageFx.visible = false; this.heroMats(); this._bdTint(1); const dm = document.getElementById('stagedim'); if (dm) dm.style.opacity = 0; this.applyLight(); return; }
     const k = this.stageK, e = k * k * (3 - 2 * k);
     this._dark = e;
-    this._bdTint(1 - this._dark * 0.95);
-    const dim = document.getElementById('stagedim'); if (dim) dim.style.opacity = (this._dark * 0.94).toFixed(3);
+    const KA = this.stageStyle === 'keyart';
+    this._bdTint(1 - this._dark * (KA ? 0.2 : 0.95));   // key art keeps her picture, only a touch darker
+    const dim = document.getElementById('stagedim');
+    if (dim) { dim.classList.toggle('keyart', KA); dim.style.opacity = (this._dark * (KA ? 1 : 0.94)).toFixed(3); }
     const fx = this.stageFx;
     if (fx) {
-      fx.visible = e > 0.001;
+      fx.visible = e > 0.001 && this.stageStyle !== 'keyart';
       const hp = this.vrm?.scene.position; if (hp) fx.position.set(hp.x, 0, hp.z);
       const beamK = e, U = fx.userData, tt = now / 1000;   // the lamps come on first, then she warms up into the light
       for (const g of U.beams) { const u = g.userData.m.material.uniforms; u.amt.value = beamK * g.userData.gain; u.time.value = tt;

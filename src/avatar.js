@@ -1199,8 +1199,9 @@ export class Avatar {
       const A = new THREE.Color(color || '#ff3b6b'), hsl = {}; A.getHSL(hsl);
       const Bc = new THREE.Color().setHSL((hsl.h + (hsl.h > 0.45 && hsl.h < 0.75 ? 0.42 : 0.55)) % 1, 0.85, 0.6);
       A.setHSL(hsl.h, Math.max(0.75, hsl.s), 0.58);
+      if (this.stageStyle === 'keyart') { A.set('#ff40bf'); Bc.set('#ff9e38'); }   // GTA VI: magenta from her left, amber from her right
       const U = this.stageFx.userData; this.stageCol = { A, B: Bc };
-      U.top.userData.m.material.uniforms.halo.value.copy(A).lerp(new THREE.Color(0xffffff), 0.35);
+      if (this.stageStyle === 'keyart') U.top.userData.m.material.uniforms.halo.value.set(0xffe2cc); else U.top.userData.m.material.uniforms.halo.value.copy(A).lerp(new THREE.Color(0xffffff), 0.35);
       U.left.userData.m.material.uniforms.halo.value.copy(A); U.left.userData.m.material.uniforms.core.value.copy(A).lerp(new THREE.Color(0xffffff), 0.5);
       U.right.userData.m.material.uniforms.halo.value.copy(Bc); U.right.userData.m.material.uniforms.core.value.copy(Bc).lerp(new THREE.Color(0xffffff), 0.5);
       U.bg.material.uniforms.a.value.copy(A); U.bg.material.uniforms.b.value.copy(Bc);
@@ -1268,18 +1269,18 @@ export class Avatar {
     const k = this.stageK, e = k * k * (3 - 2 * k);
     this._dark = e;
     const KA = this.stageStyle === 'keyart';
-    this._bdTint(1 - this._dark * (KA ? 0.2 : 0.95));   // key art keeps her picture, only a touch darker
-    const dim = document.getElementById('stagedim');
-    if (dim) { dim.classList.toggle('keyart', KA); dim.style.opacity = (this._dark * (KA ? 1 : 0.94)).toFixed(3); }
+    this._bdTint(1 - this._dark * 0.95);   // the room dims the same for every showcase; key art only changes the light on her
+    const dim = document.getElementById('stagedim'); if (dim) dim.style.opacity = (this._dark * 0.94).toFixed(3);
     const fx = this.stageFx;
     if (fx) {
-      fx.visible = e > 0.001 && this.stageStyle !== 'keyart';
+      fx.visible = e > 0.001;
       const hp = this.vrm?.scene.position; if (hp) fx.position.set(hp.x, 0, hp.z);
       const beamK = e, U = fx.userData, tt = now / 1000;   // the lamps come on first, then she warms up into the light
-      for (const g of U.beams) { const u = g.userData.m.material.uniforms; u.amt.value = beamK * g.userData.gain; u.time.value = tt;
+      const ka = this.stageStyle === 'keyart';   // magenta + amber add up fast: keep their beams thinner so the room stays dark
+      for (const g of U.beams) { const u = g.userData.m.material.uniforms; u.amt.value = beamK * g.userData.gain * (ka && g !== U.top ? 0.5 : 1); u.time.value = tt;
         g.rotation.y = Math.atan2(this.camera.position.x - fx.position.x - g.position.x, this.camera.position.z - g.position.z); }   // always face the camera
       U.left.children[0].rotation.z = -0.42 + 0.04 * Math.sin(tt * 0.4); U.right.children[0].rotation.z = 0.42 + 0.04 * Math.sin(tt * 0.35 + 1);   // the side beams sway a touch
-      U.bg.material.uniforms.amt.value = Math.min(1, e * 1.3); U.bg.material.uniforms.time.value = tt;
+      U.bg.material.uniforms.amt.value = Math.min(1, e * 1.3) * (ka ? 0.4 : 1); U.bg.material.uniforms.time.value = tt;
       U.pool.material.opacity = 0.3 * beamK; U.dust.material.opacity = 0.55 * beamK;
       const d = fx.userData.dust, P = d.geometry.attributes.position, sd = d.userData.seed, t = now / 1000;
       for (let i = 0; i < sd.length; i++) { const q = sd[i]; q.y += q.s * dt; if (q.y > 3.6) q.y = 0; const rr = q.r * (1 + 0.12 * Math.sin(t * 0.7 + q.w)); P.setXYZ(i, Math.cos(q.t + t * 0.05) * rr, q.y, Math.sin(q.t + t * 0.05) * rr); }

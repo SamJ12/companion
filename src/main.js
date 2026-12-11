@@ -1,4 +1,5 @@
 const BUILD = '__BUILD__';
+import { initI18n, switchTo as switchLang, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
 import { Manpu, MANPU } from './manpu.js';
 import { MicWave } from './micwave.js';
 import { Avatar } from './avatar.js';
@@ -34,6 +35,7 @@ const profile = {};
 const loadProfile = () => { const c = packOf(current); for (const k of Object.keys(profile)) delete profile[k]; Object.assign(profile, { name: c.name, persona: c.persona, style: c.style, backstory: c.backstory || '' }); };
 loadProfile();
 const brainCfg = store.get('brain', { provider: 'demo', key: '', base: '', model: '' });
+initI18n(brainCfg);   // the app in your language (translated once by your AI, kept on this phone)
 if (brainCfg.provider === 'sambanova') Object.assign(brainCfg, { provider: 'openrouter', key: brainCfg.saved?.openrouter?.key || '', base: '', model: '' });   // removed service
 const prefs = store.get('prefs5', { scene: 'black', captions: true, xp: 0 });
 const avatar = new Avatar($('#stage'));
@@ -667,7 +669,7 @@ function startTalk(opt = {}) {
   try {
     voice.stop();
     try { voice.ctx?.suspend?.(); } catch { }  // free the iPhone audio session so the mic can take it
-    const r = rec = new SR(); r.lang = 'en-US'; r.interimResults = true; r.live = false;
+    const r = rec = new SR(); r.lang = speechLang(); r.interimResults = true; r.live = false;
     avatar.listen(true); $('#mic').classList.add('live');
     let finalText = '';
     r.onstart = () => { r.live = true; if (hf.on) { hf.tap = false; nav.classList.add('listening'); caption('<span style="opacity:.6">Listening…</span>'); } };
@@ -1384,6 +1386,22 @@ function renderLightMode() {
   $('#lmname').textContent = packOf(current).name || 'her'; $('#lmnote').textContent = LM_NOTES[m](isGtaChar(current));
 }
 $('#lmode').addEventListener('click', e => { const b = e.target.closest('[data-lm]'); if (!b) return; store.set('showcase_' + current, b.dataset.lm); applyLightMode(); });
+// ---------- Language: pick one, or type any language and add it; the app translates itself and restarts in it
+function renderLangs() {
+  const cur = curLang(); $('#langs').innerHTML = myLangs().map(l => `<button type="button" data-lang="${l.replace(/"/g, '')}" aria-pressed="${l.toLowerCase() === cur.toLowerCase()}">${l}</button>`).join('');
+  $('#langlist').innerHTML = SUGGEST.map(l => `<option value="${l}">`).join('');
+}
+async function pickLang(l) {
+  l = l.trim(); if (!l || l.toLowerCase() === curLang().toLowerCase()) return;
+  const w = document.createElement('div'); w.id = 'langwait'; w.setAttribute('data-noi18n', '');
+  w.innerHTML = `<div><b>${l}</b><small>Translating the app…</small><div class="lbar"><i></i></div></div>`; document.body.appendChild(w);
+  try { await switchLang(l, p => { w.querySelector('.lbar i').style.width = Math.round(p * 100) + '%'; }); }
+  catch (e) { w.remove(); toast(e.message || 'Translation failed. Try again.', 6000); }
+}
+$('#langs').addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (b) pickLang(b.dataset.lang); });
+$('#langgo').addEventListener('click', () => pickLang($('#langin').value));
+$('#langin').addEventListener('keydown', e => { if (e.key === 'Enter') pickLang($('#langin').value); });
+renderLangs();
 function renderVis() { $$('#vis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === (prefs.quality || 'auto'))); $('#visnote').textContent = VIS_NOTES[prefs.quality || 'auto']; }
 $('#vis').addEventListener('click', async e => {
   const b = e.target.closest('[data-q]'); if (!b) return;
@@ -2484,6 +2502,7 @@ game = createGame({
   accent: () => { const c = packOf(current) || {}; return /^#[0-9a-f]{6}$/i.test(c.accent || '') ? c.accent : /^#[0-9a-f]{6}$/i.test(c.portrait || '') ? c.portrait : '#ff7aa8'; },
   say: async line => { gameTalk = true; try { voice.unlock(); await perform(line); } finally { gameTalk = false; } },
   select: t => select(t), remember: f => { try { bond.remember(f); } catch { } }, xp: n => addXP(n),
+  langRule: () => jsonRule(),
   prompt: t => { const m = $('#msg'); if (!m.dataset.ph) m.dataset.ph = m.placeholder; m.placeholder = t || m.dataset.ph; },
 });
 $('#gplay').addEventListener('click', () => game.start()); window.__game = game;

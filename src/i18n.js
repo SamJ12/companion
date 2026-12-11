@@ -1,0 +1,105 @@
+// Languages: the whole interface is translated on this phone by the AI you connected (Brain), once per language,
+// and kept. Every English text the app shows (also ones made later, like toasts) is looked up in that dictionary;
+// anything new is translated in the background in small batches. Her own words come from the AI already in the
+// chosen language, so they're left alone.
+import { ask } from './brain.js';
+
+const K = 'cmp_i18n_', get = (k, d) => { try { const v = localStorage.getItem(K + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const put = (k, v) => { try { localStorage.setItem(K + k, JSON.stringify(v)); } catch { } };
+
+export const SUGGEST = ['Moroccan Arabic (Darija)', 'German', 'Arabic', 'French', 'Spanish', 'Italian', 'Portuguese', 'Brazilian Portuguese', 'Dutch', 'Turkish', 'Russian', 'Ukrainian', 'Polish', 'Czech', 'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Greek', 'Romanian', 'Hungarian', 'Bulgarian', 'Serbian', 'Croatian', 'Albanian', 'Egyptian Arabic', 'Levantine Arabic', 'Gulf Arabic', 'Algerian Arabic', 'Tunisian Arabic', 'Tamazight (Berber)', 'Hebrew', 'Persian', 'Kurdish', 'Urdu', 'Hindi', 'Bengali', 'Punjabi', 'Tamil', 'Telugu', 'Indonesian', 'Malay', 'Filipino (Tagalog)', 'Vietnamese', 'Thai', 'Chinese (Simplified)', 'Chinese (Traditional)', 'Cantonese', 'Japanese', 'Korean', 'Swahili', 'Amharic', 'Yoruba', 'Hausa', 'Zulu', 'Afrikaans', 'Catalan', 'Basque', 'Galician', 'Irish', 'Welsh', 'Icelandic', 'Estonian', 'Latvian', 'Lithuanian', 'Slovak', 'Slovenian', 'Georgian', 'Armenian', 'Azerbaijani', 'Kazakh', 'Uzbek', 'Mongolian', 'Nepali', 'Sinhala', 'Burmese', 'Khmer', 'Lao', 'Esperanto', 'Latin'];
+const RTL = /arab|darija|hebrew|persian|farsi|urdu|kurdish|pashto|dari|yiddish/i;
+const BCP = [[/darija|moroccan/i, 'ar-MA'], [/egypt/i, 'ar-EG'], [/algeri/i, 'ar-DZ'], [/tunisi/i, 'ar-TN'], [/levant|syria|leban/i, 'ar-LB'], [/gulf|saudi|emirat/i, 'ar-SA'], [/arab/i, 'ar'], [/german/i, 'de-DE'], [/french/i, 'fr-FR'], [/brazil/i, 'pt-BR'], [/portug/i, 'pt-PT'], [/spanish/i, 'es-ES'], [/italian/i, 'it-IT'], [/dutch/i, 'nl-NL'], [/turkish/i, 'tr-TR'], [/russian/i, 'ru-RU'], [/japanese/i, 'ja-JP'], [/korean/i, 'ko-KR'], [/cantonese/i, 'zh-HK'], [/traditional/i, 'zh-TW'], [/chinese/i, 'zh-CN'], [/hindi/i, 'hi-IN'], [/hebrew/i, 'he-IL'], [/persian|farsi/i, 'fa-IR'], [/polish/i, 'pl-PL'], [/swedish/i, 'sv-SE'], [/greek/i, 'el-GR'], [/ukrain/i, 'uk-UA'], [/indonesian/i, 'id-ID'], [/vietnam/i, 'vi-VN'], [/thai/i, 'th-TH']];
+
+export const lang = () => get('lang', 'English');
+export const isEnglish = () => /^english$/i.test(lang());
+export const speechLang = () => isEnglish() ? 'en-US' : (BCP.find(([r]) => r.test(lang()))?.[1] || 'en-US');
+export const myLangs = () => get('mine', ['English', 'Moroccan Arabic (Darija)', 'German']);
+export const addMyLang = n => { const l = myLangs(); if (!l.some(x => x.toLowerCase() === n.toLowerCase())) { l.push(n); put('mine', l); } };
+// for her replies: what language to speak (null = English, no extra rule)
+export const replyRule = () => isEnglish() ? '' : `\nLANGUAGE: Always speak ${describe(lang())}, whatever language the user writes in. Keep every [tag] exactly as given, in English.`;
+// for game/JSON prompts: spoken text in the language, fixed values in English
+export const jsonRule = () => isEnglish() ? '' : `\nLANGUAGE: write everything that is said or shown to the user ("say", "clue", text) in ${describe(lang())}. Keep JSON keys and fixed values (like "yes", "no", "kind of", "ask", "guess", "question") exactly in English.`;
+const describe = l => /darija|moroccan/i.test(l) ? 'Moroccan Arabic (Darija), written in Arabic script, in natural everyday Moroccan wording (not Modern Standard Arabic)' : l;
+
+let dict = {}, outs = new Set(), cfg = null, queue = new Set(), timer = 0, busy = false;
+const norm = s => s.replace(/\s+/g, ' ').trim();
+const templ = s => { const nums = []; const t = s.replace(/\d+(?:[.,]\d+)?/g, m => (nums.push(m), '{' + (nums.length - 1) + '}')); return [t, nums]; };
+const wanted = s => s.length > 1 && s.length < 600 && /[A-Za-z]{2}/.test(s) && !outs.has(s);
+// her words, your words, names and things you type stay as they are
+const SKIP = '#caption,#gask,#log,.msg,.bubble,.chatlog,#cname,.who,.spk,[data-noi18n],script,style,textarea,input,select,#stage,#confetti,datalist,#langs';
+function lookup(s) { const [t, nums] = templ(s); const tr = dict[t]; return tr == null ? null : tr.replace(/\{(\d+)\}/g, (_, i) => nums[i] ?? ''); }
+function want(s) { const [t] = templ(s); if (!(t in dict)) { queue.add(t); clearTimeout(timer); timer = setTimeout(flush, 900); } }
+
+function doText(n) {
+  const raw = n.nodeValue; if (!raw || !raw.trim()) return;
+  const p = n.parentElement; if (!p || p.closest(SKIP)) return;
+  const s = norm(raw); if (!wanted(s)) return;
+  const tr = lookup(s);
+  if (tr != null) { if (tr !== s) { outs.add(tr); n.nodeValue = raw.replace(raw.trim(), tr); } }
+  else want(s);
+}
+const ATTRS = ['placeholder', 'aria-label', 'title'];
+function doAttrs(el) {
+  if (!el.getAttribute || el.closest?.('script,style,#stage,[data-noi18n]')) return;
+  for (const a of ATTRS) { const v = el.getAttribute(a); if (!v) continue; const s = norm(v); if (!wanted(s)) continue; const tr = lookup(s); if (tr != null) { outs.add(tr); if (tr !== s) el.setAttribute(a, tr); } else want(s); }
+}
+function walk(root) {
+  if (root.nodeType === 3) return doText(root);
+  if (root.nodeType !== 1) return;
+  doAttrs(root);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeType === 3 ? doText(n) : doAttrs(n);
+}
+
+async function translate(list, l) {
+  const sys = `You translate the interface of a mobile companion app from English into ${describe(l)}.
+Return ONLY a JSON object that maps each input string, exactly as given, to its translation.
+Keep placeholders like {0} {1}, emoji, symbols (· ✓ … →), and names of people, characters, apps and brands (Companion, Mind Cards, GTA VI, ElevenLabs, OpenRouter, Groq, VRM) unchanged.
+Keep it short and natural like real app text, same tone (friendly, casual).`;
+  const out = await ask(cfg, sys, [{ role: 'user', content: JSON.stringify(list) }], 4000);
+  const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
+  return j && typeof j === 'object' ? j : {};
+}
+async function flush() {
+  if (busy || !queue.size || isEnglish() || !cfg || cfg.provider === 'demo') return;
+  busy = true;
+  const batch = [...queue].slice(0, 60); batch.forEach(s => queue.delete(s));
+  try { const j = await translate(batch, lang()); for (const s of batch) if (typeof j[s] === 'string') { dict[s] = j[s]; outs.add(j[s]); } put('d_' + lang(), dict); walk(document.body); }
+  catch (e) { console.warn('translate', e); batch.forEach(s => queue.add(s)); }
+  busy = false; if (queue.size) timer = setTimeout(flush, 1500);
+}
+
+export function initI18n(brainCfg) {
+  cfg = brainCfg;
+  const l = lang(); document.documentElement.lang = isEnglish() ? 'en' : (speechLang().split('-')[0] || 'en');
+  document.documentElement.classList.toggle('rtltext', !isEnglish() && RTL.test(l));
+  if (isEnglish()) return;
+  dict = get('d_' + l, {}); outs = new Set(Object.values(dict));
+  walk(document.body);
+  new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') doText(m.target); else if (m.type === 'attributes') doAttrs(m.target); else m.addedNodes.forEach(walk); } })
+    .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  setTimeout(flush, 2500);
+}
+
+// Switch language: translate everything on screen now (with progress), then restart the app in that language.
+export async function switchTo(l, onProgress) {
+  if (/^english$/i.test(l)) { put('lang', 'English'); location.reload(); return; }
+  if (!cfg || cfg.provider === 'demo') throw new Error('Connect an AI in Brain first: it does the translating.');
+  const have = get('d_' + l, {});
+  // every English text in the app right now, including closed sheets
+  const all = new Set();
+  const add = s => { s = norm(s); if (wanted(s)) all.add(templ(s)[0]); };
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (n.nodeType === 3) { if (n.parentElement && !n.parentElement.closest(SKIP)) add(n.nodeValue || ''); }
+    else for (const a of ATTRS) { const v = n.getAttribute(a); if (v && !n.closest('script,style,#stage,[data-noi18n]')) add(v); }
+  }
+  const todo = [...all].filter(s => !(s in have)), size = 60, parts = [];
+  for (let i = 0; i < todo.length; i += size) parts.push(todo.slice(i, i + size));
+  let done = 0; onProgress?.(0);
+  const run = async part => { for (let t = 0; t < 2; t++) { try { Object.assign(have, await translate(part, l)); break; } catch (e) { if (t) throw e; } } done++; onProgress?.(done / parts.length); };
+  for (let i = 0; i < parts.length; i += 3) await Promise.all(parts.slice(i, i + 3).map(run));   // three at a time
+  put('d_' + l, have); put('lang', l); addMyLang(l);
+  location.reload();
+}

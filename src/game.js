@@ -183,7 +183,7 @@ export function createGame(d) {
   const persona = () => (d.persona() || '').slice(0, 400);
   async function llm(sys, user) {
     for (let i = 0; i < 2; i++) {
-      try { const out = await d.ask(d.cfg(), sys, [{ role: 'user', content: user }], 400); const m = out.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); } catch (e) { console.warn('game ai', e); }
+      try { const out = await d.ask(d.cfg(), sys + (d.langRule?.() || ''), [{ role: 'user', content: user }], 400); const m = out.match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); } catch (e) { console.warn('game ai', e); }
     }
     return null;
   }

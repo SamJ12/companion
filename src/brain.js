@@ -1,3 +1,4 @@
+import { replyRule } from './i18n.js';
 // Brain: user brings their own AI. Any OpenAI-compatible service (OpenAI, OpenRouter, Groq,
 // Together, DeepSeek, Mistral, local Ollama/LM Studio...), plus Anthropic and Gemini.
 // The model is told to tag every sentence with an emotion; the avatar acts it out.
@@ -72,7 +73,7 @@ ${caps.mode === 'ultra' && caps.adultChar && caps.explicit ? 'You are an adult c
     : caps.explicit ? 'You are an adult character talking with a consenting adult. ' + intimacy(caps.level, caps.spice, caps.romanceTier) + ' Hard limits: never minors, never real people, never non-consent.'
     : 'You are an adult character: dirty jokes, bold flirting and innuendo are fine, but keep sex itself non-explicit.') : ''}
 ${caps.bond || ''}
-Example: [surprised] Wait, really? [happy] That's amazing, tell me everything!`;
+Example: [surprised] Wait, really? [happy] That's amazing, tell me everything!${replyRule()}`;
 }
 
 export function parseReply(text) {

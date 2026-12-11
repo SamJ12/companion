@@ -1,5 +1,5 @@
 const BUILD = '__BUILD__';
-import { initI18n, switchTo as switchLang, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
+import { initI18n, quips as langQuips, switchTo as switchLang, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
 import { Manpu, MANPU } from './manpu.js';
 import { MicWave } from './micwave.js';
 import { Avatar } from './avatar.js';
@@ -1394,9 +1394,12 @@ function renderLangs() {
 async function pickLang(l) {
   l = l.trim(); if (!l || l.toLowerCase() === curLang().toLowerCase()) return;
   const w = document.createElement('div'); w.id = 'langwait'; w.setAttribute('data-noi18n', '');
-  w.innerHTML = `<div><b>${l}</b><small>Translating the app…</small><div class="lbar"><i></i></div></div>`; document.body.appendChild(w);
+  w.innerHTML = `<div><b>${l}</b><small class="lq">Translating the app…</small><div class="lbar"><i></i></div></div>`; document.body.appendChild(w);
+  // funny lines in the new language, swapping every few seconds while it works
+  let qt = 0; langQuips(l).then(q => { if (!q || !w.isConnected) return; let i = 0; const sm = w.querySelector('.lq'); sm.dir = 'auto';
+    const show = () => { sm.style.opacity = 0; setTimeout(() => { sm.textContent = q[i++ % q.length]; sm.style.opacity = 1; }, 250); }; show(); qt = setInterval(show, 3200); });
   try { await switchLang(l, p => { w.querySelector('.lbar i').style.width = Math.round(p * 100) + '%'; }); }
-  catch (e) { w.remove(); toast(e.message || 'Translation failed. Try again.', 6000); }
+  catch (e) { clearInterval(qt); w.remove(); toast(e.message || 'Translation failed. Try again.', 6000); }
 }
 $('#langs').addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (b) pickLang(b.dataset.lang); });
 $('#langgo').addEventListener('click', () => pickLang($('#langin').value));

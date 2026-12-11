@@ -90,6 +90,24 @@ export function initI18n(brainCfg) {
   setTimeout(flush, 2500);
 }
 
+// Little jokes in the new language while it loads. German and Darija are ready-made; any other language asks the AI
+// for a few (in parallel with the translating) and keeps them for next time.
+const QUIPS = {
+  german: ['Einen Moment… wir übersetzen gründlich. Sehr gründlich. Typisch deutsch.', 'Bitte warten. Ordnung muss sein.', 'Die App lernt gerade Deutsch. Sie übt noch die Artikel: der, die, das… welches?', 'Fast fertig. Pünktlich wie die Bahn. Also… vielleicht.'],
+  darija: ['شوية الصبر… راه كنعلّمو التطبيق يهضر بالدارجة', 'واش كاين شي أتاي؟ حتى نساليو الترجمة', 'غير دقيقة، راني كنقلّب فالقاموس ديال جدتي', 'صافي قربنا… ماتسدّش عليا هاد الصفحة!'],
+};
+export async function quips(l) {
+  if (/german|deutsch/i.test(l)) return QUIPS.german;
+  if (/darija|moroccan/i.test(l)) return QUIPS.darija;
+  const have = get('q_' + l, null); if (have) return have;
+  try {
+    const out = await ask(cfg, `Write 4 short, funny loading-screen lines in ${describe(l)} for an app that is busy translating itself into that language. Playful, warm, a little local humor, max 12 words each. One per line, no numbers, nothing else.`, [{ role: 'user', content: 'Go.' }], 300);
+    const q = out.split(/\r?\n/).map(x => x.replace(/^[\s\d.)\-*•"“]+|["”]+$/g, '').trim()).filter(x => x.length > 3).slice(0, 4);
+    if (q.length) { put('q_' + l, q); return q; }
+  } catch { }
+  return null;
+}
+
 // Switch language: translate everything on screen now (with progress), then restart the app in that language.
 export async function switchTo(l, onProgress) {
   if (/^english$/i.test(l)) { put('lang', 'English'); location.reload(); return; }

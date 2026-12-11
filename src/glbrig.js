@@ -411,7 +411,7 @@ export function glbToVrm(gltf) {
   const jig = addJiggle(inner, H);
   // eyes that follow you: game rigs with eye bones get the same look-at as VRM models (small range, so it stays natural)
   let lookAt;
-  if (H.leftEye && H.rightEye) { const R = () => new VRMLookAtRangeMap(90, 12); lookAt = new VRMLookAt(humanoid, new VRMLookAtBoneApplier(humanoid, R(), R(), R(), R())); }
+  if (H.leftEye && H.rightEye) { const R = () => new VRMLookAtRangeMap(90, 12); lookAt = new VRMLookAt(humanoid, new VRMLookAtBoneApplier(humanoid, R(), R(), R(), R())); lookAt.applier.oneToOne = true; }
   const vrm = new VRM({ scene: root, meta: { metaVersion: '1', name: 'glb' }, humanoid, expressionManager: em, springBoneManager: jig.sb || undefined, lookAt });
   vrm.lids = findLids(inner, H);
   // Game rigs keep helper bones beside the elbow, knee, wrist and hip ("Bone_L_Elbow") that their engine turns halfway

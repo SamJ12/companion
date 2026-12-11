@@ -306,6 +306,9 @@ export class Avatar {
     this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; // VRM0 has x/z axes mirrored after rotation
     this.scene.add(vrm.scene);
     if (vrm.lookAt) vrm.lookAt.target = this.gaze;
+    // anime models move their eyes with face shapes: remember their look range, to widen it when the lock is on
+    const ap = vrm.lookAt?.applier; this._lookRange = ap && ap.rangeMapHorizontalInner ? ['rangeMapHorizontalInner', 'rangeMapHorizontalOuter', 'rangeMapVerticalDown', 'rangeMapVerticalUp'].map(k => [k, ap[k].inputMaxValue, ap[k].outputScale]) : null;
+    this.setEyeLock(this.eyeLock);
     // Gap filling: map what this model actually has onto our standard set.
     const em = vrm.expressionManager;
     this.has = n => !!(em && em.getExpression(n));
@@ -1225,6 +1228,20 @@ export class Avatar {
     };
     if (neck) { turn(neck, 0.4); turn(head, 0.6); } else turn(head, 1);
   }
+  // Eye lock: her eyes aim straight at the camera (no little glances away), as far as each kind of eye can turn.
+  // Off = the old gentle look-at.
+  setEyeLock(on) {
+    this.eyeLock = !!on;
+    const ap = this.vrm?.lookAt?.applier;
+    // Realistic eyeballs (game rigs) follow 1:1 up to 35°. Anime eyes are flat shapes that only look right within their
+    // own small range, so they reach their limit (a bit past it) already when you're 15° off: always turned to you.
+    // Face-shape eyes: full shape by 15°.
+    const bones = ap && !('expressions' in ap) && !ap.expressionManager, real = !!ap?.oneToOne;
+    if (ap && this._lookRange) for (const [k, inMax, out] of this._lookRange) {
+      ap[k].inputMaxValue = !on ? inMax : real ? 35 : 15;
+      ap[k].outputScale = !on ? out : !bones ? 1 : real ? 35 : Math.min(/Vertical/.test(k) ? 12 : 18, out * 1.4);
+    }
+  }
   // ---------- Game stage: the room goes dark, a spotlight comes on above her and she's lit like a game hero
   setStage(on, color, style) {
     if (!!this.stage?.on === !!on) return;
@@ -1610,8 +1627,9 @@ export class Avatar {
       this.jawFallback = 0;
     }
     // Eyes look at the camera, with tiny saccades
-    const gx = this.sfx ? this.sfx.s.lookX * 0.35 : 0, gy = this.sfx ? this.sfx.s.lookY * 0.25 : 0;   // a glance away while she thinks mid-sentence
-    this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8) + gx, this.camera.position.y + 0.03 * Math.sin(t * 1.1) + gy, this.camera.position.z);
+    const lockG = this.eyeLock ? 0 : 1, gx = (this.sfx ? this.sfx.s.lookX * 0.35 : 0) * lockG, gy = (this.sfx ? this.sfx.s.lookY * 0.25 : 0) * lockG;   // a glance away while she thinks mid-sentence
+    this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8) * lockG + gx, this.camera.position.y + 0.03 * Math.sin(t * 1.1) * lockG + gy, this.camera.position.z);
+    if (this.gazeOff) this.gaze.position.add(this.gazeOff);
     // Hair/cloth physics in small fixed steps: smooth swing even when the phone drops frames
     const sb = vrm.springBoneManager;
     if (sb) {

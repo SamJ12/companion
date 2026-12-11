@@ -3,6 +3,7 @@
 // Android/iOS app (WebView), so everything here is platform-neutral.
 import { SpeechFX } from './speechfx.js';
 import * as THREE from 'three';
+import { fitEyes, aimEyes } from './eyes.js';
 import { parseGIF, decompressFrames } from 'gifuct-js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -306,6 +307,9 @@ export class Avatar {
     this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; // VRM0 has x/z axes mirrored after rotation
     this.scene.add(vrm.scene);
     if (vrm.lookAt) vrm.lookAt.target = this.gaze;
+    // game models (not VRM files): rebuild their eyes so each eyeball turns about its own centre, straight at you
+    this._eyeCtl = vrm.meta?.name === 'glb' ? fitEyes(vrm) : null;
+    if (this._eyeCtl && vrm.lookAt) vrm.lookAt.autoUpdate = false;
     // anime models move their eyes with face shapes: remember their look range, to widen it when the lock is on
     const ap = vrm.lookAt?.applier; this._lookRange = ap && ap.rangeMapHorizontalInner ? ['rangeMapHorizontalInner', 'rangeMapHorizontalOuter', 'rangeMapVerticalDown', 'rangeMapVerticalUp'].map(k => [k, ap[k].inputMaxValue, ap[k].outputScale]) : null;
     this.setEyeLock(this.eyeLock);
@@ -1637,6 +1641,7 @@ export class Avatar {
       this.sbAcc = Math.min((this.sbAcc || 0) + dt, 0.1);
       const st = 1 / (this.sbHz || 90); while (this.sbAcc >= st) { sb.update(st); this.sbAcc -= st; }
     } else { vrm.update(dt); this._helpers(vrm); }
+    aimEyes(this._eyeCtl, this.kickCam ? null : this.gaze.position, this.eyeLock ? 0.6 : 0.3);
 
     // Camera ease
     if (this.camTarget) {

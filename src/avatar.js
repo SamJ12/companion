@@ -174,6 +174,8 @@ export class Avatar {
     this.heroK1 = spot(0xc9dcff, -1.4, 2.3, -1.6); this.heroK2 = spot(0xffd7b8, 1.5, 1.9, -1.4);
     this.heroFill = new THREE.DirectionalLight(0xe6ecff, 0); this.heroFill.position.set(-1.4, 1.3, 1.8);
     this.faceFill = { value: 0 };   // soft light that only the face receives
+    // GTA VI key-art light: thin magenta rim on her left edge, amber on her right (switch = one uniform, no rebuild)
+    this.keyArtU = { cRim: { value: 0 }, cRimL: { value: new THREE.Color(1.0, 0.25, 0.75) }, cRimR: { value: new THREE.Color(1.0, 0.62, 0.22) } };
     key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4;
     Object.assign(key.shadow.camera, { left: -1, right: 1, top: 2, bottom: -0.2, near: 0.1, far: 6 }); key.shadow.bias = -0.0005;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // soft, and far cheaper than blurred VSM on phones
@@ -289,8 +291,8 @@ export class Avatar {
       o.frustumCulled = false; if (o.isMesh) o.castShadow = true;
       for (const m of [].concat(o.material || [])) {
         if (m.alphaTest > 0) m.alphaToCoverage = true;   // cut-out hair: soft edges via alpha-to-coverage
-        if (m.isMToonMaterial) { m.toneMapped = false; mtoon++; }
-        else if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1; pbr++; }
+        if (m.isMToonMaterial) { m.toneMapped = false; mtoon++; this.keyArtPatch(m); }
+        else if (m.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, 0.1); m.roughness = Math.max(m.roughness, 0.3); m.envMapIntensity = 1; pbr++; this.keyArtPatch(m); }
       }
     });
     // Realistic (game-style) models get a softer, warmer, more sculpted light: less flat fill, gentler reflections,
@@ -1087,9 +1089,42 @@ export class Avatar {
       this.hemi.intensity = sky ? 0.15 + lit * 0.25 : 0;
     }
     if (sky) { this.hemi.color.copy(sky).lerp(W, 0.35); this.hemi.groundColor.copy(ground).lerp(W, 0.2); }
+    // GTA VI key art: soft warm front light, no rim light (the rim is painted in the shader), warm ambient
+    if (this.keyArtOn) {
+      this.key.color.setHex(0xfff0e2); this.key.intensity = 2.3; this.key.position.set(0.2, 1.6, 2.2);
+      this.rim.intensity = 0; this.amb.color.setHex(0xffeedd); this.amb.intensity = 0.5; this.hemi.intensity = 0;
+      if (R) { this.scene.environmentIntensity = 0.55; this.renderer.toneMappingExposure = 1; }
+    }
+    const sc = document.getElementById('scene');   // the purple poster background, only when there's no picture behind her
+    if (sc) sc.style.background = this.keyArtOn && !pic ? 'radial-gradient(120% 90% at 0% 100%, #a2337f 0%, transparent 45%), radial-gradient(110% 80% at 100% 0%, #b8752e 0%, transparent 45%), #241a2e' : '';
+    sc?.classList.toggle('keyart', !!this.keyArtOn && !pic);
     this.rimBase = rimCol; this.heroLit = lit; this.applyHero();
     this.rimTarget = this.rimTarget || rimCol.clone(); this.rimTarget.copy(this.moodCol ? rimCol.clone().lerp(this.moodCol, 0.7) : rimCol);
   }
+  // Chains the material's own onBeforeCompile (three-vrm puts its version defines there), extends the cache key,
+  // and adds the rim after the toon colour (MToon) or the lit colour (standard/physical). Skips eyes, mouth and teeth.
+  keyArtPatch(m) {
+    if (!m || m.userData.keyArt || /sclera|iris|pupil|mouth|teeth/i.test(m.name || '')) return; m.userData.keyArt = true;
+    const U = this.keyArtU, toon = !!m.isMToonMaterial, orig = m.onBeforeCompile ? m.onBeforeCompile.bind(m) : null;
+    const RIM = `vec3 vdK = normalize(vViewPosition);
+       float frK = 1.0 - clamp(dot(normal, vdK), 0.0, 1.0);
+       float sideL = smoothstep(0.3, 0.6, -normal.x), sideR = smoothstep(0.3, 0.6, normal.x);
+       float thin = smoothstep(0.6, 0.8, frK), glowK = smoothstep(0.4, 0.85, frK) * 0.35;
+       vec3 rimK = cRim * (thin + glowK) * (cRimL * sideL + cRimR * sideR) * 1.7;`;
+    m.onBeforeCompile = (sh, r) => {
+      orig && orig(sh, r);
+      Object.assign(sh.uniforms, U);
+      if (sh.fragmentShader.includes('uniform float cRim;')) return;   // outline passes can share the patch
+      let fs = sh.fragmentShader;
+      if (toon) fs = fs.replace('vec3 col = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;', 'vec3 col = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;\n { ' + RIM + ' col += rimK; }');
+      else fs = fs.replace('#include <opaque_fragment>', '{ ' + RIM + ' outgoingLight += rimK; }\n#include <opaque_fragment>');
+      sh.fragmentShader = 'uniform float cRim; uniform vec3 cRimL, cRimR;\n' + fs;
+    };
+    const ock = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+    m.customProgramCacheKey = () => ock() + 'keyart1';
+    m.needsUpdate = true;
+  }
+  setKeyArt(on) { this.keyArtOn = !!on; this.keyArtU.cRim.value = on ? 1 : 0; this.applyLight(); }
   setHero(on) { this.hero = !!on; this.heroMats(); this.applyLight(); }
   heroOn() { return !!this.hero || !!this.stage?.on || (this.stageK || 0) > 0.001; }
   // swap every PBR material for a physical twin (and back); the twins are made once per model
@@ -1125,6 +1160,7 @@ export class Avatar {
           };
           P.customProgramCacheKey = () => face ? 'heroface' : 'heroinner';
         }
+        this.keyArtPatch(P);
         m.userData.phys = P; return P;
       };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);

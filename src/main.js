@@ -1,5 +1,5 @@
 const BUILD = '__BUILD__';
-import { initI18n, quips as langQuips, switchTo as switchLang, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
+import { initI18n, speakIn, quips as langQuips, switchTo as switchLang, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
 import { Manpu, MANPU } from './manpu.js';
 import { MicWave } from './micwave.js';
 import { Avatar } from './avatar.js';
@@ -441,6 +441,8 @@ function karaoke(text, { dur = 0, chars, st } = {}) {
 }
 async function perform(reply) {
   if (game?.on && !gameTalk) return;   // nothing else talks over the game
+  reply = await speakIn(reply);   // she always speaks your app language (translates a stray English line first)
+  if (game?.on && !gameTalk) return;
   voice.stop();   // never two voices: whatever she was saying stops before the new line
   const my = ++runId; speakRun = my; clearTimeout(chipsHideT); if (!chipEl.querySelector('.row.answers')) hideChips();   // her questions' answers stay, even if you tap her
   const parts = parseReply(reply);

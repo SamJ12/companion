@@ -18,6 +18,23 @@ export const myLangs = () => get('mine', ['English', 'Moroccan Arabic (Darija)',
 export const addMyLang = n => { const l = myLangs(); if (!l.some(x => x.toLowerCase() === n.toLowerCase())) { l.push(n); put('mine', l); } };
 // for her replies: what language to speak (null = English, no extra rule)
 export const replyRule = () => isEnglish() ? '' : `\nLANGUAGE: Always speak ${describe(lang())}, whatever language the user writes in. Keep every [tag] exactly as given, in English.`;
+// next to the latest message: the strongest place for the reminder (long English chats pull the AI back to English)
+export const nudge = () => isEnglish() ? '' : `\n\n(Reply only in ${describe(lang())}.)`;
+// Safety net before she speaks: if the target uses Arabic (or another non-Latin) script and her line is still mostly
+// English (an AI that ignored the rule, or a built-in line), translate it first. [tags] stay as they are.
+const spoke = new Map();
+export async function speakIn(text) {
+  if (isEnglish() || !text || !cfg || cfg.provider === 'demo') return text;
+  const plain = text.replace(/\[[^\]]*\]/g, ''), latin = (plain.match(/[A-Za-z]/g) || []).length, other = (plain.match(/[^\x00-\u024f\s\d\p{P}\p{S}]/gu) || []).length;
+  if (!RTL.test(lang()) && !/chinese|japanese|korean|cantonese|russian|ukrain|greek|hindi|thai|bulgarian|serbian|georgian|armenian|hebrew/i.test(lang())) return text;   // Latin-script targets: trust the prompt
+  if (latin < 6 || latin <= other) return text;
+  if (spoke.has(text)) return spoke.get(text);
+  try {
+    const out = await Promise.race([ask(cfg, `Translate what a character says into ${describe(lang())}. Keep every [tag] exactly as it is, in English, in the same place. Same tone, short and spoken. Output only the translation.`, [{ role: 'user', content: text }], 400), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 8000))]);
+    const t = out.trim(); if (t) { spoke.set(text, t); return t; }
+  } catch { }
+  return text;
+}
 // for game/JSON prompts: spoken text in the language, fixed values in English
 export const jsonRule = () => isEnglish() ? '' : `\nLANGUAGE: write everything that is said or shown to the user ("say", "clue", text) in ${describe(lang())}. Keep JSON keys and fixed values (like "yes", "no", "kind of", "ask", "guess", "question") exactly in English.`;
 const describe = l => /darija|moroccan/i.test(l) ? 'Moroccan Arabic (Darija), written in Arabic script, in natural everyday Moroccan wording (not Modern Standard Arabic)' : l;

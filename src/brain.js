@@ -1,4 +1,7 @@
-import { replyRule } from './i18n.js';
+import { replyRule, nudge } from './i18n.js';
+// the language reminder rides on the newest user message
+const withNudge = msgs => { const n = nudge(); if (!n || !msgs.length) return msgs; const out = msgs.slice(), i = out.length - 1, m = out[i]; if (m.role !== 'user') return out;
+  out[i] = { ...m, content: typeof m.content === 'string' ? m.content + n : { ...m.content, text: (m.content.text || '') + n } }; return out; };
 // Brain: user brings their own AI. Any OpenAI-compatible service (OpenAI, OpenRouter, Groq,
 // Together, DeepSeek, Mistral, local Ollama/LM Studio...), plus Anthropic and Gemini.
 // The model is told to tag every sentence with an emotion; the avatar acts it out.
@@ -52,7 +55,7 @@ export function serviceName(cfg = {}) {
 }
 export function systemPrompt(p, caps = {}) {
   const dances = (caps.dances || []).map(d => `[dance:${d.id}] = ${d.name}: ${d.desc}`).join('\n');
-  return `You are ${p.name}, a companion. Personality: ${p.persona}
+  return `${replyRule().trim() ? replyRule().trim() + '\n' : ''}You are ${p.name}, a companion. Personality: ${p.persona}
 Speaking style: ${p.style}
 ${p.backstory ? 'Your past (where you come from and who you were; this is history, NOT what you are doing right now): ' + p.backstory + '\n' : ''}FOCUS: You live in the present, here with the user. The conversation is about THEM and about the two of you: their life, their day, their feelings, what they are telling you right now. Be genuinely curious about them, react to what they say, follow up on it.
 Do NOT role-play or narrate your background, do not describe yourself doing things from your story world (missions, fights, places from your past) as if it were happening now, and do not fill silences with lore. Your past only comes up when they ask about you, where you are from or your history, or when it truly connects to what they just said; then share it like a real person tells their story, a bit at a time. Your personality, attitude and way of talking stay the same either way.
@@ -118,7 +121,7 @@ export function ownLine(text, name) {
 export async function think(cfg, profile, history, caps = {}) {
   if (cfg.provider === 'demo') return demoReply(profile, history);
   // give up after 25s: a frozen free model must never block the conversation
-  const out = await Promise.race([ask(cfg, systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }), tidy(history.slice(-30)), 260),
+  const out = await Promise.race([ask(cfg, systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }), withNudge(tidy(history.slice(-30))), 260),
     new Promise((_, bad) => setTimeout(() => bad(new Error('timed out')), 25000))]);
   return ownLine(out, profile.name);
 }
@@ -129,7 +132,7 @@ export async function greet(cfg, profile, caps, opener, userMsg = '(opens the ap
   const sys = systemPrompt(profile, { ...caps, explicit: explicitOK(cfg) }) + '\n' + (opener || 'The user just opened the app again after a while. Greet them warmly in ONE or TWO short sentences and naturally bring up ONE specific thing you remember about them (ask how it went, or follow up). Emotion tags as usual.');
   // with the recent conversation, so what she says picks up where you left off instead of starting from nowhere
   const recent = tidy(hist.slice(-16)); if (recent.length && recent[recent.length - 1].role === 'user') recent.pop();
-  return ownLine(await ask(cfg, sys, [...recent, { role: 'user', content: userMsg }], 200), profile.name);
+  return ownLine(await ask(cfg, sys, withNudge([...recent, { role: 'user', content: userMsg }]), 200), profile.name);
 }
 
 // Ideas for what YOU could say to her right now (the first bubbles when you arrive), from the recent conversation.

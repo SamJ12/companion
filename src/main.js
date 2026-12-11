@@ -1,5 +1,5 @@
 const BUILD = '__BUILD__';
-import { initI18n, speakIn, quips as langQuips, switchTo as switchLang, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
+import { initI18n, speakIn, quips as langQuips, activate as useLang, download as getLang, downloadState, removeLang, isReady, MAX_LANGS, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
 import { Manpu, MANPU } from './manpu.js';
 import { MicWave } from './micwave.js';
 import { Avatar } from './avatar.js';
@@ -1388,24 +1388,39 @@ function renderLightMode() {
   $('#lmname').textContent = packOf(current).name || 'her'; $('#lmnote').textContent = LM_NOTES[m](isGtaChar(current));
 }
 $('#lmode').addEventListener('click', e => { const b = e.target.closest('[data-lm]'); if (!b) return; store.set('showcase_' + current, b.dataset.lm); applyLightMode(); });
-// ---------- Language: pick one, or type any language and add it; the app translates itself and restarts in it
+// ---------- Language: English plus up to 4 you add. Adding one downloads it beside you (you stay in Settings);
+// once it's ready, tap it and the whole app switches at once, no restart.
+const langQ = {};   // the funny line each download is showing
 function renderLangs() {
-  const cur = curLang(); $('#langs').innerHTML = myLangs().map(l => `<button type="button" data-lang="${l.replace(/"/g, '')}" aria-pressed="${l.toLowerCase() === cur.toLowerCase()}">${l}</button>`).join('');
-  $('#langlist').innerHTML = SUGGEST.map(l => `<option value="${l}">`).join('');
+  const cur = curLang(), mine = myLangs();
+  const row = (l, extra) => { const dl = downloadState(l), on = l.toLowerCase() === cur.toLowerCase();
+    return `<div class="lrow${on ? ' on' : ''}${dl != null ? ' dl' : ''}" data-lang="${esc(l)}" role="button" tabindex="0" aria-pressed="${on}"><span class="lt"><b>${esc(l)}</b><small>${dl != null ? esc(langQ[l] || 'Downloading…') : on ? 'In use' : l === 'English' || isReady(l) ? 'Tap to use' : 'Not finished: tap to continue'}</small>${dl != null ? `<i class="lpb"><i style="width:${Math.round(dl * 100)}%"></i></i>` : ''}</span>${on ? '<i class="lck"></i>' : ''}${extra || ''}</div>`; };
+  $('#langs').innerHTML = row('English') + mine.map(l => row(l, `<button type="button" class="lrm" data-rm="${esc(l)}" aria-label="Remove ${esc(l)}">×</button>`)).join('');
+  const full = mine.length >= MAX_LANGS; $('#langadd').hidden = full; $('#langfull').hidden = !full;
 }
-async function pickLang(l) {
-  l = l.trim(); if (!l || l.toLowerCase() === curLang().toLowerCase()) return;
-  const w = document.createElement('div'); w.id = 'langwait'; w.setAttribute('data-noi18n', '');
-  w.innerHTML = `<div><b>${l}</b><small class="lq">Translating the app…</small><div class="lbar"><i></i></div></div>`; document.body.appendChild(w);
-  // funny lines in the new language, swapping every few seconds while it works
-  let qt = 0; langQuips(l).then(q => { if (!q || !w.isConnected) return; let i = 0; const sm = w.querySelector('.lq'); sm.dir = 'auto';
-    const show = () => { sm.style.opacity = 0; setTimeout(() => { sm.textContent = q[i++ % q.length]; sm.style.opacity = 1; }, 250); }; show(); qt = setInterval(show, 3200); });
-  try { await switchLang(l, p => { w.querySelector('.lbar i').style.width = Math.round(p * 100) + '%'; }); }
-  catch (e) { clearInterval(qt); w.remove(); toast(e.message || 'Translation failed. Try again.', 6000); }
+function renderLangResults() {
+  const q = $('#langin').value.trim().toLowerCase(), mine = myLangs().map(x => x.toLowerCase());
+  const list = SUGGEST.filter(l => !mine.includes(l.toLowerCase()) && (!q || l.toLowerCase().includes(q))).slice(0, 6);
+  const typed = q && !SUGGEST.some(l => l.toLowerCase() === q) && !mine.includes(q) ? $('#langin').value.trim() : null;   // any language, even one not on the list
+  $('#langres').innerHTML = (typed ? `<button type="button" data-add="${esc(typed)}">Add “${esc(typed)}”</button>` : '') + list.map(l => `<button type="button" data-add="${esc(l)}">${esc(l)}</button>`).join('');
 }
-$('#langs').addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (b) pickLang(b.dataset.lang); });
-$('#langgo').addEventListener('click', () => pickLang($('#langin').value));
-$('#langin').addEventListener('keydown', e => { if (e.key === 'Enter') pickLang($('#langin').value); });
+async function addLang(l) {
+  l = l.trim(); if (!l) return;
+  $('#langin').value = ''; $('#langres').innerHTML = ''; $('#langsearch').hidden = true;
+  let qt = 0; langQuips(l).then(q => { if (!q) return; let i = 0; const tick = () => { if (downloadState(l) == null) return clearInterval(qt); langQ[l] = q[i++ % q.length]; renderLangs(); }; tick(); qt = setInterval(tick, 3200); });
+  try { const p = getLang(l, () => renderLangs()); renderLangs(); await p; clearInterval(qt); delete langQ[l]; renderLangs(); toast(`${l} is ready. Tap it to switch.`, 3500); }
+  catch (e) { clearInterval(qt); delete langQ[l]; renderLangs(); toast(e.message || 'Download failed. Try again.', 6000); }
+}
+$('#langs').addEventListener('click', e => {
+  const rm = e.target.closest('[data-rm]'); if (rm) { removeLang(rm.dataset.rm); renderLangs(); return; }
+  const r = e.target.closest('[data-lang]'); if (!r || r.classList.contains('dl')) return; const l = r.dataset.lang;
+  if (l !== 'English' && !isReady(l)) return addLang(l);   // half-finished: carry on downloading
+  if (useLang(l)) { renderLangs(); toast(l === 'English' ? 'English' : l, 1600); }
+});
+$('#langnew').addEventListener('click', () => { $('#langsearch').hidden = false; renderLangResults(); $('#langin').focus(); });
+$('#langin').addEventListener('input', renderLangResults);
+$('#langin').addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('#langres [data-add]'); if (f) addLang(f.dataset.add); } });
+$('#langres').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) addLang(b.dataset.add); });
 renderLangs();
 function renderVis() { $$('#vis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === (prefs.quality || 'auto'))); $('#visnote').textContent = VIS_NOTES[prefs.quality || 'auto']; }
 $('#vis').addEventListener('click', async e => {

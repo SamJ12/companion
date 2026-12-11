@@ -4,7 +4,7 @@
 // chosen language, so they're left alone.
 import { ask } from './brain.js';
 
-const K = 'cmp_i18n_', get = (k, d) => { try { const v = localStorage.getItem(K + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const K = 'cmp_i18n2_', get = (k, d) => { try { const v = localStorage.getItem(K + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(K + k, JSON.stringify(v)); } catch { } };
 
 export const SUGGEST = ['Moroccan Arabic (Darija)', 'German', 'Arabic', 'French', 'Spanish', 'Italian', 'Portuguese', 'Brazilian Portuguese', 'Dutch', 'Turkish', 'Russian', 'Ukrainian', 'Polish', 'Czech', 'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Greek', 'Romanian', 'Hungarian', 'Bulgarian', 'Serbian', 'Croatian', 'Albanian', 'Egyptian Arabic', 'Levantine Arabic', 'Gulf Arabic', 'Algerian Arabic', 'Tunisian Arabic', 'Tamazight (Berber)', 'Hebrew', 'Persian', 'Kurdish', 'Urdu', 'Hindi', 'Bengali', 'Punjabi', 'Tamil', 'Telugu', 'Indonesian', 'Malay', 'Filipino (Tagalog)', 'Vietnamese', 'Thai', 'Chinese (Simplified)', 'Chinese (Traditional)', 'Cantonese', 'Japanese', 'Korean', 'Swahili', 'Amharic', 'Yoruba', 'Hausa', 'Zulu', 'Afrikaans', 'Catalan', 'Basque', 'Galician', 'Irish', 'Welsh', 'Icelandic', 'Estonian', 'Latvian', 'Lithuanian', 'Slovak', 'Slovenian', 'Georgian', 'Armenian', 'Azerbaijani', 'Kazakh', 'Uzbek', 'Mongolian', 'Nepali', 'Sinhala', 'Burmese', 'Khmer', 'Lao', 'Esperanto', 'Latin'];
@@ -14,8 +14,10 @@ const BCP = [[/darija|moroccan/i, 'ar-MA'], [/egypt/i, 'ar-EG'], [/algeri/i, 'ar
 export const lang = () => get('lang', 'English');
 export const isEnglish = () => /^english$/i.test(lang());
 export const speechLang = () => isEnglish() ? 'en-US' : (BCP.find(([r]) => r.test(lang()))?.[1] || 'en-US');
-export const myLangs = () => get('mine', ['English', 'Moroccan Arabic (Darija)', 'German']);
-export const addMyLang = n => { const l = myLangs(); if (!l.some(x => x.toLowerCase() === n.toLowerCase())) { l.push(n); put('mine', l); } };
+export const MAX_LANGS = 4;   // besides English: enough to be useful, short enough to stay tidy
+export const myLangs = () => get('mine', []);   // the ones you downloaded
+const setMine = l => put('mine', l);
+export const removeLang = n => { setMine(myLangs().filter(x => x !== n)); try { localStorage.removeItem(K + 'd_' + n); localStorage.removeItem(K + 'q_' + n); } catch { } if (lang() === n) activate('English'); };
 // for her replies: what language to speak (null = English, no extra rule)
 export const replyRule = () => isEnglish() ? '' : `\nLANGUAGE: Always speak ${describe(lang())}, whatever language the user writes in. Keep every [tag] exactly as given, in English.`;
 // next to the latest message: the strongest place for the reminder (long English chats pull the AI back to English)
@@ -40,26 +42,31 @@ export const jsonRule = () => isEnglish() ? '' : `\nLANGUAGE: write everything t
 const describe = l => /darija|moroccan/i.test(l) ? 'Moroccan Arabic (Darija), written in Arabic script, in natural everyday Moroccan wording (not Modern Standard Arabic)' : l;
 
 let dict = {}, outs = new Set(), cfg = null, queue = new Set(), timer = 0, busy = false;
+const src = new Set(get('src', [])); let srcT = 0;
+const seen = t => { if (!src.has(t)) { src.add(t); clearTimeout(srcT); srcT = setTimeout(() => put('src', [...src].slice(-4000)), 1500); } };
+// what each translated piece said in English, so switching language (or back to English) needs no restart
+const orig = new Map();   // text node -> English
+const origAttr = new Map();   // element -> { attr: English }
 const norm = s => s.replace(/\s+/g, ' ').trim();
 const templ = s => { const nums = []; const t = s.replace(/\d+(?:[.,]\d+)?/g, m => (nums.push(m), '{' + (nums.length - 1) + '}')); return [t, nums]; };
 const wanted = s => s.length > 1 && s.length < 600 && /[A-Za-z]{2}/.test(s) && !outs.has(s);
 // her words, your words, names and things you type stay as they are
-const SKIP = '#caption,#gask,#log,.msg,.bubble,.chatlog,#cname,.who,.spk,[data-noi18n],script,style,textarea,input,select,#stage,#confetti,datalist,#langs';
-function lookup(s) { const [t, nums] = templ(s); const tr = dict[t]; return tr == null ? null : tr.replace(/\{(\d+)\}/g, (_, i) => nums[i] ?? ''); }
-function want(s) { const [t] = templ(s); if (!(t in dict)) { queue.add(t); clearTimeout(timer); timer = setTimeout(flush, 900); } }
+const SKIP = '#langres,#caption,#gask,#log,.msg,.bubble,.chatlog,#cname,.who,.spk,[data-noi18n],script,style,textarea,input,select,#stage,#confetti,datalist,#langs';
+function lookup(s) { const [t, nums] = templ(s); seen(t); if (isEnglish()) return null; const tr = dict[t]; return tr == null ? null : tr.replace(/\{(\d+)\}/g, (_, i) => nums[i] ?? ''); }
+function want(s) { if (isEnglish()) return; const [t] = templ(s); if (!(t in dict)) { queue.add(t); clearTimeout(timer); timer = setTimeout(flush, 900); } }
 
 function doText(n) {
   const raw = n.nodeValue; if (!raw || !raw.trim()) return;
   const p = n.parentElement; if (!p || p.closest(SKIP)) return;
   const s = norm(raw); if (!wanted(s)) return;
   const tr = lookup(s);
-  if (tr != null) { if (tr !== s) { outs.add(tr); n.nodeValue = raw.replace(raw.trim(), tr); } }
+  if (tr != null) { if (tr !== s) { outs.add(tr); if (!orig.has(n)) orig.set(n, raw); n.nodeValue = raw.replace(raw.trim(), tr); } }
   else want(s);
 }
 const ATTRS = ['placeholder', 'aria-label', 'title'];
 function doAttrs(el) {
   if (!el.getAttribute || el.closest?.('script,style,#stage,[data-noi18n]')) return;
-  for (const a of ATTRS) { const v = el.getAttribute(a); if (!v) continue; const s = norm(v); if (!wanted(s)) continue; const tr = lookup(s); if (tr != null) { outs.add(tr); if (tr !== s) el.setAttribute(a, tr); } else want(s); }
+  for (const a of ATTRS) { const v = el.getAttribute(a); if (!v) continue; const s = norm(v); if (!wanted(s)) continue; const tr = lookup(s); if (tr != null) { outs.add(tr); if (tr !== s) { const o = origAttr.get(el) || {}; if (!(a in o)) { o[a] = v; origAttr.set(el, o); } el.setAttribute(a, tr); } } else want(s); }
 }
 function walk(root) {
   if (root.nodeType === 3) return doText(root);
@@ -95,17 +102,57 @@ async function flush() {
   busy = false; if (queue.size) timer = setTimeout(flush, 1500);
 }
 
+function setDocLang() {
+  document.documentElement.lang = isEnglish() ? 'en' : (speechLang().split('-')[0] || 'en');
+  document.documentElement.classList.toggle('rtltext', !isEnglish() && RTL.test(lang()));
+}
 export function initI18n(brainCfg) {
   cfg = brainCfg;
-  const l = lang(); document.documentElement.lang = isEnglish() ? 'en' : (speechLang().split('-')[0] || 'en');
-  document.documentElement.classList.toggle('rtltext', !isEnglish() && RTL.test(l));
-  if (isEnglish()) return;
-  dict = get('d_' + l, {}); outs = new Set(Object.values(dict));
+  if (!isEnglish() && !myLangs().includes(lang())) put('lang', 'English');   // e.g. a language from the old version
+  setDocLang(); dict = isEnglish() ? {} : get('d_' + lang(), {}); outs = new Set(Object.values(dict));
   walk(document.body);
   new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') doText(m.target); else if (m.type === 'attributes') doAttrs(m.target); else m.addedNodes.forEach(walk); } })
     .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   setTimeout(flush, 2500);
 }
+// Switch the whole app to a downloaded language (or English) right now: put the English back, then apply the new one
+export function activate(l) {
+  if (!/^english$/i.test(l) && !myLangs().includes(l)) return false;
+  for (const [n, t] of orig) if (n.isConnected) n.nodeValue = t; orig.clear();
+  for (const [el, o] of origAttr) if (el.isConnected) for (const a in o) el.setAttribute(a, o[a]); origAttr.clear();
+  put('lang', /^english$/i.test(l) ? 'English' : l); setDocLang();
+  dict = isEnglish() ? {} : get('d_' + l, {}); outs = new Set(Object.values(dict)); queue.clear();
+  walk(document.body); setTimeout(flush, 800);
+  return true;
+}
+// Download a language in the background: every English text the app has shown (and everything on screen now),
+// translated in batches; progress reported as it goes. Nothing on screen changes until you switch it on.
+const downloading = new Map();   // name -> progress 0..1
+export const downloadState = n => downloading.get(n);
+export async function download(l, onProgress) {
+  if (!cfg || cfg.provider === 'demo') throw new Error('Connect an AI in Brain first: it does the translating.');
+  if (!myLangs().includes(l) && myLangs().length >= MAX_LANGS) throw new Error(`You can keep up to ${MAX_LANGS} languages. Remove one first.`);
+  if (downloading.has(l)) return;
+  // the English source: everything learned so far plus everything in the app right now (closed sheets included)
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (n.nodeType === 3) { const p = n.parentElement; if (!p || p.closest(SKIP)) continue; const s0 = norm(orig.get(n) ?? n.nodeValue ?? ''); if (wanted(s0) || orig.has(n)) seen(templ(s0)[0]); }
+    else for (const a of ATTRS) { const v = origAttr.get(n)?.[a] ?? n.getAttribute(a); if (v && !n.closest('script,style,#stage,[data-noi18n]')) { const s0 = norm(v); if (s0.length > 1 && /[A-Za-z]{2}/.test(s0)) seen(templ(s0)[0]); } }
+  }
+  put('src', [...src].slice(-4000));
+  const have = get('d_' + l, {}), todo = [...src].filter(x => !(x in have)), size = 40, parts = [];
+  for (let i = 0; i < todo.length; i += size) parts.push(todo.slice(i, i + size));
+  if (!myLangs().includes(l)) setMine([...myLangs(), l]);
+  downloading.set(l, 0); onProgress?.(0);
+  let done = 0, got = 0;
+  try {
+    const run = async part => { const j = await translateSafe(part, l); got += Object.keys(j).length; Object.assign(have, j); put('d_' + l, have); done++; downloading.set(l, done / parts.length); onProgress?.(done / parts.length); };
+    for (let i = 0; i < parts.length; i += 3) await Promise.all(parts.slice(i, i + 3).map(run));
+    if (todo.length && !got) { setMine(myLangs().filter(x => x !== l)); throw new Error('Your AI didn\'t send back a usable translation. Try again, or pick a stronger AI in Brain.'); }
+    put('ready_' + l, true);
+  } finally { downloading.delete(l); onProgress?.(1); }
+}
+export const isReady = l => !!get('ready_' + l, false);
 
 // Little jokes in the new language while it loads. German and Darija are ready-made; any other language asks the AI
 // for a few (in parallel with the translating) and keeps them for next time.
@@ -125,26 +172,3 @@ export async function quips(l) {
   return null;
 }
 
-// Switch language: translate everything on screen now (with progress), then restart the app in that language.
-export async function switchTo(l, onProgress) {
-  if (/^english$/i.test(l)) { put('lang', 'English'); location.reload(); return; }
-  if (!cfg || cfg.provider === 'demo') throw new Error('Connect an AI in Brain first: it does the translating.');
-  const have = get('d_' + l, {});
-  // every English text in the app right now, including closed sheets
-  const all = new Set();
-  const add = s => { s = norm(s); if (wanted(s)) all.add(templ(s)[0]); };
-  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-  for (let n = w.nextNode(); n; n = w.nextNode()) {
-    if (n.nodeType === 3) { if (n.parentElement && !n.parentElement.closest(SKIP)) add(n.nodeValue || ''); }
-    else for (const a of ATTRS) { const v = n.getAttribute(a); if (v && !n.closest('script,style,#stage,[data-noi18n]')) add(v); }
-  }
-  const todo = [...all].filter(s => !(s in have)), size = 40, parts = [];
-  for (let i = 0; i < todo.length; i += size) parts.push(todo.slice(i, i + size));
-  let done = 0; onProgress?.(0);
-  let got = 0;
-  const run = async part => { const j = await translateSafe(part, l); got += Object.keys(j).length; Object.assign(have, j); done++; onProgress?.(done / parts.length); };
-  for (let i = 0; i < parts.length; i += 3) await Promise.all(parts.slice(i, i + 3).map(run));   // three at a time
-  if (todo.length && !got) throw new Error('Your AI didn\'t send back a usable translation. Try again, or pick a stronger AI in Brain.');
-  put('d_' + l, have); put('lang', l); addMyLang(l);
-  location.reload();
-}

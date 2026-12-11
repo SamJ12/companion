@@ -1190,6 +1190,41 @@ export class Avatar {
     this.keyArtU.cRim.value = k;
     this.heroK1.intensity = this.heroK2.intensity = this.heroFill.intensity = 0; if (this.stageSpot) this.stageSpot.intensity = 0; this.faceFill.value = h * 0.16;
   }
+  // She looks at you. Eyes follow the camera all the time (VRM look-at); on top of that the neck and head turn toward
+  // you, measured from where the animation already points her head, so it adds up with any clip, gesture or nod.
+  // Up to about 30° to the side and 17° up/down; if you swing the camera further round, she eases back to her own
+  // pose instead of twisting. Fully while she talks, partly while she idles, barely while she dances or acts.
+  _lookAtYou(dt) {
+    const head = this.bones.head, neck = this.bones.neck, root = this.vrm?.scene; if (!head || !root) return;
+    const L = this._look || (this._look = { y: 0, p: 0, w: 0, v: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] });
+    const [hp, dir, rq, hq, q, pq] = L.v;
+    let want = this.talking > 0.05 || this.sfx?.on ? 1 : 0.6;
+    if (this.performing) want = 0.15;
+    if (this.kickCam || this.kissCam || this.lookOff) want = 0;
+    root.updateWorldMatrix(true, false); root.getWorldQuaternion(rq);
+    if (this.vrm.meta?.metaVersion === '0') rq.multiply(L.flip || (L.flip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)));   // VRM 0.x is stored facing -Z
+    head.updateWorldMatrix(true, false); head.getWorldPosition(hp); head.getWorldQuaternion(hq);
+    const inv = rq.clone().invert();
+    dir.copy(this.camera.position).sub(hp).applyQuaternion(inv);   // where you are, in her body's frame (she faces +Z)
+    const tY = Math.atan2(dir.x, dir.z), tP = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(inv.multiply(hq));   // where her head points right now
+    const cY = Math.atan2(f.x, f.z), cP = Math.asin(Math.max(-1, Math.min(1, f.y)));
+    const far = Math.abs(tY), fade = far < 0.9 ? 1 : far > 1.3 ? 0 : 1 - (far - 0.9) / 0.4;   // camera way round: let go
+    const cl = (x, m) => Math.max(-m, Math.min(m, x));
+    const gY = (cl(tY, 0.52) - cY) * want * fade, gP = (cl(tP, 0.3) - cP) * want * fade;
+    const kk = 1 - Math.exp(-dt * 3.2);   // slow and natural, never snappy
+    L.y += (cl(gY, 0.7) - L.y) * kk; L.p += (cl(gP, 0.4) - L.p) * kk;
+    if (Math.abs(L.y) < 1e-4 && Math.abs(L.p) < 1e-4) return;
+    // neck takes 40%, head 60%; turns are about her body's up axis and her head's side axis
+    const turn = (bone, share) => {
+      const par = bone.parent; par.updateWorldMatrix(true, false); par.getWorldQuaternion(pq);
+      q.setFromEuler(new THREE.Euler(-L.p * share, L.y * share, 0, 'YXZ'));
+      q.premultiply(rq).multiply(rq.clone().invert());            // body frame -> world
+      q.premultiply(pq.clone().invert()).multiply(pq);              // world -> the bone's parent frame
+      bone.quaternion.premultiply(q);
+    };
+    if (neck) { turn(neck, 0.4); turn(head, 0.6); } else turn(head, 1);
+  }
   // ---------- Game stage: the room goes dark, a spotlight comes on above her and she's lit like a game hero
   setStage(on, color, style) {
     if (!!this.stage?.on === !!on) return;
@@ -1465,6 +1500,7 @@ export class Avatar {
       for (const n in L) { const v = L[n]; this.rot(n, v[0] * w, v[1] * w, v[2] * w); }
     }
     if (!A) this.bones.hips.position.set(this.hipsRest.x, this.hipsRest.y + 0.004 * breathe - (this.emoW.sad * 0.01), this.hipsRest.z);
+    this._lookAtYou(dt);   // last on the body: whatever the animation did, her head turns the rest of the way to you
 
     // ---- Face
     const em = vrm.expressionManager;

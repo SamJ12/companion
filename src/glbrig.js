@@ -2,7 +2,7 @@
 // stand the model up straight (right size, facing forward, arms out in a T), and wrap it as a VRM so the whole app
 // can animate it. Face shapes are picked up too when the model has them. Returns what worked, in plain words.
 import * as THREE from 'three';
-import { VRM, VRMHumanoid, VRMExpressionManager, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneManager, VRMSpringBoneJoint, VRMSpringBoneCollider, VRMSpringBoneColliderShapeSphere, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
+import { VRMLookAt, VRMLookAtBoneApplier, VRMLookAtRangeMap, VRM, VRMHumanoid, VRMExpressionManager, VRMExpression, VRMExpressionMorphTargetBind, VRMSpringBoneManager, VRMSpringBoneJoint, VRMSpringBoneCollider, VRMSpringBoneColliderShapeSphere, VRMSpringBoneColliderShapeCapsule } from '@pixiv/three-vrm';
 
 // ---------- Which bone is which. Two ways, used together:
 // 1. Names: every big tool names bones its own way (Mixamo "LeftForeArm", Unreal "lowerarm_l", 3ds Max "Bip01 L Forearm",
@@ -409,7 +409,10 @@ export function glbToVrm(gltf) {
   for (const ex of found) root.add(ex);
   // always a face (even an empty one), so the jaw bone can do the talking when there are no mouth shapes
   const jig = addJiggle(inner, H);
-  const vrm = new VRM({ scene: root, meta: { metaVersion: '1', name: 'glb' }, humanoid, expressionManager: em, springBoneManager: jig.sb || undefined });
+  // eyes that follow you: game rigs with eye bones get the same look-at as VRM models (small range, so it stays natural)
+  let lookAt;
+  if (H.leftEye && H.rightEye) { const R = () => new VRMLookAtRangeMap(90, 12); lookAt = new VRMLookAt(humanoid, new VRMLookAtBoneApplier(humanoid, R(), R(), R(), R())); }
+  const vrm = new VRM({ scene: root, meta: { metaVersion: '1', name: 'glb' }, humanoid, expressionManager: em, springBoneManager: jig.sb || undefined, lookAt });
   vrm.lids = findLids(inner, H);
   // Game rigs keep helper bones beside the elbow, knee, wrist and hip ("Bone_L_Elbow") that their engine turns halfway
   // with the joint, so bends keep their volume instead of pinching. Do the same: each follows its neighbour by half.

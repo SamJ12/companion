@@ -1041,15 +1041,17 @@ export function createDance(d) {
         x.save(); x.globalAlpha = a; x.translate(L.cx, Y - (pp.k === 'miss' ? -6 * age : 4 * age)); x.scale(sc, sc);
         const label = { perfect: 'PERFECT', great: 'GREAT', good: 'GOOD', miss: 'MISS' }[pp.k];
         x.font = `700 ${pp.k === 'miss' ? 20 : 30}px ${FF}`; x.letterSpacing = '2px';
-        if (pp.k === 'perfect') { const tw = x.measureText(label).width, g = x.createLinearGradient(-tw / 2, 0, tw / 2, 0); ['#ffc6e6', '#fff1b8', '#c8ffe8', '#d2e4ff', '#ecd4ff'].forEach((c, i) => g.addColorStop(i / 4, c)); x.shadowColor = 'rgba(255,140,200,.8)'; x.shadowBlur = 16; x.fillStyle = g; x.fillText(label, 0, 0); x.shadowBlur = 0;
+        if (pp.k === 'perfect') { const tw = x.measureText(label).width, g = x.createLinearGradient(-tw / 2, 0, tw / 2, 0); ['#ffc6e6', '#fff1b8', '#c8ffe8', '#d2e4ff', '#ecd4ff'].forEach((c, i) => g.addColorStop(i / 4, c));
+          x.globalCompositeOperation = 'lighter'; x.globalAlpha = a * 0.55; x.drawImage(SPR.halo0, -tw * 0.75, -36, tw * 1.5, 44); x.globalAlpha = a; x.globalCompositeOperation = 'source-over';   // a soft glow behind the word
+          x.fillStyle = g; x.fillText(label, 0, 0);
           x.globalCompositeOperation = 'lighter'; const r = 9 + 3 * Math.sin(age * 20); x.drawImage(SPR.glint, tw / 2 + 2, -28, r * 2.4, r * 2.4); x.globalCompositeOperation = 'source-over'; }
-        else { x.fillStyle = { great: '#b9f7de', good: '#ffe6a8', miss: 'rgba(225,210,240,.6)' }[pp.k]; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 8; x.fillText(label, 0, 0); x.shadowBlur = 0; }
+        else { x.lineJoin = 'round'; x.lineWidth = 3; x.strokeStyle = 'rgba(20,10,40,.35)'; x.strokeText(label, 0, 0); x.fillStyle = { great: '#b9f7de', good: '#ffe6a8', miss: 'rgba(225,210,240,.6)' }[pp.k]; x.fillText(label, 0, 0); }
         x.letterSpacing = '0px'; x.restore();
       } }
     // Fever banner
     if (G.feverAt) { const age = (nowMs - G.feverAt) / 1000; if (age < 1.7) { const sc = 0.6 + 0.4 * spring(age * 1.2), a = age < 1.25 ? 1 : (1.7 - age) / 0.45;
       x.save(); x.globalAlpha = a; x.translate(L.cx, L.farY - 24); x.scale(sc, sc); x.font = `700 40px ${FF}`; x.letterSpacing = '3px';
-      const g = x.createLinearGradient(-110, 0, 110, 0); for (let k = 0; k < 5; k++) g.addColorStop(k / 4, `hsl(${(hue + k * 70) % 360},95%,80%)`); x.fillStyle = g; x.shadowColor = 'rgba(255,190,120,.9)'; x.shadowBlur = 24; x.fillText('FEVER ✦', 0, 0); x.restore(); } }
+      const g = x.createLinearGradient(-110, 0, 110, 0); for (let k = 0; k < 5; k++) g.addColorStop(k / 4, `hsl(${(hue + k * 70) % 360},95%,80%)`); x.globalCompositeOperation = 'lighter'; x.globalAlpha = a * 0.6; x.drawImage(SPR.halo4, -150, -52, 300, 64); x.globalAlpha = a; x.globalCompositeOperation = 'source-over'; x.fillStyle = g; x.fillText('FEVER ✦', 0, 0); x.restore(); } }
   }
   // ---------- camera crew
   function crew(on) {

@@ -1,6 +1,6 @@
 const BUILD = '__BUILD__';
 import { scanWardrobe, applyWardrobe } from './wardrobe.js';
-import { initI18n, missing as langMissing, speakIn, quips as langQuips, activate as useLang, download as getLang, downloadState, removeLang, isReady, MAX_LANGS, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
+import { initI18n, keepName, missing as langMissing, speakIn, quips as langQuips, activate as useLang, download as getLang, downloadState, removeLang, isReady, MAX_LANGS, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
 import { Manpu, MANPU } from './manpu.js';
 import { MicWave } from './micwave.js';
 import { Avatar } from './avatar.js';
@@ -27,7 +27,7 @@ const store = {
 // ---------- characters: built-in packs + models imported on this phone
 const imports = store.get('imports', []);              // [{ id, name }]  (model files live in IndexedDB)
 const hiddenChars = () => store.get('hiddenChars', []);
-const chars = () => [...ROSTER.filter(c => !hiddenChars().includes(c.id)), ...imports.map(i => ({ ...GENERIC(i.name), id: i.id, model: 'private', imported: true }))];
+const chars = () => { const l = [...ROSTER.filter(c => !hiddenChars().includes(c.id)), ...imports.map(i => ({ ...GENERIC(i.name), id: i.id, model: 'private', imported: true }))]; keepName(...l.map(c => c.name)); return l; };   // character names are never translated
 // Older saved profiles told her to talk "over a holo-link from the Badlands" and stay in character: drop that so she lives in the present.
 const fixOld = o => { if (o && typeof o.backstory === 'string') o.backstory = o.backstory.replace(/\s*You talk to the user over a holo-link from the Badlands\./, '').replace(/Stay fully in character as Panam; never/, 'You are Panam; never'); return o; };
 const overrides = id => fixOld(store.get('charprof_' + id, id === 'shibu' ? store.get('profile', {}) : {}));
@@ -35,7 +35,7 @@ const packOf = id => { const c = chars().find(x => x.id === id) || ROSTER[0]; re
 let current = store.get('current', 'shibu');
 if (!chars().some(c => c.id === current)) current = 'shibu';
 const profile = {};
-const loadProfile = () => { const c = packOf(current); for (const k of Object.keys(profile)) delete profile[k]; Object.assign(profile, { name: c.name, persona: c.persona, style: c.style, backstory: c.backstory || '' }); };
+const loadProfile = () => { const c = packOf(current); for (const k of Object.keys(profile)) delete profile[k]; Object.assign(profile, { name: c.name, persona: c.persona, style: c.style, backstory: c.backstory || '' }); keepName(c.name); };   // her name is never translated
 loadProfile();
 const brainCfg = store.get('brain', { provider: 'demo', key: '', base: '', model: '' });
 initI18n(brainCfg);   // the app in your language (translated once by your AI, kept on this phone)
@@ -2275,7 +2275,7 @@ function fillMusic() {
   $('#muvol').value = musicVol(); $('#muoff').hidden = music.id !== current;
   // Song title from the file name: "Cyberpunk_2077_OST_-_The_Star.mp3" -> "Cyberpunk 2077 OST - The Star"
   const mq = $('#muname'), title = music.id === current ? (music.name || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/^[0-9a-f]{6,}-/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
-  mq.hidden = !title; if (!title) return;
+  mq.hidden = !title; if (!title) return; keepName(title);   // song titles stay as written
   const inner = mq.querySelector('.mqi'); mq.classList.remove('run'); inner.innerHTML = `<span>${esc(title)}</span>`;
   requestAnimationFrame(() => { if (inner.scrollWidth > mq.clientWidth - 4) {  // too long to fit: scroll slowly, seamless loop
     inner.innerHTML = `<span>${esc(title)}</span><span>${esc(title)}</span>`; mq.classList.add('run'); mq.style.setProperty('--mqd', Math.max(8, inner.scrollWidth / 2 / 22) + 's'); } });

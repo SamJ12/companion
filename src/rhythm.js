@@ -3,7 +3,7 @@
 // The songs are our own, played live by a small synthesizer, so every note on the highway is a real note of the music
 // (the riff, the hook, the arpeggio): miss one and that part drops out, like Guitar Hero.
 // Perfect streaks fill the glow meter; when it's full you get Fever (double points, rainbow lights, glitter, her spin).
-import { tr } from './i18n.js';   // canvas text (judgements, Fever, her photo) in your language
+import { tr, keepName } from './i18n.js';   // canvas text (judgements, Fever, her photo) in your language
 import * as THREE from 'three';
 
 // ---------- music theory helpers
@@ -73,6 +73,8 @@ const SONGS = [
       { n: 'outro', bars: 4, prog: 'A', drums: 'outro', bass: 'nrg', keys: 'pad', filter: [18000, 600], dance: 'rumba', crash: 1, end: 1 },
     ] },
 ];
+keepName(...SONGS.map(s => s.title));   // song titles are names: never translated
+
 
 // ---------- patterns (16 steps per bar)
 const BASS = {
@@ -557,7 +559,7 @@ export function createDance(d) {
   const fmt = n => Math.round(n).toLocaleString('en-US');
   const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const mySong = m => { const look = dress({ t: m.name, feel: m.feel || 'other' }); return { id: 'u_' + m.id, uid: m.id, title: m.name, vibe: 'Your music', bpm: Math.round(m.bpm), dur: m.dur, feel: m.feel || 'other', color: look.cpal[0], pal: [look.cpal[0], look.cpal[1], look.cpal[2], look.cpal[0]], user: true, ...look }; };
+  const mySong = m => { keepName(m.name); const look = dress({ t: m.name, feel: m.feel || 'other' }); return { id: 'u_' + m.id, uid: m.id, title: m.name, vibe: 'Your music', bpm: Math.round(m.bpm), dur: m.dur, feel: m.feel || 'other', color: look.cpal[0], pal: [look.cpal[0], look.cpal[1], look.cpal[2], look.cpal[0]], user: true, ...look }; };
   const OURS = { glitter: { p: 'mirror', cpal: ['#ff5fae', '#8a6bff', '#ffb3d9'], base: '#2a0f2c' }, velvet: { p: 'waves', cpal: ['#ffb23d', '#ff5f6d', '#ffe2a8'], base: '#2c160b' }, starlight: { p: 'grid', cpal: ['#3fd0ff', '#8a6bff', '#c9f1ff'], base: '#0b1a2e' } };
   const list = () => [...SONGS.map(s => ({ ...s, ...OURS[s.id], dur: s._dur || (s._dur = buildSong(s, 'normal').dur) })), ...mine.map(mySong)];
 
@@ -690,7 +692,7 @@ export function createDance(d) {
   async function addMine(file) {
     if (mine.length >= 30) { d.toast('Your dance list is full (30 songs). Remove one first.'); return; }
     const id = Date.now().toString(36), name = (file.name || 'My song').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'My song';
-    const L = list(), i = L.length, tmp = { id: 'tmp', title: name, vibe: 'Your music', bpm: '…', ...dress({ t: name, feel: 'other' }) };
+    keepName(name); const L = list(), i = L.length, tmp = { id: 'tmp', title: name, vibe: 'Your music', bpm: '…', ...dress({ t: name, feel: 'other' }) };
     const add = ui.flow.lastElementChild; add.insertAdjacentHTML('beforebegin', `<div class="cv busy" data-i="${i}" style="--glow:${tmp.cpal[0]}66"><div class="art"><span class="k">Your music</span><span class="bp">Listening…</span><span class="t">${esc(name)}</span></div><i class="shade"></i></div>`);
     const card = add.previousElementSibling; card.querySelector('.art').prepend(coverOf(tmp, i)); add.dataset.i = i + 1; CF.n = L.length + 2; CF.target = i;
     const [, mt] = ui.info.children, step = s => { card.querySelector('.bp').textContent = s + '…'; if (cur === i) mt.textContent = s.toUpperCase() + '…'; };

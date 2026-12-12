@@ -52,11 +52,18 @@ const seen = t => { if (!src.has(t)) { src.add(t); clearTimeout(srcT); srcT = se
 const orig = new Map();   // text node -> English
 const origAttr = new Map();   // element -> { attr: English }
 const norm = s => s.replace(/\s+/g, ' ').trim();
-const templ = s => { const nums = []; const t = s.replace(/\d+(?:[.,]\d+)?/g, m => (nums.push(m), '{' + (nums.length - 1) + '}')); return [t, nums]; };
-const wanted = s => s.length > 1 && s.length < 600 && /[A-Za-z]{2}/.test(s) && !outs.has(s);
+// names and titles (song titles, her name, things you uploaded) are never translated: they're swapped for {nX}
+// before a text is looked up or sent to the AI, and put back exactly as written afterwards
+const NAMES = new Set(); let namesRe = null;
+export function keepName(...ns) { let add = false; for (const n of ns) { const v = norm(String(n || '')); if (v.length > 1 && !NAMES.has(v)) { NAMES.add(v); add = true; } } if (add) namesRe = null; }
+const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const nameRe = () => namesRe || (namesRe = NAMES.size ? new RegExp([...NAMES].sort((a, b) => b.length - a.length).map(escRe).join('|'), 'g') : null);
+const templ = s => { const nums = [], names = []; const re = nameRe(); let t = re ? s.replace(re, m => (names.push(m), '{n' + (names.length - 1) + '}')) : s;
+  t = t.replace(/(?<!\{n\d*)\d+(?:[.,]\d+)?/g, m => (nums.push(m), '{' + (nums.length - 1) + '}')); return [t, nums, names]; };
+const wanted = s => s.length > 1 && s.length < 600 && /[A-Za-z]{2}/.test(s) && !outs.has(s) && !NAMES.has(s) && /[A-Za-z]{2}/.test(templ(s)[0].replace(/\{n?\d+\}/g, ''));
 // her words, your words, names and things you type stay as they are
 const SKIP = '#langres,#caption,#gask,#log,.msg,.bubble,.chatlog,#cname,.who,.spk,[data-noi18n],script,style,textarea,input,select,#stage,#confetti,datalist,#langs';
-function lookup(s) { const [t, nums] = templ(s); seen(t); if (isEnglish()) return null; const tr = dict[t]; return tr == null ? null : tr.replace(/\{(\d+)\}/g, (_, i) => nums[i] ?? ''); }
+function lookup(s) { const [t, nums, names] = templ(s); seen(t); if (isEnglish()) return null; const tr = dict[t]; return tr == null ? null : tr.replace(/\{(n?)(\d+)\}/g, (_, n, i) => (n ? names[i] : nums[i]) ?? ''); }
 function want(s) { if (isEnglish()) return; const [t] = templ(s); if (!(t in dict)) { queue.add(t); clearTimeout(timer); timer = setTimeout(flush, 900); } }
 
 // text drawn on a canvas (the dance floor, her photo): looked up the same way, English until it's translated
@@ -88,7 +95,7 @@ function walk(root) {
 async function translate(list, l) {
   const sys = `You translate the interface of a mobile companion app from English into ${describe(l)}.
 You get numbered lines. Answer with the same numbers, one line each, in the form "N. translation", and nothing else.
-Keep placeholders like {0} {1}, emoji, symbols (· ✓ … →), and names of people, characters, apps and brands (Companion, Mind Cards, GTA VI, ElevenLabs, OpenRouter, Groq, VRM) unchanged.
+Keep placeholders like {0} {1} {n0} {n1} exactly as they are (they stand for numbers and for names or titles that must never be translated), emoji, symbols (· ✓ … →), and names of people, characters, apps and brands (Companion, Mind Cards, GTA VI, ElevenLabs, OpenRouter, Groq, VRM) unchanged.
 Keep it short and natural like real app text, same tone (friendly, casual).`;
   const out = await ask(cfg, sys, [{ role: 'user', content: list.map((x, i) => `${i + 1}. ${x}`).join('\n') }], 4000);
   const j = {};

@@ -1439,23 +1439,46 @@ function refreshWardrobe() {
 const AREA_ORDER = ['Head', 'Top', 'Bottom', 'Legs', 'Feet', 'Accessories'];
 function renderWardSheet() {
   const sh = document.getElementById('wardsheet'); if (!sh || !wardList) return;
-  const off = wardOff(current), by = {};
+  const off = wardOff(current), by = {}; let i = 0;
   for (const p of wardList) (by[p.area] || (by[p.area] = [])).push(p);
-  sh.querySelector('.wlist').innerHTML = AREA_ORDER.filter(a => by[a]).map(a => `<h5>${a}</h5>` + by[a].map(p => `<label class="wrow"><span>${esc(p.name)}</span><input type="checkbox" class="wsw" data-k="${esc(p.key)}" ${off[p.key] ? '' : 'checked'}></label>`).join('')).join('');
-  sh.querySelector('.wall').hidden = !wardList.some(p => off[p.key]);
+  sh.querySelector('.wlist').innerHTML = AREA_ORDER.filter(a => by[a]).map(a => `<h5 style="--i:${i++}">${a}</h5>` + by[a].map(p => `<label class="wrow${off[p.key] ? ' off' : ''}" style="--i:${i++}"><span>${esc(p.name)}</span><input type="checkbox" class="wsw" data-k="${esc(p.key)}" ${off[p.key] ? '' : 'checked'}></label>`).join('')).join('');
+  const on = wardList.filter(p => !off[p.key]).length;
+  sh.querySelector('.wsub').textContent = `${packOf(current).name || 'Her'} · ${on} of ${wardList.length} on`;
+  sh.querySelector('.wall').hidden = on === wardList.length;
 }
+let wardFrame = null;
 function openWardrobe() {
   let sh = document.getElementById('wardsheet');
   if (!sh) {
     sh = document.createElement('div'); sh.id = 'wardsheet';
-    sh.innerHTML = `<div class="wp glass"><h4>Wardrobe<button type="button" class="wall">Put all on</button></h4><div class="wlist"></div><p class="wnote">Switch pieces off and on. Hair and body always stay.</p></div>`;
+    sh.innerHTML = `<div class="wp glass"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall">Put all on</button></h4><p class="wsub"></p><div class="wlist"></div><p class="wnote">Switch pieces off and on. Hair and body always stay.</p></div>`;
     document.body.appendChild(sh);
     sh.addEventListener('click', e => { if (e.target.closest('.wall')) { store.set('ward_' + current, {}); refreshWardrobe(); return; } if (!e.target.closest('.wp')) closeWardrobe(); });
-    sh.addEventListener('change', e => { const c = e.target.closest('.wsw'); if (!c) return; const off = wardOff(current); if (c.checked) delete off[c.dataset.k]; else off[c.dataset.k] = true; store.set('ward_' + current, off); refreshWardrobe(); });
+    sh.addEventListener('change', e => {
+      const c = e.target.closest('.wsw'); if (!c) return; const off = wardOff(current); if (c.checked) delete off[c.dataset.k]; else off[c.dataset.k] = true; store.set('ward_' + current, off);
+      try { navigator.vibrate && navigator.vibrate(8); } catch { }
+      const row = c.closest('.wrow'); applyWardrobe(wardList, off); row.classList.toggle('off', !c.checked); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 320);
+      const on = wardList.filter(p => !off[p.key]).length; sh.querySelector('.wsub').textContent = `${packOf(current).name || 'Her'} · ${on} of ${wardList.length} on`; sh.querySelector('.wall').hidden = on === wardList.length;
+    });
+    // pull the panel down to close it
+    const wp = sh.querySelector('.wp'); let y0 = null, dy = 0;
+    wp.addEventListener('pointerdown', e => { if (wp.scrollTop > 0 || e.target.closest('.wsw,.wall')) return; y0 = e.clientY; dy = 0; });
+    wp.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); if (dy > 6) { sh.classList.add('drag'); sh.style.setProperty('--drag', dy + 'px'); } });
+    const up = () => { if (y0 == null) return; y0 = null; sh.classList.remove('drag'); sh.style.setProperty('--drag', '0px'); if (dy > 90) closeWardrobe(); };
+    wp.addEventListener('pointerup', up); wp.addEventListener('pointercancel', up);
   }
-  sh.style.setProperty('--fc', portraitColor(current)); renderWardSheet(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open'));
+  sh.style.setProperty('--fc', portraitColor(current)); renderWardSheet(); sh.hidden = false;
+  // she steps back so you see her whole outfit, the UI makes room, then the panel springs up
+  wardFrame = avatar.framing; if (avatar.framing !== 'full') avatar.setFraming('full');
+  document.body.classList.add('wardopen');
+  requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.add('open')));
 }
-function closeWardrobe() { const sh = document.getElementById('wardsheet'); if (!sh) return; sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 260); }
+function closeWardrobe() {
+  const sh = document.getElementById('wardsheet'); if (!sh || sh.hidden) return;
+  sh.classList.remove('open'); document.body.classList.remove('wardopen');
+  if (wardFrame && wardFrame !== avatar.framing) avatar.setFraming(wardFrame); wardFrame = null;
+  setTimeout(() => { if (!sh.classList.contains('open')) sh.hidden = true; }, 450);
+}
 $('#wardbtn').addEventListener('click', openWardrobe);
 function renderVis() { $$('#vis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === (prefs.quality || 'auto'))); $('#visnote').textContent = VIS_NOTES[prefs.quality || 'auto']; }
 $('#vis').addEventListener('click', async e => {

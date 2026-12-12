@@ -1357,6 +1357,7 @@ export class Avatar {
     const dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ size: 0.022, map: new THREE.CanvasTexture(dc), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1e0 }));
     dust.userData.seed = seed;
     this.stageFx = new THREE.Group(); this.stageFx.add(...beams, bg, pool, dust); this.stageFx.visible = false; this.scene.add(this.stageFx);
+    this._beamSheet = sheet;   // the dance floor makes more of these
     Object.assign(this.stageFx.userData, { beams, top, left, right, bg, pool, dust });
   }
   _stageTick(dt) {
@@ -1366,7 +1367,7 @@ export class Avatar {
     if (on) target = 1;
     // one smooth move, everything together: the room dims, the lamps fade in and she glows up (about 2.5 s in, 1.5 s out)
     const sp = on ? 0.4 : 0.65; this.stageK = Math.max(0, Math.min(1, (this.stageK || 0) + Math.sign(target - (this.stageK || 0)) * dt * sp));
-    if (!on && this.stageK <= 0) { this.stageK = 0; this._dark = 0; this.stageE = 0; this.stage = null; this.stageStyle = null; this.keyArtU.cRim.value = 0; if (this.stageFx) this.stageFx.visible = false; this.heroMats(); this._bdTint(1); const dm = document.getElementById('stagedim'); if (dm) dm.style.opacity = 0; this.applyLight(); return; }
+    if (!on && this.stageK <= 0) { if (this.partyFx) { this.partyFx.visible = false; this.party = null; } this.stageK = 0; this._dark = 0; this.stageE = 0; this.stage = null; this.stageStyle = null; this.keyArtU.cRim.value = 0; if (this.stageFx) this.stageFx.visible = false; this.heroMats(); this._bdTint(1); const dm = document.getElementById('stagedim'); if (dm) dm.style.opacity = 0; this.applyLight(); return; }
     const k = this.stageK, e = k * k * (3 - 2 * k);
     this._dark = e;
     const KA = this.stageStyle === 'keyart';
@@ -1388,8 +1389,127 @@ export class Avatar {
       P.needsUpdate = true;
     }
     this.stageE = e; this.heroFrame();
+    if (this.partyFx) this._partyTick(dt, e);
   }
   _bdTint(v) { const bd = this.bd; if (!bd || this.bdIn) return; bd.wall.material.color.setScalar(v); bd.blur.material.color.setScalar(Math.min(1, v * 1.1)); bd.floor?.material.color.setScalar(v * 0.92); bd.cap?.material.color.setScalar(v); }
+  // ---------- Dance floor: the showcase stage turned into a party. Sweeping coloured beams that move with the music,
+  // mirror-ball specks drifting over the wall and floor, a slowly turning disco ball, and gold glitter rain in Fever.
+  // The game drives it: partyBeat() on every beat (stronger on the bar), partyColors() per section, partyFever().
+  setParty(on, colors) {
+    if (on) {
+      if (!this.stageSpot) this._buildStage();
+      if (!this.partyFx) this._buildParty();
+      this.party = { on: true, k: this.party?.k || 0, pulse: 0, bar: 0, beatT: 0, fever: 0, feverT: 0, pal: (colors || ['#ff5fae', '#3f9bff', '#2fd38a', '#ff9a3c']).map(c => new THREE.Color(c)), ci: 0 };
+      this.partyFx.visible = true;
+    } else if (this.party) this.party.on = false;
+  }
+  partyBeat(strong, phase) { const p = this.party; if (!p) return; p.pulse = Math.max(p.pulse, strong ? 1 : 0.6); p.beatT = 0; if (strong) { p.bar++; } }
+  partyColors(list) { if (this.party && list?.length) { this.party.pal = list.map(c => new THREE.Color(c)); } }
+  partyFever(on) { if (this.party) this.party.fever = on ? 1 : 0; }
+  _buildParty() {
+    const G = new THREE.Group(), sheet = this._beamSheet;
+    // four moving heads: two from the far sides, two from high behind her
+    const heads = [[-1.7, -1.1, 3.0, 5.6, 0.07, 2.2], [1.7, -1.1, 3.0, 5.6, 0.07, 5.9], [-0.55, -1.4, 2.4, 4.8, 0.06, 8.4], [0.55, -1.4, 2.4, 4.8, 0.06, 1.7]].map(([x, z, w, h, sp, sd]) => {
+      const g = new THREE.Group(), m = sheet(w, h, sp, sd); m.position.y = h / 2; g.position.set(x, 0, z); g.add(m); g.userData = { m, x }; G.add(g); return g; });
+    // mirror-ball specks on the back wall and the floor: drawn additive, so a dark colour is simply invisible (twinkle)
+    const N = 300, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), seed = [];
+    for (let i = 0; i < N; i++) {
+      const wall = i < 190, s = { wall, u: Math.random(), v: Math.random(), tw: Math.random() * 6.28, sp: 0.6 + Math.random() * 1.6, c: Math.floor(Math.random() * 4) };
+      seed.push(s);
+    }
+    const sc = document.createElement('canvas'); sc.width = sc.height = 32; const sg = sc.getContext('2d'), sr = sg.createRadialGradient(16, 16, 0, 16, 16, 16);
+    sr.addColorStop(0, 'rgba(255,255,255,1)'); sr.addColorStop(0.25, 'rgba(255,255,255,.7)'); sr.addColorStop(1, 'rgba(255,255,255,0)'); sg.fillStyle = sr; sg.fillRect(0, 0, 32, 32);
+    const sgeo = new THREE.BufferGeometry(); sgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sgeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const specks = new THREE.Points(sgeo, new THREE.PointsMaterial({ size: 0.05, map: new THREE.CanvasTexture(sc), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    specks.userData.seed = seed; specks.frustumCulled = false; G.add(specks);
+    // the disco ball: a faceted sphere of little mirror tiles, turning slowly, high above
+    const tc = document.createElement('canvas'); tc.width = 256; tc.height = 128; const tg = tc.getContext('2d');
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) { const l = 90 + Math.random() * 150; tg.fillStyle = `rgb(${l},${l},${l + 10})`; tg.fillRect(x * 8, y * 8, 7, 7); }
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 32, 16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tc), color: 0x777777 }));
+    ball.position.set(0, 3.05, -0.35); G.add(ball);
+    // gold glitter falling in Fever
+    const GN = 260, gp = new Float32Array(GN * 3), gc = new Float32Array(GN * 3), gs = [];
+    for (let i = 0; i < GN; i++) gs.push({ x: (Math.random() - 0.5) * 3.2, y: Math.random() * 3.6, z: (Math.random() - 0.5) * 2.2 - 0.2, v: 0.35 + Math.random() * 0.5, w: Math.random() * 6.28, gold: Math.random() < 0.7 });
+    const ggeo = new THREE.BufferGeometry(); ggeo.setAttribute('position', new THREE.BufferAttribute(gp, 3)); ggeo.setAttribute('color', new THREE.BufferAttribute(gc, 3));
+    const glitter = new THREE.Points(ggeo, new THREE.PointsMaterial({ size: 0.028, map: specks.material.map, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glitter.userData.seed = gs; glitter.frustumCulled = false; G.add(glitter);
+    G.visible = false; this.scene.add(G);
+    this.partyFx = G; Object.assign(G.userData, { heads, specks, ball, glitter });
+  }
+  _partyTick(dt, e) {
+    const p = this.party, G = this.partyFx, U = G.userData, fx = this.stageFx;
+    const want = p?.on ? 1 : 0; if (!p) { G.visible = false; return; }
+    p.k += Math.sign(want - p.k) * dt * (want ? 0.6 : 0.9); p.k = Math.max(0, Math.min(1, p.k));
+    if (!p.on && p.k <= 0) { G.visible = false; this.party = null; return; }
+    const K = p.k * p.k * (3 - 2 * p.k) * e; G.visible = K > 0.001;
+    p.beatT += dt; p.pulse *= Math.exp(-dt * 5.5); p.feverT += ((p.fever ? 1 : 0) - p.feverT) * (1 - Math.exp(-dt * 2.5));
+    const t = performance.now() / 1000, F = p.feverT, pal = p.pal, n = pal.length;
+    if (fx) G.position.copy(fx.position);
+    const col = i => { const c = pal[((i % n) + n) % n].clone(); if (F > 0.01) c.lerp(new THREE.Color().setHSL((t * 0.35 + i * 0.25) % 1, 0.9, 0.6), F); return c; };
+    // the stage's own beams join in: the side ones sweep on the beat and take the section's colours
+    if (fx) {
+      const S = fx.userData, sw = 0.28 + 0.12 * F;
+      S.left.children[0].rotation.z = -0.42 + sw * Math.sin(t * 1.3 + p.bar * 0.9);
+      S.right.children[0].rotation.z = 0.42 - sw * Math.sin(t * 1.3 + p.bar * 0.9 + 1.2);
+      const la = S.left.userData.m.material.uniforms, ra = S.right.userData.m.material.uniforms, A = col(p.bar), B = col(p.bar + 1);
+      la.halo.value.lerp(A, 1 - Math.exp(-dt * 4)); la.core.value.copy(la.halo.value).lerp(new THREE.Color(1, 1, 1), 0.5);
+      ra.halo.value.lerp(B, 1 - Math.exp(-dt * 4)); ra.core.value.copy(ra.halo.value).lerp(new THREE.Color(1, 1, 1), 0.5);
+      la.amt.value *= 1 + 0.9 * p.pulse; ra.amt.value *= 1 + 0.9 * p.pulse;
+      S.top.userData.m.material.uniforms.amt.value *= 0.85 + 0.35 * p.pulse;
+      S.bg.material.uniforms.a.value.copy(A); S.bg.material.uniforms.b.value.copy(B); S.bg.material.uniforms.amt.value *= 1 + 0.8 * p.pulse + 0.6 * F;
+      S.pool.material.color.copy(A).lerp(new THREE.Color(1, 1, 1), 0.5); S.pool.material.opacity *= 1 + 0.8 * p.pulse;
+    }
+    // moving heads: each sweeps its own figure, faster in Fever, flaring on the beat
+    const lite = this.phone && this.quality !== 'ultra';   // phones below Ultra: two moving heads instead of four (big shaded sheets cost frame rate)
+    U.heads.forEach((g, i) => {
+      g.visible = !(lite && i >= 2); if (!g.visible) return;
+      const u = g.userData.m.material.uniforms, ph = i * 1.7, sp = 0.9 + 0.5 * F;
+      g.userData.m.rotation.z = (i < 2 ? (i ? 0.55 : -0.55) : (i === 2 ? -0.2 : 0.2)) + (0.38 + 0.15 * F) * Math.sin(t * sp + ph);
+      g.rotation.y = Math.atan2(this.camera.position.x - G.position.x - g.position.x, this.camera.position.z - G.position.z - g.position.z);
+      const c = col(p.bar + i + 2); u.halo.value.lerp(c, 1 - Math.exp(-dt * 4)); u.core.value.copy(u.halo.value).lerp(new THREE.Color(1, 1, 1), 0.55);
+      u.amt.value = K * (0.32 + 0.5 * p.pulse * (i % 2 === p.bar % 2 ? 1 : 0.45) + 0.25 * F); u.time.value = t;
+    });
+    // mirror-ball specks: drift sideways as the ball turns, twinkle, brighter on the beat
+    const sp = U.specks, P = sp.geometry.attributes.position, C = sp.geometry.attributes.color, rot = t * 0.06;
+    sp.userData.seed.forEach((s, i) => {
+      const u = (s.u + rot) % 1;
+      if (s.wall) P.setXYZ(i, (u - 0.5) * 6.4, 0.15 + s.v * 3.4, -1.45);
+      else P.setXYZ(i, (u - 0.5) * 5.0, 0.015, -1.4 + s.v * 2.6);
+      const tw = 0.5 + 0.5 * Math.sin(t * s.sp * 3 + s.tw), b = K * (0.25 + 0.55 * tw * tw + 0.5 * p.pulse) * (s.wall ? 1 : 0.55), c = col(s.c).lerp(new THREE.Color(1, 1, 1), 0.6);
+      C.setXYZ(i, c.r * b, c.g * b, c.b * b);
+    });
+    P.needsUpdate = C.needsUpdate = true;
+    U.ball.rotation.y = t * 0.5; U.ball.material.color.setScalar(0.35 + 0.5 * K + 0.3 * p.pulse);
+    // glitter: only in Fever
+    const gl = U.glitter, GP = gl.geometry.attributes.position, GC = gl.geometry.attributes.color, gk = K * F;
+    gl.visible = gk > 0.01;
+    if (gl.visible) gl.userData.seed.forEach((q, i) => {
+      q.y -= q.v * dt; if (q.y < 0) { q.y = 3.6; q.x = (Math.random() - 0.5) * 3.2; }
+      GP.setXYZ(i, q.x + 0.06 * Math.sin(t * 1.5 + q.w), q.y, q.z);
+      const tw = Math.max(0, Math.sin(t * 9 + q.w * 3)), b = gk * (0.2 + 0.9 * tw * tw);
+      if (q.gold) GC.setXYZ(i, b, b * 0.78, b * 0.35); else GC.setXYZ(i, b, b * 0.55, b * 0.85);
+    });
+    GP.needsUpdate = GC.needsUpdate = true;
+    // her rim light picks up the floor colours too
+    if (this.rim && this.party.on) this.rim.color.lerp(col(p.bar), 1 - Math.exp(-dt * 3));
+  }
+  // Dance on the floor: a dance clip that keeps looping (no ending of its own) at the music's tempo, until stopped.
+  danceTo(name, timeScale = 1, fade = 0.8) {
+    const clip = this.clips?.[name]; if (!clip) return false;
+    if (this.performing && this.performing !== name) this._holdOut();
+    this.performing = name; this.perfThen = null; this.perfEnd = 0; this.perfLoops = Infinity; this.perfStay = true; this.momentPlaying = null;
+    this.play(name, fade, true); this.action?.setEffectiveTimeScale(timeScale);
+    return true;
+  }
+  // a one-off move inside the dance (the spin), then straight back into the groove
+  danceMove(name, timeScale, back, backScale = 1) {
+    const clip = this.clips?.[name]; if (!clip) return false;
+    if (this.performing) this._holdOut();
+    this.performing = name; this.perfThen = null; this.perfLoops = Infinity; this.perfStay = true; this.momentPlaying = null;
+    this.play(name, 0.5, true); this.action?.setEffectiveTimeScale(timeScale);
+    this.perfEnd = 0; this.dmBack = { name: back, ts: backScale, at: Math.min(this._exitTime(clip), clip.duration - 0.12) };
+    return true;
+  }
   setMoodLight(e) {
     const c = { happy: 0xffb27a, angry: 0xff4a3a, sad: 0x6f9dff, surprised: 0xffd35a, relaxed: 0x8fe0b5, shy: 0xff8fb0 }[e];
     this.moodCol = c ? new THREE.Color(c) : null;
@@ -1494,6 +1614,7 @@ export class Avatar {
       if (this.cleanQ.hips && (!this.mmHist || nowS - this.mmHist.at >= 0.15)) { const H = this.mmHist || (this.mmHist = { pose: {}, at: 0 }); for (const n in this.cleanQ) (H.pose[n] || (H.pose[n] = new THREE.Quaternion())).copy(this.cleanQ[n]); H.at = nowS; }
       for (const n in this.bones) { const b = this.bones[n]; if (b) (this.cleanQ[n] || (this.cleanQ[n] = b.quaternion.clone())).copy(b.quaternion); } this.since = (this.since || 0) + dt;
       if (this.performing && this.perfEnd && this.action?.getClip().name === this.performing && this.action.time >= this.perfEnd) this._performDone();   // reached its clean ending
+      if (this.dmBack && this.action?.getClip().name === this.performing) { const tm = this.action.time, b = this.dmBack; if (tm >= b.at || tm < (b.prev ?? 0) - 0.5) { this.dmBack = null; this.danceTo(b.name, b.ts, 0.7); } else b.prev = tm; }   // done with the move (or it wrapped round): back into the groove
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
       // idle moments on a random schedule (not tied to the idle's loop), so nothing feels like one long chain
       if (!this.nextMomentAt) this.planNextMoment();
@@ -1711,6 +1832,7 @@ export class Avatar {
       if (this.grabCam) this._grabCam(dt, k);
       if (this.kickCam) this._kickCam(dt, k);
       if (this.closeCam) this._closeCam(dt, k);
+      if (this.camHook) this.camHook(dt);   // the dance floor's camera crew
       // How far "in" the camera is compared to the full-body shot: the page uses this to move the backdrop with her.
       const fullView = this.camera.aspect < 0.8 ? 2.3 : 1.9, fullDist = fullView / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
       this.view = { zoom: fullDist / Math.max(0.05, (this.camBase || this.camera.position).z), lookY: this.camLook.y - (this.headY || 1.4) * 0.52, maxZoom: fullView / 0.5 };

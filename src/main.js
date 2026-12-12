@@ -12,7 +12,9 @@ import { ROSTER, GENERIC } from './characters.js';
 import { Life, getPlace, nowContext } from './life.js';
 import { MoodDay, NEEDS, tasteOf, MULT, fitOf } from './mood.js';
 import { createGame } from './game.js';
-let game = null, gameTalk = false;   // Mind Cards (game.js): while it runs, only the game makes her speak
+import { createDance } from './rhythm.js';
+let game = null, gameTalk = false, dance = null;   // dance: Dance Floor (rhythm.js)
+const playing = () => !!game?.on || !!dance?.on;   // Mind Cards (game.js): while it runs, only the game makes her speak
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -258,7 +260,7 @@ const fxGate = { last: 0, kind: '' };
 // Staged moments (kiss cam, kiss close, kick): a strict sequence. Starting one clears every effect and stops any
 // other one; nothing else may appear while it runs or for a few seconds after its own last effect.
 let stage = null, stageQuietUntil = 0;
-const stageQuiet = () => !!stage || !!game?.on || Date.now() < stageQuietUntil;
+const stageQuiet = () => !!stage || playing() || Date.now() < stageQuietUntil;
 function startStage(name) {
   avatar.stopStage(); stopStamp(); manpu.clear(); voice.stop(); voice.unlock?.();
   stage = name; stageQuietUntil = 0;
@@ -449,9 +451,9 @@ function karaoke(text, { dur = 0, chars, st } = {}) {
   }
 }
 async function perform(reply) {
-  if (game?.on && !gameTalk) return;   // nothing else talks over the game
+  if (playing() && !gameTalk) return;   // nothing else talks over the game
   reply = await speakIn(reply);   // she always speaks your app language (translates a stray English line first)
-  if (game?.on && !gameTalk) return;
+  if (playing() && !gameTalk) return;
   voice.stop();   // never two voices: whatever she was saying stops before the new line
   const my = ++runId; speakRun = my; clearTimeout(chipsHideT); if (!chipEl.querySelector('.row.answers')) hideChips();   // her questions' answers stay, even if you tap her
   const parts = parseReply(reply);
@@ -522,6 +524,7 @@ function showTiming() {
 let queued = null;   // a message you sent while she was still thinking: it goes next, never lost
 async function send(text) {
   text = text.trim(); if (!text) return;
+  if (dance?.on) return;
   if (game?.on) return game.input(text);
   if (busy) { queued = text; toast('Got it, one sec'); return; }
   try { await sendNow(text); } catch (e) { console.warn(e); busy = false; caption(''); }
@@ -914,7 +917,7 @@ function hideChips() { chipEl.classList.remove('on'); document.body.classList.re
 const sheBusy = () => busy || isSpeaking() || !!avatar.performing || avatar.talkTarget > 0 || !!rec || !!mrec;
 function refreshChips(delay = 1400) {
   clearTimeout(chipsHideT); hideChips();
-  if (game?.on) return;
+  if (playing()) return;
   chipsHideT = setTimeout(function wait() { if (mode !== 'home') return; const waitingOnYou = !!(pendingQ || pendingChoices?.length), bz = waitingOnYou ? (busy || isSpeaking() || !!avatar.performing || !!rec || !!mrec) : sheBusy(); if (bz) calmSince = Date.now(); if (bz || Date.now() - calmSince < (waitingOnYou ? 300 : 1800) || document.activeElement === $('#msg')) { chipsHideT = setTimeout(wait, 400); return; }
     // after she talks, bubbles only appear when she asked you something; otherwise you just talk (see wingman below)
     if (pendingQ) return showChips(pendingQ.a.map(a => ({ t: a, say: a, ic: '' })), null, true);
@@ -1030,7 +1033,7 @@ $('#stage').addEventListener('click', e => {
   setTimeout(() => { if (lastTap === now && !busy && mode === 'home') onTouch(avatar.hitTest(x, y)); }, 330);
 });
 function onTouch(part) {
-  if (game?.on) return;   // no poke reactions mid-game: they'd bury her question
+  if (playing()) return;   // no poke reactions mid-game: they'd bury her question
   if (!part) return;  // tapped the background: nothing
   if (isSpeaking() || busy || avatar.performing || avatar.talkTarget > 0) return;   // she's talking (or dancing): a touch does nothing, she finishes what she's saying
   const now = Date.now();
@@ -1495,7 +1498,7 @@ function closeWardrobe() {
   }
 }
 async function outfitReaction(tookOff, putOn) {
-  if (busy || isSpeaking() || avatar.performing || game?.on || mode !== 'home' || brainCfg.provider === 'demo') return;
+  if (busy || isSpeaking() || avatar.performing || playing() || mode !== 'home' || brainCfg.provider === 'demo') return;
   const what = [tookOff.length ? `took off your ${tookOff.join(', ')}` : '', putOn.length ? `put your ${putOn.join(', ')} back on` : ''].filter(Boolean).join(' and ');
   const note = `The user just changed your outfit in your wardrobe: they ${what}. You feel it and see it. React in one short, natural line, fully in character and true to your mood and how close you two are: amused, flattered, shy, teasing, unimpressed, cold, whatever fits you. You can ask why, or say how it feels. Stay within the relationship and the rules you already follow.`;
   try {
@@ -2618,7 +2621,19 @@ game = createGame({
   langRule: () => jsonRule(),
   prompt: t => { const m = $('#msg'); if (!m.dataset.ph) m.dataset.ph = m.placeholder; m.placeholder = t || m.dataset.ph; },
 });
-$('#gplay').addEventListener('click', () => game.start()); window.__game = game;
+dance = createDance({
+  avatar, voice, store, toast, confetti, select: t => select(t), xp: n => addXP(n),
+  accent: () => { const c = packOf(current) || {}; return /^#[0-9a-f]{6}$/i.test(c.accent || '') ? c.accent : '#ff7aa8'; },
+  say: async line => { gameTalk = true; try { voice.unlock(); await perform(line); } finally { gameTalk = false; } },
+  musicOff: () => fadeOutMusic(1.6), musicOn: () => { setMusicFor(current); },
+});
+// the games button opens a small chooser: Mind Cards or Dance Floor
+const gmenu = $('#gmenu');
+const gmenuShow = on => { gmenu.classList.toggle('on', on); document.body.classList.toggle('gmenu', on); $('#gplay').setAttribute('aria-expanded', on); };
+$('#gplay').addEventListener('click', e => { e.stopPropagation(); gmenuShow(!gmenu.classList.contains('on')); });
+gmenu.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; gmenuShow(false); if (b.dataset.g === 'cards') game.start(); else dance.start(); });
+document.addEventListener('pointerdown', e => { if (gmenu.classList.contains('on') && !e.target.closest('#gmenu,#gplay')) gmenuShow(false); }, true);
+window.__game = game; window.__dance = dance;
 avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__perform = r => perform(r); window.__runStage = k => runStage(k); window.__meter = (k, a) => meterAdd(k, a); window.__bond = bond; window.__lvup = l => levelUp(l); window.__music = music; window.__fadeOut = () => fadeOutMusic(); window.__scanW = scanWardrobe;
 (async () => {
   await migrate();

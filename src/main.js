@@ -1026,6 +1026,7 @@ $('#stage').addEventListener('click', e => {
 function onTouch(part) {
   if (game?.on) return;   // no poke reactions mid-game: they'd bury her question
   if (!part) return;  // tapped the background: nothing
+  if (isSpeaking() || busy || avatar.performing || avatar.talkTarget > 0) return;   // she's talking (or dancing): a touch does nothing, she finishes what she's saying
   const now = Date.now();
   if (now - touch.last > 25000) touch.n = 0;  // she calms down after a while
   if (now - touch.last < 1500 && touch.n > 0) { avatar.doPoke(); return; }  // rapid taps: a flinch, no new line

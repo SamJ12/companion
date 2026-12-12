@@ -1376,7 +1376,7 @@ $('#modes').addEventListener('click', e => {
   if (x && !explicitOK(shownBrain())) { $('#modenote').textContent = `18+ isn't available with ${serviceName(shownBrain())}: its rules don't allow explicit chat. Choose OpenRouter (free models) or Grok (OpenAI-compatible, server https://api.x.ai/v1) under Brain, then pick 18+ or Ultra Goon.`; return; }
   if (x && prefs.mode !== 'adult' && prefs.mode !== 'ultra' && (Date.now() - adultArm > 5000 || adultArm.m !== b.dataset.m)) { adultArm = Object.assign(new Number(Date.now()), { m: b.dataset.m }); $('#modenote').textContent = `${b.dataset.m === 'ultra' ? 'Ultra Goon is' : '18+ mode is'} for adults only. Tap "${b.textContent}" again to confirm you are 18 or older.`; return; }
   if (prefs.mode !== b.dataset.m) noticed({ family: 'they switched your chat to Family mode (keep it clean)', normal: 'they switched your chat back to Normal mode', adult: 'they switched your chat to 18+ mode', ultra: 'they switched your chat to the most explicit mode there is' }[b.dataset.m], { react: 0.6 });
-  prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes(); refreshWardrobe();
+  prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes();
 });
 const VIS_NOTES = { auto: 'Adjusts itself to keep things smooth on your phone.', low: 'Smoothest, saves battery, lightest on memory: never fails to load. Still looks good.', medium: 'Soft shadows, sharp. Runs well on most phones.', ultra: 'Everything maxed: full sharpness, sharper skin and clothes, big soft shadows, extra-smooth hair. For newer phones.' };
 // ---------- Showcase light per character: what her light turns into when she's in the spotlight (the card game,
@@ -1431,7 +1431,7 @@ let wardList = null, wardFor = null;
 const wardOff = id => store.get('ward_' + id, {});
 function refreshWardrobe() {
   if (!avatar.vrm || loadedId !== current) { $('#wardbtn').hidden = true; return; }
-  const adultOK = !!packOf(current).adult && ['adult', 'ultra'].includes(effMode()), tag = current + (adultOK ? '+' : '');
+  const adultOK = !!packOf(current).adult, tag = current + (adultOK ? '+' : '');   // her own 18+ switch (Cast) decides
   if (!wardList || wardFor !== tag) { if (wardList) applyWardrobe(wardList, {}); wardList = scanWardrobe(avatar.vrm.scene, adultOK); wardFor = tag; }   // leaving 18+ mode: everything back on first
   applyWardrobe(wardList, wardOff(current));
   $('#wardbtn').hidden = !wardList.length; $('#wardbtn').classList.toggle('some', wardList.some(p => wardOff(current)[p.key]));
@@ -1778,7 +1778,7 @@ async function importModel(e) {
   if (await switchTo(id)) { select('home'); hello(); }
   else if (!pack) { imports.pop(); store.set('imports', imports); }
 }
-$('#adultchk').addEventListener('change', e => { const o = overrides(current); o.adult = e.target.checked; store.set('charprof_' + current, o); renderSpice(); });
+$('#adultchk').addEventListener('change', e => { const o = overrides(current); o.adult = e.target.checked; store.set('charprof_' + current, o); renderSpice(); refreshWardrobe(); });
 const spiceChips = (picked, key) => `<div class="chips" data-k="${key}">${Object.keys(SPICE).map(k => `<button type="button" class="chip" data-c="${esc(k)}" aria-pressed="${picked.includes(k)}">${esc(k)}</button>`).join('')}</div>`;
 function renderSpice() {
   const c = packOf(current); $('#spicerow').hidden = current === 'shibu' || !c.adult;

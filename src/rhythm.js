@@ -3,6 +3,7 @@
 // The songs are our own, played live by a small synthesizer, so every note on the highway is a real note of the music
 // (the riff, the hook, the arpeggio): miss one and that part drops out, like Guitar Hero.
 // Perfect streaks fill the glow meter; when it's full you get Fever (double points, rainbow lights, glitter, her spin).
+import { tr } from './i18n.js';   // canvas text (judgements, Fever, her photo) in your language
 import * as THREE from 'three';
 
 // ---------- music theory helpers
@@ -304,7 +305,9 @@ const PHOTO = [   // yaw from her front (deg), camera height & aim as fractions 
   { fx: 'leak', yaw: 12, cy: 1.35, ly: 0.55, span: 1.18, fov: 36, roll: 0 },
   { fx: 'bubble', yaw: 20, cy: 0.85, ly: 0.7, span: 0.9, fov: 32, roll: 9 },
 ];
-const BUBBLES = [['Did you get', 'my good side?'], ['No autographs,', 'please.'], ['Was that', 'a 10? Yes.'], ['Okay, frame', 'this one.'], ['Too hot', 'to handle?'], ['Main character', 'energy.']];
+// a line split in two near the middle (at a space when there is one)
+const twoLines = t => { const m = t.length / 2; let k = -1; for (let i = 0; i < t.length; i++) if (t[i] === ' ' && (k < 0 || Math.abs(i - m) < Math.abs(k - m))) k = i; return k < 0 ? [t.slice(0, Math.ceil(m)), t.slice(Math.ceil(m))] : [t.slice(0, k), t.slice(k + 1)]; };
+const BUBBLES = ['Did you get my good side?', 'No autographs, please.', 'Was that a 10? Yes.', 'Okay, frame this one.', 'Too hot to handle?', 'Main character energy.'];
 const CUTS = {   // per section: [shot, bars, glide?]
   intro: [['crane', 4, false]],
   verse: [['mid', 2], ['low', 2], ['orbit', 4], ['midR', 2], ['lowL', 2]],
@@ -888,16 +891,16 @@ export function createDance(d) {
       marker(P, 5, '#ffd84a'); x.fillStyle = '#ff6fae'; for (const i of [1, 3, 5]) { x.beginPath(); x.arc(P[i][0], P[i][1] - 6, 5.5, 0, 7); x.fill(); }
       heart(80, 380, 1.6, '#ff6fae'); heart(410, 300, 1.1, '#ff6fae'); heart(395, 470, 0.8, '#fff');
       star(420, 120, 14, '#fff'); star(60, 230, 10, '#ffd84a'); star(440, 400, 8, '#fff', 2.5);
-      x.save(); x.translate(60, 528); x.rotate(-0.12); x.font = `600 italic 54px 'Fraunces',Georgia,serif`; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 6; x.fillText('icon.', 0, 0); x.restore();
+      x.save(); x.translate(60, 528); x.rotate(-0.12); x.font = `600 italic 54px 'Fraunces',Georgia,serif`; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 6; x.fillText(tr('icon.'), 0, 0); x.restore();
       marker([[190, 500], [230, 470], [262, 452]], 4, '#fff'); marker([[242, 448], [264, 451], [256, 472]], 4, '#fff');
     } else if (f.k === 'cover') {
       let g = x.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, 'rgba(10,5,20,.55)'); g.addColorStop(1, 'rgba(10,5,20,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 200);
       x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = `italic 120px 'Silk Serif',Georgia,serif`; x.fillText('Groove', 240, 100);
-      x.font = '700 14px -apple-system,system-ui,sans-serif'; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(`THE DANCE FLOOR ISSUE  ·  ${dt.toLocaleString('en', { month: 'short' }).toUpperCase()}`, 240, 128);
+      x.font = '700 14px -apple-system,system-ui,sans-serif'; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(`${tr('THE DANCE FLOOR ISSUE')}  ·  ${dt.toLocaleString(document.documentElement.lang || 'en', { month: 'short' }).toLocaleUpperCase()}`, 240, 128);
       g = x.createLinearGradient(0, 380, 0, 600); g.addColorStop(0, 'rgba(10,5,20,0)'); g.addColorStop(1, 'rgba(10,5,20,.6)'); x.fillStyle = g; x.fillRect(0, 380, W, 220);
       x.textAlign = 'left'; x.fillStyle = '#ffd84a'; x.font = `700 40px 'Fredoka',ui-rounded,system-ui`; x.fillText(fmt(f.score), 24, 470);
-      x.fillStyle = '#fff'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.fillText('POINTS. SHE DID THAT.', 26, 494);
-      x.font = `italic 24px 'Silk Serif',Georgia,serif`; x.fillText(f.perfect === 1 ? '1 perfect' : `${f.perfect} perfects`, 26, 540); x.fillText(f.miss ? `& only ${f.miss} oops` : '& zero regrets', 26, 566);
+      x.fillStyle = '#fff'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.fillText(tr('POINTS. SHE DID THAT.'), 26, 494);
+      x.font = `italic 24px 'Silk Serif',Georgia,serif`; x.fillText(f.perfect === 1 ? tr('1 perfect') : tr(`${f.perfect} perfects`), 26, 540); x.fillText(f.miss ? tr(`& only ${f.miss} oops`) : tr('& zero regrets'), 26, 566);
       x.fillStyle = '#fff'; x.fillRect(392, 520, 66, 52); x.fillStyle = '#111'; for (let X = 398; X < 452;) { const bw = 1 + Math.floor(rnd() * 3); x.fillRect(X, 526, bw, 34); X += bw + 1 + Math.floor(rnd() * 2); }
     } else if (f.k === 'leak') {
       x.fillStyle = 'rgba(255,230,200,.07)'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'lighter';
@@ -913,7 +916,7 @@ export function createDance(d) {
       x.fillStyle = '#fff'; x.strokeStyle = '#2a1840'; x.lineWidth = 4; x.lineJoin = 'round';
       x.beginPath(); x.ellipse(bcx, bcy, bw / 2, bh / 2, -0.06, 0, 7); x.moveTo(ex, ey - 10); x.quadraticCurveTo(tx - side * 10, ty - 6, tx, ty); x.quadraticCurveTo(ex + side * 6, ey + 4, ex + side * 22, ey + 4);
       x.fill(); x.stroke(); x.beginPath(); x.ellipse(bcx, bcy, bw / 2 - 2, bh / 2 - 2, -0.06, 0, 7); x.fill();
-      const ln = BUBBLES[Math.floor(Math.random() * BUBBLES.length)];
+      const ln = twoLines(tr(BUBBLES[Math.floor(Math.random() * BUBBLES.length)]));
       x.fillStyle = '#2a1840'; x.font = `700 25px 'Fredoka',ui-rounded,system-ui`; x.textAlign = 'center'; x.fillText(ln[0], bcx, bcy - 6); x.fillText(ln[1], bcx, bcy + 24);
       star(right ? 90 : 390, 110, 9, '#fff', 2.5); star(right ? 60 : 420, 160, 5, '#ffd84a', 2);
     }
@@ -1115,8 +1118,8 @@ export function createDance(d) {
       if (age < 0.62) {
         const Y = L.hitY - 70, a = age < 0.42 ? 1 : 1 - (age - 0.42) / 0.2, sc = pp.k === 'miss' ? 1 : 0.72 + 0.28 * spring(age * 1.4);
         x.save(); x.globalAlpha = a; x.translate(L.cx, Y - (pp.k === 'miss' ? -6 * age : 4 * age)); x.scale(sc, sc);
-        const label = { perfect: 'PERFECT', great: 'GREAT', good: 'GOOD', miss: 'MISS' }[pp.k];
-        x.font = `700 ${pp.k === 'miss' ? 20 : 30}px ${FF}`; x.letterSpacing = '2px';
+        const label = { perfect: tr('PERFECT'), great: tr('GREAT'), good: tr('GOOD'), miss: tr('MISS') }[pp.k];
+        x.font = `700 ${pp.k === 'miss' ? 20 : 30}px ${FF}`; x.letterSpacing = /[A-Za-z]/.test(label) ? '2px' : '0px';   // spacing would break joined scripts like Arabic
         if (pp.k === 'perfect') { const tw = x.measureText(label).width, g = x.createLinearGradient(-tw / 2, 0, tw / 2, 0); ['#ffc6e6', '#fff1b8', '#c8ffe8', '#d2e4ff', '#ecd4ff'].forEach((c, i) => g.addColorStop(i / 4, c));
           x.globalCompositeOperation = 'lighter'; x.globalAlpha = a * 0.55; x.drawImage(SPR.halo0, -tw * 0.75, -36, tw * 1.5, 44); x.globalAlpha = a; x.globalCompositeOperation = 'source-over';   // a soft glow behind the word
           x.fillStyle = g; x.fillText(label, 0, 0);
@@ -1126,8 +1129,8 @@ export function createDance(d) {
       } }
     // Fever banner
     if (G.feverAt) { const age = (nowMs - G.feverAt) / 1000; if (age < 1.7) { const sc = 0.6 + 0.4 * spring(age * 1.2), a = age < 1.25 ? 1 : (1.7 - age) / 0.45;
-      x.save(); x.globalAlpha = a; x.translate(L.cx, L.farY - 24); x.scale(sc, sc); x.font = `700 40px ${FF}`; x.letterSpacing = '3px';
-      const g = x.createLinearGradient(-110, 0, 110, 0); for (let k = 0; k < 5; k++) g.addColorStop(k / 4, `hsl(${(hue + k * 70) % 360},95%,80%)`); x.globalCompositeOperation = 'lighter'; x.globalAlpha = a * 0.6; x.drawImage(SPR.halo4, -150, -52, 300, 64); x.globalAlpha = a; x.globalCompositeOperation = 'source-over'; x.fillStyle = g; x.fillText('FEVER ✦', 0, 0); x.restore(); } }
+      x.save(); x.globalAlpha = a; x.translate(L.cx, L.farY - 24); x.scale(sc, sc); x.font = `700 40px ${FF}`; const fv = tr('FEVER') + ' ✦'; x.letterSpacing = /[A-Za-z]/.test(fv) ? '3px' : '0px';
+      const g = x.createLinearGradient(-110, 0, 110, 0); for (let k = 0; k < 5; k++) g.addColorStop(k / 4, `hsl(${(hue + k * 70) % 360},95%,80%)`); x.globalCompositeOperation = 'lighter'; x.globalAlpha = a * 0.6; x.drawImage(SPR.halo4, -150, -52, 300, 64); x.globalAlpha = a; x.globalCompositeOperation = 'source-over'; x.fillStyle = g; x.fillText(fv, 0, 0); x.restore(); } }
   }
   // ---------- camera crew
   function crew(on) {

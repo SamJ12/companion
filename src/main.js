@@ -1,6 +1,6 @@
 const BUILD = '__BUILD__';
 import { scanWardrobe, applyWardrobe } from './wardrobe.js';
-import { initI18n, speakIn, quips as langQuips, activate as useLang, download as getLang, downloadState, removeLang, isReady, MAX_LANGS, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
+import { initI18n, missing as langMissing, speakIn, quips as langQuips, activate as useLang, download as getLang, downloadState, removeLang, isReady, MAX_LANGS, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
 import { Manpu, MANPU } from './manpu.js';
 import { MicWave } from './micwave.js';
 import { Avatar } from './avatar.js';
@@ -1428,8 +1428,26 @@ $('#langs').addEventListener('click', e => {
   const rm = e.target.closest('[data-rm]'); if (rm) { removeLang(rm.dataset.rm); renderLangs(); return; }
   const r = e.target.closest('[data-lang]'); if (!r || r.classList.contains('dl')) return; const l = r.dataset.lang;
   if (l !== 'English' && !isReady(l)) return addLang(l);   // half-finished: carry on downloading
-  if (useLang(l)) { renderLangs(); toast(l === 'English' ? 'English' : l, 1600); }
+  switchLang(l);
 });
+// Switching (or opening the app in) a language that's missing newer texts: finish it first, behind a short loading
+// card, so everything appears in that language at once instead of trickling in.
+async function switchLang(l) {
+  if (l !== 'English' && langMissing(l) > 0) await prepLang(l);
+  if (useLang(l)) { renderLangs(); toast(l === 'English' ? 'English' : l, 1600); }
+}
+async function prepLang(l) {
+  if (brainCfg.provider === 'demo' || downloadState(l) != null) return;
+  const ov = document.createElement('div'); ov.id = 'langprep'; ov.setAttribute('data-noi18n', '');
+  ov.innerHTML = `<div class="lp glass"><b>${esc(l)}</b><p>…</p><i><s></s></i></div>`; document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('on'));
+  const bar = ov.querySelector('s'), q = ov.querySelector('p'); let qt = 0;
+  langQuips(l).then(Q => { if (!Q) return; let i = 0; const t = () => { q.textContent = Q[i++ % Q.length]; }; t(); qt = setInterval(t, 3200); });
+  try { await getLang(l, () => { bar.style.width = Math.round((downloadState(l) ?? 1) * 100) + '%'; }); }
+  catch (e) { toast(e.message || 'Some texts stay in English for now.', 4000); }
+  clearInterval(qt); bar.style.width = '100%'; ov.classList.remove('on'); setTimeout(() => ov.remove(), 400);
+}
+if (!isEnglish() && langMissing(curLang()) > 0) setTimeout(() => prepLang(curLang()).then(() => useLang(curLang())), 1200);   // an app update brought new texts
 $('#langnew').addEventListener('click', () => { $('#langsearch').hidden = false; renderLangResults(); $('#langin').focus(); });
 $('#langin').addEventListener('input', renderLangResults);
 $('#langin').addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('#langres [data-add]'); if (f) addLang(f.dataset.add); } });

@@ -3,6 +3,7 @@
 // anything new is translated in the background in small batches. Her own words come from the AI already in the
 // chosen language, so they're left alone.
 import { ask } from './brain.js';
+import UI from './ui-strings.json';   // every English text in the app (tools/ui-strings.mjs, made at build)
 
 const K = 'cmp_i18n2_', get = (k, d) => { try { const v = localStorage.getItem(K + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(K + k, JSON.stringify(v)); } catch { } };
@@ -19,21 +20,24 @@ export const myLangs = () => get('mine', []);   // the ones you downloaded
 const setMine = l => put('mine', l);
 export const removeLang = n => { setMine(myLangs().filter(x => x !== n)); try { localStorage.removeItem(K + 'd_' + n); localStorage.removeItem(K + 'q_' + n); } catch { } if (lang() === n) activate('English'); };
 // for her replies: what language to speak (null = English, no extra rule)
-export const replyRule = () => isEnglish() ? '' : `\nLANGUAGE: Always speak ${describe(lang())}, whatever language the user writes in. Keep every [tag] exactly as given, in English.`;
+export const replyRule = () => `\nLANGUAGE: Always speak ${describe(lang())}, whatever language the user writes in and whatever language earlier messages were in (the app language may have just changed). Keep every [tag] exactly as given, in English.`;
 // next to the latest message: the strongest place for the reminder (long English chats pull the AI back to English)
-export const nudge = () => isEnglish() ? '' : `\n\n(Reply only in ${describe(lang())}.)`;
+export const nudge = () => `\n\n(Reply only in ${describe(lang())}.)`;
 // Safety net before she speaks: if the target uses Arabic (or another non-Latin) script and her line is still mostly
 // English (an AI that ignored the rule, or a built-in line), translate it first. [tags] stay as they are.
 const spoke = new Map();
+const EN_WORDS = /^(the|you|your|i|i'm|me|my|it|it's|is|was|that|this|and|so|to|a|of|we|what|are|be|for|with|just|okay|that's|don't|can|really|one|again|fun|great|amazing|were|did)$/i;
+const looksEnglish = t => { const w = t.toLowerCase().match(/[a-z']+/g) || []; return w.length >= 2 && w.filter(x => EN_WORDS.test(x)).length >= Math.max(2, w.length * 0.25); };
 export async function speakIn(text) {
-  if (isEnglish() || !text || !cfg || cfg.provider === 'demo') return text;
+  if (!text || !cfg || cfg.provider === 'demo') return text;
   const plain = text.replace(/\[[^\]]*\]/g, ''), latin = (plain.match(/[A-Za-z]/g) || []).length, other = (plain.match(/[^\x00-\u024f\s\d\p{P}\p{S}]/gu) || []).length;
-  if (!RTL.test(lang()) && !/chinese|japanese|korean|cantonese|russian|ukrain|greek|hindi|thai|bulgarian|serbian|georgian|armenian|hebrew/i.test(lang())) return text;   // Latin-script targets: trust the prompt
-  if (latin < 6 || latin <= other) return text;
-  if (spoke.has(text)) return spoke.get(text);
+  if (isEnglish()) { if (other < 6 || other <= latin) return text; }   // English now, but the line is in another script (left over from before)
+  else if (!RTL.test(lang()) && !/chinese|japanese|korean|cantonese|russian|ukrain|greek|hindi|thai|bulgarian|serbian|georgian|armenian|hebrew/i.test(lang())) { if (!looksEnglish(plain)) return text; }   // Latin-script targets: only lines still in English
+  else if (latin < 6 || latin <= other) return text;
+  const key = lang() + '|' + text; if (spoke.has(key)) return spoke.get(key);
   try {
-    const out = await Promise.race([ask(cfg, `Translate what a character says into ${describe(lang())}. Keep every [tag] exactly as it is, in English, in the same place. Same tone, short and spoken. Output only the translation.`, [{ role: 'user', content: text }], 400), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 8000))]);
-    const t = out.trim(); if (t) { spoke.set(text, t); return t; }
+    const out = await Promise.race([ask(cfg, `Translate what a character says into ${describe(lang())}. Keep every [tag] exactly as it is, in English, in the same place. Same tone, short and spoken. Output only the translation.`, [{ role: 'user', content: text }], 400), new Promise((_, r) => setTimeout(() => r(new Error('slow')), 8000))]);
+    const t = out.trim(); if (t) { spoke.set(key, t); return t; }
   } catch { }
   return text;
 }
@@ -55,6 +59,10 @@ const SKIP = '#langres,#caption,#gask,#log,.msg,.bubble,.chatlog,#cname,.who,.sp
 function lookup(s) { const [t, nums] = templ(s); seen(t); if (isEnglish()) return null; const tr = dict[t]; return tr == null ? null : tr.replace(/\{(\d+)\}/g, (_, i) => nums[i] ?? ''); }
 function want(s) { if (isEnglish()) return; const [t] = templ(s); if (!(t in dict)) { queue.add(t); clearTimeout(timer); timer = setTimeout(flush, 900); } }
 
+// text drawn on a canvas (the dance floor, her photo): looked up the same way, English until it's translated
+export function tr(s) { if (isEnglish() || !s) return s; const n = norm(s), r = lookup(n); if (r != null) return r; if (wanted(n)) want(n); return s; }
+// what this language still lacks (new texts from app updates), so it can be finished before you use it
+export const missing = l => { if (/^english$/i.test(l)) return 0; const d = get('d_' + l, {}); let n = 0; for (const t of UI) if (!(t in d)) n++; return n; };
 function doText(n) {
   const raw = n.nodeValue; if (!raw || !raw.trim()) return;
   const p = n.parentElement; if (!p || p.closest(SKIP)) return;
@@ -131,7 +139,7 @@ const downloading = new Map();   // name -> progress 0..1
 export const downloadState = n => downloading.get(n);
 export async function download(l, onProgress) {
   if (!cfg || cfg.provider === 'demo') throw new Error('Connect an AI in Brain first: it does the translating.');
-  if (!myLangs().includes(l) && myLangs().length >= MAX_LANGS) throw new Error(`You can keep up to ${MAX_LANGS} languages. Remove one first.`);
+  if (!/^english$/i.test(l) && !myLangs().includes(l) && myLangs().length >= MAX_LANGS) throw new Error(`You can keep up to ${MAX_LANGS} languages. Remove one first.`);
   if (downloading.has(l)) return;
   // the English source: everything learned so far plus everything in the app right now (closed sheets included)
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
@@ -140,7 +148,7 @@ export async function download(l, onProgress) {
     else for (const a of ATTRS) { const v = origAttr.get(n)?.[a] ?? n.getAttribute(a); if (v && !n.closest('script,style,#stage,[data-noi18n]')) { const s0 = norm(v); if (s0.length > 1 && /[A-Za-z]{2}/.test(s0)) seen(templ(s0)[0]); } }
   }
   put('src', [...src].slice(-4000));
-  const have = get('d_' + l, {}), todo = [...src].filter(x => !(x in have)), size = 40, parts = [];
+  const have = get('d_' + l, {}), todo = [...new Set([...UI, ...src])].filter(x => !(x in have)), size = 40, parts = [];
   for (let i = 0; i < todo.length; i += size) parts.push(todo.slice(i, i + size));
   if (!myLangs().includes(l)) setMine([...myLangs(), l]);
   downloading.set(l, 0); onProgress?.(0);

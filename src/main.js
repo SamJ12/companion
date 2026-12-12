@@ -373,12 +373,18 @@ function closenessNote() {
   const t = romanceOn() ? ['Spark', 'Crush', 'Dating', 'Lovers', 'Soulmates'][romanceTier() - 1] : null;
   return `You two are at closeness stage ${bond.stage}/10${t ? `, romance: ${t}` : ''}.`;
 }
+// What she's wearing right now, from her wardrobe: she knows how she looks, and what you changed
+function outfitNote() {
+  if (!wardList?.length || wardFor?.replace(/\+$/, '') !== current) return '';
+  const off = wardOff(current), on = wardList.filter(p => !off[p.key]).map(p => p.name.toLowerCase()), offL = wardList.filter(p => off[p.key]).map(p => p.name.toLowerCase());
+  return `\nHOW YOU LOOK RIGHT NOW (your 3D body, as the user sees it): wearing ${on.length ? on.join(', ') : 'none of your usual pieces'}${offL.length ? `; NOT wearing (the user took these off in your wardrobe): ${offL.join(', ')}` : ''}. You know this the way anyone knows what they have on. Bring it up only when it fits: they ask how you look, compliment or comment on your outfit, or it matters to what you're doing (no shoes when you dance, cold without a jacket). Don't narrate your clothes every message.`;
+}
 function caps() {
   const dances = Object.keys(DANCE_INFO).filter(id => avatar.clips?.[id]).map(id => ({ id, name: DANCE_INFO[id][0], desc: DANCE_INFO[id][1] }));
   const gestures = Object.keys(GESTURES).filter(g => GESTURES[g].seq ? GESTURES[g].seq.every(c => avatar.clips?.[c]) : avatar.clips?.[GESTURES[g].clip])
     .filter(g => g === 'kiss_you' ? kissOk() : g === 'kick' ? kickOk() : true)
     .map(id => ({ id, desc: id !== 'kick' ? GESTURES[id].desc : GESTURES[id].desc + `. ${closenessNote()} Kick when: (1) they insult, degrade or threaten you; (2) they keep pushing after you clearly said no; (3) they come on far too strong for how close you are: heavy romance, crude or sexual talk while you're still strangers or just friends (stage 1-3, or romance only a Spark), like a stranger talking like your lover. When you kick, your reply is short and furious, and you are [angry]` }));
-  return { dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.stage >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.stage, spice: packOf(current).spice || [], romanceTier: paths().s.tier.romance, sceneOk: sceneOk() };
+  return { outfit: outfitNote(), dances, gestures, lastDance, lastDanceName: lastDance && DANCE_INFO[lastDance]?.[0], tired: avatar.tired, secretOk: bond.stage >= 3 && !secretUsed && !!avatar.clips?.talk_secret, level: bond.stage, spice: packOf(current).spice || [], romanceTier: paths().s.tier.romance, sceneOk: sceneOk() };
 }
 function pickDance(aiStyle, userText, mood) {
   const wantNew = /differ|another|other|new|else|again but|change/i.test(userText || '');
@@ -1447,7 +1453,7 @@ function renderWardSheet() {
   sh.querySelector('.wsub').textContent = `${packOf(current).name || 'Her'} · ${on} of ${wardList.length} on`;
   sh.querySelector('.wall').hidden = on === wardList.length;
 }
-let wardFrame = null;
+let wardFrame = null, wardAtOpen = null;
 function openWardrobe() {
   let sh = document.getElementById('wardsheet');
   if (!sh) {
@@ -1470,6 +1476,7 @@ function openWardrobe() {
   }
   sh.style.setProperty('--fc', portraitColor(current)); renderWardSheet(); sh.hidden = false;
   // she steps back so you see her whole outfit, the UI makes room, then the panel springs up
+  wardAtOpen = { id: current, off: { ...wardOff(current) } };
   wardFrame = avatar.framing; if (avatar.framing !== 'full') avatar.setFraming('full');
   avatar.setLift(0.15, 0.8); document.body.classList.add('wardopen');
   requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.add('open')));
@@ -1479,6 +1486,25 @@ function closeWardrobe() {
   sh.classList.remove('open'); document.body.classList.remove('wardopen'); avatar.setLift(0, 1);
   if (wardFrame && wardFrame !== avatar.framing) avatar.setFraming(wardFrame); wardFrame = null;
   setTimeout(() => { if (!sh.classList.contains('open')) sh.hidden = true; }, 450);
+  // what changed while you had her wardrobe open: she notices, once, when you're done
+  const was = wardAtOpen; wardAtOpen = null;
+  if (was && was.id === current && wardList) {
+    const now = wardOff(current), name = k => wardList.find(p => p.key === k)?.name.toLowerCase();
+    const tookOff = Object.keys(now).filter(k => !was.off[k]).map(name).filter(Boolean), putOn = Object.keys(was.off).filter(k => !now[k]).map(name).filter(Boolean);
+    if (tookOff.length || putOn.length) setTimeout(() => outfitReaction(tookOff, putOn), 900);
+  }
+}
+async function outfitReaction(tookOff, putOn) {
+  if (busy || isSpeaking() || avatar.performing || game?.on || mode !== 'home' || brainCfg.provider === 'demo') return;
+  const what = [tookOff.length ? `took off your ${tookOff.join(', ')}` : '', putOn.length ? `put your ${putOn.join(', ')} back on` : ''].filter(Boolean).join(' and ');
+  const note = `The user just changed your outfit in your wardrobe: they ${what}. You feel it and see it. React in one short, natural line, fully in character and true to your mood and how close you two are: amused, flattered, shy, teasing, unimpressed, cold, whatever fits you. You can ask why, or say how it feels. Stay within the relationship and the rules you already follow.`;
+  try {
+    const my = runId;
+    const g = await greet(brainCfg, profile, { ...caps(), bond: mind(), mode: effMode(), adultChar: !!packOf(current).adult }, note, '(changes your outfit)', history);
+    if (!g || my !== runId || busy || isSpeaking()) return;
+    const clean = extractBond(g).text.replace(/\[told\]/gi, '');
+    history.push({ role: 'assistant', content: clean }); bond.saveHistory(history); perform(clean);
+  } catch { }
 }
 $('#wardbtn').addEventListener('click', openWardrobe);
 function renderVis() { $$('#vis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === (prefs.quality || 'auto'))); $('#visnote').textContent = VIS_NOTES[prefs.quality || 'auto']; }

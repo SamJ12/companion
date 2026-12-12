@@ -75,7 +75,7 @@ ${caps.mode === 'ultra' && caps.adultChar && caps.explicit ? 'You are an adult c
   : caps.mode === 'adult' ? (!caps.adultChar ? 'You look young, so never flirt sexually or make sexual remarks about yourself or the user, whatever they ask; crude humor and swearing only.'
     : caps.explicit ? 'You are an adult character talking with a consenting adult. ' + intimacy(caps.level, caps.spice, caps.romanceTier) + ' Hard limits: never minors, never real people, never non-consent.'
     : 'You are an adult character: dirty jokes, bold flirting and innuendo are fine, but keep sex itself non-explicit.') : ''}
-${caps.bond || ''}
+${caps.bond || ''}${caps.outfit || ''}
 Example: [surprised] Wait, really? [happy] That's amazing, tell me everything!${replyRule()}`;
 }
 

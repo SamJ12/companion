@@ -476,6 +476,25 @@ export class Avatar {
     }
     return best;
   }
+  // Where a dance should end: recordings often stop mid-move (halfway through a spin), and blending out of that snaps.
+  // Search the last part of the clip for a calm moment whose pose is closest to her standing idle, and end there.
+  _exitTime(clip) {
+    if (clip.userData.exitT != null) return clip.userData.exitT;
+    const dur = clip.duration, idle = this.clips?.[this.idleClip];
+    if (!idle || dur < 3) return (clip.userData.exitT = dur);
+    const D = this._mmDb(clip), I = this._mmDb(idle);
+    const pose = f => { const o = {}; D.bones.forEach(([b], j) => { o[b] = { x: f[j * 4], y: f[j * 4 + 1], z: f[j * 4 + 2], w: f[j * 4 + 3] }; }); return o; };
+    const i0 = Math.max(1, Math.floor(Math.max(dur * 0.6, dur - 6) * D.fps)), i1 = D.n - 1;
+    let best = dur, bc = Infinity;
+    for (let i = i0; i <= i1; i++) {
+      const p = pose(D.frames[i]), q = pose(D.frames[i - 1]);
+      let near = Infinity; for (let j = 0; j < I.n; j += 2) near = Math.min(near, this._mmDist(I, I.frames[j], p));
+      const speed = this._mmDist(D, D.frames[i], q) * D.fps;   // how fast she's moving here
+      const c = near + 0.35 * speed + 0.25 * (i1 - i) / D.fps / 6;   // calm, close to standing, and not too early
+      if (c < bc) { bc = c; best = i / D.fps; }
+    }
+    return (clip.userData.exitT = best);
+  }
   play(name, fade = 0.6, fromStart = false) {
     const clip = this.clips?.[name]; if (!clip || !this.mixer) return;
     const next = this.mixer.clipAction(clip);
@@ -988,16 +1007,21 @@ export class Avatar {
   // then optionally plays a follow-up (e.g. a blown kiss) before settling back to idle.
   perform(name, loops, then, { stay = false } = {}) {
     const clip = this.clips?.[name]; if (!clip) return false;
+    if (this.performing) this._holdOut();   // one dance straight into another: the old one holds still while it hands over
     this.performing = name; this.perfThen = then || null; this.momentPlaying = null;
     this.perfLoops = 1;   // every dance/gesture plays exactly once
     // one-shot clips (not made to loop) play once and hold their last frame while blending back: never a jump to the start
     if (clip.userData?.once) this.playOnce(name, 0.6, () => this._performDone());
-    else this.play(name, 0.6, true);   // dances and gestures always from their first frame, so they play their full length
+    else { this.play(name, 0.6, true); this.perfEnd = this._exitTime(clip); }   // from the first frame, to a clean ending
     this.perfStay = stay;
     if (!stay) this.setFraming('full');
     return true;
   }
+  // While a dance fades out it must not keep playing underneath (it would loop back to its start and swing her limbs
+  // through the blend): hold its last pose still and let the next clip take over from that.
+  _holdOut() { const a = this.action; if (a && this.performing && a.getClip().name === this.performing) a.setEffectiveTimeScale(0); }
   _performDone() {
+    this._holdOut(); this.perfEnd = 0;
     const then = this.perfThen; this.perfThen = null;
     if (then && this.clips[then]) { this.performing = then; this.playOnce(then, 0.5, () => this.stopPerform()); }
     else this.stopPerform();
@@ -1016,10 +1040,10 @@ export class Avatar {
   }
   stopPerform() {
     if (!this.performing) return;
-    clearTimeout(this.perfT); this.performing = null; if (!this.perfStay) this.setFraming('upper'); this.perfStay = false;
+    this._holdOut();
+    clearTimeout(this.perfT); this.performing = null; this.perfEnd = 0; if (!this.perfStay) this.setFraming('upper'); this.perfStay = false;
     if (this.showTired && this.clips.idle_tired_wobbly) { this.showTired = false; this.momentPlaying = 'idle_tired_wobbly'; this.playOnce('idle_tired_wobbly', 0.6, () => this.backToIdle(0.9)); }
-    else if (this.clips.idle_shift_weight && Math.random() < 0.5) { this.momentPlaying = 'idle_shift_weight'; this.playOnce('idle_shift_weight', 0.6, () => this.backToIdle(0.8)); }
-    else this.backToIdle(0.9 + Math.random() * 0.5);
+    else this.backToIdle(1.1);   // straight back to standing, from the closest standing pose: one smooth blend
   }
 
   setEmotion(e, intensity = 1) {
@@ -1428,7 +1452,7 @@ export class Avatar {
     c.g.scale.setScalar(Math.max(0.0001, pop * (1 + 0.7 * k)));
   }
   update() {
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const dt = this.fixedDt != null ? this.fixedDt : Math.min(this.clock.getDelta(), 0.05);   // fixedDt: tests step the clock
     this.t += dt;
     const t = this.t, vrm = this.vrm;
     if (!vrm) return;
@@ -1453,6 +1477,7 @@ export class Avatar {
       const nowS = performance.now() / 1000;
       if (this.cleanQ.hips && (!this.mmHist || nowS - this.mmHist.at >= 0.15)) { const H = this.mmHist || (this.mmHist = { pose: {}, at: 0 }); for (const n in this.cleanQ) (H.pose[n] || (H.pose[n] = new THREE.Quaternion())).copy(this.cleanQ[n]); H.at = nowS; }
       for (const n in this.bones) { const b = this.bones[n]; if (b) (this.cleanQ[n] || (this.cleanQ[n] = b.quaternion.clone())).copy(b.quaternion); } this.since = (this.since || 0) + dt;
+      if (this.performing && this.perfEnd && this.action?.getClip().name === this.performing && this.action.time >= this.perfEnd) this._performDone();   // reached its clean ending
       if (this.pendingClip && this.since >= this.moodHold && !this.performing) { const c = this.pendingClip; this.pendingClip = null; this.play(c, 1.2); }
       // idle moments on a random schedule (not tied to the idle's loop), so nothing feels like one long chain
       if (!this.nextMomentAt) this.planNextMoment();
@@ -1718,5 +1743,6 @@ export class Avatar {
     sm.radius = P.rad; this.key.castShadow = !!P.sh; this.sbHz = P.hz; this.qLevel = lv;
     this.resize();
   }
-  start() { const loop = () => { try { this.update(); } catch (e) { if (!this._warned) { console.warn('frame error', e); this._warned = true; } } requestAnimationFrame(loop); }; loop(); }
+  __step(dt) { this.paused = true; this.fixedDt = dt; this.update(); this.fixedDt = null; }   // test hook: one frame on a fixed clock
+  start() { const loop = () => { try { if (!this.paused) this.update(); } catch (e) { if (!this._warned) { console.warn('frame error', e); this._warned = true; } } requestAnimationFrame(loop); }; loop(); }
 }

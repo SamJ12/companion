@@ -930,27 +930,36 @@ body.paged #wardbtn,body.carded #wardbtn,body.typing #wardbtn,body.game #wardbtn
 /* wardrobe sheet: header stays put, the list scrolls inside; solid glass so nothing shows through */
 #wardsheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:linear-gradient(to top,rgba(0,0,0,.38),rgba(0,0,0,0) 55%);opacity:0;transition:opacity .4s ease}
 #wardsheet.open{opacity:1}#wardsheet[hidden]{display:none}
-#wardsheet .wp{width:min(calc(100% - 20px),520px);max-height:46vh;display:flex;flex-direction:column;margin:0 0 calc(10px + env(safe-area-inset-bottom));padding:8px 0 0;border-radius:28px;overflow:hidden;background:rgba(22,22,26,.86);-webkit-backdrop-filter:blur(28px) saturate(1.4);backdrop-filter:blur(28px) saturate(1.4);border:1px solid rgba(255,255,255,.1);box-shadow:0 20px 60px rgba(0,0,0,.45);transform:translateY(105%);transition:transform .55s cubic-bezier(.16,1,.3,1)}
+#wardsheet .wp{width:min(calc(100% - 20px),520px);max-height:46vh;display:flex;flex-direction:column;margin:0 0 calc(10px + env(safe-area-inset-bottom));padding:8px 0 0;border-radius:28px;overflow:hidden;transform:translateY(105%);transition:transform .55s cubic-bezier(.16,1,.3,1)}
 #wardsheet.open .wp{transform:translateY(var(--drag,0px))}
 #wardsheet.drag .wp{transition:none}
 #wardsheet .whead{flex:none;padding:0 20px 6px;touch-action:none}
 #wardsheet .grab{display:block;width:36px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:2px auto 12px}
-#wardsheet h4{margin:0;font-size:19px;font-weight:700;color:#f5f5f7;display:flex;justify-content:space-between;align-items:center;gap:12px;line-height:1.2}
-#wardsheet .wsub{margin:3px 0 0;font-size:13px;color:rgba(235,235,245,.6)}
-#wardsheet .wall{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:4px 0;color:rgba(235,235,245,.75);font:500 14px/1 inherit;font-family:inherit;transition:opacity .25s}
-#wardsheet .wall svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#wardsheet h4{margin:0;font-size:19px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:12px;line-height:1.2}
+#wardsheet .wsub{margin:3px 0 0;font-size:13px;color:var(--dim)}
+#wardsheet .wall{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 0;color:var(--fc,var(--ink));font:600 14px/1 inherit;font-family:inherit;transition:opacity .25s,transform .25s}
+#wardsheet .wall:active{transform:scale(.94)}
+#wardsheet .wall svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #wardsheet .wall[hidden]{display:inline-flex;opacity:0;pointer-events:none}
 #wardsheet .wlist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 14px;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 10px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(to bottom,transparent,#000 10px,#000 calc(100% - 14px),transparent)}
-#wardsheet h5{margin:14px 0 2px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(235,235,245,.45)}
-.wrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;color:#f5f5f7;font-size:16px;border-bottom:1px solid rgba(255,255,255,.07)}
+#wardsheet h5{margin:14px 0 2px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.wrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;color:var(--ink);font-size:16px;border-bottom:1px solid rgba(127,127,127,.14)}
 .wrow:last-of-type{border-bottom:0}
 .wrow span{transition:opacity .25s}.wrow.off span{opacity:.45}
 #wardsheet.open :is(.wrow,h5){animation:wIn .5s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--i,0) * 30ms + 80ms)}
 @keyframes wIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-#wardsheet input.wsw{appearance:none;-webkit-appearance:none;width:51px!important;height:31px!important;min-height:0!important;min-width:51px;padding:0!important;border:0!important;border-radius:999px;background:rgba(120,120,128,.32);position:relative;flex:none;transition:background .25s;margin:0;box-shadow:none!important;outline:none}
-#wardsheet input.wsw::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .28s cubic-bezier(.3,1.3,.5,1)}
-#wardsheet input.wsw:checked{background:#34c759}#wardsheet input.wsw:checked::after{transform:translateX(20px)}
-#wardsheet .wnote{margin:12px 0 0;font-size:12px;color:rgba(235,235,245,.45)}
+[data-tone=light] #wardsheet .grab{background:rgba(0,0,0,.18)}
+/* iPhone-style switch from real elements (Safari doesn't draw pseudo-elements on checkboxes, the knob vanished) */
+#wardsheet .wsw{position:relative;flex:none;width:51px;height:31px}
+#wardsheet .wsi{position:absolute;inset:0;width:100%!important;height:100%!important;min-height:0!important;margin:0;opacity:0;z-index:2;cursor:pointer}
+#wardsheet .wsw .tr{position:absolute;inset:0;border-radius:999px;background:rgba(120,120,128,.32);transition:background .25s}
+#wardsheet .wsw .kn{position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.04);transition:transform .28s cubic-bezier(.3,1.3,.5,1)}
+#wardsheet .wsi:checked ~ .tr{background:#34c759}
+#wardsheet .wsi:checked ~ .kn{transform:translateX(20px)}
+#wardsheet .wsi:focus-visible ~ .tr{outline:2px solid #34c759;outline-offset:2px}
+[data-tone=light] #wardsheet .wsw .tr{background:rgba(120,120,128,.18)}
+[data-tone=light] #wardsheet .wsi:checked ~ .tr,#wardsheet .wsi:checked ~ .tr{background:#34c759}
+#wardsheet .wnote{margin:12px 0 0;font-size:12px;color:var(--dim)}
 /* everything else makes room while the wardrobe is open */
 body :is(header,nav,#caption,#chips,.chips,#wardbtn,#gplay){transition:opacity .35s ease,transform .45s cubic-bezier(.16,1,.3,1)}
 body.wardopen header{opacity:0;transform:translateY(-16px);pointer-events:none}
@@ -1376,6 +1385,6 @@ html.rtltext :is(p,span,b,small,h3,h4,label,button,.note){unicode-bidi:plaintext
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1797069230"></script>
+<script src="app.js?v=1797070517"></script>
 </body>
 </html>

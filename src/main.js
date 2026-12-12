@@ -1442,7 +1442,7 @@ function renderWardSheet() {
   const sh = document.getElementById('wardsheet'); if (!sh || !wardList) return;
   const off = wardOff(current), by = {}; let i = 0;
   for (const p of wardList) (by[p.area] || (by[p.area] = [])).push(p);
-  sh.querySelector('.wlist').innerHTML = AREA_ORDER.filter(a => by[a]).map(a => `<h5 style="--i:${i++}">${a}</h5>` + by[a].map(p => `<label class="wrow${off[p.key] ? ' off' : ''}" style="--i:${i++}"><span>${esc(p.name)}</span><input type="checkbox" class="wsw" data-k="${esc(p.key)}" ${off[p.key] ? '' : 'checked'}></label>`).join('')).join('') + '<p class="wnote">Hair and body always stay.</p>';
+  sh.querySelector('.wlist').innerHTML = AREA_ORDER.filter(a => by[a]).map(a => `<h5 style="--i:${i++}">${a}</h5>` + by[a].map(p => `<label class="wrow${off[p.key] ? ' off' : ''}" style="--i:${i++}"><span>${esc(p.name)}</span><span class="wsw"><input type="checkbox" class="wsi" data-k="${esc(p.key)}" ${off[p.key] ? '' : 'checked'} aria-label="${esc(p.name)}"><i class="tr"></i><b class="kn"></b></span></label>`).join('')).join('') + '<p class="wnote">Hair and body always stay.</p>';
   const on = wardList.filter(p => !off[p.key]).length;
   sh.querySelector('.wsub').textContent = `${packOf(current).name || 'Her'} · ${on} of ${wardList.length} on`;
   sh.querySelector('.wall').hidden = on === wardList.length;
@@ -1452,11 +1452,11 @@ function openWardrobe() {
   let sh = document.getElementById('wardsheet');
   if (!sh) {
     sh = document.createElement('div'); sh.id = 'wardsheet';
-    sh.innerHTML = `<div class="wp"><div class="whead"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall" aria-label="Put everything back on"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>Reset</button></h4><p class="wsub"></p></div><div class="wlist"></div></div>`;
+    sh.innerHTML = `<div class="wp glass"><div class="whead"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall" aria-label="Put everything back on"><svg viewBox="0 0 24 24"><path d="M12 8.4V7.6c0-.6.4-1 .9-1.3A2.1 2.1 0 1 0 9.9 4.4"/><path d="M12 8.4 2.9 15.1a1.3 1.3 0 0 0 .8 2.4h16.6a1.3 1.3 0 0 0 .8-2.4z"/></svg>Dress up</button></h4><p class="wsub"></p></div><div class="wlist"></div></div>`;
     document.body.appendChild(sh);
     sh.addEventListener('click', e => { if (e.target.closest('.wall')) { store.set('ward_' + current, {}); refreshWardrobe(); return; } if (!e.target.closest('.wp')) closeWardrobe(); });
     sh.addEventListener('change', e => {
-      const c = e.target.closest('.wsw'); if (!c) return; const off = wardOff(current); if (c.checked) delete off[c.dataset.k]; else off[c.dataset.k] = true; store.set('ward_' + current, off);
+      const c = e.target.closest('.wsi'); if (!c) return; const off = wardOff(current); if (c.checked) delete off[c.dataset.k]; else off[c.dataset.k] = true; store.set('ward_' + current, off);
       try { navigator.vibrate && navigator.vibrate(8); } catch { }
       const row = c.closest('.wrow'); applyWardrobe(wardList, off); row.classList.toggle('off', !c.checked);
       const on = wardList.filter(p => !off[p.key]).length; sh.querySelector('.wsub').textContent = `${packOf(current).name || 'Her'} · ${on} of ${wardList.length} on`; sh.querySelector('.wall').hidden = on === wardList.length;

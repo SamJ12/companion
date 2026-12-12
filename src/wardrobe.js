@@ -37,8 +37,11 @@ export function scanWardrobe(root, adult) {
     const mats = [].concat(o.material);
     // one piece can hold several garments as different materials: then each material is its own garment
     const targets = mats.length > 1 ? mats.map((m, i) => ({ name: (m?.name || '') + ' ' + o.name, mesh: o, mat: m })) : [{ name: (o.name || '') + ' ' + (mats[0]?.name || ''), mesh: o, mat: null }];
+    // a piece split off a parent (Bikini - Top > Plane012_1) is judged with its parent's name too
+    const fam = (o.parent && o.parent !== root && !o.parent.isBone ? ' ' + o.parent.name : '');
     for (const t of targets) {
-      const n = t.name; if (!n.trim() || UNDER.test(n)) continue;
+      const n = t.name + fam; if (!n.trim() || UNDER.test(n)) continue;
+      if (/hair|wig|scalp/i.test(n) && !/hair_?(pin|clip|band|tie)|hairpin|hairclip|hairband/i.test(n)) continue;   // hair stays, even a "HairCap"
       let kind = KINDS.find(([r]) => r.test(n));
       if (!kind) { if (!adult || NOT_CLOTHES.test(n) || /^(mesh|object|geometry|default|root)?\s*\d*$/i.test(tidy(n))) continue; kind = [/$^/, 'Other', 'Other', false]; }
       if (kind[1] !== 'Other' && NOT_CLOTHES.test(n) && !kind[0].test(t.mat ? t.mat.name : o.name)) continue;   // "body_shirt": the garment word must be in its own name

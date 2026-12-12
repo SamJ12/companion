@@ -1422,6 +1422,72 @@ $('#langin').addEventListener('input', renderLangResults);
 $('#langin').addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('#langres [data-add]'); if (f) addLang(f.dataset.add); } });
 $('#langres').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) addLang(b.dataset.add); });
 renderLangs();
+const fitInput = Object.assign(document.createElement('input'), { type: 'file', hidden: true }); document.body.appendChild(fitInput);
+const HANGER = '<svg viewBox="0 0 24 24"><path d="M12 7.2a1.9 1.9 0 1 1 1.9-1.9c0 .9-.6 1.4-1.3 1.8-.4.3-.6.6-.6 1.1v.4"/><path d="M12 8.6 3.4 14.9c-.8.6-.4 1.9.6 1.9h16c1 0 1.4-1.3.6-1.9z"/></svg>';
+const fitThumb = (id, k) => store.get('fitth_' + k + '_' + id, null) || (k === 'base' ? thumbOf(chars().find(c => c.id === id) || {}) : null);
+function renderFits() {
+  const id = current, fits = fitsOf(id), worn = wornOf(id), col = portraitColor(id);
+  $('#fitbtn').hidden = fits.length < 2; $('#fitbtn').style.setProperty('--fc', col);
+  const list = $('#fitlist'); if (!list) return; list.style.setProperty('--fc', col);
+  list.innerHTML = fits.map(f => { const th = fitThumb(id, f.k), on = f.k === worn;
+    return `<div class="fit${on ? ' on' : ''}" data-k="${esc(f.k)}"><i class="ft" style="${th ? `background-image:url(${th})` : ''}">${th ? '' : HANGER}</i>
+      <span class="fm"><input class="fn" value="${esc(f.name)}" aria-label="Outfit name" maxlength="28" data-noi18n><small>${f.k === 'base' ? 'Her own model' : f.file ? esc(f.file) : ''}</small></span>
+      <button type="button" class="fw">${on ? 'Wearing' : 'Wear'}</button>${f.k === 'base' ? '' : `<button type="button" class="fx" aria-label="Remove ${esc(f.name)}">×</button>`}</div>`; }).join('');
+  $('#fitadd').hidden = fits.length >= MAX_FITS;
+  $('#fitnote').textContent = fits.length >= MAX_FITS ? `${MAX_FITS} outfits is the most. Remove one (×) to add another.` : 'The same character in other clothes: add her model in another outfit. Tap a name to rename it. With two or more, the hanger button shows on the main screen.';
+}
+let fitBusy = false, fitNext = null;
+async function wearFit(k, force = false) {
+  const id = current; if (fitBusy) { fitNext = k; return; }   // still changing: put this one on right after
+  if ((!force && k === wornOf(id)) || !loadedId) return;
+  const c = chars().find(x => x.id === id); fitBusy = true; store.set('worn_' + id, k);
+  const url = await modelUrl(c);
+  if (!url) { store.set('worn_' + id, 'base'); fitBusy = false; toast('That outfit file is missing.'); return renderFits(); }
+  renderFits(); renderFitSheet();
+  switching = true; try { await loadModel(url, null); } finally { switching = false; fitBusy = false; }
+  if (fitNext && fitNext !== k && current === id) { const n = fitNext; fitNext = null; return wearFit(n); } fitNext = null;
+  toast(fitsOf(id).find(f => f.k === k)?.name || 'Outfit', 1600); renderFitSheet(); renderModelRow?.(id); setTimeout(closeFitSheet, 500);
+  // her picture in this outfit, for the hanger list (once she's fully loaded)
+  setTimeout(() => { if (current !== id || wornOf(id) !== k) return; const t = avatar.snapshot(240, 320, portraitColor(id), true); if (t) { store.set('fitth_' + k + '_' + id, t); renderFits(); renderFitSheet(); } }, 1800);
+}
+$('#fitlist').addEventListener('click', e => {
+  const row = e.target.closest('.fit'); if (!row) return; const k = row.dataset.k;
+  if (e.target.closest('.fw')) return wearFit(k);
+  if (e.target.closest('.fx')) {
+    const f = fitsOf(current).find(x => x.k === k); if (!f || !confirm(`Remove the outfit “${f.name}”? Its model file is deleted from this phone.`)) return;
+    const id = current, wasWorn = wornOf(id) === k;
+    setFits(id, fitsOf(id).filter(x => x.k !== k)); idb('readwrite', st => st.delete('m:' + id + '~' + k)).catch(() => { }); store.set('fitth_' + k + '_' + id, null);
+    if (wasWorn) wearFit('base', true);
+    renderFits();
+  }
+});
+$('#fitlist').addEventListener('change', e => { const inp = e.target.closest('.fn'); if (!inp) return; const k = inp.closest('.fit').dataset.k, l = fitsOf(current), f = l.find(x => x.k === k); if (f) { f.name = inp.value.trim() || f.name; setFits(current, l); renderFits(); } });
+$('#fitlist').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.fn')) e.target.blur(); });
+$('#fitadd').addEventListener('click', () => { fitInput.value = ''; fitInput.click(); });
+fitInput.addEventListener('change', async () => {
+  const f = fitInput.files?.[0]; if (!f) return;
+  if (!isModel(f)) return toast('Pick a 3D model file (.vrm, .glb, .fbx, .zip…).');
+  const id = current, k = 'f' + Date.now().toString(36), name = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28) || 'New outfit';
+  await putModel(id + '~' + k, f.name, f);
+  setFits(id, [...fitsOf(id), { k, name, file: f.name }]); renderFits();
+  toast(`Added “${name}”. Putting it on…`, 2000); wearFit(k);
+});
+// the hanger: a quick picker with a picture of each outfit
+function renderFitSheet() {
+  const sh = document.getElementById('fitsheet'); if (!sh) return;
+  const id = current, worn = wornOf(id);
+  sh.querySelector('.fprow').innerHTML = fitsOf(id).map(f => { const th = fitThumb(id, f.k);
+    return `<button type="button" class="fpc${f.k === worn ? ' on' : ''}${fitBusy && f.k === worn ? ' busy' : ''}" data-k="${esc(f.k)}"><span class="pic" style="${th ? `background-image:url(${th})` : ''}"><i></i>${th ? '' : HANGER}</span><b data-noi18n>${esc(f.name)}</b><small>${f.k === worn ? (fitBusy ? 'Changing…' : 'Wearing') : 'Tap to wear'}</small></button>`; }).join('');
+}
+function openFitSheet() {
+  let sh = document.getElementById('fitsheet');
+  if (!sh) { sh = document.createElement('div'); sh.id = 'fitsheet'; sh.innerHTML = `<div class="fp glass"><h4>Outfits<small>${esc(packOf(current).name || '')}</small></h4><div class="fprow"></div></div>`; document.body.appendChild(sh);
+    sh.addEventListener('click', e => { const c = e.target.closest('.fpc'); if (c) return wearFit(c.dataset.k); if (!e.target.closest('.fp')) closeFitSheet(); }); }
+  sh.querySelector('h4 small').textContent = packOf(current).name || '';
+  sh.style.setProperty('--fc', portraitColor(current)); renderFitSheet(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open'));
+}
+function closeFitSheet() { const sh = document.getElementById('fitsheet'); if (!sh) return; sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 260); }
+$('#fitbtn').addEventListener('click', openFitSheet);
 function renderVis() { $$('#vis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === (prefs.quality || 'auto'))); $('#visnote').textContent = VIS_NOTES[prefs.quality || 'auto']; }
 $('#vis').addEventListener('click', async e => {
   const b = e.target.closest('[data-q]'); if (!b) return;
@@ -1430,12 +1496,7 @@ $('#vis').addEventListener('click', async e => {
   if (avatar.texTier() !== was && loadedId && !switching) { const c = chars().find(x => x.id === loadedId), url = c && await modelUrl(c); if (url) { switching = true; await loadModel(url, null); switching = false; } }
 });
 avatar.setQuality(prefs.quality || 'auto');
-// TEST: eye lock on/off (remembered): her eyes aim straight at the camera
-{ const b = $('#eyebtn'), set = on => { avatar.setEyeLock(on); b.setAttribute('aria-pressed', on); store.set('eyelock', on); };
-  set(store.get('eyelock', true)); b.addEventListener('click', () => { set(!avatar.eyeLock); toast((avatar.eyeLock ? 'Eye lock on' : 'Eye lock off') + ' · ' + (avatar.eyeInfo || ''), 5000); }); }
-// TEST: hero light on/off (remembered), so you can compare on your phone
-{ const b = $('#hlbtn'), set = on => { avatar.setHero(on); b.setAttribute('aria-pressed', on); store.set('herolight', on); };
-  set(!!store.get('herolight', false)); b.addEventListener('click', () => { set(!avatar.hero); toast(avatar.hero ? 'Hero light on' : 'Hero light off', 1400); }); }
+avatar.setEyeLock(true);   // her eyes always look into the lens
 $('#locchk').addEventListener('change', async e => {
   prefs.locate = e.target.checked; store.set('prefs5', prefs);
   if (!prefs.locate) { place = null; try { localStorage.removeItem('cmp_place'); } catch { } return; }
@@ -1504,7 +1565,15 @@ function renderCards() {
   }).join('') +
     `<button class="card add" id="newchar" type="button"><div><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b style="color:#fff">New character</b><br><span class="note">Model, personality, voice</span></div></button>`;
 }
+// ---------- Outfits: the same character in other clothes. 'base' is her own model; others live beside it.
+const MAX_FITS = 6;
+const fitsOf = id => store.get('outfits_' + id, null) || [{ k: 'base', name: 'Original' }];
+const setFits = (id, l) => store.set('outfits_' + id, l);
+const wornOf = id => { const k = store.get('worn_' + id, 'base'); return fitsOf(id).some(f => f.k === k) ? k : 'base'; };
+const modelKey = id => wornOf(id) === 'base' ? id : id + '~' + wornOf(id);   // IndexedDB key of the file she wears now
 async function modelUrl(c) {
+  const k = wornOf(c.id);
+  if (k !== 'base') { const r = await getModel(c.id + '~' + k); if (r?.blob) return URL.createObjectURL(r.blob); }
   if (c.model === 'builtin') return 'default';
   const rec = await getModel(c.id);
   return rec?.blob ? URL.createObjectURL(rec.blob) : null;
@@ -1532,7 +1601,7 @@ function activate(id, browse = false) {
   loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
   firstFor = null; setTimeout(() => { if ($('#loading').classList.contains('done')) firstBatch(); }, 1500);
   bond = new Bond(id); life = new Life(id); mday = new MoodDay(id); pendingQ = null; pendingChoices = null; history = bond.history(); secretUsed = false; lastDance = null; renderMoodCard();
-  applyCharVoice(id); applyLightMode();
+  applyCharVoice(id); applyLightMode(); renderFits();
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
   if (!browse && !store.get(TK + id, null)) setTimeout(() => { if (current !== id || loadedId !== id) return; const t = avatar.snapshot(300, 400, portraitColor(id), true); if (t) { try { for (const v of [2, 3, 4]) localStorage.removeItem('cmp_thumb' + v + '_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);
 }
@@ -1553,13 +1622,13 @@ function askForModel(c) { wantModelFor = c.id; toast(`Pick ${c.name}'s model fil
 linkInput.addEventListener('change', async () => {
   const f = linkInput.files[0], id = wantModelFor; if (!f || !id) return;
   if (!isModel(f)) return toast('That isn\'t a 3D model. Use .vrm, .glb, .fbx, .pmx, or a .zip / .7z / .rar with one inside.');
-  const prev = await getModel(id), swap = !!prev?.blob;   // she already had a model: this is a swap, everything else stays
+  const mk = modelKey(id), prev = await getModel(mk), swap = !!prev?.blob;   // she already had a model: this is a swap, everything else stays
   const ui = swap && id === current ? swapUI(f) : null;
-  await putModel(id, f.name, f); linked[id] = true;
+  await putModel(mk, f.name, f); linked[id] = true;
   if (swap) { try { for (const k of [TK, 'thumb4_', 'thumb3_', 'thumb2_', 'hero4_', 'hero3_']) localStorage.removeItem('cmp_' + k + id); } catch { } }   // her pictures get retaken with the new model
   const ok = await switchTo(id, { quiet: swap }); avatar.onStage = null;
   if (ok) { if (swap) { ui ? ui.done() : renderModelRow(id); toast(`${packOf(id).name} has her new model. Everything else stayed.`); renderCards(); } else hello(); }
-  else if (swap) { ui?.fail(); await idb('readwrite', st => st.put(prev, 'm:' + id)).catch(() => { }); toast('That model didn\'t load, so she kept her old one.', 6000); await switchTo(id, { quiet: true }); renderModelRow(id); }
+  else if (swap) { ui?.fail(); await idb('readwrite', st => st.put(prev, 'm:' + mk)).catch(() => { }); toast('That model didn\'t load, so she kept her old one.', 6000); await switchTo(id, { quiet: true }); renderModelRow(id); }
   else { linked[id] = false; renderCards(); }
 });
 // TEMPORARY: a quick − on each card to wipe a character (and her model) without opening her first
@@ -1641,14 +1710,14 @@ let swapBusy = false;   // while the swap bar is showing, the row is the bar's
 async function renderModelRow(id) {
   if (swapBusy) return;
   $('#mgrp').style.setProperty('--mc', portraitColor(id));
-  const rec = await getModel(id); if (id !== current) return;
+  const rec = await getModel(modelKey(id)); if (id !== current) return;
   const mb = rec?.blob ? rec.blob.size / 1048576 : 0;
   $('#mname').textContent = rec?.name || 'No model file';
   $('#msub').textContent = rec?.blob ? `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB${rec.at ? ' · added ' + new Date(rec.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}` : 'Tap Swap to add one';
 }
 function renderDelZone() {
   const c = packOf(current), shibu = current === 'shibu', t = thumbOf(c);
-  $('#mgrp').hidden = shibu; if (!shibu) renderModelRow(current);
+  $('#mgrp').hidden = shibu; if (!shibu) renderModelRow(current); renderFits();
   $('#delface').innerHTML = t ? `<img src="${t}" alt="">` : esc(c.name[0] || '?');
   $('#deltitle').textContent = shibu ? `Start over with ${c.name}` : `Delete ${c.name}`;
   $('#delsub').textContent = shibu ? `${c.name} is built in, so she stays. This erases everything you two have.` : `Gone from this phone for good. This can't be undone.`;

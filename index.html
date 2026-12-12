@@ -923,14 +923,11 @@ body.typing #chips{display:none}
 /* ---------- Mind Cards (game.js) ---------- */
 #gplay{position:fixed;right:14px;top:calc(var(--st) + 74px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;z-index:3;color:var(--ink);transition:opacity .3s,transform .3s}
 #gplay svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
-#eyebtn{position:fixed;right:14px;top:calc(var(--st) + 176px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;z-index:3;color:var(--ink);transition:opacity .3s,background .3s,color .3s}
-#eyebtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
-#eyebtn[aria-pressed=true]{background:#30d158;color:#062b12;border-color:transparent}
-body.paged #eyebtn,body.carded #eyebtn,body.typing #eyebtn,body.game #eyebtn{opacity:0;pointer-events:none}
-#hlbtn{position:fixed;right:14px;top:calc(var(--st) + 126px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;z-index:3;color:var(--ink);transition:opacity .3s,transform .3s,background .3s,color .3s}
-#hlbtn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
-#hlbtn[aria-pressed=true]{background:#ffd60a;color:#1a1400;border-color:transparent}
-body.paged #hlbtn,body.carded #hlbtn,body.typing #hlbtn,body.game #hlbtn,
+#fitbtn{position:fixed;right:14px;top:calc(var(--st) + 126px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;z-index:3;color:var(--ink);transition:opacity .3s,background .3s,color .3s}
+#fitbtn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+#fitbtn[hidden]{display:none}
+body.paged #fitbtn,body.carded #fitbtn,body.typing #fitbtn,body.game #fitbtn{opacity:0;pointer-events:none}
+
 body.paged #gplay,body.carded #gplay,body.typing #gplay,body.game #gplay{opacity:0;pointer-events:none;transform:scale(.8)}
 body.game header{opacity:0;pointer-events:none;transform:translateY(-16px);transition:opacity .35s,transform .45s cubic-bezier(.22,1,.36,1)}
 header{transition:opacity .35s,transform .45s cubic-bezier(.22,1,.36,1)}
@@ -1169,6 +1166,39 @@ body.game #gask.on~#caption,body.game:has(#gask.on) #caption{opacity:0}
 #langwait b{display:block;font-size:20px;font-weight:700;margin-bottom:8px}#langwait small{display:block;max-width:280px;margin:0 auto;min-height:40px;color:rgba(255,255,255,.78);font-size:15px;line-height:1.35;transition:opacity .25s}
 #langwait .lbar{width:220px;height:4px;border-radius:4px;background:rgba(255,255,255,.15);margin:16px auto 0;overflow:hidden}#langwait .lbar i{display:block;height:100%;width:0;background:#5e5ce6;transition:width .4s}
 html.rtltext :is(p,span,b,small,h3,h4,label,button,.note){unicode-bidi:plaintext}
+
+/* Outfits */
+.fits{display:grid;gap:8px}
+.fit{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 8px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.fit.on{border-color:var(--fc,#f2557f);background:color-mix(in srgb,var(--fc,#f2557f) 16%,transparent)}
+.fit .ft{width:44px;height:58px;border-radius:10px;flex:none;background:rgba(255,255,255,.08) center/cover;display:grid;place-items:center;color:var(--dim)}
+.fit .ft svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6}
+.fit .fm{flex:1;min-width:0;display:grid;gap:2px}
+.fit .fn{font-weight:600;font-size:15px;color:var(--ink);background:none;border:0;padding:2px 0;font-family:inherit;outline:none;min-width:0;width:100%;border-bottom:1px dashed transparent}
+.fit .fn:focus{border-bottom-color:var(--dim)}
+.fit small{font-size:12px;color:var(--dim)}
+.fit .fw{border:0;border-radius:999px;padding:8px 14px;background:var(--fc,#f2557f);color:#fff;font:600 13px inherit;font-family:inherit;flex:none}
+.fit.on .fw{background:transparent;color:var(--fc,#f2557f);padding:8px 6px}
+.fit .fx{width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:var(--dim);font-size:18px;flex:none}
+[data-tone=light] .fit,[data-tone=light] .fit .ft,[data-tone=light] .fit .fx{background:rgba(0,0,0,.04);border-color:rgba(0,0,0,.08)}
+/* the outfit picker (hanger button) */
+#fitsheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.35);opacity:0;transition:opacity .25s}
+#fitsheet.open{opacity:1}
+#fitsheet .fp{width:min(100%,520px);margin:0 10px calc(10px + env(safe-area-inset-bottom));padding:16px 0 14px;border-radius:26px;transform:translateY(30px);transition:transform .32s cubic-bezier(.2,.9,.3,1.1)}
+#fitsheet.open .fp{transform:none}
+#fitsheet h4{margin:0 18px 12px;font-size:17px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;align-items:center}
+#fitsheet h4 small{font-size:13px;font-weight:500;color:var(--dim)}
+.fprow{display:flex;gap:12px;overflow-x:auto;padding:4px 18px 6px;scroll-snap-type:x mandatory;scrollbar-width:none}.fprow::-webkit-scrollbar{display:none}
+.fpc{flex:none;width:118px;scroll-snap-align:start;border:0;background:none;padding:0;text-align:left;font-family:inherit;color:var(--ink)}
+.fpc .pic{width:118px;height:158px;border-radius:18px;background:rgba(255,255,255,.08) center/cover;position:relative;outline:2px solid transparent;outline-offset:2px;transition:outline-color .2s,transform .2s;display:grid;place-items:center;color:var(--dim)}
+.fpc .pic svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.5}
+.fpc.on .pic{outline-color:var(--fc,#f2557f)}
+.fpc:active .pic{transform:scale(.96)}
+.fpc .pic i{position:absolute;right:8px;top:8px;width:22px;height:22px;border-radius:50%;background:var(--fc,#f2557f);display:none}
+.fpc.on .pic i{display:block}.fpc .pic i::after{content:"";position:absolute;left:8px;top:4px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.fpc b{display:block;margin-top:8px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fpc small{display:block;font-size:12px;color:var(--dim)}
+.fpc.busy .pic::before{content:"";position:absolute;inset:0;border-radius:18px;background:rgba(0,0,0,.35)}
 </style>
 </head>
 <body>
@@ -1188,8 +1218,7 @@ html.rtltext :is(p,span,b,small,h3,h4,label,button,.note){unicode-bidi:plaintext
 </header>
 
 <!-- TEST: starts Mind Cards (the guessing game) -->
-<button id="eyebtn" class="glass" aria-label="Eye lock (test)" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg></button>
-<button id="hlbtn" class="glass" aria-label="Hero light (test)" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg></button>
+<button id="fitbtn" class="glass" aria-label="Outfits" hidden><svg viewBox="0 0 24 24"><path d="M12 7.2a1.9 1.9 0 1 1 1.9-1.9c0 .9-.6 1.4-1.3 1.8-.4.3-.6.6-.6 1.1v.4"/><path d="M12 8.6 3.4 14.9c-.8.6-.4 1.9.6 1.9h16c1 0 1.4-1.3.6-1.9z"/></svg></button>
 <button id="gplay" class="glass" aria-label="Play Mind Cards"><svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="10" height="14" rx="2" transform="rotate(-10 8.5 13)"/><rect x="10.5" y="4" width="10" height="14" rx="2" transform="rotate(8 15.5 11)"/></svg></button>
 <div id="caption" class="glass off"></div>
 
@@ -1211,6 +1240,10 @@ html.rtltext :is(p,span,b,small,h3,h4,label,button,.note){unicode-bidi:plaintext
       <div class="mbar" id="mbar" hidden><i></i></div>
       <div class="mkeeps"><span>Memories</span><span>Bond</span><span>Chats</span><span>Voice</span><span>Look &amp; scene</span></div>
       <p class="note">Only the 3D model changes. Everything else about her stays.</p></div>
+    <div class="grp" id="fitgrp"><h3>Outfits</h3>
+      <div class="fits" id="fitlist"></div>
+      <button type="button" class="lnew" id="fitadd">+ Add an outfit</button>
+      <p class="note" id="fitnote">The same character in other clothes: add her model in another outfit. Tap a name to rename it. With two or more, the hanger button shows on the main screen.</p></div>
     <div class="grp"><h3>What this model supports</h3><ul id="rig"></ul><p class="note">Missing parts are filled in automatically so every model can talk and emote.</p></div>
     <div class="grp delzone" id="delzone">
       <div class="delhead"><div class="delface" id="delface"></div><div><b id="deltitle"></b><span id="delsub"></span></div></div>
@@ -1350,6 +1383,6 @@ html.rtltext :is(p,span,b,small,h3,h4,label,button,.note){unicode-bidi:plaintext
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1797038894"></script>
+<script src="app.js?v=1797040562"></script>
 </body>
 </html>

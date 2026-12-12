@@ -683,7 +683,13 @@ export class Avatar {
       sg.putImageData(d, 0, 0); }
     g.filter = 'contrast(1.06) saturate(1.1)'; g.drawImage(sharp, 0, 0); g.filter = 'none';
     g.globalCompositeOperation = 'screen'; g.globalAlpha = this.realistic ? 0.18 : 0.07; g.filter = `blur(${Math.round(w / 90)}px) brightness(1.1)`; g.drawImage(big, 0, 0, w, h);
-    g.filter = 'none'; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.filter = 'none'; g.globalAlpha = 1;
+    // soft edges on every side: her glow fades out inside the picture instead of being sliced off at its border
+    g.globalCompositeOperation = 'destination-in';
+    for (const [x0, y0, x1, y1] of [[0, 0, w * 0.14, 0], [w, 0, w * 0.86, 0], [0, 0, 0, h * 0.1], [0, h, 0, h * 0.9]]) {
+      const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    }
+    g.globalCompositeOperation = 'source-over';
     return c.toDataURL('image/webp', 0.92);
   }
   snapshot(w = 300, h = 400, color = null, smile = false) {

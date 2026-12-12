@@ -1185,12 +1185,12 @@ const HERO_POSES = {
   cheek: { rightUpperArm: [0, 0, -72], rightLowerArm: [0, 152, 0], leftUpperArm: [0, 0, 70], head: [0, 0, -14], neck: [0, 0, -4] },
 };
 function heroShot(id) {   // today's pose for her, made once and kept for the day
-  const k = 'hero4_' + id, day = dayKey(), cached = store.get(k, null);
+  const k = 'hero5_' + id, day = dayKey(), cached = store.get(k, null);   // v5: soft edges (v4 could show a hard cut)
   if (cached && cached.day === day && cached.img) return cached.img;
   if (id !== current || id !== loadedId || !avatar.vrm || switching) return cached?.img || thumbOf(packOf(id)) || null;
   const names = Object.keys(HERO_POSES), pose = names[(Math.abs([...day + id].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7))) % names.length];
   let img = null; try { img = avatar.posedShot(HERO_POSES[pose], 720, 900, { happy: 0.42, relaxed: 0.25 }, portraitColor(id)); /* eyes open, warm smile, looking at you */ } catch { }
-  if (img) { try { localStorage.removeItem('cmp_' + k); localStorage.removeItem('cmp_hero_' + id); localStorage.removeItem('cmp_hero2_' + id); localStorage.removeItem('cmp_hero3_' + id); } catch { } store.set(k, { day, img }); }
+  if (img) { try { localStorage.removeItem('cmp_' + k); localStorage.removeItem('cmp_hero4_' + id); localStorage.removeItem('cmp_hero_' + id); localStorage.removeItem('cmp_hero2_' + id); localStorage.removeItem('cmp_hero3_' + id); } catch { } store.set(k, { day, img }); }
   return img || cached?.img || null;
 }
 function renderHero(c, l, f) {
@@ -1637,7 +1637,7 @@ linkInput.addEventListener('change', async () => {
   const prev = await getModel(id), swap = !!prev?.blob;   // she already had a model: this is a swap, everything else stays
   const ui = swap && id === current ? swapUI(f) : null;
   await putModel(id, f.name, f); linked[id] = true;
-  if (swap) { try { for (const k of [TK, 'thumb4_', 'thumb3_', 'thumb2_', 'hero4_', 'hero3_']) localStorage.removeItem('cmp_' + k + id); } catch { } }   // her pictures get retaken with the new model
+  if (swap) { try { for (const k of [TK, 'thumb4_', 'thumb3_', 'thumb2_', 'hero5_', 'hero4_', 'hero3_']) localStorage.removeItem('cmp_' + k + id); } catch { } }   // her pictures get retaken with the new model
   const ok = await switchTo(id, { quiet: swap }); avatar.onStage = null;
   if (ok) { if (swap) { ui ? ui.done() : renderModelRow(id); toast(`${packOf(id).name} has her new model. Everything else stayed.`); renderCards(); } else hello(); }
   else if (swap) { ui?.fail(); await idb('readwrite', st => st.put(prev, 'm:' + id)).catch(() => { }); toast('That model didn\'t load, so she kept her old one.', 6000); await switchTo(id, { quiet: true }); renderModelRow(id); }

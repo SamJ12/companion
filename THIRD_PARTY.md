@@ -50,3 +50,9 @@ fonts/fredoka-*.woff2, SIL Open Font License 1.1. See fonts/fredoka-LICENSE.txt.
 
 ## Instrument Serif (font)
 fonts/instrument-serif-latin-400-italic.woff2, SIL Open Font License 1.1. See fonts/instrument-serif-LICENSE.txt.
+
+## Fraunces (font)
+fonts/fraunces-latin-600-italic.woff2, SIL Open Font License 1.1. See fonts/fraunces-LICENSE.txt.
+
+## Familjen Grotesk (font)
+fonts/familjen-grotesk-latin-600-normal.woff2, SIL Open Font License 1.1. See fonts/familjen-grotesk-LICENSE.txt.

@@ -2623,6 +2623,7 @@ game = createGame({
 });
 dance = createDance({
   avatar, voice, store, toast, confetti, select: t => select(t), xp: n => addXP(n),
+  db: { get: k => idb('readonly', st => st.get(k)), put: (k, v) => idb('readwrite', st => st.put(v, k)), del: k => idb('readwrite', st => st.delete(k)) },   // your dance songs stay on this phone
   accent: () => { const c = packOf(current) || {}; return /^#[0-9a-f]{6}$/i.test(c.accent || '') ? c.accent : '#ff7aa8'; },
   say: async line => { gameTalk = true; try { voice.unlock(); await perform(line); } finally { gameTalk = false; } },
   musicOff: () => fadeOutMusic(1.6), musicOn: () => { setMusicFor(current); },

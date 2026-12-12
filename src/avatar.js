@@ -476,7 +476,7 @@ export class Avatar {
     }
     return best;
   }
-  play(name, fade = 0.6) {
+  play(name, fade = 0.6, fromStart = false) {
     const clip = this.clips?.[name]; if (!clip || !this.mixer) return;
     const next = this.mixer.clipAction(clip);
     if (this.action === next && next.isRunning()) return;
@@ -484,7 +484,7 @@ export class Avatar {
     next.setEffectiveTimeScale(1).setEffectiveWeight(1);
     const from = this.action;
     if (from && from !== next) next.crossFadeFrom(from, fade, false); else next.fadeIn(fade);
-    if (from && from !== next) { const t = this.mmStart(clip, 0, clip.duration, true); if (t != null) next.time = t; }
+    if (from && from !== next && !fromStart) { const t = this.mmStart(clip, 0, clip.duration, true); if (t != null) next.time = t; }   // everyday clips: start at the closest pose
     next.play();
     this.action = next; this.animActive = true; this.since = 0; this.onceDone = null;
   }
@@ -992,7 +992,7 @@ export class Avatar {
     this.perfLoops = 1;   // every dance/gesture plays exactly once
     // one-shot clips (not made to loop) play once and hold their last frame while blending back: never a jump to the start
     if (clip.userData?.once) this.playOnce(name, 0.6, () => this._performDone());
-    else this.play(name, 0.6);
+    else this.play(name, 0.6, true);   // dances and gestures always from their first frame, so they play their full length
     this.perfStay = stay;
     if (!stay) this.setFraming('full');
     return true;

@@ -225,8 +225,9 @@ async function levelUp(l, test = false) {
   try { navigator.vibrate && navigator.vibrate([30, 60, 30, 60, 140]); } catch { }
   voice.stop(); const my = ++runId;
   const [l1, l2, l3] = LV_LINES(l);
+  // level up: the Northern Soul spin, then the blown kiss (another dance only if the spin isn't loaded)
   const all = Object.keys(DANCE_INFO).filter(d => avatar.clips?.[d] && d !== lastDance);
-  const d = all[Math.floor(Math.random() * all.length)];
+  const d = avatar.clips?.northern_soul_spin ? 'northern_soul_spin' : all[Math.floor(Math.random() * all.length)];
   // the dance starts right away; her lines play over it, and the blown kiss at the end gets its "Mwah!"
   avatar.setEmotion('happy', 1); setMood('happy');
   if (d) { lastDance = d; avatar.perform(d, 1, 'gesture_blow_kiss'); }

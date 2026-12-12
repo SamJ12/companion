@@ -1443,7 +1443,7 @@ function refreshWardrobe() {
   $('#wardbtn').hidden = !wardList.length; $('#wardbtn').classList.toggle('some', wardList.some(p => wardOff(current)[p.key]));
   renderWardSheet();
 }
-const AREA_ORDER = ['Head', 'Top', 'Bottom', 'Legs', 'Feet', 'Accessories', 'Other'];
+const AREA_ORDER = ['Head', 'Top', 'Bottom', 'Underwear', 'Legs', 'Feet', 'Accessories', 'Other'];
 function renderWardSheet() {
   const sh = document.getElementById('wardsheet'); if (!sh || !wardList) return;
   const off = wardOff(current), by = {}; let i = 0;

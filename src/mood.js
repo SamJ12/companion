@@ -131,6 +131,13 @@ export class MoodDay {
     const finished = this.s.pts >= 100 && !this.s.done; if (finished) this.finish();
     this.save(); return finished ? 'done' : p;
   }
+  // a fixed step toward making her day (a finished dance)
+  bump(p) {
+    if (!this.s || this.s.done || p <= 0) return 0;
+    this.s.pts = Math.min(100, this.s.pts + Math.round(p)); this.s.touched = true;
+    const finished = this.s.pts >= 100; if (finished) this.finish();
+    this.save(); return finished ? 'done' : p;
+  }
   prompt() {
     if (!this.s) return '';
     const cold = this.s.cold && this.s.pts < 30 ? ' Also: yesterday they didn\'t really show up for you when you needed it, so you start a little cooler and more guarded today (not dramatic, just a bit distant) until they make an effort.' : '';

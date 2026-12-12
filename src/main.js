@@ -268,12 +268,12 @@ function startStage(name) {
 let stageDone = null;
 avatar.onStageEnd = () => { stage = null; stageQuietUntil = Date.now() + 8000; const d = stageDone; stageDone = null; d && d(); };
 // play a staged moment from the story and wait for it to finish (she speaks her line after)
-function runStage(kind) {
+function runStage(kind, pickKiss) {
   return new Promise(res => {
     let ok = false;
     if (kind === 'kick') { startStage('kick'); ok = avatar.kickCamera('test_kick_cam'); if (ok) { bond.rel.lastKick = Date.now(); kickLog().push(Date.now()); bond.rel.angerLog = []; touch.n = 0; } }
     else {
-      const close = kissCloseOk() && Math.random() < 0.6;
+      const close = pickKiss ? pickKiss === 'close' : kissCloseOk() && Math.random() < 0.6;
       startStage(close ? 'kiss close' : 'kiss cam'); kissMode = close ? 'close' : 'grab'; if (!close) readyKissSound();
       ok = close ? avatar.kissClose('test_kiss_cam') : avatar.grabKiss('test_kiss_cam');
       if (ok) { bond.rel.lastKiss = Date.now(); bond.rel.kisses = (bond.rel.kisses || 0) + 1; }
@@ -2658,19 +2658,49 @@ game = createGame({
   prompt: t => { const m = $('#msg'); if (!m.dataset.ph) m.dataset.ph = m.placeholder; m.placeholder = t || m.dataset.ph; },
 });
 dance = createDance({
-  avatar, voice, store, toast, confetti, select: t => select(t), xp: n => addXP(n),
+  avatar, voice, store, toast, confetti, select: t => select(t), xp: n => addXP(n), reward: r => danceReward(r), leave: () => danceLeave(),
   db: { get: k => idb('readonly', st => st.get(k)), put: (k, v) => idb('readwrite', st => st.put(v, k)), del: k => idb('readwrite', st => st.delete(k)) },   // your dance songs stay on this phone
   accent: () => { const c = packOf(current) || {}; return /^#[0-9a-f]{6}$/i.test(c.accent || '') ? c.accent : '#ff7aa8'; },
   say: async line => { gameTalk = true; try { voice.unlock(); await perform(line); } finally { gameTalk = false; } },
   musicOff: () => fadeOutMusic(1.6), musicOn: () => { setMusicFor(current); },
 });
+// ---------- Dance rewards: only a finished song counts. XP and a step toward her day for any grade; B or better adds
+// Spark, a little attachment and a kiss, bigger the harder the song. The kiss waits until you're back home with her.
+const DANCE_R = { easy: { xp: 6, mood: 8, spark: [4, 6, 10], aff: 1 }, normal: { xp: 10, mood: 12, spark: [8, 12, 18], aff: 2 }, hard: { xp: 15, mood: 16, spark: [12, 18, 25], aff: 3 } };
+const DANCE_KISS = { easy: [1, 1, 1], normal: [1, 2, 2], hard: [2, 3, 3] };   // by grade B / A / S: 1 blown kiss, 2 she moves in close, 3 she grabs the camera
+let danceKiss = 0;
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+function danceReward({ diff, grade, title, best }) {
+  const R = DANCE_R[diff] || DANCE_R.normal, gi = ['B', 'A', 'S'].indexOf(grade);
+  const today = new Date().toDateString(), dd = store.get('dance_day_' + current, { d: '', n: 0 }); if (dd.d !== today) { dd.d = today; dd.n = 0; } dd.n++; store.set('dance_day_' + current, dd);
+  addXP(Math.max(1, Math.round(R.xp * ({ S: 2, A: 1.6, B: 1.3, C: 1 }[grade] || 0.7) * (dd.n > 3 ? 0.5 : 1))));   // after 3 dances a day: half
+  const need = mday.s?.need, m = mday.bump(R.mood * (['fun', 'share', 'tease'].includes(need) ? 1 : 0.5)); if (m) renderMoodCard(true); if (m === 'done') madeHerDay();
+  if (gi < 0) return;
+  bond.rel.affection = Math.min(100, (bond.rel.affection || 0) + R.aff);
+  if (romanceOn() && effMode() !== 'family' && meterAdd('spark', R.spark[gi], { delay: 600 })) meterGet('spark').v = 0;   // a full Spark: the dance kiss is that kiss
+  danceKiss = Math.max(danceKiss, DANCE_KISS[diff]?.[gi] || 1);
+  if (best && gi >= 1) bond.remember([`We danced to "${title}" together and they got an ${grade} on ${diff}.`]);
+  bond.persist();
+}
+function danceLeave() {
+  const k = danceKiss; danceKiss = 0; if (!k) return false;
+  setTimeout(async () => {
+    if (mode !== 'home' || dance.on) return;
+    if (!romanceOn() || effMode() === 'family') { feel('sparkles', { force: true }); perform('[happy] That was so much fun! You were great.'); return; }
+    const gapOk = Date.now() - (bond.rel.lastDanceKiss || 0) > 10 * 60000;
+    const real = !gapOk ? 0 : k === 3 && kissCamOk() ? 'grab' : k === 2 && kissCloseOk() ? 'close' : 0;
+    if (real) { bond.rel.lastDanceKiss = Date.now(); await runStage('kiss', real); perform(pickOne(['[shy] That one was for dancing like that.', '[happy] You earned that.', '[shy] Mm. We should dance more often.'])); }
+    else perform(pickOne(['[gesture:kiss] [happy] Mwah! You were amazing.', '[gesture:kiss] [happy] That was fun! Mwah!', '[gesture:kiss] [shy] For my favourite dance partner.']));
+  }, 1800);
+  return true;
+}
 // the games button opens a small chooser: Mind Cards or Dance Floor
 const gmenu = $('#gmenu');
 const gmenuShow = on => { gmenu.classList.toggle('on', on); document.body.classList.toggle('gmenu', on); $('#gplay').setAttribute('aria-expanded', on); };
 $('#gplay').addEventListener('click', e => { e.stopPropagation(); gmenuShow(!gmenu.classList.contains('on')); });
 gmenu.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; gmenuShow(false); if (b.dataset.g === 'cards') game.start(); else dance.start(); });
 document.addEventListener('pointerdown', e => { if (gmenu.classList.contains('on') && !e.target.closest('#gmenu,#gplay')) gmenuShow(false); }, true);
-window.__game = game; window.__dance = dance;
+window.__game = game; window.__dance = dance; window.__dreward = r => danceReward(r); window.__dleave = () => danceLeave();
 avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__perform = r => perform(r); window.__runStage = k => runStage(k); window.__meter = (k, a) => meterAdd(k, a); window.__bond = bond; window.__lvup = l => levelUp(l); window.__music = music; window.__fadeOut = () => fadeOutMusic(); window.__scanW = scanWardrobe;
 (async () => {
   await migrate();

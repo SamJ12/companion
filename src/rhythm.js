@@ -1200,7 +1200,7 @@ export function createDance(d) {
       const t0 = performance.now(), D = 1100; const tick = () => { const u = Math.min(1, (performance.now() - t0 - 650) / D); if (u >= 0) scEl.textContent = fmt(final * (1 - Math.pow(1 - u, 3))); if (u < 1 && ui.end.classList.contains('on')) requestAnimationFrame(tick); }; tick();
     }, 600);
     if (gr === 'S' || gr === 'A') setTimeout(() => d.confetti?.(3000), 1300);
-    d.xp?.(gr === 'S' ? 30 : gr === 'A' ? 22 : gr === 'B' ? 15 : 8);
+    d.reward?.({ diff, grade: gr, title: G.song.title, best: isNew });   // XP, her mood, Spark, and a kiss when you leave
     const line = pick(gr === 'S' || gr === 'A' ? LINES.great : gr === 'B' || gr === 'C' ? LINES.good : LINES.meh), say = ui.end.querySelector('.rsay');
     say.textContent = ''; say.classList.remove('on');
     setTimeout(() => { say.textContent = line.replace(/\[[a-z]+\]\s*/g, ''); say.classList.add('on'); d.say(line); }, 1600);
@@ -1220,7 +1220,7 @@ export function createDance(d) {
     A.setParty(false); crew(false); A.setLift(0, 1); A.stopPerform();
     A.setStage(false); A.setFraming('upper'); A.setEmotion('neutral');
     document.body.classList.remove('dance'); d.select('home'); d.musicOn();
-    if (was && !done) d.say(pick(LINES.leave));
+    const kissed = d.leave?.(); if (was && !done && !kissed) d.say(pick(LINES.leave));
   }
   function start() { if (G) return; talked = false; d.voice.unlock(); showPick(); }
   return { get on() { return !!G || !!ui?.end.classList.contains('on') || document.body.classList.contains('dance'); }, get picking() { return !!ui?.pick.classList.contains('on'); }, start, stop: () => quit(), SONGS, buildSong, buildUser, analyzeAudio, Synth, _g: () => G, _now: at => now(at), _fever: () => fever(), _add: f => addMine(f), _cf: () => ({ ...CF, cur, n: list().length }), _begin: i => begin(list()[i]), _shot: () => { G.photo = null; snap(); photoFx(G.photo, { ...G.photoFx, score: 41544, perfect: 56, miss: 3 }); return G.photo.toDataURL('image/jpeg', 0.85); } };

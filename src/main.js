@@ -1,4 +1,5 @@
 const BUILD = '__BUILD__';
+import { scanWardrobe, applyWardrobe } from './wardrobe.js';
 import { initI18n, speakIn, quips as langQuips, activate as useLang, download as getLang, downloadState, removeLang, isReady, MAX_LANGS, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
 import { Manpu, MANPU } from './manpu.js';
 import { MicWave } from './micwave.js';
@@ -327,6 +328,7 @@ async function loadModel(url, label, { fresh = false } = {}) {
     await avatar.loadAnims(['idle_default', 'breathing_idle', 'idle_shift_weight', 'idle_bored_nails', 'idle_swat_fly', 'idle_dozing_off', 'idle_yawn', 'idle_tired_wobbly', 'rumba', 'hiphop', 'arms_hiphop', 'northern_soul', 'northern_soul_spin', 'angry', 'defeated', 'praying', 'pushup_down', 'pushup_up', 'gesture_blow_kiss', 'talk_casual_attitude', 'talk_easygoing', 'talk_passionate', 'talk_sassy', 'talk_frustrated', 'talk_pointing_fed_up', 'talk_secret', 'test_kiss_cam', 'test_kick_cam'].map(n => 'anims/' + n + '.json').map(u => u + '?v=' + BUILD));
     $('#rig').innerHTML = Object.entries(rep).map(([k, v]) => `<li class="${v ? '' : 'fill'}">${esc(k)}${v ? '' : ' · auto'}</li>`).join('');
     if (avatar.importNote && fresh) toast(avatar.importNote, 6000); else if (label) toast(`${label} is ready.`);   // the model report only right after you add it
+    wardList = null; queueMicrotask(refreshWardrobe);
     return true;
   } catch (e) { toast(e.friendly ? e.message : 'Could not load that model', e.friendly ? 7000 : undefined); return false; }
 }
@@ -1422,6 +1424,37 @@ $('#langin').addEventListener('input', renderLangResults);
 $('#langin').addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('#langres [data-add]'); if (f) addLang(f.dataset.add); } });
 $('#langres').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) addLang(b.dataset.add); });
 renderLangs();
+// ---------- Wardrobe: switch her clothes on and off, piece by piece (remembered per character)
+let wardList = null, wardFor = null;
+const wardOff = id => store.get('ward_' + id, {});
+function refreshWardrobe() {
+  if (!avatar.vrm || loadedId !== current) { $('#wardbtn').hidden = true; return; }
+  if (!wardList || wardFor !== current) { wardList = scanWardrobe(avatar.vrm.scene, !!packOf(current).adult); wardFor = current; }
+  applyWardrobe(wardList, wardOff(current));
+  $('#wardbtn').hidden = !wardList.length; $('#wardbtn').classList.toggle('some', wardList.some(p => wardOff(current)[p.key]));
+  renderWardSheet();
+}
+const AREA_ORDER = ['Head', 'Top', 'Bottom', 'Legs', 'Feet', 'Accessories'];
+function renderWardSheet() {
+  const sh = document.getElementById('wardsheet'); if (!sh || !wardList) return;
+  const off = wardOff(current), by = {};
+  for (const p of wardList) (by[p.area] || (by[p.area] = [])).push(p);
+  sh.querySelector('.wlist').innerHTML = AREA_ORDER.filter(a => by[a]).map(a => `<h5>${a}</h5>` + by[a].map(p => `<label class="wrow"><span>${esc(p.name)}</span><input type="checkbox" class="wsw" data-k="${esc(p.key)}" ${off[p.key] ? '' : 'checked'}></label>`).join('')).join('');
+  sh.querySelector('.wall').hidden = !wardList.some(p => off[p.key]);
+}
+function openWardrobe() {
+  let sh = document.getElementById('wardsheet');
+  if (!sh) {
+    sh = document.createElement('div'); sh.id = 'wardsheet';
+    sh.innerHTML = `<div class="wp glass"><h4>Wardrobe<button type="button" class="wall">Put all on</button></h4><div class="wlist"></div><p class="wnote">Switch pieces off and on. Hair and body always stay.</p></div>`;
+    document.body.appendChild(sh);
+    sh.addEventListener('click', e => { if (e.target.closest('.wall')) { store.set('ward_' + current, {}); refreshWardrobe(); return; } if (!e.target.closest('.wp')) closeWardrobe(); });
+    sh.addEventListener('change', e => { const c = e.target.closest('.wsw'); if (!c) return; const off = wardOff(current); if (c.checked) delete off[c.dataset.k]; else off[c.dataset.k] = true; store.set('ward_' + current, off); refreshWardrobe(); });
+  }
+  sh.style.setProperty('--fc', portraitColor(current)); renderWardSheet(); sh.hidden = false; requestAnimationFrame(() => sh.classList.add('open'));
+}
+function closeWardrobe() { const sh = document.getElementById('wardsheet'); if (!sh) return; sh.classList.remove('open'); setTimeout(() => { sh.hidden = true; }, 260); }
+$('#wardbtn').addEventListener('click', openWardrobe);
 function renderVis() { $$('#vis button').forEach(b => b.setAttribute('aria-pressed', b.dataset.q === (prefs.quality || 'auto'))); $('#visnote').textContent = VIS_NOTES[prefs.quality || 'auto']; }
 $('#vis').addEventListener('click', async e => {
   const b = e.target.closest('[data-q]'); if (!b) return;
@@ -1430,12 +1463,7 @@ $('#vis').addEventListener('click', async e => {
   if (avatar.texTier() !== was && loadedId && !switching) { const c = chars().find(x => x.id === loadedId), url = c && await modelUrl(c); if (url) { switching = true; await loadModel(url, null); switching = false; } }
 });
 avatar.setQuality(prefs.quality || 'auto');
-// TEST: eye lock on/off (remembered): her eyes aim straight at the camera
-{ const b = $('#eyebtn'), set = on => { avatar.setEyeLock(on); b.setAttribute('aria-pressed', on); store.set('eyelock', on); };
-  set(store.get('eyelock', true)); b.addEventListener('click', () => { set(!avatar.eyeLock); toast((avatar.eyeLock ? 'Eye lock on' : 'Eye lock off') + ' · ' + (avatar.eyeInfo || ''), 5000); }); }
-// TEST: hero light on/off (remembered), so you can compare on your phone
-{ const b = $('#hlbtn'), set = on => { avatar.setHero(on); b.setAttribute('aria-pressed', on); store.set('herolight', on); };
-  set(!!store.get('herolight', false)); b.addEventListener('click', () => { set(!avatar.hero); toast(avatar.hero ? 'Hero light on' : 'Hero light off', 1400); }); }
+avatar.setEyeLock(true);   // her eyes always look into the lens
 $('#locchk').addEventListener('change', async e => {
   prefs.locate = e.target.checked; store.set('prefs5', prefs);
   if (!prefs.locate) { place = null; try { localStorage.removeItem('cmp_place'); } catch { } return; }
@@ -1532,7 +1560,7 @@ function activate(id, browse = false) {
   loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
   firstFor = null; setTimeout(() => { if ($('#loading').classList.contains('done')) firstBatch(); }, 1500);
   bond = new Bond(id); life = new Life(id); mday = new MoodDay(id); pendingQ = null; pendingChoices = null; history = bond.history(); secretUsed = false; lastDance = null; renderMoodCard();
-  applyCharVoice(id); applyLightMode();
+  applyCharVoice(id); applyLightMode(); refreshWardrobe();
   $('#cname').textContent = profile.name; renderLevel(); renderCards();
   if (!browse && !store.get(TK + id, null)) setTimeout(() => { if (current !== id || loadedId !== id) return; const t = avatar.snapshot(300, 400, portraitColor(id), true); if (t) { try { for (const v of [2, 3, 4]) localStorage.removeItem('cmp_thumb' + v + '_' + id); } catch { } store.set(TK + id, t); renderCards(); } }, 1600);
 }

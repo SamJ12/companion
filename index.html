@@ -923,14 +923,27 @@ body.typing #chips{display:none}
 /* ---------- Mind Cards (game.js) ---------- */
 #gplay{position:fixed;right:14px;top:calc(var(--st) + 74px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;z-index:3;color:var(--ink);transition:opacity .3s,transform .3s}
 #gplay svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
-#eyebtn{position:fixed;right:14px;top:calc(var(--st) + 176px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;z-index:3;color:var(--ink);transition:opacity .3s,background .3s,color .3s}
-#eyebtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
-#eyebtn[aria-pressed=true]{background:#30d158;color:#062b12;border-color:transparent}
-body.paged #eyebtn,body.carded #eyebtn,body.typing #eyebtn,body.game #eyebtn{opacity:0;pointer-events:none}
-#hlbtn{position:fixed;right:14px;top:calc(var(--st) + 126px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;z-index:3;color:var(--ink);transition:opacity .3s,transform .3s,background .3s,color .3s}
-#hlbtn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
-#hlbtn[aria-pressed=true]{background:#ffd60a;color:#1a1400;border-color:transparent}
-body.paged #hlbtn,body.carded #hlbtn,body.typing #hlbtn,body.game #hlbtn,
+#wardbtn{position:fixed;right:14px;top:calc(var(--st) + 126px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;z-index:3;color:var(--ink);transition:opacity .3s,background .3s,color .3s}
+#wardbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+#wardbtn[hidden]{display:none}
+#wardbtn.some::after{content:"";position:absolute;right:4px;top:4px;width:9px;height:9px;border-radius:50%;background:#ff9f0a;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+body.paged #wardbtn,body.carded #wardbtn,body.typing #wardbtn,body.game #wardbtn{opacity:0;pointer-events:none}
+/* wardrobe sheet */
+#wardsheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.35);opacity:0;transition:opacity .25s}
+#wardsheet.open{opacity:1}#wardsheet[hidden]{display:none}
+#wardsheet .wp{width:min(100%,520px);max-height:70vh;overflow:auto;margin:0 10px calc(10px + env(safe-area-inset-bottom));padding:16px 18px 12px;border-radius:26px;transform:translateY(30px);transition:transform .32s cubic-bezier(.2,.9,.3,1.1)}
+#wardsheet.open .wp{transform:none}
+#wardsheet h4{margin:0 0 6px;font-size:17px;font-weight:700;color:var(--ink);display:flex;justify-content:space-between;align-items:center}
+#wardsheet .wall{border:0;border-radius:999px;padding:7px 12px;background:var(--fc,#f2557f);color:#fff;font:600 13px inherit;font-family:inherit}
+#wardsheet h5{margin:12px 0 4px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.wrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 2px;border-bottom:1px solid rgba(255,255,255,.08);color:var(--ink);font-size:15px}
+.wrow:last-child{border-bottom:0}
+#wardsheet input.wsw{appearance:none;-webkit-appearance:none;width:46px!important;height:28px!important;min-height:0!important;min-width:46px;padding:0!important;border:0!important;border-radius:999px;background:rgba(255,255,255,.18);position:relative;flex:none;transition:background .2s;margin:0}
+#wardsheet input.wsw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+#wardsheet input.wsw:checked{background:var(--fc,#34c759)}#wardsheet input.wsw:checked::after{transform:translateX(18px)}
+.wnote{margin:10px 2px 2px;font-size:12px;color:var(--dim)}
+[data-tone=light] .wrow{border-color:rgba(0,0,0,.08)}[data-tone=light] .wsw{background:rgba(0,0,0,.15)}
+
 body.paged #gplay,body.carded #gplay,body.typing #gplay,body.game #gplay{opacity:0;pointer-events:none;transform:scale(.8)}
 body.game header{opacity:0;pointer-events:none;transform:translateY(-16px);transition:opacity .35s,transform .45s cubic-bezier(.22,1,.36,1)}
 header{transition:opacity .35s,transform .45s cubic-bezier(.22,1,.36,1)}
@@ -1188,8 +1201,7 @@ html.rtltext :is(p,span,b,small,h3,h4,label,button,.note){unicode-bidi:plaintext
 </header>
 
 <!-- TEST: starts Mind Cards (the guessing game) -->
-<button id="eyebtn" class="glass" aria-label="Eye lock (test)" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg></button>
-<button id="hlbtn" class="glass" aria-label="Hero light (test)" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg></button>
+<button id="wardbtn" class="glass" aria-label="Wardrobe" hidden><svg viewBox="0 0 24 24"><path d="M8.5 3.5 4 5.8 2.5 10l3 1.4V20.5h13V11.4l3-1.4L20 5.8l-4.5-2.3c-.6 1.6-2 2.6-3.5 2.6s-2.9-1-3.5-2.6z"/></svg></button>
 <button id="gplay" class="glass" aria-label="Play Mind Cards"><svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="10" height="14" rx="2" transform="rotate(-10 8.5 13)"/><rect x="10.5" y="4" width="10" height="14" rx="2" transform="rotate(8 15.5 11)"/></svg></button>
 <div id="caption" class="glass off"></div>
 
@@ -1350,6 +1362,6 @@ html.rtltext :is(p,span,b,small,h3,h4,label,button,.note){unicode-bidi:plaintext
 <div id="mpfx" aria-hidden="true"></div>
 
 <div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
-<script src="app.js?v=1797038894"></script>
+<script src="app.js?v=1797041751"></script>
 </body>
 </html>

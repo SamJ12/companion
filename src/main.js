@@ -1442,7 +1442,7 @@ function refreshWardrobe() {
   if (!avatar.vrm || loadedId !== current) { $('#wardbtn').hidden = true; return; }
   const adultOK = !!packOf(current).adult, tag = current + (adultOK ? '+' : '');   // her own 18+ switch (Cast) decides
   if (!wardList || wardFor !== tag) { if (wardList) applyWardrobe(wardList, {}); wardList = scanWardrobe(avatar.vrm.scene, adultOK); wardFor = tag; }   // leaving 18+ mode: everything back on first
-  applyWardrobe(wardList, wardOff(current));
+  applyWardrobe(wardList, wardOff(current)); avatar.setJiggle(jigOf(current));
   $('#wardbtn').hidden = !wardList.length; $('#wardbtn').classList.toggle('some', wardList.some(p => wardOff(current)[p.key]));
   renderWardSheet();
 }
@@ -1455,14 +1455,15 @@ function renderWardSheet() {
   const on = wardList.filter(p => !off[p.key]).length;
   sh.querySelector('.wsub').textContent = `${packOf(current).name || 'Her'} · ${on} of ${wardList.length} on`;
   sh.querySelector('.wall').hidden = on === wardList.length;
+  syncJiggle();
 }
 let wardFrame = null, wardAtOpen = null;
 function openWardrobe() {
   let sh = document.getElementById('wardsheet');
   if (!sh) {
     sh = document.createElement('div'); sh.id = 'wardsheet';
-    sh.innerHTML = `<div class="wp glass"><div class="whead"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall" aria-label="Put everything back on"><svg viewBox="0 0 24 24"><path d="M12 8.4V7.6c0-.6.4-1 .9-1.3A2.1 2.1 0 1 0 9.9 4.4"/><path d="M12 8.4 2.9 15.1a1.3 1.3 0 0 0 .8 2.4h16.6a1.3 1.3 0 0 0 .8-2.4z"/></svg>Dress up</button></h4><p class="wsub"></p></div><div class="wlist"></div></div>`;
-    document.body.appendChild(sh);
+    sh.innerHTML = `<div class="wp glass"><div class="whead"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall" aria-label="Put everything back on"><svg viewBox="0 0 24 24"><path d="M12 8.4V7.6c0-.6.4-1 .9-1.3A2.1 2.1 0 1 0 9.9 4.4"/><path d="M12 8.4 2.9 15.1a1.3 1.3 0 0 0 .8 2.4h16.6a1.3 1.3 0 0 0 .8-2.4z"/></svg>Dress up</button></h4><p class="wsub"></p></div><div class="wlist"></div><div class="wjig"><button type="button" class="jh" aria-expanded="false"><span class="jt"><b>Jiggle physics</b><small>How softly her body moves and settles.</small></span><span class="jv"></span><svg class="jc" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="jb"><div class="jbi"><div class="jin"><div class="jball"><i></i></div><div class="jsl" role="slider" aria-label="Jiggle physics" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Firm</span><span>Soft</span></div></div></div></div></div>`;
+    document.body.appendChild(sh); wireJiggle(sh);
     sh.addEventListener('click', e => { if (e.target.closest('.wall')) { store.set('ward_' + current, {}); refreshWardrobe(); return; } if (!e.target.closest('.wp')) closeWardrobe(); });
     sh.addEventListener('change', e => {
       const c = e.target.closest('.wsi'); if (!c) return; const off = wardOff(current); if (c.checked) delete off[c.dataset.k]; else off[c.dataset.k] = true; store.set('ward_' + current, off);
@@ -1477,12 +1478,47 @@ function openWardrobe() {
     const up = () => { if (y0 == null) return; y0 = null; sh.classList.remove('drag'); sh.style.setProperty('--drag', '0px'); if (dy > 90) closeWardrobe(); };
     hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
   }
-  sh.style.setProperty('--fc', portraitColor(current)); renderWardSheet(); sh.hidden = false;
+  sh.style.setProperty('--fc', portraitColor(current)); sh.querySelector('.wjig').classList.remove('open'); sh.querySelector('.jh').setAttribute('aria-expanded', 'false'); renderWardSheet(); sh.hidden = false;
   // she steps back so you see her whole outfit, the UI makes room, then the panel springs up
   wardAtOpen = { id: current, off: { ...wardOff(current) } };
   wardFrame = avatar.framing; if (avatar.framing !== 'full') avatar.setFraming('full');
   avatar.setLift(0.15, 0.8); document.body.classList.add('wardopen');
   requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.add('open')));
+}
+// ---------- Jiggle physics: one knob per character (stiffness and drag together), folded away until you open it
+const JIG_WORDS = ['Still', 'Subtle', 'Natural', 'Soft', 'Bouncy'];
+const jigOf = id => store.get('jiggle_' + id, 0.5);
+let jigBall = null;
+function syncJiggle() {
+  const sh = document.getElementById('wardsheet'); if (!sh) return;
+  const v = jigOf(current), has = !!avatar.jig?.length, w = sh.querySelector('.wjig');
+  w.classList.toggle('none', !has);
+  w.querySelector('.jv').textContent = has ? JIG_WORDS[Math.round(v * 4)] : 'None';
+  w.querySelector('small').textContent = has ? 'How softly her body moves and settles.' : `${packOf(current).name || 'She'} wasn't made with jiggle physics.`;
+  w.style.setProperty('--v', v);
+  w.querySelector('.jsl').setAttribute('aria-valuenow', Math.round(v * 100));
+}
+function wireJiggle(sh) {
+  const w = sh.querySelector('.wjig'), hd = w.querySelector('.jh'), sl = w.querySelector('.jsl'), ball = w.querySelector('.jball i');
+  hd.addEventListener('click', () => { if (w.classList.contains('none')) return; const o = !w.classList.contains('open'); w.classList.toggle('open', o); hd.setAttribute('aria-expanded', o); if (o) { runBall(); jigBall.kick(); } });
+  // the little ball: same spring as her, dropped now and then so you feel the setting
+  const B = { y: 0, vy: 0, last: 0, raf: 0, kick() { B.vy = -260; } };
+  function runBall() { if (B.raf) return; B.last = performance.now(); let idle = 0;
+    const tick = t => { const dt = Math.min(0.033, (t - B.last) / 1000); B.last = t; const v = jigOf(current), k = 90 - 60 * v, d = 2 * Math.sqrt(k) * (1 - 0.82 * v);
+      for (let i = 0; i < 4; i++) { const h = dt / 4; B.vy += (-k * B.y - d * B.vy) * h; B.y += B.vy * h; }
+      if (Math.abs(B.vy) < 1 && Math.abs(B.y) < 0.2) { if ((idle += dt) > 1.4) { idle = 0; B.kick(); } } else idle = 0;
+      ball.style.transform = `translateY(${Math.max(-15, Math.min(15, B.y * 0.9)).toFixed(2)}px)`;
+      B.raf = (w.classList.contains('open') && !sh.hidden) ? requestAnimationFrame(tick) : 0; };
+    B.raf = requestAnimationFrame(tick); }
+  jigBall = B;
+  let step = -1;
+  const set = (e, final) => { const r = sl.getBoundingClientRect(); const v = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 100) / 100;
+    store.set('jiggle_' + current, v); avatar.setJiggle(v); syncJiggle(); const s = Math.round(v * 4); if (s !== step) { if (step >= 0) try { navigator.vibrate && navigator.vibrate(6); } catch { } step = s; } };
+  sl.addEventListener('pointerdown', e => { sl.setPointerCapture?.(e.pointerId); sl.classList.add('on'); step = Math.round(jigOf(current) * 4); set(e); });
+  sl.addEventListener('pointermove', e => { if (sl.classList.contains('on')) set(e); });
+  const up = () => { if (!sl.classList.contains('on')) return; sl.classList.remove('on'); B.kick(); avatar.nudge(); };
+  sl.addEventListener('pointerup', up); sl.addEventListener('pointercancel', up);
+  sl.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 0.05 : e.key === 'ArrowLeft' ? -0.05 : 0; if (!d) return; e.preventDefault(); const v = Math.round(Math.max(0, Math.min(1, jigOf(current) + d)) * 100) / 100; store.set('jiggle_' + current, v); avatar.setJiggle(v); syncJiggle(); B.kick(); avatar.nudge(); });
 }
 function closeWardrobe() {
   const sh = document.getElementById('wardsheet'); if (!sh || sh.hidden) return;

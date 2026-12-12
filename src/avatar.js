@@ -332,6 +332,11 @@ export class Avatar {
     vrm.springBoneManager?.joints?.forEach(j => {
       if (/skirt|スカート/i.test(j.bone?.name || '')) { j.settings.stiffness = Math.max(j.settings.stiffness * 4, 2.5); j.settings.dragForce = Math.max(j.settings.dragForce, 0.7); j.settings.gravityPower = Math.max(j.settings.gravityPower, 0.6); j.settings.gravityDir?.set(0, -1, 0); }
     });
+    // Jiggle physics: the chest (and glute) springs the model ships with, kept as made so one knob can soften or firm them
+    this.jig = []; this._nudgeY = 0; this.nudgeAt = null;
+    vrm.springBoneManager?.joints?.forEach(j => {
+      if (/bust|breast|boob|oppai|mune|胸|glute|butt|尻/i.test(j.bone?.name || '')) this.jig.push({ j, s0: j.settings.stiffness, d0: j.settings.dragForce });
+    });
     stage(86, 'Setting up hair physics…');
     vrm.springBoneManager?.reset();
     for (let i = 0; i < 90; i++) vrm.update(1 / 60); // let hair/skirt physics settle before showing
@@ -897,6 +902,14 @@ export class Avatar {
   toggleFraming() { this.framing = { upper: 'full', full: 'face', face: 'upper' }[this.framing] || 'upper'; this.frame(); }
   setFraming(f) { this.framing = f; this.frame(); }
   // Shift the picture so she sits higher (for a panel below her): the view moves, not the page, so nothing uncovers.
+  // 0 firm (stiff, damped: follows and stops) · 0.5 as the model was made · 1 soft (looser, rings out in a few bounces)
+  setJiggle(v) {
+    for (const { j, s0, d0 } of this.jig || []) {
+      if (v <= 0.5) { const t = (0.5 - v) / 0.5; j.settings.stiffness = s0 * (1 + 3 * t); j.settings.dragForce = d0 + (Math.max(d0, 0.75) - d0) * t; }
+      else { const t = (v - 0.5) / 0.5; j.settings.stiffness = s0 * (1 - 0.55 * t); j.settings.dragForce = d0 * (1 - 0.75 * t); }
+    }
+  }
+  nudge() { this.nudgeAt = performance.now(); }
   setLift(v, zoom = 1) { this.liftT = v; this.zoomT = zoom; }
   _liftTick(dt) {
     const t = this.liftT || 0, zt = this.zoomT || 1; if (!this.lift && !t && (this.camera.zoom || 1) === zt) return;
@@ -1801,6 +1814,9 @@ export class Avatar {
     const lockG = this.eyeLock ? 0 : 1, gx = (this.sfx ? this.sfx.s.lookX * 0.35 : 0) * lockG, gy = (this.sfx ? this.sfx.s.lookY * 0.25 : 0) * lockG;   // a glance away while she thinks mid-sentence
     this.gaze.position.set(this.camera.position.x + 0.04 * Math.sin(t * 0.8) * lockG + gx, this.camera.position.y + 0.03 * Math.sin(t * 1.1) * lockG + gy, this.camera.position.z);
     if (this.gazeOff) this.gaze.position.add(this.gazeOff);
+    // a small dip and lift (after you set her jiggle physics) so you can see how she settles
+    if (this.nudgeAt != null || this._nudgeY) { const nt = this.nudgeAt != null ? (performance.now() - this.nudgeAt) / 1000 : 1, ny = nt < 0.5 ? -0.03 * Math.sin(Math.PI * nt / 0.25) * (nt < 0.25 ? 1 : 0.35) : 0;
+      if (nt >= 0.5) this.nudgeAt = null; vrm.scene.position.y += ny - (this._nudgeY || 0); this._nudgeY = ny; }
     // Hair/cloth physics in small fixed steps: smooth swing even when the phone drops frames
     const sb = vrm.springBoneManager;
     if (sb) {

@@ -1376,7 +1376,7 @@ $('#modes').addEventListener('click', e => {
   if (x && !explicitOK(shownBrain())) { $('#modenote').textContent = `18+ isn't available with ${serviceName(shownBrain())}: its rules don't allow explicit chat. Choose OpenRouter (free models) or Grok (OpenAI-compatible, server https://api.x.ai/v1) under Brain, then pick 18+ or Ultra Goon.`; return; }
   if (x && prefs.mode !== 'adult' && prefs.mode !== 'ultra' && (Date.now() - adultArm > 5000 || adultArm.m !== b.dataset.m)) { adultArm = Object.assign(new Number(Date.now()), { m: b.dataset.m }); $('#modenote').textContent = `${b.dataset.m === 'ultra' ? 'Ultra Goon is' : '18+ mode is'} for adults only. Tap "${b.textContent}" again to confirm you are 18 or older.`; return; }
   if (prefs.mode !== b.dataset.m) noticed({ family: 'they switched your chat to Family mode (keep it clean)', normal: 'they switched your chat back to Normal mode', adult: 'they switched your chat to 18+ mode', ultra: 'they switched your chat to the most explicit mode there is' }[b.dataset.m], { react: 0.6 });
-  prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes();
+  prefs.mode = b.dataset.m; store.set('prefs5', prefs); renderModes(); refreshWardrobe();
 });
 const VIS_NOTES = { auto: 'Adjusts itself to keep things smooth on your phone.', low: 'Smoothest, saves battery, lightest on memory: never fails to load. Still looks good.', medium: 'Soft shadows, sharp. Runs well on most phones.', ultra: 'Everything maxed: full sharpness, sharper skin and clothes, big soft shadows, extra-smooth hair. For newer phones.' };
 // ---------- Showcase light per character: what her light turns into when she's in the spotlight (the card game,
@@ -1431,7 +1431,8 @@ let wardList = null, wardFor = null;
 const wardOff = id => store.get('ward_' + id, {});
 function refreshWardrobe() {
   if (!avatar.vrm || loadedId !== current) { $('#wardbtn').hidden = true; return; }
-  if (!wardList || wardFor !== current) { wardList = scanWardrobe(avatar.vrm.scene, !!packOf(current).adult); wardFor = current; }
+  const adultOK = !!packOf(current).adult && ['adult', 'ultra'].includes(effMode()), tag = current + (adultOK ? '+' : '');
+  if (!wardList || wardFor !== tag) { if (wardList) applyWardrobe(wardList, {}); wardList = scanWardrobe(avatar.vrm.scene, adultOK); wardFor = tag; }   // leaving 18+ mode: everything back on first
   applyWardrobe(wardList, wardOff(current));
   $('#wardbtn').hidden = !wardList.length; $('#wardbtn').classList.toggle('some', wardList.some(p => wardOff(current)[p.key]));
   renderWardSheet();
@@ -1441,7 +1442,7 @@ function renderWardSheet() {
   const sh = document.getElementById('wardsheet'); if (!sh || !wardList) return;
   const off = wardOff(current), by = {}; let i = 0;
   for (const p of wardList) (by[p.area] || (by[p.area] = [])).push(p);
-  sh.querySelector('.wlist').innerHTML = AREA_ORDER.filter(a => by[a]).map(a => `<h5 style="--i:${i++}">${a}</h5>` + by[a].map(p => `<label class="wrow${off[p.key] ? ' off' : ''}" style="--i:${i++}"><span>${esc(p.name)}</span><input type="checkbox" class="wsw" data-k="${esc(p.key)}" ${off[p.key] ? '' : 'checked'}></label>`).join('')).join('');
+  sh.querySelector('.wlist').innerHTML = AREA_ORDER.filter(a => by[a]).map(a => `<h5 style="--i:${i++}">${a}</h5>` + by[a].map(p => `<label class="wrow${off[p.key] ? ' off' : ''}" style="--i:${i++}"><span>${esc(p.name)}</span><input type="checkbox" class="wsw" data-k="${esc(p.key)}" ${off[p.key] ? '' : 'checked'}></label>`).join('')).join('') + '<p class="wnote">Hair and body always stay.</p>';
   const on = wardList.filter(p => !off[p.key]).length;
   sh.querySelector('.wsub').textContent = `${packOf(current).name || 'Her'} · ${on} of ${wardList.length} on`;
   sh.querySelector('.wall').hidden = on === wardList.length;
@@ -1451,31 +1452,31 @@ function openWardrobe() {
   let sh = document.getElementById('wardsheet');
   if (!sh) {
     sh = document.createElement('div'); sh.id = 'wardsheet';
-    sh.innerHTML = `<div class="wp glass"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall">Put all on</button></h4><p class="wsub"></p><div class="wlist"></div><p class="wnote">Switch pieces off and on. Hair and body always stay.</p></div>`;
+    sh.innerHTML = `<div class="wp"><div class="whead"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall" aria-label="Put everything back on"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>Reset</button></h4><p class="wsub"></p></div><div class="wlist"></div></div>`;
     document.body.appendChild(sh);
     sh.addEventListener('click', e => { if (e.target.closest('.wall')) { store.set('ward_' + current, {}); refreshWardrobe(); return; } if (!e.target.closest('.wp')) closeWardrobe(); });
     sh.addEventListener('change', e => {
       const c = e.target.closest('.wsw'); if (!c) return; const off = wardOff(current); if (c.checked) delete off[c.dataset.k]; else off[c.dataset.k] = true; store.set('ward_' + current, off);
       try { navigator.vibrate && navigator.vibrate(8); } catch { }
-      const row = c.closest('.wrow'); applyWardrobe(wardList, off); row.classList.toggle('off', !c.checked); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 320);
+      const row = c.closest('.wrow'); applyWardrobe(wardList, off); row.classList.toggle('off', !c.checked);
       const on = wardList.filter(p => !off[p.key]).length; sh.querySelector('.wsub').textContent = `${packOf(current).name || 'Her'} · ${on} of ${wardList.length} on`; sh.querySelector('.wall').hidden = on === wardList.length;
     });
     // pull the panel down to close it
-    const wp = sh.querySelector('.wp'); let y0 = null, dy = 0;
-    wp.addEventListener('pointerdown', e => { if (wp.scrollTop > 0 || e.target.closest('.wsw,.wall')) return; y0 = e.clientY; dy = 0; });
-    wp.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); if (dy > 6) { sh.classList.add('drag'); sh.style.setProperty('--drag', dy + 'px'); } });
+    const wp = sh.querySelector('.wp'), hd = sh.querySelector('.whead'); let y0 = null, dy = 0;
+    hd.addEventListener('pointerdown', e => { if (e.target.closest('.wall')) return; y0 = e.clientY; dy = 0; hd.setPointerCapture?.(e.pointerId); });
+    hd.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); if (dy > 6) { sh.classList.add('drag'); sh.style.setProperty('--drag', dy + 'px'); } });
     const up = () => { if (y0 == null) return; y0 = null; sh.classList.remove('drag'); sh.style.setProperty('--drag', '0px'); if (dy > 90) closeWardrobe(); };
-    wp.addEventListener('pointerup', up); wp.addEventListener('pointercancel', up);
+    hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
   }
   sh.style.setProperty('--fc', portraitColor(current)); renderWardSheet(); sh.hidden = false;
   // she steps back so you see her whole outfit, the UI makes room, then the panel springs up
   wardFrame = avatar.framing; if (avatar.framing !== 'full') avatar.setFraming('full');
-  document.body.classList.add('wardopen');
+  avatar.setLift(0.15, 0.8); document.body.classList.add('wardopen');
   requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.add('open')));
 }
 function closeWardrobe() {
   const sh = document.getElementById('wardsheet'); if (!sh || sh.hidden) return;
-  sh.classList.remove('open'); document.body.classList.remove('wardopen');
+  sh.classList.remove('open'); document.body.classList.remove('wardopen'); avatar.setLift(0, 1);
   if (wardFrame && wardFrame !== avatar.framing) avatar.setFraming(wardFrame); wardFrame = null;
   setTimeout(() => { if (!sh.classList.contains('open')) sh.hidden = true; }, 450);
 }

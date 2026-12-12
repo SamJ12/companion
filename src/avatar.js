@@ -890,6 +890,16 @@ export class Avatar {
   pitchToRaw(p) { return 240 * Math.atanh(Math.max(-0.999, Math.min(0.999, p / 0.42))); }
   toggleFraming() { this.framing = { upper: 'full', full: 'face', face: 'upper' }[this.framing] || 'upper'; this.frame(); }
   setFraming(f) { this.framing = f; this.frame(); }
+  // Shift the picture so she sits higher (for a panel below her): the view moves, not the page, so nothing uncovers.
+  setLift(v, zoom = 1) { this.liftT = v; this.zoomT = zoom; }
+  _liftTick(dt) {
+    const t = this.liftT || 0, zt = this.zoomT || 1; if (!this.lift && !t && (this.camera.zoom || 1) === zt) return;
+    const k = 1 - Math.exp(-dt * 7);
+    this.lift = (this.lift || 0) + (t - (this.lift || 0)) * k; if (Math.abs(this.lift - t) < 1e-4) this.lift = t;
+    let z = this.camera.zoom + (zt - this.camera.zoom) * k; if (Math.abs(z - zt) < 1e-4) z = zt; this.camera.zoom = z;   // a little wider, to fit her whole outfit
+    const c = this.renderer.domElement, w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight;
+    if (this.lift > 1e-4) this.camera.setViewOffset(w, h, 0, h * this.lift, w, h); else { this.lift = 0; this.camera.clearViewOffset(); }
+  }
   // "She grabs the camera": during a move where her hands come up toward you (the kiss), the camera is caught in
   // her hands, rides along with them looking at her face (a wider lens, like a phone held close, tilting with her
   // hands), and floats back out to the normal view when she lets go.
@@ -1703,6 +1713,7 @@ export class Avatar {
     if (this.contact && this.bones?.hips) { const hp = this.bones.hips.getWorldPosition(_cv); this.contact.position.x = hp.x; this.contact.position.z = hp.z; }
     if (this.bdOld && !this.bd) this.bdIntro();
     this._stageTick(Math.min(0.1, dt));
+    this._liftTick(dt);
     this.autoQuality();
     try { this._cardTick(dt); } catch { }
     this.renderer.render(this.scene, this.camera);

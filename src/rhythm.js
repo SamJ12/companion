@@ -296,6 +296,15 @@ const SHOTS = {
   orbitR: { yaw: [-42, 38], pitch: [5, 9], dist: [0.82, 0.8], look: [0.55, 0.56], fov: 29 },
   face: { yaw: [10, 4], pitch: [2, 2], dist: [0.3, 0.27], look: [0.93, 0.93], fov: 30, head: true },
 };
+// her end-of-song photo: five angles from her front, each with its own effect, taken in turn
+const PHOTO = [   // yaw from her front (deg), camera height & aim as fractions of her height, how much of her fills the frame, lens, tilt
+  { fx: 'flash', yaw: 28, cy: 0.2, ly: 0.55, span: 1.32, fov: 34, roll: 0 },
+  { fx: 'doodle', yaw: -18, cy: 0.9, ly: 0.9, span: 0.56, fov: 30, roll: 0 },
+  { fx: 'cover', yaw: -38, cy: 0.62, ly: 0.64, span: 1.5, fov: 32, roll: 0 },
+  { fx: 'leak', yaw: 12, cy: 1.35, ly: 0.55, span: 1.18, fov: 36, roll: 0 },
+  { fx: 'bubble', yaw: 20, cy: 0.85, ly: 0.7, span: 0.9, fov: 32, roll: 9 },
+];
+const BUBBLES = [['Did you get', 'my good side?'], ['No autographs,', 'please.'], ['Was that', 'a 10? Yes.'], ['Okay, frame', 'this one.'], ['Too hot', 'to handle?'], ['Main character', 'energy.']];
 const CUTS = {   // per section: [shot, bars, glide?]
   intro: [['crane', 4, false]],
   verse: [['mid', 2], ['low', 2], ['orbit', 4], ['midR', 2], ['lowL', 2]],
@@ -834,14 +843,81 @@ export function createDance(d) {
   }
   // a sparkle near the pad: appears, twinkles, drifts up a little, gone
   function spark(l, b) { const a = Math.random() * Math.PI * 2, r = (b ? 0.25 + Math.random() * 0.7 : 0.2 + Math.random() * 0.55) * G.L.hw / 8; G.sparks.push({ l, ox: Math.cos(a) * r * 1.6, oy: Math.sin(a) * r * 0.5 - Math.random() * 10, vy: 14 + Math.random() * 30, t: performance.now(), life: 0.35 + Math.random() * 0.45, s: 9 + Math.random() * 12, rot: Math.random() * 0.8 }); }
-  // her Polaroid: the 3D view as it is right now, cropped around her
+  // her Polaroid: a photographer's shot from her front (never her back), a different angle and effect each song
   function snap() {
     try {
-      const r = A.renderer, src = r.domElement; r.render(A.scene, A.camera);
+      const r = A.renderer, src = r.domElement, V = A.camera.position.constructor, B = A.bones;
+      const n = (d.store.get('rh_shot', -1) + 1) % PHOTO.length; d.store.set('rh_shot', n); const s = PHOTO[n];
+      const head = A.vrm.humanoid.getNormalizedBoneNode('head'), hp = B.hips.getWorldPosition(new V()), hd = head.getWorldPosition(new V());
+      const fw = B.leftUpperLeg.getWorldPosition(new V()).sub(B.rightUpperLeg.getWorldPosition(new V())).cross(new V(0, 1, 0)); fw.y = 0; fw.normalize();   // which way she faces
+      const foot = Math.min(B.leftFoot.getWorldPosition(new V()).y, B.rightFoot.getWorldPosition(new V()).y) - 0.05, H = hd.y + 0.24 - foot;
+      const cam = A.camera.clone(), kf = Math.min(1, src.width * 1.25 / src.height), dist = H * s.span / 2 / Math.tan(s.fov * Math.PI / 360);
+      const dir = fw.clone().applyAxisAngle(new V(0, 1, 0), s.yaw * Math.PI / 180);
+      cam.position.set(hp.x + dir.x * dist, foot + H * s.cy, hp.z + dir.z * dist);
+      cam.fov = 2 * Math.atan(Math.tan(s.fov * Math.PI / 360) / kf) * 180 / Math.PI; cam.aspect = src.width / src.height; cam.updateProjectionMatrix();
+      cam.up.set(0, 1, 0); cam.lookAt(hp.x, foot + H * s.ly, hp.z); cam.rotateZ(s.roll * Math.PI / 180); cam.updateMatrixWorld();
+      r.render(A.scene, cam);
       const w = 480, h = 600, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
-      const sw = src.width, sh = src.height, ch = sh * 0.66, cw = Math.min(sw, ch * w / h), sx = (sw - cw) / 2, sy = sh * 0.02;
-      x.drawImage(src, sx, sy, cw, ch, 0, 0, w, h); G.photo = c;
+      const sw = Math.min(src.width, src.height * w / h), sh = sw * h / w, ox = (src.width - sw) / 2, oy = (src.height - sh) / 2;
+      x.drawImage(src, ox, oy, sw, sh, 0, 0, w, h);
+      const toPx = p => { const q = p.clone().project(cam); return [((q.x + 1) / 2 * src.width - ox) * w / sw, ((1 - q.y) / 2 * src.height - oy) * h / sh]; };
+      const top = toPx(new V(hd.x, hd.y + 0.2, hd.z)), mid = toPx(new V(hd.x, hd.y + 0.08, hd.z)), lo = toPx(new V(hd.x, hd.y - 0.02, hd.z));
+      G.photo = c; G.photoFx = { k: s.fx, top, mid, hs: Math.max(30, Math.hypot(top[0] - lo[0], top[1] - lo[1]) * 1.6), roll: s.roll };
     } catch (e) { console.warn('photo', e); }
+  }
+  // the effect goes on at the end, so the cover can carry the final score
+  function photoFx(c, f) {
+    const x = c.getContext('2d'), W = 480, H = 600; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const dt = new Date(), date = `'${String(dt.getFullYear()).slice(2)} ${String(dt.getMonth() + 1).padStart(2, '0')} ${String(dt.getDate()).padStart(2, '0')}`;
+    const marker = (pts, lw, col) => { x.save(); x.strokeStyle = col; x.lineWidth = lw; x.lineCap = x.lineJoin = 'round'; for (let p = 0; p < 2; p++) { x.globalAlpha = p ? 0.55 : 0.95; x.beginPath(); pts.forEach(([a, b], i) => { const j = (rnd() - 0.5) * 1.6; i ? x.lineTo(a + j, b + j) : x.moveTo(a + j, b + j); }); x.stroke(); } x.restore(); };
+    const heart = (cx, cy, k, col) => { const p = []; for (let t = 0; t <= 6.3; t += 0.25) p.push([cx + k * 16 * Math.sin(t) ** 3 / 16, cy - k * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16]); marker(p, 4, col); };
+    const star = (cx, cy, k, col, lw = 3) => { marker([[cx, cy - k], [cx, cy + k]], lw, col); marker([[cx - k, cy], [cx + k, cy]], lw, col); };
+    const stamp = () => { x.save(); x.font = 'bold 26px "Courier New",monospace'; x.textAlign = 'right'; x.fillStyle = '#ff9a3c'; x.shadowColor = 'rgba(255,120,30,.9)'; x.shadowBlur = 8; x.fillText(date, 456, 578); x.shadowBlur = 0; x.globalAlpha = 0.7; x.fillStyle = '#ffd0a0'; x.fillText(date, 456, 578); x.restore(); };
+    const glow = (X, Y, R, stops) => { const g = x.createRadialGradient(X, Y, 0, X, Y, R); stops.forEach(([o, col]) => g.addColorStop(o, col)); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+    const [hx, hy] = f.top;
+    x.save();
+    if (f.k === 'flash') {
+      x.globalCompositeOperation = 'lighter';
+      glow(70, 80, 300, [[0, 'rgba(255,255,255,.95)'], [0.12, 'rgba(255,250,240,.55)'], [0.45, 'rgba(255,240,230,.12)'], [1, 'rgba(0,0,0,0)']]);
+      for (const [a, l] of [[0, 150], [Math.PI / 2, 110], [Math.PI / 4, 60], [-Math.PI / 4, 60]]) { x.save(); x.translate(70, 80); x.rotate(a); const g = x.createLinearGradient(-l, 0, l, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(-l, -1.5, l * 2, 3); x.restore(); }
+      glow(430, 250, 90, [[0, 'rgba(255,255,255,.7)'], [1, 'rgba(0,0,0,0)']]);
+      x.globalCompositeOperation = 'source-over'; stamp();
+    } else if (f.k === 'doodle') {
+      const k = Math.min(1.6, Math.max(0.6, f.hs / 95)), cx = hx, cy = hy;   // crown sits on her head, sized to it
+      const P = [[-62, 0], [-70, -52], [-34, -22], [0, -64], [34, -22], [70, -52], [62, 0], [-62, 0]].map(([a, b]) => [cx + a * k * 0.7, cy - 8 + b * k * 0.7]);
+      marker(P, 5, '#ffd84a'); x.fillStyle = '#ff6fae'; for (const i of [1, 3, 5]) { x.beginPath(); x.arc(P[i][0], P[i][1] - 6, 5.5, 0, 7); x.fill(); }
+      heart(80, 380, 1.6, '#ff6fae'); heart(410, 300, 1.1, '#ff6fae'); heart(395, 470, 0.8, '#fff');
+      star(420, 120, 14, '#fff'); star(60, 230, 10, '#ffd84a'); star(440, 400, 8, '#fff', 2.5);
+      x.save(); x.translate(60, 528); x.rotate(-0.12); x.font = `600 italic 54px 'Fraunces',Georgia,serif`; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 6; x.fillText('icon.', 0, 0); x.restore();
+      marker([[190, 500], [230, 470], [262, 452]], 4, '#fff'); marker([[242, 448], [264, 451], [256, 472]], 4, '#fff');
+    } else if (f.k === 'cover') {
+      let g = x.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, 'rgba(10,5,20,.55)'); g.addColorStop(1, 'rgba(10,5,20,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 200);
+      x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = `italic 120px 'Silk Serif',Georgia,serif`; x.fillText('Groove', 240, 100);
+      x.font = '700 14px -apple-system,system-ui,sans-serif'; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(`THE DANCE FLOOR ISSUE  ·  ${dt.toLocaleString('en', { month: 'short' }).toUpperCase()}`, 240, 128);
+      g = x.createLinearGradient(0, 380, 0, 600); g.addColorStop(0, 'rgba(10,5,20,0)'); g.addColorStop(1, 'rgba(10,5,20,.6)'); x.fillStyle = g; x.fillRect(0, 380, W, 220);
+      x.textAlign = 'left'; x.fillStyle = '#ffd84a'; x.font = `700 40px 'Fredoka',ui-rounded,system-ui`; x.fillText(fmt(f.score), 24, 470);
+      x.fillStyle = '#fff'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.fillText('POINTS. SHE DID THAT.', 26, 494);
+      x.font = `italic 24px 'Silk Serif',Georgia,serif`; x.fillText(f.perfect === 1 ? '1 perfect' : `${f.perfect} perfects`, 26, 540); x.fillText(f.miss ? `& only ${f.miss} oops` : '& zero regrets', 26, 566);
+      x.fillStyle = '#fff'; x.fillRect(392, 520, 66, 52); x.fillStyle = '#111'; for (let X = 398; X < 452;) { const bw = 1 + Math.floor(rnd() * 3); x.fillRect(X, 526, bw, 34); X += bw + 1 + Math.floor(rnd() * 2); }
+    } else if (f.k === 'leak') {
+      x.fillStyle = 'rgba(255,230,200,.07)'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'lighter';
+      glow(500, 140, 260, [[0, 'rgba(255,90,30,.85)'], [0.4, 'rgba(255,60,40,.35)'], [1, 'rgba(0,0,0,0)']]);
+      const g = x.createLinearGradient(480, 0, 380, 0); g.addColorStop(0, 'rgba(255,170,60,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(380, 0, 100, H);
+      glow(-20, 560, 200, [[0, 'rgba(255,120,60,.35)'], [1, 'rgba(0,0,0,0)']]);
+      x.globalCompositeOperation = 'source-over'; glow(240, 300, 420, [[0.43, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.45)']]);
+      try { const id = x.getImageData(0, 0, W, H), p = id.data; for (let i = 0; i < p.length; i += 4) { const n = (rnd() - 0.5) * 26; p[i] += n; p[i + 1] += n; p[i + 2] += n; } x.putImageData(id, 0, 0); } catch { }
+      stamp();
+    } else if (f.k === 'bubble') {
+      const right = f.mid[0] < 260, bw = 196, bh = 116, bcx = right ? Math.min(W - bw / 2 - 8, f.mid[0] + 175) : Math.max(bw / 2 + 8, f.mid[0] - 175), bcy = Math.max(bh / 2 + 10, Math.min(260, f.mid[1] + 40));
+      const tx = f.mid[0] + (right ? 34 : -34), ty = f.mid[1] + 34, side = right ? -1 : 1, ex = bcx + side * bw * 0.36, ey = bcy + bh * 0.22;
+      x.fillStyle = '#fff'; x.strokeStyle = '#2a1840'; x.lineWidth = 4; x.lineJoin = 'round';
+      x.beginPath(); x.ellipse(bcx, bcy, bw / 2, bh / 2, -0.06, 0, 7); x.moveTo(ex, ey - 10); x.quadraticCurveTo(tx - side * 10, ty - 6, tx, ty); x.quadraticCurveTo(ex + side * 6, ey + 4, ex + side * 22, ey + 4);
+      x.fill(); x.stroke(); x.beginPath(); x.ellipse(bcx, bcy, bw / 2 - 2, bh / 2 - 2, -0.06, 0, 7); x.fill();
+      const ln = BUBBLES[Math.floor(Math.random() * BUBBLES.length)];
+      x.fillStyle = '#2a1840'; x.font = `700 25px 'Fredoka',ui-rounded,system-ui`; x.textAlign = 'center'; x.fillText(ln[0], bcx, bcy - 6); x.fillText(ln[1], bcx, bcy + 24);
+      star(right ? 90 : 390, 110, 9, '#fff', 2.5); star(right ? 60 : 420, 160, 5, '#ffd84a', 2);
+    }
+    x.restore();
   }
 
   function pause(on) {
@@ -1105,7 +1181,12 @@ export function createDance(d) {
     const B = best(), key = G.song.id + ':' + diff, prev = B[key], isNew = !prev || G.score > prev.s;
     if (isNew) { B[key] = { s: G.score, g: gr }; d.store.set('rh_best', B); }
     if (!G.photo) snap();
-    const ph = ui.end.querySelector('.ph'); ph.style.backgroundImage = G.photo ? `url(${G.photo.toDataURL('image/jpeg', 0.86)})` : '';
+    const ph = ui.end.querySelector('.ph'), photo = G.photo, pf = G.photoFx && { ...G.photoFx, score: G.score, perfect: c.perfect, miss: c.miss };
+    ph.style.backgroundImage = photo ? `url(${photo.toDataURL('image/jpeg', 0.86)})` : '';
+    if (photo && pf) {   // its fonts first (they load on first use), then the effect, before the card drops in
+      const fl = ["700 25px Fredoka", "italic 600 54px Fraunces", "italic 120px 'Silk Serif'"].map(f => document.fonts?.load(f).catch(() => { }));
+      Promise.race([Promise.all(fl), new Promise(r => setTimeout(r, 450))]).then(() => { try { photoFx(photo, pf); ph.style.backgroundImage = `url(${photo.toDataURL('image/jpeg', 0.86)})`; } catch (e) { console.warn('photo fx', e); } });
+    }
     ui.end.querySelector('.cap').textContent = `${G.song.title} · ${Math.round(acc * 100)}% ♡`;
     const rk = ui.end.querySelector('.rrk'); rk.textContent = gr; rk.dataset.g = gr;
     ui.end.querySelector('.rnew').classList.toggle('show', isNew && !!prev);
@@ -1142,6 +1223,6 @@ export function createDance(d) {
     if (was && !done) d.say(pick(LINES.leave));
   }
   function start() { if (G) return; talked = false; d.voice.unlock(); showPick(); }
-  return { get on() { return !!G || !!ui?.end.classList.contains('on') || document.body.classList.contains('dance'); }, get picking() { return !!ui?.pick.classList.contains('on'); }, start, stop: () => quit(), SONGS, buildSong, buildUser, analyzeAudio, Synth, _g: () => G, _now: at => now(at), _fever: () => fever(), _add: f => addMine(f), _cf: () => ({ ...CF, cur, n: list().length }), _begin: i => begin(list()[i]) };
+  return { get on() { return !!G || !!ui?.end.classList.contains('on') || document.body.classList.contains('dance'); }, get picking() { return !!ui?.pick.classList.contains('on'); }, start, stop: () => quit(), SONGS, buildSong, buildUser, analyzeAudio, Synth, _g: () => G, _now: at => now(at), _fever: () => fever(), _add: f => addMine(f), _cf: () => ({ ...CF, cur, n: list().length }), _begin: i => begin(list()[i]), _shot: () => { G.photo = null; snap(); photoFx(G.photo, { ...G.photoFx, score: 41544, perfect: 56, miss: 3 }); return G.photo.toDataURL('image/jpeg', 0.85); } };
 }
 export { SONGS, buildSong, Synth };

@@ -1547,6 +1547,7 @@ async function switchTo(id, { quiet = false } = {}) {
   if (!url) { askForModel(c); return false; }
   if (switching) return false; switching = true;
   voice.stop(); runId++;
+  if (music.id && music.id !== id) fadeOutMusic();   // her song starts leaving as soon as you go; the next one comes in once the new character is there
   if (!quiet) toast(`Loading ${packOf(id).name}…`, 60000);
   store.set('loadingModel', id);   // if the phone closes the app while loading her, next start skips her
   const ok = await loadModel(url, quiet ? null : packOf(id).name); switching = false; store.set('loadingModel', null);
@@ -1559,7 +1560,7 @@ function activate(id, browse = false) {
   current = id; store.set('current', id);
   // her background (and the UI's light/dark that follows it) only changes once you actually go to her, never while flicking through cards
   if (!browse && placesOwner !== id) scenesFor(id, placesOwner);
-  loadProfile(); setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
+  loadProfile(); if (!browse) setMusicFor(id); avatar.recipes = store.get('faces_' + id, null);
   firstFor = null; setTimeout(() => { if ($('#loading').classList.contains('done')) firstBatch(); }, 1500);
   bond = new Bond(id); life = new Life(id); mday = new MoodDay(id); pendingQ = null; pendingChoices = null; history = bond.history(); secretUsed = false; lastDance = null; renderMoodCard();
   applyCharVoice(id); applyLightMode(); refreshWardrobe();
@@ -2131,26 +2132,35 @@ $('#crnext').addEventListener('click', async () => {
 const music = { el: null, gain: null, id: null };
 const musicVol = () => store.get('muvol', 0.12);
 function stopMusic() { if (music.el) { music.el.pause(); URL.revokeObjectURL(music.el.src); } music.el = null; music.gain = null; music.id = null; music.name = ''; }
+// Like a DJ: the song that's playing gets quieter and quieter and leaves on its own, while the app moves on.
+function fadeOutMusic(sec = 2.6) {
+  const el = music.el, g = music.gain; if (!el) return;
+  music.el = null; music.gain = null; music.id = null; music.name = '';
+  if (g && voice.ctx) { g.gain.cancelScheduledValues(voice.ctx.currentTime); g.gain.setValueAtTime(g.gain.value, voice.ctx.currentTime); g.gain.linearRampToValueAtTime(0, voice.ctx.currentTime + sec); }
+  else { el.pause(); URL.revokeObjectURL(el.src); return; }
+  setTimeout(() => { try { el.pause(); g.disconnect(); } catch { } URL.revokeObjectURL(el.src); }, sec * 1000 + 300);
+}
 async function setMusicFor(id) {
   if (music.id === id && music.el) return;
-  stopMusic();
+  fadeOutMusic();   // the old song leaves smoothly; the new one (if she has one) comes in slowly underneath
   const rec = await idb('readonly', st => st.get('mu:' + id)).catch(() => null);
   if (!rec?.blob || current !== id) return;
-  music.el = Object.assign(new Audio(URL.createObjectURL(rec.blob)), { loop: true, preload: 'auto' }); music.id = id; music.name = rec.name || '';
+  music.el = Object.assign(new Audio(URL.createObjectURL(rec.blob)), { loop: true, preload: 'auto' }); music.id = id; music.name = rec.name || ''; music.startAt = 0;
   musicKick();
 }
 function musicKick() {  // needs a tap first on iPhone; volume works only through Web Audio there
   const m = music; if (!m.el || !voice.ctx) return;
   try {
     if (!m.gain) { const ctx = voice.ctx; m.gain = ctx.createGain(); m.gain.gain.value = 0; ctx.createMediaElementSource(m.el).connect(m.gain).connect(ctx.destination); }
-    if (m.el.paused) m.el.play().catch(() => { });
+    if (m.el.paused) m.el.play().then(() => { if (!m.startAt) m.startAt = performance.now(); }).catch(() => { });
   } catch { }
 }
 const _unlock = voice.unlock.bind(voice);
 voice.unlock = () => { _unlock(); musicKick(); };
 setInterval(() => {  // fade in, and duck under her voice
   if (!music.gain || !voice.ctx) return;
-  const target = musicVol() * (avatar.talkTarget ? 0.4 : 1) * (mrec ? 0.35 : 1);
+  const rise = music.startAt ? Math.min(1, (performance.now() - music.startAt) / 3500) : 0;   // a new song rises from nothing over ~3.5 s
+  const target = musicVol() * (avatar.talkTarget ? 0.4 : 1) * (mrec ? 0.35 : 1) * rise * rise;
   music.gain.gain.setTargetAtTime(target, voice.ctx.currentTime, 0.35);
 }, 150);
 function fillMusic() {
@@ -2559,7 +2569,7 @@ game = createGame({
   prompt: t => { const m = $('#msg'); if (!m.dataset.ph) m.dataset.ph = m.placeholder; m.placeholder = t || m.dataset.ph; },
 });
 $('#gplay').addEventListener('click', () => game.start()); window.__game = game;
-avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__perform = r => perform(r); window.__runStage = k => runStage(k); window.__meter = (k, a) => meterAdd(k, a); window.__bond = bond; window.__lvup = l => levelUp(l); window.__music = music;
+avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__perform = r => perform(r); window.__runStage = k => runStage(k); window.__meter = (k, a) => meterAdd(k, a); window.__bond = bond; window.__lvup = l => levelUp(l); window.__music = music; window.__fadeOut = () => fadeOutMusic();
 (async () => {
   await migrate();
   let crashed = store.get('loadingModel', null); store.set('loadingModel', null);

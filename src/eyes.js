@@ -32,7 +32,9 @@ export function fitEyes(vrm) {
     } else named = isEye(o.name + ' ' + (mats[0]?.name || ''));
     const eyeIdx = o.isSkinnedMesh ? eyeBones.map(b => o.skeleton.bones.indexOf(b)).filter(i => i >= 0) : [];
     if (!named && !eyeIdx.length) return;
-    const idx = [], pts = [];
+    const irisPart = /iris|pupil|cornea/i.test(o.name + ' ' + mats.map(m => m?.name || '').join(' ')) && !(inGroup && !g.groups.some(gr => /iris|pupil|cornea/i.test(mats[gr.materialIndex]?.name || '')));
+    let irisIdx = null; if (inGroup) { irisIdx = new Set(); const ix = g.index; for (const gr of g.groups) if (/iris|pupil|cornea/i.test(mats[gr.materialIndex]?.name || '')) for (let i = gr.start; i < gr.start + gr.count; i++) irisIdx.add(ix ? ix.getX(i) : i); }
+    const idx = [], pts = [], iris = [];
     for (let i = 0; i < pos.count; i++) {
       let take = named && (!inGroup || inGroup.has(i));
       if (!take && eyeIdx.length) for (let k = 0; k < 4; k++) if (eyeIdx.includes(si.getComponent(i, k)) && sw.getComponent(i, k) > 0.5) take = true;
@@ -40,22 +42,26 @@ export function fitEyes(vrm) {
       v.fromBufferAttribute(pos, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v);
       o.localToWorld(v);
       if (v.distanceTo(hp) > 0.35) continue;   // eyes live in the head
-      idx.push(i); pts.push(v.clone());
+      idx.push(i); pts.push(v.clone()); iris.push(irisIdx ? irisIdx.has(i) : irisPart);
     }
-    if (idx.length >= 8) parts.push({ o, idx, pts });
+    if (idx.length >= 8) parts.push({ o, idx, pts, iris });
   });
   if (!parts.length) { fitEyes.last = 'no eye parts found'; return null; }
   // 2. left/right in her own frame (she faces +Z at load), centre of each eyeball
   const sides = { L: [], R: [] };
   const all = parts.flatMap(p => p.pts), cx = all.reduce((a, p) => a + p.x, 0) / all.length;
   for (const p of parts) p.side = p.pts.map(q => q.x > cx ? 'L' : 'R');   // +X is her left
-  for (const p of parts) p.pts.forEach((q, i) => sides[p.side[i]].push(q));
+  const irisPts = { L: [], R: [] };
+  for (const p of parts) p.pts.forEach((q, i) => { sides[p.side[i]].push(q); if (p.iris[i]) irisPts[p.side[i]].push(q); });
   const eyes = [];
   for (const s of ['L', 'R']) {
     const P = sides[s]; if (P.length < 8) continue;
     const box = new THREE.Box3().setFromPoints(P), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     if (Math.max(size.x, size.y, size.z) > 0.09) { fitEyes.last = `eye area too big (${(Math.max(size.x, size.y, size.z) * 100).toFixed(0)} cm)`; continue; }   // not an eyeball
-    eyes.push({ side: s, c });
+    // which way this eye really looks: from the eyeball's centre to its iris/pupil (model files can load turned a bit)
+    let front = null;
+    if (irisPts[s].length >= 4) { const ic = irisPts[s].reduce((a, q) => a.add(q), new THREE.Vector3()).multiplyScalar(1 / irisPts[s].length); const d = ic.sub(c); if (d.length() > 0.002) front = d.normalize(); }
+    eyes.push({ side: s, c, front });
   }
   if (eyes.length !== 2) { fitEyes.last = fitEyes.last || 'found ' + eyes.length + ' eye(s)'; return null; }
   // 3. a turning point at each centre
@@ -64,7 +70,7 @@ export function fitEyes(vrm) {
     const bone = new THREE.Bone(); bone.name = 'eyeAim_' + e.side;
     head.add(bone); bone.position.copy(head.worldToLocal(e.c.clone())); bone.updateMatrixWorld(true);
     const q = bone.getWorldQuaternion(new THREE.Quaternion());
-    e.bone = bone; e.rest = bone.quaternion.clone(); e.fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q.invert());
+    e.bone = bone; e.rest = bone.quaternion.clone(); e.fwd = (e.front || new THREE.Vector3(0, 0, 1)).clone().applyQuaternion(q.invert());
     ctl.push(e);
   }
   // move the eyeball vertices onto the new bones (skinned) or under them (loose pieces)
@@ -93,7 +99,7 @@ export function fitEyes(vrm) {
       const e = ctl.find(x => x.side === side); if (e) e.bone.attach(o);
     }
   }
-  fitEyes.last = 'eyes rebuilt: ' + parts.map(p => (p.o.name || 'mesh') + ' (' + p.idx.length + ')').join(', ');
+  fitEyes.last = (ctl.every(e => e.front) ? 'aim from iris · ' : 'aim from face · ') + 'eyes rebuilt: ' + parts.map(p => (p.o.name || 'mesh') + ' (' + p.idx.length + ')').join(', ');
   return ctl;
 }
 

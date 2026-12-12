@@ -21,6 +21,13 @@ const KINDS = [
   [/bag|backpack|purse|pouch|holster/i, 'Bag', 'Accessories', true],
   [/accessor|acce\b|acce_|acc_/i, 'Accessory', 'Accessories', true],
 ];
+// the piece's own name, without what only differs between a left/right pair or an outline copy
+const GARM = 'shoe|boot|sneaker|heel|sandal|glove|sock|stocking|earring|bracelet|braceletchain|anklet|ring|piercing|sleeve|strap';
+const base = s => tidy(s).toLowerCase()
+  .replace(/\(?outline\)?|_?outline/g, ' ')
+  .replace(/\b[a-z]*\d[a-z\d]*\b/g, ' ').replace(/\b(fullgeom|geom|geo|lod|low|high|hi|lo|mdl|obj|grp|shape)\b/g, ' ')   // file codes: fr1, ws00, 004…
+  .replace(new RegExp('\\b(' + GARM + ')s?(l|r|left|right)\\b', 'g'), '$1')   // shoel / shoer -> shoe
+  .replace(/(^|[\s_.-])(l|r|left|right|lft|rgt)(?=$|[\s_.-])/g, ' ').replace(/(left|right)/g, ' ').replace(/\s+/g, ' ').trim();
 const tidy = s => s.replace(/^N\d+_\d+_\d+_/i, '').replace(/[_.\-]+/g, ' ').replace(/\b(mat|material|mesh|geo|lod\d*|instance|cloth)\b/gi, '').replace(/\d+$/g, '').replace(/\s+/g, ' ').trim();
 
 export function scanWardrobe(root, adult) {
@@ -32,14 +39,15 @@ export function scanWardrobe(root, adult) {
     const targets = mats.length > 1 ? mats.map((m, i) => ({ name: (m?.name || '') + ' ' + o.name, mesh: o, mat: m })) : [{ name: (o.name || '') + ' ' + (mats[0]?.name || ''), mesh: o, mat: null }];
     for (const t of targets) {
       const n = t.name; if (!n.trim() || UNDER.test(n)) continue;
-      const kind = KINDS.find(([r]) => r.test(n)); if (!kind) continue;
-      if (NOT_CLOTHES.test(n) && !kind[0].test(t.mat ? t.mat.name : o.name)) continue;   // "body_shirt": the garment word must be in its own name
+      let kind = KINDS.find(([r]) => r.test(n));
+      if (!kind) { if (!adult || NOT_CLOTHES.test(n) || /^(mesh|object|geometry|default|root)?\s*\d*$/i.test(tidy(n))) continue; kind = [/$^/, 'Other', 'Other', false]; }
+      if (kind[1] !== 'Other' && NOT_CLOTHES.test(n) && !kind[0].test(t.mat ? t.mat.name : o.name)) continue;   // "body_shirt": the garment word must be in its own name
       const [, label, area, outer] = kind;
       if (!adult && !outer) continue;
-      // one entry per garment: left/right shoes, outline copies and numbered parts of the same thing merge
-      const word = (n.match(kind[0]) || [label])[0].toLowerCase().replace(/[_\s]+/g, '');
-      const key = label + '|' + word;
-      const p = found.get(key) || { key, label, area, sub: word.charAt(0).toUpperCase() + word.slice(1), targets: [] };
+      // one switch per piece: a left/right pair or an outline copy shares one, two different jackets get two
+      const own = base(t.mat ? t.mat.name || o.name : o.name) || label.toLowerCase();
+      const key = label + '|' + own;
+      const p = found.get(key) || { key, label, area, sub: own.replace(/\b\w/g, c => c.toUpperCase()), targets: [] };
       p.targets.push(t); found.set(key, p);
     }
   });
@@ -47,8 +55,11 @@ export function scanWardrobe(root, adult) {
   // same label twice (two jackets…): show their own names too
   const count = {}; for (const p of list) count[p.label] = (count[p.label] || 0) + 1;
   const NICE = { braceletchain: 'Bracelet', bracelet: 'Bracelet', piercing: 'Piercing', earring: 'Earrings', necklace: 'Necklace', choker: 'Choker', chain: 'Chain', watch: 'Watch', ring: 'Ring', shoe: 'Shoes', boot: 'Boots', heel: 'Heels', sneaker: 'Sneakers', sandal: 'Sandals', acce: 'Accessory', accessor: 'Accessory' };
-  for (const p of list) { const nice = NICE[p.sub.toLowerCase()] || Object.entries(NICE).find(([k]) => p.sub.toLowerCase().startsWith(k))?.[1]; p.name = count[p.label] > 1 ? (nice && nice !== p.label ? nice : `${p.label} · ${p.sub}`) : (nice && p.label === 'Jewelry' ? nice : p.label); }
-  const order = KINDS.map(k => k[1]);
+  // the plain name ("Bracelet", "Shoes"); only if two pieces would share it, add their own words to tell them apart
+  for (const p of list) { const w = Object.keys(NICE).find(k => p.sub.toLowerCase().replace(/\s/g, '').includes(k)); p.name = p.label === 'Other' ? p.sub : (w && NICE[w]) || p.label; }
+  const seen = {}; for (const p of list) seen[p.name] = (seen[p.name] || 0) + 1;
+  for (const p of list) if (seen[p.name] > 1 && p.label !== 'Other') { const extra = p.sub.toLowerCase().split(' ').filter(x => !p.name.toLowerCase().includes(x) && !x.includes(p.name.toLowerCase().replace(/s$/, ''))).join(' '); if (extra) p.name += ' · ' + extra.replace(/\b\w/g, c => c.toUpperCase()); }
+  const order = [...KINDS.map(k => k[1]), 'Other'];
   return list.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
 }
 

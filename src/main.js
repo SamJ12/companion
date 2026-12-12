@@ -1437,7 +1437,7 @@ function refreshWardrobe() {
   $('#wardbtn').hidden = !wardList.length; $('#wardbtn').classList.toggle('some', wardList.some(p => wardOff(current)[p.key]));
   renderWardSheet();
 }
-const AREA_ORDER = ['Head', 'Top', 'Bottom', 'Legs', 'Feet', 'Accessories'];
+const AREA_ORDER = ['Head', 'Top', 'Bottom', 'Legs', 'Feet', 'Accessories', 'Other'];
 function renderWardSheet() {
   const sh = document.getElementById('wardsheet'); if (!sh || !wardList) return;
   const off = wardOff(current), by = {}; let i = 0;
@@ -2593,7 +2593,7 @@ game = createGame({
   prompt: t => { const m = $('#msg'); if (!m.dataset.ph) m.dataset.ph = m.placeholder; m.placeholder = t || m.dataset.ph; },
 });
 $('#gplay').addEventListener('click', () => game.start()); window.__game = game;
-avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__perform = r => perform(r); window.__runStage = k => runStage(k); window.__meter = (k, a) => meterAdd(k, a); window.__bond = bond; window.__lvup = l => levelUp(l); window.__music = music; window.__fadeOut = () => fadeOutMusic();
+avatar.start(); window.__av = avatar; window.__presence = presence; window.__voice = voice; window.__perform = r => perform(r); window.__runStage = k => runStage(k); window.__meter = (k, a) => meterAdd(k, a); window.__bond = bond; window.__lvup = l => levelUp(l); window.__music = music; window.__fadeOut = () => fadeOutMusic(); window.__scanW = scanWardrobe;
 (async () => {
   await migrate();
   let crashed = store.get('loadingModel', null); store.set('loadingModel', null);

@@ -371,9 +371,23 @@ async function analyzeAudio(blob, step) {
   const mx = Math.max(...bars, 1e-6);
   return { v: 1, bpm, off: Math.round(off * 1000) / 1000, dur: n / SR, hits, bars: bars.map(b => Math.round(b / mx * 100)) };
 }
+// your song is danced as a clip as long as ours (90 s): the liveliest stretch, starting on a bar line, early if it can
+const CLIP = 90;
+function clipOf(an) {
+  if (an.dur <= CLIP + 15) return { s: 0, len: an.dur };
+  const bar = 240 / an.bpm, nb = Math.round(CLIP / bar); let best = { s: 0, sc: -1 };
+  for (let b = 0; ; b += 4) { const st = an.off + b * bar; if (st + CLIP > an.dur - 1) break; if (st < 0) continue;
+    const seg = an.bars.slice(b, b + nb), avg = seg.reduce((a, c) => a + c, 0) / Math.max(1, seg.length), sc = avg - st * 0.04; if (sc > best.sc) best = { s: st, sc }; }
+  return { s: Math.round(best.s * 1000) / 1000, len: CLIP };
+}
+function clipView(an) {
+  const c = an.clip || clipOf(an), bar = 240 / an.bpm, b0 = c.s > 0 ? Math.round((c.s - an.off) / bar) : 0;
+  return { bpm: an.bpm, off: c.s > 0 ? Math.max(0, an.off + b0 * bar - c.s) : an.off, dur: c.len, bars: an.bars.slice(b0, b0 + Math.ceil(c.len / bar) + 1),
+    hits: an.hits.filter(h => h[0] / 1000 >= c.s && h[0] / 1000 < c.s + c.len).map(h => [h[0] - Math.round(c.s * 1000), h[1], h[2]]) };
+}
 // notes for your song, for one difficulty: on a grid of the beat, strongest hits first, density by section
 function buildUser(song, diff) {
-  const A = song.an, st = 60 / A.bpm / 4, bar = st * 16, D = DIFF[diff];
+  const A = clipView(song.an), st = 60 / A.bpm / 4, bar = st * 16, D = DIFF[diff];
   const nb = A.bars.length, dur = A.dur;
   // sections: 4-bar blocks, quiet / mid / big by loudness (thirds of the song's own range)
   const sorted = [...A.bars].sort((a, b) => a - b), p40 = sorted[Math.floor(sorted.length * 0.4)] || 0, p75 = sorted[Math.floor(sorted.length * 0.75)] || 0;
@@ -441,18 +455,25 @@ function unlockPlayer(ctx) {
 }
 // your song plays from the file itself (streamed, full quality, nothing big in memory)
 class FilePlayer {
-  constructor(ctx, blob) {
+  constructor(ctx, blob, clip) {
+    this.cs = clip?.s || 0; this.cl = clip?.len || 1e9;
     const P = unlockPlayer(ctx); this.ctx = ctx; this.P = P; this.el = P.el; this.lp = P.lp; this.g = P.g;
     if (P.url) URL.revokeObjectURL(P.url); P.url = this.url = URL.createObjectURL(blob); this.el.src = this.url;
     if (this.g) { this.g.gain.cancelScheduledValues(0); this.g.gain.value = 0.9; } if (this.lp) { this.lp.frequency.cancelScheduledValues(0); this.lp.frequency.value = 20000; }
     this.a = { ct: 0, pn: 0 };
   }
-  async start() { this.el.currentTime = 0; await this.el.play(); this.a = { ct: 0, pn: performance.now() }; }
+  async start() {
+    this.el.currentTime = this.cs;
+    if (this.g && this.cs > 0) { const t = this.ctx.currentTime; this.g.gain.setValueAtTime(0, t); this.g.gain.linearRampToValueAtTime(0.9, t + 1.2); }   // starting mid-song: it fades in
+    await this.el.play(); this.a = { ct: this.el.currentTime, pn: performance.now() };
+  }
+  // the last seconds of the clip fade away
+  tail(rem) { if (this.g && rem < 3.5 && !this.fading) { this.fading = true; const t = this.ctx.currentTime, g = this.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + Math.max(0.3, rem)); } }
   // a smooth clock from the element's time (it updates in steps): held between steps by the real clock
   time(at) {
     const pn = at || performance.now(), ct = this.el.currentTime;
     if (ct !== this.a.ct) this.a = { ct, pn: performance.now() };
-    return this.el.paused ? ct : Math.min(this.a.ct + (pn - this.a.pn) / 1000, this.a.ct + 0.3);
+    return (this.el.paused ? ct : Math.min(this.a.ct + (pn - this.a.pn) / 1000, this.a.ct + 0.3)) - this.cs;
   }
   missLine() { if (!this.lp) return; const f = this.lp.frequency, t = this.ctx.currentTime; f.cancelScheduledValues(t); f.setTargetAtTime(900, t, 0.02); f.setTargetAtTime(20000, t + 0.16, 0.09); }
   hitLine() { }
@@ -483,7 +504,7 @@ export function createDance(d) {
     if (ui) return;
     document.body.insertAdjacentHTML('beforeend', `
 <div id="rhpick" aria-label="Dance Floor">
-  <div class="rph"><b>Dance Floor</b><small>Swipe to pick a song</small></div>
+  <div class="rph"><b>Dance Floor</b><small>Swipe to pick a song, tap to dance</small></div>
   <div class="rcar" id="rcar"></div>
   <div class="rdots" id="rdots"></div>
   <div class="rbot"><div class="rdiff" id="rhdiff"><i></i><button type="button" data-d="easy">Easy</button><button type="button" data-d="normal">Normal</button><button type="button" data-d="hard">Hard</button></div>
@@ -492,9 +513,8 @@ export function createDance(d) {
 </div>
 <div id="rh">
   <canvas id="rhc"></canvas>
-  <div class="rsc"><i>✦</i><b>0</b></div>
-  <button class="rpz" aria-label="Pause"><svg viewBox="0 0 14 14"><path d="M4.2 2.5v9M9.8 2.5v9"/></svg></button>
-  <div class="rprog"><i></i><b>♥</b></div>
+  <div class="rtop"><div class="rsc"><b>0</b><small></small></div><div class="rwave"></div><button class="rpz" aria-label="Pause"><svg viewBox="0 0 14 14"><path d="M4.2 2.5v9M9.8 2.5v9"/></svg></button></div>
+  <div class="rcb"><b class="n">0</b><span class="l">combo</span><em class="t"></em></div>
   <div class="rmx"></div>
   <div class="rfv">${'<i>★</i>'.repeat(5)}</div>
   <div class="rhcount"></div>
@@ -507,7 +527,7 @@ export function createDance(d) {
   <div class="rgr"></div>
   <div class="rhbtns"><button data-a="songs">Songs</button><button data-a="again" class="on">Again!</button><button data-a="done">Done</button></div>
 </div>`);
-    ui = { pick: $('#rhpick'), car: $('#rcar'), dots: $('#rdots'), file: $('#rhfile'), root: $('#rh'), cv: $('#rhc'), score: $('#rh .rsc b'), prog: $('#rh .rprog'), mx: $('#rh .rmx'), fv: $('#rh .rfv'), count: $('#rh .rhcount'), pause: $('#rhpause'), end: $('#rhend') };
+    ui = { pick: $('#rhpick'), car: $('#rcar'), dots: $('#rdots'), file: $('#rhfile'), root: $('#rh'), cv: $('#rhc'), score: $('#rh .rsc b'), sub: $('#rh .rsc small'), wave: $('#rh .rwave'), cb: $('#rh .rcb'), mx: $('#rh .rmx'), fv: $('#rh .rfv'), count: $('#rh .rhcount'), pause: $('#rhpause'), end: $('#rhend') };
     ui.pick.addEventListener('click', e => {
       const df = e.target.closest('[data-d]'); if (df) { diff = df.dataset.d; d.store.set('rh_diff', diff); paintDiff(); paintCards(); return; }
       if (e.target.closest('.rhno')) { close(); A.setStage(false); return; }
@@ -539,21 +559,21 @@ export function createDance(d) {
 
   // ---------- song picker: glowing disc cards you swipe through, your own songs after ours, and a card to add one
   function cardHTML(s, i) {
-    const B = best()[s.id + ':' + diff], st = B ? stars(B.g) : 0, p = s.pal;
-    const art = `background:radial-gradient(120% 85% at 15% 0%,${p[0]}cc,transparent 58%),radial-gradient(100% 80% at 100% 100%,${p[1]}bb,transparent 60%),radial-gradient(70% 60% at 85% 15%,${p[2]}66,transparent 60%),linear-gradient(165deg,#2a1840,#140b22)`;
+    const B = best()[s.id + ':' + diff], p = s.pal;
+    const art = `background:radial-gradient(120% 80% at 80% 6%,${p[0]},transparent 60%),radial-gradient(90% 70% at 92% 100%,${p[1]},transparent 62%),linear-gradient(160deg,color-mix(in srgb,${p[0]} 32%,#1a1028),#120c1c)`;
     return `<div class="rcd${s.user ? ' mine' : ''}" data-i="${i}" style="--sc:${s.color};${art}">
-      <div class="disc"><i class="gr"></i><i class="lb" style="background:radial-gradient(circle,#fff 0 18%,${p[0]} 19% 60%,${p[1]} 100%)"></i></div>
-      <span class="gen">${esc(s.vibe.toUpperCase())}</span>
-      <span class="stars">${'★'.repeat(st)}<s>${'★'.repeat(3 - st)}</s></span>
-      <div class="ti"><b>${esc(s.title)}</b><span>${s.bpm} BPM · ${mmss(s.dur)}</span></div>
-      <i class="go"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></i>
+      <div class="halo"><i></i></div>
+      ${B ? `<span class="grd">${B.g}</span>` : ''}
+      <div class="ti"><b class="nm"><span>${esc(s.title)}</span></b><span class="meta">${esc(s.vibe.toUpperCase())} · ${s.bpm} BPM · ${mmss(s.dur)}</span></div>
       ${s.user ? '<button class="rm" type="button" aria-label="Remove this song">Remove</button>' : ''}
     </div>`;
   }
+  // a title too long for the card glides across it (only on the card in focus), with soft edges
+  function fitTitles() { ui.car.querySelectorAll('.nm').forEach(nm => { const sp = nm.firstElementChild, over = sp.scrollWidth - nm.clientWidth; nm.classList.toggle('mq', over > 2); if (over > 2) nm.style.setProperty('--sh', -(over + 14) + 'px'); }); }
   function paintCards() {
     const L = list(); cur = Math.max(0, Math.min(cur, L.length));
     ui.car.innerHTML = '<div class="pad"></div>' + L.map(cardHTML).join('') + `<div class="rcd add" data-i="${L.length}"><div class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><b>Add your music</b><span>She dances to any song.<br>It stays on this phone.</span></div>` + '<div class="pad"></div>';
-    paintDots(); requestAnimationFrame(() => { scrollToCard(cur, false); layoutCards(); });
+    paintDots(); requestAnimationFrame(() => { scrollToCard(cur, false); layoutCards(); fitTitles(); }); document.fonts?.ready.then(() => ui && fitTitles());
   }
   function paintDots() { const n = list().length + 1; ui.dots.innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i === cur ? 'on' : ''}${i === n - 1 ? ' plus' : ''}"></i>`).join(''); }
   function paintDiff() { const bs = ui.pick.querySelectorAll('[data-d]'); bs.forEach((b, i) => { b.setAttribute('aria-pressed', b.dataset.d === diff); if (b.dataset.d === diff) ui.pick.querySelector('.rdiff i').style.transform = `translateX(${i * 100}%)`; }); }
@@ -580,14 +600,15 @@ export function createDance(d) {
     const id = Date.now().toString(36), name = (file.name || 'My song').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'My song';
     const L = list(), i = L.length;
     // a temporary card that shows what's happening
-    const add = ui.car.querySelector('.rcd.add'); add.insertAdjacentHTML('beforebegin', `<div class="rcd busy" data-i="${i}" style="--sc:#ff9ccf;background:linear-gradient(165deg,#3a2050,#160c24)"><div class="disc spin"><i class="gr"></i><i class="lb" style="background:radial-gradient(circle,#fff 0 18%,#ff9ccf 19% 60%,#9fc4ff 100%)"></i></div><span class="gen">YOUR MUSIC</span><div class="ti"><b>${esc(name)}</b><span class="stp">Listening…</span></div><i class="bar"><u></u></i></div>`);
+    const add = ui.car.querySelector('.rcd.add'); add.insertAdjacentHTML('beforebegin', `<div class="rcd busy" data-i="${i}" style="--sc:#ff9ccf;background:radial-gradient(120% 80% at 80% 6%,#ff9ccf,transparent 60%),radial-gradient(90% 70% at 92% 100%,#9fc4ff,transparent 62%),linear-gradient(160deg,#3a2050,#120c1c)"><div class="halo"><i></i></div><div class="ti"><b class="nm"><span>${esc(name)}</span></b><span class="meta stp">LISTENING…</span></div><i class="bar"><u></u></i></div>`);
     const card = add.previousElementSibling; add.dataset.i = i + 1; cur = i; paintDots(); requestAnimationFrame(() => { scrollToCard(i); layoutCards(); });
     const stp = card.querySelector('.stp'), barU = card.querySelector('.bar u'); let k = 0;
     try {
-      const an = await analyzeAudio(file, s => { stp.textContent = s + '…'; barU.style.transform = `scaleX(${(++k / 3).toFixed(2)})`; });
+      const an = await analyzeAudio(file, s => { stp.textContent = s.toUpperCase() + '…'; barU.style.transform = `scaleX(${(++k / 3).toFixed(2)})`; });
       if (an.dur < 20) throw new Error('short');
+      an.clip = clipOf(an);
       await d.db.put('rh:' + id, { name, blob: file, an });
-      mine.push({ id, name, bpm: an.bpm, dur: an.dur, at: Date.now() }); d.store.set('rh_mine', mine);
+      mine.push({ id, name, bpm: an.bpm, dur: an.clip.len, at: Date.now() }); d.store.set('rh_mine', mine);
       barU.style.transform = 'scaleX(1)';
       setTimeout(() => { cur = i; paintCards(); }, 350);
     } catch (e) {
@@ -660,7 +681,8 @@ export function createDance(d) {
       fx: [], pop: null, comboT: 0, next: 0, nextNote: 0, beat: -1, sec: -1, missRun: 0, photo: null, id: (G?.id || 0) + 1 };
     resize();
     document.documentElement.style.setProperty('--rhc', song.color);
-    ui.score.textContent = '0'; setProg(0); ui.mx.className = 'rmx'; paintFever(0);
+    ui.score.textContent = '0'; ui.sub.textContent = `${song.title} · ${diff[0].toUpperCase() + diff.slice(1)}`;
+    paintWave(S, song); setProg(0); ui.cb.className = 'rcb'; G.lastCombo = 0; ui.mx.className = 'rmx'; paintFever(0);
     document.body.classList.add('dance'); d.select('home');
     d.musicOff();
     A.setStage(true, song.color, 'spotlight'); A.setParty(true, song.pal); A.setEmotion('happy', 0.85);
@@ -672,7 +694,7 @@ export function createDance(d) {
     if (!talked) { talked = true; await Promise.race([d.say(pick(LINES.open)), new Promise(r => setTimeout(r, 5000))]); }
     if (!G || G.id !== id) return;
     if (song.user) {
-      G.file = new FilePlayer(ctx, rec.blob); G.synth = G.file;
+      G.file = new FilePlayer(ctx, rec.blob, song.an.clip || clipOf(song.an)); G.synth = G.file;
       try { await G.file.start(); } catch (e) { d.toast('The song couldn\'t start. Tap it again.'); quit(true); return; }
       G.started = true;
     } else { G.synth = new Synth(ctx); G.synth.setTempo(song.bpm); G.t0 = ctx.currentTime + 0.4; G.synth.fadeIn(G.t0); G.sched = setInterval(schedule, 40); schedule(); }
@@ -701,12 +723,12 @@ export function createDance(d) {
     n.hit = k; G.counts[k]++;
     G.pop = { k, t: performance.now(), lane: n.lane };
     if (k === 'miss') {
-      G.combo = 0; G.missRun++; G.synth?.missLine?.(d.voice.ctx.currentTime); paintMult();
+      G.combo = 0; G.missRun++; G.synth?.missLine?.(d.voice.ctx.currentTime); paintMult(); comboUI(true);
       if (G.missRun === 4) { A.setEmotion('surprised', 0.55); clearTimeout(G.emoT); G.emoT = setTimeout(() => G && A.setEmotion('happy', G.fever ? 1 : 0.85), 1300); }
       return;
     }
     G.missRun = 0; G.synth?.hitLine?.(d.voice.ctx.currentTime);
-    G.combo++; G.comboT = performance.now(); G.maxCombo = Math.max(G.maxCombo, G.combo);
+    G.combo++; G.comboT = performance.now(); G.maxCombo = Math.max(G.maxCombo, G.combo); comboUI();
     const m = Math.min(4, 1 + Math.floor(G.combo / 10)); if (m !== G.mult) { G.mult = m; paintMult(); }
     G.score += PTS[k] * G.mult * (G.fever ? 2 : 1);
     if (!G.fever) { G.glow = Math.min(1, G.glow + (k === 'perfect' ? 0.045 : k === 'great' ? 0.022 : 0)); paintFever(G.glow); if (G.glow >= 1) fever(); }
@@ -723,9 +745,9 @@ export function createDance(d) {
     setTimeout(() => G && !G.photo && snap(), 1400);   // the moment for her Polaroid: mid-spin, lights going wild
   }
   function burst(lane, k) {
-    const L = G.L, x = laneX(lane, 1), y = L.hitY, n = k === 'perfect' ? 9 : k === 'great' ? 6 : 3, tn = performance.now();
-    G.fx.push({ ring: true, lane, x, y, t: tn, k });
-    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 120 + Math.random() * 240; G.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: tn, life: 0.5 + Math.random() * 0.35, lane: G.fever ? 4 : lane, s: 9 + Math.random() * 9, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 8, star: i % 2 === 0 }); }
+    const L = G.L, x = laneX(lane, 1), y = L.hitY, tn = performance.now(), n = k === 'perfect' ? 7 : k === 'great' ? 4 : 2, li = G.fever ? 4 : lane;
+    G.fx.push({ beam: true, lane, li, t: tn, k }, { ring: true, lane, x, y, t: tn, k });
+    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.3, v = 70 + Math.random() * 150; G.fx.push({ x: x + (Math.random() - 0.5) * L.hw / 10, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: tn, life: 0.55 + Math.random() * 0.4, lane: li, s: 2.2 + Math.random() * 2.6 }); }
   }
   // her Polaroid: the 3D view as it is right now, cropped around her
   function snap() {
@@ -743,7 +765,27 @@ export function createDance(d) {
     if (on) { if (G.file) G.file.el.pause(); else c.suspend?.(); ui.pause.classList.add('on'); A.paused = true; }
     else { ui.pause.classList.remove('on'); A.paused = false; if (G.file) G.file.el.play().catch(() => { }); else c.resume?.(); }
   }
-  const setProg = u => { ui.prog.style.setProperty('--p', (u * 100).toFixed(2) + '%'); };
+  // the song's shape: our songs from how much is playing, yours from how loud each bar is
+  function paintWave(S, song) {
+    const N = 40, a = new Float32Array(N);
+    if (song.user) { const bars = clipView(song.an).bars; for (let i = 0; i < N; i++) { const f = i / N * bars.length, j = Math.floor(f); a[i] = bars[j] ?? 0; } }
+    else { const W = { kick: 1, clap: 0.6, snare: 0.45, bass: 0.5, lead: 0.7, pluck: 0.55, brass: 0.7, stab: 0.3, clav: 0.3, arp: 0.25, pad: 0.25, crash: 0.6, impact: 0.8 }; for (const e of S.ev) { const i = Math.min(N - 1, Math.floor(e.t / S.dur * N)); a[i] += (W[e.k] || 0.1) * (e.v ?? 1); } }
+    const mx = Math.max(...a, 1e-6), mn = Math.min(...a), rg = Math.max(1e-6, mx - mn);   // the song's own quiet-to-loud range, so its shape shows
+    ui.wave.innerHTML = [...a].map((v, i) => `<i style="--h:${(0.16 + 0.84 * Math.pow((v - mn) / rg, 0.9)) * (0.92 + 0.08 * Math.sin(i * 2.7))}"></i>`).join('');
+    G.waveN = N; G.waveAt = -1;
+  }
+  const setProg = u => { const N = G?.waveN || 0; if (!N) return; const k = Math.floor(u * N); if (k === G.waveAt) { ui.wave.children[k]?.style.setProperty('--f', (u * N - k).toFixed(2)); return; } G.waveAt = k; [...ui.wave.children].forEach((b, i) => { b.classList.toggle('on', i < k); b.classList.toggle('now', i === k); b.style.setProperty('--f', i === k ? (u * N - k).toFixed(2) : i < k ? 1 : 0); }); };
+  // the combo, top left: it punches on every hit, calls out milestones, and falls away when it breaks
+  const CALL = { 10: 'Nice!', 25: 'Sweet streak!', 50: 'Dreamy!', 75: 'On fire!', 100: 'Unstoppable!' };
+  function comboUI(broke) {
+    const el = ui.cb, c = G.combo;
+    if (broke) { const was = G.lastCombo; G.lastCombo = 0; el.querySelector('.t').classList.remove('go'); el.classList.remove('ms'); if (!el.classList.contains('on')) return; el.classList.remove('on'); if (was >= 10) { el.classList.remove('brk'); void el.offsetWidth; el.classList.add('brk'); } return; }
+    G.lastCombo = c; if (c < 3) return;
+    const n = el.querySelector('.n'); n.textContent = c; el.dataset.tier = c >= 100 ? 4 : c >= 50 ? 3 : c >= 25 ? 2 : c >= 10 ? 1 : 0;
+    el.classList.remove('brk'); el.classList.add('on'); n.classList.remove('hit'); void n.offsetWidth; n.classList.add('hit');
+    const call = CALL[c] || (c > 100 && c % 50 === 0 ? 'Legendary!' : null);
+    if (call) { const t = el.querySelector('.t'); t.textContent = call; t.classList.remove('go'); el.classList.remove('ms'); void t.offsetWidth; t.classList.add('go'); el.classList.add('ms'); }
+  }
 
   // ---------- each frame
   function loop() {
@@ -752,7 +794,7 @@ export function createDance(d) {
     if (G.paused) return;
     const t = now(), S = G.S;
     while (G.nextNote < S.notes.length && (S.notes[G.nextNote].hit || S.notes[G.nextNote].t < t - WIN.good - 0.09)) { const n = S.notes[G.nextNote]; if (!n.hit) judge(n, 'miss'); G.nextNote++; }
-    for (let l = 0; l < 4; l++) { const h = G.hold[l]; if (!h) continue; if (t >= h.t + h.len) { G.hold[l] = null; h.done = true; G.score += Math.round(h.len * 60) * G.mult * (G.fever ? 2 : 1); burst(l, 'great'); } else if (Math.random() < 0.35) G.fx.push({ x: laneX(l, 1) + (Math.random() - 0.5) * 22, y: G.L.hitY - 4, vx: (Math.random() - 0.5) * 50, vy: -110 - Math.random() * 140, t: performance.now(), life: 0.4, lane: G.fever ? 4 : l, s: 7 + Math.random() * 6, rot: 0, vr: 3, star: true }); }
+    for (let l = 0; l < 4; l++) { const h = G.hold[l]; if (!h) continue; if (t >= h.t + h.len) { G.hold[l] = null; h.done = true; G.score += Math.round(h.len * 60) * G.mult * (G.fever ? 2 : 1); burst(l, 'great'); } else if (Math.random() < 0.3) G.fx.push({ x: laneX(l, 1) + (Math.random() - 0.5) * 20, y: G.L.hitY - 4, vx: (Math.random() - 0.5) * 30, vy: -80 - Math.random() * 110, t: performance.now(), life: 0.5, lane: G.fever ? 4 : l, s: 2 + Math.random() * 2 }); }
     const beatLen = S.st * 4, beat = Math.floor((t - (G.song.user ? G.song.an.off : 0)) / beatLen);
     if (beat !== G.beat && t >= 0) { G.beat = beat; A.partyBeat(beat % 4 === 0); countdown(t); }
     const si = S.secs.findIndex(s => t >= s.t0 && t < s.t1);
@@ -764,7 +806,8 @@ export function createDance(d) {
     if (G.shown !== G.score) { G.shown += (G.score - G.shown) * 0.25; if (Math.abs(G.score - G.shown) < 1) G.shown = G.score; ui.score.textContent = fmt(G.shown); }
     setProg(Math.max(0, Math.min(1, t / S.dur)));
     draw(t);
-    if (!G.over && (t > S.dur + 0.6 || (G.file && G.file.el.ended))) finish();
+    if (G.file) G.file.tail(S.dur - t);
+    if (!G.over && (t > S.dur + (G.file ? 0.2 : 0.6) || (G.file && G.file.el.ended))) finish();
   }
   function countdown(t) {
     const S = G.S, first = S.notes[0]?.t ?? 4, beatLen = S.st * 4, k = Math.round((first - t) / beatLen);
@@ -840,28 +883,30 @@ export function createDance(d) {
       x.beginPath(); x.ellipse(X, L.hitY, rx, ry, 0, 0, Math.PI * 2); x.fillStyle = on ? LANES[l] + 'dd' : 'rgba(255,255,255,.13)'; x.fill();
       x.lineWidth = 2; x.strokeStyle = on ? '#fff' : LANES[l] + 'e6'; x.stroke();
     }
-    // hit effects: a ring that opens, stars that fly and spin
+    // hit effects: a beam of light up the lane, a bloom on the pad, a ring that opens, a few glowing motes drifting up
     x.globalCompositeOperation = 'lighter';
     G.fx = G.fx.filter(f => {
       const age = (nowMs - f.t) / 1000;
-      if (f.ringBig) { if (age > 0.7) return false; const u = age / 0.7; x.globalAlpha = (1 - u) * 0.8; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.ellipse(L.cx, L.hitY, L.hw / 2 * (0.6 + u * 0.7), L.hw / 2 * (0.6 + u * 0.7) * 0.3, 0, 0, 7); x.stroke(); return true; }
-      if (f.ring) { if (age > 0.38) return false; const u = age / 0.38, e = 1 - Math.pow(1 - u, 3), w = L.hw / 4 * (0.7 + 0.7 * e); x.globalAlpha = (1 - u) * (f.k === 'perfect' ? 1 : 0.7); x.lineWidth = 2.5 * (1 - u) + 0.8; x.strokeStyle = F ? '#ffe08a' : LANES[f.lane]; x.beginPath(); x.ellipse(f.x, f.y, w / 2, w * 0.18, 0, 0, 7); x.stroke(); return true; }
+      if (f.ringBig) { if (age > 0.7) return false; const u = age / 0.7; x.globalAlpha = (1 - u) * 0.7; x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.beginPath(); x.ellipse(L.cx, L.hitY, L.hw / 2 * (0.6 + u * 0.7), L.hw / 2 * (0.6 + u * 0.7) * 0.3, 0, 0, 7); x.stroke(); return true; }
+      if (f.beam) {
+        const life = f.k === 'perfect' ? 0.42 : 0.32; if (age > life) return false;
+        const u = age / life, a = Math.pow(1 - u, 2) * (f.k === 'perfect' ? 1 : 0.65), col = F ? '#ffe08a' : LANES[f.lane], p1 = P(0), p2 = P(0.62 - 0.2 * u), w1 = L.hw / 8 * 0.8 * p1.s * (1 - 0.35 * u), w2 = w1 * 0.25;
+        const X1 = laneX(f.lane, p1.s), X2 = laneX(f.lane, p2.s);
+        x.globalAlpha = a; x.beginPath(); x.moveTo(X2 - w2, p2.y); x.lineTo(X2 + w2, p2.y); x.lineTo(X1 + w1, p1.y); x.lineTo(X1 - w1, p1.y); x.closePath();
+        const g = x.createLinearGradient(0, p2.y, 0, p1.y); g.addColorStop(0, col + '00'); g.addColorStop(0.7, col + '66'); g.addColorStop(1, col + 'cc'); x.fillStyle = g; x.fill();
+        x.beginPath(); x.moveTo(X2 - w2 * 0.3, p2.y); x.lineTo(X2 + w2 * 0.3, p2.y); x.lineTo(X1 + w1 * 0.22, p1.y); x.lineTo(X1 - w1 * 0.22, p1.y); x.closePath();
+        const gc = x.createLinearGradient(0, p2.y, 0, p1.y); gc.addColorStop(0, 'rgba(255,255,255,0)'); gc.addColorStop(1, 'rgba(255,255,255,.85)'); x.fillStyle = gc; x.fill();
+        const r = L.hw / 4 * (0.55 + 0.5 * (1 - Math.pow(1 - u, 3))); x.globalAlpha = a; x.drawImage(SPR['glow' + f.li], X1 - r, L.hitY - r * 0.5, r * 2, r);
+        x.globalAlpha = a * 0.9; const rc = r * 0.42; x.drawImage(SPR.dot, X1 - rc, L.hitY - rc * 0.45, rc * 2, rc * 0.9);
+        return true;
+      }
+      if (f.ring) { if (age > 0.4) return false; const u = age / 0.4, e = 1 - Math.pow(1 - u, 3), w = L.hw / 4 * (0.7 + 0.6 * e); x.globalAlpha = (1 - u) * (f.k === 'perfect' ? 0.9 : 0.6); x.lineWidth = 1.6 * (1 - u) + 0.6; x.strokeStyle = '#fff'; x.beginPath(); x.ellipse(f.x, f.y, w / 2, w * 0.18, 0, 0, 7); x.stroke(); return true; }
       if (age > f.life) return false;
-      const u = age / f.life, px = f.x + f.vx * age, py = f.y + f.vy * age + 380 * age * age, s = f.s * (1 - u * 0.7);
-      x.globalAlpha = 1 - u * u;
-      if (f.star) { x.save(); x.translate(px, py); x.rotate(f.rot + f.vr * age); x.drawImage(SPR['star' + f.lane], -s, -s, s * 2, s * 2); x.restore(); }
-      else x.drawImage(SPR.dot, px - s / 2, py - s / 2, s, s);
+      const u = age / f.life, drag = 1 - u * 0.5, px = f.x + f.vx * age * drag, py = f.y + f.vy * age * drag, s = f.s * (1 - u * 0.4);
+      x.globalAlpha = (1 - u) * (1 - u); x.drawImage(SPR['glow' + f.lane], px - s * 3, py - s * 3, s * 6, s * 6); x.drawImage(SPR.dot, px - s, py - s, s * 2, s * 2);
       return true;
     });
     x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
-    // combo: springs a little on every hit
-    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    if (G.combo >= 3) {
-      const ct = (nowMs - G.comboT) / 1000, sc = 1 + 0.16 * Math.exp(-ct * 16) * Math.cos(ct * 26), Y = L.hitY - 150;
-      x.font = `600 10.5px ${FF}`; x.fillStyle = 'rgba(255,227,242,.85)'; x.letterSpacing = '3px'; x.fillText('COMBO', L.cx + 1.5, Y - 46); x.letterSpacing = '0px';
-      x.save(); x.translate(L.cx, Y); x.scale(sc, sc); x.font = `700 48px ${FF}`;
-      x.fillStyle = F ? '#ffb85c' : '#ff8cc6'; x.fillText(G.combo, 0, 3); x.fillStyle = '#fff'; x.shadowColor = F ? 'rgba(255,200,110,.85)' : 'rgba(255,156,207,.85)'; x.shadowBlur = 18; x.fillText(G.combo, 0, 0); x.shadowBlur = 0; x.restore();
-    }
     // judgement: PERFECT pops in pastel rainbow, GREAT/GOOD in one colour, MISS small and soft
     const pp = G.pop;
     if (pp) { const age = (nowMs - pp.t) / 1000;

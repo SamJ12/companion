@@ -47,3 +47,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 
 ## Fredoka (font)
 fonts/fredoka-*.woff2, SIL Open Font License 1.1. See fonts/fredoka-LICENSE.txt.
+
+## Instrument Serif (font)
+fonts/instrument-serif-latin-400-italic.woff2, SIL Open Font License 1.1. See fonts/instrument-serif-LICENSE.txt.

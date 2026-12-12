@@ -13,6 +13,7 @@ const EYE = /eye|iris|pupil|cornea|sclera|眼|目/i, NOT = /lash|lid|brow|shadow
 const v = new THREE.Vector3(), w = new THREE.Vector3();
 
 export function fitEyes(vrm) {
+  fitEyes.last = '';
   const head = vrm.humanoid.getRawBoneNode('head'); if (!head) return null;
   vrm.scene.updateMatrixWorld(true);
   const hp = head.getWorldPosition(new THREE.Vector3());
@@ -21,14 +22,19 @@ export function fitEyes(vrm) {
   const parts = [];
   vrm.scene.traverse(o => {
     if (!o.isMesh || !o.geometry?.attributes?.position) return;
-    const names = (o.name + ' ' + [].concat(o.material).map(m => m?.name || '').join(' '));
-    const named = EYE.test(names) && !NOT.test(names);
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const mats = [].concat(o.material), isEye = t => EYE.test(t) && !NOT.test(t);
+    // One piece can hold the face AND the eyes as different materials: then only the eye materials' vertices count
+    let named = false, inGroup = null;
+    if (Array.isArray(o.material) && g.groups.length > 1) {
+      const sel = g.groups.filter(gr => isEye(mats[gr.materialIndex]?.name || ''));
+      if (sel.length) { inGroup = new Set(); const ix = g.index; for (const gr of sel) for (let i = gr.start; i < gr.start + gr.count; i++) inGroup.add(ix ? ix.getX(i) : i); named = true; }
+    } else named = isEye(o.name + ' ' + (mats[0]?.name || ''));
     const eyeIdx = o.isSkinnedMesh ? eyeBones.map(b => o.skeleton.bones.indexOf(b)).filter(i => i >= 0) : [];
     if (!named && !eyeIdx.length) return;
     const idx = [], pts = [];
     for (let i = 0; i < pos.count; i++) {
-      let take = named;
+      let take = named && (!inGroup || inGroup.has(i));
       if (!take && eyeIdx.length) for (let k = 0; k < 4; k++) if (eyeIdx.includes(si.getComponent(i, k)) && sw.getComponent(i, k) > 0.5) take = true;
       if (!take) continue;
       v.fromBufferAttribute(pos, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v);
@@ -38,7 +44,7 @@ export function fitEyes(vrm) {
     }
     if (idx.length >= 8) parts.push({ o, idx, pts });
   });
-  if (!parts.length) return null;
+  if (!parts.length) { fitEyes.last = 'no eye parts found'; return null; }
   // 2. left/right in her own frame (she faces +Z at load), centre of each eyeball
   const sides = { L: [], R: [] };
   const all = parts.flatMap(p => p.pts), cx = all.reduce((a, p) => a + p.x, 0) / all.length;
@@ -48,10 +54,10 @@ export function fitEyes(vrm) {
   for (const s of ['L', 'R']) {
     const P = sides[s]; if (P.length < 8) continue;
     const box = new THREE.Box3().setFromPoints(P), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-    if (Math.max(size.x, size.y, size.z) > 0.09) continue;   // not an eyeball
+    if (Math.max(size.x, size.y, size.z) > 0.09) { fitEyes.last = `eye area too big (${(Math.max(size.x, size.y, size.z) * 100).toFixed(0)} cm)`; continue; }   // not an eyeball
     eyes.push({ side: s, c });
   }
-  if (eyes.length !== 2) return null;
+  if (eyes.length !== 2) { fitEyes.last = fitEyes.last || 'found ' + eyes.length + ' eye(s)'; return null; }
   // 3. a turning point at each centre
   const ctl = [];
   for (const e of eyes) {
@@ -87,6 +93,7 @@ export function fitEyes(vrm) {
       const e = ctl.find(x => x.side === side); if (e) e.bone.attach(o);
     }
   }
+  fitEyes.last = 'eyes rebuilt: ' + parts.map(p => (p.o.name || 'mesh') + ' (' + p.idx.length + ')').join(', ');
   return ctl;
 }
 

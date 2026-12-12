@@ -1432,7 +1432,7 @@ $('#vis').addEventListener('click', async e => {
 avatar.setQuality(prefs.quality || 'auto');
 // TEST: eye lock on/off (remembered): her eyes aim straight at the camera
 { const b = $('#eyebtn'), set = on => { avatar.setEyeLock(on); b.setAttribute('aria-pressed', on); store.set('eyelock', on); };
-  set(store.get('eyelock', true)); b.addEventListener('click', () => { set(!avatar.eyeLock); toast(avatar.eyeLock ? 'Eye lock on' : 'Eye lock off', 1400); }); }
+  set(store.get('eyelock', true)); b.addEventListener('click', () => { set(!avatar.eyeLock); toast((avatar.eyeLock ? 'Eye lock on' : 'Eye lock off') + ' · ' + (avatar.eyeInfo || ''), 5000); }); }
 // TEST: hero light on/off (remembered), so you can compare on your phone
 { const b = $('#hlbtn'), set = on => { avatar.setHero(on); b.setAttribute('aria-pressed', on); store.set('herolight', on); };
   set(!!store.get('herolight', false)); b.addEventListener('click', () => { set(!avatar.hero); toast(avatar.hero ? 'Hero light on' : 'Hero light off', 1400); }); }

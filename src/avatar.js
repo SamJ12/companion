@@ -310,6 +310,11 @@ export class Avatar {
     // game models (not VRM files): rebuild their eyes so each eyeball turns about its own centre, straight at you
     this._eyeCtl = vrm.meta?.name === 'glb' ? fitEyes(vrm) : null;
     if (this._eyeCtl && vrm.lookAt) vrm.lookAt.autoUpdate = false;
+    // fallback for eye bones we couldn't rebuild: at least aim from between the eyes, not from the head joint
+    else if (vrm.lookAt && vrm.meta?.name === 'glb') { const h = vrm.humanoid.getRawBoneNode('head'), l = vrm.humanoid.getRawBoneNode('leftEye'), r = vrm.humanoid.getRawBoneNode('rightEye');
+      if (h && l && r) { vrm.scene.updateMatrixWorld(true); vrm.lookAt.offsetFromHeadBone = h.worldToLocal(l.getWorldPosition(new THREE.Vector3()).add(r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5)); } }
+    this.eyeInfo = vrm.meta?.name !== 'glb' ? (vrm.lookAt ? 'VRM eyes (its own look-at)' : 'VRM without eye data')
+      : this._eyeCtl ? fitEyes.last : (vrm.lookAt ? 'eye bones only: ' : 'eyes not found: ') + (fitEyes.last || '');
     // anime models move their eyes with face shapes: remember their look range, to widen it when the lock is on
     const ap = vrm.lookAt?.applier; this._lookRange = ap && ap.rangeMapHorizontalInner ? ['rangeMapHorizontalInner', 'rangeMapHorizontalOuter', 'rangeMapVerticalDown', 'rangeMapVerticalUp'].map(k => [k, ap[k].inputMaxValue, ap[k].outputScale]) : null;
     this.setEyeLock(this.eyeLock);

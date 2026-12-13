@@ -17,8 +17,8 @@ const host = document.createElement('div');
 host.id='face-tools';
 host.innerHTML = `
 <style>
-#face-open{position:fixed;right:14px;top:calc(var(--st) + 178px);z-index:4;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
-body:has(#wardbtn[hidden]) #face-open{top:calc(var(--st) + 126px)}
+#face-open{position:fixed;right:14px;top:calc(var(--st) + 178px);z-index:6;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+#face-open{background:#24232ddd;color:white;border:1px solid #ffffff50}
 body:is(.paged,.carded,.typing,.game,.wardopen,.dance,.dancepick,.gmenu) #face-tools{display:none}
 #face-open svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round}
 #face-open[aria-expanded=true]{background:white;color:#232331}
@@ -149,3 +149,23 @@ edit.onclick=()=>{
   close();
   openStudio(a,choices,key);
 };
+
+// Keep an entry point on Characters even when the home overlay is hidden.
+const shortcut=document.querySelector('#character-studio');
+if(shortcut){
+  const title=document.querySelector('#cname');
+  const label=()=>shortcut.textContent='Expression Studio · '+(title?.textContent||'Current character');
+  if(title)new MutationObserver(label).observe(title,{childList:true,subtree:true,characterData:true});
+  label();
+  shortcut.onclick=()=>{
+    const a=window.__av;
+    if(!a?.vrm||!a.faceRig||a.studioLoading?.()){
+      shortcut.textContent='Model loading… Try again shortly';
+      setTimeout(label,1800);
+      return;
+    }
+    close();
+    a.studioHome?.();
+    openStudio(a,choices,'happy');
+  };
+}

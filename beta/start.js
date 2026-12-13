@@ -1,4 +1,5 @@
 import { Voice as BaseVoice } from './voice.js?v=flow4';
+import * as stance from './stance.js?v=flow5';
 import * as body from './conversation.js?v=flow4';
 import * as motion from './performance.js?v=expressions1';
 import { consonants } from './articulation.js';
@@ -27,14 +28,15 @@ async function launch() {
   replace('R[M].find(F=>this.has(F))','R[M]?.find(F=>this.has(F))');
   replace('T<this.mouth[M]?30:24','T<this.mouth[M]?48:32');
   replace('y=new D(0,0,1).applyQuaternion(f.multiply(c))','y=new D(0,0,this.S).applyQuaternion(f.multiply(c))');
-  replace('this.mixer.update(e),this.cleanQ=', 'betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
+  replace('dA.filter(o=>e>=o.when','dA.filter(o=>betaStance.eligible(this,o.clip)&&e>=o.when');
+  replace('this.mixer.update(e),this.cleanQ=', 'betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
   replace('this.performing&&(d=.15),(this.kickCam','this.flow&&!this.studioDraft&&(d*=.68),this.performing&&(d=.15),(this.kickCam');
   replace('s=t?.5:r?n?2.3:1.9:n?1.3:1.15','s=t?.5:r?n?2.3:1.9:n?(this.flow?Math.min(1.86,Math.max(1.53,e*1.12)):1.3):1.15');
   replace('queueTalk(e){this.nextTalk=e', 'queueTalk(e){if(this.flow)return;this.nextTalk=e');
   replace('this.emotion=e,this.intensity=t,!this.clips','this.emotion=e,this.intensity=t,this.flow||!this.clips');
   replace('if(u>.01){let b=this.mouth','if(!this.flow&&u>.01){let b=this.mouth');
   replace('this.planNextMoment(4,9),this._idleTick()', 'this.planNextMoment(4,9),this.flow&&(this.talkTarget||this.listenTarget)||this._idleTick()');
-  replace('this._lookAtYou(e);let f=n.expressionManager','betaMotion.animate(this,e,o),betaBody.update(this,e),this._lookAtYou(e);let f=n.expressionManager');
+  replace('this._lookAtYou(e);let f=n.expressionManager','betaStance.update(this,e),betaMotion.animate(this,e,o),betaBody.update(this,e),this._lookAtYou(e);let f=n.expressionManager');
   replace('this.blinkT-=e,this.blinkT<=0','betaMotion.expression(this,b),this.blinkT-=e,this.blinkT<=0');
   replace('this.gazeOff&&this.gaze.position.add(this.gazeOff)','betaMotion.gaze(this),betaBody.gaze(this),this.gazeOff&&this.gaze.position.add(this.gazeOff)');
   replace('this.renderer.render(this.scene,this.camera)}setQuality','betaMotion.draw(this,(cam=this.camera)=>this.renderer.render(this.scene,cam))}setQuality');
@@ -46,19 +48,22 @@ async function launch() {
   replace('localStorage.clear(),sessionStorage.clear()','localStorage.clear()');
   replace('await caches.keys()','[]');
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
-  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody){\n',code,'\n}'],{type:'text/javascript'}));
-  try { (await import(url)).default(settings,records,Voice,shapes,motion,body); }
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance); }
   finally { URL.revokeObjectURL(url); }
   const avatar=window.__av, toggle=document.querySelector('#flow-mode');
   if(avatar && toggle){
     toggle.checked=avatar.flow=settings.getItem('conversationMotion')!=='off';
     const demo=document.querySelector('#gesture-demo');
+    demo.add(new Option('Wide stance · 1–2 min','wide-stance'));
     for(const [id,title] of Object.entries(body.names))demo.add(new Option(title,id));
     demo.disabled=!avatar.flow;
     demo.onchange=()=>{
       const kind=demo.value;demo.value='';
       if(!kind)return;
-      avatar.studioHome();body.preview(avatar,kind);
+      avatar.studioHome();
+      if(kind==='wide-stance')stance.preview(avatar);
+      else body.preview(avatar,kind);
     };
     toggle.onchange=()=>{
       avatar.flow=toggle.checked;

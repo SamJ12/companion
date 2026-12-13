@@ -1,3 +1,4 @@
+import {gestureTiming} from './pacing.js?v=flow6';
 import {shapeHand,route} from './hands.js?v=flow4';
 import {phrases} from './phrases.js?v=flow4';
 // Original upper-body poses. Positions are relative to the performer's
@@ -66,27 +67,38 @@ export function schedule(s,line){
   const marks=line.marks?.length?line.marks:[{kind,at:line.duration*.38}];
   line.pending=[];
   for(const mark of marks){
-    let target=mark.at,distance=.45;
+    let target=mark.at,distance=.45,strength=line.strong?1:.5;
     for(const g of line.gestures){
       const offset=Math.abs(g.t-mark.at);
-      if(offset<distance){target=g.t;distance=offset;}
+      if(offset<distance){target=g.t;distance=offset;strength=g.p;}
     }
-    const lead=phrases[mark.kind]?.keys[2][0]??.84;
-    const start=Math.max(.16,target-Math.min(1.12,lead));
+    // Match the stroke to speech even if the preparation is fast. When
+    // the cue comes too early, let the hand arrive late rather than jump.
+    const timing=line.pace.mode==='relaxed'?null:prepare(mark.kind,line.pace,strength);
+    const lead=timing?.clock.lead??Math.min(1.12,phrases[mark.kind]?.keys[2][0]??.84);
+    const start=Math.max(.16,target-lead);
     if(s.age+start<(s.after||0)&&!line.marks?.length)continue;
-    line.pending.push({kind:mark.kind,start});
+    line.pending.push({kind:mark.kind,start,timing});
   }
 }
-export function startAct(s,kind,preview=false){
-  if(!Object.hasOwn(names,kind))return;
+function prepare(kind,pace,strength){
   const hold=({explain:3.45,fold:3.1,clasp:2.2,scratch:1.55,wait:1.05,point:1,idea:1.25,heart:1.82})[kind]??1.4;
   const path=phrases[kind];
   const rise=kind==='scratch'||kind==='fold'?1.1:.82;
   const release=path?path.keys.at(-1)[0]-.48:rise+hold+Math.random()*.38;
-  const tempo=preview?1:path?(s.line?.soft ? .92:s.line?.strong?1.07:1)*(.97+Math.random()*.06):1;
-  s.act={kind,age:0,rise,release,side:Math.random()<.54?1:-1,preview,tempo,path};
+  const clock=pace.mode==='relaxed'?null:gestureTiming(kind,path,pace,release,strength,Math.random());
+  return {rise,release,path,clock};
+}
+export function startAct(s,kind,preview=false,timing){
+  if(!Object.hasOwn(names,kind))return;
+  const {rise,release,path,clock}=timing??prepare(kind,preview?s.previewPace:s.line.pace,.62);
+  let tempo=1;
+  if(!clock&&!preview&&path){
+    tempo=(s.line.soft ? .92 : s.line.strong ? 1.07 : 1)*(.97+Math.random()*.06);
+  }
+  s.act={kind,age:0,elapsed:0,clock,rise,release,side:Math.random()<.54?1:-1,preview,tempo,path};
   s.previous=kind;s.lastStart=s.age;
-  s.after=s.age+release/tempo+1.5+Math.random()*1.3;
+  s.after=s.age+(clock?clock.duration+.26:release/tempo+1.5)+Math.random()*1.3;
 }
 
 // Local axes of the normalized VRM skeleton. The elbow pole selects the
@@ -156,13 +168,14 @@ export function articulate(a,s,dt,enabled){
     if(late>.45)line.pending.shift();
     else if(late>=0&&!s.act){
       line.pending.shift();
-      if(next.kind!==s.previous||s.age-s.lastStart>=10)startAct(s,next.kind);
+      if(next.kind!==s.previous||s.age-s.lastStart>=10)startAct(s,next.kind,false,next.timing);
     }
   }
   const act=s.act;
   if(!act)return;
   if(!enabled||act.fade!=null)act.fade=(act.fade??0)+dt;
-  act.age+=dt*act.tempo;
+  act.elapsed+=dt;
+  act.age=act.clock?act.clock.sample(act.elapsed):act.age+dt*act.tempo;
   const {age,rise,release,kind,path}=act;
   if(age>release+1.24||act.fade>.44){
     s.act=null;

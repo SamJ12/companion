@@ -1,0 +1,41 @@
+import { Voice } from './voice.js';
+import { consonants } from './articulation.js';
+import { settings, records } from './storage.js';
+
+// Pin the original build so unrelated production releases cannot change these integration points.
+async function launch() {
+  const response = await fetch(new URL('./base.js', import.meta.url));
+  const bytes = await response.arrayBuffer();
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
+    b => b.toString(16).padStart(2,'0')).join('');
+  if (hash !== '698b7308d99105429cc31ee48c17d5fb8281a3c6c09a4c9bd6bbe2e88f4d821d') throw Error('Unexpected base build');
+  let code = new TextDecoder().decode(bytes);
+  const replace = (before,after) => {
+    if (!code.includes(before)) throw Error('Incompatible beta build');
+    code = code.replace(before,()=>after);
+  };
+  replace('var m2="1797109190"','var m2="beta-1"');
+  replace('var Nd=class{constructor(e){this.avatar=e,this.cfg','var Nd=betaVoice,unusedVoice=class{constructor(e){this.avatar=e,this.cfg');
+  replace('var Go=["aa","ih","ou","ee","oh"]','var Go=["aa","ih","ou","ee","oh",...Object.keys(betaShapes)]');
+  replace('var yT={aa:/viseme','var yT={...betaShapes,aa:/viseme');
+  replace('R[M].find(F=>this.has(F))','R[M]?.find(F=>this.has(F))');
+  replace('T<this.mouth[M]?30:24','T<this.mouth[M]?48:32');
+  replace('y=new D(0,0,1).applyQuaternion(f.multiply(c))','y=new D(0,0,this.S).applyQuaternion(f.multiply(c))');
+  const begin = code.indexOf('var Sn=(i,e)=>new Promise');
+  const end = code.indexOf(';De.store=',begin);
+  if (begin < 0 || end < 0) throw Error('Storage adapter missing');
+  code = code.slice(0,begin)+'var Sn=betaRecords'+code.slice(end);
+  replace('indexedDB.deleteDatabase("companion")','indexedDB.deleteDatabase("companion-beta")');
+  replace('localStorage.clear(),sessionStorage.clear()','localStorage.clear()');
+  replace('await caches.keys()','[]');
+  const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes); }
+  finally { URL.revokeObjectURL(url); }
+  const reset = document.querySelector('#hardreset');
+  if (reset) reset.textContent='Reset beta only';
+}
+launch().catch(error=>{
+  console.error(error);
+  document.querySelector('#loading').textContent='Beta could not load. Reload this page in Safari.';
+});

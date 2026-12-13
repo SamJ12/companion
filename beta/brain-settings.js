@@ -1,4 +1,4 @@
-import {cleanKey,validateKey} from './claude.js?v=534';
+import {cleanKey,validateKey} from './claude.js?v=536';
 
 // Talk, hands-free, greetings and translations all keep a reference to
 // the same profile. Never replace that object when credentials change.

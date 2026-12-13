@@ -63,7 +63,7 @@ export async function validateKey(form){
   }finally{clearTimeout(timer);}
 }
 
-export async function ask(base,key,model,system,messages,max_tokens){
+export async function ask(base,key,model,system,messages,max_tokens,measure){
   const auth=headers(key);
   // Haiku 5.5 can spend a short completion entirely on adaptive thinking.
   // Reserve the budget for words and animation tags. No paid retry.
@@ -80,6 +80,7 @@ export async function ask(base,key,model,system,messages,max_tokens){
     });
   }catch{throw problem('Cannot connect to Claude. Check the network and server address.');}
   const data=await result(response);
+  measure?.(data);
   const text=data?.content?.filter(c=>c.type==='text').map(c=>c.text).join('').trim();
   if(!text)throw problem(data?.stop_reason==='max_tokens'?'Claude ran out of reply space before sending text.':'Claude returned no text.');
   return text;

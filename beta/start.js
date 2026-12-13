@@ -1,5 +1,6 @@
-import * as brainSettings from './brain-settings.js?v=535';
-import * as claude from './claude.js?v=534';
+import * as smart from './smart-brain.js?v=536';
+import * as brainSettings from './brain-settings.js?v=536';
+import * as claude from './claude.js?v=536';
 import { Voice as BaseVoice } from './voice.js?v=flow53';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
@@ -41,13 +42,13 @@ async function launch() {
   replace('i.textContent=e.join(`\n`)});setInterval(()=>{let e=we.activityLabel',
     'if(betaKeys.current(checkId))i.textContent=e.join(`\n`)});setInterval(()=>{let e=we.activityLabel');
   replace('if(r==="anthropic"){if(a=await fetch(s+"/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":i.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:o,system:e,messages:t.map(TA),max_tokens:n})}),l=await a.json(),!a.ok)throw new Error(l.error?.message||"AI error "+a.status);return l.content.map(c=>c.text||"").join("")}',
-    'if(r==="anthropic")return betaClaude.ask(s,i.key,o,e,t.map(TA),n);');
+    'if(r==="anthropic")return betaClaude.ask(s,i.key,o,betaSmart.claudeSystem(s,o,e,stable),t.map(TA),n,betaSmart.measure);');
   replace('try{e=await Sd(dt,bt,on,{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult})}catch(h)',
     'try{e=await Sd(dt,bt,on,{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult});betaKeys.answered()}catch(h)');
   replace('function uo(i){','function uo(i){if(i?.claudeIssue)return i.claudeIssue;');
   // Key checks and real conversations use the same request and profile.
   replace('await Sd(t,bt,[{role:"user",content:"Say hi in 3 words."}]),e.push("AI brain: working \\u2713")',
-    'let verified=await Sd(t,bt,[{role:"user",content:"Say hi in 3 words."}]);if(!betaKeys.current(checkId))return;e.push(await betaKeys.verified(t,verified))');
+    'let verified=await Sd(t,bt,[{role:"user",content:"Say hi in 3 words."}],{probe:true});if(!betaKeys.current(checkId))return;e.push(await betaKeys.verified(t,verified))');
   // Do not speak or save a fabricated demo turn on a live provider error.
   // Leave the mic paused until the user chooses to try again.
   replace('Tt(`AI: ${uo(h)} \\xB7 demo brain answered`),e=await Sd({provider:"demo"},bt,on)',
@@ -100,9 +101,10 @@ async function launch() {
   replace('localStorage.clear(),sessionStorage.clear()','localStorage.clear()');
   replace('await caches.keys()','[]');
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
+  code = smart.install(code);
   const profile = await openBrainStore();
-  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile){\n',code,'\n}'],{type:'text/javascript'}));
-  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile); }
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile,betaSmart){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile,smart); }
   finally { URL.revokeObjectURL(url); }
   const avatar=window.__av, toggle=document.querySelector('#flow-mode');
   if(avatar && toggle){

@@ -1,14 +1,16 @@
+import { strengthByModel } from './performance.js?v=face2';
 // Temporary face tester. Only writes to the renderer's transient lab layer.
 const choices = [
-  ['Smile','😊','happy',{happy:.65,relaxed:.13}],
-  ['Laugh','😂',null,{happy:.78,aa:.4,blink:.32}],
-  ['Surprise','😮','surprised',{surprised:.68,oh:.17}],
-  ['Angry','😠','angry',{angry:.76}],
-  ['Sad','😢','sad',{sad:.76}],
-  ['Tired','🥱','tired',{sad:.23,relaxed:.36,blink:.52}],
-  ['Relaxed','😌','relaxed',{relaxed:.72}],
-  ['Shy','☺️','shy',{happy:.33,sad:.23,blink:.14}],
-  ['Neutral','😐','neutral',{}]
+  ['Smile','😊','happy'],
+  ['Laugh','😂','laugh'],
+  ['Surprise','😮','surprised'],
+  ['Angry','😠','angry'],
+  ['Sad','😢','sad'],
+  ['Tired','🥱','tired'],
+  ['Relaxed','😌','relaxed'],
+  ['Shy','☺️','shy'],
+  ['Love','🥰','love'],
+  ['Neutral','😐','neutral']
 ];
 const host = document.createElement('div');
 host.id='face-tools';
@@ -21,21 +23,55 @@ body:is(.paged,.carded,.typing,.game,.wardopen,.dance,.dancepick,.gmenu) #face-t
 #face-open[aria-expanded=true]{background:white;color:#232331}
 #face-wheel{position:fixed;bottom:calc(var(--sb) + 85px);left:50%;transform:translateX(-50%);width:min(288px,94vw);aspect-ratio:1;border-radius:50%;background:rgba(22,22,32,.87);box-shadow:0 12px 40px #0004;z-index:6;color:white}
 #face-wheel[hidden]{display:none}
-#face-wheel button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:22%;aspect-ratio:1;display:grid;place-content:center;gap:3px;font:600 11px/1.1 system-ui;color:white;touch-action:manipulation}
+body:has(#face-wheel:not([hidden])) :is(nav[role=tablist],#chips,#caption){visibility:hidden;pointer-events:none}
+@media(min-height:601px){#face-wheel{width:min(280px,92vw,32dvh);min-width:236px}}
+#face-wheel button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:21%;aspect-ratio:1;display:grid;place-content:center;gap:3px;font:600 11px/1.1 system-ui;color:white;touch-action:manipulation}
 #face-wheel button span{font-size:25px}
 #face-wheel button[aria-pressed=true]{background:white;color:#20202a}
 #face-wheel button:active{scale:.98}
 #face-wheel button:last-child{border:1px solid #ffffff40;width:26%}
 @media(max-height:600px){#face-wheel{bottom:calc(var(--sb) + 8px);left:8px;transform:none;width:min(254px,80vh)}}
+#face-readout{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:rgba(22,22,32,.92);color:white;border-radius:20px;padding:8px 14px;width:min(295px,92vw);text-align:center;line-height:1.3}
+#face-readout small{display:block;font:500 11px system-ui;color:#efeff7}
+#face-readout label{display:flex;align-items:center;gap:8px;font:600 12px system-ui;margin-top:3px}
+#face-readout input{flex:1;min-width:50px;accent-color:#ffc478;height:28px;touch-action:pan-y}
+#face-readout output{min-width:36px;font-variant-numeric:tabular-nums}
+@media(max-height:700px){#face-wheel{width:min(245px,90vw);bottom:calc(var(--sb) + 80px)}#face-readout{top:calc(100% + 3px);padding:4px 10px}}
+@media(max-height:480px) and (min-width:550px){#face-wheel{bottom:10px}#face-readout{left:calc(100% + 10px);top:auto;bottom:0;transform:none;width:200px}}
 </style>
 <button id="face-open" class="glass" aria-label="Test expressions" aria-expanded="false" aria-controls="face-wheel">
 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 9v1m7-1v1M8 14q4 5 8 0"/></svg></button>
-<div id="face-wheel" class="glass" role="group" aria-label="Facial expressions" hidden></div>`;
+<div id="face-wheel" class="glass" role="group" aria-label="Facial expressions" hidden>
+<div id="face-readout"><small></small><label>Intensity<input type="range" min="0" max="150" step="5" value="100"><output>100%</output></label></div></div>`;
 document.body.append(host);
 const toggle=host.querySelector('button'), wheel=host.querySelector('#face-wheel');
 let owner, model, prior, animation, selected;
+const intensity=wheel.querySelector('input'), output=wheel.querySelector('output');
+
+function power(){
+  if(!owner)return;
+  strengthByModel.set(model,Number(intensity.value)/100);
+  output.value=intensity.value+'%';
+}
+intensity.oninput=()=>{
+  power();
+  const recipe=owner?.recipes?.[owner.previewMood];
+  if(recipe)for(const [k,v] of Object.entries(recipe))selected[k]=v*strengthByModel.get(model);
+};
+function describe(){
+  const rig=owner.faceRig;
+  if(!rig)return 'Reading facial controls…';
+  const details=[];
+  if(rig.presets.length) details.push(rig.presets.length+' presets');
+  if(rig.found.size) details.push(rig.found.size+' muscle controls');
+  if(rig.bones.length) details.push(rig.bones.length+' face bones');
+  if(!details.length) details.push(rig.jaw?'Jaw':'Limited controls',rig.blink?'Blink':'Head movement');
+  if(!rig.presets.includes('angry')&&!rig.found.has('down')&&!rig.bones.some(b=>['inner','brow'].includes(b.kind))) details.push('Limited anger');
+  return details.join(' · ');
+}
 function close() {
   cancelAnimationFrame(animation);
+  if(owner){delete owner.previewMood;}
   if(owner && owner.labFace===selected) {
     owner.labFace=owner.vrm===model ? prior : null;
     owner.labMix=null;
@@ -47,19 +83,18 @@ function close() {
 }
 function pick(index) {
   cancelAnimationFrame(animation);
-  const [name,,key,base]=choices[index];
+  const [,,key]=choices[index];
   const recipe=key && owner.recipes?.[key];
-  selected={...(recipe || base)};
+  owner.previewMood=key;
+  selected=Object.fromEntries(Object.entries(recipe||{}).map(([k,v])=>[k,v*(strengthByModel.get(model)??1)]));
   owner.labFace=selected;
-  Array.from(wheel.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)));
-  const start=performance.now();
-  function tick(now) {
+  Array.from(wheel.querySelectorAll('button')).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)));
+  let lastRig=null;
+  function tick() {
     if (owner?.vrm!==model || owner?.labFace!==selected) return close();
-    if (name==='Laugh') {
-      const beat=(1-Math.cos((now-start)*.021))*.5;
-      selected.aa=.17+.42*beat;
-      selected.blink=.18+.35*beat;
-      selected.happy=.62+.17*beat;
+    if(lastRig!==owner.faceRig){
+      lastRig=owner.faceRig;
+      wheel.querySelector('small').textContent=describe();
     }
     animation=requestAnimationFrame(tick);
   }
@@ -67,7 +102,7 @@ function pick(index) {
 }
 choices.forEach(([name,icon],i)=>{
   const button=document.createElement('button');
-  const angle=i*Math.PI/4, radius=i===8?0:36;
+  const angle=i*Math.PI*2/9, radius=i===9?0:37;
   button.style.left=(50+radius*Math.sin(angle))+'%';
   button.style.top=(50-radius*Math.cos(angle))+'%';
   button.innerHTML='<span aria-hidden="true">'+icon+'</span>'+name;
@@ -83,7 +118,9 @@ toggle.onclick=()=>{
   wheel.hidden=false;
   toggle.setAttribute('aria-expanded','true');
   toggle.setAttribute('aria-label','Close expressions');
-  pick(8);
+  intensity.value=String((strengthByModel.get(model)??1)*100);
+  power();
+  pick(9);
 };
 document.addEventListener('pointerdown',e=>{if(!wheel.hidden&&!host.contains(e.target))close()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!wheel.hidden){close();toggle.focus()}});

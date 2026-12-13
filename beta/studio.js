@@ -1,4 +1,4 @@
-import {cues,poses,savePose} from './performance.js?v=studio1';
+import {cues,poses,savePose} from './performance.js?v=studio2';
 
 const groups={
   Mouth:{smile:'Lift corners',frown:'Lower corners',aa:'Open jaw',oh:'Round lips',ou:'Purse lips',ee:'Spread lips',press:'Press lips',chin:'Raise chin',dimple:'Dimples'},
@@ -39,8 +39,9 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
 #expression-studio button:disabled{opacity:.42}
 #expression-studio button:is(.save,[aria-pressed=true]){background:var(--gold);color:#211d19}
 #expression-studio .view{position:relative;touch-action:none;min-height:0}
-#expression-studio .tools{position:absolute;bottom:8px;right:10px}
-#expression-studio .tools button{background:#101116ba;min-width:42px}
+#expression-studio .tools{position:absolute;bottom:8px;right:10px;left:10px;justify-content:center}
+#expression-studio .tools button{background:#101116df;min-width:40px;padding:0 9px}
+#expression-studio .tools .freeze[aria-pressed=true]{background:#d3efff;color:#142635}
 #expression-studio .es-panel{background:#181a22;display:flex;flex-direction:column;min-height:0;padding:10px 14px max(8px,env(safe-area-inset-bottom));border-top:1px solid #ffffff24}
 #expression-studio select{padding:7px 10px;color:white;background:#323540;border:none;border-radius:12px;font:600 16px system-ui;height:42px;max-width:52%}
 #expression-studio small{flex:1;text-align:right;color:#f6d5aa;font-size:12px;overflow-wrap:anywhere}
@@ -55,14 +56,14 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
 @media(min-aspect-ratio:6/5){#expression-studio{grid-template-columns:1fr min(46vw,450px);grid-template-rows:auto 1fr}#expression-studio .es-head{grid-column:1/-1}#expression-studio .es-panel{padding-right:max(14px,env(safe-area-inset-right))}}
 </style>
 <div class="es-head"><button class="back">Back</button><b>Expression Studio</b><button class="save">Save</button></div>
-<div class="view"><div class="tools"><button class="minus" aria-label="Zoom out">−</button><button class="front">Front</button><button class="plus" aria-label="Zoom in">+</button></div></div>
+<div class="view"><div class="tools"><button class="minus" aria-label="Zoom out">−</button><select class="angle" aria-label="Camera view" style="width:112px;background:#101116df"><option value="0">Front</option><option value="-45">Left ¾</option><option value="45">Right ¾</option><option value="-90">Left side</option><option value="90">Right side</option><option value="custom" disabled>Custom</option></select><button class="plus" aria-label="Zoom in">+</button><button class="freeze" aria-pressed="true" aria-label="Freeze motion">❄ Frozen</button></div></div>
 <div class="es-panel"><div class="es-actions"><select aria-label="Expression"></select><small role="status"></small></div>
 <div class="es-tabs"></div><div class="fields"></div>
 <div class="es-actions"><button class="undo">Undo</button><button class="reset">Reset</button><button class="compare">Hold original</button></div></div>`;
   const q=s=>root.querySelector(s), select=q('select'),fields=q('.fields');
   const keys=available(a),name=document.querySelector('#cname')?.textContent||'This model';
   for(const [label,icon,key] of choices)select.add(new Option(icon+' '+label,key));
-  const d=a.studioDraft={view:q('.view'),angle:0,zoom:1,compare:false};
+  const d=a.studioDraft={model,frozen:true,view:q('.view'),angle:0,zoom:1,compare:false};
   const history=[];
   let key,tab,original,frame,baseline;
   const dirty=()=>JSON.stringify(d.values)!==JSON.stringify(original);
@@ -106,6 +107,7 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
     q('.es-tabs').append(button);
   }
   function load(k){
+    d.phase=undefined;
     key=select.value=a.previewMood=k;
     a.labFace={...a.recipes?.[k]};
     baseline=cues(k,.6,0);
@@ -127,14 +129,21 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
   compare.onpointerdown=e=>{compare.setPointerCapture(e.pointerId);d.compare=true;compare.textContent='Original';};
   compare.onlostpointercapture=compare.onpointercancel=compare.onpointerup=()=>{d.compare=false;compare.textContent='Hold original';};
   compare.oncontextmenu=e=>e.preventDefault();
-  q('.front').onclick=()=>{d.angle=0;d.zoom=1;};
+  const view=q('.angle'),freeze=q('.freeze');
+  view.onchange=()=>{d.angle=Number(view.value)*Math.PI/180;};
+  freeze.onclick=()=>{
+    d.frozen=!d.frozen;
+    d.phase=d.frozen?d.livePhase:undefined;
+    freeze.setAttribute('aria-pressed',String(d.frozen));
+    freeze.textContent=d.frozen?'❄ Frozen':'▶ Live';
+  };
   q('.minus').onclick=()=>d.zoom=Math.max(.55,d.zoom-.1);
   q('.plus').onclick=()=>d.zoom=Math.min(1.6,d.zoom+.1);
   d.view.onpointerdown=e=>{
     if(e.target!==d.view)return;
     d.view.setPointerCapture(e.pointerId);
     const start=e.clientX,angle=d.angle;
-    d.view.onpointermove=p=>{d.angle=Math.max(-1.35,Math.min(1.35,angle+(p.clientX-start)*.008));};
+    d.view.onpointermove=p=>{view.value="custom";d.angle=Math.max(-1.65,Math.min(1.65,angle+(p.clientX-start)*.008));};
   };
   d.view.onlostpointercapture=()=>d.view.onpointermove=null;
   function exit(){

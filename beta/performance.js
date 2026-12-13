@@ -127,21 +127,23 @@ export function animate(a,dt,add){
   const name=preview || (live?cue.name:a.emotion) || 'neutral';
   if(s.name!==name || s.preview!==preview){s.elapsed=0;s.name=name;s.preview=preview;}
   s.elapsed+=dt;
-  const target=cues(name,s.elapsed,a.talking);
+  const target=cues(name,a.studioDraft?.frozen ? (a.studioDraft.phase??.6) : s.elapsed,a.studioDraft?.frozen?0:a.talking);
   const draft=a.studioDraft;
+  if(draft&&!draft.frozen)draft.livePhase=s.elapsed;
   const id=a.studioId?.();
   if(!s.saved||s.id!==id){s.id=id;s.saved=readPoses(id);}
   const edits=draft ? (draft.compare?null:draft.values) : s.saved[name];
   s.edited=edits;
-  if(edits) for(const [k,value] of Object.entries(edits)) target[k]=value*(['aa','oh','ee','ou'].includes(k)?1-.95*a.talking:1);
+  if(edits) for(const [k,value] of Object.entries(edits)) target[k]=value*(['aa','oh','ee','ou'].includes(k)?1-.95*(draft?.frozen?0:a.talking):1);
   const strength=draft?1:(strengthByModel.get(a.vrm)??1)*(preview?1:clamp(a.intensity??1,1.2));
   const v=s.values;
   for(const k in target) v[k]??=0;
   for(const k in v){
     const speed=k==='aa'||k==='shoulder'?24:k==='down'||k==='wide'?14:k==='tilt'||k==='chest'?5:9;
+    if(draft?.frozen){v[k]=(target[k]||0);continue;}
     v[k]+=((target[k]||0)*strength-v[k])*(1-Math.exp(-speed*dt));
   }
-  if(a.performing || a.momentPlaying) return;
+  if(draft?.frozen || a.performing || a.momentPlaying) return;
   const shoulder=v.shoulder||0;
   add('head',-(v.chinUp||0),0,v.tilt||0);
   add('chest',v.chest||0,0,0);
@@ -150,10 +152,10 @@ export function animate(a,dt,add){
 }
 export function expression(a,face){
   const s=states.get(a.vrm);
-  if(!s || a.performing || a.kissing || (a.labFace&&!s.preview)) return;
+  if(!s || (!a.studioDraft && (a.performing || a.kissing)) || (a.labFace&&!s.preview)) return;
   const v=s.values, rig=s.rig;
   const custom=a.recipes?.[s.name];
-  const talk=1-.42*a.talking;
+  const talk=1-.42*(a.studioDraft?.frozen?0:a.talking);
   let extraSmile=0,extraOh=0;
   for(const key of ['happy','angry','sad','surprised','relaxed','blink','aa','oh','ee','ou']){
     if(s.edited?.[key]==null && custom && !['laugh','love'].includes(s.name)) continue;
@@ -185,9 +187,9 @@ export function gaze(a){
 // This avoids cumulative drift and leaves speech, physics and saved models intact.
 export function draw(a,render){
   const s=states.get(a.vrm);
-  if(!s||a.performing||a.kissing) return render();
+  if(!s||(!a.studioDraft&&(a.performing||a.kissing))) return render();
   const {rig,values:v}=s;
-  const free=1-.42*a.talking;
+  const free=1-.42*(a.studioDraft?.frozen?0:a.talking);
   const smile=(v.smile||0)*free, frown=(v.frown||0)*free;
   try {
     for(const m of rig.shapes){
@@ -270,9 +272,37 @@ function portrait(a){
   cam.fov=22;
   const dist=span*5.4*H/size/(2*Math.tan(Math.PI*11/180))/d.zoom;
   cam.position.copy(center);
-  cam.position.z+=dist*Math.cos(d.angle);
-  cam.position.x+=dist*Math.sin(d.angle);
+  // Use the eye line to keep the presets relative to the face.
+  const yaw=eyes?Math.atan2(r.z-l.z,l.x-r.x):0;
+  const angle=d.angle+yaw-Math.round(yaw/Math.PI)*Math.PI;
+  cam.position.z+=dist*Math.cos(angle);
+  cam.position.x+=dist*Math.sin(angle);
   cam.lookAt(center);
   cam.setViewOffset(w,H,(w-box.width)/2-box.left,(H-box.height)/2-box.top,w,H);
   return cam;
+}
+
+// While paused, only drive the face. The body mixer, springs, gaze, blink
+// timer and speech clock stay out of the preview.
+export function frozenFrame(a,visemes){
+  const n=a.vrm, manager=n.expressionManager;
+  animate(a,0,()=>{});
+  const face={...a.labFace};
+  expression(a,face);
+  if(manager){
+    for(const entry of manager.expressions){
+      const k=entry.expressionName;
+      if(!/^look|^neutral/.test(k))manager.setValue(k,clamp(face[k]||0));
+    }
+    manager.update();
+  }
+  if(!a.has('blink'))for(const lid of n.lids||[]){
+    lid.bone.quaternion.copy(lid.rest).multiply(lid.q.identity().setFromAxisAngle(lid.axis,lid.max*clamp(face.blink||0)));
+  }
+  const jaw=n.humanoid.getNormalizedBoneNode('jaw');
+  if(jaw){
+    jaw.rotation.x=.25*Math.max(0,...visemes.map(k=>a.has(k)?0:face[k]||0));
+    n.humanoid.update();
+  }
+  draw(a,cam=>a.renderer.render(a.scene,cam));
 }

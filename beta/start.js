@@ -1,5 +1,5 @@
 import { Voice as BaseVoice } from './voice.js';
-import * as motion from './performance.js?v=studio1';
+import * as motion from './performance.js?v=studio2';
 import { consonants } from './articulation.js';
 import { settings, records } from './storage.js';
 
@@ -17,6 +17,7 @@ async function launch() {
     if (!code.includes(before)) throw Error('Incompatible beta build');
     code = code.replace(before,()=>after);
   };
+  replace('update(){let e=this.fixedDt!=null?', 'update(){if(this.studioDraft?.frozen && this.vrm===this.studioDraft.model){this.clock.getDelta();return betaMotion.frozenFrame(this,Go)}let e=this.fixedDt!=null?');
   replace('window.__av=we;', 'window.__av=we;we.studioId=()=>_e;');
   replace('var m2="1797109190"','var m2="beta-1"');
   replace('var Nd=class{constructor(e){this.avatar=e,this.cfg','var Nd=betaVoice,unusedVoice=class{constructor(e){this.avatar=e,this.cfg');

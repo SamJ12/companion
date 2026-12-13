@@ -1,4 +1,5 @@
-import { Voice as BaseVoice } from './voice.js';
+import { Voice as BaseVoice } from './voice.js?v=flow1';
+import * as body from './conversation.js?v=flow1';
 import * as motion from './performance.js?v=expressions1';
 import { consonants } from './articulation.js';
 import { settings, records } from './storage.js';
@@ -26,7 +27,11 @@ async function launch() {
   replace('R[M].find(F=>this.has(F))','R[M]?.find(F=>this.has(F))');
   replace('T<this.mouth[M]?30:24','T<this.mouth[M]?48:32');
   replace('y=new D(0,0,1).applyQuaternion(f.multiply(c))','y=new D(0,0,this.S).applyQuaternion(f.multiply(c))');
-  replace('this._lookAtYou(e);let f=n.expressionManager','betaMotion.animate(this,e,o),this._lookAtYou(e);let f=n.expressionManager');
+  replace('queueTalk(e){this.nextTalk=e', 'queueTalk(e){if(this.flow)return;this.nextTalk=e');
+  replace('this.emotion=e,this.intensity=t,!this.clips','this.emotion=e,this.intensity=t,this.flow||!this.clips');
+  replace('if(u>.01){let b=this.mouth','if(!this.flow&&u>.01){let b=this.mouth');
+  replace('this.planNextMoment(4,9),this._idleTick()', 'this.planNextMoment(4,9),this.flow&&(this.talkTarget||this.listenTarget)||this._idleTick()');
+  replace('this._lookAtYou(e);let f=n.expressionManager','betaMotion.animate(this,e,o),betaBody.update(this,e),this._lookAtYou(e);let f=n.expressionManager');
   replace('this.blinkT-=e,this.blinkT<=0','betaMotion.expression(this,b),this.blinkT-=e,this.blinkT<=0');
   replace('this.gazeOff&&this.gaze.position.add(this.gazeOff)','betaMotion.gaze(this),this.gazeOff&&this.gaze.position.add(this.gazeOff)');
   replace('this.renderer.render(this.scene,this.camera)}setQuality','betaMotion.draw(this,(cam=this.camera)=>this.renderer.render(this.scene,cam))}setQuality');
@@ -38,9 +43,20 @@ async function launch() {
   replace('localStorage.clear(),sessionStorage.clear()','localStorage.clear()');
   replace('await caches.keys()','[]');
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
-  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion){\n',code,'\n}'],{type:'text/javascript'}));
-  try { (await import(url)).default(settings,records,Voice,shapes,motion); }
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes,motion,body); }
   finally { URL.revokeObjectURL(url); }
+  const avatar=window.__av, toggle=document.querySelector('#flow-mode');
+  if(avatar && toggle){
+    toggle.checked=avatar.flow=settings.getItem('conversationMotion')!=='off';
+    toggle.onchange=()=>{
+      avatar.flow=toggle.checked;
+      avatar.nextTalk=null;
+      body.end(avatar);
+      if(avatar.flow && avatar.talkClip)avatar.stopTalkNow();
+      try{settings.setItem('conversationMotion',avatar.flow?'on':'off');}catch{}
+    };
+  }
   const reset = document.querySelector('#hardreset');
   if (reset) reset.textContent='Reset beta only';
 }

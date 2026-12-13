@@ -1,3 +1,4 @@
+import * as motion from './conversation.js?v=flow1';
 // Voice + lip-sync. Two drivers:
 //  1) Device voice (free): speechSynthesis + text-based vowel timeline (re-synced on word boundaries)
 //  2) Cloud voice (user's own key: OpenAI, ElevenLabs, Deepgram, Google AI Studio or Fish Audio): real audio, mouth driven by audio analysis
@@ -24,7 +25,7 @@ export class Voice {
     this.gate = null; this.cancelled = true; this.stops = (this.stops || 0) + 1;
     try { this.synth && this.synth.cancel(); } catch { }
     try { this.src && this.src.stop(); } catch { }
-    this.avatar.setMouth({}); this.avatar.setTalking(false);
+    this.avatar.setMouth({}); motion.end(this.avatar); this.avatar.setTalking(false);
   }
 
   // One voice at a time, always: a new line waits for the previous one to wind down (a line that was still being
@@ -62,12 +63,14 @@ export class Voice {
   animate(text, rateMul, ctl) {
     const tl = score(text, 14 * rateMul);
     let start = performance.now();
+    motion.begin(this.avatar,text,tl.total);
     this.played({ dur: tl.total });
     ctl.sync = (charIndex) => { const f = tl.frames.find(f => f.i >= charIndex); if (f) start = performance.now() - f.t * 1000; };
     return new Promise(res => {
       const step = () => {
         if (this.cancelled) return res();
         const el = (performance.now() - start) / 1000;
+        motion.time(this.avatar,el);
         if (ctl.ended || el > tl.total) {
           this.avatar.setMouth({});
           if (ctl.waitEnd && !ctl.ended) return requestAnimationFrame(step);
@@ -103,7 +106,7 @@ export class Voice {
     } else {
       await this.animate(text, 1, ctl);
     }
-    this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
+    motion.end(this.avatar); this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
   }
 
   // No sound: the mouth follows the words at a natural speaking pace.
@@ -112,7 +115,7 @@ export class Voice {
     if (this.cancelled) return;
     this.avatar.setTalking(true);
     await this.animate(text, 1, {});
-    this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
+    motion.end(this.avatar); this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
   }
 
   pickDefault() {
@@ -142,12 +145,14 @@ export class Voice {
     const an = this.ctx.createAnalyser(); an.fftSize = 512; src.connect(an); an.connect(this.ctx.destination);
     const data = new Uint8Array(an.fftSize);
     this.avatar.setTalking(true);
+    motion.begin(this.avatar,s,buf.duration,buf,st);
     const t0 = this.ctx.currentTime + 0.05; src.start(t0); setTimeout(() => this.played({ dur: buf.duration, chars: s, st }), 50);
     let env = 0.6;
     await new Promise(done => {
       let ended = false; src.onended = () => { ended = true; done(); };
       const step = () => {
         if (ended || this.cancelled || this.src !== src) return done();
+        motion.time(this.avatar,this.ctx.currentTime-t0);
         const t = this.ctx.currentTime - t0 + 0.04;               // tiny lead: lips move just before the sound
         // loudness envelope scales how wide she opens (emphasis), smoothed
         an.getByteTimeDomainData(data); let sum = 0; for (let k = 0; k < data.length; k++) { const x = (data[k] - 128) / 128; sum += x * x; }
@@ -158,7 +163,7 @@ export class Voice {
       };
       step();
     });
-    this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
+    motion.end(this.avatar); this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
   }
 
   // Deepgram Aura-2. Its REST API blocks browser calls (no CORS), so we use the WebSocket, which accepts the
@@ -354,6 +359,7 @@ export class Voice {
     const hz = this.ctx.sampleRate / an.fftSize;
     this.avatar.setTalking(true);
     const track = /[a-z]/i.test(text) && !/[^\x00-\x7F]/.test(text.replace(/[’“”–—…]/g, "")) ? audioTrack(buf, text) : null;
+    motion.begin(this.avatar,text,buf.duration,buf);
     const start = this.ctx.currentTime;
     src.start(); this.played({ dur: buf.duration });
     await new Promise(res => {
@@ -362,6 +368,7 @@ export class Voice {
         if (this.cancelled) return res();
         if (ended || this.src !== src) return res();
         this.fx(an);
+        motion.time(this.avatar,this.ctx.currentTime-start);
         if (track) {
           this.avatar.setMouth(track(this.ctx.currentTime - start + .03, this.avatar.has));
           return requestAnimationFrame(step);
@@ -380,6 +387,6 @@ export class Voice {
       };
       step();
     });
-    this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
+    motion.end(this.avatar); this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
   }
 }

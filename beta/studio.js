@@ -1,0 +1,158 @@
+import {cues,poses,savePose} from './performance.js?v=studio1';
+
+const groups={
+  Mouth:{smile:'Lift corners',frown:'Lower corners',aa:'Open jaw',oh:'Round lips',ou:'Purse lips',ee:'Spread lips',press:'Press lips',chin:'Raise chin',dimple:'Dimples'},
+  Eyes:{blink:'Close eyes',narrow:'Squint',wide:'Widen eyes'},
+  Brows:{inner:'Lift inner brows',outer:'Lift outer brows',down:'Lower brows'},
+  Cheeks:{cheek:'Raise cheeks',sneer:'Wrinkle nose'},
+  Presets:{happy:'Happy',relaxed:'Relaxed',angry:'Angry',sad:'Sad',surprised:'Surprised'}
+};
+function available(a){
+  const rig=a.faceRig, keys=new Set([...rig.found,...rig.presets]);
+  for(const {kind} of rig.bones){
+    if(kind==='corner'){keys.add('smile');keys.add('frown');}
+    else if(kind==='cheek')keys.add('cheek');
+    else{keys.add(kind==='outer'?'outer':'inner');keys.add('down');}
+  }
+  for(const k of ['aa','oh','ee','ou','blink'])if(a.has(k))keys.add(k);
+  if(rig.blink)keys.add('blink');
+  if(rig.jaw)keys.add('aa');
+  return keys;
+}
+export function openStudio(a,choices,initial){
+  if(!a?.faceRig||a.studioDraft)return;
+  const model=a.vrm,id=a.studioId?.(),prior=a.labFace;
+  const root=document.createElement('div');
+  root.id='expression-studio';
+  root.setAttribute('role','dialog');
+  root.setAttribute('aria-label','Expression Studio');
+  root.innerHTML=`
+<style>
+body.editFace> :not(#stage,#expression-studio){visibility:hidden!important;pointer-events:none!important}
+body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a21);pointer-events:none}
+#expression-studio{position:fixed;inset:0;z-index:99999;display:grid;grid-template-rows:auto 1fr min(48dvh,460px);color:#fafafa;font:500 14px/1.3 system-ui;--gold:#ffcf96;user-select:none;-webkit-user-select:none}
+#expression-studio *{box-sizing:border-box}
+#expression-studio :is(.es-head,.es-tabs,.es-actions,.tools){display:flex;align-items:center;gap:6px}
+#expression-studio .es-head{justify-content:space-between;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;background:#15171e}
+#expression-studio b{font-size:16px}
+#expression-studio button{background:#ffffff10;color:white;padding:0 12px;border:0;border-radius:14px;min-height:42px;font:600 14px system-ui;white-space:nowrap;touch-action:manipulation}
+#expression-studio button:disabled{opacity:.42}
+#expression-studio button:is(.save,[aria-pressed=true]){background:var(--gold);color:#211d19}
+#expression-studio .view{position:relative;touch-action:none;min-height:0}
+#expression-studio .tools{position:absolute;bottom:8px;right:10px}
+#expression-studio .tools button{background:#101116ba;min-width:42px}
+#expression-studio .es-panel{background:#181a22;display:flex;flex-direction:column;min-height:0;padding:10px 14px max(8px,env(safe-area-inset-bottom));border-top:1px solid #ffffff24}
+#expression-studio select{padding:7px 10px;color:white;background:#323540;border:none;border-radius:12px;font:600 16px system-ui;height:42px;max-width:52%}
+#expression-studio small{flex:1;text-align:right;color:#f6d5aa;font-size:12px;overflow-wrap:anywhere}
+#expression-studio .es-tabs{overflow:auto;flex:none;padding:9px 0;scrollbar-width:none}
+#expression-studio .es-tabs button{font-size:13px;min-height:38px;padding:0 11px}
+#expression-studio .fields{flex:1;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#expression-studio label{color:#fafafa;display:grid;grid-template-columns: minmax(78px,30%) 1fr 39px;align-items:center;gap:9px;min-height:50px;border-bottom:1px solid #ffffff0f}
+#expression-studio input{width:100%;min-width:0;height:40px;margin:0;accent-color:var(--gold);touch-action:pan-y}
+#expression-studio output{text-align:right;font-variant-numeric:tabular-nums;color:var(--gold)}
+#expression-studio .es-actions{padding-top:8px}
+#expression-studio .es-actions button{flex:1;padding:0 6px;font-size:13px}
+@media(min-aspect-ratio:6/5){#expression-studio{grid-template-columns:1fr min(46vw,450px);grid-template-rows:auto 1fr}#expression-studio .es-head{grid-column:1/-1}#expression-studio .es-panel{padding-right:max(14px,env(safe-area-inset-right))}}
+</style>
+<div class="es-head"><button class="back">Back</button><b>Expression Studio</b><button class="save">Save</button></div>
+<div class="view"><div class="tools"><button class="minus" aria-label="Zoom out">−</button><button class="front">Front</button><button class="plus" aria-label="Zoom in">+</button></div></div>
+<div class="es-panel"><div class="es-actions"><select aria-label="Expression"></select><small role="status"></small></div>
+<div class="es-tabs"></div><div class="fields"></div>
+<div class="es-actions"><button class="undo">Undo</button><button class="reset">Reset</button><button class="compare">Hold original</button></div></div>`;
+  const q=s=>root.querySelector(s), select=q('select'),fields=q('.fields');
+  const keys=available(a),name=document.querySelector('#cname')?.textContent||'This model';
+  for(const [label,icon,key] of choices)select.add(new Option(icon+' '+label,key));
+  const d=a.studioDraft={view:q('.view'),angle:0,zoom:1,compare:false};
+  const history=[];
+  let key,tab,original,frame,baseline;
+  const dirty=()=>JSON.stringify(d.values)!==JSON.stringify(original);
+  const allow=()=>!dirty()||confirm('Discard unsaved changes?');
+  function status(msg){
+    q('small').textContent=msg||name+(dirty()?' · Unsaved':Object.keys(original).length?' · Saved':'');
+    q('.undo').disabled=!history.length;
+    q('.save').disabled=!dirty();
+  }
+  function show(){
+    fields.replaceChildren();
+    for(const [k,label] of Object.entries(groups[tab]||{})){
+      if(!keys.has(k))continue;
+      const row=document.createElement('label');
+      row.innerHTML=label+'<input type="range" min="0" max="100"><output></output>';
+      const input=row.querySelector('input'),out=row.querySelector('output');
+      input.value=Math.round(100*(d.values[k]??baseline[k]??0));
+      out.value=input.value+'%';
+      let moving=false;
+      input.oninput=()=>{
+        if(!moving){history.push({...d.values});moving=true;}
+        d.values[k]=Number(input.value)/100;
+        out.value=input.value+'%';status();
+      };
+      input.onchange=input.onblur=()=>moving=false;
+      fields.append(row);
+    }
+    if(!tab)fields.textContent='No supported face controls on this model.';
+    status();
+  }
+  for(const [group,items] of Object.entries(groups)){
+    if(!Object.keys(items).some(k=>keys.has(k)))continue;
+    tab??=group;
+    const button=document.createElement('button');
+    button.textContent=group;
+    button.setAttribute('aria-pressed',String(tab===group));
+    button.onclick=()=>{
+      for(const b of q('.es-tabs').children)b.setAttribute('aria-pressed',String(b===button));
+      tab=group;fields.scrollTop=0;show();
+    };
+    q('.es-tabs').append(button);
+  }
+  function load(k){
+    key=select.value=a.previewMood=k;
+    a.labFace={...a.recipes?.[k]};
+    baseline=cues(k,.6,0);
+    if(keys.has('smile'))baseline.happy=(baseline.happy||0)*.48;
+    if(keys.has('frown'))baseline.sad=(baseline.sad||0)*.65;
+    original=poses(a)[k]||{};
+    d.values={...original};history.length=0;show();
+  }
+  select.onchange=()=>{if(allow())load(select.value);else select.value=key;};
+  q('.undo').onclick=()=>{d.values=history.pop();show();};
+  q('.reset').onclick=()=>{history.push(d.values);d.values={};show();};
+  q('.save').onclick=()=>{
+    try{
+      if(a.vrm!==model||a.studioId?.()!==id)return;
+      savePose(a,key,d.values);original={...d.values};status('Saved on this device');
+    }catch{status('Save failed. Check storage.');}
+  };
+  const compare=q('.compare');
+  compare.onpointerdown=e=>{compare.setPointerCapture(e.pointerId);d.compare=true;compare.textContent='Original';};
+  compare.onlostpointercapture=compare.onpointercancel=compare.onpointerup=()=>{d.compare=false;compare.textContent='Hold original';};
+  compare.oncontextmenu=e=>e.preventDefault();
+  q('.front').onclick=()=>{d.angle=0;d.zoom=1;};
+  q('.minus').onclick=()=>d.zoom=Math.max(.55,d.zoom-.1);
+  q('.plus').onclick=()=>d.zoom=Math.min(1.6,d.zoom+.1);
+  d.view.onpointerdown=e=>{
+    if(e.target!==d.view)return;
+    d.view.setPointerCapture(e.pointerId);
+    const start=e.clientX,angle=d.angle;
+    d.view.onpointermove=p=>{d.angle=Math.max(-1.35,Math.min(1.35,angle+(p.clientX-start)*.008));};
+  };
+  d.view.onlostpointercapture=()=>d.view.onpointermove=null;
+  function exit(){
+    cancelAnimationFrame(frame);
+    delete a.studioDraft;delete a.previewMood;a.labMix=null;
+    a.labFace=a.vrm===model?prior:null;
+    document.body.classList.remove('editFace');root.remove();
+    document.removeEventListener('keydown',escape,true);
+    document.querySelector('#face-open')?.focus();
+  }
+  function escape(e){if(e.key==='Escape'){e.stopPropagation();if(allow())exit();}}
+  q('.back').onclick=()=>{if(allow())exit();};
+  document.addEventListener('keydown',escape,true);
+  document.body.append(root);document.body.classList.add('editFace');
+  load(initial==='neutral'?'happy':initial);
+  function watch(){
+    if(a.vrm!==model||a.studioId?.()!==id)return exit();
+    frame=requestAnimationFrame(watch);
+  }
+  watch();
+}

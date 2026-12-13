@@ -128,7 +128,13 @@ export function animate(a,dt,add){
   if(s.name!==name || s.preview!==preview){s.elapsed=0;s.name=name;s.preview=preview;}
   s.elapsed+=dt;
   const target=cues(name,s.elapsed,a.talking);
-  const strength=(strengthByModel.get(a.vrm)??1)*(preview?1:clamp(a.intensity??1,1.2));
+  const draft=a.studioDraft;
+  const id=a.studioId?.();
+  if(!s.saved||s.id!==id){s.id=id;s.saved=readPoses(id);}
+  const edits=draft ? (draft.compare?null:draft.values) : s.saved[name];
+  s.edited=edits;
+  if(edits) for(const [k,value] of Object.entries(edits)) target[k]=value*(['aa','oh','ee','ou'].includes(k)?1-.95*a.talking:1);
+  const strength=draft?1:(strengthByModel.get(a.vrm)??1)*(preview?1:clamp(a.intensity??1,1.2));
   const v=s.values;
   for(const k in target) v[k]??=0;
   for(const k in v){
@@ -149,11 +155,11 @@ export function expression(a,face){
   const custom=a.recipes?.[s.name];
   const talk=1-.42*a.talking;
   let extraSmile=0,extraOh=0;
-  for(const key of ['happy','angry','sad','surprised','relaxed','blink','aa','oh']){
-    if(custom && !['laugh','love'].includes(s.name)) continue;
+  for(const key of ['happy','angry','sad','surprised','relaxed','blink','aa','oh','ee','ou']){
+    if(s.edited?.[key]==null && custom && !['laugh','love'].includes(s.name)) continue;
     let amount=(v[key]||0)*(key==='blink'?1:talk);
-    if(key==='happy' && rig.found.has('smile')) amount*=.48;
-    if(key==='sad' && rig.found.has('frown')) amount*=.65;
+    if(s.edited?.[key]==null && key==='happy' && rig.found.has('smile')) amount*=.48;
+    if(s.edited?.[key]==null && key==='sad' && rig.found.has('frown')) amount*=.65;
     if(!a.has(key) && key==='surprised'){
       extraOh=amount*.48;
       continue;
@@ -162,7 +168,7 @@ export function expression(a,face){
       extraSmile=amount*.42;
       continue;
     }
-    face[key]=amount;
+    if(!['ee','ou'].includes(key) || v[key] || s.edited?.[key]!=null) face[key]=amount;
   }
   if(extraOh) face.oh=Math.max(face.oh||0,extraOh);
   if(extraSmile) face.happy=Math.max(face.happy||0,extraSmile);
@@ -210,7 +216,7 @@ export function draw(a,render){
       }
       p.addScaledVector(b.x,dx).addScaledVector(b.y,dy);
     }
-    return render();
+    return render(a.studioDraft ? portrait(a) : a.camera);
   } finally {
     for(const m of rig.shapes) m.values[m.index]=m.saved;
     for(const b of rig.bones) b.node.position.copy(b.saved);
@@ -233,3 +239,40 @@ export const withReactions=Base=>class extends Base {
     return super.played(info);
   }
 };
+
+const poseKey=id=>'companion-beta:expression-v1:'+id;
+function readPoses(id){
+  try{return JSON.parse(localStorage.getItem(poseKey(id)))||{};}catch{return {};}
+}
+export function poses(a){return states.get(a.vrm)?.saved||{};}
+export function savePose(a,key,values){
+  const s=states.get(a.vrm), id=a.studioId?.();
+  if(!id||s?.id!==id) throw Error('Character changed');
+  const next=readPoses(id);
+  if(Object.keys(values).length) next[key]={...values};
+  else delete next[key];
+  localStorage.setItem(poseKey(id),JSON.stringify(next));
+  s.saved=next;
+}
+// Frame the eyes inside the visible region without moving the main camera.
+function portrait(a){
+  const d=a.studioDraft,h=a.vrm.humanoid;
+  const point=k=>h.getRawBoneNode(k)?.getWorldPosition(a.camera.position.clone());
+  const l=point('leftEye'),r=point('rightEye'), eyes=l&&r;
+  const center=eyes?l.clone().lerp(r,.5):point('head');
+  if(!center)return a.camera;
+  const span=eyes?l.distanceTo(r):.065;
+  if(!(span>0))return a.camera;
+  const cam=d.camera??=a.camera.clone();
+  const box=d.view.getBoundingClientRect(), w=innerWidth,H=innerHeight;
+  const size=Math.max(1,Math.min(box.width,box.height));
+  center.y+=span*(eyes?-.43:.55);
+  cam.fov=22;
+  const dist=span*5.4*H/size/(2*Math.tan(Math.PI*11/180))/d.zoom;
+  cam.position.copy(center);
+  cam.position.z+=dist*Math.cos(d.angle);
+  cam.position.x+=dist*Math.sin(d.angle);
+  cam.lookAt(center);
+  cam.setViewOffset(w,H,(w-box.width)/2-box.left,(H-box.height)/2-box.top,w,H);
+  return cam;
+}

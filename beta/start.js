@@ -1,5 +1,5 @@
 import { Voice as BaseVoice } from './voice.js';
-import * as motion from './performance.js?v=face2';
+import * as motion from './performance.js?v=studio1';
 import { consonants } from './articulation.js';
 import { settings, records } from './storage.js';
 
@@ -17,6 +17,7 @@ async function launch() {
     if (!code.includes(before)) throw Error('Incompatible beta build');
     code = code.replace(before,()=>after);
   };
+  replace('window.__av=we;', 'window.__av=we;we.studioId=()=>_e;');
   replace('var m2="1797109190"','var m2="beta-1"');
   replace('var Nd=class{constructor(e){this.avatar=e,this.cfg','var Nd=betaVoice,unusedVoice=class{constructor(e){this.avatar=e,this.cfg');
   replace('var Go=["aa","ih","ou","ee","oh"]','var Go=["aa","ih","ou","ee","oh",...Object.keys(betaShapes)]');
@@ -27,7 +28,7 @@ async function launch() {
   replace('this._lookAtYou(e);let f=n.expressionManager','betaMotion.animate(this,e,o),this._lookAtYou(e);let f=n.expressionManager');
   replace('this.blinkT-=e,this.blinkT<=0','betaMotion.expression(this,b),this.blinkT-=e,this.blinkT<=0');
   replace('this.gazeOff&&this.gaze.position.add(this.gazeOff)','betaMotion.gaze(this),this.gazeOff&&this.gaze.position.add(this.gazeOff)');
-  replace('this.renderer.render(this.scene,this.camera)}setQuality','betaMotion.draw(this,()=>this.renderer.render(this.scene,this.camera))}setQuality');
+  replace('this.renderer.render(this.scene,this.camera)}setQuality','betaMotion.draw(this,(cam=this.camera)=>this.renderer.render(this.scene,cam))}setQuality');
   const begin = code.indexOf('var Sn=(i,e)=>new Promise');
   const end = code.indexOf(';De.store=',begin);
   if (begin < 0 || end < 0) throw Error('Storage adapter missing');

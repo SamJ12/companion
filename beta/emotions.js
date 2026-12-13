@@ -1,4 +1,5 @@
-import { strengthByModel } from './performance.js?v=face2';
+import { openStudio } from './studio.js?v=studio1';
+import { strengthByModel } from './performance.js?v=studio1';
 // Temporary face tester. Only writes to the renderer's transient lab layer.
 const choices = [
   ['Smile','😊','happy'],
@@ -127,3 +128,24 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!wheel.hidden){clos
 window.addEventListener('pagehide',close);
 new MutationObserver(()=>{if(!wheel.hidden && !toggle.getClientRects().length) close()})
   .observe(document.body,{attributes:true,attributeFilter:['class']});
+const edit=document.createElement('button');
+edit.textContent='Expression Studio';
+edit.style.cssText='position:absolute;z-index:9;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#ffd49d;color:#252029;border-radius:22px;padding:0 18px;height:42px;width:auto;aspect-ratio:auto;font:650 14px system-ui';
+host.append(edit);
+function placeEditor(){
+  const box=wheel.getBoundingClientRect();
+  edit.hidden=wheel.hidden;
+  if(edit.hidden)return;
+  edit.style.position='fixed';
+  edit.style.bottom='auto';
+  edit.style.left=(box.top<54?innerWidth*.75:innerWidth*.5)+'px';
+  edit.style.top=Math.max(6,box.top-51)+'px';
+}
+new MutationObserver(placeEditor).observe(wheel,{attributes:true,attributeFilter:['hidden']});
+window.addEventListener('resize',placeEditor);
+placeEditor();
+edit.onclick=()=>{
+  const a=owner, key=a.previewMood;
+  close();
+  openStudio(a,choices,key);
+};

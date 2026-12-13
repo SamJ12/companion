@@ -16,5 +16,26 @@ test('Claude reports status without reflecting sensitive text or mistaking limit
   });
   assert.equal(await request(),'Hi');
   mock.mock.mockImplementation(async()=>Response.json({content:[],stop_reason:'max_tokens'}));
-  await assert.rejects(request(),/reply limit/);
+  await assert.rejects(request(),/reply space/);
+});
+
+test('short Haiku 5.5 turns reserve space for speech and never pay for a second request',async t=>{
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    const body=JSON.parse(init.body);
+    calls.push(body);
+    if(body.model==='claude-haiku-5-5'&&body.thinking?.type!=='disabled'){
+      return Response.json({stop_reason:'max_tokens',content:[{type:'thinking'}]});
+    }
+    return Response.json({content:[{type:'text',text:'Hi'}]});
+  });
+  for(const model of ['claude-haiku-5-5','claude-haiku-4-5','claude-sonnet-5-5']){
+    assert.equal(await ask('https://example.invalid','sample',model,'test',[],260),'Hi');
+  }
+  assert.equal(calls.length,3);
+  assert.equal(calls[0].max_tokens,512);
+  for(const other of calls.slice(1)){
+    assert.equal(other.thinking,undefined);
+    assert.equal(other.max_tokens,260);
+  }
 });

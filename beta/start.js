@@ -1,4 +1,5 @@
-import * as claude from './claude.js?v=531';
+import * as brainSettings from './brain-settings.js?v=533';
+import * as claude from './claude.js?v=533';
 import { Voice as BaseVoice } from './voice.js?v=flow53';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
@@ -23,11 +24,32 @@ async function launch() {
     if (!code.includes(before)) throw Error('Incompatible beta build');
     code = code.replace(before,()=>after);
   };
+  replace('dt=Be.get("brain",{provider:"demo",key:"",base:"",model:""})','dt=betaBrain.load(localStorage)');
+  // Replace the old provider cache and its independent change listeners.
+  const keyStart=code.indexOf('dt.saved=dt.saved||{};');
+  const keyEnd=code.indexOf('U("#base").addEventListener("input",_f)',keyStart);
+  if(keyStart<0||keyEnd<keyStart)throw Error('Brain settings missing');
+  code=code.slice(0,keyStart)+'var betaKeys=betaBrain.bind(dt,localStorage,()=>{El();z4();tg()},tg,Tt);'+code.slice(keyEnd);
+  replace('U("#provider").value=dt.provider,U("#key").value=dt.key,U("#base").value=dt.base,U("#model").value=dt.model,rh=dt.provider','betaKeys.open()');
+  replace('U("#key").value?"key saved":"no key yet"','betaKeys.summary()');
+  replace('t=dt.provider+dt.model;setTimeout','t=dt.provider+dt.model;if(!betaKeys.save())return;setTimeout');
+  replace('vf(),Rf(),Object.assign(dt,{provider:U("#provider").value,key:U("#key").value.trim(),base:U("#base").value.trim(),model:U("#model").value.trim()}),Be.set("brain",dt),','vf(),');
+  replace('let e=[],t={provider:U("#provider").value,key:U("#key").value.trim(),base:U("#base").value.trim(),model:U("#model").value.trim()};if(t.provider',
+    'let e=[],{form:t,id:checkId}=betaKeys.test();if(t.provider');
+  replace('i.textContent=e.join(`\n`)});setInterval(()=>{let e=we.activityLabel',
+    'if(betaKeys.current(checkId))i.textContent=e.join(`\n`)});setInterval(()=>{let e=we.activityLabel');
   replace('if(r==="anthropic"){if(a=await fetch(s+"/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":i.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:o,system:e,messages:t.map(TA),max_tokens:n})}),l=await a.json(),!a.ok)throw new Error(l.error?.message||"AI error "+a.status);return l.content.map(c=>c.text||"").join("")}',
     'if(r==="anthropic")return betaClaude.ask(s,i.key,o,e,t.map(TA),n);');
+  replace('try{e=await Sd(dt,bt,on,{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult})}catch(h)',
+    'try{e=await Sd(dt,bt,on,{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult});betaKeys.answered()}catch(h)');
   replace('function uo(i){','function uo(i){if(i?.claudeIssue)return i.claudeIssue;');
-  replace('e.push("AI brain: working \\u2713")',
-    'e.push("AI brain: working ✓"+(["provider","key","model","base"].some(k=>t[k]!==dt[k])?" · Tap Save to use these settings in Talk.":""))');
+  // Key checks and real conversations use the same request and profile.
+  replace('await Sd(t,bt,[{role:"user",content:"Say hi in 3 words."}]),e.push("AI brain: working \\u2713")',
+    'let verified=await Sd(t,bt,[{role:"user",content:"Say hi in 3 words."}]);if(!betaKeys.current(checkId))return;e.push(betaKeys.verified(t,verified))');
+  // Do not speak or save a fabricated demo turn on a live provider error.
+  // Leave the mic paused until the user chooses to try again.
+  replace('Tt(`AI: ${uo(h)} \\xB7 demo brain answered`),e=await Sd({provider:"demo"},bt,on)',
+    'we.listen(!1);if(sn.on)sn.tap=!0;kn(sn.on?"Tap the circle to try again.":"");betaKeys.failure(uo(h));return');
   // Claude uses native dictation in both modes, even with an old music key.
   replace('if(!i.plain&&FR()&&zv()', 'if(dt.provider!=="anthropic"&&!i.plain&&FR()&&zv()');
   replace('n.onresult=s=>{x2=0;let o=[...s.results].map(a=>a[0].transcript).join("");',
@@ -76,8 +98,8 @@ async function launch() {
   replace('localStorage.clear(),sessionStorage.clear()','localStorage.clear()');
   replace('await caches.keys()','[]');
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
-  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude){\n',code,'\n}'],{type:'text/javascript'}));
-  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude); }
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings); }
   finally { URL.revokeObjectURL(url); }
   const avatar=window.__av, toggle=document.querySelector('#flow-mode');
   if(avatar && toggle){

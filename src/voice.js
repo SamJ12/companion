@@ -1,43 +1,7 @@
 // Voice + lip-sync. Two drivers:
 //  1) Device voice (free): speechSynthesis + text-based vowel timeline (re-synced on word boundaries)
 //  2) Cloud voice (user's own key: OpenAI, ElevenLabs, Deepgram, Google AI Studio or Fish Audio): real audio, mouth driven by audio analysis
-const VMAP = { a: 'aa', i: 'ih', y: 'ih', u: 'ou', w: 'ou', e: 'ee', o: 'oh' };
-// Letter -> mouth shape. Looks at neighbours for digraphs (oo, ee, sh, th...). Returns [shape, openness 0..1].
-export function viseme(s, i) {
-  const c = (s[i] || '').toLowerCase(), n = (s[i + 1] || '').toLowerCase(), p = (s[i - 1] || '').toLowerCase(), d = c + n, pd = p + c;
-  if (!/[a-z]/.test(c)) return [null, 0];
-  if (d === 'oo' || pd === 'oo') return ['ou', 0.75];
-  if (d === 'ee' || d === 'ea' || pd === 'ee' || pd === 'ea') return ['ee', 0.6];
-  if (d === 'ou' || d === 'ow') return ['oh', 0.85];
-  if (pd === 'ou' || pd === 'ow') return ['ou', 0.6];
-  if (d === 'ai' || d === 'ay') return ['aa', 0.85];
-  if (d === 'th' || pd === 'th') return ['ih', 0.22];
-  if (d === 'sh' || d === 'ch' || pd === 'sh' || pd === 'ch') return ['ou', 0.45];
-  switch (c) {
-    case 'a': return ['aa', 1]; case 'o': return ['oh', 0.9]; case 'u': return ['ou', 0.8];
-    case 'e': return [i === s.length - 1 || !/[a-z]/i.test(n) ? 'ih' : 'ee', 0.65]; case 'i': return ['ih', 0.75]; case 'y': return ['ih', 0.55];
-    case 'm': case 'b': case 'p': return [null, 0];          // lips closed
-    case 'f': case 'v': return ['ih', 0.18];                 // lip on teeth
-    case 'w': case 'q': return ['ou', 0.65];
-    case 'r': return ['ou', 0.35]; case 'j': return ['ou', 0.45];
-    default: return ['ih', 0.28];                            // l n t d s z k g h x c
-  }
-}
-
-function timeline(text, cps) {
-  const out = []; let t = 0; let last = 'aa';
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i].toLowerCase();
-    let d = 1 / cps, [shape, open] = viseme(text, i);
-    if (shape) last = shape;
-    if (/[.!?]/.test(c)) { d = 0.28; }                    // sentence end: lips close, short pause
-    else if (/[,;:]/.test(c)) { d = 0.16; }               // comma: brief close
-    else if (!/[a-z0-9']/i.test(c)) { open = 0.08; shape = last; }   // space between words: barely open, keep the shape
-    // letters keep their own mouth shape (that was missing, so the lips hardly moved)
-    out.push({ t, d, shape, open, i }); t += d;
-  }
-  return { frames: out, total: t };
-}
+import { score, pose, audioTrack } from './articulation.js';
 
 export class Voice {
   constructor(avatar) {
@@ -86,7 +50,7 @@ export class Voice {
     // failed: no sound at all, her lips just move along with the caption.
     if (!this.muted && this.cfg.engine === 'device') return this.speakDevice(clean);
     const kept = await this.kept(clean).catch(() => null);   // made ahead of time: plays instantly
-    if (kept) return this.playAnalysed(kept);
+    if (kept) return this.playAnalysed(kept, clean);
     if (!this.muted && this.cfg.engine !== 'none') {
       try { return await this.speakCloud(clean); }
       catch (e) { this.onError && this.onError(e); }
@@ -96,20 +60,20 @@ export class Voice {
 
   // Text timeline animation; plays alongside device speech, or silently when muted.
   animate(text, rateMul, ctl) {
-    const tl = timeline(text, 14 * rateMul);
-    let start = performance.now(), idx = 0;
+    const tl = score(text, 14 * rateMul);
+    let start = performance.now();
     this.played({ dur: tl.total });
     ctl.sync = (charIndex) => { const f = tl.frames.find(f => f.i >= charIndex); if (f) start = performance.now() - f.t * 1000; };
     return new Promise(res => {
       const step = () => {
         if (this.cancelled) return res();
         const el = (performance.now() - start) / 1000;
-        while (idx < tl.frames.length - 1 && tl.frames[idx].t + tl.frames[idx].d < el) idx++;
-        while (idx > 0 && tl.frames[idx].t > el) idx--;
-        const f = tl.frames[idx];
-        if (el > tl.total) { if (ctl.waitEnd && !ctl.ended) { this.avatar.setMouth({ aa: 0.3 + 0.3 * Math.abs(Math.sin(el * 9)) }); return requestAnimationFrame(step); } this.avatar.setMouth({}); return res(); }
-        if (ctl.ended && ctl.waitEnd && el > tl.total * 0.7) { this.avatar.setMouth({}); return res(); }   // speech ended (but never cut the lips off early)
-        this.avatar.setMouth(f.shape ? { [f.shape]: 1 } : {}, f.open);
+        if (ctl.ended || el > tl.total) {
+          this.avatar.setMouth({});
+          if (ctl.waitEnd && !ctl.ended) return requestAnimationFrame(step);
+          return res();
+        }
+        this.avatar.setMouth(pose(tl.frames, el + .025, this.avatar.has));
         requestAnimationFrame(step);
       };
       step();
@@ -168,9 +132,10 @@ export class Voice {
     const bin = Uint8Array.from(atob(j.audio_base64), c => c.charCodeAt(0)).buffer;
     const buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(bin, ok, bad));
     const al = j.alignment || j.normalized_alignment;
-    if (!al) return this.playAnalysed(buf);
+    if (!al) return this.playAnalysed(buf, text);
     const chars = al.characters, st = al.character_start_times_seconds, en = al.character_end_times_seconds, s = chars.join('');
-    const vis = chars.map((_, i) => viseme(s, i));
+    if (!st || !en || st.length !== s.length || en.length !== s.length) return this.playAnalysed(buf, text);
+    const plan = score(s, 14, st, en);
     if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
     const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src; this.tFirst = this.tFirst || performance.now();
@@ -178,23 +143,17 @@ export class Voice {
     const data = new Uint8Array(an.fftSize);
     this.avatar.setTalking(true);
     const t0 = this.ctx.currentTime + 0.05; src.start(t0); setTimeout(() => this.played({ dur: buf.duration, chars: s, st }), 50);
-    let idx = 0, env = 0.6;
+    let env = 0.6;
     await new Promise(done => {
-      src.onended = done;
+      let ended = false; src.onended = () => { ended = true; done(); };
       const step = () => {
-        if (this.cancelled) return done();
+        if (ended || this.cancelled || this.src !== src) return done();
         const t = this.ctx.currentTime - t0 + 0.04;               // tiny lead: lips move just before the sound
-        while (idx < st.length - 1 && st[idx + 1] <= t) idx++;
-        while (idx > 0 && st[idx] > t) idx--;
         // loudness envelope scales how wide she opens (emphasis), smoothed
         an.getByteTimeDomainData(data); let sum = 0; for (let k = 0; k < data.length; k++) { const x = (data[k] - 128) / 128; sum += x * x; }
         this.fx(an);
         const rms = Math.sqrt(sum / data.length); env += (Math.min(1.25, 0.45 + rms * 4) - env) * 0.3;
-        const inChar = t >= st[idx] && t <= en[idx] + 0.02;
-        const [sh, op] = inChar ? vis[idx] : [null, 0];
-        const nx = vis[idx + 1] || [null, 0], frac = inChar ? Math.min(1, (t - st[idx]) / Math.max(0.03, en[idx] - st[idx])) : 0;
-        const w = {}; if (sh) w[sh] = op * (1 - frac * 0.35); if (nx[0] && frac > 0.5) w[nx[0]] = (w[nx[0]] || 0) + nx[1] * (frac - 0.5) * 0.7;  // blend into the next sound
-        this.avatar.setMouth(w, Math.min(1.3, env * 1.25));
+        this.avatar.setMouth(pose(plan.frames, t, this.avatar.has), Math.min(1.3, env * 1.25));
         requestAnimationFrame(step);
       };
       step();
@@ -229,7 +188,7 @@ export class Voice {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = this.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0); let o = 0;
     for (const c of chunks) { const v = new DataView(c); for (let i = 0; i + 1 < c.byteLength; i += 2) ch[o++] = v.getInt16(i, true) / 32768; }
-    return this.playAnalysed(buf);
+    return this.playAnalysed(buf, text);
   }
 
   // Google AI Studio (Gemini TTS). One request returns raw 16-bit PCM as base64; newest model first,
@@ -258,7 +217,7 @@ export class Voice {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = this.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
     for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; ch[i] = v / 32768; }
-    return this.playAnalysed(buf);
+    return this.playAnalysed(buf, text);
   }
 
   // Fish Audio doesn't allow voice requests straight from websites, so they go through a public relay
@@ -280,7 +239,7 @@ export class Voice {
     if (this.cfg.engine === 'google') return this.speakGoogle(text);
     if (this.cfg.engine !== 'fish' && this.cfg.engine !== 'openai') return this.speakEleven(text);
     const ab = await this.fetchCloud(text);
-    return this.playAnalysed(await this.decode(ab));
+    return this.playAnalysed(await this.decode(ab), text);
   }
   async decode(ab) {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -385,7 +344,7 @@ export class Voice {
     an.getFloatTimeDomainData(b); const now = performance.now(), dt = Math.min(0.05, ((now - (this.fxT || now)) / 1000) || 0.016); this.fxT = now;
     A.sfx.feed(b, this.ctx.sampleRate, dt);
   }
-  async playAnalysed(buf) {
+  async playAnalysed(buf, text = '') {
     if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
     const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src; this.tFirst = this.tFirst || performance.now();
@@ -394,12 +353,20 @@ export class Voice {
     const data = new Uint8Array(an.frequencyBinCount);
     const hz = this.ctx.sampleRate / an.fftSize;
     this.avatar.setTalking(true);
+    const track = /[a-z]/i.test(text) && !/[^\x00-\x7F]/.test(text.replace(/[’“”–—…]/g, "")) ? audioTrack(buf, text) : null;
+    const start = this.ctx.currentTime;
     src.start(); this.played({ dur: buf.duration });
     await new Promise(res => {
-      src.onended = res;
+      let ended = false; src.onended = () => { ended = true; res(); };
       const step = () => {
         if (this.cancelled) return res();
-        an.getByteFrequencyData(data); this.fx(an);
+        if (ended || this.src !== src) return res();
+        this.fx(an);
+        if (track) {
+          this.avatar.setMouth(track(this.ctx.currentTime - start + .03, this.avatar.has));
+          return requestAnimationFrame(step);
+        }
+        an.getByteFrequencyData(data);
         let lo = 0, mid = 0, hi = 0;
         for (let i = 0; i < data.length; i++) { const f = i * hz, v = data[i] / 255; if (f < 600) lo += v; else if (f < 1800) mid += v; else if (f < 4000) hi += v; }
         lo /= 600 / hz; mid /= 1200 / hz; hi /= 2200 / hz;

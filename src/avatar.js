@@ -1,3 +1,4 @@
+import { consonants } from './articulation.js';
 // Avatar engine: loads any VRM, then drives it through ONE standard vocabulary
 // (emotions + mouth shapes + humanoid bones). Same code will run inside the
 // Android/iOS app (WebView), so everything here is platform-neutral.
@@ -28,7 +29,7 @@ const IDLE_MOMENTS = [
 ];
 export const EMOTIONS = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'relaxed', 'shy', 'tired'];
 export const DEFAULT_FACES = () => JSON.parse(JSON.stringify(FACES));
-const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh'];
+const SPEECH_SHAPES = ['aa', 'ih', 'ou', 'ee', 'oh', ...Object.keys(consonants).map(p => 'viseme_' + p)];
 // Mouth opening per emotion: [gain, soft max]. Normal conversation is roughly half open at most.
 const MOUTH = { neutral: [0.55, 0.5], relaxed: [0.5, 0.45], happy: [0.6, 0.55], shy: [0.4, 0.35], tired: [0.4, 0.35], sad: [0.45, 0.4], surprised: [0.62, 0.55], angry: [0.62, 0.55] };   // even shouting stays a human-sized mouth
 
@@ -201,7 +202,7 @@ export class Avatar {
     this.emotion = 'neutral';
     this.emoW = Object.fromEntries(EMOTIONS.map(e => [e, e === 'neutral' ? 1 : 0]));
     this.intensity = 1; this.ambScale = 1;
-    this.mouth = Object.fromEntries(VOWELS.map(v => [v, 0]));
+    this.mouth = Object.fromEntries(SPEECH_SHAPES.map(v => [v, 0]));
     this.mouthTarget = { ...this.mouth };
     this.talking = 0; this.talkTarget = 0;
     this.blinkT = 2; this.blinkW = 0;
@@ -604,7 +605,7 @@ export class Avatar {
   }
 
   report() {
-    const want = ['happy', 'angry', 'sad', 'surprised', 'relaxed', 'blink', ...VOWELS];
+    const want = ['happy', 'angry', 'sad', 'surprised', 'relaxed', 'blink', ...SPEECH_SHAPES];
     return Object.fromEntries(want.map(n => [n, this.has(n)]));
   }
 
@@ -1100,7 +1101,7 @@ export class Avatar {
     for (const e of EMOTIONS) { const w = this.emoW?.[e] || 0; if (!w) continue; const [eg, ec] = MOUTH[e] || MOUTH.neutral; g += eg * w; c += ec * w; tw += w; }
     if (tw) { g /= tw; c /= tw; } else [g, c] = MOUTH.neutral;
     const loud = this.loud || 0; g += 0.12 * loud; c = Math.min(0.65, c + 0.1 * loud);
-    for (const v of VOWELS) { const raw = (weights[v] || 0) * open * g; this.mouthTarget[v] = raw > 0 ? c * Math.tanh(raw / c) : 0; }
+    for (const v of SPEECH_SHAPES) { const raw = (weights[v] || 0) * open * g; this.mouthTarget[v] = raw > 0 ? c * Math.tanh(raw / c) : 0; }
   }
   setTalking(on) {
     this.talkTarget = on ? 1 : 0;
@@ -1272,7 +1273,7 @@ export class Avatar {
     const inv = rq.clone().invert();
     dir.copy(this.camera.position).sub(hp).applyQuaternion(inv);   // where you are, in her body's frame (she faces +Z)
     const tY = Math.atan2(dir.x, dir.z), tP = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
-    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(inv.multiply(hq));   // where her head points right now
+    const f = new THREE.Vector3(0, 0, this.S).applyQuaternion(inv.multiply(hq));   // where her head points right now
     const cY = Math.atan2(f.x, f.z), cP = Math.asin(Math.max(-1, Math.min(1, f.y)));
     const far = Math.abs(tY), fade = far < 0.9 ? 1 : far > 1.3 ? 0 : 1 - (far - 0.9) / 0.4;   // camera way round: let go
     const cl = (x, m) => Math.max(-m, Math.min(m, x));
@@ -1724,7 +1725,7 @@ export class Avatar {
       if (this.blinkT <= 0) { this.blinkW = 1; this.blinkT = 1.8 + Math.random() * 4; if (Math.random() < 0.2) this.blinkT = 0.25; }
       this.blinkW = Math.max(0, this.blinkW - dt * 7);
       const blink = Math.sin(this.blinkW * Math.PI) * (1 - Math.min(1, (face.happy || 0) * 1.4)) * (this.emotion === 'surprised' ? 0.3 : 1);
-      for (const v of VOWELS) { const tg = this.mouthTarget[v]; this.mouth[v] += (tg - this.mouth[v]) * k(tg < this.mouth[v] ? 30 : 24); }
+      for (const v of SPEECH_SHAPES) { const tg = this.mouthTarget[v]; this.mouth[v] += (tg - this.mouth[v]) * k(tg < this.mouth[v] ? 48 : 32); }
       // Kick (kick cam): full rage on her face for the whole move, fading after
       {
         const on = this.performing === 'test_kick_cam';
@@ -1789,18 +1790,18 @@ export class Avatar {
       const set = (n, w) => { if (this.has(n)) em.setValue(n, Math.min(1, Math.max(0, w))); };
       // every face shape the model has (presets and its own extra ones), except mouth vowels, blink and gaze
       if (this.faceNamesOf !== em) { this.faceNamesOf = em; this.faceNames = null; }   // recompute for each newly loaded model
-      this.faceNames = this.faceNames || em.expressions.map(x => x.expressionName).filter(n => !VOWELS.includes(n) && !/^blink|^look|^neutral$/.test(n));
+      this.faceNames = this.faceNames || em.expressions.map(x => x.expressionName).filter(n => !SPEECH_SHAPES.includes(n) && !/^blink|^look|^neutral$/.test(n));
       for (const n of this.faceNames) set(n, face[n] || 0);
       // Lip-sync works on any model: sounds whose mouth shape the model lacks are sent to the closest shape it has.
       const FALL = { ih: ['ee', 'aa'], ee: ['ih', 'aa'], ou: ['oh', 'aa'], oh: ['ou', 'aa'], aa: ['oh', 'ih', 'ee', 'ou'] };
       const out = {};
-      for (const v of VOWELS) {
+      for (const v of SPEECH_SHAPES) {
         const w = this.mouth[v] + (face[v] || 0); if (w <= 0) continue;
-        const tgt = this.has(v) ? v : FALL[v].find(f => this.has(f));
+        const tgt = this.has(v) ? v : FALL[v]?.find(f => this.has(f));
         if (tgt) out[tgt] = Math.max(out[tgt] || 0, w * (tgt === v ? 1 : 0.8));
         else this.jawFallback = Math.max(this.jawFallback || 0, w);   // no mouth shapes at all: open the jaw bone
       }
-      for (const v of VOWELS) set(v, out[v] || 0);
+      for (const v of SPEECH_SHAPES) set(v, out[v] || 0);
       set('blink', Math.min(1, blink + (face.blink || 0)));
       // game models blink with eyelid bones instead of face shapes
       if (!this.has('blink') && vrm.lids) { const b = Math.min(1, blink + (face.blink || 0)); for (const l of vrm.lids) l.bone.quaternion.copy(l.rest).multiply(l.q.identity().setFromAxisAngle(l.axis, l.max * b)); }

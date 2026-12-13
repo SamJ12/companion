@@ -8,7 +8,7 @@ const add = t => {
   out.add(t.replace(/\d+(?:[.,]\d+)?/g, (() => { let i = 0; return () => '{' + i++ + '}'; })()));
 };
 for (const f of fs.readdirSync('src')) {
-  if (!f.endsWith('.js') || f === 'i18n.js') continue;
+  if (!f.endsWith('.js') || f === 'i18n.js' || f === 'articulation.js') continue;
   const s = fs.readFileSync('src/' + f, 'utf8');
   for (const m of s.matchAll(/\btr\(`([^`\n]+)`/g)) add(m[1].replace(/\$\{[^}]*\}/g, '0'));   // marked templates: ${n} becomes a number slot
   for (const m of s.matchAll(/\btr\(\s*(['"`])((?:(?!\1)[^\\\n]|\\.)+)\1/g)) add(m[2].replace(/\\(.)/g, '$1'));   // marked: always

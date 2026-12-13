@@ -1,3 +1,4 @@
+import { consonants } from './articulation.js';
 // Plain rigged .glb models (Sketchfab, Mixamo, Ready Player Me…): find the skeleton's human bones by their names,
 // stand the model up straight (right size, facing forward, arms out in a T), and wrap it as a VRM so the whole app
 // can animate it. Face shapes are picked up too when the model has them. Returns what worked, in plain words.
@@ -233,6 +234,7 @@ function findBones(root) {
   return { H, fwd: S._fwd || null, how: byName >= NEED.length - 2 ? 'names' : 'shape' };
 }
 const MORPH = {
+  ...Object.fromEntries(Object.keys(consonants).map(p => ['viseme_' + p, new RegExp('viseme_?' + p + '$', 'i')])),
   aa: /viseme_?aa|^aa$|^a$|mouth_?open|jaw_?open|^v_aa$|mth_a$|^あ$/i, ih: /viseme_?i$|^ih$|^i$|^v_ih$|mth_i$|^い$/i, ou: /viseme_?u$|^ou$|^u$|^v_ou$|mth_u$|^う$|^mouth_?pucker$/i,
   ee: /viseme_?e$|^ee$|^e$|^v_e$|mth_e$|^え$/i, oh: /viseme_?o$|^oh$|^o$|^v_oh$|mth_o$|^お$|^mouth_?funnel$/i,
   blink: /^blink$|^eyes?_?close[d]?$|^eye_?blink$|eye_close$|^まばたき$/i, blinkLeft: /blink_?l(eft)?$/i, blinkRight: /blink_?r(ight)?$/i,

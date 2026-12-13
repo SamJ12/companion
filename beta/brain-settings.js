@@ -1,9 +1,10 @@
+import {cleanKey,validateKey} from './claude.js?v=534';
+
 // Talk, hands-free, greetings and translations all keep a reference to
 // the same profile. Never replace that object when credentials change.
 const name='cmp_brain';
 const fields=['key','base','model'];
-const clean=(provider,key)=>provider==='anthropic'
-  ? key.replace(/[\s\u200B-\u200D\uFEFF]/gu,'') : key.trim();
+const clean=(provider,key)=>provider==='anthropic'?cleanKey(key):key.trim();
 const values=(provider,record={})=>({
   key:clean(provider,record.key||''),base:(record.base||'').trim(),model:(record.model||'').trim()
 });
@@ -19,11 +20,15 @@ export function load(storage){
   if(provider!=='demo'){
     // Older builds wrote edits to saved[provider] on change, but only
     // updated the active copy on Save. Never move a key between servers.
-    const entry=saved[provider];
-    if(entry&&typeof entry.key==='string'&&values(provider,entry).base===active.base){
-      active.key=clean(provider,entry.key);
+    const entry=values(provider,saved[provider]);
+    // Neither legacy copy carries a timestamp. Preserve a different Claude
+    // draft for explicit recovery without sending it on the next launch.
+    if(provider==='anthropic'&&entry.key&&entry.base===active.base&&entry.key!==active.key){
+      saved[provider]=entry;
+    }else{
+      if(provider!=='anthropic'&&entry.key&&entry.base===active.base)active.key=entry.key;
+      saved[provider]={...active};
     }
-    saved[provider]={...active};
   }
   return {...raw,provider,...active,saved};
 }
@@ -31,6 +36,9 @@ export function load(storage){
 export function storeProfile(storage,brain,form,activate){
   const provider=form.provider,entry=values(provider,form);
   const next={...brain,saved:{...brain.saved}};
+  if(activate&&provider!==brain.provider&&brain.provider==='anthropic'){
+    next.saved.anthropic=values('anthropic',brain);
+  }
   if(provider!=='demo')next.saved[provider]=entry;
   if(activate||provider===brain.provider)Object.assign(next,{provider},entry);
   const data=JSON.stringify(next);
@@ -43,13 +51,14 @@ export function bind(brain,storage,refresh,summary,toast){
   const byId=id=>document.getElementById(id);
   const service=byId('provider'),key=byId('key'),base=byId('base'),model=byId('model');
   const status=byId('key-status'),checkout=byId('checkout');
+  const other=byId('key-other'),saveButton=byId('save');
   let shown=null,revision=0,lastIssue='';
   const drafts=new Map();
   const read=()=>({provider:shown,...values(shown,{key:key.value,base:base.value,model:model.value})});
   const invalidate=()=>{revision++;checkout.textContent='';};
   function show(provider){
     shown=service.value=provider;
-    const entry=drafts.get(provider)||values(provider,brain.saved[provider]);
+    const entry=drafts.get(provider)||values(provider,provider===brain.provider?brain:brain.saved[provider]);
     key.type='password';
     byId('key-eye').setAttribute('aria-label','Show API key');
     key.value=entry.key;base.value=entry.base;model.value=entry.model;
@@ -58,6 +67,10 @@ export function bind(brain,storage,refresh,summary,toast){
   }
   function describe(){
     const form=read();
+    const alt=brain.saved.anthropic;
+    other.hidden=!(shown==='anthropic'&&brain.provider===shown&&alt?.key&&alt.base===brain.base&&
+      alt.key!==brain.key&&form.base===brain.base&&(form.key===brain.key||form.key===alt.key));
+    if(!other.hidden)other.textContent=form.key===brain.key?'Check other saved Claude key':'Check original Claude key';
     status.textContent=shown==='demo'?'':!same(form,brain)?'Tap Save or Check my keys to use these settings in Talk.':
       lastIssue||(form.key?'Key saved on this device for all characters.':'');
   }
@@ -78,13 +91,22 @@ export function bind(brain,storage,refresh,summary,toast){
     if(!shown||shown==='demo')return;
     const form=read(),prior=values(shown,brain.saved[shown]);
     drafts.set(shown,form);
-    // Only a replacement key can go live immediately. A different host,
-    // a service switch or a deletion needs an explicit action.
-    if(form.key&&form.key!==prior.key&&form.base===prior.base){
+    // Keep an untested Claude replacement only in the form until Save
+    // validates it or Check my keys gets an actual reply.
+    if(shown!=='anthropic'&&form.key&&form.key!==prior.key&&form.base===prior.base){
       if(!save({...form,model:prior.model},false))return;
     }
     describe();
   }
+  other.addEventListener('click',()=>{
+    if(other.hidden||shown!=='anthropic')return;
+    const alt=brain.saved.anthropic,form=read();
+    if(!alt?.key||form.base!==brain.base||alt.base!==brain.base)return;
+    form.key=form.key===brain.key?alt.key:brain.key;
+    drafts.set(shown,form);
+    show(shown);refresh();
+    byId('check').click();
+  });
   service.addEventListener('change',()=>{
     remember();
     show(service.value);refresh();
@@ -130,8 +152,25 @@ export function bind(brain,storage,refresh,summary,toast){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});
   return {
     open(){sync();drafts.clear();show(brain.provider);},
-    save(){
+    async save(){
       const form=read();
+      if(form.provider==='anthropic'&&form.key&&
+         (brain.provider!==form.provider||brain.key!==form.key||form.base!==brain.base)){
+        const id=++revision;
+        status.textContent='Checking the new Claude key…';
+        saveButton.disabled=true;
+        try{
+          await validateKey(form);
+        }catch(error){
+          if(id===revision){
+            status.textContent=(error.claudeIssue||'Claude verification failed.')+' Saved settings unchanged.';
+            toast(status.textContent,8000);
+          }
+          return false;
+        }finally{saveButton.disabled=false;}
+        if(id!==revision||!same(form,read()))return false;
+      }
+      if(same(form,brain)){invalidate();drafts.clear();return true;}
       if(!save(form,true))return false;
       invalidate();
       drafts.clear();return true;

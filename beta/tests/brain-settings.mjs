@@ -8,9 +8,14 @@ function local(profile){
 }
 
 const old={provider:'anthropic',key:'old',base:'',model:'claude-haiku-5-5'};
-test('recover the last per-service edit from a split profile without changing server',()=>{
+test('do not silently promote a stale key when a profile is split',()=>{
   const edited={...old,key:'new'};
-  assert.equal(load(local({...old,saved:{anthropic:edited}})).key,'new');
+  const recovered=load(local({...old,saved:{anthropic:edited}}));
+  assert.equal(recovered.key,'old');
+  assert.equal(recovered.saved.anthropic.key,'new');
+  const db=local(old);
+  storeProfile(db,recovered,{provider:'demo'},true);
+  assert.equal(load(db).saved.anthropic.key,'old');
   const other={...edited,base:'https://other.invalid'};
   assert.equal(load(local({...old,saved:{anthropic:other}})).key,'old');
 });
@@ -69,4 +74,22 @@ test('checking a new provider activates it only on a successful, current check',
   assert.equal(live.provider,'anthropic');
   assert.equal(live.key,'replacement');
   assert.equal(load(db).key,'replacement');
+  const probe=t.mock.method(globalThis,'fetch',async()=>Response.json({error:{message:'invalid x-api-key'}},{status:401}));
+  edit('key','wrong');
+  get('key').dispatchEvent(new Event('change'));
+  ui.test();
+  assert.equal(live.key,'replacement');
+  assert.equal(await ui.save(),false);
+  assert.equal(load(db).key,'replacement');
+  assert.equal(live.key,'replacement');
+  assert.match(get('key-status').textContent,/401/);
+  probe.mock.mockImplementation(async()=>Response.json({data:[]}));
+  edit('key','first-edit');
+  const pending=ui.save();
+  edit('key','last-edit');
+  assert.equal(await pending,false);
+  assert.equal(live.key,'replacement');
+  assert.equal(await ui.save(),true);
+  assert.equal(load(db).key,'last-edit');
+  assert.equal(live.key,'last-edit');
 });

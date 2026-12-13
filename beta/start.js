@@ -1,5 +1,5 @@
-import * as brainSettings from './brain-settings.js?v=533';
-import * as claude from './claude.js?v=533';
+import * as brainSettings from './brain-settings.js?v=534';
+import * as claude from './claude.js?v=534';
 import { Voice as BaseVoice } from './voice.js?v=flow53';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
@@ -32,7 +32,8 @@ async function launch() {
   code=code.slice(0,keyStart)+'var betaKeys=betaBrain.bind(dt,localStorage,()=>{El();z4();tg()},tg,Tt);'+code.slice(keyEnd);
   replace('U("#provider").value=dt.provider,U("#key").value=dt.key,U("#base").value=dt.base,U("#model").value=dt.model,rh=dt.provider','betaKeys.open()');
   replace('U("#key").value?"key saved":"no key yet"','betaKeys.summary()');
-  replace('t=dt.provider+dt.model;setTimeout','t=dt.provider+dt.model;if(!betaKeys.save())return;setTimeout');
+  replace('U("#save").addEventListener("click",()=>{let i=yf(_e),e={...bt},t=dt.provider+dt.model;setTimeout',
+    'U("#save").addEventListener("click",async()=>{let t=dt.provider+dt.model;if(!await betaKeys.save())return;let i=yf(_e),e={...bt};setTimeout');
   replace('vf(),Rf(),Object.assign(dt,{provider:U("#provider").value,key:U("#key").value.trim(),base:U("#base").value.trim(),model:U("#model").value.trim()}),Be.set("brain",dt),','vf(),');
   replace('let e=[],t={provider:U("#provider").value,key:U("#key").value.trim(),base:U("#base").value.trim(),model:U("#model").value.trim()};if(t.provider',
     'let e=[],{form:t,id:checkId}=betaKeys.test();if(t.provider');

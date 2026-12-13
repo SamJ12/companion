@@ -60,7 +60,7 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
 <div class="es-panel"><div class="es-actions"><select aria-label="Expression"></select><small role="status"></small></div>
 <div class="es-tabs"></div><div class="fields"></div>
 <div class="es-actions"><button class="undo">Undo</button><button class="reset">Reset</button><button class="compare">Hold original</button></div></div>`;
-  const q=s=>root.querySelector(s), select=q('select'),fields=q('.fields');
+  const q=s=>root.querySelector(s), select=q('.es-panel select'),fields=q('.fields');
   const keys=available(a),name=document.querySelector('#cname')?.textContent||'This model';
   for(const [label,icon,key] of choices)select.add(new Option(icon+' '+label,key));
   const d=a.studioDraft={model,frozen:true,view:q('.view'),angle:0,zoom:1,compare:false};
@@ -130,7 +130,10 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
   compare.onlostpointercapture=compare.onpointercancel=compare.onpointerup=()=>{d.compare=false;compare.textContent='Hold original';};
   compare.oncontextmenu=e=>e.preventDefault();
   const view=q('.angle'),freeze=q('.freeze');
-  view.onchange=()=>{d.angle=Number(view.value)*Math.PI/180;};
+  view.onchange=()=>{
+    const degrees=Number(view.value);
+    if(Number.isFinite(degrees))d.angle=degrees*Math.PI/180;
+  };
   freeze.onclick=()=>{
     d.frozen=!d.frozen;
     d.phase=d.frozen?d.livePhase:undefined;

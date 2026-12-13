@@ -1,4 +1,4 @@
-import {intention,schedule,articulate,startAct,names} from './gestures.js?v=flow3';
+import {intention,schedule,articulate,startAct,names} from './gestures.js?v=flow4';
 export {names};
 // Continuous conversational movement on top of the current standing pose.
 // All state is per loaded avatar. Nothing here changes the audio or facial rig.
@@ -84,7 +84,7 @@ export function begin(a,text,duration,buffer,starts){
   if(!a.flow||!a.vrm)return;
   const s=state(a);
   s.line=plan(text,duration,a.emotion,buffer,starts);
-  Object.assign(s.line,intention(text,duration,a.emotion));
+  Object.assign(s.line,intention(text,duration,a.emotion,starts));
   schedule(s,s.line);
   s.line.time=0;
   s.line.cursor=0;
@@ -327,5 +327,12 @@ export function update(a,dt){
 }
 
 export function preview(a,kind){
-  if(a?.vrm&&a.flow&&!a.performing)startAct(state(a),kind,true);
+  if(!a?.vrm||!a.flow||a.performing||!Object.hasOwn(names,kind))return;
+  if(a.momentPlaying)a.backToIdle(.6);
+  a.planNextMoment?.(7,12);
+  const s=state(a);
+  if(s.act){
+    s.act.nextPreview=kind;
+    s.act.fade??=0;
+  }else startAct(s,kind,true);
 }

@@ -1,3 +1,5 @@
+import {intention,schedule,articulate,startAct,names} from './gestures.js?v=flow3';
+export {names};
 // Continuous conversational movement on top of the current standing pose.
 // All state is per loaded avatar. Nothing here changes the audio or facial rig.
 const states=new WeakMap();
@@ -82,6 +84,8 @@ export function begin(a,text,duration,buffer,starts){
   if(!a.flow||!a.vrm)return;
   const s=state(a);
   s.line=plan(text,duration,a.emotion,buffer,starts);
+  Object.assign(s.line,intention(text,duration,a.emotion));
+  schedule(s,s.line);
   s.line.time=0;
   s.line.cursor=0;
 
@@ -209,7 +213,7 @@ function perform(a,s,line,enabled,dt,accent,pause){
   if(!a.animActive||!a.mixer)return;
   library(a,s);
   const last=s.layers.at(-1);
-  if(line&&line.duration>.35&&s.layers.length<2&&(!last||last.exit!=null)){
+  if(line&&!line.quiet&&line.duration>.35&&s.layers.length<2&&(!last||last.exit!=null)){
     choose(s,line);
   }
   for(const layer of s.layers){
@@ -264,10 +268,10 @@ export function update(a,dt){
   const s=state(a);
   const enabled=a.flow&&!a.performing&&!a.momentPlaying&&!a.studioDraft&&!a.previewMood;
   const line=enabled&&a.talkTarget?s.line:null;
-  s.age+=dt;s.quiet=line?0:s.quiet+dt;
+  s.age+=dt;s.quiet=line&&!line.quiet?0:s.quiet+dt;
   const t=line?.time||0;
   let accent=0,question=0,pause=0;
-  if(line){
+  if(line&&!line.quiet){
     if(line.question)question=smooth((t-line.duration+.92)/.72);
     while(line.beats[line.cursor]?.t<t-.38)line.cursor++;
     pause=1;
@@ -289,6 +293,7 @@ export function update(a,dt){
     s.pitch=(Math.random()-.5)*.085;
     s.lookAt=s.age;
   }
+  const hello=follow(s,'hello',line?.greeting?1:0,dt,7);
   const speaking=follow(s,'talk',line?1:0,dt,4);
   const listening=follow(s,'listen',enabled?a.listening||0:0,dt,5);
   const presence=follow(s,'presence',enabled?1:0,dt,4);
@@ -308,8 +313,8 @@ export function update(a,dt){
   add('spine',.04*listening+.03*beat-.014*breath,.061*shift,.047*shift);
   add('chest',-.016*breath+.019*speaking,.046*shift,-.022*shift);
   add('neck',pitch*.42-.038*ask,.06*glance-.036*shift,.4*roll);
-  add('head',pitch+.065*beat-.05*ask+speaking*(f?.nod||0)*.4,
-    .11*glance-.049*shift+speaking*(f?.turn||0)*.45,roll+.064*ask+.04*listening);
+  add('head',pitch-.063*hello+.065*beat-.05*ask+speaking*(f?.nod||0)*.4,
+    .11*glance-.049*shift+speaking*(f?.turn||0)*.45,roll+.079*hello+.064*ask+.04*listening);
   for(const side of [1,-1]){
     const prefix=side===1?'right':'left';
     add(prefix+'Shoulder',0,side*.018*beat,-side*(.018*breath+.034*beat)+.022*shift);
@@ -317,5 +322,10 @@ export function update(a,dt){
     add(prefix+'LowerArm',0,side*(.065*presence+.085*beat)+.048*shift,0);
     add(prefix+'Hand',.034*shift,side*.046*beat,side*.055*breath);
   }
+  articulate(a,s,dt,enabled);
   if(!a.flow&&!s.layers.length&&presence<.0001)states.delete(a.vrm);
+}
+
+export function preview(a,kind){
+  if(a?.vrm&&a.flow&&!a.performing)startAct(state(a),kind,true);
 }

@@ -1,5 +1,5 @@
-import { Voice as BaseVoice } from './voice.js?v=flow2';
-import * as body from './conversation.js?v=flow2';
+import { Voice as BaseVoice } from './voice.js?v=flow3';
+import * as body from './conversation.js?v=flow3';
 import * as motion from './performance.js?v=expressions1';
 import { consonants } from './articulation.js';
 import { settings, records } from './storage.js';
@@ -52,8 +52,17 @@ async function launch() {
   const avatar=window.__av, toggle=document.querySelector('#flow-mode');
   if(avatar && toggle){
     toggle.checked=avatar.flow=settings.getItem('conversationMotion')!=='off';
+    const demo=document.querySelector('#gesture-demo');
+    for(const [id,title] of Object.entries(body.names))demo.add(new Option(title,id));
+    demo.disabled=!avatar.flow;
+    demo.onchange=()=>{
+      const kind=demo.value;demo.value='';
+      if(!kind)return;
+      avatar.studioHome();body.preview(avatar,kind);
+    };
     toggle.onchange=()=>{
       avatar.flow=toggle.checked;
+      demo.disabled=!avatar.flow;
       avatar.nextTalk=null;
       if(!avatar.performing)avatar.frame();
       body.end(avatar);

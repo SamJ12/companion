@@ -1,4 +1,4 @@
-import * as motion from './conversation.js?v=flow2';
+import * as motion from './conversation.js?v=flow3';
 // Voice + lip-sync. Two drivers:
 //  1) Device voice (free): speechSynthesis + text-based vowel timeline (re-synced on word boundaries)
 //  2) Cloud voice (user's own key: OpenAI, ElevenLabs, Deepgram, Google AI Studio or Fish Audio): real audio, mouth driven by audio analysis

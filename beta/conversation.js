@@ -1,3 +1,5 @@
+import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
+export {normalizeTracks,settleClip} from './attention.js?v=flow53';
 import {intention,schedule,articulate,startAct,names} from './gestures.js?v=flow4';
 export {names};
 // Continuous conversational movement on top of the current standing pose.
@@ -250,7 +252,7 @@ function perform(a,s,line,enabled,dt,accent,pause){
       // Reduce high-frequency capture jitter. Keep the unfiltered base
       // exact at the edges so there is no discontinuity at zero weight.
       j.filter.slerp(j.pose,1-Math.exp(-dt*(j.extra?16:j.arm?13:10)));
-      base.slerp(j.filter,clamp(sum*j.scale));
+      base.normalize().slerp(j.filter,clamp(sum*j.scale));
     }else j.filter.copy(base);
     j.pose.copy(base);
   }
@@ -258,9 +260,20 @@ function perform(a,s,line,enabled,dt,accent,pause){
   s.layers=s.layers.filter(l=>l.exit==null||l.exit<l.release+.11);
 }
 
-export function gaze(a){
+export function track(a,dt,look,camYaw,camPitch,yaw,pitch,weight,roll){
   const s=states.get(a.vrm);
-  if(!s||a.eyeLock||a.performing||a.studioDraft)return;
+  const busy=a.performing||a.momentPlaying||a.kissing||a.studioDraft||a.previewMood||
+    a.gazeOff||a.lookOff||a.kickCam||a.kissCam||a.grabCam||a.camHook;
+  const ready=a.flow&&!busy&&!a.talkTarget&&!a.listenTarget&&!a.sfx?.on&&
+    !a.orbit?.drag&&!s?.act&&!s?.layers.length&&(!a.animActive||a.isOnIdle);
+  const lock=a.momentPlaying?weight*.24:weight;
+  followCamera(look,a.vrm,dt,camYaw,camPitch,yaw,pitch,lock,s?.away||0,a,ready,roll);
+}
+export function gaze(a){
+  if(a.studioDraft||a.previewMood||a.gazeOff||a.kickCam||a.kissCam||a.lookOff)return;
+  idleEyes(a);
+  const s=states.get(a.vrm);
+  if(!s||a.eyeLock||a.performing)return;
   a.gaze.position.x+=s.glance||0;
 }
 export function update(a,dt){
@@ -285,13 +298,18 @@ export function update(a,dt){
   // A new thought changes stance, with gaze leading the head and the
   // shoulders following. Hold through short gaps instead of alternating.
   s.posture-=dt;
-  if(enabled&&(s.posture<=0||line&&line!==s.thought&&s.posture<1.6)){
+  if(enabled&&(s.posture<=0||line&&line!==s.thought&&s.posture<1.6&&s.age-(s.lookAt??-5)>=1.02)){
     s.thought=line;
     s.posture=(line?2.1:3.3)+Math.random()*2.9;
     s.shift=(Math.random()<.5?-1:1)*(.35+Math.random()*.65);
     s.roll=(Math.random()-.5)*.16;
     s.pitch=(Math.random()-.5)*.085;
-    s.lookAt=s.age;
+    // Outside speech the idle planner owns glances, independent of the
+    // shoulder shift. Never turn a change in posture into a second look.
+    if(line&&!a.orbit?.drag){
+      s.lookAt=s.age;
+      s.lookDirection=s.shift;
+    }
   }
   const hello=follow(s,'hello',line?.greeting?1:0,dt,7);
   const speaking=follow(s,'talk',line?1:0,dt,4);
@@ -303,18 +321,23 @@ export function update(a,dt){
   const ask=follow(s,'ask',question,dt,6);
   const beat=follow(s,'beat',accent,dt,10);
   const breath=presence*Math.sin(a.t*1.42+.45*Math.sin(a.t*.59));
-  const glance=bell(s.age-(s.lookAt??-5)-.28,.34)*(s.shift||0)*presence;
-  s.glance=glance*.095;
+  const since=s.age-(s.lookAt??-5),direction=(s.lookDirection||0)*presence;
+  const turn=glance(since)*direction;
+  s.away=Math.abs(turn);
+  s.glance=eyeShift(since)*direction*.095;
   const q=s.q??=a.bones.hips.quaternion.clone(),r=s.r??=a.bones.hips.rotation.clone();
   function add(name,x,y,z){
     a.bones[name]?.quaternion.multiply(q.setFromEuler(r.set(x*a.S,y,z*a.S,'XYZ')));
   }
-  const f=a.sfx?.on&&enabled?a.sfx.s:null;
+  // Keep the speech offset continuous when the audio driver stops.
+  const f=enabled&&a.sfx?.on?a.sfx.s:null;
+  const nod=follow(s,'voiceNod',f?.nod||0,dt,32);
+  const voiceTurn=follow(s,'voiceTurn',f?.turn||0,dt,18);
   add('spine',.04*listening+.03*beat-.014*breath,.061*shift,.047*shift);
   add('chest',-.016*breath+.019*speaking,.046*shift,-.022*shift);
-  add('neck',pitch*.42-.038*ask,.06*glance-.036*shift,.4*roll);
-  add('head',pitch-.063*hello+.065*beat-.05*ask+speaking*(f?.nod||0)*.4,
-    .11*glance-.049*shift+speaking*(f?.turn||0)*.45,roll+.079*hello+.064*ask+.04*listening);
+  add('neck',pitch*.42-.038*ask,.06*turn-.036*shift,.4*roll);
+  add('head',pitch-.063*hello+.065*beat-.05*ask+speaking*nod*.4,
+    .11*turn-.049*shift+speaking*voiceTurn*.45,roll+.079*hello+.064*ask+.04*listening);
   for(const side of [1,-1]){
     const prefix=side===1?'right':'left';
     add(prefix+'Shoulder',0,side*.018*beat,-side*(.018*breath+.034*beat)+.022*shift);

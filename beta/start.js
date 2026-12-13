@@ -1,9 +1,9 @@
-import { Voice as BaseVoice } from './voice.js?v=flow4';
+import { Voice as BaseVoice } from './voice.js?v=flow53';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=flow51';
-import * as body from './conversation.js?v=flow4';
+import * as body from './conversation.js?v=flow53';
 import * as motion from './performance.js?v=expressions1';
 import { consonants } from './articulation.js';
 import { settings, records } from './storage.js';
@@ -36,7 +36,17 @@ async function launch() {
     '!this.flow&&this.clips?.idle_shift_weight&&Math.random()<.4');
   replace('this.headY=this.bones.head.getWorldPosition(new D).y',
     'this.headY=this.bones.head.getWorldPosition(new D).y,betaContact.prepare(this)');
+  replace('this.clips[a.name]=new Ti(a.name,a.duration,l)',
+    'betaBody.normalizeTracks(l),this.clips[a.name]=new Ti(a.name,a.duration,l)');
   replace('this.mixer.update(e),this.cleanQ=', 'betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
+  // Keep the pinned rig's coordinate transforms and neck/head split.
+  // Compute one continuous camera correction after every animation layer.
+  replace('t.getWorldQuaternion(c);let f=l.clone().invert()',
+    't.getWorldQuaternion(c);betaBody.settleClip(this,e,s,c,h);let f=l.clone().invert()');
+  replace('d=this.talking>.05||this.sfx?.on?1:.6','d=.6+.4*this.talking');
+  replace(',x=Math.abs(p),w=x<.9?1:x>1.3?0:1-(x-.9)/.4,E=(T,I)=>Math.max(-I,Math.min(I,T)),S=(E(p,.52)-m)*d*w,R=(E(v,.3)-b)*d*w,k=1-Math.exp(-e*3.2);if(s.y+=(E(S,.7)-s.y)*k,s.p+=(E(R,.4)-s.p)*k,Math.abs(s.y)<1e-4&&Math.abs(s.p)<1e-4)return;',
+    ';a.set(0,1,0).applyQuaternion(f);betaBody.track(this,e,s,p,v,m,b,d,Math.atan2(-a.x,a.y));if(Math.abs(s.y)+Math.abs(s.p)+Math.abs(s.r)<1e-6)return;');
+  replace('new gn(-s.p*I,s.y*I,0,"YXZ")','new gn(-s.p*I,s.y*I,s.r*I,"YXZ")');
   replace('this.performing&&(d=.15),(this.kickCam','this.flow&&!this.studioDraft&&(d*=.68),this.performing&&(d=.15),(this.kickCam');
   replace('s=t?.5:r?n?2.3:1.9:n?1.3:1.15','s=t?.5:r?n?2.3:1.9:n?(this.flow?Math.min(1.86,Math.max(1.53,e*1.12)):1.3):1.15');
   replace('queueTalk(e){this.nextTalk=e', 'queueTalk(e){if(this.flow)return;this.nextTalk=e');
@@ -60,6 +70,12 @@ async function launch() {
   finally { URL.revokeObjectURL(url); }
   const avatar=window.__av, toggle=document.querySelector('#flow-mode');
   if(avatar && toggle){
+    const glances=document.querySelector('#idle-glances');
+    glances.checked=avatar.idleGlances=settings.getItem('idleGlances')!=='off';
+    glances.onchange=()=>{
+      avatar.idleGlances=glances.checked;
+      try{settings.setItem('idleGlances',glances.checked?'on':'off');}catch{}
+    };
     const contactToggle=document.querySelector('#body-contact');
     contactToggle.checked=avatar.bodyContact=settings.getItem('bodyContact')!=='off';
     contactToggle.onchange=()=>{
@@ -70,7 +86,7 @@ async function launch() {
     const demo=document.querySelector('#gesture-demo');
     demo.add(new Option('Wide stance · 20–30 s','wide-stance'));
     for(const [id,title] of Object.entries(body.names))demo.add(new Option(title,id));
-    demo.disabled=!avatar.flow;
+    glances.disabled=demo.disabled=!avatar.flow;
     demo.onchange=()=>{
       const kind=demo.value;demo.value='';
       if(!kind)return;
@@ -80,7 +96,7 @@ async function launch() {
     };
     toggle.onchange=()=>{
       avatar.flow=toggle.checked;
-      demo.disabled=!avatar.flow;
+      glances.disabled=demo.disabled=!avatar.flow;
       avatar.nextTalk=null;
       if(!avatar.performing)avatar.frame();
       body.end(avatar);

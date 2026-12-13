@@ -1,8 +1,5 @@
-import {delivery,layerTiming,clipSpeed} from './pacing.js?v=flow6';
-import {glance,eyeShift,followCamera} from './attention.js?v=flow6';
-import {intention,schedule,articulate,startAct,names} from './gestures.js?v=flow6';
+import {intention,schedule,articulate,startAct,names} from './gestures.js?v=flow4';
 export {names};
-export {normalizeTracks} from './attention.js?v=flow6';
 // Continuous conversational movement on top of the current standing pose.
 // All state is per loaded avatar. Nothing here changes the audio or facial rig.
 const states=new WeakMap();
@@ -88,9 +85,6 @@ export function begin(a,text,duration,buffer,starts){
   const s=state(a);
   s.line=plan(text,duration,a.emotion,buffer,starts);
   Object.assign(s.line,intention(text,duration,a.emotion,starts));
-  const carry=s.quiet<1.6?(s.energy||0):0;
-  s.line.pace=delivery(a.movementPace,text,s.line,a.tired,carry);
-  if(!s.line.quiet)s.energy=s.line.pace.energy;
   schedule(s,s.line);
   s.line.time=0;
   s.line.cursor=0;
@@ -208,14 +202,14 @@ function choose(s,line){
   }
   if(!next)return;
   s.recent.unshift(next.name);s.recent.length=Math.min(3,s.recent.length);
-  next.t=next.start;next.age=0;next.timing=layerTiming(line,.94+Math.random()*.12);
+  next.t=next.start;next.age=0;next.rate=(line.soft ? .71:line.strong?1:.86)*(.94+Math.random()*.12);
   next.gain*=line.soft ? .82:1;
   s.layers.push(next);
 }
 
 // Blend rotations with staggered entry and release. A sentence boundary
 // never rewinds the sampled performance or cancels an active gesture.
-function perform(a,s,line,enabled,dt,stress,accent,pause){
+function perform(a,s,line,enabled,dt,accent,pause){
   if(!a.animActive||!a.mixer)return;
   library(a,s);
   const last=s.layers.at(-1);
@@ -224,14 +218,11 @@ function perform(a,s,line,enabled,dt,stress,accent,pause){
   }
   for(const layer of s.layers){
     layer.age+=dt;
-    const {timing}=layer;
-    const target=clipSpeed(layer,line,stress,accent,pause);
-    layer.speed??=target;
-    const response=timing.mode==='relaxed'?4:target>layer.speed?8:5;
-    layer.speed+=(target-layer.speed)*(1-Math.exp(-response*dt));
+    const target=layer.rate*(line?(.94+.26*accent-.42*pause):.62);
+    layer.speed=(layer.speed??target)+(target-(layer.speed??target))*(1-Math.exp(-4*dt));
     layer.t=Math.min(layer.end,layer.t+dt*layer.speed);
-    if(layer.exit==null&&(!enabled||s.quiet>timing.coast||layer.end-layer.t<layer.speed*(timing.release-.08))){
-      layer.exit=0;layer.release=enabled?timing.release:.53;
+    if(layer.exit==null&&(!enabled||s.quiet>.66||layer.end-layer.t<layer.speed*1.04)){
+      layer.exit=0;layer.release=enabled?1.12:.53;
     }
     if(layer.exit!=null)layer.exit+=dt;
   }
@@ -248,7 +239,7 @@ function perform(a,s,line,enabled,dt,stress,accent,pause){
     for(const l of s.layers){
       const wide=l.kind==='open'||l.name==='passionate'||l.kind==='firm';
       const reach=wide&&j.name.endsWith('UpperArm')?1-.19*narrow:1;
-      const weight=reach*smooth((l.age-j.delay)/l.timing.entry)*(l.exit==null?1:1-smooth((l.exit-j.delay)/l.release))*l.gain;
+      const weight=reach*smooth((l.age-j.delay)/.79)*(l.exit==null?1:1-smooth((l.exit-j.delay)/l.release))*l.gain;
       if(weight<=0)continue;
       const q=sample(l,j,Math.max(l.start,l.t-j.delay*.35));
       if(!q)continue;
@@ -259,7 +250,7 @@ function perform(a,s,line,enabled,dt,stress,accent,pause){
       // Reduce high-frequency capture jitter. Keep the unfiltered base
       // exact at the edges so there is no discontinuity at zero weight.
       j.filter.slerp(j.pose,1-Math.exp(-dt*(j.extra?16:j.arm?13:10)));
-      base.normalize().slerp(j.filter,clamp(sum*j.scale));
+      base.slerp(j.filter,clamp(sum*j.scale));
     }else j.filter.copy(base);
     j.pose.copy(base);
   }
@@ -267,10 +258,6 @@ function perform(a,s,line,enabled,dt,stress,accent,pause){
   s.layers=s.layers.filter(l=>l.exit==null||l.exit<l.release+.11);
 }
 
-export function track(a,dt,look,camYaw,camPitch,yaw,pitch,weight){
-  const away=a.eyeLock?0:states.get(a.vrm)?.away||0;
-  followCamera(look,a.vrm,dt,camYaw,camPitch,yaw,pitch,weight,away);
-}
 export function gaze(a){
   const s=states.get(a.vrm);
   if(!s||a.eyeLock||a.performing||a.studioDraft)return;
@@ -283,23 +270,22 @@ export function update(a,dt){
   const line=enabled&&a.talkTarget?s.line:null;
   s.age+=dt;s.quiet=line&&!line.quiet?0:s.quiet+dt;
   const t=line?.time||0;
-  let stress=0,accent=0,question=0,pause=0;
+  let accent=0,question=0,pause=0;
   if(line&&!line.quiet){
     if(line.question)question=smooth((t-line.duration+.92)/.72);
     while(line.beats[line.cursor]?.t<t-.38)line.cursor++;
     pause=1;
     for(let i=line.cursor;i<line.beats.length&&line.beats[i].t<t+.38;i++){
       const b=line.beats[i];
-      stress=Math.max(stress,b.p*bell(t-b.t+.12,.165));
       pause=Math.min(pause,smooth((Math.abs(t-b.t)-.12)/.26));
     }
     for(const g of line.gestures)accent=Math.max(accent,g.p*bell(t-g.t,.32));
   }
-  perform(a,s,line,enabled,dt,stress,accent,pause);
+  perform(a,s,line,enabled,dt,accent,pause);
   // A new thought changes stance, with gaze leading the head and the
   // shoulders following. Hold through short gaps instead of alternating.
   s.posture-=dt;
-  if(enabled&&(s.posture<=0||line&&line!==s.thought&&s.posture<1.6&&s.age-s.lookAt>=1.02)){
+  if(enabled&&(s.posture<=0||line&&line!==s.thought&&s.posture<1.6)){
     s.thought=line;
     s.posture=(line?2.1:3.3)+Math.random()*2.9;
     s.shift=(Math.random()<.5?-1:1)*(.35+Math.random()*.65);
@@ -317,23 +303,18 @@ export function update(a,dt){
   const ask=follow(s,'ask',question,dt,6);
   const beat=follow(s,'beat',accent,dt,10);
   const breath=presence*Math.sin(a.t*1.42+.45*Math.sin(a.t*.59));
-  const since=s.age-(s.lookAt??-5),direction=(s.shift||0)*presence;
-  const turn=glance(since)*direction;
-  s.away=Math.abs(turn);
-  s.glance=eyeShift(since)*direction*.095;
+  const glance=bell(s.age-(s.lookAt??-5)-.28,.34)*(s.shift||0)*presence;
+  s.glance=glance*.095;
   const q=s.q??=a.bones.hips.quaternion.clone(),r=s.r??=a.bones.hips.rotation.clone();
   function add(name,x,y,z){
     a.bones[name]?.quaternion.multiply(q.setFromEuler(r.set(x*a.S,y,z*a.S,'XYZ')));
   }
-  // Keep the speech offset continuous when the audio driver stops.
-  const f=enabled&&a.sfx?.on?a.sfx.s:null;
-  const nod=follow(s,'voiceNod',f?.nod||0,dt,32);
-  const voiceTurn=follow(s,'voiceTurn',f?.turn||0,dt,18);
+  const f=a.sfx?.on&&enabled?a.sfx.s:null;
   add('spine',.04*listening+.03*beat-.014*breath,.061*shift,.047*shift);
   add('chest',-.016*breath+.019*speaking,.046*shift,-.022*shift);
-  add('neck',pitch*.42-.038*ask,.06*turn-.036*shift,.4*roll);
-  add('head',pitch-.063*hello+.065*beat-.05*ask+speaking*nod*.4,
-    .11*turn-.049*shift+speaking*voiceTurn*.45,roll+.079*hello+.064*ask+.04*listening);
+  add('neck',pitch*.42-.038*ask,.06*glance-.036*shift,.4*roll);
+  add('head',pitch-.063*hello+.065*beat-.05*ask+speaking*(f?.nod||0)*.4,
+    .11*glance-.049*shift+speaking*(f?.turn||0)*.45,roll+.079*hello+.064*ask+.04*listening);
   for(const side of [1,-1]){
     const prefix=side===1?'right':'left';
     add(prefix+'Shoulder',0,side*.018*beat,-side*(.018*breath+.034*beat)+.022*shift);
@@ -350,7 +331,6 @@ export function preview(a,kind){
   if(a.momentPlaying)a.backToIdle(.6);
   a.planNextMoment?.(7,12);
   const s=state(a);
-  s.previewPace=delivery(a.movementPace,'',{},false);
   if(s.act){
     s.act.nextPreview=kind;
     s.act.fade??=0;

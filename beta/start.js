@@ -1,8 +1,8 @@
-import { Voice as BaseVoice } from './voice.js?v=flow6';
+import { Voice as BaseVoice } from './voice.js?v=flow4';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
 import * as stance from './stance.js?v=flow5';
-import * as body from './conversation.js?v=flow6';
+import * as body from './conversation.js?v=flow4';
 import * as motion from './performance.js?v=expressions1';
 import { consonants } from './articulation.js';
 import { settings, records } from './storage.js';
@@ -31,14 +31,7 @@ async function launch() {
   replace('T<this.mouth[M]?30:24','T<this.mouth[M]?48:32');
   replace('y=new D(0,0,1).applyQuaternion(f.multiply(c))','y=new D(0,0,this.S).applyQuaternion(f.multiply(c))');
   replace('dA.filter(o=>e>=o.when','dA.filter(o=>betaStance.eligible(this,o.clip)&&e>=o.when');
-  replace('this.clips[a.name]=new Ti(a.name,a.duration,l)',
-    'betaBody.normalizeTracks(l),this.clips[a.name]=new Ti(a.name,a.duration,l)');
   replace('this.mixer.update(e),this.cleanQ=', 'betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
-  // Keep the pinned rig's coordinate transforms and neck/head split.
-  // Compute one continuous camera correction after every animation layer.
-  replace('d=this.talking>.05||this.sfx?.on?1:.6','d=.6+.4*this.talking');
-  replace(',x=Math.abs(p),w=x<.9?1:x>1.3?0:1-(x-.9)/.4,E=(T,I)=>Math.max(-I,Math.min(I,T)),S=(E(p,.52)-m)*d*w,R=(E(v,.3)-b)*d*w,k=1-Math.exp(-e*3.2);if(s.y+=(E(S,.7)-s.y)*k,s.p+=(E(R,.4)-s.p)*k,Math.abs(s.y)<1e-4&&Math.abs(s.p)<1e-4)return;',
-    ';betaBody.track(this,e,s,p,v,m,b,d);if(Math.abs(s.y)<1e-6&&Math.abs(s.p)<1e-6)return;');
   replace('this.performing&&(d=.15),(this.kickCam','this.flow&&!this.studioDraft&&(d*=.68),this.performing&&(d=.15),(this.kickCam');
   replace('s=t?.5:r?n?2.3:1.9:n?1.3:1.15','s=t?.5:r?n?2.3:1.9:n?(this.flow?Math.min(1.86,Math.max(1.53,e*1.12)):1.3):1.15');
   replace('queueTalk(e){this.nextTalk=e', 'queueTalk(e){if(this.flow)return;this.nextTalk=e');
@@ -63,18 +56,10 @@ async function launch() {
   const avatar=window.__av, toggle=document.querySelector('#flow-mode');
   if(avatar && toggle){
     toggle.checked=avatar.flow=settings.getItem('conversationMotion')!=='off';
-    const pace=document.querySelector('#movement-pace');
-    const saved=settings.getItem('conversationPace');
-    if([...pace.options].some(o=>o.value===saved))pace.value=saved;
-    avatar.movementPace=pace.value;
-    pace.onchange=()=>{
-      avatar.movementPace=pace.value;
-      try{settings.setItem('conversationPace',pace.value);}catch{}
-    };
     const demo=document.querySelector('#gesture-demo');
     demo.add(new Option('Wide stance · 1–2 min','wide-stance'));
     for(const [id,title] of Object.entries(body.names))demo.add(new Option(title,id));
-    pace.disabled=demo.disabled=!avatar.flow;
+    demo.disabled=!avatar.flow;
     demo.onchange=()=>{
       const kind=demo.value;demo.value='';
       if(!kind)return;
@@ -84,7 +69,7 @@ async function launch() {
     };
     toggle.onchange=()=>{
       avatar.flow=toggle.checked;
-      pace.disabled=demo.disabled=!avatar.flow;
+      demo.disabled=!avatar.flow;
       avatar.nextTalk=null;
       if(!avatar.performing)avatar.frame();
       body.end(avatar);

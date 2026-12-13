@@ -1,3 +1,4 @@
+import * as claude from './claude.js?v=531';
 import { Voice as BaseVoice } from './voice.js?v=flow53';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
@@ -22,6 +23,16 @@ async function launch() {
     if (!code.includes(before)) throw Error('Incompatible beta build');
     code = code.replace(before,()=>after);
   };
+  replace('if(r==="anthropic"){if(a=await fetch(s+"/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":i.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:o,system:e,messages:t.map(TA),max_tokens:n})}),l=await a.json(),!a.ok)throw new Error(l.error?.message||"AI error "+a.status);return l.content.map(c=>c.text||"").join("")}',
+    'if(r==="anthropic")return betaClaude.ask(s,i.key,o,e,t.map(TA),n);');
+  replace('function uo(i){','function uo(i){if(i?.claudeIssue)return i.claudeIssue;');
+  replace('e.push("AI brain: working \\u2713")',
+    'e.push("AI brain: working ✓"+(["provider","key","model","base"].some(k=>t[k]!==dt[k])?" · Tap Save to use these settings in Talk.":""))');
+  // Claude uses native dictation in both modes, even with an old music key.
+  replace('if(!i.plain&&FR()&&zv()', 'if(dt.provider!=="anthropic"&&!i.plain&&FR()&&zv()');
+  replace('n.onresult=s=>{x2=0;let o=[...s.results].map(a=>a[0].transcript).join("");',
+    'n.onresult=s=>{if(qn!==n)return;let o=Array.from(s.results,a=>a[0]?.transcript||"").join(" ").trim();if(!o)return;x2=0;');
+  replace('if(sn.on&&i.auto){sn.tap=!0;return}', 'if(sn.on&&i.auto){sn.tap=!r.trim();if(s.error==="not-allowed"||s.error==="service-not-allowed")Tt("Allow Safari microphone access to continue.",7000);return}');
   replace('update(){let e=this.fixedDt!=null?', 'update(){if(this.studioDraft?.frozen && this.vrm===this.studioDraft.model){this.clock.getDelta();return betaMotion.frozenFrame(this,Go)}let e=this.fixedDt!=null?');
   replace('window.__av=we;', 'window.__av=we;we.studioId=()=>_e;we.studioHome=()=>Rn("home");we.studioLoading=()=>Rr;');
   replace('var m2="1797109190"','var m2="beta-1"');
@@ -65,8 +76,8 @@ async function launch() {
   replace('localStorage.clear(),sessionStorage.clear()','localStorage.clear()');
   replace('await caches.keys()','[]');
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
-  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact){\n',code,'\n}'],{type:'text/javascript'}));
-  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact); }
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude); }
   finally { URL.revokeObjectURL(url); }
   const avatar=window.__av, toggle=document.querySelector('#flow-mode');
   if(avatar && toggle){

@@ -7,7 +7,7 @@ const bell=(x,w)=>Math.exp(-((x/w)**2));
 function state(a){
   let s=states.get(a.vrm);
   if(!s){
-    s={channels:{},side:1,cooldown:0,turn:0};
+    s={channels:{},quiet:10,age:0,posture:0,recent:[],layers:[],extras:[]};
     states.set(a.vrm,s);
   }
   return s;
@@ -83,8 +83,8 @@ export function begin(a,text,duration,buffer,starts){
   const s=state(a);
   s.line=plan(text,duration,a.emotion,buffer,starts);
   s.line.time=0;
-  s.line.beatIndex=0;
-  s.turn++;
+  s.line.cursor=0;
+
   if(a.momentPlaying&&!a.performing)a.backToIdle(.85);
 }
 export function time(a,t){
@@ -105,84 +105,217 @@ function follow(s,key,target,dt,speed){
   c.v=(c.v-speed*b*dt)*decay;
   return c.x;
 }
+
+// Windows in the app's retargeted performances, in seconds. Use a whole
+// thought (preparation, gesture, follow-through), not a pose per word.
+// Source, start, end, amplitude, intent. The feet stay on the idle track.
+const windows=[
+  ['easygoing',0,3.55,.97,'casual'],
+  ['casual_attitude',.12,4.82,.91,'aside'],
+  ['passionate',.44,4.6,.89,'explain'],
+  ['passionate',3.3,7.36,.96,'offer'],
+  ['sassy',.22,3.96,.81,'offer'],
+  ['sassy',2.62,5.82,.78,'aside'],
+  ['frustrated',.24,3.96,.81,'soft'],
+  ['frustrated',3.6,7.6,.86,'explain'],
+  ['frustrated',6.3,10.6,.93,'open'],
+  ['frustrated',10.7,14.4,.94,'firm'],
+  ['frustrated',14.7,18.9,.86,'casual'],
+  ['pointing_fed_up',.25,4.44,.86,'firm'],
+  ['pointing_fed_up',7.9,11.86,.8,'firm'],
+  ['secret',.83,4.8,.82,'personal'],
+  ['secret',5.2,9.23,.74,'soft']
+];
+function library(a,s){
+  if(!a.clips||s.clips===a.clips)return;
+  s.clips=a.clips;s.layers=[];s.bank=[];
+  const h=a.vrm.humanoid;
+  const nodes=new Map();
+  for(const name of Object.keys(a.bones)){
+    if(/Leg|Foot|hips/.test(name))continue;
+    const node=a.bones[name];if(node)nodes.set(node.name+'.quaternion',{name,node});
+  }
+  for(const side of ['left','right'])for(const finger of ['Thumb','Index','Middle','Ring','Little'])
+    for(const segment of finger==='Thumb'?['Metacarpal','Proximal','Distal']:['Proximal','Intermediate','Distal']){
+      const name=side+finger+segment,node=h.getNormalizedBoneNode(name);
+      if(node)nodes.set(node.name+'.quaternion',{name,node,extra:true});
+    }
+  s.joints=[...nodes.values()];
+  s.extras=s.joints.filter(j=>j.extra);
+  for(const j of s.joints){
+    j.filter=j.node.quaternion.clone();j.pose=j.node.quaternion.clone();j.sample=j.pose.clone();j.before=j.pose.clone();
+    j.arm=/Arm|Hand/.test(j.name);
+    j.scale=j.arm?1:j.extra ? .92:/Shoulder/.test(j.name) ? .8:j.name==='head' ? .52:.66;
+    j.delay=j.extra ? .095:/Hand/.test(j.name) ? .075:/LowerArm/.test(j.name) ? .045:0;
+  }
+  for(const [name,start,end,gain,kind] of windows){
+    const c=a.clips?.['talk_'+name];if(!c)continue;
+    const data=new Map();
+    for(const track of c.tracks){
+      const j=nodes.get(track.name);
+      if(j)data.set(j.name,track.createInterpolant());
+    }
+    const last=Math.min(end,c.duration-.025);
+    if(last>start+1&&data.size)s.bank.push({name,start,end:last,gain,kind,data});
+  }
+}
+
+// Finger nodes are outside the base mixer's clean-pose cache.
+export function restore(a){
+  const s=states.get(a.vrm);
+  if(s?.restore){for(const j of s.extras)j.node.quaternion.copy(j.before);s.restore=false;}
+}
+function sample(layer,j,t){
+  const name=layer.flip?j.name.replace(/^(left|right)/,v=>v==='left'?'right':'left'):j.name;
+  const it=layer.data.get(name);
+  if(!it)return null;
+  const q=j.sample.fromArray(it.evaluate(t)).normalize();
+  if(layer.flip){q.y=-q.y;q.z=-q.z;}
+  return q;
+}
+function choose(s,line){
+  const preferred=line.strong?(line.intent==='firm'?['firm']:['open','offer','firm']):
+    line.soft?['soft','personal']:line.question?['offer','aside','open']:
+    line.intent==='personal'?['personal','casual','aside']:['casual','aside','explain','open'];
+  let best=Infinity,next;
+  for(const window of s.bank){
+    if(window.kind==='firm'&&!line.strong)continue;
+    if(window.name==='secret'&&line.intent!=='personal'&&!line.soft)continue;
+    for(const flip of [false,true]){
+      const candidate={...window,flip};
+      let cost=(preferred.includes(window.kind)?0:.63)+Math.random()*.55;
+      const repeat=s.recent.indexOf(window.name);
+      if(repeat>=0)cost+=1.55/(1+repeat);
+      // Prefer entries whose elbows and wrists are already heading into
+      // reach from the previous phrase, even across a change in emotion.
+      for(const j of s.joints){
+        if(!j.arm)continue;
+        const q=sample(candidate,j,window.start+.32);
+        if(q)cost+=(1-Math.abs(q.dot(j.pose)))*.58;
+      }
+      if(cost<best){best=cost;next=candidate;}
+    }
+  }
+  if(!next)return;
+  s.recent.unshift(next.name);s.recent.length=Math.min(3,s.recent.length);
+  next.t=next.start;next.age=0;next.rate=(line.soft ? .71:line.strong?1:.86)*(.94+Math.random()*.12);
+  next.gain*=line.soft ? .82:1;
+  s.layers.push(next);
+}
+
+// Blend rotations with staggered entry and release. A sentence boundary
+// never rewinds the sampled performance or cancels an active gesture.
+function perform(a,s,line,enabled,dt,accent,pause){
+  if(!a.animActive||!a.mixer)return;
+  library(a,s);
+  const last=s.layers.at(-1);
+  if(line&&line.duration>.35&&s.layers.length<2&&(!last||last.exit!=null)){
+    choose(s,line);
+  }
+  for(const layer of s.layers){
+    layer.age+=dt;
+    const target=layer.rate*(line?(.94+.26*accent-.42*pause):.62);
+    layer.speed=(layer.speed??target)+(target-(layer.speed??target))*(1-Math.exp(-4*dt));
+    layer.t=Math.min(layer.end,layer.t+dt*layer.speed);
+    if(layer.exit==null&&(!enabled||s.quiet>.66||layer.end-layer.t<layer.speed*1.04)){
+      layer.exit=0;layer.release=enabled?1.12:.53;
+    }
+    if(layer.exit!=null)layer.exit+=dt;
+  }
+  if(!s.layers.length){
+    for(const j of s.joints)j.filter.copy(j.node.quaternion);
+    return;
+  }
+  // Keep the broadest two-handed sweeps closer to the torso in portrait.
+  const narrow=a.framing!=='full'?clamp((.69-a.camera.aspect)/.28):0;
+  for(const j of s.joints){
+    const base=j.node.quaternion;
+    if(j.extra)j.before.copy(base);
+    let sum=0;
+    for(const l of s.layers){
+      const wide=l.kind==='open'||l.name==='passionate'||l.kind==='firm';
+      const reach=wide&&j.name.endsWith('UpperArm')?1-.19*narrow:1;
+      const weight=reach*smooth((l.age-j.delay)/.79)*(l.exit==null?1:1-smooth((l.exit-j.delay)/l.release))*l.gain;
+      if(weight<=0)continue;
+      const q=sample(l,j,Math.max(l.start,l.t-j.delay*.35));
+      if(!q)continue;
+      if(!sum)j.pose.copy(q);else j.pose.slerp(q,weight/(sum+weight));
+      sum+=weight;
+    }
+    if(sum>0){
+      // Reduce high-frequency capture jitter. Keep the unfiltered base
+      // exact at the edges so there is no discontinuity at zero weight.
+      j.filter.slerp(j.pose,1-Math.exp(-dt*(j.extra?16:j.arm?13:10)));
+      base.slerp(j.filter,clamp(sum*j.scale));
+    }else j.filter.copy(base);
+    j.pose.copy(base);
+  }
+  s.restore=true;
+  s.layers=s.layers.filter(l=>l.exit==null||l.exit<l.release+.11);
+}
+
+export function gaze(a){
+  const s=states.get(a.vrm);
+  if(!s||a.eyeLock||a.performing||a.studioDraft)return;
+  a.gaze.position.x+=s.glance||0;
+}
 export function update(a,dt){
   if(!a.flow&&!states.has(a.vrm))return;
   const s=state(a);
-  const active=a.flow&&!a.performing&&!a.momentPlaying&&!a.studioDraft&&!a.previewMood;
-  const line=active&&a.talkTarget?s.line:null;
+  const enabled=a.flow&&!a.performing&&!a.momentPlaying&&!a.studioDraft&&!a.previewMood;
+  const line=enabled&&a.talkTarget?s.line:null;
+  s.age+=dt;s.quiet=line?0:s.quiet+dt;
   const t=line?.time||0;
-  let nod=0,ask=0;
-  s.cooldown-=dt;
+  let accent=0,question=0,pause=0;
   if(line){
-    if(line.question)ask=smooth((t-line.duration+.85)/.55);
-    while(line.beats[line.beatIndex]?.t<t-.4)line.beatIndex++;
-    for(let i=line.beatIndex;i<line.beats.length;i++){
-      const beat=line.beats[i];
-      if(beat.t>t+.4)break;
-      const offset=t-beat.t;
-      if(Math.abs(offset)<.4)nod=Math.max(nod,beat.p*(bell(offset,.115)-.46*bell(offset+.14,.12)));
+    if(line.question)question=smooth((t-line.duration+.92)/.72);
+    while(line.beats[line.cursor]?.t<t-.38)line.cursor++;
+    pause=1;
+    for(let i=line.cursor;i<line.beats.length&&line.beats[i].t<t+.38;i++){
+      const b=line.beats[i];
+      pause=Math.min(pause,smooth((Math.abs(t-b.t)-.12)/.26));
     }
-    for(const g of line.gestures){
-      if(g.used||t<g.t-.52)continue;
-      g.used=true;
-      if(t>g.t+.16||s.cooldown>0)continue;
-      s.side=s.lastTurn===s.turn?-s.side:s.turn%3===0?-1:1;
-      s.lastTurn=s.turn;
-      s.stroke={age:Math.max(0,t-g.t+.52),power:(line.soft ? .34:1)*(.35+.65*g.p),
-        intent:line.intent,both:line.strong,open:line.question||a.emotion==='surprised',side:s.side};
-      s.cooldown=line.strong?1.8:2.55;
-    }
+    for(const g of line.gestures)accent=Math.max(accent,g.p*bell(t-g.t,.32));
   }
-  const g=s.stroke;
-  if(g){
-    g.age+=dt;
-    if(g.age>1.85)s.stroke=null;
-    else if(!active)g.power=0;
-    else if(!line)g.power*=Math.exp(-dt*3.6);
+  perform(a,s,line,enabled,dt,accent,pause);
+  // A new thought changes stance, with gaze leading the head and the
+  // shoulders following. Hold through short gaps instead of alternating.
+  s.posture-=dt;
+  if(enabled&&(s.posture<=0||line&&line!==s.thought&&s.posture<1.6)){
+    s.thought=line;
+    s.posture=(line?2.1:3.3)+Math.random()*2.9;
+    s.shift=(Math.random()<.5?-1:1)*(.35+Math.random()*.65);
+    s.roll=(Math.random()-.5)*.16;
+    s.pitch=(Math.random()-.5)*.085;
+    s.lookAt=s.age;
   }
-  const talk=follow(s,'talk',line?1:0,dt,7);
-  const listen=follow(s,'listen',active?a.listening||0:0,dt,5);
-  const tilt=follow(s,'ask',ask,dt,8);
-  const beat=follow(s,'beat',nod,dt,17);
-  const pulse=g&&active?g.power*smooth(g.age/.43)*smooth((1.45-g.age)/.85):0;
-  const turn=follow(s,'turn',pulse*(g?.side||0),dt,8);
-  const lean=follow(s,'lean',pulse,dt,8);
-  const offset=(name,x,y,z)=>{
-    const bone=a.bones[name];if(!bone)return;
-    const q=s.q??=bone.quaternion.clone(),r=s.r??=bone.rotation.clone();
-    bone.quaternion.multiply(q.setFromEuler(r.set(x*a.S,y,z*a.S,'XYZ')));
-  };
-  {
-    const f=active&&a.sfx?.on?a.sfx.s:null;
-    offset('spine',.032*lean+.025*listen,.034*turn,-.015*turn);
-    offset('chest',-.021*lean,.061*turn,.019*turn);
-    offset('neck',.02*listen-.028*tilt,-.025*turn,.046*tilt);
-    offset('head',.085*beat-.045*tilt+talk*(f?.nod||0)*.55,-.047*turn+talk*(f?.turn||0)*.5,
-      .065*tilt+.046*listen+talk*(f?.tilt||0)*.5);
+  const speaking=follow(s,'talk',line?1:0,dt,4);
+  const listening=follow(s,'listen',enabled?a.listening||0:0,dt,5);
+  const presence=follow(s,'presence',enabled?1:0,dt,4);
+  const shift=follow(s,'shift',enabled?s.shift:0,dt,2.4);
+  const roll=follow(s,'roll',enabled?s.roll:0,dt,3);
+  const pitch=follow(s,'pitch',enabled?s.pitch:0,dt,3.8);
+  const ask=follow(s,'ask',question,dt,6);
+  const beat=follow(s,'beat',accent,dt,10);
+  const breath=presence*Math.sin(a.t*1.42+.45*Math.sin(a.t*.59));
+  const glance=bell(s.age-(s.lookAt??-5)-.28,.34)*(s.shift||0)*presence;
+  s.glance=glance*.095;
+  const q=s.q??=a.bones.hips.quaternion.clone(),r=s.r??=a.bones.hips.rotation.clone();
+  function add(name,x,y,z){
+    a.bones[name]?.quaternion.multiply(q.setFromEuler(r.set(x*a.S,y,z*a.S,'XYZ')));
   }
+  const f=a.sfx?.on&&enabled?a.sfx.s:null;
+  add('spine',.04*listening+.03*beat-.014*breath,.061*shift,.047*shift);
+  add('chest',-.016*breath+.019*speaking,.046*shift,-.022*shift);
+  add('neck',pitch*.42-.038*ask,.06*glance-.036*shift,.4*roll);
+  add('head',pitch+.065*beat-.05*ask+speaking*(f?.nod||0)*.4,
+    .11*glance-.049*shift+speaking*(f?.turn||0)*.45,roll+.064*ask+.04*listening);
   for(const side of [1,-1]){
     const prefix=side===1?'right':'left';
-    const lead=g?.side===side;
-    const age=(g?.age||0)-(lead?0:.095);
-    const effort=active&&g?g.power*(lead?1:g.both ? .65:0):0;
-    const lift=follow(s,prefix+'lift',effort*smooth(age/.39)*smooth((1.42-age)/.77),dt,13);
-    const bend=follow(s,prefix+'bend',effort*smooth((age-.06)/.34)*smooth((1.54-age)/.86),dt,14);
-    const wrist=follow(s,prefix+'wrist',effort*bell(age-.52,.29),dt,11);
-    if(lift+bend+wrist<.0001)continue;
-    offset(prefix+'Shoulder',0,side*.055*lift,-side*.072*lift);
-    // Blend toward a normalized humanoid pose rather than adding elbow
-    // rotations on top of unknown resting bends. VRM 0 mirrors X and Z.
-    function blend(joint,x,y,z,mix){
-      const b=a.bones[prefix+joint];if(!b)return;
-      const q=s.q??=b.quaternion.clone(),r=s.r??=b.rotation.clone();
-      b.quaternion.slerp(q.setFromEuler(r.set(x*a.S,y,z*a.S,'ZYX')),clamp(mix));
-    }
-    const personal=g?.intent==='personal',firm=g?.intent==='firm';
-    const sweep=bell(age-.86,.26)*effort;
-    const inward=personal ? .53:g?.open ? .04:.29;
-    blend('UpperArm',inward,side*(.29+.18*lift+(firm ? .14:0)),side*(1.22-.14*lift-.13*sweep),lift);
-    blend('LowerArm',0,side*(1.14+.24*bend+(personal ? .19:0)-.16*sweep),0,bend);
-    blend('Hand',g?.open?-.46:firm ? .17:-.14,side*.11,side*(.19-.32*wrist),bend);
+    add(prefix+'Shoulder',0,side*.018*beat,-side*(.018*breath+.034*beat)+.022*shift);
+    add(prefix+'UpperArm',0,side*.025*beat,-side*(.035*presence+.024*breath)+.021*shift);
+    add(prefix+'LowerArm',0,side*(.065*presence+.085*beat)+.048*shift,0);
+    add(prefix+'Hand',.034*shift,side*.046*beat,side*.055*breath);
   }
-  if(!a.flow&&Object.values(s.channels).every(c=>Math.abs(c.x)+Math.abs(c.v)<.0001))states.delete(a.vrm);
+  if(!a.flow&&!s.layers.length&&presence<.0001)states.delete(a.vrm);
 }

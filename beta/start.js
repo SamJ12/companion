@@ -1,5 +1,5 @@
-import { Voice as BaseVoice } from './voice.js?v=flow1';
-import * as body from './conversation.js?v=flow1';
+import { Voice as BaseVoice } from './voice.js?v=flow2';
+import * as body from './conversation.js?v=flow2';
 import * as motion from './performance.js?v=expressions1';
 import { consonants } from './articulation.js';
 import { settings, records } from './storage.js';
@@ -27,13 +27,16 @@ async function launch() {
   replace('R[M].find(F=>this.has(F))','R[M]?.find(F=>this.has(F))');
   replace('T<this.mouth[M]?30:24','T<this.mouth[M]?48:32');
   replace('y=new D(0,0,1).applyQuaternion(f.multiply(c))','y=new D(0,0,this.S).applyQuaternion(f.multiply(c))');
+  replace('this.mixer.update(e),this.cleanQ=', 'betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
+  replace('this.performing&&(d=.15),(this.kickCam','this.flow&&!this.studioDraft&&(d*=.68),this.performing&&(d=.15),(this.kickCam');
+  replace('s=t?.5:r?n?2.3:1.9:n?1.3:1.15','s=t?.5:r?n?2.3:1.9:n?(this.flow?Math.min(1.86,Math.max(1.53,e*1.12)):1.3):1.15');
   replace('queueTalk(e){this.nextTalk=e', 'queueTalk(e){if(this.flow)return;this.nextTalk=e');
   replace('this.emotion=e,this.intensity=t,!this.clips','this.emotion=e,this.intensity=t,this.flow||!this.clips');
   replace('if(u>.01){let b=this.mouth','if(!this.flow&&u>.01){let b=this.mouth');
   replace('this.planNextMoment(4,9),this._idleTick()', 'this.planNextMoment(4,9),this.flow&&(this.talkTarget||this.listenTarget)||this._idleTick()');
   replace('this._lookAtYou(e);let f=n.expressionManager','betaMotion.animate(this,e,o),betaBody.update(this,e),this._lookAtYou(e);let f=n.expressionManager');
   replace('this.blinkT-=e,this.blinkT<=0','betaMotion.expression(this,b),this.blinkT-=e,this.blinkT<=0');
-  replace('this.gazeOff&&this.gaze.position.add(this.gazeOff)','betaMotion.gaze(this),this.gazeOff&&this.gaze.position.add(this.gazeOff)');
+  replace('this.gazeOff&&this.gaze.position.add(this.gazeOff)','betaMotion.gaze(this),betaBody.gaze(this),this.gazeOff&&this.gaze.position.add(this.gazeOff)');
   replace('this.renderer.render(this.scene,this.camera)}setQuality','betaMotion.draw(this,(cam=this.camera)=>this.renderer.render(this.scene,cam))}setQuality');
   const begin = code.indexOf('var Sn=(i,e)=>new Promise');
   const end = code.indexOf(';De.store=',begin);
@@ -52,6 +55,7 @@ async function launch() {
     toggle.onchange=()=>{
       avatar.flow=toggle.checked;
       avatar.nextTalk=null;
+      if(!avatar.performing)avatar.frame();
       body.end(avatar);
       if(avatar.flow && avatar.talkClip)avatar.stopTalkNow();
       try{settings.setItem('conversationMotion',avatar.flow?'on':'off');}catch{}

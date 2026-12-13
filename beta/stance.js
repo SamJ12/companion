@@ -1,6 +1,7 @@
-// The weight shift is a step into a new resting stance. Its upper body can
-// finish playing while the feet stay planted under the next conversation.
+// The normal standing pose is home. Each character gets an occasional
+// short weight shift, with a fresh interval after returning or dancing.
 const states=new WeakMap();
+const rests=new WeakMap();
 const shift='idle_shift_weight';
 const ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*t*(10+t*(-15+6*t));};
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -50,13 +51,19 @@ function enter(a,manual){
   const r=rigFor(a);
   if(!r)return;
   const initial=capture(r);
-  const s={r,initial,age:0,hold:60+Math.random()*55,raw:initial.root.clone(),
+  const s={r,initial,age:0,hold:20+Math.random()*10,raw:initial.root.clone(),
     last:initial.q.map(q=>q.clone()),lastRoot:initial.root.clone()};
   if(manual&&a.framing!=='full'){
     s.view=a.framing||'upper';
     a.setFraming('full');
   }
+  rests.delete(a.vrm);
   states.set(a.vrm,s);
+  // A conversation keeps its upper-body gestures through both steps.
+  if(!a.talkTarget&&!a.listenTarget&&!(a.talking>.05)){
+    a.momentPlaying=shift;
+    a.playOnce(shift,.7,()=>a.backToIdle(.85));
+  }
   return s;
 }
 
@@ -147,20 +154,43 @@ export function restore(a){
   if(s)s.r.hips.position.copy(s.raw);
 }
 
+// The old random picker can fire within seconds. Route all automatic
+// shifts through one timer and keep unrelated idle clips out of the steps.
 export function eligible(a,name){
-  const s=states.get(a.vrm);
-  return !s||(name!==shift&&s.exit==null);
+  return !states.has(a.vrm)&&(!a.flow||name!==shift);
+}
+
+// On a slow phone the mixer caps dt at 50 ms. Use visible elapsed time
+// for the long waits without speeding up the actual footwork on a hitch.
+function elapsed(timer,dt){
+  const now=performance.now()/1000;
+  const gap=now-(timer.lastTick??now);
+  timer.lastTick=now;
+  return Math.max(dt,Math.min(gap,.25));
+}
+
+function scheduled(a,dt){
+  if(!a.flow||!a.animActive||a.performing||!a.clips?.[shift]){
+    rests.delete(a.vrm);
+    return;
+  }
+  if(a.studioDraft||a.previewMood)return;
+  let rest=rests.get(a.vrm);
+  if(!rest){
+    rest={remaining:120+Math.random()*60};
+    rests.set(a.vrm,rest);
+  }
+  rest.remaining-=elapsed(rest,dt);
+  if(rest.remaining>0||a.momentPlaying||!a.isOnIdle||a.since<1.2)return;
+  // Finish any ongoing idle moment first. A tired clip after a dance
+  // plays once as authored and cannot start another long hold.
+  rests.delete(a.vrm);
+  return enter(a,false);
 }
 
 export function update(a,dt){
-  let s=states.get(a.vrm);
-  if(!s){
-    if(!a.flow||!a.animActive||a.performing||a.studioDraft)return;
-    const clip=a.action?.getClip().name;
-    if(clip!==a.momentPlaying||!(clip===shift||clip==='idle_tired_wobbly'&&a.action.time>=.68))return;
-    s=enter(a,false);
-    if(!s)return;
-  }
+  const s=states.get(a.vrm)||scheduled(a,dt);
+  if(!s)return;
   const {r}=s;
   s.raw.copy(r.hips.position);
   if(!a.flow||a.performing||s.fade!=null){
@@ -174,7 +204,10 @@ export function update(a,dt){
   }else{
     s.age+=dt;
     if(s.exit!=null)s.exit+=dt;
-    else if(s.age>=2+s.hold&&a.isOnIdle&&a.since>1.2)s.exit=0;
+    else if(s.age>=2){
+      s.hold-=elapsed(s,dt);
+      if(s.hold<=0)s.exit=0;
+    }
     if(s.exit==null||s.exit<2.12){
       const live=s.exit!=null||s.age<.25?capture(r):{root:s.raw,q:[r.hips.quaternion]};
       stand(s,live);
@@ -183,7 +216,7 @@ export function update(a,dt){
   }
   states.delete(a.vrm);
   if(s.view&&!a.performing&&a.framing==='full')a.setFraming(s.view);
-  if(a.cool)a.cool[shift]=performance.now()/1000;
+  if(a.flow&&!a.performing)a.planNextMoment?.();
 }
 
 export function preview(a){
@@ -194,10 +227,5 @@ export function preview(a){
     return;
   }
   if(a.momentPlaying)a.backToIdle(.6);
-  if(!enter(a,true))return;
-  a.planNextMoment(7,12);
-  if(!a.talkTarget&&!a.listenTarget){
-    a.momentPlaying=shift;
-    a.playOnce(shift,.7,()=>a.backToIdle(.85));
-  }
+  enter(a,true);
 }

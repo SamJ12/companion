@@ -1,7 +1,7 @@
 import { Voice as BaseVoice } from './voice.js?v=flow4';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
-import * as stance from './stance.js?v=flow5';
+import * as stance from './stance.js?v=flow51';
 import * as body from './conversation.js?v=flow4';
 import * as motion from './performance.js?v=expressions1';
 import { consonants } from './articulation.js';
@@ -31,6 +31,8 @@ async function launch() {
   replace('T<this.mouth[M]?30:24','T<this.mouth[M]?48:32');
   replace('y=new D(0,0,1).applyQuaternion(f.multiply(c))','y=new D(0,0,this.S).applyQuaternion(f.multiply(c))');
   replace('dA.filter(o=>e>=o.when','dA.filter(o=>betaStance.eligible(this,o.clip)&&e>=o.when');
+  replace('this.clips?.idle_shift_weight&&Math.random()<.4',
+    '!this.flow&&this.clips?.idle_shift_weight&&Math.random()<.4');
   replace('this.mixer.update(e),this.cleanQ=', 'betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
   replace('this.performing&&(d=.15),(this.kickCam','this.flow&&!this.studioDraft&&(d*=.68),this.performing&&(d=.15),(this.kickCam');
   replace('s=t?.5:r?n?2.3:1.9:n?1.3:1.15','s=t?.5:r?n?2.3:1.9:n?(this.flow?Math.min(1.86,Math.max(1.53,e*1.12)):1.3):1.15');
@@ -57,7 +59,7 @@ async function launch() {
   if(avatar && toggle){
     toggle.checked=avatar.flow=settings.getItem('conversationMotion')!=='off';
     const demo=document.querySelector('#gesture-demo');
-    demo.add(new Option('Wide stance · 1–2 min','wide-stance'));
+    demo.add(new Option('Wide stance · 20–30 s','wide-stance'));
     for(const [id,title] of Object.entries(body.names))demo.add(new Option(title,id));
     demo.disabled=!avatar.flow;
     demo.onchange=()=>{

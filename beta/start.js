@@ -1,4 +1,6 @@
 import { Voice as BaseVoice } from './voice.js?v=flow4';
+import * as welcome from './welcome.js?v=welcome1';
+import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
 import * as stance from './stance.js?v=flow5';
 import * as body from './conversation.js?v=flow4';
 import * as motion from './performance.js?v=expressions1';
@@ -14,7 +16,7 @@ async function launch() {
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
     b => b.toString(16).padStart(2,'0')).join('');
   if (hash !== '698b7308d99105429cc31ee48c17d5fb8281a3c6c09a4c9bd6bbe2e88f4d821d') throw Error('Unexpected base build');
-  let code = new TextDecoder().decode(bytes);
+  let code = installWelcome(new TextDecoder().decode(bytes));
   const replace = (before,after) => {
     if (!code.includes(before)) throw Error('Incompatible beta build');
     code = code.replace(before,()=>after);
@@ -48,8 +50,8 @@ async function launch() {
   replace('localStorage.clear(),sessionStorage.clear()','localStorage.clear()');
   replace('await caches.keys()','[]');
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
-  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance){\n',code,'\n}'],{type:'text/javascript'}));
-  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance); }
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome); }
   finally { URL.revokeObjectURL(url); }
   const avatar=window.__av, toggle=document.querySelector('#flow-mode');
   if(avatar && toggle){

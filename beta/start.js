@@ -1,4 +1,4 @@
-import * as brainSettings from './brain-settings.js?v=534';
+import * as brainSettings from './brain-settings.js?v=535';
 import * as claude from './claude.js?v=534';
 import { Voice as BaseVoice } from './voice.js?v=flow53';
 import * as welcome from './welcome.js?v=welcome1';
@@ -8,7 +8,7 @@ import * as stance from './stance.js?v=flow51';
 import * as body from './conversation.js?v=flow53';
 import * as motion from './performance.js?v=expressions1';
 import { consonants } from './articulation.js';
-import { settings, records } from './storage.js';
+import { settings, records, openBrainStore } from './storage.js?v=535';
 
 const Voice = motion.withReactions(BaseVoice);
 
@@ -24,17 +24,18 @@ async function launch() {
     if (!code.includes(before)) throw Error('Incompatible beta build');
     code = code.replace(before,()=>after);
   };
-  replace('dt=Be.get("brain",{provider:"demo",key:"",base:"",model:""})','dt=betaBrain.load(localStorage)');
+  replace('dt=Be.get("brain",{provider:"demo",key:"",base:"",model:""})','dt=betaBrain.load(betaProfile)');
   // Replace the old provider cache and its independent change listeners.
   const keyStart=code.indexOf('dt.saved=dt.saved||{};');
   const keyEnd=code.indexOf('U("#base").addEventListener("input",_f)',keyStart);
   if(keyStart<0||keyEnd<keyStart)throw Error('Brain settings missing');
-  code=code.slice(0,keyStart)+'var betaKeys=betaBrain.bind(dt,localStorage,()=>{El();z4();tg()},tg,Tt);'+code.slice(keyEnd);
+  code=code.slice(0,keyStart)+'var betaKeys=betaBrain.bind(dt,betaProfile,()=>{El();z4();tg()},tg,Tt);'+code.slice(keyEnd);
   replace('U("#provider").value=dt.provider,U("#key").value=dt.key,U("#base").value=dt.base,U("#model").value=dt.model,rh=dt.provider','betaKeys.open()');
   replace('U("#key").value?"key saved":"no key yet"','betaKeys.summary()');
   replace('U("#save").addEventListener("click",()=>{let i=yf(_e),e={...bt},t=dt.provider+dt.model;setTimeout',
     'U("#save").addEventListener("click",async()=>{let t=dt.provider+dt.model;if(!await betaKeys.save())return;let i=yf(_e),e={...bt};setTimeout');
   replace('vf(),Rf(),Object.assign(dt,{provider:U("#provider").value,key:U("#key").value.trim(),base:U("#base").value.trim(),model:U("#model").value.trim()}),Be.set("brain",dt),','vf(),');
+  replace('Tt("Saved.")});U("#hardreset")','Tt(betaProfile.inDatabase?"Brain saved on this device.":"Saved.")});U("#hardreset")');
   replace('let e=[],t={provider:U("#provider").value,key:U("#key").value.trim(),base:U("#base").value.trim(),model:U("#model").value.trim()};if(t.provider',
     'let e=[],{form:t,id:checkId}=betaKeys.test();if(t.provider');
   replace('i.textContent=e.join(`\n`)});setInterval(()=>{let e=we.activityLabel',
@@ -46,7 +47,7 @@ async function launch() {
   replace('function uo(i){','function uo(i){if(i?.claudeIssue)return i.claudeIssue;');
   // Key checks and real conversations use the same request and profile.
   replace('await Sd(t,bt,[{role:"user",content:"Say hi in 3 words."}]),e.push("AI brain: working \\u2713")',
-    'let verified=await Sd(t,bt,[{role:"user",content:"Say hi in 3 words."}]);if(!betaKeys.current(checkId))return;e.push(betaKeys.verified(t,verified))');
+    'let verified=await Sd(t,bt,[{role:"user",content:"Say hi in 3 words."}]);if(!betaKeys.current(checkId))return;e.push(await betaKeys.verified(t,verified))');
   // Do not speak or save a fabricated demo turn on a live provider error.
   // Leave the mic paused until the user chooses to try again.
   replace('Tt(`AI: ${uo(h)} \\xB7 demo brain answered`),e=await Sd({provider:"demo"},bt,on)',
@@ -99,8 +100,9 @@ async function launch() {
   replace('localStorage.clear(),sessionStorage.clear()','localStorage.clear()');
   replace('await caches.keys()','[]');
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
-  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain){\n',code,'\n}'],{type:'text/javascript'}));
-  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings); }
+  const profile = await openBrainStore();
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile); }
   finally { URL.revokeObjectURL(url); }
   const avatar=window.__av, toggle=document.querySelector('#flow-mode');
   if(avatar && toggle){

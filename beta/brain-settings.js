@@ -33,7 +33,7 @@ export function load(storage){
   return {...raw,provider,...active,saved};
 }
 
-export function storeProfile(storage,brain,form,activate){
+export async function storeProfile(storage,brain,form,activate,verified=false){
   const provider=form.provider,entry=values(provider,form);
   const next={...brain,saved:{...brain.saved}};
   if(activate&&provider!==brain.provider&&brain.provider==='anthropic'){
@@ -42,9 +42,16 @@ export function storeProfile(storage,brain,form,activate){
   if(provider!=='demo')next.saved[provider]=entry;
   if(activate||provider===brain.provider)Object.assign(next,{provider},entry);
   const data=JSON.stringify(next);
-  storage.setItem(name,data);
-  if(storage.getItem(name)!==data)throw Error('Profile write failed');
+  let persisted=true;
+  try{
+    await storage.setItem(name,data);
+    if(storage.getItem(name)!==data)throw Error('Profile write failed');
+  }catch(error){
+    if(!activate||!verified)throw error;
+    persisted=false;
+  }
   Object.assign(brain,next);
+  return persisted;
 }
 
 export function bind(brain,storage,refresh,summary,toast){
@@ -52,7 +59,8 @@ export function bind(brain,storage,refresh,summary,toast){
   const service=byId('provider'),key=byId('key'),base=byId('base'),model=byId('model');
   const status=byId('key-status'),checkout=byId('checkout');
   const other=byId('key-other'),saveButton=byId('save');
-  let shown=null,revision=0,lastIssue='';
+  let shown=null,revision=0,lastIssue='',temporary=false;
+  const tabOnly='Key verified. Active in this tab only. Close Settings with × to talk. Retry Save before reloading.';
   const drafts=new Map();
   const read=()=>({provider:shown,...values(shown,{key:key.value,base:base.value,model:model.value})});
   const invalidate=()=>{revision++;checkout.textContent='';};
@@ -72,19 +80,24 @@ export function bind(brain,storage,refresh,summary,toast){
       alt.key!==brain.key&&form.base===brain.base&&(form.key===brain.key||form.key===alt.key));
     if(!other.hidden)other.textContent=form.key===brain.key?'Check other saved Claude key':'Check original Claude key';
     status.textContent=shown==='demo'?'':!same(form,brain)?'Tap Save or Check my keys to use these settings in Talk.':
-      lastIssue||(form.key?'Key saved on this device for all characters.':'');
+      lastIssue||(temporary?tabOnly:form.key?'Key saved on this device for all characters.':'');
   }
-  function save(form,activate){
+  async function save(form,activate,verified=false){
+    const id=revision;
     try{
-      storeProfile(storage,brain,form,activate);
+      const persisted=await storeProfile(storage,brain,form,activate,verified);
+      if(activate)temporary=!persisted;
     }catch{
-      status.textContent='Key not saved. Check Safari storage and tap Save again.';
+      if(id!==revision)return false;
+      status.textContent='Could not store these settings. Try Check my keys to use a verified key in this tab.';
       toast(status.textContent,7000);
       return false;
     }
+    if(id!==revision)return false;
     lastIssue='';
     key.value=form.key;
     describe();summary();
+    if(temporary){toast(tabOnly,10000);return false;}
     return true;
   }
   function remember(){
@@ -93,8 +106,8 @@ export function bind(brain,storage,refresh,summary,toast){
     drafts.set(shown,form);
     // Keep an untested Claude replacement only in the form until Save
     // validates it or Check my keys gets an actual reply.
-    if(shown!=='anthropic'&&form.key&&form.key!==prior.key&&form.base===prior.base){
-      if(!save({...form,model:prior.model},false))return;
+    if(!temporary&&shown!=='anthropic'&&form.key&&form.key!==prior.key&&form.base===prior.base){
+      void save({...form,model:prior.model},false);
     }
     describe();
   }
@@ -138,22 +151,28 @@ export function bind(brain,storage,refresh,summary,toast){
   });
 
   // Refresh open tabs and Safari pages restored from the back/forward cache.
-  function sync(){
+  async function sync(){
+    if(temporary)return;
+    const id=revision;
+    if(storage.refresh)await storage.refresh();
+    if(temporary||id!==revision)return;
     const latest=load(storage);
     if(same(brain,latest)&&JSON.stringify(brain.saved)===JSON.stringify(latest.saved))return;
     Object.assign(brain,latest);
     drafts.clear();lastIssue='';
     if(shown){show(brain.provider);refresh();}
   }
+  storage.onUpdate?.(sync);
   window.addEventListener('storage',e=>{
     if(!e.key||e.key==='companion-beta:'+name||e.key===name)sync();
   });
   window.addEventListener('pageshow',sync);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});
   return {
-    open(){sync();drafts.clear();show(brain.provider);},
+    open(){drafts.clear();show(brain.provider);sync();},
     async save(){
       const form=read();
+      let verified=temporary&&same(form,brain);
       if(form.provider==='anthropic'&&form.key&&
          (brain.provider!==form.provider||brain.key!==form.key||form.base!==brain.base)){
         const id=++revision;
@@ -161,6 +180,7 @@ export function bind(brain,storage,refresh,summary,toast){
         saveButton.disabled=true;
         try{
           await validateKey(form);
+          verified=true;
         }catch(error){
           if(id===revision){
             status.textContent=(error.claudeIssue||'Claude verification failed.')+' Saved settings unchanged.';
@@ -170,22 +190,22 @@ export function bind(brain,storage,refresh,summary,toast){
         }finally{saveButton.disabled=false;}
         if(id!==revision||!same(form,read()))return false;
       }
-      if(same(form,brain)){invalidate();drafts.clear();return true;}
-      if(!save(form,true))return false;
+      if(!temporary&&same(form,brain)){invalidate();drafts.clear();return true;}
+      if(!await save(form,true,verified))return false;
       invalidate();
       drafts.clear();return true;
     },
     summary(){
       const form=read();
-      return !same(form,brain)?'tap Save':form.key?'key saved':'no key yet';
+      return !same(form,brain)?'tap Save':temporary?'this tab only':form.key?'key saved':'no key yet';
     },
     test(){remember();return {form:read(),id:++revision};},
-    verified(form,reply){
+    async verified(form,reply){
       if(!reply?.trim())return 'AI brain returned no text.';
       if(!same(form,read()))return 'Settings changed. Check again.';
-      if(!save(form,true))return 'AI brain responded, but settings could not be saved.';
+      if(!await save(form,true,true))return temporary?tabOnly:'AI brain responded, but settings could not be saved.';
       drafts.clear();
-      return 'AI brain: working ✓ · Active for Talk and hands-free.';
+      return 'AI brain: working ✓ · Active for Talk and hands-free. Saved on this device.';
     },
     failure(reason){
       lastIssue='Last reply failed · '+reason;

@@ -51,3 +51,51 @@ export async function records(mode, fn) {
   if (result !== undefined || native.getItem(prefix+'reset')) return result;
   return access('companion','readonly',fn).catch(()=>undefined);
 }
+
+// Keep existing profiles in place. If Web Storage won't accept a write,
+// commit the complete profile in the beta database instead. Once there it
+// stays authoritative, even if localStorage later has room again.
+export async function openBrainStore() {
+  const name = 'cmp_brain', id = 'settings/brain';
+  const read = () => access(dbName, 'readonly', store => store.get(id));
+  let cached, generation = 0, pending = false, channel;
+  try { channel = new BroadcastChannel('companion-beta:brain-updated'); } catch {}
+  async function refresh() {
+    if (pending) return;
+    const ticket = ++generation;
+    try {
+      const current = await read();
+      if (ticket === generation) cached = current;
+    } catch { /* Leave the last readable profile intact. */ }
+  }
+  await refresh();
+  return {
+    refresh,
+    get inDatabase() { return cached !== undefined; },
+    onUpdate(fn) { if (channel) channel.onmessage = fn; },
+    getItem(key) {
+      if (key !== name) throw Error('Unexpected profile key');
+      return cached ?? settings.getItem(key);
+    },
+    async setItem(key, value) {
+      if (key !== name) throw Error('Unexpected profile key');
+      ++generation;
+      pending = true;
+      try {
+        if (cached === undefined) {
+          try {
+            settings.setItem(key, value);
+            if (settings.getItem(key) === value) return;
+          } catch { /* Quota, blocked write or failed readback. */ }
+        }
+        // access() resolves on transaction completion, not request success.
+        await access(dbName, 'readwrite', store => store.put(value, id));
+        if (await read() !== value) throw Error('Profile write failed');
+        cached = value;
+        // Retire only the superseded beta copy. Never touch the main app.
+        try { settings.removeItem(key); } catch {}
+        try { channel?.postMessage('changed'); } catch {}
+      } finally { pending = false; }
+    }
+  };
+}

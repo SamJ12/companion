@@ -44,7 +44,14 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
 #expression-studio .tools .freeze[aria-pressed=true]{background:#d3efff;color:#142635}
 #expression-studio .es-panel{background:#181a22;display:flex;flex-direction:column;min-height:0;padding:10px 14px max(8px,env(safe-area-inset-bottom));border-top:1px solid #ffffff24}
 #expression-studio select{padding:7px 10px;color:white;background:#323540;border:none;border-radius:12px;font:600 16px system-ui;height:42px;max-width:52%}
-#expression-studio small{flex:1;text-align:right;color:#f6d5aa;font-size:12px;overflow-wrap:anywhere}
+#expression-studio .submit-poses{color:var(--gold);border:1px solid #ffcf9655}
+#expression-studio .es-panel select{max-width:48%}
+#expression-studio dialog{position:fixed;inset:0;margin:auto;padding:20px;width:min(92vw,380px);max-height:85dvh;overflow:auto;background:#20212b;color:white;border:1px solid #ffffff24;border-radius:20px;line-height:1.5}
+#expression-studio dialog::backdrop{background:#000a}
+#expression-studio dialog a{background:var(--gold);border-radius:14px;padding:11px 16px;color:#211d19;text-decoration:none;font-weight:650}
+#expression-studio dialog input{padding:0 10px;font-size:16px;color:white;touch-action:auto}
+#expression-studio dialog label{grid-template-columns:74px 1fr}
+#expression-studio small{position:absolute;top:8px;left:10px;padding:6px 10px;background:#101116c9;max-width:90%;border-radius:12px;pointer-events:none;color:#f6d5aa;font-size:12px;overflow-wrap:anywhere}
 #expression-studio .es-tabs{overflow:auto;flex:none;padding:9px 0;scrollbar-width:none}
 #expression-studio .es-tabs button{font-size:13px;min-height:38px;padding:0 11px}
 #expression-studio .fields{flex:1;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
@@ -56,10 +63,18 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
 @media(min-aspect-ratio:6/5){#expression-studio{grid-template-columns:1fr min(46vw,450px);grid-template-rows:auto 1fr}#expression-studio .es-head{grid-column:1/-1}#expression-studio .es-panel{padding-right:max(14px,env(safe-area-inset-right))}}
 </style>
 <div class="es-head"><button class="back">Back</button><b>Expression Studio</b><button class="save">Save</button></div>
-<div class="view"><div class="tools"><button class="minus" aria-label="Zoom out">−</button><select class="angle" aria-label="Camera view" style="width:112px;background:#101116df"><option value="0">Front</option><option value="-45">Left ¾</option><option value="45">Right ¾</option><option value="-90">Left side</option><option value="90">Right side</option><option value="custom" disabled>Custom</option></select><button class="plus" aria-label="Zoom in">+</button><button class="freeze" aria-pressed="true" aria-label="Freeze motion">❄ Frozen</button></div></div>
-<div class="es-panel"><div class="es-actions"><select aria-label="Expression"></select><small role="status"></small></div>
+<div class="view"><small role="status"></small><div class="tools"><button class="minus" aria-label="Zoom out">−</button><select class="angle" aria-label="Camera view" style="width:112px;background:#101116df"><option value="0">Front</option><option value="-45">Left ¾</option><option value="45">Right ¾</option><option value="-90">Left side</option><option value="90">Right side</option><option value="custom" disabled>Custom</option></select><button class="plus" aria-label="Zoom in">+</button><button class="freeze" aria-pressed="true" aria-label="Freeze motion">❄ Frozen</button></div></div>
+<div class="es-panel"><div class="es-actions"><select aria-label="Expression"></select><button class="submit-poses">Submit to GitHub</button></div>
 <div class="es-tabs"></div><div class="fields"></div>
-<div class="es-actions"><button class="undo">Undo</button><button class="reset">Reset</button><button class="compare">Hold original</button></div></div>`;
+<div class="es-actions"><button class="undo">Undo</button><button class="reset">Reset</button><button class="compare">Hold original</button></div></div>
+<dialog aria-label="Review expression submission">
+<b>Submit to GitHub</b>
+<p class="summary"></p>
+<label>Model<input class="model-name" type="text" maxlength="48" autocomplete="off"></label>
+<label>Version<input class="revision" type="number" inputmode="numeric" min="1" max="9999" value="1"></label>
+<p>GitHub issues are public. Only the name above, version and saved expression settings are included. Review the draft on GitHub and tap Create to publish.</p>
+<div class="es-actions"><button class="cancel-share">Cancel</button><a target="_blank" rel="noopener noreferrer">Open GitHub</a></div>
+</dialog>`;
   const q=s=>root.querySelector(s), select=q('.es-panel select'),fields=q('.fields');
   const keys=available(a),name=document.querySelector('#cname')?.textContent||'This model';
   for(const [label,icon,key] of choices)select.add(new Option(icon+' '+label,key));
@@ -125,6 +140,45 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
       savePose(a,key,d.values);original={...d.values};status('Saved on this device');
     }catch{status('Save failed. Check storage.');}
   };
+  const review=q('dialog'), link=q('dialog a'), modelName=q('.model-name'), revision=q('.revision');
+  function prepare(){
+    const snapshot={};
+    for(const [label,,mood] of choices){
+      const values=poses(a)[mood];
+      if(!values)continue;
+      const clean={};
+      for(const group of Object.values(groups))for(const k of Object.keys(group)){
+        const n=values[k];
+        if(Number.isFinite(n)&&n>=0&&n<=1)clean[k]=Math.round(n*100);
+      }
+      if(Object.keys(clean).length)snapshot[mood]=clean;
+    }
+    const names=choices.filter(([,,mood])=>snapshot[mood]).map(([label])=>label);
+    if(!names.length){status('Save an expression first');return;}
+    modelName.value=Array.from(name).slice(0,40).join('');
+    q('.summary').textContent='Saved expressions · '+names.join(', ');
+    function refresh(){
+      const version=revision.valueAsNumber, model=modelName.value.trim();
+      link.removeAttribute('href');
+      if(!model || !Number.isInteger(version)||version<1||version>9999){
+        link.textContent='Check fields';return;
+      }
+      const payload={model,version,base:'V0',unit:'percent',overrides:snapshot};
+      const url=new URL('https://github.com/samj12/companion/issues/new');
+      url.searchParams.set('title','[Expressions V'+version+'] '+model);
+      url.searchParams.set('body','Expression Studio · saved overrides for V0\n\n~~~json\n'+JSON.stringify(payload)+'\n~~~');
+      link.textContent='Open GitHub';
+      link.href=url.href;
+    }
+    modelName.oninput=revision.oninput=refresh;
+    refresh();review.showModal();
+  }
+  q('.submit-poses').onclick=()=>{
+    if(dirty()){status('Tap Save before submitting');return;}
+    if(a.vrm===model && a.studioId?.()===id)prepare();
+  };
+  q('.cancel-share').onclick=()=>review.close();
+  link.onclick=()=>{if(link.hasAttribute('href'))review.close();};
   const compare=q('.compare');
   compare.onpointerdown=e=>{compare.setPointerCapture(e.pointerId);d.compare=true;compare.textContent='Original';};
   compare.onlostpointercapture=compare.onpointercancel=compare.onpointerup=()=>{d.compare=false;compare.textContent='Hold original';};
@@ -157,7 +211,7 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
     document.removeEventListener('keydown',escape,true);
     document.querySelector('#face-open')?.focus();
   }
-  function escape(e){if(e.key==='Escape'){e.stopPropagation();if(allow())exit();}}
+  function escape(e){if(!review.open&&e.key==='Escape'){e.stopPropagation();if(allow())exit();}}
   q('.back').onclick=()=>{if(allow())exit();};
   document.addEventListener('keydown',escape,true);
   document.body.append(root);document.body.classList.add('editFace');

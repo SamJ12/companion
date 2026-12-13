@@ -1,5 +1,5 @@
 import { Voice as BaseVoice } from './voice.js';
-import * as motion from './performance.js?v=studio2';
+import * as motion from './performance.js?v=expressions1';
 import { consonants } from './articulation.js';
 import { settings, records } from './storage.js';
 

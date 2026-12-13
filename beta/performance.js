@@ -1,3 +1,5 @@
+import {defaults} from './expressions/V1.js';
+export {defaults};
 // One set of expression cues for both the live dialogue and the face wheel.
 // Only animate controls recognised on this model. Never edit its geometry.
 const clamp = (x, max=1) => Math.min(max,Math.max(0,x));
@@ -132,7 +134,8 @@ export function animate(a,dt,add){
   if(draft&&!draft.frozen)draft.livePhase=s.elapsed;
   const id=a.studioId?.();
   if(!s.saved||s.id!==id){s.id=id;s.saved=readPoses(id);}
-  const edits=draft ? (draft.compare?null:draft.values) : s.saved[name];
+  const personal=draft ? (draft.compare?null:draft.values) : s.saved[name];
+  const edits=personal ? {...defaults[name],...personal} : defaults[name];
   s.edited=edits;
   if(edits) for(const [k,value] of Object.entries(edits)) target[k]=value*(['aa','oh','ee','ou'].includes(k)?1-.95*(draft?.frozen?0:a.talking):1);
   const strength=draft?1:(strengthByModel.get(a.vrm)??1)*(preview?1:clamp(a.intensity??1,1.2));

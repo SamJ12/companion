@@ -1,4 +1,4 @@
-import {cues,poses,savePose} from './performance.js?v=studio2';
+import {cues,poses,savePose,defaults} from './performance.js?v=expressions1';
 
 const groups={
   Mouth:{smile:'Lift corners',frown:'Lower corners',aa:'Open jaw',oh:'Round lips',ou:'Purse lips',ee:'Spread lips',press:'Press lips',chin:'Raise chin',dimple:'Dimples'},
@@ -66,12 +66,12 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
 <div class="view"><small role="status"></small><div class="tools"><button class="minus" aria-label="Zoom out">−</button><select class="angle" aria-label="Camera view" style="width:112px;background:#101116df"><option value="0">Front</option><option value="-45">Left ¾</option><option value="45">Right ¾</option><option value="-90">Left side</option><option value="90">Right side</option><option value="custom" disabled>Custom</option></select><button class="plus" aria-label="Zoom in">+</button><button class="freeze" aria-pressed="true" aria-label="Freeze motion">❄ Frozen</button></div></div>
 <div class="es-panel"><div class="es-actions"><select aria-label="Expression"></select><button class="submit-poses">Submit to GitHub</button></div>
 <div class="es-tabs"></div><div class="fields"></div>
-<div class="es-actions"><button class="undo">Undo</button><button class="reset">Reset</button><button class="compare">Hold original</button></div></div>
+<div class="es-actions"><button class="undo">Undo</button><button class="reset">Reset</button><button class="compare">Hold V1</button></div></div>
 <dialog aria-label="Review expression submission">
 <b>Submit to GitHub</b>
 <p class="summary"></p>
 <label>Model<input class="model-name" type="text" maxlength="48" autocomplete="off"></label>
-<label>Version<input class="revision" type="number" inputmode="numeric" min="1" max="9999" value="1"></label>
+<label>Version<input class="revision" type="number" inputmode="numeric" min="2" max="9999" value="2"></label>
 <p>GitHub issues are public. Only the name above, version and saved expression settings are included. Review the draft on GitHub and tap Create to publish.</p>
 <div class="es-actions"><button class="cancel-share">Cancel</button><a target="_blank" rel="noopener noreferrer">Open GitHub</a></div>
 </dialog>`;
@@ -84,7 +84,7 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
   const dirty=()=>JSON.stringify(d.values)!==JSON.stringify(original);
   const allow=()=>!dirty()||confirm('Discard unsaved changes?');
   function status(msg){
-    q('small').textContent=msg||name+(dirty()?' · Unsaved':Object.keys(original).length?' · Saved':'');
+    q('small').textContent=msg||name+' · V1'+(dirty()?' · Unsaved':Object.keys(original).length?' · Saved':'');
     q('.undo').disabled=!history.length;
     q('.save').disabled=!dirty();
   }
@@ -128,6 +128,7 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
     baseline=cues(k,.6,0);
     if(keys.has('smile'))baseline.happy=(baseline.happy||0)*.48;
     if(keys.has('frown'))baseline.sad=(baseline.sad||0)*.65;
+    Object.assign(baseline,defaults[k]);
     original=poses(a)[k]||{};
     d.values={...original};history.length=0;show();
   }
@@ -160,13 +161,13 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
     function refresh(){
       const version=revision.valueAsNumber, model=modelName.value.trim();
       link.removeAttribute('href');
-      if(!model || !Number.isInteger(version)||version<1||version>9999){
+      if(!model || !Number.isInteger(version)||version<2||version>9999){
         link.textContent='Check fields';return;
       }
-      const payload={model,version,base:'V0',unit:'percent',overrides:snapshot};
+      const payload={model,version,base:'V1',unit:'percent',overrides:snapshot};
       const url=new URL('https://github.com/samj12/companion/issues/new');
       url.searchParams.set('title','[Expressions V'+version+'] '+model);
-      url.searchParams.set('body','Expression Studio · saved overrides for V0\n\n~~~json\n'+JSON.stringify(payload)+'\n~~~');
+      url.searchParams.set('body','Expression Studio · saved overrides for V1\n\n~~~json\n'+JSON.stringify(payload)+'\n~~~');
       link.textContent='Open GitHub';
       link.href=url.href;
     }
@@ -180,8 +181,8 @@ body.editFace #stage{background:radial-gradient(ellipse at 50% 25%,#475364,#171a
   q('.cancel-share').onclick=()=>review.close();
   link.onclick=()=>{if(link.hasAttribute('href'))review.close();};
   const compare=q('.compare');
-  compare.onpointerdown=e=>{compare.setPointerCapture(e.pointerId);d.compare=true;compare.textContent='Original';};
-  compare.onlostpointercapture=compare.onpointercancel=compare.onpointerup=()=>{d.compare=false;compare.textContent='Hold original';};
+  compare.onpointerdown=e=>{compare.setPointerCapture(e.pointerId);d.compare=true;compare.textContent='V1';};
+  compare.onlostpointercapture=compare.onpointercancel=compare.onpointerup=()=>{d.compare=false;compare.textContent='Hold V1';};
   compare.oncontextmenu=e=>e.preventDefault();
   const view=q('.angle'),freeze=q('.freeze');
   view.onchange=()=>{

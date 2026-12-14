@@ -126,7 +126,7 @@ export function animate(a,dt,add){
   const s=state(a), preview=a.previewMood;
   const cue=a.voiceMood;
   const live=cue && a.talking>.05 && a.t<cue.until && ['neutral','happy','relaxed','shy'].includes(a.emotion);
-  const name=preview || (live?cue.name:a.emotion) || 'neutral';
+  const name=preview || (a.performing==='test_kick_cam'?'angry':(live?cue.name:a.emotion)) || 'neutral';
   if(s.name!==name || s.preview!==preview){s.elapsed=0;s.name=name;s.preview=preview;}
   s.elapsed+=dt;
   const target=cues(name,a.studioDraft?.frozen ? (a.studioDraft.phase??.6) : s.elapsed,a.studioDraft?.frozen?0:a.talking);
@@ -138,7 +138,7 @@ export function animate(a,dt,add){
   const edits=personal ? {...defaults[name],...personal} : defaults[name];
   s.edited=edits;
   if(edits) for(const [k,value] of Object.entries(edits)) target[k]=value*(['aa','oh','ee','ou'].includes(k)?1-.95*(draft?.frozen?0:a.talking):1);
-  const strength=draft?1:(strengthByModel.get(a.vrm)??1)*(preview?1:clamp(a.intensity??1,1.2));
+  const strength=draft?1:(strengthByModel.get(a.vrm)??1)*(preview?1:(a.performing==='test_kick_cam'?1:clamp(a.intensity??1,1.2)));
   const v=s.values;
   for(const k in target) v[k]??=0;
   for(const k in v){
@@ -155,13 +155,14 @@ export function animate(a,dt,add){
 }
 export function expression(a,face){
   const s=states.get(a.vrm);
-  if(!s || (!a.studioDraft && (a.performing || a.kissing)) || (a.labFace&&!s.preview)) return;
+  if(!s || (!a.studioDraft && ((a.performing && a.performing!=='test_kick_cam') || a.kissing)) || (a.labFace&&!s.preview)) return;
   const v=s.values, rig=s.rig;
+  if(a.performing==='test_kick_cam') for(const key of Object.keys(face)) face[key]=0;
   const custom=a.recipes?.[s.name];
   const talk=1-.42*(a.studioDraft?.frozen?0:a.talking);
   let extraSmile=0,extraOh=0;
   for(const key of ['happy','angry','sad','surprised','relaxed','blink','aa','oh','ee','ou']){
-    if(s.edited?.[key]==null && custom && !['laugh','love'].includes(s.name)) continue;
+    if(a.performing!=='test_kick_cam' && s.edited?.[key]==null && custom && !['laugh','love'].includes(s.name)) continue;
     let amount=(v[key]||0)*(key==='blink'?1:talk);
     if(s.edited?.[key]==null && key==='happy' && rig.found.has('smile')) amount*=.48;
     if(s.edited?.[key]==null && key==='sad' && rig.found.has('frown')) amount*=.65;
@@ -190,7 +191,7 @@ export function gaze(a){
 // This avoids cumulative drift and leaves speech, physics and saved models intact.
 export function draw(a,render){
   const s=states.get(a.vrm);
-  if(!s||(!a.studioDraft&&(a.performing||a.kissing))) return render();
+  if(!s||(!a.studioDraft&&((a.performing&&a.performing!=='test_kick_cam')||a.kissing))) return render();
   const {rig,values:v}=s;
   const free=1-.42*(a.studioDraft?.frozen?0:a.talking);
   const smile=(v.smile||0)*free, frown=(v.frown||0)*free;

@@ -1,5 +1,5 @@
-import { openStudio } from './studio.js?v=expressions1';
-import { strengthByModel } from './performance.js?v=expressions1';
+import { openStudio } from './studio.js?v=541';
+import { strengthByModel } from './performance.js?v=541';
 // Temporary face tester. Only writes to the renderer's transient lab layer.
 const choices = [
   ['Smile','😊','happy'],

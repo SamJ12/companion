@@ -1,4 +1,4 @@
-import {cues,poses,savePose,defaults} from './performance.js?v=expressions1';
+import {cues,poses,savePose,defaults} from './performance.js?v=541';
 
 const groups={
   Mouth:{smile:'Lift corners',frown:'Lower corners',aa:'Open jaw',oh:'Round lips',ou:'Purse lips',ee:'Spread lips',press:'Press lips',chin:'Raise chin',dimple:'Dimples'},

@@ -7,7 +7,7 @@ import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=flow51';
 import * as body from './conversation.js?v=flow53';
-import * as motion from './performance.js?v=expressions1';
+import * as motion from './performance.js?v=541';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
 
@@ -39,6 +39,8 @@ async function launch() {
   replace("!(!r||r.id!==B)","r===B");
   replace("try{await r.file.start()}catch{i.toast","try{await r.file.start();if(r!==B)return}catch{if(r!==B)return;i.toast");
   replace("r.sched=setInterval(Q,40),Q();r.run=!0,Te()","r.sched=setInterval(Q,40);r.run=!0,Q(),Te()");
+  // V5.4.1: the kick uses the same angry face as Expression Studio.
+  replace("{let M=this.performing===\"test_kick_cam\";if(this.rageW=(this.rageW||0)+((M?1:0)-(this.rageW||0))*r(M?7:1.5),this.rageW>.002){for(let T of[\"happy\",\"relaxed\",\"sad\",\"surprised\"])b[T]&&(b[T]*=1-this.rageW);b.angry=Math.max(b.angry||0,this.rageW),this.has(\"browDownL\")&&(b.browDownL=Math.max(b.browDownL||0,this.rageW),b.browDownR=Math.max(b.browDownR||0,this.rageW)),this.has(\"noseSneerL\")&&(b.noseSneerL=Math.max(b.noseSneerL||0,this.rageW*.7),b.noseSneerR=Math.max(b.noseSneerR||0,this.rageW*.7)),b.ee=Math.max(b.ee||0,this.rageW*.35)}}",'this.rageW=0;');
   // Replace the old provider cache and its independent change listeners.
   const keyStart=code.indexOf('dt.saved=dt.saved||{};');
   const keyEnd=code.indexOf('U("#base").addEventListener("input",_f)',keyStart);

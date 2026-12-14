@@ -25,6 +25,7 @@ export class Voice {
     this.gate = null; this.cancelled = true; this.stops = (this.stops || 0) + 1;
     try { this.synth && this.synth.cancel(); } catch { }
     try { this.src && this.src.stop(); } catch { }
+    this.src = null;
     this.avatar.setMouth({}); motion.end(this.avatar); this.avatar.setTalking(false);
   }
 
@@ -149,7 +150,7 @@ export class Voice {
     const t0 = this.ctx.currentTime + 0.05; src.start(t0); setTimeout(() => this.played({ dur: buf.duration, chars: s, st }), 50);
     let env = 0.6;
     await new Promise(done => {
-      let ended = false; src.onended = () => { ended = true; done(); };
+      let ended = false; src.onended = () => { ended = true; try { src.disconnect(); an.disconnect(); } catch {} src.onended = null; if (this.src === src) this.src = null; done(); };
       const step = () => {
         if (ended || this.cancelled || this.src !== src) return done();
         motion.time(this.avatar,this.ctx.currentTime-t0);
@@ -255,12 +256,22 @@ export class Voice {
   // the device, so they play the instant they're needed, perfectly in time with what she's doing.
   clipKey(text) { const c = this.cfg, v = c.engine === 'fish' ? (c.fishVoice || '').trim() : c.engine === 'openai' ? c.openaiVoice : ''; return `vc:${c.engine}:${v}:${text}`; }
   canKeep() { const c = this.cfg; return !this.muted && ((c.engine === 'fish' && !!c.fishKey) || (c.engine === 'openai' && !!c.openaiKey)); }
+  // Bound decoded audio RAM; original clips remain saved on the device.
+  rememberClip(k, buf) {
+    const mem = this.mem || (this.mem = new Map());
+    mem.delete(k); mem.set(k, buf);
+    let bytes = 0; for (const b of mem.values()) bytes += b.length * b.numberOfChannels * 4;
+    while (mem.size > 1 && (bytes > 8 * 1024 * 1024 || mem.size > 24)) {
+      const key = mem.keys().next().value, b = mem.get(key); bytes -= b.length * b.numberOfChannels * 4; mem.delete(key);
+    }
+    if (bytes > 8 * 1024 * 1024) mem.delete(k);
+  }
   async kept(text) {
     if (!this.canKeep()) return null;
     const k = this.clipKey(text); this.mem = this.mem || new Map();
-    if (this.mem.has(k)) return this.mem.get(k);
+    if (this.mem.has(k)) { const buf = this.mem.get(k); this.mem.delete(k); this.mem.set(k, buf); return buf; }
     const ab = await this.store?.get(k).catch(() => null); if (!ab) return null;
-    const buf = await this.decode(ab.slice(0)).catch(() => null); if (buf) this.mem.set(k, buf); return buf;
+    const buf = await this.decode(ab.slice(0)).catch(() => null); if (buf) this.rememberClip(k, buf); return buf;
   }
   // Play a short sound right now, outside the speaking queue (the "mwah" landing exactly on the kiss). Starts at the
   // first audible moment of the clip, so no silence at the front delays it.
@@ -268,7 +279,7 @@ export class Voice {
     if (!buf || !this.ctx) return;
     this.ctx.resume?.();
     if (buf._lead == null) { const d = buf.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < 0.02) i++; buf._lead = Math.max(0, i / buf.sampleRate - 0.015); }
-    const src = this.ctx.createBufferSource(); src.buffer = buf; src.connect(this.ctx.destination); src.start(0, buf._lead);
+    const src = this.ctx.createBufferSource(); src.buffer = buf; src.connect(this.ctx.destination); src.onended = () => { src.disconnect(); src.onended = null; }; src.start(0, buf._lead);
   }
   // A soft kiss smack made on the spot (when there's no recorded "mwah" in her voice)
   smack() {
@@ -283,14 +294,14 @@ export class Voice {
     }
     const src = c.createBufferSource(); src.buffer = b;
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.7;
-    src.connect(f); f.connect(c.destination); src.start(t);
+    src.connect(f); f.connect(c.destination); src.onended = () => { src.disconnect(); f.disconnect(); src.onended = null; }; src.start(t);
   }
   async prerecord(text) {
     if (!this.canKeep()) return false;
     if (await this.kept(text)) return true;
     const k = this.clipKey(text), ab = await this.fetchCloud(text);
     await this.store?.put(k, ab.slice(0)).catch(() => { });
-    const buf = await this.decode(ab); (this.mem = this.mem || new Map()).set(k, buf); return true;
+    const buf = await this.decode(ab); this.rememberClip(k, buf); return true;
   }
 
   // Fish Audio reads delivery cues written into the text ([soft tone], [angry], [laughing]…). Each line gets the
@@ -363,7 +374,7 @@ export class Voice {
     const start = this.ctx.currentTime;
     src.start(); this.played({ dur: buf.duration });
     await new Promise(res => {
-      let ended = false; src.onended = () => { ended = true; res(); };
+      let ended = false; src.onended = () => { ended = true; try { src.disconnect(); an.disconnect(); } catch {} src.onended = null; if (this.src === src) this.src = null; res(); };
       const step = () => {
         if (this.cancelled) return res();
         if (ended || this.src !== src) return res();

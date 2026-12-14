@@ -1425,7 +1425,7 @@ body.dance #caption{opacity:0!important}
 #rhpick .rh-swipe-shade{position:absolute;inset:0;z-index:2;background:#09060f;opacity:var(--swipe-dim,0);pointer-events:none!important;transition:opacity .3s ease}
 #rhpick.swipe-hint .rh-swipe-shade{transition:none}
 #rhpick.swipe-hint .rflow{z-index:3}
-#rhpick.swipe-hint .cv:not(.swipe-delete){opacity:calc(1 - var(--swipe-progress,0)*.78)!important;transition:opacity .12s linear}
+#rhpick.swipe-hint .cv:not(.swipe-delete) .art{opacity:calc(1 - var(--swipe-progress,0)*.78);transition:opacity .12s linear}
 #rhpick .rh-delete-hint{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);translate:-50% 10px;opacity:0;display:grid;justify-items:center;gap:11px;white-space:nowrap;color:#f9f2ff;pointer-events:none!important;transition:opacity .2s,translate .3s var(--ease);z-index:4}
 #rhpick.swipe-hint .rh-delete-hint{opacity:1;translate:-50% 0}
 #rhpick .rh-swipe-track{width:44px;height:4px;border-radius:8px;background:#ffffff28;overflow:hidden;display:block}

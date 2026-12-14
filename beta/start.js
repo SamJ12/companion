@@ -39,6 +39,11 @@ async function launch() {
   replace("!(!r||r.id!==B)","r===B");
   replace("try{await r.file.start()}catch{i.toast","try{await r.file.start();if(r!==B)return}catch{if(r!==B)return;i.toast");
   replace("r.sched=setInterval(Q,40),Q();r.run=!0,Te()","r.sched=setInterval(Q,40);r.run=!0,Q(),Te()");
+  // V5.4.2: cancel stale dance returns when a performance ends or changes.
+  replace("stopPerform(){this.performing&&","stopPerform(){this.dmBack=null;this.performing&&");
+  replace("danceTo(e,t=1,n=.8){return","danceTo(e,t=1,n=.8){this.dmBack=null;return");
+  replace("this.dmBack={name:n,ts:r,at:","this.dmBack={clip:e,name:n,ts:r,at:");
+  replace("this.dmBack&&this.action?.getClip().name===this.performing","this.dmBack&&this.dmBack.clip===this.performing&&this.action?.getClip().name===this.performing");
   // V5.4.1: the kick uses the same angry face as Expression Studio.
   replace("{let M=this.performing===\"test_kick_cam\";if(this.rageW=(this.rageW||0)+((M?1:0)-(this.rageW||0))*r(M?7:1.5),this.rageW>.002){for(let T of[\"happy\",\"relaxed\",\"sad\",\"surprised\"])b[T]&&(b[T]*=1-this.rageW);b.angry=Math.max(b.angry||0,this.rageW),this.has(\"browDownL\")&&(b.browDownL=Math.max(b.browDownL||0,this.rageW),b.browDownR=Math.max(b.browDownR||0,this.rageW)),this.has(\"noseSneerL\")&&(b.noseSneerL=Math.max(b.noseSneerL||0,this.rageW*.7),b.noseSneerR=Math.max(b.noseSneerR||0,this.rageW*.7)),b.ee=Math.max(b.ee||0,this.rageW*.35)}}",'this.rageW=0;');
   // Replace the old provider cache and its independent change listeners.

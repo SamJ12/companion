@@ -26,6 +26,19 @@ async function launch() {
     code = code.replace(before,()=>after);
   };
   replace('dt=Be.get("brain",{provider:"demo",key:"",base:"",model:""})','dt=betaBrain.load(betaProfile)');
+
+  // V5.4: isolate each dance round and release shared audio before replay.
+  replace("kill(){try{this.el.pause()}catch{}if(this.P.url===this.url){","kill(){if(this.P.url!==this.url)return;try{this.el.pause()}catch{}if(this.P.url===this.url){");
+  replace("function Ye(){r.over=!0;","function Ye(){const finishedRound=r;r.over=!0;");
+  replace("if(!r?.over)return;n.root.classList.remove(\"on\")","if(r!==finishedRound||!r.over)return;n.root.classList.remove(\"on\")");
+  replace("r.synth?.kill(),t.setParty(!1)","r.synth?.kill(),r.synth=null,t.setParty(!1)");
+  replace("setTimeout(()=>{jt.textContent=Yt.replace","setTimeout(()=>{if(r!==finishedRound||!n.end.classList.contains(\"on\"))return;jt.textContent=Yt.replace");
+  replace("setTimeout(()=>i.confetti?.(3e3),1300)","setTimeout(()=>{if(r===finishedRound&&n.end.classList.contains(\"on\"))i.confetti?.(3e3)},1300)");
+  replace("r.synth.fadeOut(.35);let q=r.synth;setTimeout(()=>q.kill(),500)","let q=r.synth;if(r.file)q.kill();else{q.fadeOut(.35);setTimeout(()=>q.kill(),500)}");
+  replace("let B=r.id;if(s||","let B=r;if(s||");
+  replace("!(!r||r.id!==B)","r===B");
+  replace("try{await r.file.start()}catch{i.toast","try{await r.file.start();if(r!==B)return}catch{if(r!==B)return;i.toast");
+  replace("r.sched=setInterval(Q,40),Q();r.run=!0,Te()","r.sched=setInterval(Q,40);r.run=!0,Q(),Te()");
   // Replace the old provider cache and its independent change listeners.
   const keyStart=code.indexOf('dt.saved=dt.saved||{};');
   const keyEnd=code.indexOf('U("#base").addEventListener("input",_f)',keyStart);

@@ -1419,23 +1419,17 @@ body.dance #caption{opacity:0!important}
 
 /* Fluid Music Library: compositor-friendly, native-feeling record dismissal. */
 #rhpick .rflow{touch-action:none}
-#rhpick .cv{translate:0 var(--delete-lift,0px);scale:var(--delete-scale,1);transition:translate .42s cubic-bezier(.2,1.5,.45,1),scale .42s cubic-bezier(.2,1.5,.45,1)}
-#rhpick .cv.swipe-delete{transition:none;z-index:999!important;-webkit-box-reflect:none}
 #rhpick .cv.swipe-origin{visibility:hidden}
-#rhpick .rh-swipe-shade{position:absolute;inset:0;z-index:2;background:#09060f;opacity:var(--swipe-dim,0);pointer-events:none!important;transition:opacity .3s ease}
+#rhpick .rh-swipe-shade{position:absolute;inset:0;z-index:20;background:#09060f;opacity:var(--swipe-dim,0);pointer-events:none!important;transition:opacity .3s ease}
 #rhpick.swipe-hint .rh-swipe-shade{transition:none}
-#rhpick.swipe-hint .rflow{z-index:3}
-#rhpick.swipe-hint .cv:not(.swipe-delete) .art{opacity:calc(1 - var(--swipe-progress,0)*.78);transition:opacity .12s linear}
-#rhpick .rh-delete-hint{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);translate:-50% 10px;opacity:0;display:grid;justify-items:center;gap:11px;white-space:nowrap;color:#f9f2ff;pointer-events:none!important;transition:opacity .2s,translate .3s var(--ease);z-index:4}
+#rhpick .rh-delete-hint{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);translate:-50% 10px;opacity:0;display:grid;justify-items:center;gap:11px;white-space:nowrap;color:#f9f2ff;pointer-events:none!important;transition:opacity .2s,translate .3s var(--ease);z-index:22}
 #rhpick.swipe-hint .rh-delete-hint{opacity:1;translate:-50% 0}
-#rhpick .rh-swipe-track{width:44px;height:4px;border-radius:8px;background:#ffffff28;overflow:hidden;display:block}
-#rhpick .rh-swipe-track i{display:block;width:100%;height:100%;border-radius:8px;background:#fff;transform:scaleX(var(--swipe-progress,0));transform-origin:left}
 #rhpick .rh-swipe-label{font:500 13px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:.01em}
 #rhpick .rh-delete{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:#fff;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;box-sizing:border-box}
 #rhpick .rh-delete:not([open]){display:none}
 #rhpick .rh-delete[open]{display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
 #rhpick .rh-delete::backdrop{background:transparent}
-#rhpick .rh-delete-shade{position:absolute;inset:0;background:rgba(8,6,13,.84);pointer-events:auto}
+#rhpick .rh-delete-shade{position:absolute;inset:0;background:rgba(8,6,13,.96);pointer-events:auto}
 #rhpick .rh-delete-stage{position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:15px;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box;pointer-events:none}
 #rhpick .rh-delete-preview{position:relative;flex:none;width:min(208px,48vw,30vh);aspect-ratio:1;border-radius:18px;box-shadow:0 22px 56px #0009,0 0 40px rgba(180,140,230,.12);transform-origin:center;will-change:transform,opacity}
 #rhpick .rh-delete-preview .art{position:absolute;inset:0;overflow:hidden;border-radius:inherit;background:linear-gradient(145deg,#554066,#20182e);box-shadow:inset 0 0 0 1px #ffffff20}
@@ -1459,6 +1453,37 @@ body.dance #caption{opacity:0!important}
 #rhpick .rh-delete-actions [data-remove-cancel]{color:#fff;background:rgba(255,255,255,.085)}
 #rhpick .rh-delete-actions button:disabled{opacity:.5}
 @media(max-height:560px){#rhpick .rh-delete-sheet{padding:9px 18px 12px;max-height:72%}#rhpick .rh-delete-grabber{margin-bottom:8px}#rhpick .rh-delete-caption{display:none}#rhpick .rh-delete h2{font-size:20px}#rhpick .rh-delete-detail{margin:7px 0 12px}#rhpick .rh-delete-preview{width:min(135px,30vw,24vh)}#rhpick .rh-delete-eyebrow{display:none}}
+
+/* A temporary cover moves; the real carousel never receives a lift transform. */
+#rhpick .rh-drag-cover{position:fixed;z-index:21;pointer-events:none!important;border-radius:15px;transform-origin:center;will-change:transform;box-shadow:0 22px 60px #0008}
+#rhpick .rh-drag-cover[hidden]{display:none}
+#rhpick .rh-drag-cover .art{position:absolute;inset:0;overflow:hidden;border-radius:inherit;background:#241834}
+#rhpick .rh-drag-cover canvas{position:absolute;inset:0;width:100%;height:100%}
+#rhpick .rh-delete-hint{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 12%);font:500 13px Familjen,system-ui,sans-serif}
+#rhpick.swipe-hint:not(.swipe-armed) .rh-delete-hint{opacity:0}
+#rhpick .rh-delete-sheet{border:1px solid rgba(255,255,255,.23);background:linear-gradient(155deg,rgba(82,60,107,.87),rgba(40,29,58,.96) 51%,rgba(28,20,43,.98));box-shadow:inset 0 1px 0 #ffffff24,0 24px 64px #0009,0 0 36px #a06ecb12}
+#rhpick .rh-delete h2{font:600 26px/1.12 Fredoka,ui-rounded,system-ui,sans-serif;letter-spacing:-.02em}
+#rhpick .rh-delete-caption{font:600 10px Familjen,system-ui,sans-serif;letter-spacing:.22em;color:#e2caef}
+#rhpick .rh-delete-actions{gap:9px}
+#rhpick .rh-delete-actions button{border-radius:24px;font:600 15px var(--dp);min-height:48px}
+#rhpick .rh-delete-actions [data-remove-confirm]{color:#ffd7e3;background:linear-gradient(180deg,#ff91b526,#bd4f7621);border:1px solid #ffc0d450;box-shadow:inset 0 1px 0 #ffffff19}
+#rhpick .rh-delete-actions [data-remove-cancel]{color:#a84a80;background:linear-gradient(180deg,#fff,#f9eefa);border:1px solid #fff;box-shadow:0 6px 22px #f2b8df24}
+#rhpick .rinfo .rm{padding:3px 13px;font-size:11px;line-height:15px;margin-top:3px}
+#rhpick .rinfo{top:min(calc(42.5% + 262px),calc(100% - env(safe-area-inset-bottom,0px) - 178px))}
+#rhpick .rflow{top:min(42.5%,calc(100% - env(safe-area-inset-bottom,0px) - 440px))}
+#rhpick .rph{top:calc(min(42.5%,100% - env(safe-area-inset-bottom,0px) - 440px) - 35px)}
+#rhend .rhbtns{display:flex;flex-direction:column;gap:8px;width:100%;max-width:380px}
+#rhend .rhbtns button{display:flex;align-items:center;justify-content:center;gap:9px;height:46px;font:600 15px var(--dp);letter-spacing:.005em;border-radius:24px;transition:transform .3s var(--sp),background .2s}
+#rhend .rhbtns svg{width:18px;height:18px;flex:none}
+#rhend .rhbtns button.on{height:49px;color:#ae548c;background:linear-gradient(180deg,#fff 0%,#fff5fc 50%,#f6dfef 100%);border:1px solid #fff;box-shadow:inset 0 1px 0 #fff,0 5px 22px #fda4d333}
+#rhend .rh-secondary{display:grid;grid-template-columns:1.45fr 1fr;gap:3px;border-radius:25px;padding:3px;border:1px solid #ffffff35;background:linear-gradient(160deg,#ffffff1f,#ffffff0b);box-shadow:inset 0 1px 0 #ffffff12}
+#rhend .rh-secondary button{height:40px;border:0;background:transparent;color:#f5e8fa;font-size:14px}
+#rhend .rh-secondary button+button{border-left:1px solid #ffffff16;border-radius:0 21px 21px 0}
+#rhend .rh-secondary button:active{background:#ffffff12}
+#rhend.on .rhbtns{animation:rh-controls-in .6s var(--ease) both}
+@keyframes rh-controls-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(max-height:740px){#rhend{padding-top:calc(var(--st) + 26px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 13px)}#rhend .rpol{width:min(53vw,218px,27vh)}#rhend .rfs b{font-size:35px}#rhend .rsay{margin-top:6px;font-size:13px}#rhend .rgr{margin-bottom:8px;gap:5px}#rhend .rgr span{padding:6px 0}#rhend .rhbtns{gap:6px}#rhend .rhbtns button.on{height:45px}#rhend .rh-secondary button{height:36px}}
+@media(max-height:580px){#rhend{overflow-y:auto}#rhend .rgr{margin-top:8px}#rhpick .rflow{top:max(70px,calc(100% - 410px))}#rhpick .rinfo{top:calc(100% - 163px)}#rhpick .rph{top:35px}}
 </style>
 <style>
 #key-wrap{display:block;position:relative}
@@ -1637,7 +1662,7 @@ body.dance #caption{opacity:0!important}
       <label><span class="lt"><i class="ico" style="--ic:#ff9f0a"><svg viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></i>Volume<span class="mq" id="muname" hidden><span class="mqi"></span></span></span><input type="range" id="muvol" min="0" max="0.4" step="0.01"></label></div>
     <div class="grp"><h3><i class="ico" style="--ic:#ff3b30"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></i>Reset this device</h3><button type="button" class="btn" id="hardreset">Erase everything on this device</button><p class="note">Removes all characters, chats, keys and settings from this device only, and starts fresh. Other devices are not touched.</p></div>
     <div class="grp"><h3><i class="ico" style="--ic:#34c759"><svg viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></svg></i>Check keys</h3><p class="note">Check your Brain service for Talk, hands-free and text. The result tells you whether it was saved.</p><button type="button" class="btn ghost" id="check">Check my keys</button><button type="button" class="btn ghost" style="margin-top:8px" id="key-other" hidden>Check other saved Claude key</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
-    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · Natural Gestures V5.4.6 · Fluid Music Library · Welcome V1 · Smart Brain V1</footer>
+    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · Natural Gestures V5.4.7 · Fluid Library & Results · Welcome V1 · Smart Brain V1</footer>
   </div>
 </section>
 
@@ -1677,7 +1702,7 @@ body.dance #caption{opacity:0!important}
   }
 })();
 </script>
-<script type="module" src="beta/start.js?v=music546"></script>
+<script type="module" src="beta/start.js?v=music547"></script>
 <script type="module" src="beta/emotions.js?v=541"></script>
 </body>
 </html>

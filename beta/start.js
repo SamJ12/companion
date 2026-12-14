@@ -55,6 +55,37 @@ async function launch() {
   replace("!(!r||r.id!==B)","r===B");
   replace("try{await r.file.start()}catch{i.toast","try{await r.file.start();if(r!==B)return}catch{if(r!==B)return;i.toast");
   replace("r.sched=setInterval(Q,40),Q();r.run=!0,Te()","r.sched=setInterval(Q,40);r.run=!0,Q(),Te()");
+  // V5.4.4: keep every effect and musical layer; release per-note audio and reuse frame scratch storage.
+  replace("this.noise=f}setTempo(e)","this.noise=f;this._danceBus=[this.out,n,this.filt,this.drums,this.duck,this.music,this.line,this.rev,a,l,this.dly,c,h,u,d];this._danceGroups=new Set();this._danceDead=false}setTempo(e)");
+  replace("kill(){try{this.out.disconnect()}catch{}}_env(","kill(){if(this._danceDead)return;this._danceDead=true;for(const group of this._danceGroups)this._danceDispose(group,true);for(const node of this._danceBus){try{node.disconnect()}catch{}}this._danceBus.length=0;this.noise=null}_danceDispose(group,stop=false){if(group.disposed)return;group.disposed=true;this._danceGroups.delete(group);for(const node of group.nodes){if(stop&&typeof node.stop===\"function\"){try{node.stop()}catch{}}try{node.disconnect()}catch{}}group.nodes.length=0}_danceNode(node){const group=this._danceEvent;if(group){group.nodes.push(node);if(typeof node.stop===\"function\"){group.live++;node.addEventListener(\"ended\",()=>{if(--group.live===0)this._danceDispose(group)},{once:true})}}return node}_env(");
+  replace("let a=this.ctx.createOscillator();return a.type=e","let a=this._danceNode(this.ctx.createOscillator());return a.type=e");
+  replace("let r=this.ctx.createBufferSource();return r.buffer=this.noise","let r=this._danceNode(this.ctx.createBufferSource());return r.buffer=this.noise");
+  replace("play(e,t){let n=this.ctx,r=e.k,s=e.v??1;","play(e,t){if(this._danceDead)return;const group={nodes:[],live:0,disposed:false};this._danceGroups.add(group);this._danceEvent=group;try{this._dancePlay(e,t)}catch(err){this._danceDispose(group,true);throw err}finally{this._danceEvent=null;if(!group.live)this._danceDispose(group)}}_dancePlay(e,t){let n=this.ctx,r=e.k,s=e.v??1;");
+  replace("function k(){if(!n?.pick.classList.contains(\"on\")){x.raf=0;return}x.raf=requestAnimationFrame(k);let V=performance.now()","function k(){if(!n?.pick.classList.contains(\"on\")){x.raf=0;return}x.raf=requestAnimationFrame(k);const previous=x.pos;let V=performance.now()");
+  replace("x.pos=x.target,x.vel=0)}R()}function M(V,q)","x.pos=x.target,x.vel=0)}if(x.pos!==previous||x.drag||x._drawn!==x.pos){R();x._drawn=x.pos}}function M(V,q)");
+  replace("let ln=[];for(let Ce=Math.max(0,L-6)","let ln=r._visibleNotes||(r._visibleNotes=[]);ln.length=0;for(let Ce=Math.max(0,L-6)");
+  replace("ut=(Ut,Mn)=>{let Gt=[],lt=[];for(let wn=0;wn<=it;wn++){let Ht=me*wn/it,Nn=ge(Ht),hr=ve(Ce,Nn.s),Jn=It*.38*Nn.s*Ut,ur=Math.pow(Math.min(1,(me-Ht)/.1),.6),vn=Math.min(1,Ht/.03+.4),wi=Math.sin(Ht*Ze-pt*Xe*2+Mn)*Ue*Nn.s,kr=Math.sin(Ht*Ze*.6-pt*Xe*1.3+Mn*1.7)*Ue*.45*Nn.s;Gt.push([hr-(Jn+kr)*ur*vn+wi,Nn.y]),lt.push([hr+(Jn+kr)*ur*vn+wi,Nn.y])}C.beginPath(),Gt.forEach(([wn,Ht],Nn)=>Nn?C.lineTo(wn,Ht):C.moveTo(wn,Ht));for(let wn=lt.length-1;wn>=0;wn--)C.lineTo(lt[wn][0],lt[wn][1]);C.closePath()}","scratch=r._holdGeometry||(r._holdGeometry=new Float64Array(45*9)),ut=(Ut,Mn)=>{C.beginPath();for(let wn=0;wn<=it;wn++){const idx=wn*9;if(Mn===0){let Ht=me*wn/it,Nn=ge(Ht);scratch[idx]=Ht;scratch[idx+1]=Nn.s;scratch[idx+2]=Nn.y;scratch[idx+3]=ve(Ce,Nn.s);scratch[idx+4]=Math.pow(Math.min(1,(me-Ht)/.1),.6);scratch[idx+5]=Math.min(1,Ht/.03+.4)}const Ht=scratch[idx],ss=scratch[idx+1],y=scratch[idx+2],hr=scratch[idx+3],Jn=It*.38*ss*Ut,ur=scratch[idx+4],vn=scratch[idx+5],wi=Math.sin(Ht*Ze-pt*Xe*2+Mn)*Ue*ss,kr=Math.sin(Ht*Ze*.6-pt*Xe*1.3+Mn*1.7)*Ue*.45*ss,left=hr-(Jn+kr)*ur*vn+wi;scratch[idx+6]=hr+(Jn+kr)*ur*vn+wi;wn?C.lineTo(left,y):C.moveTo(left,y)}for(let wn=it;wn>=0;wn--)C.lineTo(scratch[wn*9+6],scratch[wn*9+2]);C.closePath()}");
+  replace("let q=new D,C=new D,re=new D,B=new D,G={leaving:0,w:0,init:!1,punch:0}","let q=new D,C=new D,re=new D,B=new D,crewQuat=new Ne,crewForward=new D,crewTarget=new D,crewPos=new D,crewGlideP=new D,crewGlideL=new D,crewLook=new D,crewFever=[[\"orbit\",2],[\"low\",2],[\"orbitR\",2],[\"lowL\",2]],G={leaving:0,w:0,init:!1,punch:0}");
+  replace("getWorldQuaternion(new Ne),gt=xt?new D(0,0,1).applyQuaternion(xt):null","getWorldQuaternion(crewQuat),gt=xt?crewForward.set(0,0,1).applyQuaternion(xt):null");
+  replace("ut=r.fever?[[\"orbit\",2],[\"low\",2],[\"orbitR\",2],[\"lowL\",2]]:V6[Nt.n]","ut=r.fever?crewFever:V6[Nt.n]");
+  replace("pt=nt.head?new D(B.x,B.y-.04,B.z):new D(re.x*.7,Mt,re.z*.5)","pt=nt.head?crewTarget.set(B.x,B.y-.04,B.z):crewTarget.set(re.x*.7,Mt,re.z*.5)");
+  replace("te=new D(Math.sin(dn)*Math.cos(Ce),Math.sin(Ce),Math.cos(dn)*Math.cos(Ce)).multiplyScalar(It).add(pt)","te=crewPos.set(Math.sin(dn)*Math.cos(Ce),Math.sin(Ce),Math.cos(dn)*Math.cos(Ce)).multiplyScalar(It).add(pt)");
+  replace("fe=G.from.p.clone().lerp(te,it),me=G.from.l.clone().lerp(pt,it)","fe=crewGlideP.copy(G.from.p).lerp(te,it),me=crewGlideL.copy(G.from.l).lerp(pt,it)");
+  replace("G.cur={p:fe.clone(),l:me.clone(),f:ae},G.w=","G.cur||(G.cur={p:new D,l:new D,f:0}),G.cur.p.copy(fe),G.cur.l.copy(me),G.cur.f=ae,G.w=");
+  replace("let Ze=t.camLook.clone().lerp(me,Ue)","let Ze=crewLook.copy(t.camLook).lerp(me,Ue)");
+  replace("Promise.race([Promise.all(ct),new Promise(nt=>setTimeout(nt,450))]).then(()=>{try{Me(Ee,He)","Promise.race([Promise.all(ct),new Promise(nt=>setTimeout(nt,450))]).then(()=>{if(r!==finishedRound)return;try{Me(Ee,He)");
+  replace("if(r!==finishedRound||!r.over)return;n.root.classList.remove(\"on\")","if(r!==finishedRound||!r.over)return;n.cv.width=n.cv.height=1;n.root.classList.remove(\"on\")");
+  replace("r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r=null,n.root.classList.remove(\"on\")","r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r.photo&&(r.photo.width=r.photo.height=1),n.cv.width=n.cv.height=1,r=null,n.root.classList.remove(\"on\")");
+  // Instrument only the synthesizer's per-note allocations, not the shared AudioContext.
+  {
+    const begin=code.indexOf('_dancePlay(e,t){'),end=code.indexOf('missLine(e){',begin);
+    if(begin<0||end<begin)throw Error('Dance synth missing');
+    const original=code.slice(begin,end);
+    const tracked=original.replace(/n\.create(?:Gain|BiquadFilter|BufferSource|Oscillator)\(\)/g,m=>'this._danceNode('+m+')');
+    if(tracked===original)throw Error('Dance nodes missing');
+    code=code.slice(0,begin)+tracked+code.slice(end);
+  }
+
   // V5.4.2: cancel stale dance returns when a performance ends or changes.
   replace("stopPerform(){this.performing&&","stopPerform(){this.dmBack=null;this.performing&&");
   replace("danceTo(e,t=1,n=.8){return","danceTo(e,t=1,n=.8){this.dmBack=null;return");

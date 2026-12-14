@@ -1,7 +1,7 @@
 import * as smart from './smart-brain.js?v=536';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=flow53';
+import { Voice as BaseVoice } from './voice.js?v=543';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
 import * as contact from './contact.js?v=flow52';
@@ -26,6 +26,22 @@ async function launch() {
     code = code.replace(before,()=>after);
   };
   replace('dt=Be.get("brain",{provider:"demo",key:"",base:"",model:""})','dt=betaBrain.load(betaProfile)');
+
+  // V5.4.3 Optimization Test: retain visual settings, free temporary resources.
+  replace("if(Rr)return!1;Rr=!0,De.stop()","if(Rr){if(n.startsWith(\"blob:\"))URL.revokeObjectURL(n);return!1}Rr=!0,De.stop()");
+  replace("n.friendly?7e3:void 0),!1}}var qc=","n.friendly?7e3:void 0),!1}finally{if(typeof i===\"string\"&&i.startsWith(\"blob:\")&&i!==a2)URL.revokeObjectURL(i)}}var qc=");
+  replace("let e=this.vrm.scene;this.scene.remove(e)","let e=this.vrm.scene;this.mixer?.stopAllAction();this.mixer?.uncacheRoot(e);this.scene.remove(e)");
+  replace("return{g:K,f:(0,Md.decompressFrames)(K,!0)}","return{g:{lsd:{width:K.lsd.width,height:K.lsd.height}},f:K.frames.filter(frame=>frame.image).map(frame=>{const {patch,dims,delay,disposalType}=Md.decompressFrame(frame,K.gct,!0);return{patch,dims,delay,disposalType}})}");
+  replace("})||n!==this.bdAnim)return;m.play()","})||n!==this.bdAnim){m.pause();m.removeAttribute(\"src\");m.load();return}m.play()");
+  replace("let x=()=>{m.play().catch(()=>{}),removeEventListener(\"pointerdown\",x)}","let x=()=>{if(this.bdVideo===m)m.play().catch(()=>{});removeEventListener(\"pointerdown\",x)}");
+  replace("function E4(){an.el&&(an.el.pause(),URL.revokeObjectURL(an.el.src))","function betaReleaseMusic(el,gain){if(!el)return;const url=el.src;try{el.pause();el.__betaSource?.disconnect();gain?.disconnect();el.removeAttribute(\"src\");el.load()}catch{}URL.revokeObjectURL(url)}function E4(){an.el&&betaReleaseMusic(an.el,an.gain)");
+  replace("else{e.pause(),URL.revokeObjectURL(e.src);return}setTimeout(()=>{try{e.pause(),t.disconnect()}catch{}URL.revokeObjectURL(e.src)},i*1e3+300)","else{betaReleaseMusic(e,t);return}setTimeout(()=>betaReleaseMusic(e,t),i*1e3+300)");
+  replace("e.createMediaElementSource(i.el).connect(i.gain).connect(e.destination)","(i.el.__betaSource=e.createMediaElementSource(i.el)).connect(i.gain).connect(e.destination)");
+  replace("function F4(i){return new Promise(e=>{let t=document.createElement(\"video\");t.muted=!0,t.playsInline=!0,t.preload=\"auto\",t.src=i,t.onloadeddata=()=>{let n=document.createElement(\"canvas\");n.width=Math.min(640,t.videoWidth),n.height=Math.round(n.width*t.videoHeight/t.videoWidth),n.getContext(\"2d\").drawImage(t,0,0,n.width,n.height),e(n.toDataURL(\"image/jpeg\",.8))},t.onerror=()=>e(i),setTimeout(()=>e(i),6e3)})}","function F4(i){return new Promise(e=>{let t=document.createElement(\"video\"),done=false,timer;const finish=value=>{if(done)return;done=true;clearTimeout(timer);t.onloadeddata=t.onerror=null;try{t.pause();t.removeAttribute(\"src\");t.load()}catch{}e(value)};t.muted=true;t.playsInline=true;t.preload=\"auto\";t.onloadeddata=()=>{let n=document.createElement(\"canvas\");try{n.width=Math.min(640,t.videoWidth);n.height=Math.round(n.width*t.videoHeight/t.videoWidth);n.getContext(\"2d\").drawImage(t,0,0,n.width,n.height);finish(n.toDataURL(\"image/jpeg\",.8))}catch{finish(i)}finally{n.width=n.height=0}};t.onerror=()=>finish(i);timer=setTimeout(()=>finish(i),6000);t.src=i})}");
+  replace("let e=U(\"#confetti\"),t=e.getContext(\"2d\"),n=","let e=U(\"#confetti\"),token=e.__betaConfetti=(e.__betaConfetti||0)+1,t=e.getContext(\"2d\"),n=");
+  replace("(function u(d){let f=d-c,p=Math.min(4,(d-h)/16.7)","(function u(d){if(e.__betaConfetti!==token)return;let f=d-c,p=Math.min(4,(d-h)/16.7)");
+  replace("f<i?requestAnimationFrame(u):t.clearRect(0,0,r,s)})(c)","f<i?requestAnimationFrame(u):(e.width=e.height=1)})(c)");
+  replace("r.sh&&s.mapSize.x!==r.sh&&(s.mapSize.set(r.sh,r.sh),s.map?.dispose(),s.map=null)","(!r.sh&&s.map)&&(s.map.dispose(),s.map=null),r.sh&&s.mapSize.x!==r.sh&&(s.mapSize.set(r.sh,r.sh),s.map?.dispose(),s.map=null)");
 
   // V5.4: isolate each dance round and release shared audio before replay.
   replace("kill(){try{this.el.pause()}catch{}if(this.P.url===this.url){","kill(){if(this.P.url!==this.url)return;try{this.el.pause()}catch{}if(this.P.url===this.url){");

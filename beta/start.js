@@ -1,4 +1,4 @@
-import * as smart from './smart-brain.js?v=557';
+import * as smart from './smart-brain.js?v=565';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
 import { Voice as BaseVoice } from './voice.js?v=561';
@@ -17,7 +17,7 @@ const Voice = motion.withReactions(BaseVoice);
 // Pin the original build so unrelated production releases cannot change these integration points.
 async function launch() {
   window.__betaBootStage='Downloading app engine';
-  const response = await fetch(new URL('./base.js?v=554', import.meta.url),{cache:'no-store'});
+  const response = await fetch(new URL('./base.js?v=565', import.meta.url),{cache:'no-store'});
   if(!response.ok)throw Error('Engine download failed');
   const bytes = await response.arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
@@ -212,7 +212,7 @@ async function launch() {
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.6.4 · Reverted to V5.6.1';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.6.5 · Character Life Engine';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     demo.add(new Option('Wide stance · 20–30 s','wide-stance'));

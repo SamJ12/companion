@@ -22,7 +22,7 @@ async function launch() {
   const bytes = await response.arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
     b => b.toString(16).padStart(2,'0')).join('');
-  if (hash !== '698b7308d99105429cc31ee48c17d5fb8281a3c6c09a4c9bd6bbe2e88f4d821d') throw Error('Unexpected base build');
+  if (hash !== '9a58dda7372bb808827248690307d486647fc1c07702904014eb80ba011a69df') throw Error('Unexpected base build');
   window.__betaBootStage='Preparing app engine';
   let code = installWelcome(new TextDecoder().decode(bytes));
   const replace = (before,after) => {

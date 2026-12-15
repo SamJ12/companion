@@ -94,12 +94,12 @@ export function begin(a,text,duration,buffer,starts){
   // The captured library is used selectively; the procedural gesture engine
   // remains the default and continues to own movement on other lines.
   library(a,s);
-  const captureChance=s.line.soft?.34:s.line.strong?.26:s.line.question?.30:.24;
+  const captureChance=s.line.soft ? 0.34 : s.line.strong ? 0.26 : s.line.question ? 0.30 : 0.24;
   const longLine=s.line.duration>=6.2;
-  s.line.animationMode=s.bank?.length&& !s.line.quiet && s.line.duration>=2.4 &&
-    Math.random()<Math.min(.42,captureChance+(longLine?.08:0)) ? 'captured':'dynamic';
-  if(s.line.animationMode==='captured')s.line.pending=[];
+  s.line.animationMode=a.animActive&&a.mixer&&s.bank?.length&&!s.line.quiet&&s.line.duration>=2.4&&
+    Math.random()<Math.min(0.42,captureChance+(longLine ? 0.08 : 0)) ? 'captured':'dynamic';
   schedule(s,s.line);
+  if(s.line.animationMode==='captured'){s.line.pending=[];s.act=null;}
   s.line.time=0;
   s.line.cursor=0;
 
@@ -218,7 +218,7 @@ function choose(s,line){
   s.recent.unshift(next.name);s.recent.length=Math.min(3,s.recent.length);
   next.t=next.start;next.age=0;next.rate=pace(line,line.mode)*(.95+Math.random()*.10);
   next.captured=line?.animationMode==='captured';
-  next.gain*=line.soft ? .82:(next.captured?.88:1);
+  next.gain*=line.soft ? .82:(next.captured ? 0.88 : 1);
   s.layers.push(next);
 }
 

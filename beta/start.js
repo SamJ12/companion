@@ -1,12 +1,12 @@
 import * as smart from './smart-brain.js?v=536';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=543';
+import { Voice as BaseVoice } from './voice.js?v=550';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=flow51';
-import * as body from './conversation.js?v=flow53';
+import * as body from './conversation.js?v=550';
 import * as motion from './performance.js?v=541';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
@@ -197,6 +197,13 @@ async function launch() {
     };
     toggle.checked=avatar.flow=settings.getItem('conversationMotion')!=='off';
     const demo=document.querySelector('#gesture-demo');
+    const label=document.createElement('label');label.textContent='Gesture speed';
+    const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
+    for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
+    label.append(paceSelect);demo.closest('label').before(label);
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.5.0 Gesture Harmony · Experimental beta';
+    avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
+    paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     demo.add(new Option('Wide stance · 20–30 s','wide-stance'));
     for(const [id,title] of Object.entries(body.names))demo.add(new Option(title,id));
     glances.disabled=demo.disabled=!avatar.flow;
@@ -205,7 +212,7 @@ async function launch() {
       if(!kind)return;
       avatar.studioHome();
       if(kind==='wide-stance')stance.preview(avatar);
-      else body.preview(avatar,kind);
+      else body.preview(avatar,kind,avatar.gesturePace);
     };
     toggle.onchange=()=>{
       avatar.flow=toggle.checked;

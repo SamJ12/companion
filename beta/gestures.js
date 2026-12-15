@@ -1,5 +1,7 @@
 import {shapeHand,route} from './hands.js?v=flow4';
-import {phrases} from './phrases.js?v=flow4';
+import {phrases as originalPhrases} from './phrases.js?v=flow4';
+import {choreography,pace,planActs,supportValues} from './choreography.js?v=550';
+const phrases={...choreography,...originalPhrases};
 // Original upper-body poses. Positions are relative to the performer's
 // shoulders, measured in arm lengths. A gesture has its own clock, which
 // continues through silences, word boundaries and changes of expression.
@@ -39,52 +41,30 @@ export function intention(text,duration,emotion,starts){
     if(!hit)continue;
     const index=hit.index+hit[0].lastIndexOf(' ')+1;
     const at=starts?.[index]??duration*index/text.length;
-    if(marks.every(m=>Math.abs(m.at-at)>4.1))marks.push({kind,at});
+    if(marks.every(m=>Math.abs(m.at-at)>1.6))marks.push({kind,at});
   }
   marks.sort((a,b)=>a.at-b.at);
   const shortReply=/^(sure|right|yeah|yes|yep|no|nope|okay|ok|thanks|thank you|good|nice|perfect|great|absolutely|exactly|of course|danke|ja|genau|natürlich)[!.?,…\s]*$/i.test(text.trim());
   if(greeting||shortReply||(/^(hey|hi|hello|hallo)\b/i.test(text.trim())&&words.length<=4)||(!marks.length&&(small||duration<1.05)))return {quiet:true,greeting:true};
   let kind=marks[0]?.kind;
-  if(!kind&&duration>=2.4){
-    if(emotion==='angry')kind='fold';
+  if(!kind&&duration>=1.65){
+    if(emotion==='angry')kind='emphasis';
     else if(emotion==='love')kind='heart';
     else if(emotion==='surprised'||/[?？]/.test(text))kind='offer';
   }
   return {kind,marks,quiet:false};
 }
-export function schedule(s,line){
-  if(line.quiet)return;
-  let kind=line.kind;
-  // Leave some sentences entirely to the underlying performance.
-  if(!kind&&line.duration>3.1&&Math.random()<.54){
-    const pool=line.soft?['heart','clasp','turn','settle']:
-      line.strong?['cut','explain','frame','gather']:['turn','frame','flourish','balance','offer','explain','idea'];
-    const options=pool.filter(x=>x!==s.previous);
-    kind=options[Math.floor(Math.random()*options.length)];
-  }
-  if(!kind)return;
-  const marks=line.marks?.length?line.marks:[{kind,at:line.duration*.38}];
-  line.pending=[];
-  for(const mark of marks){
-    let target=mark.at,distance=.45;
-    for(const g of line.gestures){
-      const offset=Math.abs(g.t-mark.at);
-      if(offset<distance){target=g.t;distance=offset;}
-    }
-    const lead=phrases[mark.kind]?.keys[2][0]??.84;
-    const start=Math.max(.16,target-Math.min(1.12,lead));
-    if(s.age+start<(s.after||0)&&!line.marks?.length)continue;
-    line.pending.push({kind:mark.kind,start});
-  }
-}
-export function startAct(s,kind,preview=false){
+export function schedule(s,line){line.pending=planActs(line,s.previous,phrases);}
+export function startAct(s,kind,preview=false,planned=null){
   if(!Object.hasOwn(names,kind))return;
   const hold=({explain:3.45,fold:3.1,clasp:2.2,scratch:1.55,wait:1.05,point:1,idea:1.25,heart:1.82})[kind]??1.4;
   const path=phrases[kind];
-  const rise=kind==='scratch'||kind==='fold'?1.1:.82;
-  const release=path?path.keys.at(-1)[0]-.48:rise+hold+Math.random()*.38;
-  const tempo=preview?1:path?(s.line?.soft ? .92:s.line?.strong?1.07:1)*(.97+Math.random()*.06):1;
-  s.act={kind,age:0,rise,release,side:Math.random()<.54?1:-1,preview,tempo,path};
+  const rise=kind==='scratch'||kind==='fold'?.82:(path?.keys[1]?.[0]??.48);
+  const release=path?Math.max(rise+.18,path.keys.at(-1)[0]-.32):rise+Math.min(hold,kind==='explain'?2.65:kind==='fold'?2.3:1.25);
+  const tempo=planned?.tempo??pace(s.line,typeof preview==='string'?preview:'auto');
+  const side=s.leadSide&&Math.random()<.66?s.leadSide:(Math.random()<.55?1:-1);
+  s.leadSide=side;
+  s.act={kind,age:0,rise,release,side,preview,tempo,path,power:planned?.power??.55};
   s.previous=kind;s.lastStart=s.age;
   s.after=s.age+release/tempo+1.5+Math.random()*1.3;
 }
@@ -99,10 +79,14 @@ function solve(arm,goal,pole,direction,palm,side,S,weight){
   const a=shoulder.distanceTo(elbow),b=elbow.distanceTo(wrist);
   if(!(a>1e-5&&b>1e-5))return;
   const ray=goal.clone().sub(shoulder);
-  const d=Math.min((a+b)*.975,Math.max(ray.length(),Math.abs(a-b)+.09*(a+b)));
+  if(ray.lengthSq()<1e-9)return;
+  const d=Math.min((a+b)*.955,Math.max(ray.length(),Math.abs(a-b)+.15*(a+b)));
   ray.normalize();
   const x=(a*a+d*d-b*b)/(2*d);
-  const out=pole.addScaledVector(ray,-ray.dot(pole)).normalize();
+  const out=pole.addScaledVector(ray,-ray.dot(pole));
+  if(out.lengthSq()<1e-5)out.copy(elbow).sub(shoulder).addScaledVector(ray,-elbow.clone().sub(shoulder).dot(ray));
+  if(out.lengthSq()<1e-5)return;
+  out.normalize();
   const u=ray.clone().multiplyScalar(x).addScaledVector(out,Math.sqrt(Math.max(0,a*a-x*x)));
   const f=ray.multiplyScalar(d).sub(u).normalize();
   u.normalize();
@@ -133,8 +117,18 @@ function solve(arm,goal,pole,direction,palm,side,S,weight){
   }
   const Y=bend.multiplyScalar(-side);
   aim(upper,u.multiplyScalar(side*S),Y,lower);
+  const fore=f.clone().normalize();
   aim(lower,f.multiplyScalar(side*S),Y,hand);
-  aim(hand,direction.normalize().multiplyScalar(side*S),palm.negate(),null);
+  direction.normalize();
+  const dot=Math.max(-1,Math.min(1,fore.dot(direction))),limit=1.26;
+  if(dot<Math.cos(limit)){
+    const tangent=direction.clone().addScaledVector(fore,-dot);
+    if(tangent.lengthSq()<1e-6)tangent.copy(Y).addScaledVector(fore,-Y.dot(fore));
+    direction.copy(fore).multiplyScalar(Math.cos(limit)).addScaledVector(tangent.normalize(),Math.sin(limit));
+  }
+  const palmAxis=palm.negate();palmAxis.addScaledVector(direction,-palmAxis.dot(direction));
+  if(palmAxis.lengthSq()<1e-6)palmAxis.copy(Y).addScaledVector(direction,-Y.dot(direction));
+  aim(hand,direction.multiplyScalar(side*S),palmAxis.normalize(),null);
 }
 function getArms(a){
   const h=a.vrm.humanoid;
@@ -153,10 +147,10 @@ export function articulate(a,s,dt,enabled){
     // Let an existing movement finish. Drop stale accents after a seek or
     // interruption instead of replaying them on top of the next phrase.
     const next=line.pending[0],late=line.time-next.start;
-    if(late>.45)line.pending.shift();
+    if(late>.65)line.pending.shift();
     else if(late>=0&&!s.act){
       line.pending.shift();
-      if(next.kind!==s.previous||s.age-s.lastStart>=10)startAct(s,next.kind);
+      if(next.explicit||next.kind!==s.previous||s.age-s.lastStart>=3)startAct(s,next.kind,false,next);
     }
   }
   const act=s.act;
@@ -164,9 +158,9 @@ export function articulate(a,s,dt,enabled){
   if(!enabled||act.fade!=null)act.fade=(act.fade??0)+dt;
   act.age+=dt*act.tempo;
   const {age,rise,release,kind,path}=act;
-  if(age>release+1.24||act.fade>.44){
+  if(age>release+.84||act.fade>.44){
     s.act=null;
-    if(enabled&&act.nextPreview)startAct(s,act.nextPreview,true);
+    if(enabled&&act.nextPreview)startAct(s,act.nextPreview.kind,act.nextPreview.mode);
     return;
   }
   if(!a.bones.head)return;
@@ -180,7 +174,7 @@ export function articulate(a,s,dt,enabled){
   const head=pos(a.bones.head);
   const span=arms.reduce((l,r)=>l+pos(r.upper).distanceTo(pos(r.lower))+pos(r.lower).distanceTo(pos(r.hand)),0)/2;
   const beat=bump(age-rise-.22,.34),trail=bump(age-release+.04,.46);
-  const envelope=ease(age/rise)*(1-ease((age-release)/1.14))*(1-ease((act.fade||0)/.44));
+  const envelope=ease(age/rise)*(1-ease((age-release)/.78))*(1-ease((act.fade||0)/.44));
   if(kind==='shrug'||kind==='scratch'||kind==='idea'||kind==='explain'){
     const q=s.q,r=s.r;
     const tilt=(kind==='scratch'?-.14:kind==='explain' ? .11-.19*ease((age-rise-.86)/1.15):.105)*act.side*envelope;
@@ -190,9 +184,10 @@ export function articulate(a,s,dt,enabled){
   if(!s.restore){for(const j of s.extras)j.before.copy(j.node.quaternion);s.restore=true;}
   for(const arm of arms){
     const side=arm.side,lead=side===act.side;
-    if(!lead&&!path?.both&&!['clasp','fold','offer','shrug'].includes(kind))continue;
-    const delay=lead||path?.support?0:kind==='fold' ? .16:.085;
-    const w=ease((age-delay)/rise)*(1-ease((age-release-delay)/1.02))*(1-ease((act.fade||0)/.44));
+    const paired=!!path?.both||['clasp','fold','offer','shrug'].includes(kind);
+    const support=!lead&&!paired;
+    const delay=lead||path?.support?0:kind==='fold'?.13:.10;
+    const w=ease((age-delay)/rise)*(1-ease((age-release-delay)/.72))*(1-ease((act.fade||0)/.44));
     if(w<=0)continue;
     const v=(x,y,z)=>right.clone().multiplyScalar(side*x).addScaledVector(up,y).addScaledVector(front,z);
     let anchor=center,target,dir,palm,pole=v(.64,-1,-.28);
@@ -201,10 +196,11 @@ export function articulate(a,s,dt,enabled){
     if(path){
       const seconds=Math.max(0,age-delay);
       const frame=route(!lead&&path.support?path.support:path.keys,seconds);
+      if(support){frame.values=supportValues(kind,frame.values,envelope);frame.from='rest';frame.to='cup';frame.k=envelope*.7;}
       let [x,y,z,yaw,pitch,roll]=frame.values;
       if(kind==='balance'&&!lead){
         y=-.415-y;pitch=24-pitch;
-      }else if(!lead&&!path.support){
+      }else if(!lead&&!path.support&&!support){
         y-=.035;z-=.038;roll+=4;
       }
       const rad=Math.PI/180;
@@ -214,7 +210,7 @@ export function articulate(a,s,dt,enabled){
       target=v(x+.11*(1-w),y-.09*(1-w),z+.11*(1-w));
       dir=v(sy*cp,sp,cy*cp);
       palm=v(-sy*sp*cr+cy*sr,cp*cr,-cy*sp*cr-sy*sr);
-      if(path.support&&lead){
+      if(kind==='illustrate'&&path.support&&lead){
         // Lift the pointing elbow before the downward stroke.
         const lift=ease(seconds/.78)*(1-ease((seconds-2.15)/.78));
         pole.lerp(v(1,-.32,-.21),lift);
@@ -279,8 +275,9 @@ export function articulate(a,s,dt,enabled){
         pole=v(1,-.39,.7);from='cup';to='rub';phase=.5+.4*rub;break;
       }
     }
-    // Clear the ribcage on the way in, and let the wrist lead the release.
-    target.add(v(.17*(1-w),-.09*(1-w),.18*(1-w)));
+    // A quiet counterphrase, sharing the lead arm's envelope.
+    if(support){anchor=center;target=v(...supportValues(kind,[.35,-.2,.5],envelope).slice(0,3));dir=v(-.22,.12,1);palm=v(-.28,1,-.18);pole=v(.66,-1,-.3);from='rest';to='cup';phase=envelope*.65;}
+    target.add(v(.12*(1-w),-.07*(1-w),.12*(1-w)));
     solve(arm,anchor.clone().addScaledVector(target,span),pole,dir,palm,side,a.S,w);
     shapeHand(arm,a.S,from,to,phase,w);
   }

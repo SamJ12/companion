@@ -1,6 +1,7 @@
 import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
 export {normalizeTracks,settleClip} from './attention.js?v=flow53';
-import {intention,schedule,articulate,startAct,names} from './gestures.js?v=flow4';
+import {intention,schedule,articulate,startAct,names} from './gestures.js?v=550';
+import {pace} from './choreography.js?v=550';
 export {names};
 // Continuous conversational movement on top of the current standing pose.
 // All state is per loaded avatar. Nothing here changes the audio or facial rig.
@@ -76,17 +77,18 @@ export function plan(text,duration,emotion,buffer,starts){
     gestures.push({t:Math.min(duration*.7,Math.max(.35,beats.find(b=>b.p===1)?.t||duration*.54)),p:strong ? .94:.54});
   const chosen=[];
   for(const g of gestures.sort((a,b)=>b.p-a.p)){
-    if(chosen.every(h=>Math.abs(h.t-g.t)>2.35))chosen.push(g);
+    if(chosen.every(h=>Math.abs(h.t-g.t)>1.35))chosen.push(g);
   }
   const intent=question?'offer':/\b(no|stop|never|enough|nein|nicht|stopp)\b/i.test(text)?'firm':
     /\b(i|my|me|ich|mir|mich)\b/i.test(text)?'personal':'explain';
-  return {duration,question,strong,soft,intent,beats:candidates,gestures:chosen.sort((a,b)=>a.t-b.t)};
+  return {duration,question,strong,soft,intent,emotion,wordCount:words.length,beats:candidates,gestures:chosen.sort((a,b)=>a.t-b.t)};
 }
 export function begin(a,text,duration,buffer,starts){
   if(!a.flow||!a.vrm)return;
   const s=state(a);
   s.line=plan(text,duration,a.emotion,buffer,starts);
   Object.assign(s.line,intention(text,duration,a.emotion,starts));
+  s.line.mode=a.gesturePace||'auto';
   schedule(s,s.line);
   s.line.time=0;
   s.line.cursor=0;
@@ -99,7 +101,7 @@ export function time(a,t){
 }
 export function end(a){
   const s=a.vrm&&states.get(a.vrm);
-  if(s)s.line=null;
+  if(s){s.line=null;if(s.act&&!s.act.preview)s.act.release=Math.min(s.act.release,Math.max(s.act.rise,s.act.age));}
 }
 
 // Analytic damped spring. Changes of sentence or interruption preserve
@@ -204,7 +206,7 @@ function choose(s,line){
   }
   if(!next)return;
   s.recent.unshift(next.name);s.recent.length=Math.min(3,s.recent.length);
-  next.t=next.start;next.age=0;next.rate=(line.soft ? .71:line.strong?1:.86)*(.94+Math.random()*.12);
+  next.t=next.start;next.age=0;next.rate=pace(line,line.mode)*(.95+Math.random()*.10);
   next.gain*=line.soft ? .82:1;
   s.layers.push(next);
 }
@@ -220,7 +222,7 @@ function perform(a,s,line,enabled,dt,accent,pause){
   }
   for(const layer of s.layers){
     layer.age+=dt;
-    const target=layer.rate*(line?(.94+.26*accent-.42*pause):.62);
+    const target=layer.rate*(line?(.94+.20*accent-.25*pause):.70);
     layer.speed=(layer.speed??target)+(target-(layer.speed??target))*(1-Math.exp(-4*dt));
     layer.t=Math.min(layer.end,layer.t+dt*layer.speed);
     if(layer.exit==null&&(!enabled||s.quiet>.66||layer.end-layer.t<layer.speed*1.04)){
@@ -241,7 +243,9 @@ function perform(a,s,line,enabled,dt,accent,pause){
     for(const l of s.layers){
       const wide=l.kind==='open'||l.name==='passionate'||l.kind==='firm';
       const reach=wide&&j.name.endsWith('UpperArm')?1-.19*narrow:1;
-      const weight=reach*smooth((l.age-j.delay)/.79)*(l.exit==null?1:1-smooth((l.exit-j.delay)/l.release))*l.gain;
+      // Choreography exclusively owns both arms; capture contributes torso phrasing.
+      const armChain=j.arm||j.extra||/Shoulder/.test(j.name);
+      const weight=(armChain?0:reach)*smooth((l.age-j.delay)/.79)*(l.exit==null?1:1-smooth((l.exit-j.delay)/l.release))*l.gain;
       if(weight<=0)continue;
       const q=sample(l,j,Math.max(l.start,l.t-j.delay*.35));
       if(!q)continue;
@@ -340,22 +344,22 @@ export function update(a,dt){
     .11*turn-.049*shift+speaking*voiceTurn*.45,roll+.079*hello+.064*ask+.04*listening);
   for(const side of [1,-1]){
     const prefix=side===1?'right':'left';
-    add(prefix+'Shoulder',0,side*.018*beat,-side*(.018*breath+.034*beat)+.022*shift);
-    add(prefix+'UpperArm',0,side*.025*beat,-side*(.035*presence+.024*breath)+.021*shift);
-    add(prefix+'LowerArm',0,side*(.065*presence+.085*beat)+.048*shift,0);
-    add(prefix+'Hand',.034*shift,side*.046*beat,side*.055*breath);
+    const rest=s.act?0:1;
+    add(prefix+'Shoulder',0,side*.012*beat*rest,-side*.014*breath+.012*shift);
+    add(prefix+'UpperArm',0,0,-side*.012*breath*rest);
+    add(prefix+'LowerArm',0,side*.025*presence*rest,0);
   }
   articulate(a,s,dt,enabled);
   if(!a.flow&&!s.layers.length&&presence<.0001)states.delete(a.vrm);
 }
 
-export function preview(a,kind){
+export function preview(a,kind,mode='auto'){
   if(!a?.vrm||!a.flow||a.performing||!Object.hasOwn(names,kind))return;
   if(a.momentPlaying)a.backToIdle(.6);
   a.planNextMoment?.(7,12);
   const s=state(a);
   if(s.act){
-    s.act.nextPreview=kind;
+    s.act.nextPreview={kind,mode};
     s.act.fade??=0;
-  }else startAct(s,kind,true);
+  }else startAct(s,kind,mode);
 }

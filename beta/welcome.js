@@ -260,6 +260,11 @@ async function welcome(c,kind){
  const first=!c.msgs&&!record(c.state).length&&!c.history.some(m=>m.role==='user');
  const quick=!first&&c.gap<20*60000;
  const p=plan({...c,weather:null});
+ const current=flow(c.history);
+ if(!p.gentle&&!current.reset&&!current.ending&&current.anchor&&usable(current.anchor)&&
+    c.lastTalk&&Date.now()-c.lastTalk<3*hour){
+   Object.assign(p,{id:'continue',group:'conversation',idea:'Pick up their recent thread with a fresh, specific angle. Give a brief natural welcome and then contribute to the subject, without reciting their history.',topic:hash(current.anchor),detail:clean(current.anchor)});
+ }
  // Keep a rapid reopen friendly and quiet. No new voice or greeting API
  // calls just because the user checked another tab or changed a setting.
  const speak=!quick;

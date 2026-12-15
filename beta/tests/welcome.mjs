@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {install} from '../welcome-bridge.js';
-import {arrive, plan, prompt, quiet, unwelcoming, reply, welcomeChoices} from '../welcome.js';
+import {arrive, plan, prompt, quiet, unwelcoming, reply, welcomeChoices, prepare, environment} from '../welcome.js';
 
 const day=86400000;
 function setup(persona='Warm, playful'){
@@ -37,15 +37,17 @@ test('adversarial and action-bearing welcomes never reach speech or trigger acti
   assert(!unwelcoming('[happy] Good to see you again!'));
   assert.equal(reply(setup(),'What did you mean?', '[sad] I’m upset.'),'[sad] I’m upset.');
 });
-test('one relevant unfinished story, no unrelated chat, score or key sent to writer',async()=>{
+test('one relevant unfinished story is prepared before return, no unrelated chat, score or key sent to writer',async()=>{
   const c=setup();
   c.demo=false;c.state.hooks=[{id:'one',t:Date.now(),kind:'unfinished',text:'The mystery of the runaway red kite'}];
   c.history=[{role:'user',content:'Unrelated personal detail'}];
-  c.state.streak=7;c.key='never-send';let req;
-  c.ask=async r=>{req=r;return '[happy] Good to see you again! [relaxed] Where did that red kite end up?'};
-  await arrive(c,'launch');
+  c.state.streak=7;c.key='never-send';c.canPrepare=()=>true;let req,calls=0;
+  c.ask=async r=>{req=r;calls++;return '[happy] Good to see you again! [relaxed] Where did that red kite end up?'};
+  assert.equal(await prepare(c),true);
   assert.match(req.input,/runaway red kite/);
   assert(!/never-send|Unrelated|streak/.test(req.input));
+  await arrive(c,'launch');
+  assert.equal(calls,1);
   assert.match(c.seen[0].line,/red kite/);
   assert(!JSON.stringify(c.state.welcomes).includes('kite'));
   assert.notEqual(plan(c).id,'unfinished');
@@ -67,12 +69,17 @@ test('brief reopens use distinct local lines and a short tab switch stays quiet'
   assert.equal(new Set(c.seen.map(x=>x.line)).size,4);
   assert(c.seen.every(x=>!x.spoken));
 });
-test('a late response cannot greet over a reply or consume a memory',async()=>{
+test('an immediate local opening does not wait for a model, and invalid screens stay silent',async()=>{
   const c=setup();c.demo=false;
-  let valid=true; c.valid=()=>valid;
-  c.ask=async()=>{valid=false;return '[happy] Good to see you!'};
+  let valid=false; c.valid=()=>valid;
+  c.ask=async()=>assert.fail('startup must not call the writer');
   await arrive(c,'launch');
   assert.equal(c.seen.length,0);assert.equal(c.state.welcomes,undefined);
+  valid=true;c.state.lastSeen=Date.now()-day;
+  const opening=arrive(c,'launch');
+  assert.equal(c.seen.length,1);
+  await opening;
+  assert(c.seen[0].spoken);
 });
 test('first meeting, returning voice, language, and character isolation',async()=>{
   const p=setup('Stubborn'),q=setup('Shy and reserved');
@@ -84,8 +91,8 @@ test('first meeting, returning voice, language, and character isolation',async()
   assert.match(q.seen[0].line,/freue|[Ss]chön|gern/);
   assert(!q.seen[0].line.includes('captain'));
 });
-test('a failed writer falls back locally, and an invitation requires a user tap',async()=>{
-  const c=setup();c.demo=false;c.ask=async()=>{throw Error('offline')};
+test('the offline opener preserves optional activity invitation and requires a user tap',async()=>{
+  const c=setup();c.demo=false;c.ask=async()=>assert.fail('unexpected startup model call');
   c.cards=true;
   const rnd=Math.random;
   try{
@@ -111,4 +118,34 @@ test('one idle contribution stays on the current subject and respects a goodbye'
   assert.match(requests[0].input,/That sounds like a project/);
   c.msgs++;c.history.push({role:'user',content:'Goodbye'});
   await quiet(c,false);assert.equal(requests.length,1);
+});
+
+test('permission-gated location and major weather changes are distinct candidates, never coordinates',()=>{
+ const c=setup(),now=new Date(2026,11,15,12).getTime();
+ const before=environment({t:now-3600000,city:'Berlin',weather:'15°C, clear sky',lat:52,lon:13},now-3600000);
+ assert.equal(before.city,'Berlin');assert.equal(before.lat,undefined);
+ assert.equal(environment({t:now-3600000,city:'Berlin',weather:'Rain'},now),null);
+ c.state.welcomeEnvironment=before;c.environment=environment({t:now,city:'Hamburg',weather:'5°C, snow'},now);
+ const old=Math.random;Math.random=()=>0;
+ try{
+   assert.equal(plan(c,now).id,'newPlace');
+   c.environment=environment({t:now,city:'Berlin',weather:'5°C, snow'},now);
+   assert.equal(plan(c,now).id,'weatherShift');
+   c.environment=null;
+   assert(!['newPlace','weatherShift'].includes(plan(c,now).id));
+   c.switching=true;c.previousCharacter={name:'Luna',at:now};
+   assert.equal(plan(c,now).id,'characterSwitch');
+   assert.match(plan(c,now).tail,/Luna/);
+ }finally{Math.random=old}
+});
+test('cold starts and quick reopens use bounded local speech without an API roundtrip',async()=>{
+ const c=setup();c.msgs=0;c.demo=false;
+ c.ask=async()=>assert.fail('opening must not wait on a model');
+ await arrive(c,'launch');
+ assert.equal(c.seen.length,1);assert(c.seen[0].spoken);
+ const words=c.seen[0].line.replace(/\[[^\]]*\]/g,'').trim().split(/\s+/);
+ assert(words.length<=34);
+ assert((c.seen[0].line.match(/[.!?]/g)||[]).length<=3);
+ const arabic=setup();arabic.language='Darija';arabic.demo=false;arabic.ask=c.ask;
+ await arrive(arabic,'launch');assert.match(arabic.seen[0].line,/[\u0600-\u06ff]/);
 });

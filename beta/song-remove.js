@@ -1,4 +1,4 @@
-// V5.6.7 · Elastic song removal (Dance Floor picker, your own songs only)
+// V5.6.7 · Elastic song removal (V5.6.8: liner-notes confirm) (Dance Floor picker, your own songs only)
 //
 // Pull a cover up: it follows your finger on a rubber band (the harder you pull, the less it gives), the room dims,
 // and a pill at the bottom says "Keep pulling". Pull high enough and it locks with a little pop: "Release to remove".
@@ -54,8 +54,9 @@ export function create(ctx) {
     hint = document.createElement('div'); hint.className = 'rhx-hint'; hint.setAttribute('aria-hidden', 'true');
     hint.innerHTML = '<i><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6.5 7l1 12h9l1-12"/></svg></i><span></span>';
     sheet = document.createElement('section'); sheet.className = 'rhx-sheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', 'rhx-t');
-    sheet.innerHTML = '<p class="rhx-name"></p><h2 id="rhx-t">Remove this song?</h2><p class="rhx-sub">Its high scores go with it. The file on your phone stays.</p>' +
-      '<div class="rhx-btns"><button type="button" class="rhx-keep">Keep</button><button type="button" class="rhx-rm">Remove</button></div><p class="rhx-err" role="status"></p>';
+    sheet.innerHTML = '<p class="rhx-cap">Your music · Remove</p><i class="rhx-rule"></i><h2 id="rhx-t">Take it off the shelf?</h2>' +
+      '<p class="rhx-sub"><span class="rhx-name"></span> and its high scores. The file on your phone stays.</p>' +
+      '<div class="rhx-btns"><button type="button" class="rhx-keep">Keep it</button><button type="button" class="rhx-rm">Remove</button></div><p class="rhx-err" role="status"></p>';
     p.append(hint, sheet);
     sheet.querySelector('.rhx-keep').addEventListener('click', () => keep());
     sheet.querySelector('.rhx-rm').addEventListener('click', () => remove());
@@ -87,6 +88,7 @@ export function create(ctx) {
     cover.style.transform = `perspective(900px) translate3d(0,${-S.y}px,0) rotateZ(${S.tilt}deg) rotateY(${S.rot}deg) scale(${S.s})`;
     cover.style.opacity = S.op;
     const sh = shade(); sh.style.transition = 'none'; sh.style.opacity = S.dim;
+    P().style.setProperty('--rhx-fade', Math.max(0, 1 - S.dim / 0.5).toFixed(3));
   }
 
   function setHint(text, on, armed) {
@@ -135,6 +137,7 @@ export function create(ctx) {
     if (!S) return;
     S.el.classList.remove('swipe-origin');
     const c = S.cover; c.hidden = true; c.removeAttribute('style'); c.replaceChildren(); c.classList.remove('rhx-armed', 'rhx-gone');
+    P().style.removeProperty('--rhx-fade');
     const sh = shade(); sh.style.removeProperty('opacity'); sh.style.removeProperty('transition'); sh.classList.remove('rhx-catch');
     S = null; thaw();
   }
@@ -145,7 +148,7 @@ export function create(ctx) {
       const el = ctx.coverEl(song); if (!song || !lift(song, el)) return;
     }
     const me = S; me.phase = 'ask';
-    sheet.querySelector('.rhx-name').textContent = me.song.title || '';
+    sheet.querySelector('.rhx-name').textContent = '“' + (me.song.title || 'This song') + '”';
     sheet.querySelector('.rhx-err').textContent = '';
     shade().classList.add('rhx-catch');
     requestAnimationFrame(() => sheet.classList.add('on'));

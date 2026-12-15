@@ -1482,20 +1482,22 @@ body.dance #caption{opacity:0!important}
 #rhpick .rhx-hint svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #rhpick .rhx-hint.armed{background:rgba(255,105,150,.2);border-color:rgba(255,170,200,.42);color:#ffe4ee}
 #rhpick .rhx-hint.armed i{background:#ff6f9f;color:#fff;transform:scale(1.12)}
-#rhpick .rhx-sheet{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:23;max-width:420px;margin:0 auto;padding:22px 18px 16px;border-radius:32px;text-align:center;
-  background:linear-gradient(170deg,rgba(70,50,96,.9),rgba(30,21,44,.96));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 #ffffff1f,0 30px 70px #000a;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);
-  transform:translateY(calc(100% + 40px));transition:transform .34s cubic-bezier(.45,0,.75,.4);visibility:hidden}
-#rhpick .rhx-sheet.on{transform:none;visibility:visible;transition:transform .6s cubic-bezier(.18,1.18,.32,1)}
-#rhpick .rhx-name{margin:0 0 6px;font:italic 600 15px/1.25 Fraunces,Georgia,serif;color:#d9c6ea;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#rhpick .rhx-sheet h2{margin:0;font:600 23px/1.15 Fredoka,ui-rounded,system-ui,sans-serif;color:#fff;letter-spacing:-.01em}
-#rhpick .rhx-sub{margin:8px 0 18px;font:400 13px/1.45 -apple-system,system-ui,sans-serif;color:#bfb2cf}
-#rhpick .rhx-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#rhpick .rhx-btns button{all:unset;cursor:pointer;height:50px;border-radius:25px;font:600 16px -apple-system,system-ui,sans-serif;text-align:center;transition:transform .2s cubic-bezier(.3,1.6,.5,1),opacity .2s}
-#rhpick .rhx-btns button:active{transform:scale(.95)}
-#rhpick .rhx-btns button:disabled{opacity:.5}
-#rhpick .rhx-btns .rhx-keep{color:#fff;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
-#rhpick .rhx-btns .rhx-rm{color:#fff;background:linear-gradient(180deg,#ff7aa6,#e8507f);box-shadow:0 8px 24px #ff5f9440,inset 0 1px 0 #ffffff40}
-#rhpick .rhx-btns button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#rhpick .rph,#rhpick .rinfo,#rhpick .rbot{filter:opacity(var(--rhx-fade,1))}   /* the shelf's own text steps back while you pull */
+/* V5.6.8 · Liner notes: the confirm reads like the back of a record sleeve, no box */
+#rhpick .rhx-sheet{position:absolute;left:0;right:0;bottom:0;z-index:23;max-width:460px;margin:0 auto;padding:0 34px calc(env(safe-area-inset-bottom,0px) + 52px);text-align:left;
+  opacity:0;transform:translateY(46px);transition:opacity .22s ease,transform .32s cubic-bezier(.45,0,.75,.4);visibility:hidden;pointer-events:none}
+#rhpick .rhx-sheet.on{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition:opacity .35s ease,transform .65s cubic-bezier(.18,1.15,.32,1)}
+#rhpick .rhx-cap{margin:0;font:600 10px/1 Familjen,system-ui,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:#cdb8e2}
+#rhpick .rhx-rule{display:block;width:28px;height:2px;background:#fff;margin:14px 0 12px}
+#rhpick .rhx-sheet h2{margin:0;font:italic 600 34px/1.08 Fraunces,Georgia,serif;letter-spacing:-.01em;color:#fff}
+#rhpick .rhx-sub{margin:12px 0 24px;max-width:300px;font:400 13px/1.45 -apple-system,system-ui,sans-serif;color:#b9a9cc}
+#rhpick .rhx-btns{display:flex;gap:30px;align-items:center}
+#rhpick .rhx-btns button{all:unset;cursor:pointer;padding:8px 0 6px;font:600 13px Familjen,system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;border-bottom:1.5px solid currentColor;transition:opacity .2s,transform .2s cubic-bezier(.3,1.6,.5,1)}
+#rhpick .rhx-btns button:active{transform:scale(.94)}
+#rhpick .rhx-btns button:disabled{opacity:.45}
+#rhpick .rhx-btns .rhx-keep{color:#fff}
+#rhpick .rhx-btns .rhx-rm{color:#ff8fb6}
+#rhpick .rhx-btns button:focus-visible{outline:2px solid #fff;outline-offset:4px}
 #rhpick .rhx-err{margin:10px 0 0;font:12px/1.3 system-ui,sans-serif;color:#ff98ad}
 #rhpick .rhx-err:empty{display:none}
 #rhpick .rinfo .rm{padding:3px 13px;font-size:11px;line-height:15px;margin-top:3px}
@@ -1707,7 +1709,7 @@ body.dance #caption{opacity:0!important}
       <label><span class="lt"><i class="ico" style="--ic:#ff9f0a"><svg viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></i>Volume<span class="mq" id="muname" hidden><span class="mqi"></span></span></span><input type="range" id="muvol" min="0" max="0.4" step="0.01"></label></div>
     <div class="grp"><h3><i class="ico" style="--ic:#ff3b30"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></i>Reset this device</h3><button type="button" class="btn" id="hardreset">Erase everything on this device</button><p class="note">Removes all characters, chats, keys and settings from this device only, and starts fresh. Other devices are not touched.</p></div>
     <div class="grp"><h3><i class="ico" style="--ic:#34c759"><svg viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></svg></i>Check keys</h3><p class="note">Check your Brain service for Talk, hands-free and text. The result tells you whether it was saved.</p><button type="button" class="btn ghost" id="check">Check my keys</button><button type="button" class="btn ghost" style="margin-top:8px" id="key-other" hidden>Check other saved Claude key</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
-    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V5.6.7 · Elastic Song Removal</footer>
+    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V5.6.8 · Liner Notes Confirm</footer>
   </div>
 </section>
 
@@ -1763,7 +1765,7 @@ body.dance #caption{opacity:0!important}
       const safe=document.createElement('a');safe.textContent='Try with built-in character';safe.href=location.pathname+'?v=566&safe=1';safe.style.cssText='display:block;color:white;margin:8px';panel.append(safe);
       loading.append(panel);
     }
-    document.getElementById('boot-stage').textContent='V5.6.7 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
+    document.getElementById('boot-stage').textContent='V5.6.8 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
   }
   window.__betaBootReport=report;
   window.addEventListener('unhandledrejection',()=>{window.__betaBootFailed=true;report();});
@@ -1771,7 +1773,7 @@ body.dance #caption{opacity:0!important}
   setTimeout(report,12000);setTimeout(report,30000);
 })();
 </script>
-<script type="module" src="beta/start.js?v=569"></script>
+<script type="module" src="beta/start.js?v=570"></script>
 <script type="module" src="beta/emotions.js?v=541"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ import * as body from './conversation.js?v=551';
 import * as motion from './performance.js?v=560';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
-import { create as songRemove } from './song-remove.js?v=568';
+import { create as songRemove } from './song-remove.js?v=570';
 window.__betaSongRemove = songRemove;
 
 const Voice = motion.withReactions(BaseVoice);
@@ -214,7 +214,7 @@ async function launch() {
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.6.7 · Elastic Song Removal';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.6.8 · Liner Notes Confirm';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     demo.add(new Option('Wide stance · 20–30 s','wide-stance'));

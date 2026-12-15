@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V5.6.8 · Liner Notes Confirm — 2026-12-15
+- The "remove song" question is now design 2, "Liner notes": no box, a small caps label, a thin rule, a big italic serif "Take it off the shelf?", and two underlined words, KEEP IT / REMOVE, like the back of a record sleeve.
+- The shelf's own text (song title, Easy / Normal / Hard) fades away while you pull, so nothing shows through behind the question.
+
 ## V5.6.7 · Elastic Song Removal — 2026-12-15
 - Dance Floor song picker: pulling one of your songs up is now elastic (rubber band). You have to pull high; a pill at the bottom says "Keep pulling to remove", then locks with a small pop: "Release to remove".
 - Let go early: the cover flies back into place on a real spring, keeping the speed of your flick.

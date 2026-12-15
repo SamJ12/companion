@@ -1,7 +1,7 @@
 import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
 export {normalizeTracks,settleClip} from './attention.js?v=flow53';
-import {intention,schedule,articulate,startAct,names} from './gestures.js?v=550';
-import {pace} from './choreography.js?v=550';
+import {intention,schedule,articulate,startAct,names} from './gestures.js?v=hybrid563';
+import {pace} from './choreography.js?v=hybrid563';
 import {wideAmount,steadyTorso} from './stance.js?v=551';
 export {names};
 // Continuous conversational movement on top of the current standing pose.
@@ -90,6 +90,15 @@ export function begin(a,text,duration,buffer,starts){
   s.line=plan(text,duration,a.emotion,buffer,starts);
   Object.assign(s.line,intention(text,duration,a.emotion,starts));
   s.line.mode=a.gesturePace||'auto';
+  // Pick one of two complementary speech-animation paths per utterance.
+  // The captured library is used selectively; the procedural gesture engine
+  // remains the default and continues to own movement on other lines.
+  library(a,s);
+  const captureChance=s.line.soft?.34:s.line.strong?.26:s.line.question?.30:.24;
+  const longLine=s.line.duration>=6.2;
+  s.line.animationMode=s.bank?.length&& !s.line.quiet && s.line.duration>=2.4 &&
+    Math.random()<Math.min(.42,captureChance+(longLine?.08:0)) ? 'captured':'dynamic';
+  if(s.line.animationMode==='captured')s.line.pending=[];
   schedule(s,s.line);
   s.line.time=0;
   s.line.cursor=0;
@@ -208,7 +217,8 @@ function choose(s,line){
   if(!next)return;
   s.recent.unshift(next.name);s.recent.length=Math.min(3,s.recent.length);
   next.t=next.start;next.age=0;next.rate=pace(line,line.mode)*(.95+Math.random()*.10);
-  next.gain*=line.soft ? .82:1;
+  next.captured=line?.animationMode==='captured';
+  next.gain*=line.soft ? .82:(next.captured?.88:1);
   s.layers.push(next);
 }
 
@@ -246,7 +256,9 @@ function perform(a,s,line,enabled,dt,accent,pause){
       const reach=wide&&j.name.endsWith('UpperArm')?1-.19*narrow:1;
       // Choreography exclusively owns both arms; capture contributes torso phrasing.
       const armChain=j.arm||j.extra||/Shoulder/.test(j.name);
-      const weight=(armChain?0:reach)*smooth((l.age-j.delay)/.79)*(l.exit==null?1:1-smooth((l.exit-j.delay)/l.release))*l.gain;
+      // In captured mode the library owns the full upper-body performance;
+      // otherwise it contributes only torso phrasing while procedural IK owns arms.
+      const weight=(l.captured?reach:(armChain?0:reach))*smooth((l.age-j.delay)/.79)*(l.exit==null?1:1-smooth((l.exit-j.delay)/l.release))*l.gain;
       if(weight<=0)continue;
       const q=sample(l,j,Math.max(l.start,l.t-j.delay*.35));
       if(!q)continue;
@@ -353,7 +365,7 @@ export function update(a,dt){
   }
   // Stabilize the torso before arm IK, so the hands retain their intended path.
   steadyTorso(a);
-  articulate(a,s,dt,enabled);
+  if(line?.animationMode!=='captured')articulate(a,s,dt,enabled);
   if(!a.flow&&!s.layers.length&&presence<.0001)states.delete(a.vrm);
 }
 

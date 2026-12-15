@@ -56,6 +56,8 @@ export function install(source){
     }
     async function w4(minGap){
       const ctx=betaContext();
+      // Let the audio context initialize during welcome generation, without waiting or showing UI.
+      if(ctx.valid())De.prepareAutomaticAudio?.();
       ctx.switching=minGap===0;ctx.previousCharacter=ctx.switching?betaPreviousCharacter:null;
       if(ctx.switching)betaPreviousCharacter=null;
       if(!ctx.demo){

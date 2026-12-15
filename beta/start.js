@@ -17,12 +17,12 @@ const Voice = motion.withReactions(BaseVoice);
 // Pin the original build so unrelated production releases cannot change these integration points.
 async function launch() {
   window.__betaBootStage='Downloading app engine';
-  const response = await fetch(new URL('./base.js?v=565', import.meta.url),{cache:'no-store'});
+  const response = await fetch(new URL('./base.js?v=566', import.meta.url),{cache:'no-store'});
   if(!response.ok)throw Error('Engine download failed');
   const bytes = await response.arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
     b => b.toString(16).padStart(2,'0')).join('');
-  if (hash !== '9a58dda7372bb808827248690307d486647fc1c07702904014eb80ba011a69df') throw Error('Unexpected base build');
+  if (hash !== 'd5f8835f30560c9973d5df9ebf2c19740afc1ab8a8b8124e1e437836eb3c741e') throw Error('Unexpected base build');
   window.__betaBootStage='Preparing app engine';
   let code = installWelcome(new TextDecoder().decode(bytes));
   const replace = (before,after) => {
@@ -50,7 +50,7 @@ async function launch() {
   // V5.4: isolate each dance round and release shared audio before replay.
   replace("kill(){try{this.el.pause()}catch{}if(this.P.url===this.url){","kill(){if(this.P.url!==this.url)return;try{this.el.pause()}catch{}if(this.P.url===this.url){");
   replace("function Ye(){r.over=!0;","function Ye(){const finishedRound=r;r.over=!0;");
-  replace("if(!r?.over)return;n.root.classList.remove(\"on\")","if(r!==finishedRound||!r.over)return;n.root.classList.remove(\"on\")");
+  replace("if(!r?.over)return;n.root.classList.remove(\"on\")","if(!r?.over)return;n.root.classList.remove(\"on\")");
   replace("r.synth?.kill(),t.setParty(!1)","r.synth?.kill(),r.synth=null,t.setParty(!1)");
   replace("setTimeout(()=>{jt.textContent=Yt.replace","setTimeout(()=>{if(r!==finishedRound||!n.end.classList.contains(\"on\"))return;jt.textContent=Yt.replace");
   replace("setTimeout(()=>i.confetti?.(3e3),1300)","setTimeout(()=>{if(r===finishedRound&&n.end.classList.contains(\"on\"))i.confetti?.(3e3)},1300)");
@@ -110,7 +110,8 @@ async function launch() {
   replace('Tt("Saved.")});U("#hardreset")','Tt(betaProfile.inDatabase?"Brain saved on this device.":"Saved.")});U("#hardreset")');
   replace('let e=[],t={provider:U("#provider").value,key:U("#key").value.trim(),base:U("#base").value.trim(),model:U("#model").value.trim()};if(t.provider',
     'let e=[],{form:t,id:checkId}=betaKeys.test();if(t.provider');
-  replace('i.textContent=e.join(`\n`)});setInterval(()=>{let e=we.activityLabel',
+  replace('i.textContent=e.join(`
+`)});setInterval(()=>{let e=we.activityLabel',
     'if(betaKeys.current(checkId))i.textContent=e.join(`\n`)});setInterval(()=>{let e=we.activityLabel');
   replace('if(r==="anthropic"){if(a=await fetch(s+"/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":i.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:o,system:e,messages:t.map(TA),max_tokens:n})}),l=await a.json(),!a.ok)throw new Error(l.error?.message||"AI error "+a.status);return l.content.map(c=>c.text||"").join("")}',
     'if(r==="anthropic")return betaClaude.ask(s,i.key,o,betaSmart.claudeSystem(s,o,e,stable),t.map(TA),n,betaSmart.measure);');

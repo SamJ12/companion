@@ -15,47 +15,8 @@ export function install(source){
   // Read the character at the start of this turn. Never let a slow opener
   // speak for a different avatar, overwrite a typed reply or interrupt play.
   section('async function w4(i=20*60*1e3){','document.addEventListener("visibilitychange"',`
-    let betaRelease,betaView=0;var betaPreviousCharacter=null,betaPrepTimer,betaPlayback,betaActivated=false;
-    document.addEventListener("visibilitychange",()=>{if(document.hidden){betaView++;betaPlayback?.cancel()}});
-    function betaAudioReady(){
-      if(De.muted||De.cfg.engine==="none"||!De.cfg.engine)return true;
-      if(De.cfg.engine==="device")return betaActivated||navigator.userActivation?.hasBeenActive===true||De.ctx?.state==="running"||navigator.getAutoplayPolicy?.("audiocontext")==="allowed";
-      return De.ctx?.state==="running";
-    }
-    function betaResumeAudio(){
-      De.unlock();
-      // resume() may remain pending until a trusted user gesture. Never
-      // await it during startup, or show captions ahead of playback.
-      if(De.ctx?.state!=="running")De.ctx?.resume?.().then(()=>betaPlayback?.flush()).catch(()=>{});
-    }
-    function betaWelcomePlayer(){
-      if(!betaPlayback)betaPlayback=betaWelcome.createWelcomePlayback({
-        ready:betaAudioReady,unlock:betaResumeAudio,
-        start:({line,save,valid,prepared,onStarted,transcript,bond})=>{
-          if(!valid())return;
-          Q2();we.activity();we.listen(false);
-          if(save){transcript.push({role:"assistant",content:line});bond.saveHistory(transcript)}
-          onStarted?.();
-          // Exactly the same pipeline used by NR: Fn chooses speech
-          // animations and emotions, De.speak drives lips and body, and
-          // OR starts rolling captions from the audio onPlay callback.
-          Fn(line,valid,prepared).catch(console.warn);
-        },
-        onBlocked:()=>{if(!document.hidden)Tt("Tap to hear the welcome",3000)}
-      });
-      return betaPlayback;
-    }
-    // A real tap unlocks the selected voice. Retry after the event's normal
-    // action so typing, switching characters, or opening a panel wins.
-    function betaUnlockWelcome(event){
-      if(!event.isTrusted)return;
-      betaActivated=true;
-      if(!betaPlayback?.pending())return;
-      De.unlock();
-      setTimeout(()=>{if(betaPlayback?.pending()){betaResumeAudio();betaPlayback.flush()}},0);
-    }
-    document.addEventListener("click",betaUnlockWelcome,true);
-    document.addEventListener("keydown",betaUnlockWelcome,true);
+    let betaRelease,betaView=0;var betaPreviousCharacter=null,betaPrepTimer;
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)betaView++});
     const betaInitial=new Promise(resolve=>{betaRelease=resolve});
     function betaContext(){
       const life=un,id=_e,bond=Le,transcript=on,run=Cn,state=life.s,lang=Wn(),view=betaView;
@@ -67,8 +28,7 @@ export function install(source){
       const place=Ge.locate?betaWelcome.environment(ho)||betaWelcome.environment(L6("cmp_place",null)):null;
       const context={life,state,profile:person,id,language:lang,rule:Ed(),msgs:bond.rel.msgs,
         locationEnabled:!!Ge.locate,environment:place,lastDanceAt:Be.get("lastDance_"+id,0),
-        hasPendingWelcome:()=>!!betaPlayback?.pending(),
-        canPrepare:()=>owner()&&!Tn&&!Rr&&!we.talkTarget&&!we.performing&&!betaPlayback?.pending(),
+        canPrepare:()=>owner()&&!Tn&&!Rr&&!we.talkTarget&&!we.performing,
         prewarm:async line=>{
           if(!owner()||!De.canKeep?.())return;
           for(const part of E3(line)){
@@ -83,9 +43,14 @@ export function install(source){
         dances:la().dances.map(d=>d.name),valid,translate:m6,
         ask:async({system,input})=>a6(await ui(cfg,system,[{role:"user",content:input}],125),person.name),
         show:(line,speak,save=true,prepared=false,onStarted)=>{
-          // No caption-only opening. Explicit mute/text-only settings
-          // still use the standard animated silent-speech driver.
-          return betaWelcomePlayer().offer({line,save,valid,prepared,onStarted,transcript,bond});
+          if(!valid())return false;
+          Q2();we.activity();we.listen(false);
+          if(save){transcript.push({role:"assistant",content:line});bond.saveHistory(transcript)}
+          onStarted?.();
+          // Always attempt normal voice playback automatically. No separate
+          // welcome gate, gesture listener, toast, or caption-only opener.
+          De.unlock();Fn(line,valid,prepared).catch(console.warn);
+          return true;
         }};
       return context;
     }
@@ -107,6 +72,8 @@ export function install(source){
       return true;
     }
   `);
+  // Only automatic speech needs the bounded audio-context fallback.
+  sub('await De.speak(f.text),De.tone=null', 'await De.speak(f.text,{automatic:typeof betaValid==="function"}),De.tone=null');
   // Check again after language correction, right before starting audio.
   sub('async function Fn(i){if(_l()&&!xl||(i=await m6(i),_l()&&!xl))return;',
       'async function Fn(i,betaValid,betaPrepared=false){if(_l()&&!xl||(!betaPrepared&&(i=await m6(i)),_l()&&!xl)||typeof betaValid==="function"&&!betaValid())return;');
@@ -132,9 +99,8 @@ export function install(source){
   `);
   // Record only actual recent character switches and completed chat dances.
   // Never copy the other character's transcript or visit duration.
-  sub('function Ef(i,e=!1){vi().find', 'function Ef(i,e=!1){betaPlayback?.cancel();if(!e&&i!==_e&&vi().some(n=>n.id===i)&&Date.now()-Be.get("lastTalk_"+_e,0)<3*36e5)betaPreviousCharacter={id:_e,name:bt.name,at:Date.now()};else betaPreviousCharacter=null;vi().find');
-  // A real message supersedes a pending greeting before it can speak.
-  sub('async function NR(i){clearTimeout(Jo)', 'async function NR(i){betaPlayback?.cancel();clearTimeout(Jo)');
+  sub('function Ef(i,e=!1){vi().find', 'function Ef(i,e=!1){if(!e&&i!==_e&&vi().some(n=>n.id===i)&&Date.now()-Be.get("lastTalk_"+_e,0)<3*36e5)betaPreviousCharacter={id:_e,name:bt.name,at:Date.now()};else betaPreviousCharacter=null;vi().find');
+  // The generation's valid() guard cancels stale openings on user input.
   sub('Xr=h,we.perform(h),we.spend(.27)', 'Xr=h,Be.set("lastDance_"+_e,Date.now()),we.perform(h),we.spend(.27)');
   sub('await Fn(e),Hv()}function UR(i)', 'await Fn(e),Hv(),betaScheduleWelcome()}function UR(i)');
   // Wait for her actual opening before suggesting things to say back.

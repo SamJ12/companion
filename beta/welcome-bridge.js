@@ -15,7 +15,7 @@ export function install(source){
   // Read the character at the start of this turn. Never let a slow opener
   // speak for a different avatar, overwrite a typed reply or interrupt play.
   section('async function w4(i=20*60*1e3){','document.addEventListener("visibilitychange"',`
-    let betaRelease,betaView=0;
+    let betaRelease,betaView=0;var betaPreviousCharacter=null,betaPrepTimer;
     document.addEventListener("visibilitychange",()=>{if(document.hidden)betaView++});
     const betaInitial=new Promise(resolve=>{betaRelease=resolve});
     function betaContext(){
@@ -24,18 +24,32 @@ export function install(source){
       const valid=()=>view===betaView&&life===un&&state===un.s&&bond===Le&&transcript===on&&id===_e&&
         run===Cn&&lang===Wn()&&!Rr&&th()&&!we.talkTarget&&!_l()&&!we.studioDraft&&
         !U("#msg")?.value?.trim()&&document.activeElement!==U("#msg");
+      const owner=()=>life===un&&state===un.s&&bond===Le&&transcript===on&&id===_e&&lang===Wn()&&bond.rel.msgs===context.msgs&&cfg===dt&&run===Cn;
+      const place=Ge.locate?betaWelcome.environment(ho)||betaWelcome.environment(L6("cmp_place",null)):null;
       const context={life,state,profile:person,id,language:lang,rule:Ed(),msgs:bond.rel.msgs,
+        locationEnabled:!!Ge.locate,environment:place,lastDanceAt:Be.get("lastDance_"+id,0),
+        canPrepare:()=>owner()&&!Tn&&!Rr&&!we.talkTarget&&!we.performing,
+        prewarm:async line=>{
+          if(!owner()||!De.canKeep?.())return;
+          for(const part of E3(line)){
+            if(!owner()||Tn||we.talkTarget||we.performing)return;
+            await De.prerecord(part.text);
+          }
+        },
         intro:p.hello?.[0],custom:!!Be.get("charprof_"+id,{})?.hello,
         stage:bond.stage,nickname:bond.rel.nickname,history:transcript,mem:bond.mem,
         lastTalk:Be.get("lastTalk_"+id,0),weather:Ge.locate?ho?.weather:null,
         demo:cfg.provider==="demo",cards:!!wl?.start,floor:!!Tl?.start,tired:we.tired,
         dances:la().dances.map(d=>d.name),valid,translate:m6,
         ask:async({system,input})=>a6(await ui(cfg,system,[{role:"user",content:input}],125),person.name),
-        show:(line,speak,save=true)=>{
+        show:(line,speak,save=true,prepared=false)=>{
           Q2();
           if(save){transcript.push({role:"assistant",content:line});bond.saveHistory(transcript);}
           if(speak){
-            De.unlock();Fn(line,valid);
+            // Display the first spoken beat immediately; actual voice may
+            // still depend on device autoplay or an uncached TTS provider.
+            if(prepared){const part=E3(line)[0];if(part){we.setEmotion(part.emotion,.8);Yi(part.emotion);vl(part.text)}}
+            De.unlock();Fn(line,valid,prepared);
           }else{
             const parts=E3(line),face=parts[0]?.emotion||"happy";
             we.setEmotion(face,.8);Yi(face);vl(parts.map(p=>p.text).join(" "));
@@ -48,9 +62,16 @@ export function install(source){
     }
     async function w4(minGap){
       const ctx=betaContext();
+      ctx.switching=minGap===0;ctx.previousCharacter=ctx.switching?betaPreviousCharacter:null;
+      if(ctx.switching)betaPreviousCharacter=null;
       if(!ctx.demo){
         Promise.race([wR(),fv(4000)]).then(()=>{
-          if(ctx.life===un&&ctx.state===un.s)return un.ensureDay(dt,bt,Vd(null));
+          if(ctx.life===un&&ctx.state===un.s){
+            // Establish the initial comparison only; don't consume a fresh
+            // change before the next welcome can evaluate it.
+            if(Ge.locate&&!ctx.state.welcomeEnvironment){const sample=betaWelcome.environment(ho);if(sample){ctx.state.welcomeEnvironment=sample;un.persist()}}
+            return un.ensureDay(dt,bt,Vd(null));
+          }
         }).catch(()=>{});
       }
       await betaWelcome.arrive(ctx,minGap===0?"switch":minGap?"resume":"launch");
@@ -59,22 +80,32 @@ export function install(source){
   `);
   // Check again after language correction, right before starting audio.
   sub('async function Fn(i){if(_l()&&!xl||(i=await m6(i),_l()&&!xl))return;',
-      'async function Fn(i,betaValid){if(_l()&&!xl||(i=await m6(i),_l()&&!xl)||typeof betaValid==="function"&&!betaValid())return;');
+      'async function Fn(i,betaValid,betaPrepared=false){if(_l()&&!xl||(!betaPrepared&&(i=await m6(i)),_l()&&!xl)||typeof betaValid==="function"&&!betaValid())return;');
   section('async function mv(i){','var df={Playful:',`
     async function mv(again){return betaWelcome.quiet(betaContext(),again)}
     function Eh(){return w4(0)}
+    function betaScheduleWelcome(){
+      clearTimeout(betaPrepTimer);
+      const ctx=betaContext();
+      betaPrepTimer=setTimeout(()=>{if(ctx.canPrepare()&&!document.hidden)betaWelcome.prepare(ctx).catch(()=>{})},18000);
+    }
   `);
   // One launch path for first visits, fast reopens and regular reunions.
   section('if(U("#loading").classList.add("done"),', '});setTimeout(()=>{_e&&_4(_e)',`
     U("#loading").classList.add("done");
     const initial=un,turn=Cn;
     try{
-      await fv(600);
+      await fv(0);
       if(un===initial&&turn===Cn&&!Hv()){
         Le.rel.lastSeen=Date.now();Le.persist();await w4();
       }
     }finally{betaRelease()}
   `);
+  // Record only actual recent character switches and completed chat dances.
+  // Never copy the other character's transcript or visit duration.
+  sub('function Ef(i,e=!1){vi().find', 'function Ef(i,e=!1){if(!e&&i!==_e&&vi().some(n=>n.id===i)&&Date.now()-Be.get("lastTalk_"+_e,0)<3*36e5)betaPreviousCharacter={id:_e,name:bt.name,at:Date.now()};else betaPreviousCharacter=null;vi().find');
+  sub('Xr=h,we.perform(h),we.spend(.27)', 'Xr=h,Be.set("lastDance_"+_e,Date.now()),we.perform(h),we.spend(.27)');
+  sub('await Fn(e),Hv()}function UR(i)', 'await Fn(e),Hv(),betaScheduleWelcome()}function UR(i)');
   // Wait for her actual opening before suggesting things to say back.
   sub('t=await l6(dt,bt,{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult},on)',
      `const owner=un,turn=Le.rel.msgs;await betaInitial;await betaWelcome.ready(owner);

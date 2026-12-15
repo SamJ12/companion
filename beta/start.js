@@ -22,7 +22,7 @@ async function launch() {
   const bytes = await response.arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
     b => b.toString(16).padStart(2,'0')).join('');
-  if (hash !== 'd5f8835f30560c9973d5df9ebf2c19740afc1ab8a8b8124e1e437836eb3c741e') throw Error('Unexpected base build');
+  if (hash !== '33eb6702c6b75bb1933b41507de298ea11064c2c8f00bef981732bb1733e5f6d') throw Error('Unexpected base build');
   window.__betaBootStage='Preparing app engine';
   let code = installWelcome(new TextDecoder().decode(bytes));
   const replace = (before,after) => {
@@ -78,7 +78,7 @@ async function launch() {
   replace("G.cur={p:fe.clone(),l:me.clone(),f:ae},G.w=","G.cur||(G.cur={p:new D,l:new D,f:0}),G.cur.p.copy(fe),G.cur.l.copy(me),G.cur.f=ae,G.w=");
   replace("let Ze=t.camLook.clone().lerp(me,Ue)","let Ze=crewLook.copy(t.camLook).lerp(me,Ue)");
   replace("Promise.race([Promise.all(ct),new Promise(nt=>setTimeout(nt,450))]).then(()=>{try{Me(Ee,He)","Promise.race([Promise.all(ct),new Promise(nt=>setTimeout(nt,450))]).then(()=>{if(r!==finishedRound)return;try{Me(Ee,He)");
-  replace("if(r!==finishedRound||!r.over)return;n.root.classList.remove(\"on\")","if(r!==finishedRound||!r.over)return;n.cv.width=n.cv.height=1;n.root.classList.remove(\"on\")");
+  replace("if(r!==finishedRound||!r?.over)return;n.root.classList.remove(\"on\")","if(r!==finishedRound||!r?.over)return;n.cv.width=n.cv.height=1;n.root.classList.remove(\"on\")");
   replace("r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r=null,n.root.classList.remove(\"on\")","r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r.photo&&(r.photo.width=r.photo.height=1),n.cv.width=n.cv.height=1,r=null,n.root.classList.remove(\"on\")");
   // Instrument only the synthesizer's per-note allocations, not the shared AudioContext.
   {

@@ -15,8 +15,47 @@ export function install(source){
   // Read the character at the start of this turn. Never let a slow opener
   // speak for a different avatar, overwrite a typed reply or interrupt play.
   section('async function w4(i=20*60*1e3){','document.addEventListener("visibilitychange"',`
-    let betaRelease,betaView=0;var betaPreviousCharacter=null,betaPrepTimer;
-    document.addEventListener("visibilitychange",()=>{if(document.hidden)betaView++});
+    let betaRelease,betaView=0;var betaPreviousCharacter=null,betaPrepTimer,betaPlayback,betaActivated=false;
+    document.addEventListener("visibilitychange",()=>{if(document.hidden){betaView++;betaPlayback?.cancel()}});
+    function betaAudioReady(){
+      if(De.muted||De.cfg.engine==="none"||!De.cfg.engine)return true;
+      if(De.cfg.engine==="device")return betaActivated||navigator.userActivation?.hasBeenActive===true||De.ctx?.state==="running"||navigator.getAutoplayPolicy?.("audiocontext")==="allowed";
+      return De.ctx?.state==="running";
+    }
+    function betaResumeAudio(){
+      De.unlock();
+      // resume() may remain pending until a trusted user gesture. Never
+      // await it during startup, or show captions ahead of playback.
+      if(De.ctx?.state!=="running")De.ctx?.resume?.().then(()=>betaPlayback?.flush()).catch(()=>{});
+    }
+    function betaWelcomePlayer(){
+      if(!betaPlayback)betaPlayback=betaWelcome.createWelcomePlayback({
+        ready:betaAudioReady,unlock:betaResumeAudio,
+        start:({line,save,valid,prepared,onStarted,transcript,bond})=>{
+          if(!valid())return;
+          Q2();we.activity();we.listen(false);
+          if(save){transcript.push({role:"assistant",content:line});bond.saveHistory(transcript)}
+          onStarted?.();
+          // Exactly the same pipeline used by NR: Fn chooses speech
+          // animations and emotions, De.speak drives lips and body, and
+          // OR starts rolling captions from the audio onPlay callback.
+          Fn(line,valid,prepared).catch(console.warn);
+        },
+        onBlocked:()=>{if(!document.hidden)Tt("Tap to hear the welcome",3000)}
+      });
+      return betaPlayback;
+    }
+    // A real tap unlocks the selected voice. Retry after the event's normal
+    // action so typing, switching characters, or opening a panel wins.
+    function betaUnlockWelcome(event){
+      if(!event.isTrusted)return;
+      betaActivated=true;
+      if(!betaPlayback?.pending())return;
+      De.unlock();
+      setTimeout(()=>{if(betaPlayback?.pending()){betaResumeAudio();betaPlayback.flush()}},0);
+    }
+    document.addEventListener("click",betaUnlockWelcome,true);
+    document.addEventListener("keydown",betaUnlockWelcome,true);
     const betaInitial=new Promise(resolve=>{betaRelease=resolve});
     function betaContext(){
       const life=un,id=_e,bond=Le,transcript=on,run=Cn,state=life.s,lang=Wn(),view=betaView;
@@ -28,7 +67,8 @@ export function install(source){
       const place=Ge.locate?betaWelcome.environment(ho)||betaWelcome.environment(L6("cmp_place",null)):null;
       const context={life,state,profile:person,id,language:lang,rule:Ed(),msgs:bond.rel.msgs,
         locationEnabled:!!Ge.locate,environment:place,lastDanceAt:Be.get("lastDance_"+id,0),
-        canPrepare:()=>owner()&&!Tn&&!Rr&&!we.talkTarget&&!we.performing,
+        hasPendingWelcome:()=>!!betaPlayback?.pending(),
+        canPrepare:()=>owner()&&!Tn&&!Rr&&!we.talkTarget&&!we.performing&&!betaPlayback?.pending(),
         prewarm:async line=>{
           if(!owner()||!De.canKeep?.())return;
           for(const part of E3(line)){
@@ -42,21 +82,10 @@ export function install(source){
         demo:cfg.provider==="demo",cards:!!wl?.start,floor:!!Tl?.start,tired:we.tired,
         dances:la().dances.map(d=>d.name),valid,translate:m6,
         ask:async({system,input})=>a6(await ui(cfg,system,[{role:"user",content:input}],125),person.name),
-        show:(line,speak,save=true,prepared=false)=>{
-          Q2();
-          if(save){transcript.push({role:"assistant",content:line});bond.saveHistory(transcript);}
-          if(speak){
-            // Display the first spoken beat immediately; actual voice may
-            // still depend on device autoplay or an uncached TTS provider.
-            if(prepared){const part=E3(line)[0];if(part){we.setEmotion(part.emotion,.8);Yi(part.emotion);vl(part.text)}}
-            De.unlock();Fn(line,valid,prepared);
-          }else{
-            const parts=E3(line),face=parts[0]?.emotion||"happy";
-            we.setEmotion(face,.8);Yi(face);vl(parts.map(p=>p.text).join(" "));
-            setTimeout(()=>{if(run===Cn&&id===_e&&life===un&&!fo()&&!Tn){
-              kn("");we.setEmotion("neutral");Yi("neutral");
-            }},4300);
-          }
+        show:(line,speak,save=true,prepared=false,onStarted)=>{
+          // No caption-only opening. Explicit mute/text-only settings
+          // still use the standard animated silent-speech driver.
+          return betaWelcomePlayer().offer({line,save,valid,prepared,onStarted,transcript,bond});
         }};
       return context;
     }
@@ -103,7 +132,9 @@ export function install(source){
   `);
   // Record only actual recent character switches and completed chat dances.
   // Never copy the other character's transcript or visit duration.
-  sub('function Ef(i,e=!1){vi().find', 'function Ef(i,e=!1){if(!e&&i!==_e&&vi().some(n=>n.id===i)&&Date.now()-Be.get("lastTalk_"+_e,0)<3*36e5)betaPreviousCharacter={id:_e,name:bt.name,at:Date.now()};else betaPreviousCharacter=null;vi().find');
+  sub('function Ef(i,e=!1){vi().find', 'function Ef(i,e=!1){betaPlayback?.cancel();if(!e&&i!==_e&&vi().some(n=>n.id===i)&&Date.now()-Be.get("lastTalk_"+_e,0)<3*36e5)betaPreviousCharacter={id:_e,name:bt.name,at:Date.now()};else betaPreviousCharacter=null;vi().find');
+  // A real message supersedes a pending greeting before it can speak.
+  sub('async function NR(i){clearTimeout(Jo)', 'async function NR(i){betaPlayback?.cancel();clearTimeout(Jo)');
   sub('Xr=h,we.perform(h),we.spend(.27)', 'Xr=h,Be.set("lastDance_"+_e,Date.now()),we.perform(h),we.spend(.27)');
   sub('await Fn(e),Hv()}function UR(i)', 'await Fn(e),Hv(),betaScheduleWelcome()}function UR(i)');
   // Wait for her actual opening before suggesting things to say back.

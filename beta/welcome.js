@@ -1,4 +1,4 @@
-import {focus} from './smart-brain.js?v=556';
+import {focus} from './smart-brain.js?v=557';
 // Pick a single opening for this character. All clocks and topic cooldowns
 // stay on the device. Only the chosen conversational detail goes to the writer.
 const hour=3600000, day=24*hour;
@@ -326,11 +326,11 @@ export async function quiet(c,again){
    const line=emotion(p)+' '+p.tail;
    c.show(line,true);remember(c,p,line,false);return;
  }
- if(recent)Object.assign(p,{id:'continue',group:'conversation',idea:'Riff on the last exchange, building on a concrete detail that has not already been addressed. Do not ask the same question.',topic:hash(f.anchor),detail:f.anchor});
+ if(recent)Object.assign(p,{id:'continue',group:'conversation',idea:'Riff on the last exchange, building on a concrete detail that has not already been addressed. Add one interesting observation, not another question or a new subject.',topic:hash(f.anchor),detail:f.anchor});
  else Object.assign(p,{id:'idleThought',group:'conversation',idea:'Offer one light original observation, playful opinion, or small hypothetical. No biography, weather, memory recital, or obligation.',detail:''});
  nudged.set(c.life,c.msgs);
  const line=accept(await timed(()=>c.ask(prompt(c,p,true)),6500),p,c,true);
- if(!line||!c.valid()||hash(line)===hash(f.lastReply))return;
+ if(!line||!c.valid()||hash(line)===hash(f.lastReply)||recent&&/[?？]/.test(line))return;
  c.show(line,true);remember(c,p,line,true);
 }
 

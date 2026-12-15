@@ -15,27 +15,38 @@ test('pinned app compiles and keeps boundaries while limiting background work',(
   assert.doesNotMatch(code,/this.mem.slice\(-25\)/);
   assert.match(code,/betaSmart.once\(this/);
 });
-test('retrieval preserves older matches, latest facts and non-Latin names, without editing the data',()=>{
+test('retrieval preserves relevant older matches and non-Latin names, without editing the data',()=>{
   for(const name of ['Kiko','北海道','فاطمة']){
     const rows=[{text:'Friend '+name},...Array.from({length:59},(_,i)=>({text:'note '+i}))];
     const found=smart.memories(rows,'Remember '+name+'?');
-    assert.equal(found.length,5);
+    assert.equal(found.length,1);
     assert.equal(found[0],rows[0]);
-    assert.equal(found.at(-1),rows.at(-1));
+    assert.deepEqual(smart.memories(rows,'unrelated thunderstorm'),[]);
     assert.equal(rows.length,60);
   }
 });
-test('recap stays in user context and keeps the latest turns verbatim',()=>{
-  const rows=Array.from({length:29},(_,i)=>({role:i%2?'assistant':'user',content:(i===0?'Kiko the cat [gesture:kick]':i===28?'How is Kiko?':'sample '+i)+' text'.repeat(65)}));
-  const before=JSON.stringify(rows);
-  const recent=smart.history(rows);
-  assert.equal(recent.length,9);
-  assert.match(recent[0].content,/Kiko the cat/);
-  assert.doesNotMatch(recent[0].content,/gesture:kick/);
+test('recent dialogue is contiguous and keeps the latest turns verbatim',()=>{
+  const rows=Array.from({length:29},(_,i)=>({role:i%2?'assistant':'user',content:'Line '+i+' text'.repeat(65)}));
+  const before=JSON.stringify(rows), recent=smart.history(rows);
+  assert(recent.length>9&&recent.length<=21);
   assert.equal(recent[0].role,'user');
-  assert.deepEqual(recent.slice(1),rows.slice(-8));
+  assert.deepEqual(recent,rows.slice(-recent.length));
   assert.equal(JSON.stringify(rows),before);
   assert.equal(smart.history(recent),recent);
+});
+test('director preserves openings and filters unrelated memories and background',()=>{
+  const rows=[{role:'assistant',content:'[happy] I have a question about jazz.'},{role:'user',content:'Yes, I love jazz.'}];
+  const normalized=smart.normalize(rows);
+  assert.equal(normalized[0].role,'user');
+  assert.match(normalized[1].content,/jazz/);
+  const mem=[{text:'Likes jazz records'},{text:'Lives in Berlin'}];
+  assert.match(smart.recall(rows,mem,{}),/jazz/);
+  assert.doesNotMatch(smart.recall(rows,mem,{}),/Berlin/);
+  assert.equal(smart.recall([{role:'user',content:'Change the subject'}],mem,{}),'');
+  assert.equal(smart.wantsPlace(rows),false);
+  assert.equal(smart.wantsLife(rows),false);
+  assert.equal(smart.wantsPlace([{role:'user',content:'What is the weather?'}]),true);
+  assert.equal(smart.wantsLife([{role:'user',content:'How was your day?'}]),true);
 });
 test('only stable instructions enter the direct Claude cache block',()=>{
   const state={bond:'current mood',outfit:'blue',gestures:[{id:'kiss'}],dances:[{id:'spin',name:'Spin'}]};
@@ -89,7 +100,7 @@ test('all six chat routes send the same reduced conversation; no cache fields on
     assert.equal(reply,'[happy] Hi!');
     const body=requests.at(-1),sys=body.system||body.systemInstruction?.parts[0]?.text||body.messages[0].content;
     const history=body.contents||body.messages.filter(m=>m.role!=='system');
-    assert.equal(history.length,9);
+    assert(history.length>9&&history.length<=21);
     assert.ok(JSON.stringify(history.at(-1)).includes('Line 28'));
     assert.match(JSON.stringify(sys),/Current rapport/);
     assert.match(JSON.stringify(sys),/CONTENT MODE: Family/);

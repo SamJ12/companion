@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V5.6.10 · Best Scores Fit — 2026-12-15
+- Fix: on iPhone (screen about 750 tall in Safari) the "Your best" strip was squashed into a thin line. It can't shrink anymore, and the results use their compact layout on screens up to 830 tall, so everything fits.
+
 ## V5.6.9 · Best Scores — 2026-12-15
 - Dance results show "Your best" for the song on Easy, Normal and Hard: score and grade for each, the difficulty you just played highlighted, a glow when you beat your old best. Not played yet shows a dash.
 - Bests were already saved per song and difficulty; this shows them.

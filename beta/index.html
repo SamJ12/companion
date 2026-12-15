@@ -1505,7 +1505,7 @@ body.dance #caption{opacity:0!important}
 #rhpick .rflow{top:min(42.5%,calc(100% - env(safe-area-inset-bottom,0px) - 440px))}
 #rhpick .rph{top:calc(min(42.5%,100% - env(safe-area-inset-bottom,0px) - 440px) - 35px)}
 /* V5.6.9 · Your best on each difficulty, under the counts */
-#rhend .rbest{display:grid;grid-template-columns:repeat(3,1fr);width:100%;max-width:380px;margin:0 0 12px;border-radius:20px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);overflow:hidden;opacity:0;transform:translateY(8px)}
+#rhend .rbest{flex:none;display:grid;grid-template-columns:repeat(3,1fr);width:100%;max-width:380px;margin:0 0 12px;border-radius:20px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);overflow:hidden;opacity:0;transform:translateY(8px)}
 #rhend.on .rbest{animation:rup .5s var(--ease) 1.3s forwards}
 #rhend .rbest p{grid-column:1/-1;margin:0;padding:8px 0 0;text-align:center;font:600 9.5px Familjen,var(--dp);letter-spacing:.26em;text-transform:uppercase;color:rgba(255,236,248,.6)}
 #rhend .rbest span{position:relative;display:grid;justify-items:center;gap:1px;padding:5px 0 9px;color:rgba(255,255,255,.55)}
@@ -1519,7 +1519,7 @@ body.dance #caption{opacity:0!important}
 #rhend .rbest .new b{background:linear-gradient(90deg,#ffd3ea,#fff1b8,#d6c7ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 8px rgba(255,170,215,.55))}
 #rhend .rbest .new i{color:#ffb3d6}
 #rhend .rbest .none b{color:rgba(255,255,255,.3)}
-@media(max-height:740px){#rhend .rbest{margin-bottom:8px}#rhend .rbest p{padding-top:5px}#rhend .rbest span{padding:3px 0 6px}#rhend .rbest b{font-size:14px}}
+@media(max-height:830px){#rhend .rbest{margin-bottom:8px}#rhend .rbest p{padding-top:5px}#rhend .rbest span{padding:3px 0 6px}#rhend .rbest b{font-size:14px}}
 #rhend .rhbtns{display:flex;flex-direction:column;gap:8px;width:100%;max-width:380px}
 #rhend .rhbtns button{display:flex;align-items:center;justify-content:center;gap:9px;height:46px;font:600 15px var(--dp);letter-spacing:.005em;border-radius:24px;transition:transform .3s var(--sp),background .2s}
 #rhend .rhbtns svg{width:18px;height:18px;flex:none}
@@ -1530,7 +1530,7 @@ body.dance #caption{opacity:0!important}
 #rhend .rh-secondary button:active{background:#ffffff12}
 #rhend.on .rhbtns{animation:rh-controls-in .6s var(--ease) both}
 @keyframes rh-controls-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-@media(max-height:740px){#rhend{padding-top:calc(var(--st) + 26px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 13px)}#rhend .rpol{width:min(53vw,218px,27vh)}#rhend .rfs b{font-size:35px}#rhend .rsay{margin-top:6px;font-size:13px}#rhend .rgr{margin-bottom:8px;gap:5px}#rhend .rgr span{padding:6px 0}#rhend .rhbtns{gap:6px}#rhend .rhbtns button.on{height:45px}#rhend .rh-secondary button{height:36px}}
+@media(max-height:830px){#rhend{padding-top:calc(var(--st) + 26px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 13px)}#rhend .rpol{width:min(53vw,218px,27vh)}#rhend .rfs b{font-size:35px}#rhend .rsay{margin-top:6px;font-size:13px}#rhend .rgr{margin-bottom:8px;gap:5px}#rhend .rgr span{padding:6px 0}#rhend .rhbtns{gap:6px}#rhend .rhbtns button.on{height:45px}#rhend .rh-secondary button{height:36px}}
 @media(max-height:580px){#rhend{overflow-y:auto}#rhend .rgr{margin-top:8px}#rhpick .rflow{top:max(70px,calc(100% - 410px))}#rhpick .rinfo{top:calc(100% - 163px)}#rhpick .rph{top:35px}}
 
 
@@ -1725,7 +1725,7 @@ body.dance #caption{opacity:0!important}
       <label><span class="lt"><i class="ico" style="--ic:#ff9f0a"><svg viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></i>Volume<span class="mq" id="muname" hidden><span class="mqi"></span></span></span><input type="range" id="muvol" min="0" max="0.4" step="0.01"></label></div>
     <div class="grp"><h3><i class="ico" style="--ic:#ff3b30"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></i>Reset this device</h3><button type="button" class="btn" id="hardreset">Erase everything on this device</button><p class="note">Removes all characters, chats, keys and settings from this device only, and starts fresh. Other devices are not touched.</p></div>
     <div class="grp"><h3><i class="ico" style="--ic:#34c759"><svg viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></svg></i>Check keys</h3><p class="note">Check your Brain service for Talk, hands-free and text. The result tells you whether it was saved.</p><button type="button" class="btn ghost" id="check">Check my keys</button><button type="button" class="btn ghost" style="margin-top:8px" id="key-other" hidden>Check other saved Claude key</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
-    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V5.6.9 · Best Scores</footer>
+    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V5.6.10 · Best Scores Fit</footer>
   </div>
 </section>
 
@@ -1781,7 +1781,7 @@ body.dance #caption{opacity:0!important}
       const safe=document.createElement('a');safe.textContent='Try with built-in character';safe.href=location.pathname+'?v=566&safe=1';safe.style.cssText='display:block;color:white;margin:8px';panel.append(safe);
       loading.append(panel);
     }
-    document.getElementById('boot-stage').textContent='V5.6.9 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
+    document.getElementById('boot-stage').textContent='V5.6.10 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
   }
   window.__betaBootReport=report;
   window.addEventListener('unhandledrejection',()=>{window.__betaBootFailed=true;report();});
@@ -1789,7 +1789,7 @@ body.dance #caption{opacity:0!important}
   setTimeout(report,12000);setTimeout(report,30000);
 })();
 </script>
-<script type="module" src="beta/start.js?v=571"></script>
+<script type="module" src="beta/start.js?v=572"></script>
 <script type="module" src="beta/emotions.js?v=541"></script>
 </body>
 </html>

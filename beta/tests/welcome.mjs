@@ -99,3 +99,16 @@ test('a failed writer falls back locally, and an invitation requires a user tap'
   assert.equal(welcomeChoices(c)[0].act,'openCards');
   c.msgs++;assert.equal(welcomeChoices(c),null);
 });
+
+test('one idle contribution stays on the current subject and respects a goodbye',async()=>{
+  const c=setup(),requests=[];
+  c.demo=false;c.lastTalk=Date.now();
+  c.history=[{role:'user',content:'I started restoring a vintage car'},{role:'assistant',content:'That sounds like a project.'}];
+  c.ask=async req=>{requests.push(req);return '[relaxed] There is something satisfying about bringing an old engine back to life.'};
+  await quiet(c,false);await quiet(c,false);
+  assert.equal(requests.length,1);assert.equal(c.seen.length,1);
+  assert.match(requests[0].input,/vintage car/);
+  assert.match(requests[0].input,/That sounds like a project/);
+  c.msgs++;c.history.push({role:'user',content:'Goodbye'});
+  await quiet(c,false);assert.equal(requests.length,1);
+});

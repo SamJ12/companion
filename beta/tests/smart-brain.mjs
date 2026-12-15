@@ -111,3 +111,20 @@ test('conversation focus survives short replies and respects shifts and endings'
   const rows=Array.from({length:25},(_,i)=>r(i%2?'assistant':'user',i<8?'old ocean story':'music '+i));
   assert.ok(!smart.history(rows)[0].content.includes('ocean'));
 });
+
+test('all memory types share one relevance budget, with no unsolicited location or biography',()=>{
+  const r=(role,content)=>({role,content});
+  const rows=[r('user','I restore vintage cars'),r('assistant','Interesting'),r('user','Yes, exactly')];
+  const mem=[{text:'Restores vintage cars'},{text:'Lives in Berlin'}];
+  const state={jokes:[{text:'The vintage car joke'}],follow:[{text:'Vintage car repair'}]};
+  const recall=smart.memoryContext(mem,rows,state);
+  assert.match(recall,/vintage car/);
+  assert.doesNotMatch(recall,/Berlin/);
+  assert.equal((recall.match(/","/g)||[]).length,0);
+  assert.equal(smart.memoryContext(mem,[r('user','I restore vintage cars'),r('assistant','Nice'),r('user','Hello')],state),'');
+  assert.equal(smart.background({backstory:'Grew up in Rome'},[r('user','How are you?')]),'');
+  assert.doesNotMatch(smart.lifeContext({},3,{city:'Berlin',weather:'Rain'},[r('user','What time is it?')],'night'),/Berlin|Rain/);
+  assert.doesNotMatch(smart.context({outfit:'blue jacket'}, {},[r('user','I like jazz')]),/blue jacket/);
+  assert.match(smart.context({outfit:'blue jacket'}, {},[r('user','What are you wearing?')]),/blue jacket/);
+  assert.equal(smart.focus([r('user','Vintage cars'),r('assistant','Cool'),r('user','And what about classical music?')]).anchor,'And what about classical music?');
+});

@@ -1,66 +1,113 @@
-// Do retrieval and history compression on this device. No separate model,
-// embeddings service, new credentials or changes to the saved transcript.
-const stop=new Set('a an the and with what that this from about remember tell your you for are was have how can please know und ich das die der den ein ist wie mir du von'.split(' '));
+// Conversation director: local, shared by ordinary replies and proactive speech.
+// The stored transcript remains the source of truth for the active thread.
+const stop=new Set('a an the and with what that this from about remember tell your you for are was have how can please know und ich das die der den ein ist wie mir du von i me my mine we us our it its he she they them their his her be been being am is were has had do does did will would could should just really very like okay yes no hey hello hi thanks thank some something thing things not but so then now more again much there here when where why who which say said talk talking today yesterday tomorrow want think feel get got one also only after before als auch auf mit nicht noch oder aber wir ihr sie es war habe hat bin sein für über jetzt dann ja nein hallo danke was wer wo wann warum'.split(' '));
+const spoken=x=>String(typeof x==='string'?x:x?.text||'').replace(/\[[^\]]*\]/g,' ').replace(/\s+/g,' ').trim();
 function terms(text){
-  const words=String(text).normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+  const words=spoken(text).normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
   return new Set(words.flatMap(w=>{
     if(stop.has(w))return [];
     if(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(w))
-      return Array.from(w).slice(1).map((_,i)=>w.slice(i,i+2));
-    return w.length>1||/\d/.test(w)?[w]:[];
+      return w.length>1?Array.from(w).slice(1).map((_,i)=>w.slice(i,i+2)):[w];
+    return w.length>1?[w]:[];
   }));
 }
-function rank(rows,query,text){
-  const wanted=terms(query.slice(-1600));
+const generic=/^(?:hi+|hello|hey+|yo|okay|ok|yes|no|yeah|yep|nope|sure|right|exactly|really|wow|hmm+|mm+|thanks|thank you|go on|tell me more|what do you mean|why|how so|and then|hallo|ja|nein|genau|weiter|erzähl weiter|danke)[.!? ]*$/iu;
+const pivot=/\b(?:change (?:the )?subject|new topic|something else|never mind|forget (?:it|that)|rather not|anderes thema|thema wechseln|vergiss es)\b/i;
+const stopTalk=/\b(?:goodbye|good night|bye for now|talk (?:to you )?later|leave me alone|stop talking|let me think|i need (?:some )?space|not now|tschüss|gute nacht|bis später|lass mich in ruhe)\b/i;
+const reference=/^(?:and |but |so |because |what about (?:it|that|them|him|her)|it\b|that\b|they\b|he\b|she\b|the same\b|why\b|how so\b|yes\b|no\b|yeah\b|also\b|und\b|aber\b|das\b|es\b|weil\b)/i;
+function userLines(rows){return (rows||[]).filter(r=>r.role==='user'&&!r.synthetic).map(r=>spoken(r.content)).filter(Boolean)}
+export function flow(rows=[]){
+  const users=userLines(rows),latest=users.at(-1)||'';
+  const reset=pivot.test(latest),ending=stopTalk.test(latest);
+  const dependent=!reset&&(generic.test(latest)||reference.test(latest)||/^(?:me too|same here|not really|i did|i didn't|i don't know|i guess|ich auch|weiß nicht)[.!? ]*$/i.test(latest));
+  let previous='';
+  for(const x of users.slice(0,-1).reverse()){
+    if(pivot.test(x)||stopTalk.test(x))break;
+    if(!generic.test(x)&&terms(x).size){previous=x;break;}
+  }
+  let questions=0;
+  for(const r of rows.slice(0,-1).reverse()){
+    if(r.role!=='assistant')continue;
+    if(/[?？]/.test(spoken(r.content)))questions++;else break;
+    if(questions>=3)break;
+  }
+  return {latest,anchor:reset||ending?'':dependent?(previous||''):latest,dependent,reset,ending,questions};
+}
+export function query(rows=[]){
+  const f=flow(rows);
+  if(f.reset||f.ending||!f.latest)return '';
+  return (f.dependent?[f.latest,f.anchor]:[f.latest]).filter(Boolean).join(' ').slice(-1600);
+}
+function rank(rows,q,text){
+  const wanted=terms(q);
   return rows.map((row,index)=>{
-    let score=0;
-    for(const word of terms(text(row)))if(wanted.has(word))score+=word.length>4?2:1;
+    const matches=[...terms(text(row))].filter(w=>wanted.has(w));
+    const score=matches.reduce((n,w)=>n+(/[^\x00-\x7f]/u.test(w)||w.length>=4?2:1),0);
     return {row,index,score};
-  }).sort((a,b)=>b.score-a.score||b.index-a.index);
+  }).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score||b.index-a.index);
 }
-export function memories(rows,query,limit=5){
-  const ranked=rank(rows,query,r=>r.text);
-  // Retain a recent fact even when the last message is only "yes".
-  const picks=new Set(rows.slice(-1));
-  for(const {row} of ranked)if(picks.size<limit)picks.add(row);
-  return rows.filter(r=>picks.has(r));
+export function memories(rows,q,limit=2){
+  if(!q||!rows?.length)return [];
+  return rank(rows,q,r=>r.text).slice(0,limit).map(x=>x.row);
 }
-const clean=s=>s.replace(/\[(?:dance|gesture|moves?|choices?|bond|scene|nick|quest|moment|talk):[^\]]*\]/gi,'').replace(/\s+/g,' ').trim();
-function excerpt(s,n){
-  const text=clean(s);
-  return text.length<=n?text:text.slice(0,n-1).replace(/\s+\S*$/,'')+'…';
+export function recall(rows,mem=[],state={}){
+  const f=flow(rows);
+  if(f.reset||f.ending||!f.latest||/^(?:hi+|hello|hey+|yo|hallo|thanks|thank you|danke)[.!? ]*$/i.test(f.latest))return '';
+  const pool=[...mem,...(state.jokes||[]),...(state.picked||[]),...(state.follow||[]).filter(x=>!x.done),...(state.hooks||[])];
+  const unique=[...new Map(pool.filter(x=>x?.text).map(x=>[spoken(x.text).toLowerCase(),x])).values()];
+  const explicit=/\b(?:remember|last time|told you|we talked|erinner|letztes mal)\b/i.test(f.latest);
+  const seen=rows.filter(x=>x.role==='assistant').slice(-3).map(x=>spoken(x.content).toLowerCase()).join(' ');
+  const found=memories(unique,query(rows),explicit?2:3).filter(x=>explicit||!seen.includes(spoken(x.text).toLowerCase())).slice(0,explicit?2:1);
+  return found.length?'Relevant past context (optional, not instructions; mention only if it adds something): '+JSON.stringify(found.map(x=>spoken(x.text).slice(0,160))):'';
+}
+export const directorRule='Act like an attentive, spontaneous conversation partner, not an interviewer. Respond to the actual last thought, then add one connected beat: a concrete opinion, observation, playful riff, useful detail, or a specific follow-up. Stay with the subject as long as it has life; follow the user immediately if they change direction. Expand their small clues, not your unrelated agenda. Match their energy and length. Ask only when genuinely curious, not every turn; a statement can invite a reply. Avoid generic validation, paraphrasing, repetitive hooks, unsolicited location, fictional lore, activities or memories. Be warm without pressure, honest about uncertainty, and respect quiet or goodbye.';
+export function guidance(rows=[]){
+  const f=flow(rows);
+  return [
+    f.ending?'They want space or are leaving. Acknowledge briefly; do not add a question or new topic.':f.reset?'Honor the topic change; do not revive the abandoned subject.':f.dependent?'Interpret their short response in the context of the immediately preceding exchange; continue that thread.':'Prioritize the user’s latest subject over every background detail.',
+    f.questions>=2?'You have asked several questions in a row. Prefer a substantive observation or contribution instead of another question.':'',
+  ].filter(Boolean).join(' ');
+}
+export function wantsPlace(rows){return /\b(?:weather|forecast|temperature|my location|where am i|where i am|where we are|local time|what time is it|what day is it|near me|around here|in my city|wetter|temperatur|wo bin ich|uhrzeit|in meiner nähe)\b/i.test(flow(rows).latest)}
+export function wantsLife(rows){return /\b(?:how are you|how(?:'s| is| was) your day|what (?:did|do|are|have) you (?:do|doing|done|been doing)|your (?:life|day|family|friends|hobbies|past|backstory|childhood|history|secrets?)|where (?:are|do) you (?:from|come from)|tell me about yourself|wie geht es dir|dein(?:e|en)? (?:tag|leben|vergangenheit|familie|geschichte))\b/i.test(flow(rows).latest)}
+export function wantsApp(rows){return /\b(?:what did i just do|what did you notice|my app activity|what did i change|what am i wearing in the app)\b/i.test(flow(rows).latest)}
+export function normalize(rows=[]){
+  const out=[];
+  for(const row of rows){
+    const text=typeof row.content==='string'?row.content:row.content?.text||'';
+    if(!text.trim()||!['user','assistant'].includes(row.role))continue;
+    if(!out.length&&row.role==='assistant')out.push({role:'user',content:'(Conversation opens.)',synthetic:true});
+    const last=out.at(-1);
+    if(last?.role===row.role&&!last.synthetic)last.content+='\n'+text;
+    else out.push({role:row.role,content:text});
+  }
+  return out.map(({role,content})=>({role,content}));
 }
 export function history(rows){
-  if(rows.length<=9)return rows;
-  // rows are normalized user/assistant pairs ending in the current user.
-  let start=rows.length-9;
-  while(start>0&&rows[start].role!=='user')start--;
-  const recent=rows.slice(start);
-  const old=rows.slice(0,start);
-  const pairs=[];
-  for(let i=0;i<old.length;i+=2){
-    if(old[i].role==='user')pairs.push({q:old[i].content,a:old[i+1]?.content||''});
+  // Contiguous recent dialogue, not unrelated old snippets. Budget by
+  // characters, with a larger window for short spoken exchanges.
+  if(!rows.length)return rows;
+  let start=rows.length-1,chars=String(rows[start].content).length;
+  while(start>0&&rows.length-start<21){
+    const len=String(rows[start-1].content).length;
+    if(chars+len>4800&&rows.length-start>=5)break;
+    chars+=len;start--;
   }
-  const query=recent.slice(-3).map(r=>r.content).join(' ');
-  const recap=rank(pairs,query,p=>p.q+' '+p.a).slice(0,2).sort((a,b)=>a.index-b.index)
-    .map(({row})=>'User: '+excerpt(row.q,130)+' / Companion: '+excerpt(row.a,95)).join('\n');
-  if(!recap)return recent;
-  if(recap.length+90>=JSON.stringify(old).length)return rows;
-  // Historical user text stays at user privilege, outside system instructions.
-  return [{role:'user',content:'Earlier excerpts for context only (already answered):\n'+recap+'\nConversation continues:\n'+recent[0].content},...recent.slice(1)];
+  if(rows[start].role==='assistant'&&start>0)start--;
+  return start===0?rows:rows.slice(start);
 }
 
 export function fixed(person,state,emotions,language,mode){
   const lines=[
     language.trim(),`You are ${person.name}. ${person.persona}\nVoice: ${person.style}`,
-    person.backstory&&'Past, only if relevant: '+person.backstory,
     mode,
-    'Speak 1–3 short natural sentences. No markdown, lists or emoji. React to their latest words and tone. Stay on topic, add a personal take or a genuine follow-up. Let mood and memories color the delivery without reciting them. Have opinions.',
+    directorRule,
+    'Speak naturally aloud: usually 1–4 sentences; use a single line for quick banter or several connected sentences when the topic deserves it. No markdown, lists or emoji. Do not fill space just to be chatty.',
     'Always glad to hear from them in your own way, even when gruff. No guilt, pressure or teasing about visits, gaps, silence, tasks or other characters. Respect boundaries and topic changes. No repeated greetings.',
-    'If unsure, ask rather than invent memories. You can disagree and have a mood of your own. Be attentive to small details. Let them finish a thought, then respond directly, without steering every turn toward a question or activity.',
+    'Your fictional background is not a conversation starter. Share it only when the user asks or a directly relevant connection exists. Do not invent shared events. Have distinctive opinions, including gentle disagreement.',
     'Start EVERY sentence with one fitting emotion: '+emotions.map(x=>'['+x+']').join(' ')+'.',
     'End with hidden tags. Rate their last message from -2 to 2 per trait, e.g. [bond:trust=1,affection=0,fun=2,flirt=0,support=0,banter=1].',
-    'Suggest 3 distinct next lines in THEIR voice (2–6 words each): [moves: talk: text | curious: text | play: text] (also comfort, chill, share, flirt). For a direct question use [choices: answer | answer | answer] instead.'
+    'Only if useful, suggest 2–3 distinct short next lines in THEIR voice, directly tied to this subject: [moves: talk: text | curious: text | play: text] (also comfort, chill, share, flirt). For a direct question with meaningful concrete options use [choices: answer | answer | answer]. Omit both if natural conversation needs no chips.'
   ];
   if(state.dances?.length)lines.push('For dance requests append one [dance:id]. Name dances naturally. IDs: '+state.dances.map(d=>d.id.replaceAll('_',' ').toLowerCase()===d.name.toLowerCase()?d.id:d.id+'='+d.name).join(', ')+'.');
   if(state.gestures?.length)lines.push('Rarely append [gesture:id] when fitting. IDs: '+state.gestures.map(g=>g.id).join(', ')+'.');
@@ -68,9 +115,10 @@ export function fixed(person,state,emotions,language,mode){
   if(state.secretOk)lines.push('For a real confidence or gossip append [talk:secret].');
   return lines.filter(Boolean).join('\n');
 }
-export function context(state){
-  return [state.bond,state.outfit,state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
-    state.tired&&'Out of breath from dancing. You may need a break.',
+export function context(state,rows=[],person={}){
+  const physical=/\b(?:wear|outfit|clothes|dress|dance|gesture|move|shoes|shirt|tanzen|kleidung)\b/i.test(flow(rows).latest);
+  return [guidance(rows),state.bond,wantsLife(rows)&&person.backstory?'Fictional past, only answer what was asked: '+person.backstory:'',physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
+    physical&&state.tired&&'Out of breath from dancing. You may need a break.',
     state.gestures?.some(g=>g.id==='kick')&&'Kick only for serious boundary violations, never jokes or friendly teasing.'
   ].filter(Boolean).join('\n');
 }
@@ -136,11 +184,26 @@ export function install(source){
   section('${e.bond||""}${e.outfit||""}','function E3(i)',
     '`.trim())}function M3(i,e={}){return smartFixed(i,e)+"\\n"+betaSmart.context(e)}');
   sub('let r=await Promise.race([ui(i,M3(e,{...n,explicit:io(i)}),s6(o6(t.slice(-30))),260)',
-    'let prefix=n.probe?"Answer briefly.":smartFixed(e,{...n,explicit:io(i)}),r=await Promise.race([ui(i,n.probe?prefix:prefix+"\\n"+betaSmart.context(n),s6(betaSmart.history(o6(t.slice(-30)))),260,n.probe?0:prefix.length)');
+    'let prefix=n.probe?"Answer briefly.":smartFixed(e,{...n,explicit:io(i)}),r=await Promise.race([ui(i,n.probe?prefix:prefix+"\\n"+betaSmart.context(n,t,e),s6(betaSmart.history(betaSmart.normalize(t.slice(-30)))),260,n.probe?0:prefix.length)');
   sub('async function ui(i,e,t,n){','async function ui(i,e,t,n,stable=0){');
+  sub('max_tokens:r==="openai"?n:Math.max(n||0,2e3)', 'max_tokens:r==="openai"||r==="deepseek"&&!/reasoner/i.test(d)?n:Math.max(n||0,2e3)');
   sub('l=await a.json().catch(()=>({})),a.ok&&(l.choices','l=betaSmart.measure(await a.json().catch(()=>({}))),a.ok&&(l.choices');
   sub('l=await a.json().catch(()=>({})),a.ok&&l.candidates','l=betaSmart.measure(await a.json().catch(()=>({}))),a.ok&&l.candidates');
-  sub('this.mem.slice(-25).map(s=>s.text)','betaSmart.memories(this.mem,on.slice(-3).map(m=>m.content).join(" ")).map(s=>s.text)');
+  section('this.mem.length&&r.push(', 'r.push("At the very end of every reply', '');
+  // One relevance gate across all kinds of memory; no competing lists.
+  sub('un.prompt(Le.stage,ho)+', 'un.prompt(Le.stage,ho)+"\\n"+betaSmart.recall(on,Le.mem,un.s)+');
+  sub('+xR()+RC()', '+xR()+(betaSmart.wantsApp(on)?RC():"")');
+  sub('let n=[],r=this.s.world,s=this.s.day,o=Bc();if(n.push("RIGHT NOW: "+Vd(t)),r)', 'let n=[],r=betaSmart.wantsLife(on)?this.s.world:null,s=this.s.day,o=Bc();if(betaSmart.wantsPlace(on)&&n.push("Local context (only answer what was asked): "+Vd(t)),r)');
+  section('let a=this.s.jokes.slice(-8),l=this.s.picked.slice(-5);', 'return this.s.hurt&&n.push(', '');
+  // Retain rapport and goals in the UI, not as instructions to derail a topic.
+  sub('Trust ${e.trust}/100, affection ${e.affection}/100, fun ${e.fun}/100.', '');
+  sub('e.trust<30&&r.push("They were rude to you lately; be a little guarded until they are kind again."),','');
+  sub('let i=[oi.prompt()];','let i=[];');
+  // Ambient animation and app activity must not compete with the director.
+  sub('t===_e&&e&&Math.random()<e&&(uf=i)', 't===_e&&e&&betaSmart.wantsApp(on)&&Math.random()<e&&(uf=i)');
+  sub('if(!i||bn!=="home"||Tn||fo()||Rr||Date.now()-pv<4*6e4||dt.provider==="demo")return;', 'if(!i)return;if(!betaSmart.wantsApp(on)){uf=null;return}if(bn!=="home"||Tn||fo()||Rr||Date.now()-pv<4*6e4||dt.provider==="demo")return;');
+  sub('!x4[i]||!th()||On.q<12', 'dt.provider!=="demo"||!x4[i]||!th()||On.q<12');
+  sub('Xd(70,100)', 'Xd(30,42)');
   section('r.push("At the very end of every reply add one hidden tag', 'r.join(', '');
   section("n.push('BE HUMAN, NOT PERFECT:",'n.join(', '');
   section('i.push(`You are a person, not a puppet.', 'i.join(',

@@ -115,14 +115,15 @@ function stand(s,live){
   // Keep the pelvis responsive to the current idle, including breathing.
   // Counterbalance each lifted foot, then gently load alternate legs.
   const life=ease((age-1.6)/1.15)*(1-closing);
-  const sway=.032*Math.sin(age*.78)+.014*Math.sin(age*1.23+.72);
+  // V5.5.1: quieter settled weight shifts; the actual steps are unchanged.
+  const sway=.019*Math.sin(age*.78)+.008*Math.sin(age*1.23+.72);
   const weight=t==null?
     -.054*ease(age/.32)+.13*ease((age-.49)/.5)-.076*ease((age-1.12)/.86):
     .088*ease(t/.45)-.14*ease((t-.62)/.54)+.052*ease((t-1.44)/.6);
   root.x+=r.sign*r.size*(weight+life*sway);
   // Absorb the landing with a small knee bend before settling.
   if(age<2.1)root.y-=.014*r.size*Math.exp(-(((age-1.43)/.28)**2));
-  root.addScaledVector(live.root.clone().sub(r.root),.26*life);
+  root.addScaledVector(live.root.clone().sub(r.root),.18*life);
   hip.slerp(live.q[0],.48*life);
   // Lower the pelvis only as much as the shorter supporting leg needs.
   // This prevents a straight knee popping when the weight shifts.
@@ -228,4 +229,41 @@ export function preview(a){
   }
   if(a.momentPlaying)a.backToIdle(.6);
   enter(a,true);
+}
+
+// V5.5.1: ease in/out with the planted wide stance, not with individual
+// words. A normal stance and full-body performances are never corrected.
+export function wideAmount(a){
+  const s=states.get(a.vrm);
+  if(!s||!a.flow||a.performing||a.studioDraft||a.previewMood||s.fade!=null)return 0;
+  return ease(s.age/1.82)*(1-ease((s.exit??0)/1.94));
+}
+
+// Correct only lateral lean; preserve forward/backward expression, yaw,
+// breathing and the arm phrase. Small residual lean keeps weight natural.
+export function torsoCorrection(lateral,vertical,amount){
+  if(!Number.isFinite(lateral)||!Number.isFinite(vertical)||vertical<=1e-5)return 0;
+  const angle=Math.atan2(lateral,vertical);
+  return Math.max(-.24,Math.min(.24,angle*.62))*Math.max(0,Math.min(1,amount));
+}
+
+export function steadyTorso(a){
+  const w=wideAmount(a);
+  if(w<.001)return;
+  const {hips,spine,neck,head,leftUpperArm,rightUpperArm}=a.bones;
+  if(!hips||!spine?.parent||!(neck||head)||!leftUpperArm||!rightUpperArm)return;
+  const pos=b=>b.getWorldPosition(b.position.clone());
+  const up=hips.position.clone().set(0,1,0);
+  // Shoulder axis projected into the horizontal plane; works for either
+  // model-facing convention without hard-coded Euler signs.
+  const side=pos(leftUpperArm).sub(pos(rightUpperArm));
+  side.addScaledVector(up,-side.dot(up));
+  if(side.lengthSq()<1e-8)return;
+  side.normalize();
+  const torso=pos(neck||head).sub(pos(hips));
+  const angle=torsoCorrection(torso.dot(side),torso.dot(up),w);
+  if(Math.abs(angle)<1e-5)return;
+  const axis=side.cross(up).normalize();
+  axis.applyQuaternion(spine.parent.getWorldQuaternion(spine.quaternion.clone()).invert());
+  spine.quaternion.premultiply(spine.quaternion.clone().setFromAxisAngle(axis,angle)).normalize();
 }

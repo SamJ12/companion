@@ -2,6 +2,7 @@ import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
 export {normalizeTracks,settleClip} from './attention.js?v=flow53';
 import {intention,schedule,articulate,startAct,names} from './gestures.js?v=550';
 import {pace} from './choreography.js?v=550';
+import {wideAmount,steadyTorso} from './stance.js?v=551';
 export {names};
 // Continuous conversational movement on top of the current standing pose.
 // All state is per loaded avatar. Nothing here changes the audio or facial rig.
@@ -319,6 +320,7 @@ export function update(a,dt){
   const speaking=follow(s,'talk',line?1:0,dt,4);
   const listening=follow(s,'listen',enabled?a.listening||0:0,dt,5);
   const presence=follow(s,'presence',enabled?1:0,dt,4);
+  const wide=wideAmount(a);
   const shift=follow(s,'shift',enabled?s.shift:0,dt,2.4);
   const roll=follow(s,'roll',enabled?s.roll:0,dt,3);
   const pitch=follow(s,'pitch',enabled?s.pitch:0,dt,3.8);
@@ -337,9 +339,9 @@ export function update(a,dt){
   const f=enabled&&a.sfx?.on?a.sfx.s:null;
   const nod=follow(s,'voiceNod',f?.nod||0,dt,32);
   const voiceTurn=follow(s,'voiceTurn',f?.turn||0,dt,18);
-  add('spine',.04*listening+.03*beat-.014*breath,.061*shift,.047*shift);
-  add('chest',-.016*breath+.019*speaking,.046*shift,-.022*shift);
-  add('neck',pitch*.42-.038*ask,.06*turn-.036*shift,.4*roll);
+  add('spine',.04*listening+.03*beat-.014*breath,.061*shift,.047*shift*(1-.48*wide));
+  add('chest',-.016*breath+.019*speaking,.046*shift,-.022*shift*(1-.48*wide));
+  add('neck',pitch*.42-.038*ask,.06*turn-.036*shift,.4*roll*(1-.25*wide));
   add('head',pitch-.063*hello+.065*beat-.05*ask+speaking*nod*.4,
     .11*turn-.049*shift+speaking*voiceTurn*.45,roll+.079*hello+.064*ask+.04*listening);
   for(const side of [1,-1]){
@@ -349,6 +351,8 @@ export function update(a,dt){
     add(prefix+'UpperArm',0,0,-side*.012*breath*rest);
     add(prefix+'LowerArm',0,side*.025*presence*rest,0);
   }
+  // Stabilize the torso before arm IK, so the hands retain their intended path.
+  steadyTorso(a);
   articulate(a,s,dt,enabled);
   if(!a.flow&&!s.layers.length&&presence<.0001)states.delete(a.vrm);
 }

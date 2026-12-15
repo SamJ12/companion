@@ -1468,6 +1468,36 @@ body.dance #caption{opacity:0!important}
 #rhpick .rh-delete-actions button{border-radius:24px;font:600 15px var(--dp);min-height:48px}
 #rhpick .rh-delete-actions [data-remove-confirm]{color:#ffd7e3;background:linear-gradient(180deg,#ff91b526,#bd4f7621);border:1px solid #ffc0d450;box-shadow:inset 0 1px 0 #ffffff19}
 #rhpick .rh-delete-actions [data-remove-cancel]{color:#a84a80;background:linear-gradient(180deg,#fff,#f9eefa);border:1px solid #fff;box-shadow:0 6px 22px #f2b8df24}
+/* V5.6.7 · Elastic song removal (beta/song-remove.js) */
+#rhpick .rh-swipe-shade.rhx-catch{pointer-events:auto!important}
+#rhpick .rh-drag-cover{transform-style:preserve-3d;transition:box-shadow .3s ease}
+#rhpick .rh-drag-cover .art{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+#rhpick .rh-drag-cover.rhx-armed{box-shadow:0 0 0 1.5px #ffb3cc99,0 0 46px #ff6f9f55,0 26px 64px #000b}
+#rhpick .rhx-back{position:absolute;inset:0;border-radius:inherit;transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;background:radial-gradient(120% 90% at 50% 30%,#6a4690,#241634 70%);box-shadow:inset 0 0 0 1px #ffffff26}
+#rhpick .rhx-hint{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);z-index:22;display:flex;align-items:center;gap:9px;padding:8px 16px 8px 8px;border-radius:99px;white-space:nowrap;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:#efe6f7;font:500 14px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  opacity:0;transform:translate(-50%,18px) scale(.94);transition:opacity .22s ease,transform .5s cubic-bezier(.2,1.35,.4,1),background .25s,border-color .25s,color .25s;pointer-events:none}
+#rhpick .rhx-hint.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#rhpick .rhx-hint i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.1);transition:background .25s,transform .4s cubic-bezier(.3,1.8,.5,1)}
+#rhpick .rhx-hint svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#rhpick .rhx-hint.armed{background:rgba(255,105,150,.2);border-color:rgba(255,170,200,.42);color:#ffe4ee}
+#rhpick .rhx-hint.armed i{background:#ff6f9f;color:#fff;transform:scale(1.12)}
+#rhpick .rhx-sheet{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:23;max-width:420px;margin:0 auto;padding:22px 18px 16px;border-radius:32px;text-align:center;
+  background:linear-gradient(170deg,rgba(70,50,96,.9),rgba(30,21,44,.96));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 #ffffff1f,0 30px 70px #000a;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);
+  transform:translateY(calc(100% + 40px));transition:transform .34s cubic-bezier(.45,0,.75,.4);visibility:hidden}
+#rhpick .rhx-sheet.on{transform:none;visibility:visible;transition:transform .6s cubic-bezier(.18,1.18,.32,1)}
+#rhpick .rhx-name{margin:0 0 6px;font:italic 600 15px/1.25 Fraunces,Georgia,serif;color:#d9c6ea;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rhpick .rhx-sheet h2{margin:0;font:600 23px/1.15 Fredoka,ui-rounded,system-ui,sans-serif;color:#fff;letter-spacing:-.01em}
+#rhpick .rhx-sub{margin:8px 0 18px;font:400 13px/1.45 -apple-system,system-ui,sans-serif;color:#bfb2cf}
+#rhpick .rhx-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#rhpick .rhx-btns button{all:unset;cursor:pointer;height:50px;border-radius:25px;font:600 16px -apple-system,system-ui,sans-serif;text-align:center;transition:transform .2s cubic-bezier(.3,1.6,.5,1),opacity .2s}
+#rhpick .rhx-btns button:active{transform:scale(.95)}
+#rhpick .rhx-btns button:disabled{opacity:.5}
+#rhpick .rhx-btns .rhx-keep{color:#fff;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+#rhpick .rhx-btns .rhx-rm{color:#fff;background:linear-gradient(180deg,#ff7aa6,#e8507f);box-shadow:0 8px 24px #ff5f9440,inset 0 1px 0 #ffffff40}
+#rhpick .rhx-btns button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#rhpick .rhx-err{margin:10px 0 0;font:12px/1.3 system-ui,sans-serif;color:#ff98ad}
+#rhpick .rhx-err:empty{display:none}
 #rhpick .rinfo .rm{padding:3px 13px;font-size:11px;line-height:15px;margin-top:3px}
 #rhpick .rinfo{top:min(calc(42.5% + 262px),calc(100% - env(safe-area-inset-bottom,0px) - 178px))}
 #rhpick .rflow{top:min(42.5%,calc(100% - env(safe-area-inset-bottom,0px) - 440px))}
@@ -1677,7 +1707,7 @@ body.dance #caption{opacity:0!important}
       <label><span class="lt"><i class="ico" style="--ic:#ff9f0a"><svg viewBox="0 0 24 24"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <path d="M16 9a5 5 0 0 1 0 6" /> <path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg></i>Volume<span class="mq" id="muname" hidden><span class="mqi"></span></span></span><input type="range" id="muvol" min="0" max="0.4" step="0.01"></label></div>
     <div class="grp"><h3><i class="ico" style="--ic:#ff3b30"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></i>Reset this device</h3><button type="button" class="btn" id="hardreset">Erase everything on this device</button><p class="note">Removes all characters, chats, keys and settings from this device only, and starts fresh. Other devices are not touched.</p></div>
     <div class="grp"><h3><i class="ico" style="--ic:#34c759"><svg viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></svg></i>Check keys</h3><p class="note">Check your Brain service for Talk, hands-free and text. The result tells you whether it was saved.</p><button type="button" class="btn ghost" id="check">Check my keys</button><button type="button" class="btn ghost" style="margin-top:8px" id="key-other" hidden>Check other saved Claude key</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
-    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V5.6.6 · Language Storage Fix</footer>
+    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V5.6.7 · Elastic Song Removal</footer>
   </div>
 </section>
 
@@ -1733,7 +1763,7 @@ body.dance #caption{opacity:0!important}
       const safe=document.createElement('a');safe.textContent='Try with built-in character';safe.href=location.pathname+'?v=566&safe=1';safe.style.cssText='display:block;color:white;margin:8px';panel.append(safe);
       loading.append(panel);
     }
-    document.getElementById('boot-stage').textContent='V5.6.6 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
+    document.getElementById('boot-stage').textContent='V5.6.7 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
   }
   window.__betaBootReport=report;
   window.addEventListener('unhandledrejection',()=>{window.__betaBootFailed=true;report();});
@@ -1741,7 +1771,7 @@ body.dance #caption{opacity:0!important}
   setTimeout(report,12000);setTimeout(report,30000);
 })();
 </script>
-<script type="module" src="beta/start.js?v=568"></script>
+<script type="module" src="beta/start.js?v=569"></script>
 <script type="module" src="beta/emotions.js?v=541"></script>
 </body>
 </html>

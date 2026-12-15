@@ -108,8 +108,12 @@ export function lifeContext(s,stage,place,rows,part,secret){
     else if(place?.city)out.push('User location, only to answer their current request: '+excerpt(place.city,90)+(/\b(?:weather|forecast|temperature|wetter|temperatur)\b/i.test(f.latest)&&place.weather?', '+excerpt(place.weather,90):'')+'. Do not imply you can see them.');
   }
   if(selfQuestion.test(f.latest)){
-    if(s.day&&dayQuestion.test(f.latest))out.push('Fictional character day: '+excerpt([s.day.mood,s.day[part],...(s.day.events||[]).slice(0,1)].filter(Boolean).join('; '),160));
-    if(s.world&&!dayQuestion.test(f.latest))out.push('Fictional character life, only answer what was asked: '+excerpt([...(s.world.cast||[]).map(x=>x.name+' ('+x.who+')'),...(s.world.threads||[]).map(x=>x.title+': '+x.state)].join('; '),200));
+    if(s.world){
+      const details=[...(s.world.cast||[]).map(x=>x.name+' ('+x.who+')'),...(s.world.threads||[]).map(x=>x.title+': '+x.state),...(s.world.habits||[])];
+      if(details.length)out.push('Character-grounded life context (use only what fits the question): '+excerpt(details.join('; '),260));
+    }
+    const dayBits=s.day?[s.day.mood,s.day[part],...(s.day.events||[])].filter(Boolean):[];
+    if(dayQuestion.test(f.latest)&&dayBits.length)out.push('Fictional character day: '+excerpt(dayBits.join('; '),160));
   }
   if(stage>=4&&secret&&/\b(?:tell|share|your|dein|erzähl)\b.{0,30}\b(?:secret|confidence|geheimnis)\b/i.test(f.latest))out.push('If appropriate, share this fictional confidence: '+excerpt(secret.text,140)+' [told] when actually shared.');
   // Shared callbacks are selected with other memories in memoryContext.
@@ -126,7 +130,14 @@ export function flowContext(rows=[]){
 }
 export function background(person,rows){
   const f=focus(rows);
-  return person.backstory&&pastQuestion.test(f.latest)&&!f.ended?'Fictional past, answer only what was asked: '+person.backstory:'';
+  if(!f.query||f.ended||!selfQuestion.test(f.latest))return '';
+  const lore=person.backstory?excerpt(person.backstory,pastQuestion.test(f.latest)?1800:850):excerpt(person.persona||'',500);
+  const recent=rows.filter(m=>m.role==='assistant').slice(-3).map(m=>excerpt(raw(m),105)).filter(Boolean);
+  const lines=[];
+  if(lore)lines.push((pastQuestion.test(f.latest)?'Established character history: ':'Character identity and source-world grounding: ')+lore);
+  lines.push('When they ask about your day or personal life, you may occasionally share one brief, fresh anecdote inspired by your established character history, world, personality or known relationships. Reinterpret the source material creatively without claiming invented events are canon. Do not use generic stock incidents or unrelated modern-life filler. Do not force a story into every answer; if nothing naturally fits, simply answer normally.');
+  if(recent.length)lines.push('Avoid repeating or paraphrasing these recent replies, especially their event, topic, person or punchline: '+recent.join(' | '));
+  return lines.join('\\n');
 }
 
 export function fixed(person,state,emotions,language,mode){
@@ -230,7 +241,6 @@ export function install(source){
   sub('betaWelcome.welcomeChoices(betaContext())||await l6(dt,bt,{mode:cr(),bond:betaWelcome.conversationRule},betaWelcome.choiceContext(betaContext()))',
     'betaWelcome.welcomeChoices(betaContext())||(/^english/i.test(Wn())?null:await l6(dt,bt,{mode:cr()},betaWelcome.choiceContext(betaContext())))');
   sub('let r=M3(e,{...t,explicit:io(i)})+','let r=Ed()+"\\n"+(r6[t.mode]||r6.normal)+');
-  sub('async ensureDay(e,t,n){let r=ml();','async ensureDay(e,t,n){return betaSmart.once(this,()=>this.makeDay(e,t,n))}async makeDay(e,t,n){let r=ml();');
   sub('un.s.undigested>=3&&un.digest','un.s.undigested>=6&&un.digest');
   sub('un.s.undigested&&dt.provider!=="demo"&&un.digest','un.s.undigested>=3&&dt.provider!=="demo"&&un.digest');
   sub('async digest(e,t,n){let r=t.slice(-8)', 'async digest(e,t,n){if(this.digesting)return [];this.digesting=true;let pending=this.s.undigested;try{return await this.collectFacts(e,t,n,pending)}finally{this.digesting=false}}async collectFacts(e,t,n,pending){let r=t.slice(-Math.min(16,2*pending))');

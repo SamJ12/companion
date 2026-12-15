@@ -1,6 +1,6 @@
 import {shapeHand,route} from './hands.js?v=flow4';
 import {phrases as originalPhrases} from './phrases.js?v=flow4';
-import {choreography,pace,planActs,supportValues} from './choreography.js?v=550';
+import {choreography,pace,planActs,supportValues} from './choreography.js?v=hybrid563';
 const phrases={...choreography,...originalPhrases};
 // Original upper-body poses. Positions are relative to the performer's
 // shoulders, measured in arm lengths. A gesture has its own clock, which

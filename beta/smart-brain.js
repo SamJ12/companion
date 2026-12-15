@@ -70,6 +70,7 @@ export function guidance(rows=[]){
 }
 export function wantsPlace(rows){return /\b(?:weather|forecast|temperature|my location|where am i|where i am|where we are|local time|what time is it|what day is it|near me|around here|in my city|wetter|temperatur|wo bin ich|uhrzeit|in meiner nähe)\b/i.test(flow(rows).latest)}
 export function wantsLife(rows){return /\b(?:how are you|how(?:'s| is| was) your day|what (?:did|do|are|have) you (?:do|doing|done|been doing)|your (?:life|day|family|friends|hobbies|past|backstory|childhood|history|secrets?)|where (?:are|do) you (?:from|come from)|tell me about yourself|wie geht es dir|dein(?:e|en)? (?:tag|leben|vergangenheit|familie|geschichte))\b/i.test(flow(rows).latest)}
+export function wantsBackstory(rows){return /\b(?:your (?:past|backstory|childhood|history|origins)|where (?:are|do) you (?:from|come from)|tell me about yourself|how did you grow up|dein(?:e|en)? (?:vergangenheit|geschichte|kindheit|herkunft))\b/i.test(flow(rows).latest)}
 export function wantsApp(rows){return /\b(?:what did i just do|what did you notice|my app activity|what did i change|what am i wearing in the app)\b/i.test(flow(rows).latest)}
 export function normalize(rows=[]){
   const out=[];
@@ -117,7 +118,7 @@ export function fixed(person,state,emotions,language,mode){
 }
 export function context(state,rows=[],person={}){
   const physical=/\b(?:wear|outfit|clothes|dress|dance|gesture|move|shoes|shirt|tanzen|kleidung)\b/i.test(flow(rows).latest);
-  return [guidance(rows),state.bond,wantsLife(rows)&&person.backstory?'Fictional past, only answer what was asked: '+person.backstory:'',physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
+  return [guidance(rows),state.bond,wantsBackstory(rows)&&person.backstory?'Fictional past, only answer what was asked: '+person.backstory:'',physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
     physical&&state.tired&&'Out of breath from dancing. You may need a break.',
     state.gestures?.some(g=>g.id==='kick')&&'Kick only for serious boundary violations, never jokes or friendly teasing.'
   ].filter(Boolean).join('\n');
@@ -199,6 +200,10 @@ export function install(source){
   sub('Trust ${e.trust}/100, affection ${e.affection}/100, fun ${e.fun}/100.', '');
   sub('e.trust<30&&r.push("They were rude to you lately; be a little guarded until they are kind again."),','');
   sub('let i=[oi.prompt()];','let i=[];');
+  sub('Bring it up playfully once if they have not tried yet.','Do not introduce this challenge as a topic. Only recognize it if their current message actually completes it or they ask about it.');
+  sub('if they flirt, enjoy it but do not fall for them instantly; make them earn it.','let rapport develop at a mutually comfortable pace without making them prove themselves.');
+  sub('t>=5&&r.push("You have inside jokes now: playfully bring up funny moments from your past chats."),','');
+  sub('Come up with a cute nickname for them and use it; announce it once with [nick:NAME].','If a nickname arises naturally in this conversation and seems welcome, use it and add [nick:NAME]. Never force one.');
   // Ambient animation and app activity must not compete with the director.
   sub('t===_e&&e&&Math.random()<e&&(uf=i)', 't===_e&&e&&betaSmart.wantsApp(on)&&Math.random()<e&&(uf=i)');
   sub('if(!i||bn!=="home"||Tn||fo()||Rr||Date.now()-pv<4*6e4||dt.provider==="demo")return;', 'if(!i)return;if(!betaSmart.wantsApp(on)){uf=null;return}if(bn!=="home"||Tn||fo()||Rr||Date.now()-pv<4*6e4||dt.provider==="demo")return;');

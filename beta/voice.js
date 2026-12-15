@@ -16,7 +16,7 @@ export class Voice {
   unlock() { // must be called from a tap
     try {
       if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-      this.ctx.resume();
+      this.ctx.resume().catch(()=>{});
       if (this.synth && !this.unlocked) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; this.synth.speak(u); this.unlocked = true; }
     } catch { }
   }
@@ -31,18 +31,18 @@ export class Voice {
 
   // One voice at a time, always: a new line waits for the previous one to wind down (a line that was still being
   // fetched when it got stopped never plays), and a line that was itself stopped while waiting is dropped.
-  async speak(text) {
+  async speak(text, options = {}) {
     const prev = this.busyP, myStop = this.stops || 0; let done;
     this.busyP = new Promise(r => { done = r; });
     try {
       if (prev) await Promise.race([prev, new Promise(r => setTimeout(r, 4000))]);
       if ((this.stops || 0) !== myStop) return;
-      return await this._speak(text);
+      return await this._speak(text, options);
     } finally { done(); }
   }
   // the moment her voice actually starts (and how long it lasts): the subtitles follow it
   played(info) { const f = this.onPlay; this.onPlay = null; if (f) try { f(info); } catch { } }
-  async _speak(text) {
+  async _speak(text, {automatic=false} = {}) {
     this.cancelled = false;
     const clean = text.replace(/\*[^*]*\*/g, '').trim();
     if (!clean) return;
@@ -51,6 +51,19 @@ export class Voice {
     // The phone's robot voice only plays when it was chosen on purpose. Text only, muted, or a cloud voice that
     // failed: no sound at all, her lips just move along with the caption.
     if (!this.muted && this.cfg.engine === 'device') return this.speakDevice(clean);
+    // Attempt audible autoplay without a special UI. A suspended audio
+    // context can otherwise hang cloud playback indefinitely. Only if the
+    // browser prohibits it, preserve the normal animated silent fallback.
+    if (automatic && !this.muted && this.cfg.engine !== 'none') {
+      try {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state !== 'running') {
+          await Promise.race([this.ctx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,600))]);
+        }
+      } catch {}
+      if(this.cancelled)return;
+      if(this.ctx?.state!=='running')return this.mouthOnly(clean);
+    }
     const kept = await this.kept(clean).catch(() => null);   // made ahead of time: plays instantly
     if (kept) return this.playAnalysed(kept, clean);
     if (!this.muted && this.cfg.engine !== 'none') {

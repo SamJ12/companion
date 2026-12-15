@@ -17,12 +17,12 @@ const Voice = motion.withReactions(BaseVoice);
 // Pin the original build so unrelated production releases cannot change these integration points.
 async function launch() {
   window.__betaBootStage='Downloading app engine';
-  const response = await fetch(new URL('./base.js?v=566', import.meta.url),{cache:'no-store'});
+  const response = await fetch(new URL('./base.js?v=567', import.meta.url),{cache:'no-store'});
   if(!response.ok)throw Error('Engine download failed');
   const bytes = await response.arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
     b => b.toString(16).padStart(2,'0')).join('');
-  if (hash !== '33eb6702c6b75bb1933b41507de298ea11064c2c8f00bef981732bb1733e5f6d') throw Error('Unexpected base build');
+  if (hash !== 'f89e8504a6107a0e66f38229d27a6971c7e4061af8720b72663bc4fdea53024a') throw Error('Unexpected base build');
   window.__betaBootStage='Preparing app engine';
   let code = installWelcome(new TextDecoder().decode(bytes));
   const replace = (before,after) => {
@@ -212,7 +212,7 @@ async function launch() {
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.6.5 · Character Life Engine';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.6.6 · Language Storage Fix';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     demo.add(new Option('Wide stance · 20–30 s','wide-stance'));

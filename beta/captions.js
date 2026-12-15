@@ -13,6 +13,8 @@ export function scrollStep(current,target,dt,reduced=false){
 export function installRollingCaptions(caption){
   if(!caption)return;
   let active=null,raf=0;
+  // Never write the observed class attribute unless its value actually changes.
+  function rolling(on){if(caption.classList.contains('rolling')!==on)caption.classList.toggle('rolling',on);}
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
   function stop(){
     if(raf)cancelAnimationFrame(raf);
@@ -21,7 +23,7 @@ export function installRollingCaptions(caption){
   function sync(){
     const kara=caption.querySelector('.kara');
     if(caption.classList.contains('off')||!kara){
-      stop();caption.classList.remove('rolling');return;
+      stop();rolling(false);return;
     }
     if(active?.kara===kara)return;
     stop();
@@ -43,7 +45,7 @@ export function installRollingCaptions(caption){
     if(!queue.length)return;
     if(pending.length)queue.at(-1).nodes.push(...pending);
     kara.replaceChildren();
-    caption.classList.add('rolling');
+    rolling(true);
     const start=performance.now();
     const s=active={kara,queue,index:0,start,last:start,scroll:0};
     function tick(now){
@@ -68,8 +70,16 @@ export function installRollingCaptions(caption){
   }
   // Watch the existing caption renderer, including speech replacement,
   // microphone messages, interruptions and the captions-off setting.
-  const observer=new MutationObserver(sync);
+  // Ignore our own class changes. Only caption replacement or visibility
+  // changes may start/stop a rolling session.
+  let hidden=caption.classList.contains('off');
+  const observer=new MutationObserver(records=>{
+    const off=caption.classList.contains('off');
+    if(off===hidden&&!records.some(r=>r.type==='childList'))return;
+    hidden=off;
+    try{sync();}catch(error){stop();rolling(false);console.warn('Rolling captions unavailable',error);}
+  });
   observer.observe(caption,{childList:true,attributes:true,attributeFilter:['class']});
   sync();
-  return ()=>{observer.disconnect();stop();caption.classList.remove('rolling');};
+  return ()=>{observer.disconnect();stop();rolling(false);};
 }

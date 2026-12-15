@@ -2,7 +2,7 @@ import * as smart from './smart-brain.js?v=536';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
 import { Voice as BaseVoice } from './voice.js?v=551';
-import { installRollingCaptions } from './captions.js?v=552';
+import { installRollingCaptions } from './captions.js?v=553';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
 import * as contact from './contact.js?v=flow52';
@@ -16,7 +16,6 @@ const Voice = motion.withReactions(BaseVoice);
 
 // Pin the original build so unrelated production releases cannot change these integration points.
 async function launch() {
-  installRollingCaptions(document.querySelector('#caption'));
   const response = await fetch(new URL('./base.js', import.meta.url));
   const bytes = await response.arrayBuffer();
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
@@ -183,6 +182,9 @@ async function launch() {
   const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile,betaSmart){\n',code,'\n}'],{type:'text/javascript'}));
   try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile,smart); }
   finally { URL.revokeObjectURL(url); }
+  // Subtitles are optional UI; do not let them block avatar startup.
+  try { installRollingCaptions(document.querySelector('#caption')); }
+  catch(error){ console.warn('Rolling captions unavailable',error); }
   const avatar=window.__av, toggle=document.querySelector('#flow-mode');
   if(avatar && toggle){
     const glances=document.querySelector('#idle-glances');
@@ -203,7 +205,7 @@ async function launch() {
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.5.2 Gesture Harmony · Rolling Subtitles';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.5.3 Gesture Harmony · Startup Hotfix';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     demo.add(new Option('Wide stance · 20–30 s','wide-stance'));

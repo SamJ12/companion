@@ -33,8 +33,8 @@ export function install(source){
         ask:async({system,input})=>a6(await ui(cfg,system,[{role:"user",content:input}],125),person.name),
         show:(line,speak)=>{
           Q2();
+          transcript.push({role:"assistant",content:line});bond.saveHistory(transcript);
           if(speak){
-            transcript.push({role:"assistant",content:line});bond.saveHistory(transcript);
             De.unlock();Fn(line,valid);
           }else{
             const parts=E3(line),face=parts[0]?.emotion||"happy";

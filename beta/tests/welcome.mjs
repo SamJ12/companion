@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {install} from '../welcome-bridge.js';
+import {Voice} from '../voice.js';
 import {arrive, plan, prompt, quiet, unwelcoming, reply, welcomeChoices, prepare, environment} from '../welcome.js';
 
 const day=86400000;
@@ -189,4 +190,43 @@ test('repeated comfort lines are rejected and fallback remains interesting',asyn
  assert.equal(new Set(c.seen.map(x=>x.line)).size,5);
  assert(c.seen.every(x=>!/take it slow/i.test(x.line)));
  assert(c.seen.every(x=>x.spoken));
+});
+
+test('automatic audio tries Web Audio and then native media with the same generated clip',async()=>{
+ const v=Object.create(Voice.prototype),buf={duration:2};let media=0,silent=0;
+ v.stops=0;v.cancelled=false;v.ctx={state:'running'};
+ v.resumeForPlayback=async()=>v.ctx.state==='running';
+ v.playMedia=async(b,text)=>{assert.equal(b,buf);assert.equal(text,'Hello');media++;return true};
+ v.mouthOnly=async()=>silent++;
+ assert.equal(await v.automaticBuffer(buf,'Hello'),false);
+ assert.equal(media,0);assert.equal(silent,0);
+ v.ctx.state='suspended';
+ assert.equal(await v.automaticBuffer(buf,'Hello'),true);
+ assert.equal(media,1);assert.equal(silent,0);
+ v.playMedia=async()=>false;
+ assert.equal(await v.automaticBuffer(buf,'Hello'),true);
+ assert.equal(silent,1);
+});
+test('native media rejection cleans up the clip and never begins animation',async()=>{
+ const v=Object.create(Voice.prototype);let released=0,paused=0,played=0;
+ v.stops=0;v.cancelled=false;v.avatar={setTalking(){assert.fail('blocked media must not animate') }};
+ v.makeMedia=()=>({audio:{play(){played++;return Promise.reject(Error('NotAllowedError'))},pause(){paused++},removeAttribute(){},load(){}},release(){released++}});
+ assert.equal(await v.playMedia({duration:2},'Hello'),false);
+ assert.equal(played,1);assert.equal(paused,1);assert.equal(released,1);assert.equal(v.mediaStop,null);
+});
+test('automatic cloud requests still reach the selected provider before audio readiness is decided',async()=>{
+ const v=Object.create(Voice.prototype);let prepared=0,called=0;
+ v.cfg={engine:'fish'};v.avatar={};v.muted=false;v.kept=async()=>null;
+ v.prepareAutomaticAudio=()=>prepared++;
+ v.speakCloud=async(text,automatic)=>{assert.equal(text,'Hello');assert.equal(automatic,true);called++};
+ v.mouthOnly=()=>assert.fail('voice must not be discarded before trying playback');
+ await v._speak('Hello',{automatic:true});
+ assert.equal(prepared,1);assert.equal(called,1);
+});
+test('a stopped native clip cannot play later on user interaction',async()=>{
+ const v=Object.create(Voice.prototype);let released=0,resolvePlay;
+ v.stops=0;v.cancelled=false;
+ v.makeMedia=()=>({audio:{play(){return new Promise(r=>{resolvePlay=r})},pause(){},removeAttribute(){},load(){}},release(){released++}});
+ const pending=v.playMedia({duration:2},'Hello');v.cancelled=true;v.stops++;v.mediaStop();resolvePlay();
+ assert.equal(await pending,true);assert.equal(released,1);assert.equal(v.mediaStop,null);
 });

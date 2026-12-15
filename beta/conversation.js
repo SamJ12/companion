@@ -1,7 +1,7 @@
 import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
 export {normalizeTracks,settleClip} from './attention.js?v=flow53';
-import {intention,schedule,articulate,startAct,names} from './gestures.js?v=550';
-import {pace} from './choreography.js?v=550';
+import {intention,schedule,articulate,startAct,names} from './gestures.js?v=body562';
+import {motionTempo,rememberTempo} from './rhythm.js?v=body562';
 import {wideAmount,steadyTorso} from './stance.js?v=551';
 export {names};
 // Continuous conversational movement on top of the current standing pose.
@@ -102,7 +102,7 @@ export function time(a,t){
 }
 export function end(a){
   const s=a.vrm&&states.get(a.vrm);
-  if(s){s.line=null;if(s.act&&!s.act.preview)s.act.release=Math.min(s.act.release,Math.max(s.act.rise,s.act.age));}
+  if(s){s.line=null;if(s.act&&!s.act.preview&&s.act.kind!=='scratch')s.act.release=Math.min(s.act.release,Math.max(s.act.rise,s.act.age));}
 }
 
 // Analytic damped spring. Changes of sentence or interruption preserve
@@ -207,7 +207,10 @@ function choose(s,line){
   }
   if(!next)return;
   s.recent.unshift(next.name);s.recent.length=Math.min(3,s.recent.length);
-  next.t=next.start;next.age=0;next.rate=pace(line,line.mode)*(.95+Math.random()*.10);
+  next.t=next.start;next.age=0;
+  const rhythm=motionTempo(line,'torso',s.torsoRhythm);
+  s.torsoRhythm=rememberTempo(s.torsoRhythm,rhythm.style);
+  next.rate=rhythm.tempo*(.96+Math.random()*.08);
   next.gain*=line.soft ? .82:1;
   s.layers.push(next);
 }
@@ -223,7 +226,7 @@ function perform(a,s,line,enabled,dt,accent,pause){
   }
   for(const layer of s.layers){
     layer.age+=dt;
-    const target=layer.rate*(line?(.94+.20*accent-.25*pause):.70);
+    const target=layer.rate*(line?(.96+.22*accent-.15*pause):.78);
     layer.speed=(layer.speed??target)+(target-(layer.speed??target))*(1-Math.exp(-4*dt));
     layer.t=Math.min(layer.end,layer.t+dt*layer.speed);
     if(layer.exit==null&&(!enabled||s.quiet>.66||layer.end-layer.t<layer.speed*1.04)){
@@ -305,6 +308,9 @@ export function update(a,dt){
   s.posture-=dt;
   if(enabled&&(s.posture<=0||line&&line!==s.thought&&s.posture<1.6&&s.age-(s.lookAt??-5)>=1.02)){
     s.thought=line;
+    const rhythm=line?motionTempo(line,'posture',s.postureRhythm):{tempo:1,style:'idle'};
+    s.postureRhythm=rememberTempo(s.postureRhythm,rhythm.style);
+    s.postureRate=line?Math.max(.88,Math.min(1.40,rhythm.tempo)):1;
     s.posture=(line?2.1:3.3)+Math.random()*2.9;
     s.shift=(Math.random()<.5?-1:1)*(.35+Math.random()*.65);
     s.roll=(Math.random()-.5)*.16;
@@ -321,9 +327,10 @@ export function update(a,dt){
   const listening=follow(s,'listen',enabled?a.listening||0:0,dt,5);
   const presence=follow(s,'presence',enabled?1:0,dt,4);
   const wide=wideAmount(a);
-  const shift=follow(s,'shift',enabled?s.shift:0,dt,2.4);
-  const roll=follow(s,'roll',enabled?s.roll:0,dt,3);
-  const pitch=follow(s,'pitch',enabled?s.pitch:0,dt,3.8);
+  const response=s.postureRate||1;
+  const shift=follow(s,'shift',enabled?s.shift:0,dt,2.4*response);
+  const roll=follow(s,'roll',enabled?s.roll:0,dt,3*response);
+  const pitch=follow(s,'pitch',enabled?s.pitch:0,dt,3.8*response);
   const ask=follow(s,'ask',question,dt,6);
   const beat=follow(s,'beat',accent,dt,10);
   const breath=presence*Math.sin(a.t*1.42+.45*Math.sin(a.t*.59));

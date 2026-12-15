@@ -1,7 +1,8 @@
 import {shapeHand,route} from './hands.js?v=flow4';
 import {phrases as originalPhrases} from './phrases.js?v=flow4';
-import {choreography,pace,planActs,supportValues} from './choreography.js?v=550';
-const phrases={...choreography,...originalPhrases};
+import {choreography,planActs,supportValues} from './choreography.js?v=body562';
+import {compactPhrases,isCompact,motionTempo,rememberTempo,gestureTiming,advanceAge,wallTime,scratchRest} from './rhythm.js?v=body562';
+const phrases={...choreography,...originalPhrases,...compactPhrases};
 // Original upper-body poses. Positions are relative to the performer's
 // shoulders, measured in arm lengths. A gesture has its own clock, which
 // continues through silences, word boundaries and changes of expression.
@@ -54,19 +55,19 @@ export function intention(text,duration,emotion,starts){
   }
   return {kind,marks,quiet:false};
 }
-export function schedule(s,line){line.pending=planActs(line,s.previous,phrases);}
+export function schedule(s,line){line.pending=planActs(line,s.previous,phrases,Math.random,s.rhythmHistory); }
 export function startAct(s,kind,preview=false,planned=null){
   if(!Object.hasOwn(names,kind))return;
-  const hold=({explain:3.45,fold:3.1,clasp:2.2,scratch:1.55,wait:1.05,point:1,idea:1.25,heart:1.82})[kind]??1.4;
   const path=phrases[kind];
-  const rise=kind==='scratch'||kind==='fold'?.82:(path?.keys[1]?.[0]??.48);
-  const release=path?Math.max(rise+.18,path.keys.at(-1)[0]-.32):rise+Math.min(hold,kind==='explain'?2.65:kind==='fold'?2.3:1.25);
-  const tempo=planned?.tempo??pace(s.line,typeof preview==='string'?preview:'auto');
+  const timing=gestureTiming(kind,path),{rise,release}=timing;
+  const rhythm=planned||motionTempo({...s.line,mode:typeof preview==='string'?preview:s.line?.mode||'auto'},kind,s.rhythmHistory);
+  const tempo=rhythm.tempo;
+  if(!preview)s.rhythmHistory=rememberTempo(s.rhythmHistory,rhythm.style);
   const side=s.leadSide&&Math.random()<.66?s.leadSide:(Math.random()<.55?1:-1);
   s.leadSide=side;
-  s.act={kind,age:0,rise,release,side,preview,tempo,path,power:planned?.power??.55};
+  s.act={kind,age:0,...timing,side,preview,tempo,path,power:planned?.power??.55};
   s.previous=kind;s.lastStart=s.age;
-  s.after=s.age+release/tempo+1.5+Math.random()*1.3;
+  s.after=s.age+wallTime(release+timing.tail,timing,kind,tempo)+1.5+Math.random()*1.3;
 }
 
 // Local axes of the normalized VRM skeleton. The elbow pole selects the
@@ -156,9 +157,9 @@ export function articulate(a,s,dt,enabled){
   const act=s.act;
   if(!act)return;
   if(!enabled||act.fade!=null)act.fade=(act.fade??0)+dt;
-  act.age+=dt*act.tempo;
+  act.age=advanceAge(act,dt);
   const {age,rise,release,kind,path}=act;
-  if(age>release+.84||act.fade>.44){
+  if(age>release+act.tail||act.fade>.44){
     s.act=null;
     if(enabled&&act.nextPreview)startAct(s,act.nextPreview.kind,act.nextPreview.mode);
     return;
@@ -174,7 +175,8 @@ export function articulate(a,s,dt,enabled){
   const head=pos(a.bones.head);
   const span=arms.reduce((l,r)=>l+pos(r.upper).distanceTo(pos(r.lower))+pos(r.lower).distanceTo(pos(r.hand)),0)/2;
   const beat=bump(age-rise-.22,.34),trail=bump(age-release+.04,.46);
-  const envelope=ease(age/rise)*(1-ease((age-release)/.78))*(1-ease((act.fade||0)/.44));
+  const returnWindow=isCompact(kind)?act.tail:.78;
+  const envelope=ease(age/rise)*(1-ease((age-release)/returnWindow))*(1-ease((act.fade||0)/.44));
   if(kind==='shrug'||kind==='scratch'||kind==='idea'||kind==='explain'){
     const q=s.q,r=s.r;
     const tilt=(kind==='scratch'?-.14:kind==='explain' ? .11-.19*ease((age-rise-.86)/1.15):.105)*act.side*envelope;
@@ -187,12 +189,18 @@ export function articulate(a,s,dt,enabled){
     const paired=!!path?.both||['clasp','fold','offer','shrug'].includes(kind);
     const support=!lead&&!paired;
     const delay=lead||path?.support?0:kind==='fold'?.13:.10;
-    const w=ease((age-delay)/rise)*(1-ease((age-release-delay)/.72))*(1-ease((act.fade||0)/.44));
+    const w=ease((age-delay)/rise)*(1-ease((age-release-delay)/Math.max(.18,Math.min(returnWindow,act.tail-delay))))*(1-ease((act.fade||0)/.44));
     if(w<=0)continue;
     const v=(x,y,z)=>right.clone().multiplyScalar(side*x).addScaledVector(up,y).addScaledVector(front,z);
     let anchor=center,target,dir,palm,pole=v(.64,-1,-.28);
     let from='rest',to='silk',phase=age/rise;
     const spread=.08*beat-.045*trail;
+    if((kind==='scratch'||isCompact(kind))&&!lead){
+      // Independent, low resting arm, no counterphrase.
+      solve(arm,pos(arm.upper).addScaledVector(v(...scratchRest.target),span),v(...scratchRest.pole),v(...scratchRest.direction),v(...scratchRest.palm),side,a.S,w);
+      shapeHand(arm,a.S,'rest','rest',0,w);
+      continue;
+    }
     if(path){
       const seconds=Math.max(0,age-delay);
       const frame=route(!lead&&path.support?path.support:path.keys,seconds);

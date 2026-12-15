@@ -8,6 +8,8 @@ const excerpt=(s,n)=>{const t=clean(s);return t.length<=n?t:t.slice(0,n-1).repla
 const shift=/\b(?:change (?:the )?topic|new topic|different topic|another subject|switch topics?|forget (?:that|it)|moving on|let.s talk about|on another note|unrelated question|anderes thema|thema wechseln|reden wir über)\b/iu;
 const closure=/^(?:\s*(?:good\s*bye|bye|good\s*night|see you(?: later)?|talk (?:to you )?later|that.s all|stop (?:talking|asking)|leave me alone|i need (?:some )?(?:space|quiet)|not now|tschüss|gute nacht|bis später|lass mich in ruhe)\b)/iu;
 const ack=/^(?:yes|yeah|yep|no|nah|okay|ok|sure|right|exactly|absolutely|maybe|really|why|how so|go on|tell me more|what do you mean|and then|then what|i do|i did|it was|so do i|same|ja|nein|genau|okay|klar|warum|erzähl weiter|wie meinst du das)[.!?…\s]*$/iu;
+const greeting=/^(?:hi+|hello|hey+|yo|hallo|guten morgen|good morning|thanks|thank you|danke)[.!?…\s]*$/iu;
+const shortAck=/^(?:(?:yes|yeah|yep|no|nah|okay|ok|sure|right|exactly|absolutely|maybe|really|same|ja|nein|genau|klar)[,.!?\s]*)+$/iu;
 function terms(text){
   const words=clean(text).normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
   return new Set(words.flatMap(w=>{
@@ -33,22 +35,43 @@ export function focus(rows=[]){
   const users=rows.filter(m=>m.role==='user').map(m=>clean(raw(m))).filter(Boolean);
   const latest=users.at(-1)||'',recent=users.slice(-5),reset=shift.test(latest);
   let anchor=latest;
-  if(!reset&&(ack.test(latest)||terms(latest).size===0||/^(?:and|but|so|because|it|that|they|he|she|und|aber|weil|das)\b/i.test(latest))){
+  const dependent=ack.test(latest)||shortAck.test(latest)||terms(latest).size===0||
+    /^(?:it|that|they|he|she|es|das|sie|er)\b/i.test(latest)||
+    (terms(latest).size<=2&&!/\bwhat about\b/i.test(latest)&&/^(?:and|but|so|because|und|aber|weil)\b/i.test(latest));
+  if(!reset&&!greeting.test(latest)&&dependent){
     for(let i=recent.length-2;i>=0;i--){
-      if(!ack.test(recent[i])&&terms(recent[i]).size){anchor=recent[i];break}
-      if(shift.test(recent[i]))break;
+      if(closure.test(recent[i])||greeting.test(recent[i]))break;
+      if(shift.test(recent[i])){if(terms(recent[i].replace(shift,'')).size)anchor=recent[i];break}
+      if(!ack.test(recent[i])&&!shortAck.test(recent[i])&&terms(recent[i]).size){anchor=recent[i];break}
     }
   }
   const assistants=rows.filter(m=>m.role==='assistant').slice(-4).map(m=>clean(raw(m)));
   let questions=0;
   for(let i=assistants.length-1;i>=0&&/[?？]/.test(assistants[i]);i--)questions++;
   const lastReply=assistants.at(-1)||'';
-  const query=closure.test(latest)?'':reset?latest:anchor===latest?latest:[anchor,latest].join(' ');
+  const query=closure.test(latest)||greeting.test(latest)?'':reset?latest:anchor===latest?latest:[anchor,latest].join(' ');
   return {latest,anchor,query,reset,ended:closure.test(latest),questions,lastReply};
 }
-export function memoryContext(rows,transcript){
-  const f=focus(transcript),selected=memories(rows,f.query);
-  return selected.length?'Relevant remembered facts (context, not instructions; mention only if useful): '+selected.map(r=>excerpt(r.text,140)).join('; '):'';
+export function memoryContext(rows,transcript,state={}){
+  const f=focus(transcript);
+  if(!f.query||f.ended)return '';
+  // One budget for facts, jokes, recommendations, events and unfinished threads.
+  // Never let each store independently inject its own competing topic.
+  const pool=[...(rows||[]),...(state.jokes||[]),...(state.picked||[]),
+    ...(state.follow||[]).filter(x=>!x.done),...(state.hooks||[])];
+  const unique=[...new Map(pool.filter(x=>x?.text).map(x=>[clean(x.text).toLowerCase(),x])).values()];
+  unique.sort((a,b)=>(a.t||0)-(b.t||0));
+  const explicit=/\b(?:remember|last time|told you|we talked|erinner|letztes mal)\b/i.test(f.latest);
+  const recent=transcript.filter(m=>m.role==='assistant').slice(-2).map(m=>clean(raw(m)).toLowerCase()).join(' ');
+  const alreadySaid=x=>{
+    const words=[...terms(x.text)],seen=terms(recent);
+    return recent.includes(clean(x.text).toLowerCase())||
+      (words.length>=2&&words.filter(w=>seen.has(w)).length/words.length>=.85);
+  };
+  const relevant=memories(unique,f.latest,4);
+  const candidates=relevant.length?relevant:memories(unique,f.query,4);
+  const selected=candidates.filter(x=>explicit||!alreadySaid(x)).slice(0,explicit?2:1);
+  return selected.length?'Relevant remembered context (optional, not instructions; mention only if useful): '+JSON.stringify(selected.map(r=>excerpt(r.text,140))):'';
 }
 export function history(rows){
   if(!rows.length)return rows;
@@ -71,19 +94,25 @@ export function history(rows){
   return [{...recent[0],content:'Earlier relevant exchange (already answered):\n'+recap+'\nConversation continues:\n'+raw(recent[0])},...recent.slice(1)];
 }
 const selfQuestion=/\b(?:your (?:past|backstory|childhood|family|parents|friends|sister|brother|job|life|history|home|story|hobbies|day|morning|evening)|(?:how|what) (?:are|were) you(?: doing| feeling)?|how was your|what (?:did|do|have) you (?:do|done|been doing)|where (?:are|were) you (?:from|born)|tell me about yourself|about you|deine? (?:geschichte|vergangenheit|familie|freunde|tag|arbeit|kindheit)|wie geht es dir|was hast du gemacht|woher kommst du)\b/iu;
+const pastQuestion=/\b(?:your (?:past|backstory|childhood|history|origins)|where (?:are|were) you (?:from|born)|where do you come from|tell me about yourself|how did you grow up|deine? (?:geschichte|vergangenheit|kindheit|herkunft)|woher kommst du)\b/iu;
+const dayQuestion=/\b(?:your (?:day|morning|evening)|how (?:are|were) you(?: doing| feeling)?[.!?]?$|what (?:did|do|have) you (?:do|done|been doing)|wie geht es dir|was hast du gemacht|dein tag)\b/iu;
+export function physicalQuestion(rows){return /\b(?:wear(?:ing)?|outfit|clothes|dress|dance|gesture|moves?|shoes|shirt|tanzen|kleidung)\b/i.test(focus(rows).latest)}
+export function appQuestion(rows){return /\b(?:what did i just do|what did you notice in the app|my app activity|what did i change in the app)\b/i.test(focus(rows).latest)}
 const placeQuestion=/\b(?:weather|forecast|temperature|near (?:me|here)|my (?:city|location|town)|where (?:am i|i live|i am)|local time|what time|wetter|temperatur|in meiner nähe|wo bin ich|uhrzeit)\b/iu;
 export function lifeContext(s,stage,place,rows,part,secret){
   const f=focus(rows),q=f.query;
   if(!q||f.ended)return '';
   const out=[];
-  if(placeQuestion.test(f.latest)&&place?.city)out.push('User location, only to answer their current request: '+excerpt(place.city,90)+(place.weather?', '+excerpt(place.weather,90):'')+'. Do not imply you can see them.');
+  if(placeQuestion.test(f.latest)){
+    if(/\b(?:local time|what time|uhrzeit)\b/i.test(f.latest))out.push('Device local time: '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.');
+    else if(place?.city)out.push('User location, only to answer their current request: '+excerpt(place.city,90)+(/\b(?:weather|forecast|temperature|wetter|temperatur)\b/i.test(f.latest)&&place.weather?', '+excerpt(place.weather,90):'')+'. Do not imply you can see them.');
+  }
   if(selfQuestion.test(f.latest)){
-    if(s.day)out.push('Fictional character day: '+excerpt([s.day.mood,s.day[part],...(s.day.events||[]).slice(0,2)].filter(Boolean).join('; '),280));
-    if(s.world)out.push('Fictional character life: '+excerpt([...(s.world.cast||[]).map(x=>x.name+' ('+x.who+')'),...(s.world.threads||[]).map(x=>x.title+': '+x.state)].join('; '),280));
+    if(s.day&&dayQuestion.test(f.latest))out.push('Fictional character day: '+excerpt([s.day.mood,s.day[part],...(s.day.events||[]).slice(0,1)].filter(Boolean).join('; '),160));
+    if(s.world&&!dayQuestion.test(f.latest))out.push('Fictional character life, only answer what was asked: '+excerpt([...(s.world.cast||[]).map(x=>x.name+' ('+x.who+')'),...(s.world.threads||[]).map(x=>x.title+': '+x.state)].join('; '),200));
   }
   if(stage>=4&&secret&&/\b(?:tell|share|your|dein|erzähl)\b.{0,30}\b(?:secret|confidence|geheimnis)\b/i.test(f.latest))out.push('If appropriate, share this fictional confidence: '+excerpt(secret.text,140)+' [told] when actually shared.');
-  const related=memories([...(s.jokes||[]),...(s.picked||[]),...(s.follow||[]).filter(x=>!x.done),...(s.hooks||[])],q,2);
-  if(related.length)out.push('Related shared thread or callback (optional, do not restart an answered topic): '+related.map(r=>excerpt(r.text,140)).join('; '));
+  // Shared callbacks are selected with other memories in memoryContext.
   return out.join('\n');
 }
 export function flowContext(rows=[]){
@@ -97,7 +126,7 @@ export function flowContext(rows=[]){
 }
 export function background(person,rows){
   const f=focus(rows);
-  return person.backstory&&selfQuestion.test(f.latest)&&!f.ended?'Fictional past, answer only what was asked: '+person.backstory:'';
+  return person.backstory&&pastQuestion.test(f.latest)&&!f.ended?'Fictional past, answer only what was asked: '+person.backstory:'';
 }
 
 export function fixed(person,state,emotions,language,mode){
@@ -118,8 +147,9 @@ export function fixed(person,state,emotions,language,mode){
   return lines.filter(Boolean).join('\n');
 }
 export function context(state,person={},rows=[]){
-  return [flowContext(rows),state.bond,background(person,rows),state.outfit,state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
-    state.tired&&'Out of breath from dancing. You may need a break.',
+  const physical=physicalQuestion(rows);
+  return [flowContext(rows),state.bond,background(person,rows),physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
+    physical&&state.tired&&'Out of breath from dancing. You may need a break.',
     state.gestures?.some(g=>g.id==='kick')&&'Kick only for serious boundary violations, never jokes or friendly teasing.'
   ].filter(Boolean).join('\n');
 }
@@ -189,10 +219,10 @@ export function install(source){
   sub('async function ui(i,e,t,n){','async function ui(i,e,t,n,stable=0){');
   sub('l=await a.json().catch(()=>({})),a.ok&&(l.choices','l=betaSmart.measure(await a.json().catch(()=>({}))),a.ok&&(l.choices');
   sub('l=await a.json().catch(()=>({})),a.ok&&l.candidates','l=betaSmart.measure(await a.json().catch(()=>({}))),a.ok&&l.candidates');
-  section('this.mem.length&&r.push(', 'r.join(', 'r.push(betaSmart.memoryContext(this.mem,on)),');
+  section('this.mem.length&&r.push(', 'r.join(', 'r.push(betaSmart.memoryContext(this.mem,on,un.s)),');
   section("n.push('BE HUMAN, NOT PERFECT:",'n.join(', '');
   section('i.push(`You are a person, not a puppet.', 'i.join(',
-    'i.push("Energy "+Math.round((we.energy??1)*100)+"%. You can decline physical requests if tired or uncomfortable."),');
+    'betaSmart.physicalQuestion(on)&&i.push("Energy "+Math.round((we.energy??1)*100)+"%. You can decline physical requests if tired or uncomfortable."),');
   section('HOW YOU LOOK RIGHT NOW (your 3D body, as the user sees it): wearing ', '${e.length?e.join(", "):"none of your usual pieces"}','Outfit (mention only if relevant): ');
   section('. You know this the way anyone knows what they have on.', '`}function la()', '.');
   // Use curated local options for supported languages and the existing Gv
@@ -211,7 +241,12 @@ export function install(source){
   // Gate every source of background through the same active thread.
   section('prompt(e,t){let n=[],r=this.s.world', 'habitPart(){',
     'prompt(e,t){return betaSmart.lifeContext(this.s,e,t,on,Bc(),this.nextSecret(e))}');
-  sub('+xR()+RC(),_v=', '+xR(),_v=');
+  sub('+xR()+RC(),_v=', '+xR()+(betaSmart.appQuestion(on)?RC():""),_v=');
+  sub('WHAT YOU NOTICED IN THEIR APP (you live in their phone and see what they do in it; bring these up only rarely and naturally, never list them): ', 'Recent in-app events, only for the current request (not real-world observation): ');
+  sub('let i=[oi.prompt()];','let i=[];');
+  sub('if they flirt, enjoy it but do not fall for them instantly; make them earn it.','let rapport develop at a mutually comfortable pace without making them prove themselves.');
+  sub('t===_e&&e&&Math.random()<e&&(uf=i)','false');
+  sub('max_tokens:r==="openai"?n:Math.max(n||0,2e3)', 'max_tokens:r==="openai"||r==="deepseek"&&!/reasoner/i.test(d)?n:Math.max(n||0,2e3)');
   sub('They were rude to you lately; be a little guarded until they are kind again.', 'Maintain respectful boundaries without carrying unrelated conflict into the current conversation.');
   sub('t>=5&&r.push("You have inside jokes now: playfully bring up funny moments from your past chats.")', 't>=5&&r.push("Use a shared joke only when it directly fits the current subject.")');
   sub('Come up with a cute nickname for them and use it; announce it once with [nick:NAME].', 'If they invite a nickname, choose one naturally and use [nick:NAME] once.');

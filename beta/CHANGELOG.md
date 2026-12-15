@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V5.6.9 · Best Scores — 2026-12-15
+- Dance results show "Your best" for the song on Easy, Normal and Hard: score and grade for each, the difficulty you just played highlighted, a glow when you beat your old best. Not played yet shows a dash.
+- Bests were already saved per song and difficulty; this shows them.
+
 ## V5.6.8 · Liner Notes Confirm — 2026-12-15
 - The "remove song" question is now design 2, "Liner notes": no box, a small caps label, a thin rule, a big italic serif "Take it off the shelf?", and two underlined words, KEEP IT / REMOVE, like the back of a record sleeve.
 - The shelf's own text (song title, Easy / Normal / Hard) fades away while you pull, so nothing shows through behind the question.

@@ -336,6 +336,31 @@ function intro(c,p){
  return '[happy] Hey, I’m '+name+'! It’s so nice to meet you.';
 }
 
+// A single pending opener for browsers that restrict autoplay. The normal
+// dialogue playback owns voice, lips, body, expressions and captions.
+export function createWelcomePlayback({ready,unlock,start,onBlocked=()=>{}}){
+ let queued=null;
+ function cancel(){queued=null}
+ function flush(){
+   const item=queued;
+   if(!item)return false;
+   if(!item.valid()){cancel();return false}
+   if(!ready())return false;
+   cancel();
+   start(item);
+   return true;
+ }
+ function offer(item){
+   cancel();
+   if(!item.valid())return false;
+   queued=item;
+   unlock();
+   if(flush())return true;
+   onBlocked();
+   return false;
+ }
+ return {offer,flush,cancel,pending:()=>!!queued};
+}
 const pending=new WeakMap(),delivered=new WeakMap(),nudged=new WeakMap(),preparing=new WeakMap();
 let lastPreparation=0;
 // Prepare only after real conversation, at most once per character/hour and
@@ -384,7 +409,7 @@ async function welcome(c,kind){
  const p=plan(c),now=Date.now();
  // The opener is ready on the first frame: cached contextual writing or
  // local selection. No model request, translation wait or late second hello.
- const speak=!quick;
+ const speak=true; // Every delivered opener is spoken, even a quick relaunch.
  let used=false,line='';
  if(first){
    line=intro(c,p);
@@ -403,14 +428,18 @@ async function welcome(c,kind){
  if(!line)line=localized(c,p,local(p));
  if(!c.valid())return;
  const actual=first?{...p,id:'intro',group:'intro'}:quick?{...p,id:'brief',group:'brief'}:p;
- c.show(line,speak,!quick,true);
- if(used)delete c.state.preparedWelcome;
- // A new sample becomes the baseline only at a real opening. If permission
- // was disabled, discard the previously stored coarse comparison.
- if(c.locationEnabled===false)delete c.state.welcomeEnvironment;
- else if(c.environment&&!quick)c.state.welcomeEnvironment=c.environment;
- remember(c,actual,line,used);
- delivered.set(c.life,{at:now,line,turn:c.msgs,kind:actual.id});
+ // Commit the opening only when playback is accepted. A browser-blocked
+ // greeting is not a conversation turn until it can actually be delivered.
+ let started=false;
+ const onStarted=()=>{
+   if(started)return;started=true;
+   if(used)delete c.state.preparedWelcome;
+   if(c.locationEnabled===false)delete c.state.welcomeEnvironment;
+   else if(c.environment&&!quick)c.state.welcomeEnvironment=c.environment;
+   remember(c,actual,line,used);
+   delivered.set(c.life,{at:Date.now(),line,turn:c.msgs,kind:actual.id});
+ };
+ if(c.show(line,speak,true,true,onStarted)!==false)onStarted();
 }
 
 export function choiceContext(c){
@@ -435,7 +464,7 @@ export function welcomeChoices(c){
 export async function quiet(c,again){
  // At most one voluntary contribution per user turn. Never chase departures.
  const prev=delivered.get(c.life),f=focus(c.history);
- if(again||nudged.get(c.life)===c.msgs||f.ended)return;
+ if(again||c.hasPendingWelcome?.()||nudged.get(c.life)===c.msgs||f.ended)return;
  if(!c.valid()||pending.has(c.life))return;
  const recent=f.latest&&Date.now()-c.lastTalk<3*hour;
  if(recent&&(!usable(f.anchor)||low.test(f.latest)))return;

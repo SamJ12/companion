@@ -231,11 +231,11 @@ export function draw(a,render){
 
 // Trigger on playback, so a slow voice provider doesn't use up the reaction before speech starts.
 export const withReactions=Base=>class extends Base {
-  _speak(text){
+  _speak(text,options){
     this.avatar.voiceMood=null;
     this.pendingReaction=/\b(?:ha(?:ha)+|hehe+|lol|ha[ ,!-]+ha)\b|\*(?:laughs|giggles)|[😂🤣]/i.test(text)?'laugh'
       : /\b(?:i love you|love you too|i adore you|i missed you)\b|[🥰😍❤]/i.test(text)?'love':null;
-    return super._speak(text);
+    return super._speak(text,options);
   }
   played(info){
     if(this.pendingReaction){

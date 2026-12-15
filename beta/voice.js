@@ -13,7 +13,7 @@ export class Voice {
   }
   voices() { try { return this.synth ? this.synth.getVoices() : []; } catch { return []; } }
 
-  unlock() { // must be called from a tap
+  unlock() { // Request permission; only the browser can grant audible autoplay.
     try {
       if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       this.ctx.resume().catch(()=>{});
@@ -23,6 +23,7 @@ export class Voice {
 
   stop() {
     this.gate = null; this.cancelled = true; this.stops = (this.stops || 0) + 1;
+    this.mediaStop?.();
     try { this.synth && this.synth.cancel(); } catch { }
     try { this.src && this.src.stop(); } catch { }
     this.src = null;
@@ -50,27 +51,140 @@ export class Voice {
     this.avatar.loud = /\b[A-Z]{3,}\b/.test(clean) || /!{2,}/.test(clean) ? 1 : /!/.test(clean) ? 0.4 : 0;
     // The phone's robot voice only plays when it was chosen on purpose. Text only, muted, or a cloud voice that
     // failed: no sound at all, her lips just move along with the caption.
-    if (!this.muted && this.cfg.engine === 'device') return this.speakDevice(clean);
-    // Attempt audible autoplay without a special UI. A suspended audio
-    // context can otherwise hang cloud playback indefinitely. Only if the
-    // browser prohibits it, preserve the normal animated silent fallback.
-    if (automatic && !this.muted && this.cfg.engine !== 'none') {
-      try {
-        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-        if (this.ctx.state !== 'running') {
-          await Promise.race([this.ctx.resume().catch(()=>{}),new Promise(r=>setTimeout(r,600))]);
-        }
-      } catch {}
-      if(this.cancelled)return;
-      if(this.ctx?.state!=='running')return this.mouthOnly(clean);
-    }
-    const kept = await this.kept(clean).catch(() => null);   // made ahead of time: plays instantly
-    if (kept) return this.playAnalysed(kept, clean);
+    if (!this.muted && this.cfg.engine === 'device') return this.speakDevice(clean,automatic);
+    // Warm Web Audio while the actual voice is being fetched or decoded.
+    // Do not discard audio based on a suspended context before TTS is ready.
+    if (automatic) this.prepareAutomaticAudio();
+    const kept = await this.kept(clean).catch(() => null);
+    if (this.cancelled) return;
+    if (kept) return this.playAnalysed(kept, clean, automatic);
     if (!this.muted && this.cfg.engine !== 'none') {
-      try { return await this.speakCloud(clean); }
+      try { return await this.speakCloud(clean, automatic); }
       catch (e) { this.onError && this.onError(e); }
     }
     return this.mouthOnly(clean);
+  }
+
+  // No fake gestures, silent audio tricks, or extra permissions prompts.
+  // Resume requests are harmless when the browser chooses to defer them.
+  prepareAutomaticAudio() {
+    if(this.muted || !this.cfg.engine || ['none','device'].includes(this.cfg.engine))return;
+    try {
+      if(!this.ctx)this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+      if(this.ctx.state!=='running')this.ctx.resume().catch(()=>{});
+    } catch {}
+  }
+
+  async resumeForPlayback() {
+    if(this.ctx?.state==='running')return true;
+    if(!this.ctx)return false;
+    let timer;
+    try {
+      await Promise.race([this.ctx.resume().catch(()=>{}),new Promise(r=>{timer=setTimeout(r,350)})]);
+    } catch {} finally {clearTimeout(timer)}
+    return this.ctx.state==='running';
+  }
+
+  // A native media element is a second, standard playback path. Some
+  // browsers allow media autoplay while Web Audio remains suspended.
+  // It plays the SAME generated audio; no second TTS request.
+  makeMedia(buf) {
+    const channels=buf.numberOfChannels, frames=buf.length, rate=buf.sampleRate;
+    const bytes=frames*channels*2;
+    const wav=new ArrayBuffer(44+bytes), d=new DataView(wav);
+    const ascii=(offset,s)=>{for(let i=0;i<s.length;i++)d.setUint8(offset+i,s.charCodeAt(i))};
+    ascii(0,'RIFF');d.setUint32(4,36+bytes,true);ascii(8,'WAVE');
+    ascii(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);
+    d.setUint16(22,channels,true);d.setUint32(24,rate,true);
+    d.setUint32(28,rate*channels*2,true);d.setUint16(32,channels*2,true);d.setUint16(34,16,true);
+    ascii(36,'data');d.setUint32(40,bytes,true);
+    const planes=Array.from({length:channels},(_,i)=>buf.getChannelData(i));
+    for(let i=0,offset=44;i<frames;i++)for(let c=0;c<channels;c++,offset+=2){
+      const x=Math.max(-1,Math.min(1,planes[c][i]));
+      d.setInt16(offset,x<0?x*32768:x*32767,true);
+    }
+    const url=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
+    try {
+      const audio=new Audio(url);audio.preload='auto';
+      return {audio,release:()=>URL.revokeObjectURL(url)};
+    } catch(e){URL.revokeObjectURL(url);throw e}
+  }
+
+  async playMedia(buf,text,alignment=null) {
+    if(this.cancelled)return true;
+    let media;
+    try{media=this.makeMedia(buf)}catch{return false}
+    const {audio,release}=media, owner=this.stops||0;
+    let started=false,finished=false,timer,frame,finishWait;
+    const done=new Promise(r=>{finishWait=r});
+    const cleanup=()=>{
+      if(finished)return;
+      finished=true;clearTimeout(timer);
+      if(frame!=null)cancelAnimationFrame(frame);
+      audio.onended=audio.onerror=null;
+      try{audio.pause();audio.removeAttribute('src');audio.load()}catch{}
+      release();
+      if(this.mediaStop===cleanup)this.mediaStop=null;
+      if(started&&(this.stops||0)===owner){
+        motion.end(this.avatar);this.avatar.setTalking(false);this.avatar.setMouth({});
+        if(this.avatar.sfx)this.avatar.sfx.on=false;
+      }
+      finishWait();
+    };
+    this.mediaStop=cleanup;
+    audio.onended=audio.onerror=cleanup;
+    try{
+      // The play promise resolves only when the browser actually permits
+      // playback. Never animate a media clip that is still blocked.
+      const ok=await Promise.race([
+        Promise.resolve(audio.play()).then(()=>true,()=>false),
+        new Promise(r=>{timer=setTimeout(()=>r(false),1800)}),
+        done.then(()=>false)
+      ]);
+      clearTimeout(timer);
+      if(!ok||finished||this.cancelled||(this.stops||0)!==owner){
+        cleanup();return this.cancelled||(this.stops||0)!==owner;
+      }
+      started=true;
+      this.tFirst=this.tFirst||performance.now();
+      this.avatar.setTalking(true);
+      const spoken=alignment?.text||text, st=alignment?.st, en=alignment?.en;
+      const tl=score(spoken,14,st,en);
+      let track=null;
+      if(!alignment&&/[a-z]/i.test(text)&&!/[^\x00-\x7F]/.test(text.replace(/[’“”–—…]/g,''))){
+        try{track=audioTrack(buf,text)}catch{}
+      }
+      motion.begin(this.avatar,spoken,buf.duration,buf,st);
+      this.played({dur:buf.duration,...(st?{chars:spoken,st}:{})});
+      const tick=()=>{
+        if(finished)return;
+        if(this.cancelled||(this.stops||0)!==owner||audio.ended){cleanup();return}
+        const t=audio.currentTime;
+        motion.time(this.avatar,t);
+        this.avatar.setMouth(track?track(t+.03,this.avatar.has):pose(tl.frames,st?t+.025:(t+.025)*tl.total/Math.max(.01,buf.duration),this.avatar.has));
+        frame=requestAnimationFrame(tick);
+      };
+      // Guard against a missing ended event. Cleanup cancels queued audio
+      // so an old welcome can never start later over a new conversation.
+      timer=setTimeout(cleanup,Math.max(3000,buf.duration*1000+3000));
+      tick();await done;return true;
+    } catch {
+      cleanup();return started||this.cancelled||(this.stops||0)!==owner;
+    }
+  }
+
+  async automaticBuffer(buf,text,alignment=null) {
+    const owner=this.stops||0;
+    if(this.cancelled)return true;
+    if(await this.resumeForPlayback())return this.cancelled||(this.stops||0)!==owner;
+    if(this.cancelled||(this.stops||0)!==owner)return true;
+    if(await this.playMedia(buf,text,alignment))return true;
+    if(this.cancelled||(this.stops||0)!==owner)return true;
+    // The browser may have allowed Web Audio during the media attempt.
+    if(this.ctx?.state==='running')return false;
+    // Explicit browser blocking cannot be overridden by site code.
+    await this.mouthOnly(text);
+    return true;
   }
 
   // Text timeline animation; plays alongside device speech, or silently when muted.
@@ -97,8 +211,8 @@ export class Voice {
     });
   }
 
-  async speakDevice(text) {
-    this.avatar.setTalking(true);
+  async speakDevice(text,automatic=false) {
+    if(!automatic)this.avatar.setTalking(true);
     const ctl = {};
     if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
@@ -111,13 +225,23 @@ export class Voice {
       ctl.waitEnd = true;
       const done = new Promise(r => { u.onend = u.onerror = () => { ctl.ended = true; r(); }; });
       u.onboundary = e => ctl.sync && ctl.sync(e.charIndex);
-      const started = new Promise(r => { u.onstart = r; setTimeout(r, 1200); });
+      let startTimer, didStart=false;
+      const started = new Promise(r => { u.onstart = ()=>{didStart=true;r()};startTimer=setTimeout(r,1200); });
       this.synth.speak(u);
-      await started;
+      if(automatic)await Promise.race([started,done]);else await started;
+      clearTimeout(startTimer);
+      if(this.cancelled)return;
+      if(automatic&&!didStart){
+        // A blocked or stalled utterance must not begin later on a tap.
+        try{this.synth.cancel()}catch{}
+        return this.mouthOnly(text);
+      }
+      if(automatic)this.avatar.setTalking(true);
       // Safety: if the engine never fires onend, don't hang
       const guard = new Promise(r => setTimeout(() => { ctl.ended = true; r(); }, 2000 + text.length * 140));
       await Promise.all([this.animate(text, this.cfg.rate, ctl), Promise.race([done, guard])]);
     } else {
+      if(automatic)this.avatar.setTalking(true);
       await this.animate(text, 1, ctl);
     }
     motion.end(this.avatar); this.avatar.setTalking(false); this.avatar.setMouth({}); if (this.avatar.sfx) this.avatar.sfx.on = false;
@@ -138,7 +262,7 @@ export class Voice {
   }
 
   // ElevenLabs with timestamps: we know exactly when every letter is spoken, so the mouth shapes each sound in sync.
-  async speakEleven(text) {
+  async speakEleven(text, automatic=false) {
     const res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(this.cfg.elevenVoice || 'cgSgspJ2msm6clMCkdW9') + '/with-timestamps', {
       method: 'POST', headers: { 'xi-api-key': this.cfg.elevenKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true } }),
@@ -149,12 +273,13 @@ export class Voice {
     const bin = Uint8Array.from(atob(j.audio_base64), c => c.charCodeAt(0)).buffer;
     const buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(bin, ok, bad));
     const al = j.alignment || j.normalized_alignment;
-    if (!al) return this.playAnalysed(buf, text);
+    if (!al) return this.playAnalysed(buf, text, automatic);
     const chars = al.characters, st = al.character_start_times_seconds, en = al.character_end_times_seconds, s = chars.join('');
-    if (!st || !en || st.length !== s.length || en.length !== s.length) return this.playAnalysed(buf, text);
+    if (!st || !en || st.length !== s.length || en.length !== s.length) return this.playAnalysed(buf, text, automatic);
     const plan = score(s, 14, st, en);
     if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
+    if(automatic && await this.automaticBuffer(buf,s,{text:s,st,en}))return;
     const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src; this.tFirst = this.tFirst || performance.now();
     const an = this.ctx.createAnalyser(); an.fftSize = 512; src.connect(an); an.connect(this.ctx.destination);
     const data = new Uint8Array(an.fftSize);
@@ -182,7 +307,7 @@ export class Voice {
 
   // Deepgram Aura-2. Its REST API blocks browser calls (no CORS), so we use the WebSocket, which accepts the
   // key as a subprotocol. Audio comes back as raw 16-bit PCM chunks; we collect them, then play with audio lip-sync.
-  async speakDeepgram(text) {
+  async speakDeepgram(text, automatic=false) {
     const rate = 24000, model = this.cfg.deepgramVoice || 'aura-2-thalia-en';
     if (!this.cfg.deepgramKey) throw new Error('no Deepgram key');
     const chunks = await new Promise((ok, bad) => {
@@ -207,12 +332,12 @@ export class Voice {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = this.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0); let o = 0;
     for (const c of chunks) { const v = new DataView(c); for (let i = 0; i + 1 < c.byteLength; i += 2) ch[o++] = v.getInt16(i, true) / 32768; }
-    return this.playAnalysed(buf, text);
+    return this.playAnalysed(buf, text, automatic);
   }
 
   // Google AI Studio (Gemini TTS). One request returns raw 16-bit PCM as base64; newest model first,
   // falling back to older ones if a model name isn't available on this key.
-  async speakGoogle(text) {
+  async speakGoogle(text, automatic=false) {
     const key = this.cfg.googleKey; if (!key) throw new Error('no Google AI Studio key');
     const models = [this.cfg.googleModel, 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'].filter((m, i, a) => m && a.indexOf(m) === i);
     let j, lastErr;
@@ -236,7 +361,7 @@ export class Voice {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = this.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
     for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; ch[i] = v / 32768; }
-    return this.playAnalysed(buf, text);
+    return this.playAnalysed(buf, text, automatic);
   }
 
   // Fish Audio doesn't allow voice requests straight from websites, so they go through a public relay
@@ -253,12 +378,13 @@ export class Voice {
     throw err;
   }
 
-  async speakCloud(text) {
-    if (this.cfg.engine === 'deepgram') return this.speakDeepgram(text);
-    if (this.cfg.engine === 'google') return this.speakGoogle(text);
-    if (this.cfg.engine !== 'fish' && this.cfg.engine !== 'openai') return this.speakEleven(text);
+  async speakCloud(text,automatic=false) {
+    if (this.cfg.engine === 'deepgram') return this.speakDeepgram(text,automatic);
+    if (this.cfg.engine === 'google') return this.speakGoogle(text,automatic);
+    if (this.cfg.engine !== 'fish' && this.cfg.engine !== 'openai') return this.speakEleven(text,automatic);
     const ab = await this.fetchCloud(text);
-    return this.playAnalysed(await this.decode(ab), text);
+    if(this.cancelled)return;
+    return this.playAnalysed(await this.decode(ab), text,automatic);
   }
   async decode(ab) {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -373,9 +499,10 @@ export class Voice {
     an.getFloatTimeDomainData(b); const now = performance.now(), dt = Math.min(0.05, ((now - (this.fxT || now)) / 1000) || 0.016); this.fxT = now;
     A.sfx.feed(b, this.ctx.sampleRate, dt);
   }
-  async playAnalysed(buf, text = '') {
+  async playAnalysed(buf, text = '', automatic=false) {
     if (this.gate) { const g = this.gate; this.gate = null; await g; }
     if (this.cancelled) return;
+    if(automatic && await this.automaticBuffer(buf,text))return;
     const src = this.ctx.createBufferSource(); src.buffer = buf; this.src = src; this.tFirst = this.tFirst || performance.now();
     const an = this.ctx.createAnalyser(); an.fftSize = 1024;
     src.connect(an); an.connect(this.ctx.destination);

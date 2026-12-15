@@ -47,6 +47,8 @@ test('director preserves openings and filters unrelated memories and background'
   assert.equal(smart.wantsLife(rows),false);
   assert.equal(smart.wantsPlace([{role:'user',content:'What is the weather?'}]),true);
   assert.equal(smart.wantsLife([{role:'user',content:'How was your day?'}]),true);
+  assert.equal(smart.wantsBackstory([{role:'user',content:'How are you?'}]),false);
+  assert.equal(smart.wantsBackstory([{role:'user',content:'Tell me about your childhood'}]),true);
 });
 test('only stable instructions enter the direct Claude cache block',()=>{
   const state={bond:'current mood',outfit:'blue',gestures:[{id:'kiss'}],dances:[{id:'spin',name:'Spin'}]};

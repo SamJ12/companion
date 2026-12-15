@@ -1729,8 +1729,8 @@ body.dance #caption{opacity:0!important}
       panel.style.cssText='max-width:300px;padding:16px;text-align:center;color:#ddd;font:13px/1.5 system-ui;position:fixed;bottom:15%;left:50%;transform:translateX(-50%);z-index:21;width:90%;background:#151518;border-radius:16px';
       const status=document.createElement('p');status.id='boot-stage';panel.append(status);
       const note=document.createElement('p');note.textContent='Your saved keys and settings are not being erased.';panel.append(note);
-      const retry=document.createElement('a');retry.textContent='Retry normal startup';retry.href=location.pathname+'?v=565&retry='+Date.now();retry.style.cssText='display:block;color:white;margin:8px';panel.append(retry);
-      const safe=document.createElement('a');safe.textContent='Try with built-in character';safe.href=location.pathname+'?v=565&safe=1';safe.style.cssText='display:block;color:white;margin:8px';panel.append(safe);
+      const retry=document.createElement('a');retry.textContent='Retry normal startup';retry.href=location.pathname+'?v=566&retry='+Date.now();retry.style.cssText='display:block;color:white;margin:8px';panel.append(retry);
+      const safe=document.createElement('a');safe.textContent='Try with built-in character';safe.href=location.pathname+'?v=566&safe=1';safe.style.cssText='display:block;color:white;margin:8px';panel.append(safe);
       loading.append(panel);
     }
     document.getElementById('boot-stage').textContent='V5.6.5 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
@@ -1741,7 +1741,7 @@ body.dance #caption{opacity:0!important}
   setTimeout(report,12000);setTimeout(report,30000);
 })();
 </script>
-<script type="module" src="beta/start.js?v=565"></script>
+<script type="module" src="beta/start.js?v=566"></script>
 <script type="module" src="beta/emotions.js?v=541"></script>
 </body>
 </html>

@@ -31,10 +31,10 @@ export function install(source){
         demo:cfg.provider==="demo",cards:!!wl?.start,floor:!!Tl?.start,tired:we.tired,
         dances:la().dances.map(d=>d.name),valid,translate:m6,
         ask:async({system,input})=>a6(await ui(cfg,system,[{role:"user",content:input}],125),person.name),
-        show:(line,speak)=>{
+        show:(line,speak,save=true)=>{
           Q2();
+          if(save){transcript.push({role:"assistant",content:line});bond.saveHistory(transcript);}
           if(speak){
-            transcript.push({role:"assistant",content:line});bond.saveHistory(transcript);
             De.unlock();Fn(line,valid);
           }else{
             const parts=E3(line),face=parts[0]?.emotion||"happy";
@@ -50,7 +50,7 @@ export function install(source){
       const ctx=betaContext();
       if(!ctx.demo){
         Promise.race([wR(),fv(4000)]).then(()=>{
-          if(ctx.life===un&&ctx.state===un.s)return un.ensureDay(dt,bt,Vd(ho));
+          if(ctx.life===un&&ctx.state===un.s)return un.ensureDay(dt,bt,Vd(null));
         }).catch(()=>{});
       }
       await betaWelcome.arrive(ctx,minGap===0?"switch":minGap?"resume":"launch");

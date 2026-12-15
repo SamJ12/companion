@@ -15,13 +15,13 @@ test('pinned app compiles and keeps boundaries while limiting background work',(
   assert.doesNotMatch(code,/this.mem.slice\(-25\)/);
   assert.match(code,/betaSmart.once\(this/);
 });
-test('retrieval preserves older matches, latest facts and non-Latin names, without editing the data',()=>{
+test('retrieval preserves relevant older matches and non-Latin names without filling unrelated slots',()=>{
   for(const name of ['Kiko','北海道','فاطمة']){
     const rows=[{text:'Friend '+name},...Array.from({length:59},(_,i)=>({text:'note '+i}))];
     const found=smart.memories(rows,'Remember '+name+'?');
-    assert.equal(found.length,5);
+    assert.equal(found.length,1);
     assert.equal(found[0],rows[0]);
-    assert.equal(found.at(-1),rows.at(-1));
+    assert.deepEqual(smart.memories(rows,'quantum physics'),[]);
     assert.equal(rows.length,60);
   }
 });
@@ -29,11 +29,11 @@ test('recap stays in user context and keeps the latest turns verbatim',()=>{
   const rows=Array.from({length:29},(_,i)=>({role:i%2?'assistant':'user',content:(i===0?'Kiko the cat [gesture:kick]':i===28?'How is Kiko?':'sample '+i)+' text'.repeat(65)}));
   const before=JSON.stringify(rows);
   const recent=smart.history(rows);
-  assert.equal(recent.length,9);
+  assert.ok(recent.length>=9&&recent.length<=15);
   assert.match(recent[0].content,/Kiko the cat/);
   assert.doesNotMatch(recent[0].content,/gesture:kick/);
   assert.equal(recent[0].role,'user');
-  assert.deepEqual(recent.slice(1),rows.slice(-8));
+  assert.deepEqual(recent.slice(1),rows.slice(1-recent.length));
   assert.equal(JSON.stringify(rows),before);
   assert.equal(smart.history(recent),recent);
 });
@@ -89,11 +89,25 @@ test('all six chat routes send the same reduced conversation; no cache fields on
     assert.equal(reply,'[happy] Hi!');
     const body=requests.at(-1),sys=body.system||body.systemInstruction?.parts[0]?.text||body.messages[0].content;
     const history=body.contents||body.messages.filter(m=>m.role!=='system');
-    assert.equal(history.length,9);
+    assert.ok(history.length>=9&&history.length<=15);
     assert.ok(JSON.stringify(history.at(-1)).includes('Line 28'));
     assert.match(JSON.stringify(sys),/Current rapport/);
     assert.match(JSON.stringify(sys),/CONTENT MODE: Family/);
     assert.equal(JSON.stringify(body).includes('cache_control'),provider==='anthropic');
   }
   assert.equal(requests.length,7);
+});
+
+test('conversation focus survives short replies and respects shifts and endings',()=>{
+  const r=(role,content)=>({role,content});
+  assert.match(smart.focus([r('user','Driving through mountains'),r('assistant','Why?'),r('user','Exactly')]).anchor,/mountains/);
+  assert.equal(smart.focus([r('user','Mountains'),r('assistant','Nice'),r('user','New topic: pizza')]).query,'New topic: pizza');
+  assert.equal(smart.focus([r('user','Good night')]).ended,true);
+  assert.match(smart.flowContext([r('user','Music'),r('assistant','Why?'),r('user','I like it'),r('assistant','When?'),r('user','At night')]),/several questions/);
+  const place={city:'Berlin',weather:'rain'},world={world:{cast:[{name:'Bob',who:'friend'}]}};
+  assert.equal(smart.lifeContext(world,3,place,[r('user','Guitar music')],'night'),'');
+  assert.match(smart.lifeContext({},3,place,[r('user','What is the weather?')],'night'),/Berlin/);
+  assert.match(smart.background({backstory:'Grew up in Rome'},[r('user','What is your backstory?')]),/Rome/);
+  const rows=Array.from({length:25},(_,i)=>r(i%2?'assistant':'user',i<8?'old ocean story':'music '+i));
+  assert.ok(!smart.history(rows)[0].content.includes('ocean'));
 });

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {install} from '../welcome-bridge.js';
-import {arrive, plan, prompt, quiet, unwelcoming, reply, welcomeChoices, prepare, environment, createWelcomePlayback} from '../welcome.js';
+import {arrive, plan, prompt, quiet, unwelcoming, reply, welcomeChoices, prepare, environment} from '../welcome.js';
 
 const day=86400000;
 function setup(persona='Warm, playful'){
@@ -61,25 +61,27 @@ test('rough days, topic changes and private details do not become conversation b
     assert(p.gentle,text);assert(!p.detail);assert(!prompt(c,p).input.includes(text));
   }
 });
-test('brief reopens use distinct local lines and a short tab switch stays quiet',async()=>{
-  const c=setup();c.demo=false;c.ask=async()=>assert.fail('unexpected writer call');
-  c.state.lastSeen=Date.now();
-  await arrive(c,'resume');assert(!c.seen.length);
-  for(let i=0;i<4;i++)await arrive(c,'launch');
-  assert.equal(new Set(c.seen.map(x=>x.line)).size,4);
-  assert(c.seen.every(x=>x.spoken));
+test('refreshes get a fresh hook rather than the same generic welcome',async()=>{
+ const c=setup();c.demo=false;
+ const lines=['[happy] Hey! What music would you put on a road trip?','[relaxed] I think breakfast for dinner is underrated.','[happy] Imagine inventing a gadget just for fun.'];
+ let calls=0;c.ask=async()=>lines[calls++];
+ c.state.lastSeen=Date.now();
+ await arrive(c,'resume');assert(!c.seen.length);
+ for(let i=0;i<3;i++)await arrive(c,'launch');
+ assert.equal(calls,3);assert.equal(new Set(c.seen.map(x=>x.line)).size,3);
+ assert(c.seen.every(x=>x.spoken));
+ assert(c.seen.every(x=>!/take it slow/i.test(x.line)));
 });
-test('an immediate local opening does not wait for a model, and invalid screens stay silent',async()=>{
-  const c=setup();c.demo=false;
-  let valid=false; c.valid=()=>valid;
-  c.ask=async()=>assert.fail('startup must not call the writer');
-  await arrive(c,'launch');
-  assert.equal(c.seen.length,0);assert.equal(c.state.welcomes,undefined);
-  valid=true;c.state.lastSeen=Date.now()-day;
-  const opening=arrive(c,'launch');
-  assert.equal(c.seen.length,1);
-  await opening;
-  assert(c.seen[0].spoken);
+test('a pending writer never greets over a new user message',async()=>{
+ const c=setup();c.demo=false;let valid=true;
+ c.valid=()=>valid;
+ c.ask=async()=>{valid=false;return '[happy] Hey! What song gets you moving?'};
+ await arrive(c,'launch');
+ assert.equal(c.seen.length,0);assert.equal(c.state.welcomes,undefined);
+ valid=true;c.state.lastSeen=Date.now()-day;
+ c.ask=async()=> '[happy] Hey! What song gets you moving?';
+ await arrive(c,'launch');
+ assert.equal(c.seen.length,1);assert(c.seen[0].spoken);
 });
 test('first meeting, returning voice, language, and character isolation',async()=>{
   const p=setup('Stubborn'),q=setup('Shy and reserved');
@@ -92,7 +94,7 @@ test('first meeting, returning voice, language, and character isolation',async()
   assert(!q.seen[0].line.includes('captain'));
 });
 test('the offline opener preserves optional activity invitation and requires a user tap',async()=>{
-  const c=setup();c.demo=false;c.ask=async()=>assert.fail('unexpected startup model call');
+  const c=setup();c.demo=false;c.ask=async()=>'';
   c.cards=true;
   const rnd=Math.random;
   try{
@@ -138,7 +140,7 @@ test('permission-gated location and major weather changes are distinct candidate
    assert.match(plan(c,now).tail,/Luna/);
  }finally{Math.random=old}
 });
-test('cold starts and quick reopens use bounded local speech without an API roundtrip',async()=>{
+test('first meetings use bounded local speech without an API roundtrip',async()=>{
  const c=setup();c.msgs=0;c.demo=false;
  c.ask=async()=>assert.fail('opening must not wait on a model');
  await arrive(c,'launch');
@@ -146,22 +148,11 @@ test('cold starts and quick reopens use bounded local speech without an API roun
  const words=c.seen[0].line.replace(/\[[^\]]*\]/g,'').trim().split(/\s+/);
  assert(words.length<=34);
  assert((c.seen[0].line.match(/[.!?]/g)||[]).length<=3);
- const arabic=setup();arabic.language='Darija';arabic.demo=false;arabic.ask=c.ask;
+ const arabic=setup();arabic.language='Darija';arabic.demo=false;arabic.ask=async()=>'';
  await arrive(arabic,'launch');assert.match(arabic.seen[0].line,/[\u0600-\u06ff]/);
 });
 
-test('welcome playback waits for audio permission without showing a fake caption or replaying twice',()=>{
- let allowed=false,valid=true,starts=0,unlocks=0,blocked=0;
- const player=createWelcomePlayback({ready:()=>allowed,unlock:()=>unlocks++,start:item=>{starts++;item.onStarted?.()},onBlocked:()=>blocked++});
- const item={line:'[happy] Hey!',valid:()=>valid,onStarted:()=>{}};
- assert.equal(player.offer(item),false);
- assert.equal(starts,0);assert.equal(blocked,1);assert.equal(unlocks,1);
- allowed=true;assert.equal(player.flush(),true);assert.equal(starts,1);
- assert.equal(player.flush(),false);assert.equal(starts,1);
- allowed=false;player.offer(item);valid=false;allowed=true;
- assert.equal(player.flush(),false);assert.equal(starts,1);
-});
-test('a blocked opener is not recorded until playback is accepted',async()=>{
+test('an opener is not recorded until playback is accepted',async()=>{
  const c=setup();let start;
  c.show=(line,spoken,save,prepared,onStarted)=>{assert(spoken);assert(save);start=onStarted;return false};
  await arrive(c,'launch');
@@ -171,11 +162,31 @@ test('a blocked opener is not recorded until playback is accepted',async()=>{
 });
 test('welcome and ordinary replies use the same voice/body and caption path',()=>{
  const code=install(readFileSync(new URL('../base.js',import.meta.url),'utf8'));
- assert(code.includes('Fn(line,valid,prepared).catch(console.warn)'));
+ assert(code.includes('De.unlock();Fn(line,valid,prepared).catch(console.warn)'));
  assert(code.includes('De.onPlay=y=>{p=!0,e===Cn&&OR(f.text,y)}'));
- assert(code.includes('await De.speak(f.text)'));
+ assert(code.includes('await De.speak(f.text,{automatic:typeof betaValid'));
  assert(code.includes('we.queueTalk(m)'));
  assert(!code.includes('if(prepared){const part=E3(line)[0]'));
- assert(code.includes('async function NR(i){betaPlayback?.cancel();'));
+ assert(!code.includes('Tap to hear the welcome'));assert(!code.includes('betaAudioReady'));assert(!code.includes('betaPlayback'));
  new Function(code);
+});
+
+test('old negative mood and relationship score do not dominate openings',()=>{
+ const c=setup();
+ c.state.moods=[{t:Date.now()-60000,mood:'sad'}];
+ c.state.lastEnd={t:Date.now()-60000,warm:-3};
+ c.lastTalk=Date.now();c.history=[{role:'user',content:'I am building a guitar'}];
+ assert.equal(plan(c).gentle,false);assert.equal(plan(c).id,'resumeThread');
+ c.history=[{role:'user',content:'I am exhausted'}];
+ c.lastTalk=Date.now()-3*3600000;
+ assert.equal(plan(c).gentle,false);
+});
+test('repeated comfort lines are rejected and fallback remains interesting',async()=>{
+ const c=setup();c.demo=false;c.lastTalk=Date.now();
+ c.history=[{role:'user',content:'I am exhausted'}];
+ c.ask=async()=> '[happy] I’m here if you want to take it slow.';
+ for(let i=0;i<5;i++)await arrive(c,'launch');
+ assert.equal(new Set(c.seen.map(x=>x.line)).size,5);
+ assert(c.seen.every(x=>!/take it slow/i.test(x.line)));
+ assert(c.seen.every(x=>x.spoken));
 });

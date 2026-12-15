@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {install} from '../welcome-bridge.js';
-import {arrive, plan, prompt, quiet, unwelcoming, reply, welcomeChoices, prepare, environment} from '../welcome.js';
+import {arrive, plan, prompt, quiet, unwelcoming, reply, welcomeChoices, prepare, environment, createWelcomePlayback} from '../welcome.js';
 
 const day=86400000;
 function setup(persona='Warm, playful'){
@@ -67,7 +67,7 @@ test('brief reopens use distinct local lines and a short tab switch stays quiet'
   await arrive(c,'resume');assert(!c.seen.length);
   for(let i=0;i<4;i++)await arrive(c,'launch');
   assert.equal(new Set(c.seen.map(x=>x.line)).size,4);
-  assert(c.seen.every(x=>!x.spoken));
+  assert(c.seen.every(x=>x.spoken));
 });
 test('an immediate local opening does not wait for a model, and invalid screens stay silent',async()=>{
   const c=setup();c.demo=false;
@@ -148,4 +148,34 @@ test('cold starts and quick reopens use bounded local speech without an API roun
  assert((c.seen[0].line.match(/[.!?]/g)||[]).length<=3);
  const arabic=setup();arabic.language='Darija';arabic.demo=false;arabic.ask=c.ask;
  await arrive(arabic,'launch');assert.match(arabic.seen[0].line,/[\u0600-\u06ff]/);
+});
+
+test('welcome playback waits for audio permission without showing a fake caption or replaying twice',()=>{
+ let allowed=false,valid=true,starts=0,unlocks=0,blocked=0;
+ const player=createWelcomePlayback({ready:()=>allowed,unlock:()=>unlocks++,start:item=>{starts++;item.onStarted?.()},onBlocked:()=>blocked++});
+ const item={line:'[happy] Hey!',valid:()=>valid,onStarted:()=>{}};
+ assert.equal(player.offer(item),false);
+ assert.equal(starts,0);assert.equal(blocked,1);assert.equal(unlocks,1);
+ allowed=true;assert.equal(player.flush(),true);assert.equal(starts,1);
+ assert.equal(player.flush(),false);assert.equal(starts,1);
+ allowed=false;player.offer(item);valid=false;allowed=true;
+ assert.equal(player.flush(),false);assert.equal(starts,1);
+});
+test('a blocked opener is not recorded until playback is accepted',async()=>{
+ const c=setup();let start;
+ c.show=(line,spoken,save,prepared,onStarted)=>{assert(spoken);assert(save);start=onStarted;return false};
+ await arrive(c,'launch');
+ assert.equal(c.state.welcomes,undefined);
+ assert.equal(welcomeChoices(c),null);
+ start();start();assert.equal(c.state.welcomes.length,1);
+});
+test('welcome and ordinary replies use the same voice/body and caption path',()=>{
+ const code=install(readFileSync(new URL('../base.js',import.meta.url),'utf8'));
+ assert(code.includes('Fn(line,valid,prepared).catch(console.warn)'));
+ assert(code.includes('De.onPlay=y=>{p=!0,e===Cn&&OR(f.text,y)}'));
+ assert(code.includes('await De.speak(f.text)'));
+ assert(code.includes('we.queueTalk(m)'));
+ assert(!code.includes('if(prepared){const part=E3(line)[0]'));
+ assert(code.includes('async function NR(i){betaPlayback?.cancel();'));
+ new Function(code);
 });

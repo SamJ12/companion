@@ -1,80 +1,93 @@
-// Keep the existing provider word timestamps, but only lay out words
-// when they are spoken. The avatar remains visible throughout long replies.
+// Stable, measured caption pages. Existing speech timestamps remain the clock.
+// A page is fully laid out before the first word appears; no scrolling, masks,
+// per-frame measurements, observers or changes to its size while speaking.
 export function wordTime(value,previous=0){
-  const raw=String(value||'0s').trim();
-  const n=parseFloat(raw);
-  const seconds=Number.isFinite(n)?(raw.endsWith('ms')?n/1000:n):0;
-  return Math.max(0,previous,seconds);
+  const raw=String(value||'0s').trim(), n=parseFloat(raw);
+  return Math.max(0,previous,Number.isFinite(n)?(raw.endsWith('ms')?n/1000:n):0);
 }
+export function layoutPages(tokens,fits,limit=4){
+  const lines=[];let line=[],text='';
+  function flush(){if(line.length){lines.push(line);line=[];text='';}}
+  function add(token,part,gap){line.push({...token,text:part,gap});text+=gap+part;}
+  for(const token of tokens){
+    let remaining=token.text;
+    let gap=line.length?token.gap:'';
+    if(fits(text+gap+remaining)){add(token,remaining,gap);continue;}
+    flush();
+    if(fits(remaining)){add(token,remaining,'');continue;}
+    // Break oversized words (URLs, unspaced scripts) only when necessary,
+    // preserving every grapheme and never letting a row exceed its width.
+    const units=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(remaining)].map(x=>x.segment):Array.from(remaining);
+    let part='';
+    for(const unit of units){
+      if(part&&!fits(part+unit)){add(token,part,'');flush();part='';}
+      part+=unit;
+    }
+    if(part)add(token,part,'');
+  }
+  flush();
+  const pages=[];for(let i=0;i<lines.length;i+=limit)pages.push(lines.slice(i,i+limit));
+  return pages;
+}
+// Kept for older standalone timing tests, not used by the renderer.
 export function scrollStep(current,target,dt,reduced=false){
-  if(reduced||Math.abs(target-current)<.5)return target;
-  return current+(target-current)*(1-Math.exp(-Math.max(0,dt)/.065));
+  return reduced||Math.abs(target-current)<.5?target:current+(target-current)*(1-Math.exp(-Math.max(0,dt)/.065));
 }
-// The caption renderer calls this directly. No observer or startup task.
-const controllers=new WeakMap();
+const sessions=new WeakMap();
 export function updateRollingCaption(caption){
-  if(!caption)return;
-  let controller=controllers.get(caption);
-  if(!controller){controller=createController(caption);controllers.set(caption,controller);}
-  try{controller.sync();}catch(error){controller.stop();console.warn('Rolling captions unavailable',error);}
-}
-function createController(caption){
-  if(!caption)return;
-  let active=null,raf=0;
-  // Never write the observed class attribute unless its value actually changes.
-  function rolling(on){if(caption.classList.contains('rolling')!==on)caption.classList.toggle('rolling',on);}
-  const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:false};
-  function stop(){
-    if(raf)cancelAnimationFrame(raf);
-    raf=0;active=null;
+  const previous=sessions.get(caption);
+  if(previous){previous.cancel();sessions.delete(caption);}
+  const kara=caption.querySelector('.kara');
+  if(caption.classList.contains('off')||!kara){caption.classList.remove('caption-pages');return;}
+  const tokens=[];let gap='',last=0;
+  for(const node of [...kara.childNodes]){
+    if(node.nodeType===3){if(/\s/.test(node.textContent))gap=' ';continue;}
+    if(node.nodeType!==1||!node.classList.contains('kw'))continue;
+    last=wordTime(node.style.getPropertyValue('--t'),last);
+    tokens.push({text:node.textContent,gap,at:last});gap='';
   }
-  function sync(){
-    const kara=caption.querySelector('.kara');
-    if(caption.classList.contains('off')||!kara){
-      stop();rolling(false);return;
-    }
-    if(active?.kara===kara)return;
-    stop();
-    // The old renderer animates the entire pre-laid-out reply's dimensions.
-    // Cancel those size animations before the first painted frame.
-    for(const a of caption.getAnimations?.()||[]){
-      if(a.effect?.target===caption&&!a.animationName&&!a.transitionProperty)a.cancel();
-    }
-    const queue=[];let pending=[],previous=0;
-    for(const node of [...kara.childNodes]){
-      pending.push(node);
-      if(node.nodeType===1&&node.classList.contains('kw')){
-        previous=wordTime(node.style.getPropertyValue('--t'),previous);
-        node.style.setProperty('--t','0s');
-        queue.push({at:previous,nodes:pending});
-        pending=[];
+  if(!tokens.length){caption.classList.remove('caption-pages');return;}
+  // The only layout owner is this renderer. The original karaoke system
+  // supplies the words/timestamps but no longer animates the outer box.
+  caption.classList.add('caption-pages');
+  const start=performance.now();
+  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const probe=document.createElement('span');probe.className='caption-measure';
+  kara.replaceChildren(probe);
+  const width=kara.getBoundingClientRect().width-2;
+  const limit=Number(getComputedStyle(caption).getPropertyValue('--caption-lines'))||4;
+  const pages=layoutPages(tokens,text=>{probe.textContent=text;return probe.getBoundingClientRect().width<=width;},limit);
+  probe.remove();
+  if(!pages.length)return;
+  let timer=0,fadeTimer=0,cancelled=false;
+  const elapsed=()=> (performance.now()-start)/1000;
+  const schedule=(fn,at)=>setTimeout(fn,Math.max(0,(at-elapsed())*1000));
+  const valid=()=>!cancelled&&kara.isConnected&&!caption.classList.contains('off');
+  function show(index){
+    if(!valid())return;
+    const page=document.createElement('div');page.className='caption-page';
+    page.dir='auto';const now=elapsed();
+    for(const line of pages[index]){
+      const row=document.createElement('div');row.className='caption-line';
+      for(const token of line){
+        if(token.gap)row.append(document.createTextNode(token.gap));
+        const word=document.createElement('span');word.className='caption-word';word.textContent=token.text;
+        word.style.setProperty('--word-delay',Math.max(0,token.at-now)+'s');
+        row.append(word);
       }
+      page.append(row);
     }
-    if(!queue.length)return;
-    if(pending.length)queue.at(-1).nodes.push(...pending);
-    kara.replaceChildren();
-    rolling(true);
-    const start=performance.now();
-    const s=active={kara,queue,index:0,start,last:start,scroll:0};
-    function tick(now){
-      raf=0;
-      if(active!==s||caption.classList.contains('off')||!kara.isConnected)return;
-      const elapsed=(now-s.start)/1000;
-      const fragment=document.createDocumentFragment();
-      let added=false;
-      while(s.index<queue.length&&queue[s.index].at<=elapsed+.015){
-        fragment.append(...queue[s.index++].nodes);added=true;
-      }
-      if(added)kara.append(fragment);
-      const target=Math.max(0,kara.scrollHeight-kara.clientHeight);
-      s.scroll=scrollStep(s.scroll,target,Math.min(.1,Math.max(0,(now-s.last)/1000)),motion.matches);
-      s.last=now;
-      kara.scrollTop=s.scroll;
-      kara.classList.toggle('overflowing',s.scroll>1);
-      if(s.index<queue.length||Math.abs(target-s.scroll)>.5)raf=requestAnimationFrame(tick);
-      else kara.scrollTop=target;
-    }
-    tick(start);
+    kara.replaceChildren(page);
+    if(index+1===pages.length)return;
+    // Switch at a complete-line boundary. Fade the entire old page before
+    // replacing it; the new page occupies precisely the same four-line area.
+    const next=pages[index+1][0][0].at;
+    const end=pages[index].at(-1).at(-1).at;
+    const at=Math.max(next,end+.11,now+.18);
+    const fade=Math.min(.12,Math.max(0,at-now-.06));
+    if(!reduced&&fade>0)fadeTimer=schedule(()=>{if(valid())page.style.opacity='0';},at-fade);
+    timer=schedule(()=>show(index+1),at);
   }
-  return {sync,stop:()=>{stop();rolling(false);}};
+  sessions.set(caption,{cancel(){cancelled=true;clearTimeout(timer);clearTimeout(fadeTimer);}});
+  show(0);
 }

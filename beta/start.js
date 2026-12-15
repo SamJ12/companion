@@ -2,7 +2,7 @@ import * as smart from './smart-brain.js?v=536';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
 import { Voice as BaseVoice } from './voice.js?v=551';
-import { updateRollingCaption } from './captions.js?v=554';
+import { updateRollingCaption } from './captions.js?v=555';
 import * as welcome from './welcome.js?v=welcome1';
 import {install as installWelcome} from './welcome-bridge.js?v=welcome1';
 import * as contact from './contact.js?v=flow52';
@@ -181,7 +181,8 @@ async function launch() {
   replace("<div class=\"rhbtns\"><button data-a=\"songs\">Songs</button><button data-a=\"again\" class=\"on\">Again!</button><button data-a=\"done\">Done</button></div>","<div class=\"rhbtns\"><button data-a=\"again\" class=\"on\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 1 0-2.4 6.4M20 4v7h-7\"/></svg><span>Play again</span></button><div class=\"rh-secondary\"><button data-a=\"songs\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3\"/><path d=\"M8 9h8M8 13h6M8 17h4\"/></svg><span>Song library</span></button><button data-a=\"done\"><span>Done</span><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg></button></div></div>");
   // Hook the original renderer directly; no MutationObserver is created.
   replace('kn=i=>{let e=U("#caption");if(!Ge.captions||!i){e.classList.add("off");return}e.innerHTML=i,e.classList.remove("off")}', 'kn=i=>{let e=U("#caption");if(!Ge.captions||!i){e.classList.add("off");betaCaption(e);return}e.innerHTML=i,e.classList.remove("off"),betaCaption(e)}');
-  replace('d&&d.width&&u.animate){let f=u.getBoundingClientRect()', 'd&&d.width&&u.animate&&!u.classList.contains("rolling")){let f=u.getBoundingClientRect()');
+  // Remove the old width/height animation altogether. One caption renderer owns layout.
+  replace('let u=U("#caption"),d=!u.classList.contains("off")&&u.getBoundingClientRect();if(kn(`${Ev()}<span class="kara">${h}</span>`),d&&d.width&&u.animate){let f=u.getBoundingClientRect();(Math.abs(f.width-d.width)>2||Math.abs(f.height-d.height)>2)&&u.animate([{width:d.width+"px",height:d.height+"px"},{width:f.width+"px",height:f.height+"px"}],{duration:420,easing:"cubic-bezier(.22,1,.36,1)"})}', 'kn(`${Ev()}<span class="kara">${h}</span>`)');
   replace('(async()=>{await wC();let i=Be.get("loadingModel",null);','(async()=>{window.__betaBootStage="Reading saved characters";await wC();window.__betaBootStage="Loading selected character";let i=Be.get("loadingModel",null);');
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
   code = smart.install(code);
@@ -211,7 +212,7 @@ async function launch() {
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.5.4 Gesture Harmony · Startup Recovery';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.5.5 Gesture Harmony · Stable Captions';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     demo.add(new Option('Wide stance · 20–30 s','wide-stance'));

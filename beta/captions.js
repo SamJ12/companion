@@ -10,12 +10,20 @@ export function scrollStep(current,target,dt,reduced=false){
   if(reduced||Math.abs(target-current)<.5)return target;
   return current+(target-current)*(1-Math.exp(-Math.max(0,dt)/.065));
 }
-export function installRollingCaptions(caption){
+// The caption renderer calls this directly. No observer or startup task.
+const controllers=new WeakMap();
+export function updateRollingCaption(caption){
+  if(!caption)return;
+  let controller=controllers.get(caption);
+  if(!controller){controller=createController(caption);controllers.set(caption,controller);}
+  try{controller.sync();}catch(error){controller.stop();console.warn('Rolling captions unavailable',error);}
+}
+function createController(caption){
   if(!caption)return;
   let active=null,raf=0;
   // Never write the observed class attribute unless its value actually changes.
   function rolling(on){if(caption.classList.contains('rolling')!==on)caption.classList.toggle('rolling',on);}
-  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:false};
   function stop(){
     if(raf)cancelAnimationFrame(raf);
     raf=0;active=null;
@@ -68,18 +76,5 @@ export function installRollingCaptions(caption){
     }
     tick(start);
   }
-  // Watch the existing caption renderer, including speech replacement,
-  // microphone messages, interruptions and the captions-off setting.
-  // Ignore our own class changes. Only caption replacement or visibility
-  // changes may start/stop a rolling session.
-  let hidden=caption.classList.contains('off');
-  const observer=new MutationObserver(records=>{
-    const off=caption.classList.contains('off');
-    if(off===hidden&&!records.some(r=>r.type==='childList'))return;
-    hidden=off;
-    try{sync();}catch(error){stop();rolling(false);console.warn('Rolling captions unavailable',error);}
-  });
-  observer.observe(caption,{childList:true,attributes:true,attributeFilter:['class']});
-  sync();
-  return ()=>{observer.disconnect();stop();rolling(false);};
+  return {sync,stop:()=>{stop();rolling(false);}};
 }

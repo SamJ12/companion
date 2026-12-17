@@ -1,17 +1,15 @@
 import * as smart from './smart-brain.js?v=565';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=620';
+import { Voice as BaseVoice } from './voice.js?v=630';
 import { updateRollingCaption } from './captions.js?v=555';
 import * as welcome from './welcome.js?v=560';
 import {install as installWelcome} from './welcome-bridge.js?v=561';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=580';
-import * as gestures from './gesture-bank.js?v=620';
-import * as stanceFlow from './stance-flow.js?v=620';
-import * as stanceFlow61 from './stance-flow-v61.js?v=620';
-import * as stanceFlow60 from './stance-flow-v60.js?v=620';
-import * as body from './conversation.js?v=620';
+import * as gestures from './gesture-bank.js?v=630';
+import * as stanceFlow from './stance-flow.js?v=630';
+import * as body from './conversation.js?v=630';
 import * as motion from './performance.js?v=560';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
@@ -225,27 +223,26 @@ async function launch() {
     // conversational layer; original animations turn that layer off.
     const savedEngine=settings.getItem('animationEngine');
     // V5.8: speech-to-gesture is the default (saved choices are kept, the removed V5.7.2 test engine is not).
-    const engineValue=['stance62','stance6','stance60','gesture','gesture583','reference','natural','original'].includes(savedEngine)?savedEngine:'gesture';
+    // V6.3: one built-in animation engine (the V6.2 two-state engine); earlier engines live in milestones/v6.2.0
+    const engineValue='stance62';
     engine.value=engineValue;
     const applyEngine=value=>{
       avatar.flow=value!=='original';
       const g=value==='gesture'||value==='gesture583'||value==='stance62'||value==='stance6'||value==='stance60';
       if(avatar.gestureProfile==='v62'&&value!=='stance62')stanceFlow.stop(avatar);
-      if(avatar.gestureProfile==='v6'&&value!=='stance6')stanceFlow61.stop(avatar);
-      if(avatar.gestureProfile==='v60'&&value!=='stance60')stanceFlow60.stop(avatar);
       avatar.gestureSet=g?'gesture':value==='reference'?'reference':'natural';
       avatar.gestureProfile=value==='gesture583'?'v583':value==='stance62'?'v62':value==='stance6'?'v6':value==='stance60'?'v60':'v591';
-      if(value==='stance62')stanceFlow.preload();else if(value==='stance6')stanceFlow61.preload();else if(value==='stance60')stanceFlow60.preload();else if(g)gestures.preload(value==='gesture583'?['calm','happy']:gestures.MOODS);else gestures.stop(avatar);
+      if(value==='stance62')stanceFlow.preload();else if(g)gestures.preload(value==='gesture583'?['calm','happy']:gestures.MOODS);else gestures.stop(avatar);
     };
     applyEngine(engineValue);
     // Play a short sample of the gesture engine without speech.
     const sampleButton=document.createElement('button');sampleButton.type='button';sampleButton.className='btn ghost';sampleButton.id='gesture-sample';
     sampleButton.textContent='Play a gesture sample';
-    sampleButton.onclick=()=>{if(avatar.gestureSet!=='gesture'||!avatar.flow)return;avatar.studioHome();if(avatar.gestureProfile==='v62')stanceFlow.preview(avatar);else if(avatar.gestureProfile==='v6')stanceFlow61.preview(avatar);else if(avatar.gestureProfile==='v60')stanceFlow60.preview(avatar);else gestures.preview(avatar);};
+    sampleButton.onclick=()=>{if(avatar.gestureSet!=='gesture'||!avatar.flow)return;avatar.studioHome();if(avatar.gestureProfile==='v62')stanceFlow.preview(avatar);else gestures.preview(avatar);};
     engine.closest('label').after(sampleButton);sampleButton.hidden=avatar.gestureSet!=='gesture';
     // V5.9.2: pool tour — plays every clip of the speech-to-gesture pool in turn, each tagged with its name.
     const tourButton=document.createElement('button');tourButton.type='button';tourButton.className='btn ghost';tourButton.id='gesture-tour';
-    tourButton.textContent='Play all clips in the pool';sampleButton.after(tourButton);tourButton.hidden=sampleButton.hidden;
+    tourButton.textContent='Play all clips in the pool';sampleButton.after(tourButton);sampleButton.hidden=tourButton.hidden=true;sampleButton.style.display=tourButton.style.display='none';
     const tour={list:null,i:0,timer:null,tick:null,box:null,secs:10,left:0};
     const tourStyle=document.createElement('style');tourStyle.textContent=`#pool-tour{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:9999;background:rgba(0,0,0,.72);color:#fff;border-radius:14px;padding:8px 10px;font:600 13px/1.3 system-ui;display:flex;align-items:center;gap:8px;max-width:94vw;backdrop-filter:blur(8px)}#pool-tour .t{display:flex;flex-direction:column;min-width:0}#pool-tour .n{font-weight:400;font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pool-tour button{all:unset;cursor:pointer;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.16);text-align:center;line-height:32px;font-size:15px;flex:none}`;
     document.head.append(tourStyle);
@@ -270,8 +267,18 @@ async function launch() {
     const label=document.createElement('label');label.textContent='Gesture speed';
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
-    label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.2.0 · Two States';
+    label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
+    // V6.3: on-screen animation state (testing), so issues can be reported by state
+    {
+      const box=document.createElement('div');box.id='anim-state';
+      const css=document.createElement('style');css.textContent=`#anim-state{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 92px);z-index:8;pointer-events:none;max-width:62vw;padding:7px 11px;border-radius:12px;background:rgba(10,10,14,.72);backdrop-filter:blur(6px);color:#fff;font:700 15px/1.2 system-ui;border-left:5px solid #8e8e93}#anim-state small{display:block;font:500 12px/1.3 system-ui;opacity:.85;margin-top:2px}#anim-state[data-tone=one]{border-color:#30d158}#anim-state[data-tone=two]{border-color:#0a84ff}#anim-state[data-tone=move]{border-color:#ff9f0a}#anim-state[data-tone=idle]{border-color:#8e8e93}body:is(.paged,.carded,.typing,.game,.dance) #anim-state{display:none}`;
+      document.head.append(css);document.body.append(box);
+      const chk=document.querySelector('#statechk');
+      const showState=()=>{let on=true;try{on=settings.getItem('showAnimState')!=='0';}catch{}if(chk)chk.checked=on;box.hidden=!on;return on;};
+      showState();if(chk)chk.onchange=()=>{try{settings.setItem('showAnimState',chk.checked?'1':'0');}catch{}showState();};
+      setInterval(()=>{if(box.hidden)return;const l=stanceFlow.label(avatar);if(!l){box.textContent='';box.style.display='none';return;}box.style.display='';box.dataset.tone=l.tone;box.innerHTML='';box.append(l.text);const sm=document.createElement('small');sm.textContent=l.sub||'';box.append(sm);},150);
+    }
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.3.0';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

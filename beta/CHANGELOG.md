@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.3.0
+
+- One built-in animation engine (the V6.2 two-state engine). The engine menu, gesture preview, sample and pool-tour buttons are gone. Every earlier engine is kept, playable, in the V6.2 milestone: milestones/v6.2.0 (branch milestone-v6.2-animation-engine-20261217).
+- Removed: Expression Studio and the emoji expression wheel.
+- New (testing): an on-screen label shows the animation state: State 1 idle / talking (which hand) / idle moment, Transition in (why), State 2 talking / idle (countdown back), Transition out. Settings → "Show animation state (testing)".
+- Transition clicks fixed: blends that got interrupted halfway no longer jump (three.js restarts the old animation at full weight); every blend now eases in and out; the foot-planting correction fades instead of dropping (hip jump 4–6 cm → under 1 cm); the state-1 posture correction eases out when she steps into state 2; a new line during the step back blends back slowly. Worst frame-to-frame jump at a transition: 33° → about 5°.
+
 ## V6.2.0 · Two States
 
 - New engine "Stance engine · V6.2" (V6.1 and V6.0 stay selectable).

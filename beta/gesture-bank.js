@@ -409,5 +409,18 @@ export function preview(a, mood = 'calm', seconds = 7) {
     clearTimeout(s.previewT); s.previewT = setTimeout(() => { if (!a.talkTarget) rest(a); }, seconds * 1000); };
   if (takesFor(mood)) go(); else load(mood).then(t => { if (t) { ready[mood] = t; go(); } });
 }
+// V5.9.2 pool tour: every clip in every mood, in order, each played from its start at full strength.
+export async function catalog() {
+  const out = [];
+  for (const mood of MOODS) { const takes = ready[mood] || (ready[mood] = await load(mood)); (takes || []).forEach((take, i) => out.push({ mood, index: i + 1, count: takes.length, id: take.id, duration: take.duration, take })); }
+  return out;
+}
+export function playTake(a, entry, seconds = 10) {
+  if (!active(a) || !entry) return false;
+  const s = st(a); s.mood = entry.mood; clearTimeout(s.previewT);
+  addLayer(s, { take: entry.take, o: 2, span: Math.min(seconds, entry.duration - 3), strength: 1 });
+  return true;
+}
+export function stopTour(a) { const s = a?.vrm && states.get(a.vrm); if (s) rest(a); }
 // Read-only view of the director's state (tests and debugging).
 export function inspect(a) { return a?.vrm && states.get(a.vrm); }

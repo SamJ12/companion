@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V5.9.2 · Pool Tour
+
+- Settings → Animation engine → "Play all clips in the pool": plays every speech-to-gesture clip (31: calm 19, happy, thinking, sad, angry 3 each), 10 s each.
+- On screen: clip number, mood, its number within the mood, seconds left, and the clip's name. ◀ ▶ skip, ■ stops.
+
 ## V5.9.1 · Full Motion
 
 - Upper body (spine, chest, shoulders, neck, head) plays the recordings at full size again; only hips and legs stay on her idle.

@@ -1,14 +1,14 @@
 import * as smart from './smart-brain.js?v=565';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=591';
+import { Voice as BaseVoice } from './voice.js?v=592';
 import { updateRollingCaption } from './captions.js?v=555';
 import * as welcome from './welcome.js?v=560';
 import {install as installWelcome} from './welcome-bridge.js?v=561';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=580';
-import * as gestures from './gesture-bank.js?v=591';
-import * as body from './conversation.js?v=591';
+import * as gestures from './gesture-bank.js?v=592';
+import * as body from './conversation.js?v=592';
 import * as motion from './performance.js?v=560';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
@@ -235,12 +235,35 @@ async function launch() {
     sampleButton.textContent='Play a gesture sample';
     sampleButton.onclick=()=>{if(avatar.gestureSet!=='gesture'||!avatar.flow)return;avatar.studioHome();gestures.preview(avatar);};
     engine.closest('label').after(sampleButton);sampleButton.hidden=avatar.gestureSet!=='gesture';
+    // V5.9.2: pool tour — plays every clip of the speech-to-gesture pool in turn, each tagged with its name.
+    const tourButton=document.createElement('button');tourButton.type='button';tourButton.className='btn ghost';tourButton.id='gesture-tour';
+    tourButton.textContent='Play all clips in the pool';sampleButton.after(tourButton);tourButton.hidden=sampleButton.hidden;
+    const tour={list:null,i:0,timer:null,tick:null,box:null,secs:10,left:0};
+    const tourStyle=document.createElement('style');tourStyle.textContent=`#pool-tour{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:9999;background:rgba(0,0,0,.72);color:#fff;border-radius:14px;padding:8px 10px;font:600 13px/1.3 system-ui;display:flex;align-items:center;gap:8px;max-width:94vw;backdrop-filter:blur(8px)}#pool-tour .t{display:flex;flex-direction:column;min-width:0}#pool-tour .n{font-weight:400;font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pool-tour button{all:unset;cursor:pointer;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.16);text-align:center;line-height:32px;font-size:15px;flex:none}`;
+    document.head.append(tourStyle);
+    const tourStop=()=>{clearTimeout(tour.timer);clearInterval(tour.tick);tour.box?.remove();tour.box=null;tour.list=null;gestures.stopTour(avatar);};
+    const tourShow=()=>{const e=tour.list[tour.i];tour.box.querySelector('.m').textContent=`${tour.i+1}/${tour.list.length} · ${e.mood} ${String(e.index).padStart(2,'0')} of ${e.count} · ${tour.left}s`;tour.box.querySelector('.n').textContent=e.id;};
+    const tourPlay=i=>{
+      if(!tour.list)return;tour.i=(i+tour.list.length)%tour.list.length;const e=tour.list[tour.i];
+      clearTimeout(tour.timer);gestures.playTake(avatar,e,tour.secs);tour.left=tour.secs;tourShow();
+      tour.timer=setTimeout(()=>tourPlay(tour.i+1),tour.secs*1000);
+    };
+    tourButton.onclick=async()=>{
+      if(avatar.gestureSet!=='gesture'||!avatar.flow)return;
+      tourStop();avatar.studioHome();avatar.planNextMoment?.(9999,9999);
+      tour.box=document.createElement('div');tour.box.id='pool-tour';
+      tour.box.innerHTML='<button data-k="prev" aria-label="Previous clip">◀</button><div class="t"><span class="m">Loading the pool…</span><span class="n"></span></div><button data-k="next" aria-label="Next clip">▶</button><button data-k="stop" aria-label="Stop">■</button>';
+      tour.box.onclick=ev=>{const k=ev.target.closest('button')?.dataset.k;if(k==='stop')tourStop();else if(k==='next')tourPlay(tour.i+1);else if(k==='prev')tourPlay(tour.i-1);};
+      document.body.append(tour.box);
+      tour.list=await gestures.catalog();tour.tick=setInterval(()=>{if(tour.list&&tour.left>0){tour.left--;tourShow();}},1000);
+      tourPlay(0);
+    };
     const demo=document.querySelector('#gesture-demo');
     const label=document.createElement('label');label.textContent='Gesture speed';
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.9.1 · Full Motion';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.9.2 · Pool Tour';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');
@@ -263,7 +286,7 @@ async function launch() {
       else body.preview(avatar,kind,avatar.gesturePace);
     };
     engine.onchange=()=>{
-      applyEngine(engine.value);sampleButton.hidden=avatar.gestureSet!=='gesture';
+      applyEngine(engine.value);sampleButton.hidden=tourButton.hidden=avatar.gestureSet!=='gesture';
       fillDemo();
       glances.disabled=demo.disabled=!avatar.flow;
       avatar.nextTalk=null;

@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V5.8.2 · Layered Gestures — 2026-12-17
+- Gestures are now a layer on top of her idle instead of replacing her whole body (the technique of the original engine). Her idle and weight-shift stance keep running; legs, feet and hips never leave them, so she no longer steps out of her stance to talk and back in afterwards.
+- The recorded gesture is added as an offset from its own resting pose: arms, hands and fingers fully; shoulders, chest, spine, neck and head partly, on top of her current posture.
+- Each joint fades in and out on its own small delay (shoulders first, then elbows, wrists, fingers), and the motion keeps running while it fades, so starts and endings flow instead of switching.
+- A new line while she is still gesturing hands over between the two gestures smoothly. Idle moments (nails, yawn) give way when she starts talking.
+
 ## V5.8.1 · Smart Director — 2026-12-17
 - A director now reads every line before she moves:
   - Size: greetings and short replies ("Hey!", "Okay.", "Sure") get no arm gesture, only face and head. Each other line gets an energy level from her mood, speaking pace, "!", emphasis words ("really", "never") and how hard she stresses words.

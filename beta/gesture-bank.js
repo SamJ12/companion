@@ -77,7 +77,15 @@ export function expand(take) {
     let peak = true; for (let k = f - 5; k <= f + 5; k++) if (k >= 0 && k < n && speed[k] > v) { peak = false; break; }
     if (peak && (!strokes.length || f / 30 - strokes.at(-1) > .35)) strokes.push(f / 30);
   }
-  return { id: take.id, n, duration: (n - 1) / 30, G, hip, speed, p90, strokes };
+  // Resting frame: the stillest moment with the arms lowest. Gestures are applied as offsets from it.
+  let restFrame = 0, bestRest = Infinity;
+  for (let f = 0; f < n; f += 3) {
+    let low = 0;
+    for (const bone of ['leftUpperArm', 'rightUpperArm']) { const g = G[bone]; if (!g) continue; const x = g[f * 4], y = g[f * 4 + 1], z = g[f * 4 + 2], w = g[f * 4 + 3]; low += 1 + 2 * (x * y + w * z); }   // arm direction y: -1 = straight down
+    const score = low + speed[f] / (p90 || 1) * .6;
+    if (score < bestRest) { bestRest = score; restFrame = f; }
+  }
+  return { id: take.id, n, duration: (n - 1) / 30, G, hip, speed, p90, strokes, restFrame };
 }
 
 // ---------- fitting to the character ----------
@@ -145,45 +153,6 @@ function shoulderFix(rig, take) {
   return fix;
 }
 
-const AMP = ['spine', 'chest', 'upperChest', 'neck', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'];
-export function buildClip(a, take, f0, f1, name, strength = 1) {
-  const rig = fit(a), { Q } = rig, fix = shoulderFix(rig, take);
-  const any = Object.values(a.clips).find(c => c.tracks.some(t => t.name.endsWith('.quaternion')) && c.tracks.some(t => t.name.endsWith('.position')));
-  const QT = any.tracks.find(t => t.name.endsWith('.quaternion')).constructor, VT = any.tracks.find(t => t.name.endsWith('.position')).constructor;
-  const h = a.vrm.humanoid, v0 = a.S === -1, count = f1 - f0, times = new Float32Array(count);
-  for (let i = 0; i < count; i++) times[i] = i / 30;
-  const W = new Q(), P = new Q(), L = new Q(), prev = {}, tracks = [];
-  const world = (n, f, out) => out.fromArray(take.G[n], f * 4).multiply(rig.inv[n]);
-  for (const n of rig.bones) {
-    const v = new Float32Array(count * 4), p = rig.parent[n], node = h.getNormalizedBoneNode(n);
-    const side = n.startsWith('left') ? 'left' : 'right', sh = fix[side];
-    for (let i = 0; i < count; i++) {
-      const f = f0 + i;
-      world(n, f, W);
-      if (p) { world(p, f, P); L.copy(P.invert()).multiply(W); } else L.copy(W);
-      if (sh && n === side + 'Shoulder') L.multiply(sh.Ri);
-      if (sh && n === side + 'UpperArm') L.premultiply(sh.R);
-      if (i && L.x * prev.x + L.y * prev.y + L.z * prev.z + L.w * prev.w < 0) L.set(-L.x, -L.y, -L.z, -L.w);
-      prev.x = L.x; prev.y = L.y; prev.z = L.z; prev.w = L.w;
-      v[i * 4] = v0 ? -L.x : L.x; v[i * 4 + 1] = L.y; v[i * 4 + 2] = v0 ? -L.z : L.z; v[i * 4 + 3] = L.w;
-    }
-    // Strength: a milder line plays the same motion smaller, around this stretch's own average pose.
-    if (strength < .999 && AMP.includes(n)) {
-      let x = 0, y = 0, z = 0, w = 0;
-      for (let i = 0; i < count; i++) { x += v[i * 4]; y += v[i * 4 + 1]; z += v[i * 4 + 2]; w += v[i * 4 + 3]; }
-      const M = new Q(x, y, z, w).normalize(), T = new Q();
-      for (let i = 0; i < count; i++) { T.fromArray(v, i * 4); M.clone().slerp(T, strength).toArray(v, i * 4); }
-    }
-    tracks.push(new QT(node.name + '.quaternion', times, v));
-  }
-  const hv = new Float32Array(count * 3), hipsNode = h.getNormalizedBoneNode('hips');
-  for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) hv[i * 3 + c] = (v0 && c !== 1 ? -1 : 1) * take.hip[(f0 + i) * 3 + c] * a.hipsWorldH;
-  tracks.push(new VT(hipsNode.name + '.position', times, hv));
-  const clip = new any.constructor(name, (count - 1) / 30, tracks);
-  clip.userData = { pose: false, once: true, gesture: true };
-  return clip;
-}
-
 // Motion matching: her rig's local rotation of a few key bones at a take frame, exactly as the clip would set it.
 const MATCH = [['spine', 1], ['chest', 1], ['leftShoulder', .5], ['rightShoulder', .5], ['leftUpperArm', 1.5], ['rightUpperArm', 1.5], ['leftLowerArm', 1], ['rightLowerArm', 1], ['leftHand', .4], ['rightHand', .4]];
 function localAt(a, rig, take, n, f, out) {
@@ -196,17 +165,6 @@ function localAt(a, rig, take, n, f, out) {
   if (a.S === -1) { W.x = -W.x; W.z = -W.z; }
   return W;
 }
-function poseDistance(a, rig, take, f) {
-  const cur = a.cleanQ; if (!cur) return null;
-  let sum = 0, wsum = 0; const q = new rig.Q();
-  for (const [n, w] of MATCH) {
-    if (!rig.bones.includes(n) || !cur[n]) continue;
-    localAt(a, rig, take, n, f, q);
-    sum += w * 2 * Math.acos(Math.min(1, Math.abs(q.dot(cur[n])))); wsum += w;
-  }
-  return wsum ? sum / wsum : null;   // radians
-}
-
 // ---------- the director: reads a line and decides how she should move ----------
 const EMPHASIS = /\b(really|never|always|so|totally|absolutely|exactly|seriously|literally|amazing|incredible|wirklich|niemals|immer|total|genau)\b/gi;
 export function direct(info, emotion) {
@@ -241,10 +199,21 @@ const ready = {};
 function takesFor(mood) { return ready[mood] || null; }
 export function preload(moods = ['calm', 'happy']) { for (const m of moods) load(m).then(t => { if (t) ready[m] = t; }); }
 
-// ---------- playback ----------
-const states = new WeakMap();
-const st = a => { let s = states.get(a.vrm); if (!s) states.set(a.vrm, s = { n: 0, recent: [], clips: [] }); return s; };
-
+// Motion matching for a layer: the new stretch should start with the arms where the current layer has them
+// (or at rest, when she is idle), measured as offsets from each take's own resting frame.
+function startDistance(a, rig, s, take, f) {
+  const q = new rig.Q(), r = new rig.Q(), c = new rig.Q(), cr = new rig.Q(), cur = s.layers?.at(-1);
+  let sum = 0, wsum = 0;
+  for (const [n, w] of MATCH) {
+    if (!rig.bones.includes(n)) continue;
+    localAt(a, rig, take, n, f, q); localAt(a, rig, take, n, take.restFrame, r);
+    const d = r.invert().multiply(q);
+    let e = new rig.Q();
+    if (cur && cur.weight > .05) { localAt(a, rig, cur.take, n, cur.frame | 0, c); localAt(a, rig, cur.take, n, cur.take.restFrame, cr); e = cr.invert().multiply(c); }
+    sum += w * 2 * Math.acos(Math.min(1, Math.abs(d.dot(e)))); wsum += w;
+  }
+  return wsum ? sum / wsum : 0;
+}
 // Score every stretch of every take for this line and choose among the best.
 //   timing: gesture strokes land on her stressed syllables;  energy: as lively as the line needs;
 //   pose: starts where her body already is (motion matching);  freshness: not used recently.
@@ -273,42 +242,91 @@ function pick(a, s, takes, line) {
   // motion matching on the strongest candidates only (keeps it cheap)
   opts.sort((x, y) => y.base - x.base);
   const top = opts.slice(0, 40);
-  for (const c of top) { const d = poseDistance(a, rig, takes[c.ti], c.f0); c.score = c.base + .26 * (d == null ? .5 : Math.exp(-((d / .5) ** 2))); }
+  for (const c of top) { const d = startDistance(a, rig, s, takes[c.ti], c.f0); c.score = c.base + .26 * Math.exp(-((d / .5) ** 2)); }
   top.sort((x, y) => y.score - x.score);
   const best = top[Math.floor(Math.random() * Math.min(3, top.length))];
   s.recent.unshift({ t: takes[best.ti].id, o: best.o }); s.recent.length = Math.min(10, s.recent.length);
   return { take: takes[best.ti], o: best.o, span, strength: line.strength ?? 1 };
 }
 
-function play(a, s, sel, fade) {
-  const name = 'gesture_' + (++s.n);
-  const f0 = Math.round(sel.o * 30), f1 = Math.min(sel.take.n, f0 + Math.round(sel.span * 30) + 1);
-  const clip = buildClip(a, sel.take, f0, f1, name, sel.strength ?? 1);
-  a.clips[name] = clip;
-  const mine = a.playOnce(name, fade, () => onFinished(a, name));
-  if (!mine) return;
-  a.momentPlaying = null; a.gestureClip = name;
-  s.current = { name, take: sel.take, f0, end: f1, strength: sel.strength ?? 1 };
-  s.clips.push(name);
-  // free clips that are fully faded out
-  while (s.clips.length > 3) { const old = s.clips.shift(); try { a.mixer.uncacheClip(a.clips[old]); } catch { } delete a.clips[old]; }
+// ---------- playback: a layer on top of her idle ----------
+// Her idle (and the weight-shift stance) keeps running for the whole body. Gestures are added on top as offsets
+// from the recording's resting pose: arms, hands and fingers fully; shoulders, chest, spine, neck and head partly.
+// Legs, feet and hips are never touched, so she never steps out of her stance to talk. Each joint fades in and
+// out on its own small delay (shoulders first, fingers last), the way the original layered engine did.
+const LAYER = {};
+for (const side of ['left', 'right']) {
+  LAYER[side + 'Shoulder'] = { w: .85, delay: 0 };
+  LAYER[side + 'UpperArm'] = { w: 1, delay: 0 };
+  LAYER[side + 'LowerArm'] = { w: 1, delay: .05 };
+  LAYER[side + 'Hand'] = { w: 1, delay: .09 };
+  for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Little']) for (const seg of ['Metacarpal', 'Proximal', 'Intermediate', 'Distal'])
+    LAYER[side + f + seg] = { w: 1, delay: .12, finger: true };
 }
-function onFinished(a, name) {
-  const s = st(a);
-  if (s.current?.name !== name) return;
-  // still talking: continue the same take from where it ended (seamless), else rest
-  if (a.talkTarget && a.flow && a.gestureSet === 'gesture') {
-    const take = s.current.take, o = s.current.end / 30;
-    if (o + 4 < take.duration) return play(a, s, { take, o: o - .1, span: Math.min(12, take.duration - o - .2), strength: s.current.strength }, .25);
-    const takes = takesFor(s.mood) || takesFor('calm'); const sel = takes && pick(a, s, takes, { duration: 8, energy: .5, strength: s.current.strength });
-    if (sel) return play(a, s, sel, .5);
+Object.assign(LAYER, { spine: { w: .4, delay: 0 }, chest: { w: .55, delay: 0 }, upperChest: { w: .55, delay: 0 }, neck: { w: .4, delay: .03 }, head: { w: .3, delay: .05 } });
+const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const FADE_IN = .5, FADE_OUT = .9;
+
+const states = new WeakMap();
+const st = a => { let s = states.get(a.vrm); if (!s) states.set(a.vrm, s = { recent: [], layers: [], saved: new Map() }); return s; };
+
+function addLayer(s, sel) {
+  for (const l of s.layers) if (l.exit == null) l.exit = 0;     // the previous gesture hands over
+  s.layers.push({ take: sel.take, frame: sel.o * 30, age: 0, exit: null, strength: sel.strength ?? 1,
+    end: Math.min(sel.take.n - 2, (sel.o + sel.span) * 30), weight: 0 });
+}
+
+// Put back the joints the layer changed, before the mixer runs (fingers are outside the base engine's cache).
+export function restore(a) {
+  const s = a?.vrm && states.get(a.vrm); if (!s?.saved.size) return;
+  for (const [node, q] of s.saved) node.quaternion.copy(q);
+  s.saved.clear();
+}
+
+export function update(a, dt) {
+  const s = a?.vrm && states.get(a.vrm);
+  if (!s || !s.layers.length) return;
+  const on = active(a) && !a.performing && !a.studioDraft && !a.previewMood;
+  const rig = fit(a), h = a.vrm.humanoid, { Q } = rig;
+  const L = s.L ??= new Q(), L2 = s.L2 ??= new Q(), R = s.R ??= new Q(), D = s.D ??= new Q(), T = s.T ??= new Q(), I = s.I ??= new Q();
+  for (const l of s.layers) {
+    l.age += dt;
+    if (!on && l.exit == null) l.exit = 0;
+    if (l.exit != null) l.exit += dt;
+    // the recording keeps running; past its planned stretch it continues into the take while fading
+    l.frame = Math.min(l.take.n - 2, l.frame + dt * 30);
+    if (l.exit == null && l.frame >= l.end) l.exit = 0;
+    l.weight = smooth(l.age / FADE_IN) * (l.exit == null ? 1 : 1 - smooth(l.exit / FADE_OUT));
   }
-  rest(a);
+  s.layers = s.layers.filter(l => l.exit == null || l.exit < FADE_OUT + .2);
+  if (!s.layers.length) return;
+  for (const [n, cfg] of Object.entries(LAYER)) {
+    if (!rig.bones.includes(n)) continue;
+    const node = h.getNormalizedBoneNode(n); if (!node) continue;
+    if (!s.saved.has(node)) s.saved.set(node, node.quaternion.clone());
+    const base = s.saved.get(node), q = T.copy(base);
+    for (const l of s.layers) {
+      const wIn = smooth((l.age - cfg.delay) / FADE_IN), wOut = l.exit == null ? 1 : 1 - smooth((l.exit - cfg.delay * .5) / FADE_OUT);
+      const w = cfg.w * wIn * wOut;
+      if (w <= 0) continue;
+      // offset of the recording from its resting pose at this moment (between frames, for smooth 60 fps)
+      const f = Math.floor(l.frame), k = l.frame - f;
+      localAt(a, rig, l.take, n, f, L); localAt(a, rig, l.take, n, f + 1, L2); L.slerp(L2, k);
+      localAt(a, rig, l.take, n, l.take.restFrame, R);
+      D.copy(R.invert()).multiply(L);
+      if (l.strength < .999 && !cfg.finger) D.copy(I.identity().slerp(D, l.strength));
+      // added on top of her idle pose, blended by this joint's weight
+      L2.copy(base).multiply(D);
+      q.slerp(L2, w);
+    }
+    node.quaternion.copy(q);
+  }
 }
+
 function rest(a) {
-  const s = st(a);
-  if (a.gestureClip && a.action?.getClip().name === a.gestureClip) { a.backToIdle(.75); a.activity?.(); a.planNextMoment?.(9, 16); }   // a calm beat after talking before any idle moment
-  a.gestureClip = null; if (s) s.current = null;
+  const s = a?.vrm && states.get(a.vrm); if (!s) return;
+  for (const l of s.layers) if (l.exit == null) l.exit = 0;
+  a.activity?.(); a.planNextMoment?.(9, 16);      // a calm beat after talking before any idle moment
 }
 
 export function active(a) { return !!(a?.vrm && a.flow && a.gestureSet === 'gesture' && a.mixer && a.clips); }
@@ -318,27 +336,22 @@ export function begin(a, info) {
   const s = st(a), line = direct(info, a.emotion);
   s.mood = line.mood;
   if (!ready[line.mood]) load(line.mood).then(t => { if (t) ready[line.mood] = t; });
+  if (a.momentPlaying) a.backToIdle(.85);        // an idle moment (nails, yawn) gives way when she starts talking
   if (line.quiet) return;                       // a gesture already playing finishes calmly on its own
   const takes = takesFor(line.mood) || takesFor('calm');
   if (!takes) return;
   clearTimeout(s.endT);
   const sel = pick(a, s, takes, line);
-  if (!sel) return;
-  if (a.momentPlaying) a.momentPlaying = null;
-  play(a, s, sel, a.gestureClip ? .45 : .55);
+  if (sel) addLayer(s, sel);
 }
-// Speech ended: finish the current gesture on its next calm moment (lowest arm speed within ~1 s),
-// then hand over to the idle, which itself starts at its closest matching pose.
+// Speech ended: the gesture fades out from its next calm moment (within ~0.6 s), back onto her idle.
 export function end(a) {
-  if (!a?.vrm) return;
-  const s = states.get(a.vrm); if (!s?.current) return;
+  const s = a?.vrm && states.get(a.vrm); if (!s?.layers.length) return;
   clearTimeout(s.endT);
-  const c = s.current, act = a.action, take = c.take;
-  let wait = .35;
-  if (act?.getClip().name === c.name) {
-    const now = c.f0 + Math.round(act.time * 30); let best = now + 10, low = Infinity;
-    for (let f = now + 10; f < Math.min(c.end - 2, now + 32); f++) if (take.speed[f] < low) { low = take.speed[f]; best = f; }
-    wait = Math.max(.35, (best - now) / 30);
+  const l = s.layers.at(-1); let wait = .15;
+  if (l && l.exit == null) {
+    const now = Math.floor(l.frame); let low = Infinity;
+    for (let f = now + 3; f < Math.min(l.take.n - 2, now + 18); f++) if (l.take.speed[f] < low) { low = l.take.speed[f]; wait = (f - now) / 30; }
   }
   s.endT = setTimeout(() => { if (!a.talkTarget) rest(a); }, wait * 1000);
 }
@@ -348,7 +361,7 @@ export function stop(a) { if (a?.vrm) rest(a); }
 export function preview(a, mood = 'calm', seconds = 7) {
   if (!active(a)) return;
   const go = () => { const s = st(a), takes = takesFor(mood) || takesFor('calm'); if (!takes) return;
-    s.mood = mood; const sel = pick(a, s, takes, { duration: seconds, energy: .55, strength: .9 }); if (!sel) return; play(a, s, sel, .5);
+    s.mood = mood; const sel = pick(a, s, takes, { duration: seconds, energy: .55, strength: .9 }); if (!sel) return; addLayer(s, sel);
     clearTimeout(s.previewT); s.previewT = setTimeout(() => { if (!a.talkTarget) rest(a); }, seconds * 1000); };
   if (takesFor(mood)) go(); else load(mood).then(t => { if (t) { ready[mood] = t; go(); } });
 }

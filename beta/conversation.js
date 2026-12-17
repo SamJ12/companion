@@ -2,7 +2,7 @@ import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
 export {normalizeTracks,settleClip} from './attention.js?v=flow53';
 import {intention,schedule,articulate,startAct,names as naturalNames,solve,getArms,shapeHand} from './gestures.js?v=570';
 import * as reference from './reference.js?v=580';
-import * as gestures from './gesture-bank.js?v=581';
+import * as gestures from './gesture-bank.js?v=582';
 import {pace} from './choreography.js?v=550';
 import {wideAmount,steadyTorso} from './stance.js?v=580';
 // Gesture previews for both engines; ids never collide (reference ids are prefixed).
@@ -188,6 +188,7 @@ function library(a,s){
 
 // Finger nodes are outside the base mixer's clean-pose cache.
 export function restore(a){
+  gestures.restore(a);
   const s=states.get(a.vrm);
   if(s?.restore){for(const j of s.extras)j.node.quaternion.copy(j.before);s.restore=false;}
 }
@@ -299,8 +300,8 @@ export function gaze(a){
   a.gaze.position.x+=s.glance||0;
 }
 export function update(a,dt){
-  // V5.8: recorded gestures play as captured; no procedural layers on top.
-  if(a.flow&&a.gestureSet==='gesture')return;
+  // V5.8.2: recorded gestures are layered on top of her idle; no procedural layers on top.
+  if(a.flow&&a.gestureSet==='gesture'){gestures.update(a,dt);return;}
   if(!a.flow&&!states.has(a.vrm))return;
   const s=state(a);
   const enabled=a.flow&&!a.performing&&!a.momentPlaying&&!a.studioDraft&&!a.previewMood;

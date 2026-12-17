@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {layoutPages,wordTime} from '../captions.js';
+const words=Array.from({length:32},(_,i)=>({text:'word'+i,gap:' ',at:i/4}));
+const pages=layoutPages(words,t=>t.length<=17,4);
+assert(pages.length>1);
+assert(pages.every(p=>p.length<=4));
+assert.deepEqual(pages.flat(2).map(x=>x.text),words.map(x=>x.text));
+assert(pages.flat().every(l=>l.map(t=>t.gap+t.text).join('').length<=17));
+const long='averylongunbrokenword';
+const chunks=layoutPages([{text:long,gap:'',at:0}],t=>t.length<=5,4);
+assert.equal(chunks.flat(2).map(x=>x.text).join(''),long);
+assert(chunks.flat().every(l=>l.map(x=>x.text).join('').length<=5));
+assert.equal(wordTime('250ms'),.25);
+console.log('Stable caption pagination checks passed');

@@ -1,0 +1,315 @@
+import * as smart from './smart-brain.js?v=565';
+import * as brainSettings from './brain-settings.js?v=536';
+import * as claude from './claude.js?v=536';
+import { Voice as BaseVoice } from './voice.js?v=620';
+import { updateRollingCaption } from './captions.js?v=555';
+import * as welcome from './welcome.js?v=560';
+import {install as installWelcome} from './welcome-bridge.js?v=561';
+import * as contact from './contact.js?v=flow52';
+import * as stance from './stance.js?v=580';
+import * as gestures from './gesture-bank.js?v=620';
+import * as stanceFlow from './stance-flow.js?v=620';
+import * as stanceFlow61 from './stance-flow-v61.js?v=620';
+import * as stanceFlow60 from './stance-flow-v60.js?v=620';
+import * as body from './conversation.js?v=620';
+import * as motion from './performance.js?v=560';
+import { consonants } from './articulation.js';
+import { settings, records, openBrainStore } from './storage.js?v=535';
+import { create as songRemove } from './song-remove.js?v=570';
+window.__betaSongRemove = songRemove;
+
+const Voice = motion.withReactions(BaseVoice);
+
+// Pin the original build so unrelated production releases cannot change these integration points.
+async function launch() {
+  window.__betaBootStage='Downloading app engine';
+  const response = await fetch(new URL('./base.js?v=567', import.meta.url),{cache:'no-store'});
+  if(!response.ok)throw Error('Engine download failed');
+  const bytes = await response.arrayBuffer();
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
+    b => b.toString(16).padStart(2,'0')).join('');
+  if (hash !== 'f89e8504a6107a0e66f38229d27a6971c7e4061af8720b72663bc4fdea53024a') throw Error('Unexpected base build');
+  window.__betaBootStage='Preparing app engine';
+  let code = installWelcome(new TextDecoder().decode(bytes));
+  const replace = (before,after) => {
+    if (!code.includes(before)) throw Error('Incompatible beta build');
+    code = code.replace(before,()=>after);
+  };
+  replace('dt=Be.get("brain",{provider:"demo",key:"",base:"",model:""})','dt=betaBrain.load(betaProfile)');
+
+  // V5.4.3 Optimization Test: retain visual settings, free temporary resources.
+  replace("if(Rr)return!1;Rr=!0,De.stop()","if(Rr){if(n.startsWith(\"blob:\"))URL.revokeObjectURL(n);return!1}Rr=!0,De.stop()");
+  replace("n.friendly?7e3:void 0),!1}}var qc=","n.friendly?7e3:void 0),!1}finally{if(typeof i===\"string\"&&i.startsWith(\"blob:\")&&i!==a2)URL.revokeObjectURL(i)}}var qc=");
+  replace("let e=this.vrm.scene;this.scene.remove(e)","let e=this.vrm.scene;this.mixer?.stopAllAction();this.mixer?.uncacheRoot(e);this.scene.remove(e)");
+  replace("return{g:K,f:(0,Md.decompressFrames)(K,!0)}","return{g:{lsd:{width:K.lsd.width,height:K.lsd.height}},f:K.frames.filter(frame=>frame.image).map(frame=>{const {patch,dims,delay,disposalType}=Md.decompressFrame(frame,K.gct,!0);return{patch,dims,delay,disposalType}})}");
+  replace("})||n!==this.bdAnim)return;m.play()","})||n!==this.bdAnim){m.pause();m.removeAttribute(\"src\");m.load();return}m.play()");
+  replace("let x=()=>{m.play().catch(()=>{}),removeEventListener(\"pointerdown\",x)}","let x=()=>{if(this.bdVideo===m)m.play().catch(()=>{});removeEventListener(\"pointerdown\",x)}");
+  replace("function E4(){an.el&&(an.el.pause(),URL.revokeObjectURL(an.el.src))","function betaReleaseMusic(el,gain){if(!el)return;const url=el.src;try{el.pause();el.__betaSource?.disconnect();gain?.disconnect();el.removeAttribute(\"src\");el.load()}catch{}URL.revokeObjectURL(url)}function E4(){an.el&&betaReleaseMusic(an.el,an.gain)");
+  replace("else{e.pause(),URL.revokeObjectURL(e.src);return}setTimeout(()=>{try{e.pause(),t.disconnect()}catch{}URL.revokeObjectURL(e.src)},i*1e3+300)","else{betaReleaseMusic(e,t);return}setTimeout(()=>betaReleaseMusic(e,t),i*1e3+300)");
+  replace("e.createMediaElementSource(i.el).connect(i.gain).connect(e.destination)","(i.el.__betaSource=e.createMediaElementSource(i.el)).connect(i.gain).connect(e.destination)");
+  replace("function F4(i){return new Promise(e=>{let t=document.createElement(\"video\");t.muted=!0,t.playsInline=!0,t.preload=\"auto\",t.src=i,t.onloadeddata=()=>{let n=document.createElement(\"canvas\");n.width=Math.min(640,t.videoWidth),n.height=Math.round(n.width*t.videoHeight/t.videoWidth),n.getContext(\"2d\").drawImage(t,0,0,n.width,n.height),e(n.toDataURL(\"image/jpeg\",.8))},t.onerror=()=>e(i),setTimeout(()=>e(i),6e3)})}","function F4(i){return new Promise(e=>{let t=document.createElement(\"video\"),done=false,timer;const finish=value=>{if(done)return;done=true;clearTimeout(timer);t.onloadeddata=t.onerror=null;try{t.pause();t.removeAttribute(\"src\");t.load()}catch{}e(value)};t.muted=true;t.playsInline=true;t.preload=\"auto\";t.onloadeddata=()=>{let n=document.createElement(\"canvas\");try{n.width=Math.min(640,t.videoWidth);n.height=Math.round(n.width*t.videoHeight/t.videoWidth);n.getContext(\"2d\").drawImage(t,0,0,n.width,n.height);finish(n.toDataURL(\"image/jpeg\",.8))}catch{finish(i)}finally{n.width=n.height=0}};t.onerror=()=>finish(i);timer=setTimeout(()=>finish(i),6000);t.src=i})}");
+  replace("let e=U(\"#confetti\"),t=e.getContext(\"2d\"),n=","let e=U(\"#confetti\"),token=e.__betaConfetti=(e.__betaConfetti||0)+1,t=e.getContext(\"2d\"),n=");
+  replace("(function u(d){let f=d-c,p=Math.min(4,(d-h)/16.7)","(function u(d){if(e.__betaConfetti!==token)return;let f=d-c,p=Math.min(4,(d-h)/16.7)");
+  replace("f<i?requestAnimationFrame(u):t.clearRect(0,0,r,s)})(c)","f<i?requestAnimationFrame(u):(e.width=e.height=1)})(c)");
+  replace("r.sh&&s.mapSize.x!==r.sh&&(s.mapSize.set(r.sh,r.sh),s.map?.dispose(),s.map=null)","(!r.sh&&s.map)&&(s.map.dispose(),s.map=null),r.sh&&s.mapSize.x!==r.sh&&(s.mapSize.set(r.sh,r.sh),s.map?.dispose(),s.map=null)");
+
+  // V5.4: isolate each dance round and release shared audio before replay.
+  replace("kill(){try{this.el.pause()}catch{}if(this.P.url===this.url){","kill(){if(this.P.url!==this.url)return;try{this.el.pause()}catch{}if(this.P.url===this.url){");
+  replace("function Ye(){r.over=!0;","function Ye(){const finishedRound=r;r.over=!0;");
+  replace("if(!r?.over)return;n.root.classList.remove(\"on\")","if(r!==finishedRound||!r?.over)return;n.root.classList.remove(\"on\")");
+  replace("r.synth?.kill(),t.setParty(!1)","r.synth?.kill(),r.synth=null,t.setParty(!1)");
+  replace("setTimeout(()=>{jt.textContent=Yt.replace","setTimeout(()=>{if(r!==finishedRound||!n.end.classList.contains(\"on\"))return;jt.textContent=Yt.replace");
+  replace("setTimeout(()=>i.confetti?.(3e3),1300)","setTimeout(()=>{if(r===finishedRound&&n.end.classList.contains(\"on\"))i.confetti?.(3e3)},1300)");
+  replace("r.synth.fadeOut(.35);let q=r.synth;setTimeout(()=>q.kill(),500)","let q=r.synth;if(r.file)q.kill();else{q.fadeOut(.35);setTimeout(()=>q.kill(),500)}");
+  replace("let B=r.id;if(s||","let B=r;if(s||");
+  replace("!(!r||r.id!==B)","r===B");
+  replace("try{await r.file.start()}catch{i.toast","try{await r.file.start();if(r!==B)return}catch{if(r!==B)return;i.toast");
+  replace("r.sched=setInterval(Q,40),Q();r.run=!0,Te()","r.sched=setInterval(Q,40);r.run=!0,Q(),Te()");
+  // V5.4.4: keep every effect and musical layer; release per-note audio and reuse frame scratch storage.
+  replace("this.noise=f}setTempo(e)","this.noise=f;this._danceBus=[this.out,n,this.filt,this.drums,this.duck,this.music,this.line,this.rev,a,l,this.dly,c,h,u,d];this._danceGroups=new Set();this._danceDead=false}setTempo(e)");
+  replace("kill(){try{this.out.disconnect()}catch{}}_env(","kill(){if(this._danceDead)return;this._danceDead=true;for(const group of this._danceGroups)this._danceDispose(group,true);for(const node of this._danceBus){try{node.disconnect()}catch{}}this._danceBus.length=0;this.noise=null}_danceDispose(group,stop=false){if(group.disposed)return;group.disposed=true;this._danceGroups.delete(group);for(const node of group.nodes){if(stop&&typeof node.stop===\"function\"){try{node.stop()}catch{}}try{node.disconnect()}catch{}}group.nodes.length=0}_danceNode(node){const group=this._danceEvent;if(group){group.nodes.push(node);if(typeof node.stop===\"function\"){group.live++;node.addEventListener(\"ended\",()=>{if(--group.live===0)this._danceDispose(group)},{once:true})}}return node}_env(");
+  replace("let a=this.ctx.createOscillator();return a.type=e","let a=this._danceNode(this.ctx.createOscillator());return a.type=e");
+  replace("let r=this.ctx.createBufferSource();return r.buffer=this.noise","let r=this._danceNode(this.ctx.createBufferSource());return r.buffer=this.noise");
+  replace("play(e,t){let n=this.ctx,r=e.k,s=e.v??1;","play(e,t){if(this._danceDead)return;const group={nodes:[],live:0,disposed:false};this._danceGroups.add(group);this._danceEvent=group;try{this._dancePlay(e,t)}catch(err){this._danceDispose(group,true);throw err}finally{this._danceEvent=null;if(!group.live)this._danceDispose(group)}}_dancePlay(e,t){let n=this.ctx,r=e.k,s=e.v??1;");
+  replace("function k(){if(!n?.pick.classList.contains(\"on\")){x.raf=0;return}x.raf=requestAnimationFrame(k);let V=performance.now()","function k(){if(!n?.pick.classList.contains(\"on\")){x.raf=0;return}x.raf=requestAnimationFrame(k);const previous=x.pos;let V=performance.now()");
+  replace("x.pos=x.target,x.vel=0)}R()}function M(V,q)","x.pos=x.target,x.vel=0)}if(x.pos!==previous||x.drag||x._drawn!==x.pos){R();x._drawn=x.pos}}function M(V,q)");
+  replace("let ln=[];for(let Ce=Math.max(0,L-6)","let ln=r._visibleNotes||(r._visibleNotes=[]);ln.length=0;for(let Ce=Math.max(0,L-6)");
+  replace("ut=(Ut,Mn)=>{let Gt=[],lt=[];for(let wn=0;wn<=it;wn++){let Ht=me*wn/it,Nn=ge(Ht),hr=ve(Ce,Nn.s),Jn=It*.38*Nn.s*Ut,ur=Math.pow(Math.min(1,(me-Ht)/.1),.6),vn=Math.min(1,Ht/.03+.4),wi=Math.sin(Ht*Ze-pt*Xe*2+Mn)*Ue*Nn.s,kr=Math.sin(Ht*Ze*.6-pt*Xe*1.3+Mn*1.7)*Ue*.45*Nn.s;Gt.push([hr-(Jn+kr)*ur*vn+wi,Nn.y]),lt.push([hr+(Jn+kr)*ur*vn+wi,Nn.y])}C.beginPath(),Gt.forEach(([wn,Ht],Nn)=>Nn?C.lineTo(wn,Ht):C.moveTo(wn,Ht));for(let wn=lt.length-1;wn>=0;wn--)C.lineTo(lt[wn][0],lt[wn][1]);C.closePath()}","scratch=r._holdGeometry||(r._holdGeometry=new Float64Array(45*9)),ut=(Ut,Mn)=>{C.beginPath();for(let wn=0;wn<=it;wn++){const idx=wn*9;if(Mn===0){let Ht=me*wn/it,Nn=ge(Ht);scratch[idx]=Ht;scratch[idx+1]=Nn.s;scratch[idx+2]=Nn.y;scratch[idx+3]=ve(Ce,Nn.s);scratch[idx+4]=Math.pow(Math.min(1,(me-Ht)/.1),.6);scratch[idx+5]=Math.min(1,Ht/.03+.4)}const Ht=scratch[idx],ss=scratch[idx+1],y=scratch[idx+2],hr=scratch[idx+3],Jn=It*.38*ss*Ut,ur=scratch[idx+4],vn=scratch[idx+5],wi=Math.sin(Ht*Ze-pt*Xe*2+Mn)*Ue*ss,kr=Math.sin(Ht*Ze*.6-pt*Xe*1.3+Mn*1.7)*Ue*.45*ss,left=hr-(Jn+kr)*ur*vn+wi;scratch[idx+6]=hr+(Jn+kr)*ur*vn+wi;wn?C.lineTo(left,y):C.moveTo(left,y)}for(let wn=it;wn>=0;wn--)C.lineTo(scratch[wn*9+6],scratch[wn*9+2]);C.closePath()}");
+  replace("let q=new D,C=new D,re=new D,B=new D,G={leaving:0,w:0,init:!1,punch:0}","let q=new D,C=new D,re=new D,B=new D,crewQuat=new Ne,crewForward=new D,crewTarget=new D,crewPos=new D,crewGlideP=new D,crewGlideL=new D,crewLook=new D,crewFever=[[\"orbit\",2],[\"low\",2],[\"orbitR\",2],[\"lowL\",2]],G={leaving:0,w:0,init:!1,punch:0}");
+  replace("getWorldQuaternion(new Ne),gt=xt?new D(0,0,1).applyQuaternion(xt):null","getWorldQuaternion(crewQuat),gt=xt?crewForward.set(0,0,1).applyQuaternion(xt):null");
+  replace("ut=r.fever?[[\"orbit\",2],[\"low\",2],[\"orbitR\",2],[\"lowL\",2]]:V6[Nt.n]","ut=r.fever?crewFever:V6[Nt.n]");
+  replace("pt=nt.head?new D(B.x,B.y-.04,B.z):new D(re.x*.7,Mt,re.z*.5)","pt=nt.head?crewTarget.set(B.x,B.y-.04,B.z):crewTarget.set(re.x*.7,Mt,re.z*.5)");
+  replace("te=new D(Math.sin(dn)*Math.cos(Ce),Math.sin(Ce),Math.cos(dn)*Math.cos(Ce)).multiplyScalar(It).add(pt)","te=crewPos.set(Math.sin(dn)*Math.cos(Ce),Math.sin(Ce),Math.cos(dn)*Math.cos(Ce)).multiplyScalar(It).add(pt)");
+  replace("fe=G.from.p.clone().lerp(te,it),me=G.from.l.clone().lerp(pt,it)","fe=crewGlideP.copy(G.from.p).lerp(te,it),me=crewGlideL.copy(G.from.l).lerp(pt,it)");
+  replace("G.cur={p:fe.clone(),l:me.clone(),f:ae},G.w=","G.cur||(G.cur={p:new D,l:new D,f:0}),G.cur.p.copy(fe),G.cur.l.copy(me),G.cur.f=ae,G.w=");
+  replace("let Ze=t.camLook.clone().lerp(me,Ue)","let Ze=crewLook.copy(t.camLook).lerp(me,Ue)");
+  replace("Promise.race([Promise.all(ct),new Promise(nt=>setTimeout(nt,450))]).then(()=>{try{Me(Ee,He)","Promise.race([Promise.all(ct),new Promise(nt=>setTimeout(nt,450))]).then(()=>{if(r!==finishedRound)return;try{Me(Ee,He)");
+  replace("if(r!==finishedRound||!r?.over)return;n.root.classList.remove(\"on\")","if(r!==finishedRound||!r?.over)return;n.cv.width=n.cv.height=1;n.root.classList.remove(\"on\")");
+  replace("r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r=null,n.root.classList.remove(\"on\")","r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r.photo&&(r.photo.width=r.photo.height=1),n.cv.width=n.cv.height=1,r=null,n.root.classList.remove(\"on\")");
+  // Instrument only the synthesizer's per-note allocations, not the shared AudioContext.
+  {
+    const begin=code.indexOf('_dancePlay(e,t){'),end=code.indexOf('missLine(e){',begin);
+    if(begin<0||end<begin)throw Error('Dance synth missing');
+    const original=code.slice(begin,end);
+    const tracked=original.replace(/n\.create(?:Gain|BiquadFilter|BufferSource|Oscillator)\(\)/g,m=>'this._danceNode('+m+')');
+    if(tracked===original)throw Error('Dance nodes missing');
+    code=code.slice(0,begin)+tracked+code.slice(end);
+  }
+
+  // V5.4.2: cancel stale dance returns when a performance ends or changes.
+  replace("stopPerform(){this.performing&&","stopPerform(){this.dmBack=null;this.performing&&");
+  replace("danceTo(e,t=1,n=.8){return","danceTo(e,t=1,n=.8){this.dmBack=null;return");
+  replace("this.dmBack={name:n,ts:r,at:","this.dmBack={clip:e,name:n,ts:r,at:");
+  replace("this.dmBack&&this.action?.getClip().name===this.performing","this.dmBack&&this.dmBack.clip===this.performing&&this.action?.getClip().name===this.performing");
+  // V5.4.1: the kick uses the same angry face as Expression Studio.
+  replace("{let M=this.performing===\"test_kick_cam\";if(this.rageW=(this.rageW||0)+((M?1:0)-(this.rageW||0))*r(M?7:1.5),this.rageW>.002){for(let T of[\"happy\",\"relaxed\",\"sad\",\"surprised\"])b[T]&&(b[T]*=1-this.rageW);b.angry=Math.max(b.angry||0,this.rageW),this.has(\"browDownL\")&&(b.browDownL=Math.max(b.browDownL||0,this.rageW),b.browDownR=Math.max(b.browDownR||0,this.rageW)),this.has(\"noseSneerL\")&&(b.noseSneerL=Math.max(b.noseSneerL||0,this.rageW*.7),b.noseSneerR=Math.max(b.noseSneerR||0,this.rageW*.7)),b.ee=Math.max(b.ee||0,this.rageW*.35)}}",'this.rageW=0;');
+  // Replace the old provider cache and its independent change listeners.
+  const keyStart=code.indexOf('dt.saved=dt.saved||{};');
+  const keyEnd=code.indexOf('U("#base").addEventListener("input",_f)',keyStart);
+  if(keyStart<0||keyEnd<keyStart)throw Error('Brain settings missing');
+  code=code.slice(0,keyStart)+'var betaKeys=betaBrain.bind(dt,betaProfile,()=>{El();z4();tg()},tg,Tt);'+code.slice(keyEnd);
+  replace('U("#provider").value=dt.provider,U("#key").value=dt.key,U("#base").value=dt.base,U("#model").value=dt.model,rh=dt.provider','betaKeys.open()');
+  replace('U("#key").value?"key saved":"no key yet"','betaKeys.summary()');
+  replace('U("#save").addEventListener("click",()=>{let i=yf(_e),e={...bt},t=dt.provider+dt.model;setTimeout',
+    'U("#save").addEventListener("click",async()=>{let t=dt.provider+dt.model;if(!await betaKeys.save())return;let i=yf(_e),e={...bt};setTimeout');
+  replace('vf(),Rf(),Object.assign(dt,{provider:U("#provider").value,key:U("#key").value.trim(),base:U("#base").value.trim(),model:U("#model").value.trim()}),Be.set("brain",dt),','vf(),');
+  replace('Tt("Saved.")});U("#hardreset")','Tt(betaProfile.inDatabase?"Brain saved on this device.":"Saved.")});U("#hardreset")');
+  replace('let e=[],t={provider:U("#provider").value,key:U("#key").value.trim(),base:U("#base").value.trim(),model:U("#model").value.trim()};if(t.provider',
+    'let e=[],{form:t,id:checkId}=betaKeys.test();if(t.provider');
+  replace('i.textContent=e.join(`\n`)});setInterval(()=>{let e=we.activityLabel',
+    'if(betaKeys.current(checkId))i.textContent=e.join(`\n`)});setInterval(()=>{let e=we.activityLabel');
+  replace('if(r==="anthropic"){if(a=await fetch(s+"/messages",{method:"POST",headers:{"Content-Type":"application/json","x-api-key":i.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:o,system:e,messages:t.map(TA),max_tokens:n})}),l=await a.json(),!a.ok)throw new Error(l.error?.message||"AI error "+a.status);return l.content.map(c=>c.text||"").join("")}',
+    'if(r==="anthropic")return betaClaude.ask(s,i.key,o,betaSmart.claudeSystem(s,o,e,stable),t.map(TA),n,betaSmart.measure);');
+  replace('try{e=await Sd(dt,bt,on,{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult})}catch(h)',
+    'try{e=await Sd(dt,bt,on,{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult});betaKeys.answered()}catch(h)');
+  replace('function uo(i){','function uo(i){if(i?.claudeIssue)return i.claudeIssue;');
+  // Key checks and real conversations use the same request and profile.
+  replace('await Sd(t,bt,[{role:"user",content:"Say hi in 3 words."}]),e.push("AI brain: working \\u2713")',
+    'let verified=await Sd(t,bt,[{role:"user",content:"Say hi in 3 words."}],{probe:true});if(!betaKeys.current(checkId))return;e.push(await betaKeys.verified(t,verified))');
+  // Do not speak or save a fabricated demo turn on a live provider error.
+  // Leave the mic paused until the user chooses to try again.
+  replace('Tt(`AI: ${uo(h)} \\xB7 demo brain answered`),e=await Sd({provider:"demo"},bt,on)',
+    'we.listen(!1);if(sn.on)sn.tap=!0;kn(sn.on?"Tap the circle to try again.":"");betaKeys.failure(uo(h));return');
+  // Claude uses native dictation in both modes, even with an old music key.
+  replace('if(!i.plain&&FR()&&zv()', 'if(dt.provider!=="anthropic"&&!i.plain&&FR()&&zv()');
+  replace('n.onresult=s=>{x2=0;let o=[...s.results].map(a=>a[0].transcript).join("");',
+    'n.onresult=s=>{if(qn!==n)return;let o=Array.from(s.results,a=>a[0]?.transcript||"").join(" ").trim();if(!o)return;x2=0;');
+  replace('if(sn.on&&i.auto){sn.tap=!0;return}', 'if(sn.on&&i.auto){sn.tap=!r.trim();if(s.error==="not-allowed"||s.error==="service-not-allowed")Tt("Allow Safari microphone access to continue.",7000);return}');
+  replace('update(){let e=this.fixedDt!=null?', 'update(){if(this.studioDraft?.frozen && this.vrm===this.studioDraft.model){this.clock.getDelta();return betaMotion.frozenFrame(this,Go)}let e=this.fixedDt!=null?');
+  replace('window.__av=we;', 'window.__av=we;we.studioId=()=>_e;we.studioHome=()=>Rn("home");we.studioLoading=()=>Rr;');
+  replace('var m2="1797109190"','var m2="beta-1"');
+  // V6.2: the yawn only after a minute without conversation
+  replace('{clip:"idle_yawn",when:25,','{clip:"idle_yawn",when:60,');
+  // V5.9: while she says one line, the next line's voice is already being fetched (no pause between lines).
+  replace('for(let f of t){if(e!==Cn)return;we.setEmotion(f.emotion),Yi(f.emotion);',
+    'for(const [betaLine,f] of t.entries()){if(e!==Cn)return;{const next=t[betaLine+1];next&&De.prefetch?.(next.text,next.emotion||"neutral")}we.setEmotion(f.emotion),Yi(f.emotion);');
+  replace('var Nd=class{constructor(e){this.avatar=e,this.cfg','var Nd=betaVoice,unusedVoice=class{constructor(e){this.avatar=e,this.cfg');
+  replace('var Go=["aa","ih","ou","ee","oh"]','var Go=["aa","ih","ou","ee","oh",...Object.keys(betaShapes)]');
+  replace('var yT={aa:/viseme','var yT={...betaShapes,aa:/viseme');
+  replace('R[M].find(F=>this.has(F))','R[M]?.find(F=>this.has(F))');
+  replace('T<this.mouth[M]?30:24','T<this.mouth[M]?48:32');
+  replace('y=new D(0,0,1).applyQuaternion(f.multiply(c))','y=new D(0,0,this.S).applyQuaternion(f.multiply(c))');
+  replace('dA.filter(o=>e>=o.when','dA.filter(o=>betaStance.eligible(this,o.clip)&&e>=o.when');
+  replace('this.clips?.idle_shift_weight&&Math.random()<.4',
+    '!this.flow&&this.clips?.idle_shift_weight&&Math.random()<.4');
+  replace('this.headY=this.bones.head.getWorldPosition(new D).y',
+    'this.headY=this.bones.head.getWorldPosition(new D).y,betaContact.prepare(this)');
+  replace('this.clips[a.name]=new Ti(a.name,a.duration,l)',
+    'betaBody.normalizeTracks(l),this.clips[a.name]=new Ti(a.name,a.duration,l)');
+  replace('this.mixer.update(e),this.cleanQ=', 'betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
+  // Keep the pinned rig's coordinate transforms and neck/head split.
+  // Compute one continuous camera correction after every animation layer.
+  replace('t.getWorldQuaternion(c);let f=l.clone().invert()',
+    't.getWorldQuaternion(c);betaBody.settleClip(this,e,s,c,h);let f=l.clone().invert()');
+  replace('d=this.talking>.05||this.sfx?.on?1:.6','d=.6+.4*this.talking');
+  replace(',x=Math.abs(p),w=x<.9?1:x>1.3?0:1-(x-.9)/.4,E=(T,I)=>Math.max(-I,Math.min(I,T)),S=(E(p,.52)-m)*d*w,R=(E(v,.3)-b)*d*w,k=1-Math.exp(-e*3.2);if(s.y+=(E(S,.7)-s.y)*k,s.p+=(E(R,.4)-s.p)*k,Math.abs(s.y)<1e-4&&Math.abs(s.p)<1e-4)return;',
+    ';a.set(0,1,0).applyQuaternion(f);betaBody.track(this,e,s,p,v,m,b,d,Math.atan2(-a.x,a.y));if(Math.abs(s.y)+Math.abs(s.p)+Math.abs(s.r)<1e-6)return;');
+  replace('new gn(-s.p*I,s.y*I,0,"YXZ")','new gn(-s.p*I,s.y*I,s.r*I,"YXZ")');
+  replace('this.performing&&(d=.15),(this.kickCam','this.flow&&!this.studioDraft&&(d*=.68),this.performing&&(d=.15),(this.kickCam');
+  replace('s=t?.5:r?n?2.3:1.9:n?1.3:1.15','s=t?.5:r?n?2.3:1.9:n?(this.flow?Math.min(1.86,Math.max(1.53,e*1.12)):1.3):1.15');
+  replace('queueTalk(e){this.nextTalk=e', 'queueTalk(e){if(this.flow)return;this.nextTalk=e');
+  replace('this.emotion=e,this.intensity=t,!this.clips','this.emotion=e,this.intensity=t,this.flow||!this.clips');
+  replace('if(u>.01){let b=this.mouth','if(!this.flow&&u>.01){let b=this.mouth');
+  replace('this.planNextMoment(4,9),this._idleTick()', 'this.planNextMoment(4,9),this.flow&&(this.talkTarget||this.listenTarget)||this._idleTick()');
+  replace('this._lookAtYou(e);let f=n.expressionManager','betaStance.update(this,e),betaMotion.animate(this,e,o),betaBody.update(this,e),betaContact.update(this,e),this._lookAtYou(e);let f=n.expressionManager');
+  replace('this.blinkT-=e,this.blinkT<=0','betaMotion.expression(this,b),this.blinkT-=e,this.blinkT<=0');
+  replace('this.gazeOff&&this.gaze.position.add(this.gazeOff)','betaMotion.gaze(this),betaBody.gaze(this),this.gazeOff&&this.gaze.position.add(this.gazeOff)');
+  replace('this.renderer.render(this.scene,this.camera)}setQuality','betaMotion.draw(this,(cam=this.camera)=>this.renderer.render(this.scene,cam))}setQuality');
+  const begin = code.indexOf('var Sn=(i,e)=>new Promise');
+  const end = code.indexOf(';De.store=',begin);
+  if (begin < 0 || end < 0) throw Error('Storage adapter missing');
+  code = code.slice(0,begin)+'var Sn=betaRecords'+code.slice(end);
+  replace('indexedDB.deleteDatabase("companion")','indexedDB.deleteDatabase("companion-beta")');
+  replace('localStorage.clear(),sessionStorage.clear()','localStorage.clear()');
+  replace('await caches.keys()','[]');
+  // V5.4.7: independent lifted cover, deterministic cancellation and cohesive results controls.
+  replace("<input type=\"file\" id=\"rhfile\" accept=\"audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac\" hidden>","<input type=\"file\" id=\"rhfile\" accept=\"audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac\" hidden>\n  <div class=\"rh-swipe-shade\" aria-hidden=\"true\"></div><div class=\"rh-drag-cover\" aria-hidden=\"true\" hidden></div>");
+  replace("let V=n.flow,q=null;V.addEventListener(\"pointerdown\",G=>{q={x:G.clientX,p:x.pos,t:performance.now(),v:0,lx:G.clientX,moved:0,el:G.target.closest(\".cv\")};try{V.setPointerCapture(G.pointerId)}catch{}}),V.addEventListener(\"pointermove\",G=>{if(!q)return;let $=performance.now(),J=G.clientX-q.x;q.moved=Math.max(q.moved,Math.abs(J)),x.drag=!0,x.pos=Math.max(-.4,Math.min(x.n-.6,q.p-J/90));let he=($-q.t)/1e3;he>0&&(q.v=.7*q.v+.3*(-(G.clientX-q.lx)/90/he)),q.lx=G.clientX,q.t=$});let C=G=>{if(!q)return;let $=q;if(q=null,x.drag=!1,$.moved<6){let J=$.el;J&&T(+J.dataset.i),x.target=Math.round(x.pos);return}x.vel=$.v,x.target=Math.max(0,Math.min(x.n-1,Math.round(x.pos+$.v*.22)))};V.addEventListener(\"pointerup\",C),V.addEventListener(\"pointercancel\",C),","let V=n.flow,q=null;\nV.addEventListener(\"pointerdown\",G=>{if(q||betaRM.busy())return;const el=G.target.closest(\".cv\"),song=el&&!el.classList.contains(\"busy\")?m()[+el.dataset.i]:null;q={id:G.pointerId,x:G.clientX,y:G.clientY,p:x.pos,t:performance.now(),v:0,lx:G.clientX,moved:0,el,song,axis:null};try{V.setPointerCapture(G.pointerId)}catch{}});\nV.addEventListener(\"pointermove\",G=>{if(!q||q.id!==G.pointerId)return;const dx=G.clientX-q.x,dy=G.clientY-q.y;q.moved=Math.max(q.moved,Math.hypot(dx,dy));if(!q.axis&&q.moved>=9){q.axis=Math.abs(dy)>Math.abs(dx)*1.15?(q.song?.user&&dy<0?\"delete\":\"vertical\"):\"horizontal\";x.drag=true;x.vel=0}if(q.axis===\"delete\"){betaRM.drag(q,dx,dy);return}if(q.axis!==\"horizontal\")return;let now=performance.now();x.pos=Math.max(-.4,Math.min(x.n-.6,q.p-dx/90));let dt=(now-q.t)/1e3;if(dt>0)q.v=.7*q.v+.3*(-(G.clientX-q.lx)/90/dt);q.lx=G.clientX;q.t=now});\nlet C=G=>{if(!q||q.id!==G.pointerId)return;const g=q;q=null;if(g.axis===\"delete\"){betaRM.release(g,G.type===\"pointerup\");return}x.drag=false;if(G.type===\"pointercancel\"||G.type===\"lostpointercapture\"||g.axis===\"vertical\"){betaThawFlow();return}if(g.moved<6){g.el&&T(+g.el.dataset.i);x.target=Math.round(x.pos);return}x.vel=g.v;x.target=Math.max(0,Math.min(x.n-1,Math.round(x.pos+g.v*.22)))};\nV.addEventListener(\"pointerup\",C),V.addEventListener(\"pointercancel\",C),V.addEventListener(\"lostpointercapture\",C),");
+  replace("async function le(V){if(!V.classList.contains(\"sure\")){V.classList.add(\"sure\"),V.textContent=\"Remove?\",clearTimeout(V._t),V._t=setTimeout(()=>{V.classList.remove(\"sure\"),V.textContent=\"Remove\"},2600);return}let q=m()[a];if(!q?.user)return;l=l.filter(re=>re.id!==q.uid),i.store.set(\"rh_mine\",l),i.db.del(\"rh:\"+q.uid).catch(()=>{});let C=c();for(let re of Object.keys(C))re.startsWith(q.id+\":\")&&delete C[re];i.store.set(\"rh_best\",C),a=Math.max(0,a-1),S()}","let betaRM=window.__betaSongRemove({n:()=>n,x:()=>x,place:()=>R(),coverEl:song=>{const idx=m().findIndex(item=>item.id===song.id);return idx<0?null:n.flow.children[idx]||null},erase:async song=>{await i.db.del(\"rh:\"+song.uid);l=l.filter(item=>item.id!==song.uid);i.store.set(\"rh_mine\",l);let scores=c();for(const key of Object.keys(scores))if(key.startsWith(song.id+\":\"))delete scores[key];i.store.set(\"rh_best\",scores);const key=song.id+(song.p||\"\"),cover=w.get(key);w.delete(key);if(cover)cover.width=cover.height=1},rebuild:()=>{const all=m();a=Math.max(0,Math.min(a,all.length-1));clearTimeout(n.infoT);S();clearTimeout(n.infoT);M(a,true)}});\nfunction le(V){const song=m()[a];if(song?.user)betaRM.ask(song)}\n");
+  // (V5.6.7: the old delete dialog is gone; song-remove.js has its own sheet)
+  replace("function K(){n?.pick.classList.remove(\"on\"),document.body.classList.remove(\"dancepick\")}","function K(){betaRM.cancel(true);n?.pick.classList.remove(\"on\"),document.body.classList.remove(\"dancepick\")}");
+  // V5.6.9 · Best scores: the results show your best for this song on Easy, Normal and Hard.
+  replace('<div class="rgr"></div>','<div class="rgr"></div>\n  <div class="rbest"></div>');
+  replace('.map(([ct,nt],Oe)=>`<span style="--i:${Oe}"><b>${V[ct]}</b>${nt}</span>`).join("");','.map(([ct,nt],Oe)=>`<span style="--i:${Oe}"><b>${V[ct]}</b>${nt}</span>`).join("");n.end.querySelector(".rbest").innerHTML=`<p>Your best</p>`+[["easy","Easy"],["normal","Normal"],["hard","Hard"]].map(([dk,dl],k)=>{const rec=B[r.song.id+":"+dk],cur=dk===o;return`<span class="${cur?"cur":""}${cur&&J&&$?" new":""}${rec?"":" none"}" style="--i:${k}"><small>${dl}</small><b>${rec?d(rec.s):"—"}</b><i>${rec?rec.g:""}</i></span>`}).join("");');
+
+  replace("J.textContent=\"Remove\"}n.info.classList.remove(\"chg\")","J.textContent=\"Remove\"}n.info.classList.remove(\"chg\")");
+  replace("<div class=\"rhbtns\"><button data-a=\"songs\">Songs</button><button data-a=\"again\" class=\"on\">Again!</button><button data-a=\"done\">Done</button></div>","<div class=\"rhbtns\"><button data-a=\"again\" class=\"on\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 1 0-2.4 6.4M20 4v7h-7\"/></svg><span>Play again</span></button><div class=\"rh-secondary\"><button data-a=\"songs\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3\"/><path d=\"M8 9h8M8 13h6M8 17h4\"/></svg><span>Song library</span></button><button data-a=\"done\"><span>Done</span><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg></button></div></div>");
+  // Hook the original renderer directly; no MutationObserver is created.
+  replace('kn=i=>{let e=U("#caption");if(!Ge.captions||!i){e.classList.add("off");return}e.innerHTML=i,e.classList.remove("off")}', 'kn=i=>{let e=U("#caption");if(!Ge.captions||!i){e.classList.add("off");betaCaption(e);return}e.innerHTML=i,e.classList.remove("off"),betaCaption(e)}');
+  // Remove the old width/height animation altogether. One caption renderer owns layout.
+  replace('let u=U("#caption"),d=!u.classList.contains("off")&&u.getBoundingClientRect();if(kn(`${Ev()}<span class="kara">${h}</span>`),d&&d.width&&u.animate){let f=u.getBoundingClientRect();(Math.abs(f.width-d.width)>2||Math.abs(f.height-d.height)>2)&&u.animate([{width:d.width+"px",height:d.height+"px"},{width:f.width+"px",height:f.height+"px"}],{duration:420,easing:"cubic-bezier(.22,1,.36,1)"})}', 'kn(`${Ev()}<span class="kara">${h}</span>`)');
+  replace('(async()=>{await wC();let i=Be.get("loadingModel",null);','(async()=>{window.__betaBootStage="Reading saved characters";await wC();window.__betaBootStage="Loading selected character";let i=Be.get("loadingModel",null);');
+  const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
+  code = smart.install(code);
+  window.__betaBootStage='Reading saved settings';
+  const profile = await openBrainStore();
+  window.__betaBootStage='Starting app';
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile,betaSmart,betaCaption){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile,smart,updateRollingCaption); }
+  finally { URL.revokeObjectURL(url); }
+  const avatar=window.__av, engine=document.querySelector('#anim-engine');
+  if(avatar && engine){
+    const glances=document.querySelector('#idle-glances');
+    glances.checked=avatar.idleGlances=settings.getItem('idleGlances')!=='off';
+    glances.onchange=()=>{
+      avatar.idleGlances=glances.checked;
+      try{settings.setItem('idleGlances',glances.checked?'on':'off');}catch{}
+    };
+    const contactToggle=document.querySelector('#body-contact');
+    contactToggle.checked=avatar.bodyContact=settings.getItem('bodyContact')!=='off';
+    contactToggle.onchange=()=>{
+      avatar.bodyContact=contactToggle.checked;
+      try{settings.setItem('bodyContact',avatar.bodyContact?'on':'off');}catch{}
+    };
+    // One engine picker. Speech-to-gesture (V5.8), reference poses and natural gestures run on the
+    // conversational layer; original animations turn that layer off.
+    const savedEngine=settings.getItem('animationEngine');
+    // V5.8: speech-to-gesture is the default (saved choices are kept, the removed V5.7.2 test engine is not).
+    const engineValue=['stance62','stance6','stance60','gesture','gesture583','reference','natural','original'].includes(savedEngine)?savedEngine:'gesture';
+    engine.value=engineValue;
+    const applyEngine=value=>{
+      avatar.flow=value!=='original';
+      const g=value==='gesture'||value==='gesture583'||value==='stance62'||value==='stance6'||value==='stance60';
+      if(avatar.gestureProfile==='v62'&&value!=='stance62')stanceFlow.stop(avatar);
+      if(avatar.gestureProfile==='v6'&&value!=='stance6')stanceFlow61.stop(avatar);
+      if(avatar.gestureProfile==='v60'&&value!=='stance60')stanceFlow60.stop(avatar);
+      avatar.gestureSet=g?'gesture':value==='reference'?'reference':'natural';
+      avatar.gestureProfile=value==='gesture583'?'v583':value==='stance62'?'v62':value==='stance6'?'v6':value==='stance60'?'v60':'v591';
+      if(value==='stance62')stanceFlow.preload();else if(value==='stance6')stanceFlow61.preload();else if(value==='stance60')stanceFlow60.preload();else if(g)gestures.preload(value==='gesture583'?['calm','happy']:gestures.MOODS);else gestures.stop(avatar);
+    };
+    applyEngine(engineValue);
+    // Play a short sample of the gesture engine without speech.
+    const sampleButton=document.createElement('button');sampleButton.type='button';sampleButton.className='btn ghost';sampleButton.id='gesture-sample';
+    sampleButton.textContent='Play a gesture sample';
+    sampleButton.onclick=()=>{if(avatar.gestureSet!=='gesture'||!avatar.flow)return;avatar.studioHome();if(avatar.gestureProfile==='v62')stanceFlow.preview(avatar);else if(avatar.gestureProfile==='v6')stanceFlow61.preview(avatar);else if(avatar.gestureProfile==='v60')stanceFlow60.preview(avatar);else gestures.preview(avatar);};
+    engine.closest('label').after(sampleButton);sampleButton.hidden=avatar.gestureSet!=='gesture';
+    // V5.9.2: pool tour — plays every clip of the speech-to-gesture pool in turn, each tagged with its name.
+    const tourButton=document.createElement('button');tourButton.type='button';tourButton.className='btn ghost';tourButton.id='gesture-tour';
+    tourButton.textContent='Play all clips in the pool';sampleButton.after(tourButton);tourButton.hidden=sampleButton.hidden;
+    const tour={list:null,i:0,timer:null,tick:null,box:null,secs:10,left:0};
+    const tourStyle=document.createElement('style');tourStyle.textContent=`#pool-tour{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:9999;background:rgba(0,0,0,.72);color:#fff;border-radius:14px;padding:8px 10px;font:600 13px/1.3 system-ui;display:flex;align-items:center;gap:8px;max-width:94vw;backdrop-filter:blur(8px)}#pool-tour .t{display:flex;flex-direction:column;min-width:0}#pool-tour .n{font-weight:400;font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pool-tour button{all:unset;cursor:pointer;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.16);text-align:center;line-height:32px;font-size:15px;flex:none}`;
+    document.head.append(tourStyle);
+    const tourStop=()=>{clearTimeout(tour.timer);clearInterval(tour.tick);tour.box?.remove();tour.box=null;tour.list=null;gestures.stopTour(avatar);};
+    const tourShow=()=>{const e=tour.list[tour.i];tour.box.querySelector('.m').textContent=`${tour.i+1}/${tour.list.length} · ${e.mood} ${String(e.index).padStart(2,'0')} of ${e.count} · ${tour.left}s`;tour.box.querySelector('.n').textContent=e.id;};
+    const tourPlay=i=>{
+      if(!tour.list)return;tour.i=(i+tour.list.length)%tour.list.length;const e=tour.list[tour.i];
+      clearTimeout(tour.timer);gestures.playTake(avatar,e,tour.secs);tour.left=tour.secs;tourShow();
+      tour.timer=setTimeout(()=>tourPlay(tour.i+1),tour.secs*1000);
+    };
+    tourButton.onclick=async()=>{
+      if(avatar.gestureSet!=='gesture'||!avatar.flow)return;
+      tourStop();avatar.studioHome();avatar.planNextMoment?.(9999,9999);
+      tour.box=document.createElement('div');tour.box.id='pool-tour';
+      tour.box.innerHTML='<button data-k="prev" aria-label="Previous clip">◀</button><div class="t"><span class="m">Loading the pool…</span><span class="n"></span></div><button data-k="next" aria-label="Next clip">▶</button><button data-k="stop" aria-label="Stop">■</button>';
+      tour.box.onclick=ev=>{const k=ev.target.closest('button')?.dataset.k;if(k==='stop')tourStop();else if(k==='next')tourPlay(tour.i+1);else if(k==='prev')tourPlay(tour.i-1);};
+      document.body.append(tour.box);
+      tour.list=await gestures.catalog();tour.tick=setInterval(()=>{if(tour.list&&tour.left>0){tour.left--;tourShow();}},1000);
+      tourPlay(0);
+    };
+    const demo=document.querySelector('#gesture-demo');
+    const label=document.createElement('label');label.textContent='Gesture speed';
+    const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
+    for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
+    label.append(paceSelect);demo.closest('label').before(label);
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.2.0 · Two States';
+    avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
+    paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
+    const engineNote=document.querySelector('#anim-engine-note');
+    const notes={stance62:'V6.2: state 1 = her idle, upper-body gestures while talking (one hand for calm lines, both when intense). State 2 = Ubisoft full body after a while of talking or on an intense line; between lines her own idle in the wider stance. Back to state 1 when the talk calms down or after 10 s of quiet.',stance60:'V6.0 as first shipped: model-generated listening loops, weight-shift return.',stance6:'V6.1: starts with upper-body gestures on her idle; after a few moments of talking she switches to full-body Ubisoft recordings (legs included), listens between lines on Ubisoft listening loops, and settles back to her idle when the talk goes quiet.',gesture583:'V5.8.3: the same recordings, played softer (upper body turned down, arm cap always on).',gesture:'Full-body gestures recorded from real people talking (Ubisoft ZeroEGGS), fitted to each character. They follow her mood: calm, happy, thinking, sad, angry. Face and lips stay as they are.',reference:'Natural poses from real conversation, with expressive fingers: each finger curls on its own, the thumb sits out, the wrist bends back. Hands stay in play while she talks.',
+      natural:'Procedural gestures generated from her words (V5.3–V5.6).',original:'The original recorded animations.'};
+    const fillDemo=()=>{
+      for(const option of [...demo.options])if(option.value)option.remove();
+      demo.add(new Option('Wide stance · 20–30 s','wide-stance'));
+      const list=avatar.gestureSet==='reference'?body.referenceNames:avatar.gestureSet==='gesture'?{}:body.names;
+      for(const [id,title] of Object.entries(list))demo.add(new Option(title,id));
+      if(engineNote)engineNote.textContent=notes[engine.value];
+    };
+    fillDemo();
+    glances.disabled=demo.disabled=!avatar.flow;
+    demo.onchange=()=>{
+      const kind=demo.value;demo.value='';
+      if(!kind)return;
+      avatar.studioHome();
+      if(kind==='wide-stance')stance.preview(avatar);
+      else body.preview(avatar,kind,avatar.gesturePace);
+    };
+    engine.onchange=()=>{
+      applyEngine(engine.value);sampleButton.hidden=tourButton.hidden=avatar.gestureSet!=='gesture';
+      fillDemo();
+      glances.disabled=demo.disabled=!avatar.flow;
+      avatar.nextTalk=null;
+      if(!avatar.performing)avatar.frame();
+      body.end(avatar);
+      if(avatar.flow && avatar.talkClip)avatar.stopTalkNow();
+      try{settings.setItem('conversationMotion',avatar.flow?'on':'off');settings.setItem('animationEngine',engine.value);}catch{}
+    };
+  }
+  window.__betaEngine={body,gestures};
+  const reset = document.querySelector('#hardreset');
+  if (reset) reset.textContent='Reset beta only';
+}
+launch().catch(error=>{
+  console.error(error);
+  window.__betaBootFailed=true;
+  window.__betaBootReport?.();
+});

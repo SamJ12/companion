@@ -1,5 +1,6 @@
 import * as smart from './smart-brain.js?v=640';
 import * as express from './expression.js?v=640';
+import * as sceneStyle from './scene-style.js?v=650';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
 import { Voice as BaseVoice } from './voice.js?v=640';
@@ -148,6 +149,9 @@ async function launch() {
   replace('let t=E3(i),n=!1', 'let t=betaExpress.lines(E3(betaExpress.pre(i))),n=!1');
   replace('De.tone=f.emotion||"neutral",De.flirty=cr()!=="family"&&Yn();', 'De.tone=f.emotion||"neutral",De.expr=f.expr||null,De.flirty=cr()!=="family"&&Yn();');
   replace(',De.tone=null,!p&&e===Cn', ',De.tone=null,De.expr=null,!p&&e===Cn');
+  // V6.5: AI backgrounds in the art style of the character's world (anime, game, pixel, cartoon, comic, realistic);
+  // no extra AI request. The old photo-only prompt builder stays unused below.
+  replace('async function AC(i){', 'async function AC(i){return(await betaScene.prompt(i,{person:{...Ct(_e),...bt},avatar:we,id:_e,ask:dt.provider==="demo"?null:(sys,msg,n)=>ui(dt,sys,[{role:"user",content:msg}],n)})).prompt}async function photoOnlyAC(i){');
   replace('var Nd=class{constructor(e){this.avatar=e,this.cfg','var Nd=betaVoice,unusedVoice=class{constructor(e){this.avatar=e,this.cfg');
   replace('var Go=["aa","ih","ou","ee","oh"]','var Go=["aa","ih","ou","ee","oh",...Object.keys(betaShapes)]');
   replace('var yT={aa:/viseme','var yT={...betaShapes,aa:/viseme');
@@ -209,8 +213,8 @@ async function launch() {
   window.__betaBootStage='Reading saved settings';
   const profile = await openBrainStore();
   window.__betaBootStage='Starting app';
-  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile,betaSmart,betaCaption,betaExpress){\n',code,'\n}'],{type:'text/javascript'}));
-  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile,smart,updateRollingCaption,express); }
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile,betaSmart,betaCaption,betaExpress,betaScene){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile,smart,updateRollingCaption,express,sceneStyle); }
   finally { URL.revokeObjectURL(url); }
   const avatar=window.__av, engine=document.querySelector('#anim-engine');
   if(avatar && engine){
@@ -275,17 +279,8 @@ async function launch() {
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
-    // V6.3: on-screen animation state (testing), so issues can be reported by state
-    {
-      const box=document.createElement('div');box.id='anim-state';
-      const css=document.createElement('style');css.textContent=`#anim-state{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 92px);z-index:8;pointer-events:none;max-width:62vw;padding:7px 11px;border-radius:12px;background:rgba(10,10,14,.72);backdrop-filter:blur(6px);color:#fff;font:700 15px/1.2 system-ui;border-left:5px solid #8e8e93}#anim-state small{display:block;font:500 12px/1.3 system-ui;opacity:.85;margin-top:2px}#anim-state[data-tone=one]{border-color:#30d158}#anim-state[data-tone=two]{border-color:#0a84ff}#anim-state[data-tone=move]{border-color:#ff9f0a}#anim-state[data-tone=idle]{border-color:#8e8e93}body:is(.paged,.carded,.typing,.game,.dance) #anim-state{display:none}`;
-      document.head.append(css);document.body.append(box);
-      const chk=document.querySelector('#statechk');
-      const showState=()=>{let on=true;try{on=settings.getItem('showAnimState')!=='0';}catch{}if(chk)chk.checked=on;box.hidden=!on;return on;};
-      showState();if(chk)chk.onchange=()=>{try{settings.setItem('showAnimState',chk.checked?'1':'0');}catch{}showState();};
-      setInterval(()=>{if(box.hidden)return;const l=stanceFlow.label(avatar);if(!l){box.textContent='';box.style.display='none';return;}box.style.display='';box.dataset.tone=l.tone;box.innerHTML='';box.append(l.text);const sm=document.createElement('small');sm.textContent=l.sub||'';box.append(sm);},150);
-    }
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.4.0 · Living Voice';
+    // V6.5: the on-screen animation state label (V6.3, testing) is removed.
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.5.0 · World Scenes';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.5.0 · World Scenes
+
+- AI backgrounds are painted in the art style of the character's own world: anime, video game, pixel-art game, cartoon, comic book or realistic (before: always photorealistic).
+- No extra AI request. The style comes from the character's own description ("anime", "Genshin", "Marvel"…), else from the scene request that already runs (it names the source world once per character, then it is remembered), else from her 3D model (toon-shaded = anime, realistic materials = realistic).
+- Same picture layout for every style: flat floor low in the frame, main feature centred, nothing in front of her.
+- Removed: the on-screen animation state label and its "Show animation state (testing)" setting.
+
 ## V6.4.0 · Living Voice
 
 - New expression layer (beta/expression.js) between the AI and the voice, the same for every AI provider. The AI writes what she feels and how she says it ([very excited], [whispers], [laughs], [sighs], [pause]…); each line becomes: words, feeling, strength, delivery, sounds at their exact place, stressed word, pace, and the beat before the line.

@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V5.9.1 · Full Motion
+
+- Upper body (spine, chest, shoulders, neck, head) plays the recordings at full size again; only hips and legs stay on her idle.
+- Gestures always play at full strength (no more energy-based turn-down).
+- Arm cap only acts during flagged penguin moments, not on every gesture.
+- All five moods (calm, happy, thinking, sad, angry) load at start, so the first line of a mood uses that mood.
+- V5.8.3 stays selectable in Settings → Animation engine ("Speech-to-gesture · V5.8.3").
+
 ## V5.9.0 · Seamless Voice
 
 - No pause between reply lines: while she says one line, the next line's voice is fetched in the background.

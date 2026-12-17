@@ -187,7 +187,7 @@ export function direct(info, emotion) {
   const acc = [];
   for (const g of [...(info.plan?.gestures || []), ...(info.plan?.beats || []).filter(b => b.p >= .5)])
     if (g.t >= .35 && g.t <= d - .2 && acc.every(x => Math.abs(x.t - g.t) > .25)) acc.push({ t: g.t, p: Math.max(.4, g.p) });
-  return { quiet: false, mood, energy: E, strength: Math.max(.6, Math.min(1, .55 + .6 * E)), accents: acc, duration: d };
+  return { quiet: false, mood, energy: E, strength: 1, accents: acc, duration: d };
 }
 
 // ---------- loading ----------
@@ -261,14 +261,18 @@ function pick(a, s, takes, line) {
 // out on its own small delay (shoulders first, fingers last), the way the original layered engine did.
 const LAYER = {};
 for (const side of ['left', 'right']) {
-  LAYER[side + 'Shoulder'] = { w: .85, delay: 0 };
+  LAYER[side + 'Shoulder'] = { w: 1, delay: 0 };
   LAYER[side + 'UpperArm'] = { w: 1, delay: 0 };
   LAYER[side + 'LowerArm'] = { w: 1, delay: .05 };
   LAYER[side + 'Hand'] = { w: 1, delay: .09 };
   for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Little']) for (const seg of ['Metacarpal', 'Proximal', 'Intermediate', 'Distal'])
     LAYER[side + f + seg] = { w: 1, delay: .12, finger: true };
 }
-Object.assign(LAYER, { spine: { w: .4, delay: 0 }, chest: { w: .55, delay: 0 }, upperChest: { w: .55, delay: 0 }, neck: { w: .4, delay: .03 }, head: { w: .3, delay: .05 } });
+// V5.9.1: the upper body plays the recording at full size; only hips and legs stay on her idle (no stance jump).
+Object.assign(LAYER, { spine: { w: 1, delay: 0 }, chest: { w: 1, delay: 0 }, upperChest: { w: 1, delay: 0 }, neck: { w: 1, delay: .03 }, head: { w: 1, delay: .05 } });
+// V5.8.3 profile, kept selectable in Settings: upper body turned down, energy-scaled strength, arm cap always on.
+const V583 = { spine: .4, chest: .55, upperChest: .55, neck: .4, head: .3, leftShoulder: .85, rightShoulder: .85 };
+const isV583 = a => a?.gestureProfile === 'v583';
 const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const FADE_IN = .5, FADE_OUT = .9;
 
@@ -309,6 +313,9 @@ export function update(a, dt) {
   const lu = h.getNormalizedBoneNode('leftUpperArm'), ru = h.getNormalizedBoneNode('rightUpperArm');
   if (lu && ru) { s.across ??= lu.position.clone(); s.vR ??= lu.position.clone(); lu.getWorldPosition(s.across).sub(ru.getWorldPosition(s.vR)); s.across.y = 0; s.across.normalize(); }
   else s.across ??= new (h.getNormalizedBoneNode('hips').position.constructor)(1, 0, 0);
+  // V5.9.1: the arm cap only acts during stretches flagged as penguin poses; everywhere else arms move freely.
+  s.v583 = isV583(a); s.penguin = s.v583 ? 1 : 0;
+  if (!s.v583) for (const l of s.layers) { const o = l.take.odd[Math.min(l.take.odd.length - 1, Math.floor(l.frame / 30))] || 0; s.penguin = Math.max(s.penguin, l.weight * smooth((o - 10) / 20)); }
   for (const [n, cfg] of Object.entries(LAYER)) {
     if (!rig.bones.includes(n)) continue;
     const node = h.getNormalizedBoneNode(n); if (!node) continue;
@@ -316,7 +323,7 @@ export function update(a, dt) {
     const base = s.saved.get(node), q = T.copy(base);
     for (const l of s.layers) {
       const wIn = smooth((l.age - cfg.delay) / FADE_IN), wOut = l.exit == null ? 1 : 1 - smooth((l.exit - cfg.delay * .5) / FADE_OUT);
-      const w = cfg.w * wIn * wOut;
+      const w = (s.v583 ? V583[n] ?? cfg.w : cfg.w) * wIn * wOut;
       if (w <= 0) continue;
       // offset of the recording from its resting pose at this moment (between frames, for smooth 60 fps)
       const f = Math.floor(l.frame), k = l.frame - f;
@@ -348,7 +355,7 @@ function capSideways(s, node, base, q, n, dt) {
   const lateral = rot => { dir.copy(local).applyQuaternion(rot).applyQuaternion(PW); return upper ? Math.atan2(dir.dot(side), -dir.y) : Math.asin(Math.max(-1, Math.min(1, dir.dot(side)))); };
   const idle = lateral(base), now = lateral(q);
   const allowed = upper ? Math.max(idle + 15 * Math.PI / 180, 28 * Math.PI / 180) : Math.max(idle + .22, .55);
-  const need = Math.max(0, now - allowed);
+  const need = Math.max(0, now - allowed) * (s.penguin || 0);
   const c = s.capA ??= {}, cur = c[n] ?? 0;
   c[n] = cur + (need - cur) * (1 - Math.exp(-dt * (need > cur ? 16 : 5)));
   if (c[n] < 1e-4) return;
@@ -370,6 +377,7 @@ export function active(a) { return !!(a?.vrm && a.flow && a.gestureSet === 'gest
 export function begin(a, info) {
   if (!active(a) || a.performing || a.studioDraft || a.previewMood) return;
   const s = st(a), line = direct(info, a.emotion);
+  if (isV583(a) && !line.quiet) line.strength = Math.max(.6, Math.min(1, .55 + .6 * line.energy));
   s.mood = line.mood;
   if (!ready[line.mood]) load(line.mood).then(t => { if (t) ready[line.mood] = t; });
   if (a.momentPlaying) a.backToIdle(.85);        // an idle moment (nails, yawn) gives way when she starts talking

@@ -1,14 +1,14 @@
 import * as smart from './smart-brain.js?v=565';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=590';
+import { Voice as BaseVoice } from './voice.js?v=591';
 import { updateRollingCaption } from './captions.js?v=555';
 import * as welcome from './welcome.js?v=560';
 import {install as installWelcome} from './welcome-bridge.js?v=561';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=580';
-import * as gestures from './gesture-bank.js?v=583';
-import * as body from './conversation.js?v=590';
+import * as gestures from './gesture-bank.js?v=591';
+import * as body from './conversation.js?v=591';
 import * as motion from './performance.js?v=560';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
@@ -220,29 +220,31 @@ async function launch() {
     // conversational layer; original animations turn that layer off.
     const savedEngine=settings.getItem('animationEngine');
     // V5.8: speech-to-gesture is the default (saved choices are kept, the removed V5.7.2 test engine is not).
-    const engineValue=['gesture','reference','natural','original'].includes(savedEngine)?savedEngine:'gesture';
+    const engineValue=['gesture','gesture583','reference','natural','original'].includes(savedEngine)?savedEngine:'gesture';
     engine.value=engineValue;
     const applyEngine=value=>{
       avatar.flow=value!=='original';
-      avatar.gestureSet=value==='gesture'?'gesture':value==='reference'?'reference':'natural';
-      if(value==='gesture')gestures.preload(['calm','happy']);else gestures.stop(avatar);
+      const g=value==='gesture'||value==='gesture583';
+      avatar.gestureSet=g?'gesture':value==='reference'?'reference':'natural';
+      avatar.gestureProfile=value==='gesture583'?'v583':'v591';
+      if(g)gestures.preload(value==='gesture583'?['calm','happy']:gestures.MOODS);else gestures.stop(avatar);
     };
     applyEngine(engineValue);
     // Play a short sample of the gesture engine without speech.
     const sampleButton=document.createElement('button');sampleButton.type='button';sampleButton.className='btn ghost';sampleButton.id='gesture-sample';
     sampleButton.textContent='Play a gesture sample';
     sampleButton.onclick=()=>{if(avatar.gestureSet!=='gesture'||!avatar.flow)return;avatar.studioHome();gestures.preview(avatar);};
-    engine.closest('label').after(sampleButton);sampleButton.hidden=engineValue!=='gesture';
+    engine.closest('label').after(sampleButton);sampleButton.hidden=avatar.gestureSet!=='gesture';
     const demo=document.querySelector('#gesture-demo');
     const label=document.createElement('label');label.textContent='Gesture speed';
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.9.0 · Seamless Voice';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.9.1 · Full Motion';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');
-    const notes={gesture:'Full-body gestures recorded from real people talking (Ubisoft ZeroEGGS), fitted to each character. They follow her mood: calm, happy, thinking, sad, angry. Face and lips stay as they are.',reference:'Natural poses from real conversation, with expressive fingers: each finger curls on its own, the thumb sits out, the wrist bends back. Hands stay in play while she talks.',
+    const notes={gesture583:'V5.8.3: the same recordings, played softer (upper body turned down, arm cap always on).',gesture:'Full-body gestures recorded from real people talking (Ubisoft ZeroEGGS), fitted to each character. They follow her mood: calm, happy, thinking, sad, angry. Face and lips stay as they are.',reference:'Natural poses from real conversation, with expressive fingers: each finger curls on its own, the thumb sits out, the wrist bends back. Hands stay in play while she talks.',
       natural:'Procedural gestures generated from her words (V5.3–V5.6).',original:'The original recorded animations.'};
     const fillDemo=()=>{
       for(const option of [...demo.options])if(option.value)option.remove();
@@ -261,7 +263,7 @@ async function launch() {
       else body.preview(avatar,kind,avatar.gesturePace);
     };
     engine.onchange=()=>{
-      applyEngine(engine.value);sampleButton.hidden=engine.value!=='gesture';
+      applyEngine(engine.value);sampleButton.hidden=avatar.gestureSet!=='gesture';
       fillDemo();
       glances.disabled=demo.disabled=!avatar.flow;
       avatar.nextTalk=null;

@@ -190,6 +190,40 @@ export function direct(info, emotion) {
   return { quiet: false, mood, energy: E, strength: 1, accents: acc, duration: d };
 }
 
+// Full-body clip of a take stretch (V5.8.0 player), used by the V6 stance engine.
+export function buildClip(a, take, f0, f1, name) {
+  const rig = fit(a), { Q } = rig, fix = shoulderFix(rig, take);
+  const any = Object.values(a.clips).find(c => c.tracks.some(t => t.name.endsWith('.quaternion')) && c.tracks.some(t => t.name.endsWith('.position')));
+  const QT = any.tracks.find(t => t.name.endsWith('.quaternion')).constructor, VT = any.tracks.find(t => t.name.endsWith('.position')).constructor;
+  const h = a.vrm.humanoid, v0 = a.S === -1, count = f1 - f0, times = new Float32Array(count);
+  for (let i = 0; i < count; i++) times[i] = i / 30;
+  const W = new Q(), P = new Q(), L = new Q(), prev = {}, tracks = [];
+  const world = (n, f, out) => out.fromArray(take.G[n], f * 4).multiply(rig.inv[n]);
+  for (const n of rig.bones) {
+    const v = new Float32Array(count * 4), p = rig.parent[n], node = h.getNormalizedBoneNode(n);
+    const side = n.startsWith('left') ? 'left' : 'right', sh = fix[side];
+    for (let i = 0; i < count; i++) {
+      const f = f0 + i;
+      world(n, f, W);
+      if (p) { world(p, f, P); L.copy(P.invert()).multiply(W); } else L.copy(W);
+      if (sh && n === side + 'Shoulder') L.multiply(sh.Ri);
+      if (sh && n === side + 'UpperArm') L.premultiply(sh.R);
+      if (i && L.x * prev.x + L.y * prev.y + L.z * prev.z + L.w * prev.w < 0) L.set(-L.x, -L.y, -L.z, -L.w);
+      prev.x = L.x; prev.y = L.y; prev.z = L.z; prev.w = L.w;
+      v[i * 4] = v0 ? -L.x : L.x; v[i * 4 + 1] = L.y; v[i * 4 + 2] = v0 ? -L.z : L.z; v[i * 4 + 3] = L.w;
+    }
+    tracks.push(new QT(node.name + '.quaternion', times, v));
+  }
+  const hv = new Float32Array(count * 3), hipsNode = h.getNormalizedBoneNode('hips');
+  for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) hv[i * 3 + c] = (v0 && c !== 1 ? -1 : 1) * take.hip[(f0 + i) * 3 + c] * a.hipsWorldH;
+  tracks.push(new VT(hipsNode.name + '.position', times, hv));
+  const clip = new any.constructor(name, (count - 1) / 30, tracks);
+  clip.userData = { pose: false, once: true, gesture: true };
+  return clip;
+}
+
+export const internals = { fit, localAt, takesFor: m => ready[m] || null };
+
 // ---------- loading ----------
 const banks = {};
 export function load(mood) {

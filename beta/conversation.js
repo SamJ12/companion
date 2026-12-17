@@ -2,7 +2,7 @@ import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
 export {normalizeTracks,settleClip} from './attention.js?v=flow53';
 import {intention,schedule,articulate,startAct,names as naturalNames,solve,getArms,shapeHand} from './gestures.js?v=570';
 import * as reference from './reference.js?v=580';
-import * as gestures from './gesture-bank.js?v=582';
+import * as gestures from './gesture-bank.js?v=583';
 import {pace} from './choreography.js?v=550';
 import {wideAmount,steadyTorso} from './stance.js?v=580';
 // Gesture previews for both engines; ids never collide (reference ids are prefixed).

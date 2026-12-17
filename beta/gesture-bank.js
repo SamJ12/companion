@@ -85,7 +85,8 @@ export function expand(take) {
     const score = low + speed[f] / (p90 || 1) * .6;
     if (score < bestRest) { bestRest = score; restFrame = f; }
   }
-  return { id: take.id, n, duration: (n - 1) / 30, G, hip, speed, p90, strokes, restFrame };
+  const odd = take.odd ? new Uint8Array(bytes(take.odd)) : new Uint8Array(Math.ceil(n / 30));
+  return { id: take.id, n, duration: (n - 1) / 30, G, hip, speed, p90, strokes, restFrame, odd };
 }
 
 // ---------- fitting to the character ----------
@@ -192,7 +193,7 @@ export function direct(info, emotion) {
 // ---------- loading ----------
 const banks = {};
 export function load(mood) {
-  return banks[mood] ??= fetch(new URL(mood + '.json?v=580', BASE)).then(r => { if (!r.ok) throw Error('bank ' + mood); return r.json(); })
+  return banks[mood] ??= fetch(new URL(mood + '.json?v=583', BASE)).then(r => { if (!r.ok) throw Error('bank ' + mood); return r.json(); })
     .then(j => j.takes.map(expand)).catch(e => { delete banks[mood]; console.warn('Gesture bank unavailable', mood, e); return null; });
 }
 const ready = {};
@@ -235,7 +236,11 @@ function pick(a, s, takes, line) {
         timing = sum / w;
       }
       const used = s.recent.some(r => r.t === t.id && Math.abs(r.o - o) < span + 1.5);
-      opts.push({ ti, o, f0, base: .36 * timing + .3 * energy + .1 * Math.random() - (used ? .35 : 0) });
+      // odd poses (arms spread like a penguin) in this stretch: avoid; and spread picks across the takes
+      let odd = 0; for (let k = Math.floor(o), e2 = Math.min(t.odd.length - 1, Math.ceil(o + seconds)); k <= e2; k++) odd = Math.max(odd, t.odd[k]);
+      if (odd > 35) continue;
+      const sameTake = s.recent.slice(0, 6).filter(r => r.t === t.id).length;
+      opts.push({ ti, o, f0, base: .36 * timing + .3 * energy + .1 * Math.random() - (used ? .35 : 0) - odd / 100 * 1.2 - .08 * sameTake });
     }
   });
   if (!opts.length) return null;
@@ -300,6 +305,10 @@ export function update(a, dt) {
   }
   s.layers = s.layers.filter(l => l.exit == null || l.exit < FADE_OUT + .2);
   if (!s.layers.length) return;
+  // her sideways axis (toward her left), horizontal, from the shoulder joints
+  const lu = h.getNormalizedBoneNode('leftUpperArm'), ru = h.getNormalizedBoneNode('rightUpperArm');
+  if (lu && ru) { s.across ??= lu.position.clone(); s.vR ??= lu.position.clone(); lu.getWorldPosition(s.across).sub(ru.getWorldPosition(s.vR)); s.across.y = 0; s.across.normalize(); }
+  else s.across ??= new (h.getNormalizedBoneNode('hips').position.constructor)(1, 0, 0);
   for (const [n, cfg] of Object.entries(LAYER)) {
     if (!rig.bones.includes(n)) continue;
     const node = h.getNormalizedBoneNode(n); if (!node) continue;
@@ -319,8 +328,35 @@ export function update(a, dt) {
       L2.copy(base).multiply(D);
       q.slerp(L2, w);
     }
+    if ((n.endsWith('UpperArm') || n.endsWith('LowerArm')) && !globalThis.__noArmCap) capSideways(s, node, base, q, n, dt);
     node.quaternion.copy(q);
   }
+}
+
+// Arm cap: the layer may lift an arm sideways only a little beyond where her idle holds it, so offsets added on
+// top of an idle that already has the arms away from the body never spread them out like a penguin. The cap is a
+// pure swing back toward the body (the arm's twist is never touched) and eases in and out, so it cannot snap.
+function capSideways(s, node, base, q, n, dt) {
+  const child = node.children.find(c => c.position.lengthSq() > 1e-8); if (!child || !node.parent || !s.across) return;
+  const V = node.position.constructor, Q = q.constructor;
+  const local = s.capLocal ??= new V(), dir = s.capDir ??= new V(), PW = s.capPW ??= new Q(), R = s.capR ??= new Q(), axis = s.capAxis ??= new V(), side = s.capSide ??= new V();
+  node.parent.getWorldQuaternion(PW);
+  local.copy(child.position).normalize();
+  side.copy(s.across).multiplyScalar(n.startsWith('left') ? 1 : -1);          // outward, toward this arm's side
+  const upper = n.endsWith('UpperArm');
+  // sideways angle in her frontal plane (0 = straight down for the upper arm; for the forearm, how far it points out)
+  const lateral = rot => { dir.copy(local).applyQuaternion(rot).applyQuaternion(PW); return upper ? Math.atan2(dir.dot(side), -dir.y) : Math.asin(Math.max(-1, Math.min(1, dir.dot(side)))); };
+  const idle = lateral(base), now = lateral(q);
+  const allowed = upper ? Math.max(idle + 15 * Math.PI / 180, 28 * Math.PI / 180) : Math.max(idle + .22, .55);
+  const need = Math.max(0, now - allowed);
+  const c = s.capA ??= {}, cur = c[n] ?? 0;
+  c[n] = cur + (need - cur) * (1 - Math.exp(-dt * (need > cur ? 16 : 5)));
+  if (c[n] < 1e-4) return;
+  // swing about her forward axis, back toward her side
+  axis.copy(side).cross(dir.set(0, -1, 0)).normalize();
+  R.setFromAxisAngle(axis, c[n]);
+  // world swing -> local: q' = PW^-1 * R * PW * q
+  q.premultiply(PW).premultiply(R).premultiply(PW.invert());
 }
 
 function rest(a) {

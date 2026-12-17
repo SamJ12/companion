@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V5.8.3 · Bigger Calm Pool — 2026-12-17
+- Normal, low-tension talk now draws from 19 minutes of motion (was 3), generated from 8 different style examples (5 relaxed, 3 neutral) and 8 different speech recordings, so no single actor's habit repeats.
+- Penguin filter: stretches where the arms spread out to the sides or the forearms point straight out are flagged when the bank is built; the director skips them and spreads its picks across the takes.
+- Arm cap: on top of an idle that already holds the arms away from the body, the gesture layer may lift an arm sideways only a little further. The cap is a pure swing back toward the body (the arm's twist is untouched) and eases in and out, so it never snaps. Measured on Lucia: forearm spread down from 0.92 to 0.77 at most; largest frame-to-frame arm change 10.8° (smoother than before).
+- Every mood's bank now carries the penguin flags. Calm bank: 4.6 MB (loaded only when needed); all banks 8.2 MB.
+
 ## V5.8.2 · Layered Gestures — 2026-12-17
 - Gestures are now a layer on top of her idle instead of replacing her whole body (the technique of the original engine). Her idle and weight-shift stance keep running; legs, feet and hips never leave them, so she no longer steps out of her stance to talk and back in afterwards.
 - The recorded gesture is added as an offset from its own resting pose: arms, hands and fingers fully; shoulders, chest, spine, neck and head partly, on top of her current posture.

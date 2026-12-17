@@ -1,9 +1,10 @@
 import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
 export {normalizeTracks,settleClip} from './attention.js?v=flow53';
 import {intention,schedule,articulate,startAct,names as naturalNames,solve,getArms,shapeHand} from './gestures.js?v=570';
-import * as reference from './reference.js?v=572';
+import * as reference from './reference.js?v=580';
+import * as gestures from './gesture-bank.js?v=580';
 import {pace} from './choreography.js?v=550';
-import {wideAmount,steadyTorso} from './stance.js?v=551';
+import {wideAmount,steadyTorso} from './stance.js?v=580';
 // Gesture previews for both engines; ids never collide (reference ids are prefixed).
 export const names=naturalNames;
 export const referenceNames={'ref:tour':'All reference poses · tour',...Object.fromEntries(Object.entries(reference.names).map(([k,v])=>['ref:'+k,v]))};
@@ -91,6 +92,8 @@ export function plan(text,duration,emotion,buffer,starts){
 }
 export function begin(a,text,duration,buffer,starts){
   if(!a.flow||!a.vrm)return;
+  // V5.8: the speech-to-gesture engine owns the body while she talks.
+  if(a.gestureSet==='gesture'){gestures.begin(a,text,duration,/[?？]/.test(text));return;}
   const s=state(a);
   s.line=plan(text,duration,a.emotion,buffer,starts);
   Object.assign(s.line,intention(text,duration,a.emotion,starts));
@@ -99,7 +102,7 @@ export function begin(a,text,duration,buffer,starts){
   if(referenceMode(a)){
     // V5.7: the reference engine owns both arms for this line.
     s.line.pending=[];
-    reference.begin(s,s.line,text,starts,a.testPose);
+    reference.begin(s,s.line,text,starts);
   }
   s.line.time=0;
   s.line.cursor=0;
@@ -111,6 +114,7 @@ export function time(a,t){
   if(s?.line)s.line.time=Math.max(0,t);
 }
 export function end(a){
+  gestures.end(a);
   const s=a.vrm&&states.get(a.vrm);
   if(s){s.line=null;if(s.act&&!s.act.preview)s.act.release=Math.min(s.act.release,Math.max(s.act.rise,s.act.age));}
 }
@@ -292,6 +296,8 @@ export function gaze(a){
   a.gaze.position.x+=s.glance||0;
 }
 export function update(a,dt){
+  // V5.8: recorded gestures play as captured; no procedural layers on top.
+  if(a.flow&&a.gestureSet==='gesture')return;
   if(!a.flow&&!states.has(a.vrm))return;
   const s=state(a);
   const enabled=a.flow&&!a.performing&&!a.momentPlaying&&!a.studioDraft&&!a.previewMood;

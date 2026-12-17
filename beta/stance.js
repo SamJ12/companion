@@ -171,7 +171,7 @@ function elapsed(timer,dt){
 }
 
 function scheduled(a,dt){
-  if(!a.flow||!a.animActive||a.performing||!a.clips?.[shift]){
+  if(!a.flow||!a.animActive||a.performing||a.gestureClip||!a.clips?.[shift]){
     rests.delete(a.vrm);
     return;
   }
@@ -194,7 +194,7 @@ export function update(a,dt){
   if(!s)return;
   const {r}=s;
   s.raw.copy(r.hips.position);
-  if(!a.flow||a.performing||s.fade!=null){
+  if(!a.flow||a.performing||a.gestureClip||s.fade!=null){
     // Full-body performances own the legs. Crossfade without pinning a
     // dancing foot or resuming an old stance when the performance ends.
     s.fade=(s.fade||0)+dt;

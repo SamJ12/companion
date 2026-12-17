@@ -56,3 +56,10 @@ fonts/fraunces-latin-600-italic.woff2, SIL Open Font License 1.1. See fonts/frau
 
 ## Familjen Grotesk (font)
 fonts/familjen-grotesk-latin-600-normal.woff2, SIL Open Font License 1.1. See fonts/familjen-grotesk-LICENSE.txt.
+
+
+## ZeroEGGS (Ubisoft La Forge) — beta speech-to-gesture bank
+- Source: https://github.com/ubisoft/ubisoft-laforge-ZeroEGGS (model and dataset).
+- License: Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International.
+- Used for: `beta/gestures/*.json`, gesture motion generated with the published model and converted for the app (`tools/build-gesture-bank.mjs`).
+- Non-commercial use only. A paid or store release needs permission from Ubisoft.

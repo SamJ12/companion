@@ -30,10 +30,6 @@ export const poses={
     lead:{p:[.12,-.5,.58],f:[-.75,-.35,.45],n:[.05,.75,.65],hand:'offerUp',pole:[.9,-1,.05]},
     other:null,
     head:{tilt:.05,turn:.05,nod:-.02},speed:7.5},
-  // V5.7.2 test pose: keyframe measured from reference pose 1 with MediaPipe.
-  mpOffer:{title:'Test pose 1 · MediaPipe offer',
-    lead:{p:[.22,-.5,.45],f:[0.386,0.117,0.915],n:[-0.539,0.833,0.121],hand:'mpOffer',pole:[.5,-1,-.2]},
-    other:null,head:{tilt:.05,turn:.05,nod:-.02},speed:6},
   aside:{title:'Over there · raised hand and point',
     lead:{p:[.58,-.05,.22],f:[.3,.92,.12],n:[-.72,.2,.66],hand:'lpoint',pole:[.45,-1,-.3]},
     other:{p:[.04,-.38,.48],f:[-.8,.12,.58],n:[-.05,-1,.1],hand:'point'},

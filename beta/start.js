@@ -1,15 +1,15 @@
 import * as smart from './smart-brain.js?v=565';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=630';
+import { Voice as BaseVoice } from './voice.js?v=631';
 import { updateRollingCaption } from './captions.js?v=555';
 import * as welcome from './welcome.js?v=560';
 import {install as installWelcome} from './welcome-bridge.js?v=561';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=580';
-import * as gestures from './gesture-bank.js?v=630';
-import * as stanceFlow from './stance-flow.js?v=630';
-import * as body from './conversation.js?v=630';
+import * as gestures from './gesture-bank.js?v=631';
+import * as stanceFlow from './stance-flow.js?v=631';
+import * as body from './conversation.js?v=631';
 import * as motion from './performance.js?v=560';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
@@ -278,7 +278,7 @@ async function launch() {
       showState();if(chk)chk.onchange=()=>{try{settings.setItem('showAnimState',chk.checked?'1':'0');}catch{}showState();};
       setInterval(()=>{if(box.hidden)return;const l=stanceFlow.label(avatar);if(!l){box.textContent='';box.style.display='none';return;}box.style.display='';box.dataset.tone=l.tone;box.innerHTML='';box.append(l.text);const sm=document.createElement('small');sm.textContent=l.sub||'';box.append(sm);},150);
     }
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.3.0';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.3.1 · Clean Motion';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

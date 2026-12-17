@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.3.1 · Clean Motion
+
+- State 2 never uses the two clips recorded in the stiff "Neutral 0" style (calm05, calm13): about a third of each was the actor frozen with arms dead straight (the "soldier" pose).
+- All other clips: frozen stretches ahead are avoided when she starts or continues talking.
+- Fewer cut-offs: she joins a clip at a calm point of its motion, and after a line she leaves talking at the calmest moment within 1.2 s instead of a fixed 0.45 s.
+
 ## V6.3.0
 
 - One built-in animation engine (the V6.2 two-state engine). The engine menu, gesture preview, sample and pool-tour buttons are gone. Every earlier engine is kept, playable, in the V6.2 milestone: milestones/v6.2.0 (branch milestone-v6.2-animation-engine-20261217).

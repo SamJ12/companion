@@ -13,6 +13,7 @@ import * as gestures from './gesture-bank.js?v=631';
 import * as stanceFlow from './stance-flow.js?v=631';
 import * as body from './conversation.js?v=631';
 import * as motion from './performance.js?v=560';
+import './kiss-sync.js?v=660';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
 import { create as songRemove } from './song-remove.js?v=570';
@@ -138,6 +139,21 @@ async function launch() {
   replace('update(){let e=this.fixedDt!=null?', 'update(){if(this.studioDraft?.frozen && this.vrm===this.studioDraft.model){this.clock.getDelta();return betaMotion.frozenFrame(this,Go)}let e=this.fixedDt!=null?');
   replace('window.__av=we;', 'window.__av=we;we.studioId=()=>_e;we.studioHome=()=>Rn("home");we.studioLoading=()=>Rr;');
   replace('var m2="1797109190"','var m2="beta-1"');
+  // V6.6 In Sync: the kiss sound comes from the animation's own clock, and big moments never cut each other off.
+  replace('De=new Nd(we);','De=new Nd(we);window.__voice=De;');
+  replace('var Ms=null;function Bv(){','window.__reply=Fn;window.__levelUp=O2;var Ms=null;function Bv(){');
+  // a kiss in a reply: the voice starts when her hand reaches her lips (she holds the pucker if the audio is late);
+  // the reply no longer waits 75% of the kiss before even asking for the voice
+  replace('De.gate=new Promise(v=>setTimeout(v,p*.42*1e3)),$n(Yn()?"hearts":"sparkles",{force:!0,delay:p*.5*1e3})',
+    'De.gate=window.__kiss.moment(),window.__kiss.hold(/^\\W*m+[wu]+a+h/i.test(t[0]?.text||"")),window.__kiss.onMoment(()=>$n(Yn()?"hearts":"sparkles",{force:!0}),.15)');
+  replace('if(f?.clip==="gesture_blow_kiss"&&n&&(await new Promise(p=>setTimeout(p,Math.min(3200,(we.clips[f.clip].duration||3)*750))),e!==Cn))return',
+    'if(f?.clip==="gesture_blow_kiss"&&n&&e!==Cn)return');
+  // a reply waits for a level-up celebration to finish instead of cutting it off
+  replace('async function Fn(i,betaValid,betaPrepared=false){','async function Fn(i,betaValid,betaPrepared=false){for(let k=0;k<80&&window.__kiss?.busy;k++)await new Promise(d=>setTimeout(d,250));');
+  // level up: the celebration waits for a calm moment (her sentence, a reply, a mini game, a stage moment), then:
+  // her level lines while she dances, and "Mwah" exactly on the kiss that ends the dance
+  replace('De.stop();let r=++Cn,[s,o,a]=kv(i),l=Object.keys(Zo).filter(d=>we.clips?.[d]&&d!==Xr),c=we.clips?.northern_soul_spin?"northern_soul_spin":l[Math.floor(Math.random()*l.length)];we.setEmotion("happy",1),Yi("happy"),c&&(Xr=c,we.perform(c,1,"gesture_blow_kiss"));let h=c?we.clips[c].duration||4:0,u=we.clips.gesture_blow_kiss?.duration||3;$n("sparkles",{force:!0,delay:2600}),c&&setTimeout(()=>{r===Cn&&($n(Yn()?"hearts":"sparkles",{force:!0}),vl(a),De.speak(a).then(()=>{r===Cn&&kn("")}))},(h+u*.42)*1e3),setTimeout(()=>{r===Cn&&(we.setEmotion("neutral"),Yi("neutral")),Lv()},(h+u)*1e3+500),await new Promise(d=>setTimeout(d,500)),r===Cn&&(vl(s),await De.speak(s),r===Cn&&(vl(o),await De.speak(o),r===Cn&&kn("")))}',
+    'for(let k=0;k<100&&(Tn||v2!==-1&&v2===Cn||_l()||aa||we.performing||we.talking>.05);k++)await new Promise(d=>setTimeout(d,250));window.__kiss.busy=!0;try{De.stop();let r=++Cn,[s,o,a]=kv(i),l=Object.keys(Zo).filter(d=>we.clips?.[d]&&d!==Xr),c=we.clips?.northern_soul_spin?"northern_soul_spin":l[Math.floor(Math.random()*l.length)];we.setEmotion("happy",1),Yi("happy"),c&&(Xr=c,we.perform(c,1,"gesture_blow_kiss"));let h=c?we.clips[c].duration||4:0,u=we.clips.gesture_blow_kiss?.duration||3;$n("sparkles",{force:!0,delay:2600}),setTimeout(()=>{r===Cn&&(we.setEmotion("neutral"),Yi("neutral")),Lv()},(h+u)*1e3+2500),await new Promise(d=>setTimeout(d,500));if(r!==Cn)return;vl(s),await De.speak(s);if(r!==Cn)return;vl(o),await De.speak(o);if(r!==Cn)return;if(c){let g=window.__kiss.moment();window.__kiss.onMoment(()=>{r===Cn&&($n(Yn()?"hearts":"sparkles",{force:!0}),vl(a))});window.__kiss.hold(!0);De.gate=g;await De.speak(a)}r===Cn&&kn("")}finally{window.__kiss.busy=!1}}');
   // V6.2: the yawn only after a minute without conversation
   replace('{clip:"idle_yawn",when:25,','{clip:"idle_yawn",when:60,');
   // V5.9: while she says one line, the next line's voice is already being fetched (no pause between lines).
@@ -280,7 +296,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.5.0 · World Scenes';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.6.0 · In Sync';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

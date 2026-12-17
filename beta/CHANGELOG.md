@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.6.0 · In Sync
+
+- The kiss sound lands on the kiss. A new frame-accurate trigger (beta/kiss-sync.js) follows the kiss animation itself: her voice is released when her hand reaches her lips; if the audio is still downloading she holds the pucker until it starts, so kiss and "mwah" release together.
+- Kiss in a reply (also the end of the dance mini game): the reply no longer waits 75% of the kiss before even asking for the voice (the "mwah" was always late).
+- Level up: the celebration waits for a calm moment (her current sentence, a reply, a mini game, a kiss or kick moment) instead of cutting her off; then her level lines while she dances, and "Mwah" exactly on the kiss that ends the dance.
+- A reply that arrives during a level-up celebration waits for it to finish instead of cutting it off.
+- Test (voice service answering in 1.2 s): "mwah" starts at 40.5% of the kiss both in a reply and after the level-up dance; a level up during a sentence waited for the sentence.
+
 ## V6.5.0 · World Scenes
 
 - AI backgrounds are painted in the art style of the character's own world: anime, video game, pixel-art game, cartoon, comic book or realistic (before: always photorealistic).

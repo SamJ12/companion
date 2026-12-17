@@ -1,13 +1,13 @@
 import * as smart from './smart-brain.js?v=565';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=570';
+import { Voice as BaseVoice } from './voice.js?v=571';
 import { updateRollingCaption } from './captions.js?v=555';
 import * as welcome from './welcome.js?v=560';
 import {install as installWelcome} from './welcome-bridge.js?v=561';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=551';
-import * as body from './conversation.js?v=570';
+import * as body from './conversation.js?v=571';
 import * as motion from './performance.js?v=560';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
@@ -225,11 +225,11 @@ async function launch() {
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.7.0 · Reference Animation Engine';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.7.1 · Expressive Hands Animation Engine';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');
-    const notes={reference:'Natural poses from real conversation: palms up, a hand to the chin, counting on fingers. Hands stay in play while she talks.',
+    const notes={reference:'Natural poses from real conversation, with expressive fingers: each finger curls on its own, the thumb sits out, the wrist bends back. Hands stay in play while she talks.',
       natural:'Procedural gestures generated from her words (V5.3–V5.6).',original:'The original recorded animations.'};
     const fillDemo=()=>{
       for(const option of [...demo.options])if(option.value)option.remove();

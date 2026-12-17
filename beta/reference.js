@@ -1,3 +1,4 @@
+import {drive as driveFingers} from './fingers.js?v=571';
 // V5.7 Reference Animation Engine.
 // Conversational poses taken from a reference sheet of a person talking.
 // While she speaks the hands stay "in play" in front of the body and move
@@ -18,40 +19,42 @@ const bell=(x,w)=>Math.exp(-((x/w)**2));
 const TUCK=[.1,-1,-.35];   // elbows stay close to the waist
 const DEFAULT_POLE=[.64,-1,-.28];
 
-const HOME={p:[.26,-.63,.36],f:[-.35,-.3,.88],n:[-.55,.75,-.1],hand:'relaxed',pole:TUCK};
+const HOME={p:[.26,-.63,.36],f:[-.35,-.25,.9],n:[-.55,.78,-.1],hand:'home',pole:TUCK};
 
+// Palm-up hands bend back at the wrist (fingers tilt up, palm faces up and
+// a little toward the listener), as in the reference sheet.
 export const poses={
   offer:{title:'Offer · one open palm',
-    lead:{p:[.39,-.5,.5],f:[.62,.08,.78],n:[.06,1,-.08],hand:'relaxed',pole:TUCK},
+    lead:{p:[.39,-.5,.5],f:[.6,.28,.75],n:[.02,.95,-.3],hand:'offer',pole:TUCK},
     other:null,
     head:{tilt:.05,turn:.05,nod:-.02},speed:7.5},
   aside:{title:'Over there · raised hand and point',
-    lead:{p:[.58,-.13,.31],f:[.32,.9,.2],n:[-.72,.2,.66],hand:'cup',pole:[1,-.8,-.25]},
-    other:{p:[.06,-.38,.48],f:[-.8,.08,.6],n:[-.05,-1,.05],hand:'point'},
+    lead:{p:[.58,-.05,.22],f:[.3,.92,.12],n:[-.72,.2,.66],hand:'lpoint',pole:[.45,-1,-.3]},
+    other:{p:[.04,-.38,.48],f:[-.8,.12,.58],n:[-.05,-1,.1],hand:'point'},
     head:{tilt:-.04,turn:.10,nod:.02},speed:7,beat:[0,-.02,.03]},
   think:{title:'Thinking · hand to chin',
-    lead:{anchor:'head',p:[.07,-.27,.25],f:[-.15,.95,.27],n:[-.92,-.03,-.38],hand:'small',pole:[.25,-1,.55]},
-    other:{p:[-.07,-.62,.34],f:[-.99,.04,.14],n:[-.03,.88,-.47],hand:'cup',pole:[.9,-1,.18]},
+    lead:{anchor:'head',p:[.07,-.22,.25],f:[-.15,.95,.27],n:[-.92,-.03,-.38],hand:'chin',pole:[.25,-1,.55]},
+    other:{p:[-.07,-.62,.34],f:[-.99,.04,.14],n:[-.03,.88,-.47],hand:'cradle',pole:[.9,-1,.18]},
     head:{tilt:.07,turn:.06,nod:-.07},speed:4.6,hold:2.4,beat:[0,0,0]},
   excited:{title:'Excited · both hands up and open',
-    lead:{p:[.64,-.2,.3],f:[.6,.78,0],n:[-.05,.42,.9],hand:'open'},
-    other:{p:[.44,-.3,.4],f:[.38,.85,.2],n:[-.3,.38,.87],hand:'open'},
+    lead:{p:[.64,-.22,.3],f:[.74,.62,-.14],n:[-.1,.5,.86],hand:'spread'},
+    other:{p:[.44,-.3,.4],f:[.45,.85,-.1],n:[-.3,.5,.82],hand:'spread'},
     head:{tilt:.06,turn:-.03,nod:-.05},speed:8.5,beat:[0,.03,.02]},
   shrug:{title:'Who knows · both palms up',
-    lead:{p:[.42,-.5,.48],f:[.66,.12,.74],n:[-.05,1,-.1],hand:'relaxed',pole:TUCK},
-    other:{p:[.42,-.5,.48],f:[.66,.12,.74],n:[-.05,1,-.1],hand:'relaxed',pole:TUCK},
+    lead:{p:[.42,-.5,.48],f:[.62,.3,.72],n:[-.05,.95,-.3],hand:'offer',pole:TUCK},
+    other:{p:[.42,-.5,.48],f:[.62,.3,.72],n:[-.05,.95,-.3],hand:'offer',pole:TUCK},
     head:{tilt:.09,turn:0,nod:-.03},shoulders:.12,speed:7,both:true},
   count:{title:'Counting on the fingers',
-    lead:{p:[.0,-.32,.52],f:[-.85,.3,.4],n:[0,-1,0],hand:'point'},
-    other:{p:[.2,-.36,.46],f:[-.1,.9,.35],n:[-.8,0,-.55],hand:'open'},
+    lead:{p:[-.06,-.17,.52],f:[-.85,.35,.38],n:[0,-1,0],hand:'point'},
+    other:{p:[.2,-.36,.46],f:[.12,.95,.15],n:[-.7,0,.7],hand:'counted'},
     head:{tilt:.03,turn:-.04,nod:.06},speed:6.5,hold:2,beat:[-.025,0,0]},
   explain:{title:'Explain · one hand raised',
-    lead:{p:[.6,-.15,.3],f:[.66,.66,.1],n:[-.35,.5,.78],hand:'cup',pole:[1,-.8,-.25]},
-    other:{p:[.17,-.58,.42],f:[-.6,-.15,.78],n:[-.4,.88,.1],hand:'cup',pole:TUCK},
+    lead:{p:[.6,-.05,.2],f:[.7,.7,-.1],n:[-.1,.5,.86],hand:'cascade',pole:[.45,-1,-.3]},
+    other:{p:[.17,-.58,.42],f:[-.6,-.1,.78],n:[-.4,.88,.1],hand:'loose',pole:TUCK},
     head:{tilt:-.05,turn:-.06,nod:-.02},speed:7},
   present:{title:'Present · both palms up',
-    lead:{p:[.41,-.5,.5],f:[.62,.08,.78],n:[0,1,-.1],hand:'relaxed',pole:TUCK},
-    other:{p:[.37,-.42,.5],f:[.5,.2,.84],n:[-.15,1,-.1],hand:'relaxed',pole:TUCK},
+    lead:{p:[.41,-.5,.5],f:[.6,.28,.75],n:[0,.95,-.3],hand:'offer',pole:TUCK},
+    other:{p:[.37,-.42,.5],f:[.5,.34,.8],n:[-.15,.95,-.25],hand:'offer',pole:TUCK},
     head:{tilt:.04,turn:.03,nod:0},speed:7}
 };
 export const names=Object.fromEntries(Object.entries(poses).map(([k,v])=>[k,v.title]));
@@ -126,7 +129,8 @@ export function planLine(line,recent=[],random=Math.random){
     if(!e.pose)e.pose=choosePose(line,e.at,hits,[...seen,out[i+1]?.cue?out[i+1].pose:null].filter(Boolean),random);
     seen.unshift(e.pose);seen.length=2;
   }
-  return out.map(({at,pose})=>({at,pose}));
+  // Never the same pose twice in a row: keep the first and let it hold.
+  return out.filter((e,i)=>i===0||e.pose!==out[i-1].pose).map(({at,pose})=>({at,pose}));
 }
 
 // Exact critically damped spring; keeps velocity across pose changes.
@@ -138,7 +142,7 @@ function spring(c,target,dt,speed){
 }
 function armState(){
   return {ch:[...HOME.p,...HOME.f,...HOME.n,...HOME.pole].map(x=>({x,v:0})),
-    w:{x:0,v:0},from:'rest',to:'rest',k:1,anchor:{x:0,v:0}};
+    w:{x:0,v:0},anchor:{x:0,v:0}};
 }
 export function state(s){
   return s.ref??={w:{x:0,v:0},arms:[armState(),armState()],plan:[],cursor:0,recent:[],
@@ -238,9 +242,6 @@ export function update(a,s,dt,enabled,ik){
     const v=st.ch.map((c,i)=>spring(c,values[i],dt,sp*(i>2?.92:1)));
     const anchorW=spring(st.anchor,goal.anchor==='head'?1:0,dt,sp);
     const w=W*spring(st.w,engaged?1:0,dt,engaged?6:3.4);
-    // Finger shape transitions.
-    if(goal.hand!==st.to){st.from=st.k>.5?st.to:st.from;st.to=goal.hand;st.k=0;}
-    st.k=Math.min(1,st.k+dt*(sp/2.6));
     if(w<.002)continue;
     const vec=(x,y,z)=>right.clone().multiplyScalar(side*x).addScaledVector(up,y).addScaledVector(front,z);
     const dir=vec(v[3],v[4],v[5]),palm=vec(v[6],v[7],v[8]);
@@ -248,7 +249,9 @@ export function update(a,s,dt,enabled,ik){
     const anchor=center.clone().lerp(head,anchorW);
     const point=anchor.addScaledVector(vec(v[0],v[1],v[2]),span);
     ik.solve(arm,point,vec(v[9],v[10],v[11]),dir,palm,side,a.S,w);
-    ik.shapeHand(arm,a.S,st.from,st.to,st.k,w);
+    // Expressive fingers: speed of the wrist softens the hand in transit.
+    const motion=Math.hypot(st.ch[0].v,st.ch[1].v,st.ch[2].v);
+    driveFingers(arm,a.S,st,goal.hand,dt,a.t,motion,isLead||pose?.both?beat:0,w);
   }
 
   // Head and shoulders follow the pose.

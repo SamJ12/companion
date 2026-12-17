@@ -18,3 +18,12 @@ const shrug=planLine(line('Who knows, it could go either way.',4),[],random);
 assert.equal(shrug[0].pose,'shrug');
 assert(planLine(line('So this is a long sentence that keeps going without many accents at all.',12,{gestures:[]}),[],random).length>=3,'long lines keep moving');
 console.log('Reference engine checks passed');
+import {shapes} from '../fingers.js';
+for(const [name,shape] of Object.entries(shapes)){
+  assert.equal(shape.c.length,4,name);assert.equal(shape.s.length,4,name);assert.equal(shape.t.length,3,name);
+}
+// Natural hands cascade: the little finger is never straighter than the index.
+for(const [name,shape] of Object.entries(shapes))if(!['chin','point','lpoint'].includes(name))
+  assert(shape.c[3][1]>=shape.c[0][1],name+' cascades');
+for(const pose of Object.values(poses))for(const arm of [pose.lead,pose.other])if(arm)assert(shapes[arm.hand],arm.hand);
+console.log('Expressive hand checks passed');

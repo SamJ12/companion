@@ -1,9 +1,14 @@
 import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
 export {normalizeTracks,settleClip} from './attention.js?v=flow53';
-import {intention,schedule,articulate,startAct,names} from './gestures.js?v=550';
+import {intention,schedule,articulate,startAct,names as naturalNames,solve,getArms,shapeHand} from './gestures.js?v=570';
+import * as reference from './reference.js?v=570';
 import {pace} from './choreography.js?v=550';
 import {wideAmount,steadyTorso} from './stance.js?v=551';
-export {names};
+// Gesture previews for both engines; ids never collide (reference ids are prefixed).
+export const names=naturalNames;
+export const referenceNames={'ref:tour':'All reference poses · tour',...Object.fromEntries(Object.entries(reference.names).map(([k,v])=>['ref:'+k,v]))};
+const ik={solve,getArms,shapeHand};
+const referenceMode=a=>a.gestureSet==='reference';
 // Continuous conversational movement on top of the current standing pose.
 // All state is per loaded avatar. Nothing here changes the audio or facial rig.
 const states=new WeakMap();
@@ -91,6 +96,11 @@ export function begin(a,text,duration,buffer,starts){
   Object.assign(s.line,intention(text,duration,a.emotion,starts));
   s.line.mode=a.gesturePace||'auto';
   schedule(s,s.line);
+  if(referenceMode(a)){
+    // V5.7: the reference engine owns both arms for this line.
+    s.line.pending=[];
+    reference.begin(s,s.line,text,starts);
+  }
   s.line.time=0;
   s.line.cursor=0;
 
@@ -270,7 +280,7 @@ export function track(a,dt,look,camYaw,camPitch,yaw,pitch,weight,roll){
   const busy=a.performing||a.momentPlaying||a.kissing||a.studioDraft||a.previewMood||
     a.gazeOff||a.lookOff||a.kickCam||a.kissCam||a.grabCam||a.camHook;
   const ready=a.flow&&!busy&&!a.talkTarget&&!a.listenTarget&&!a.sfx?.on&&
-    !a.orbit?.drag&&!s?.act&&!s?.layers.length&&(!a.animActive||a.isOnIdle);
+    !a.orbit?.drag&&!s?.act&&!(s&&reference.active(s))&&!s?.layers.length&&(!a.animActive||a.isOnIdle);
   const lock=a.momentPlaying?weight*.24:weight;
   followCamera(look,a.vrm,dt,camYaw,camPitch,yaw,pitch,lock,s?.away||0,a,ready,roll);
 }
@@ -346,19 +356,30 @@ export function update(a,dt){
     .11*turn-.049*shift+speaking*voiceTurn*.45,roll+.079*hello+.064*ask+.04*listening);
   for(const side of [1,-1]){
     const prefix=side===1?'right':'left';
-    const rest=s.act?0:1;
+    const rest=s.act||reference.active(s)?0:1;
     add(prefix+'Shoulder',0,side*.012*beat*rest,-side*.014*breath+.012*shift);
     add(prefix+'UpperArm',0,0,-side*.012*breath*rest);
     add(prefix+'LowerArm',0,side*.025*presence*rest,0);
   }
   // Stabilize the torso before arm IK, so the hands retain their intended path.
   steadyTorso(a);
-  articulate(a,s,dt,enabled);
+  if(referenceMode(a)){
+    if(s.act&&!s.act.preview)s.act=null;
+    reference.update(a,s,dt,enabled,ik);
+  }else articulate(a,s,dt,enabled);
   if(!a.flow&&!s.layers.length&&presence<.0001)states.delete(a.vrm);
 }
 
 export function preview(a,kind,mode='auto'){
-  if(!a?.vrm||!a.flow||a.performing||!Object.hasOwn(names,kind))return;
+  if(!a?.vrm||!a.flow||a.performing)return;
+  if(kind.startsWith('ref:')){
+    if(!referenceMode(a)||!Object.hasOwn(referenceNames,kind))return;
+    if(a.momentPlaying)a.backToIdle(.6);
+    a.planNextMoment?.(7,12);
+    reference.preview(state(a),kind.slice(4));
+    return;
+  }
+  if(!Object.hasOwn(names,kind))return;
   if(a.momentPlaying)a.backToIdle(.6);
   a.planNextMoment?.(7,12);
   const s=state(a);
@@ -367,3 +388,5 @@ export function preview(a,kind,mode='auto'){
     s.act.fade??=0;
   }else startAct(s,kind,mode);
 }
+// Read-only view of the per-avatar motion state (for tests and debugging).
+export function inspect(a){return a?.vrm&&states.get(a.vrm);}

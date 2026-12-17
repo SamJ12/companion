@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V5.7.0 · Reference Animation Engine — 2026-12-17
+- New animation engine, built from a reference sheet of a real person talking: offer one open palm, raised hand + point, hand to chin while thinking, both hands up when excited, both palms up (who knows), counting on fingers, explain with one hand raised, present with both palms.
+- While she talks her hands stay up in front of her and move from pose to pose on the stressed syllables, instead of rising from her sides and dropping back for every gesture. A short pause keeps the hands up; when she stops, they lower.
+- Words pick the pose: "let me think" → hand to chin, "first / two reasons" → counting, "who knows" → palms up, "amazing" → both hands up, questions → open palms.
+- Elbows stay close to the body, fingers keep a natural curl, elbows and palms glide between poses, and the head tilts with each pose.
+- Settings → Voice & display → **Animation engine**: Reference poses · V5.7 (new default), Natural gestures · V5.3, or Original animations. Gesture speed works with all of them. "Preview a gesture" lists the new poses and a tour of all eight.
+- Code: beta/reference.js (new). Natural gestures are unchanged.
+
 ## V5.6.10 · Best Scores Fit — 2026-12-15
 - Fix: on iPhone (screen about 750 tall in Safari) the "Your best" strip was squashed into a thin line. It can't shrink anymore, and the results use their compact layout on screens up to 830 tall, so everything fits.
 

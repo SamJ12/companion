@@ -1,13 +1,13 @@
 import * as smart from './smart-brain.js?v=565';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=561';
+import { Voice as BaseVoice } from './voice.js?v=570';
 import { updateRollingCaption } from './captions.js?v=555';
 import * as welcome from './welcome.js?v=560';
 import {install as installWelcome} from './welcome-bridge.js?v=561';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=551';
-import * as body from './conversation.js?v=551';
+import * as body from './conversation.js?v=570';
 import * as motion from './performance.js?v=560';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
@@ -198,8 +198,8 @@ async function launch() {
   const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile,betaSmart,betaCaption){\n',code,'\n}'],{type:'text/javascript'}));
   try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile,smart,updateRollingCaption); }
   finally { URL.revokeObjectURL(url); }
-  const avatar=window.__av, toggle=document.querySelector('#flow-mode');
-  if(avatar && toggle){
+  const avatar=window.__av, engine=document.querySelector('#anim-engine');
+  if(avatar && engine){
     const glances=document.querySelector('#idle-glances');
     glances.checked=avatar.idleGlances=settings.getItem('idleGlances')!=='off';
     glances.onchange=()=>{
@@ -212,17 +212,33 @@ async function launch() {
       avatar.bodyContact=contactToggle.checked;
       try{settings.setItem('bodyContact',avatar.bodyContact?'on':'off');}catch{}
     };
-    toggle.checked=avatar.flow=settings.getItem('conversationMotion')!=='off';
+    // V5.7: one engine picker. Reference poses and natural gestures both run
+    // on the conversational layer; original animations turn that layer off.
+    const savedEngine=settings.getItem('animationEngine');
+    const engineValue=['reference','natural','original'].includes(savedEngine)?savedEngine:
+      settings.getItem('conversationMotion')==='off'?'original':'reference';
+    engine.value=engineValue;
+    avatar.flow=engineValue!=='original';
+    avatar.gestureSet=engineValue==='reference'?'reference':'natural';
     const demo=document.querySelector('#gesture-demo');
     const label=document.createElement('label');label.textContent='Gesture speed';
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.6.10 · Best Scores Fit';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.7.0 · Reference Animation Engine';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
-    demo.add(new Option('Wide stance · 20–30 s','wide-stance'));
-    for(const [id,title] of Object.entries(body.names))demo.add(new Option(title,id));
+    const engineNote=document.querySelector('#anim-engine-note');
+    const notes={reference:'Natural poses from real conversation: palms up, a hand to the chin, counting on fingers. Hands stay in play while she talks.',
+      natural:'Procedural gestures generated from her words (V5.3–V5.6).',original:'The original recorded animations.'};
+    const fillDemo=()=>{
+      for(const option of [...demo.options])if(option.value)option.remove();
+      demo.add(new Option('Wide stance · 20–30 s','wide-stance'));
+      const list=avatar.gestureSet==='reference'?body.referenceNames:body.names;
+      for(const [id,title] of Object.entries(list))demo.add(new Option(title,id));
+      if(engineNote)engineNote.textContent=notes[engine.value];
+    };
+    fillDemo();
     glances.disabled=demo.disabled=!avatar.flow;
     demo.onchange=()=>{
       const kind=demo.value;demo.value='';
@@ -231,16 +247,19 @@ async function launch() {
       if(kind==='wide-stance')stance.preview(avatar);
       else body.preview(avatar,kind,avatar.gesturePace);
     };
-    toggle.onchange=()=>{
-      avatar.flow=toggle.checked;
+    engine.onchange=()=>{
+      avatar.flow=engine.value!=='original';
+      avatar.gestureSet=engine.value==='reference'?'reference':'natural';
+      fillDemo();
       glances.disabled=demo.disabled=!avatar.flow;
       avatar.nextTalk=null;
       if(!avatar.performing)avatar.frame();
       body.end(avatar);
       if(avatar.flow && avatar.talkClip)avatar.stopTalkNow();
-      try{settings.setItem('conversationMotion',avatar.flow?'on':'off');}catch{}
+      try{settings.setItem('conversationMotion',avatar.flow?'on':'off');settings.setItem('animationEngine',engine.value);}catch{}
     };
   }
+  window.__betaEngine={body};
   const reset = document.querySelector('#hardreset');
   if (reset) reset.textContent='Reset beta only';
 }

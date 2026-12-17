@@ -1,4 +1,5 @@
-import {shapeHand,route} from './hands.js?v=flow4';
+import {shapeHand,route} from './hands.js?v=570';
+export {shapeHand};
 import {phrases as originalPhrases} from './phrases.js?v=flow4';
 import {choreography,pace,planActs,supportValues} from './choreography.js?v=550';
 const phrases={...choreography,...originalPhrases};
@@ -71,7 +72,7 @@ export function startAct(s,kind,preview=false,planned=null){
 
 // Local axes of the normalized VRM skeleton. The elbow pole selects the
 // natural outward/down bend. Reach is clamped before solving the triangle.
-function solve(arm,goal,pole,direction,palm,side,S,weight){
+export function solve(arm,goal,pole,direction,palm,side,S,weight){
   const {upper,lower,hand}=arm;
   const V=upper.position,Q=upper.quaternion;
   const pos=b=>b.getWorldPosition(V.clone());
@@ -130,7 +131,7 @@ function solve(arm,goal,pole,direction,palm,side,S,weight){
   if(palmAxis.lengthSq()<1e-6)palmAxis.copy(Y).addScaledVector(direction,-Y.dot(direction));
   aim(hand,direction.multiplyScalar(side*S),palmAxis.normalize(),null);
 }
-function getArms(a){
+export function getArms(a){
   const h=a.vrm.humanoid;
   return ['left','right'].map((prefix,i)=>{
     const bone=k=>h.getNormalizedBoneNode(prefix+k);

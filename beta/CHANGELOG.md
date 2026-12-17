@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V5.7.2 · Test Animation Engine — 2026-12-17
+- Test of keyframes measured from a reference image with MediaPipe (pose 1, one open palm). Finger curls, spread and thumb come from the measured hand; joints are capped at human range.
+- Settings → Animation engine → "Test engine · pose 1 · V5.7.2" (default): every spoken line moves to this pose and holds it. A "Play test pose 1" button shows it without speech.
+
 ## V5.7.1 · Expressive Hands Animation Engine — 2026-12-17
 - New finger engine (beta/fingers.js) for the reference poses. Every pose has its own hand, measured from the reference sheet: palm-up offering, "this one" (index and thumb long), casual point, index bent under the chin, a fanned excited hand, the hand being counted on, a raised explaining hand, a loose low hand.
 - Fingers are not one shape: the index is the most open and each next finger curls a little more, the fingers fan apart, the thumb sits out on its own.

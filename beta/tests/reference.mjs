@@ -3,7 +3,7 @@ import {planLine,poses,names} from '../reference.js';
 const seq=[.1,.7,.3,.9,.5,.2,.8,.4];let i=0;const random=()=>seq[i++%seq.length];
 const accents=[{t:1.1,p:.8},{t:3.2,p:.7},{t:5.6,p:.9},{t:7.4,p:.6}];
 const line=(text,d,extra={})=>({text,duration:d,beats:[],gestures:accents,...extra});
-assert.equal(Object.keys(names).length,8);
+assert.equal(Object.keys(names).length,9);
 for(const pose of Object.values(poses))for(const arm of [pose.lead,pose.other])if(arm){
   assert.equal(arm.p.length,3);assert.equal(arm.f.length,3);assert.equal(arm.n.length,3);
 }

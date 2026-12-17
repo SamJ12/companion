@@ -1,13 +1,13 @@
 import * as smart from './smart-brain.js?v=565';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=571';
+import { Voice as BaseVoice } from './voice.js?v=572';
 import { updateRollingCaption } from './captions.js?v=555';
 import * as welcome from './welcome.js?v=560';
 import {install as installWelcome} from './welcome-bridge.js?v=561';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=551';
-import * as body from './conversation.js?v=571';
+import * as body from './conversation.js?v=572';
 import * as motion from './performance.js?v=560';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
@@ -215,21 +215,27 @@ async function launch() {
     // V5.7: one engine picker. Reference poses and natural gestures both run
     // on the conversational layer; original animations turn that layer off.
     const savedEngine=settings.getItem('animationEngine');
-    const engineValue=['reference','natural','original'].includes(savedEngine)?savedEngine:
-      settings.getItem('conversationMotion')==='off'?'original':'reference';
+    // V5.7.2: the test engine is the default so the test pose shows right away.
+    const engineValue=['test','reference','natural','original'].includes(savedEngine)?savedEngine:'test';
     engine.value=engineValue;
     avatar.flow=engineValue!=='original';
-    avatar.gestureSet=engineValue==='reference'?'reference':'natural';
+    avatar.gestureSet=engineValue==='reference'||engineValue==='test'?'reference':'natural';
+    avatar.testPose=engineValue==='test'?'mpOffer':null;
+    // Button: play the test pose now, without speech.
+    const testButton=document.createElement('button');testButton.type='button';testButton.className='btn ghost';testButton.id='play-test-pose';
+    testButton.textContent='Play test pose 1';
+    testButton.onclick=()=>{if(!avatar.flow||avatar.gestureSet!=='reference')return;avatar.studioHome();body.preview(avatar,'ref:mpOffer');};
+    engine.closest('label').after(testButton);testButton.hidden=engineValue!=='test';
     const demo=document.querySelector('#gesture-demo');
     const label=document.createElement('label');label.textContent='Gesture speed';
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.7.1 · Expressive Hands Animation Engine';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.7.2 · Test Animation Engine';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');
-    const notes={reference:'Natural poses from real conversation, with expressive fingers: each finger curls on its own, the thumb sits out, the wrist bends back. Hands stay in play while she talks.',
+    const notes={test:'Test engine: while she talks she moves to test pose 1 (measured from your reference with MediaPipe) and holds it.',reference:'Natural poses from real conversation, with expressive fingers: each finger curls on its own, the thumb sits out, the wrist bends back. Hands stay in play while she talks.',
       natural:'Procedural gestures generated from her words (V5.3–V5.6).',original:'The original recorded animations.'};
     const fillDemo=()=>{
       for(const option of [...demo.options])if(option.value)option.remove();
@@ -249,7 +255,8 @@ async function launch() {
     };
     engine.onchange=()=>{
       avatar.flow=engine.value!=='original';
-      avatar.gestureSet=engine.value==='reference'?'reference':'natural';
+      avatar.gestureSet=engine.value==='reference'||engine.value==='test'?'reference':'natural';
+      avatar.testPose=engine.value==='test'?'mpOffer':null;testButton.hidden=engine.value!=='test';
       fillDemo();
       glances.disabled=demo.disabled=!avatar.flow;
       avatar.nextTalk=null;

@@ -28,6 +28,8 @@ const thumb={
 export const shapes={
   // Palm-up offering: index almost straight, a clear cascade, thumb out wide.
   offer:{c:[[7,10,5],[13,18,9],[21,28,13],[29,36,18]],s:[12,3,-9,-22],t:thumb.wide},
+  // V5.7.2 test: measured from reference pose 1 with MediaPipe (joint limits applied).
+  mpOffer:{c:[[0, 13.4, 0.9], [0, 35.4, 17.1], [43.8, 8.9, 0], [33.0, 75.0, 0]],s:[31.5, 0.0, -4.8, -4.8],t:[[0.74, -0.232, 0.631], [0.869, -0.016, 0.495], [0.736, -0.065, 0.674]]},
   // Single offering palm: thumb lifted high off the palm, soft cascade.
   offerUp:{c:[[10,18,10],[20,30,16],[28,38,20],[36,44,24]],s:[6,0,-6,-12],t:[[.15,-.6,.78],[.2,-.6,.77],[.25,-.55,.8]]},
   // Raised "this one": index and thumb long, the others folded softly.

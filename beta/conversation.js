@@ -1,7 +1,7 @@
 import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
 export {normalizeTracks,settleClip} from './attention.js?v=flow53';
 import {intention,schedule,articulate,startAct,names as naturalNames,solve,getArms,shapeHand} from './gestures.js?v=570';
-import * as reference from './reference.js?v=571';
+import * as reference from './reference.js?v=572';
 import {pace} from './choreography.js?v=550';
 import {wideAmount,steadyTorso} from './stance.js?v=551';
 // Gesture previews for both engines; ids never collide (reference ids are prefixed).
@@ -99,7 +99,7 @@ export function begin(a,text,duration,buffer,starts){
   if(referenceMode(a)){
     // V5.7: the reference engine owns both arms for this line.
     s.line.pending=[];
-    reference.begin(s,s.line,text,starts);
+    reference.begin(s,s.line,text,starts,a.testPose);
   }
   s.line.time=0;
   s.line.cursor=0;

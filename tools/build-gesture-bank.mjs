@@ -44,7 +44,7 @@ function frameOf(main, sec) {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }
 
-function take(file) {
+function take(file, start = 0, len = 0) {
   const { skeleton, clip } = new BVHLoader().parse(fs.readFileSync(file, 'utf8'));
   const root = skeleton.bones[0], by = Object.fromEntries(skeleton.bones.map(b => [b.name, b]));
   const mixer = new THREE.AnimationMixer(root); mixer.clipAction(clip).play();
@@ -70,11 +70,20 @@ function take(file) {
     const G = {}; for (const n of names) G[n] = by[BONES[n]].getWorldQuaternion(new THREE.Quaternion()).multiply(Bs[n]);
     frames.push({ G, hp: P('hips'), toe: Math.min(P('leftToes').y, P('rightToes').y) });
   }
-  frames.splice(0, 60); frames.length = Math.min(frames.length, 1801);
+  frames.splice(0, 60);
+  if (len) { frames.splice(0, Math.round(start * 30)); frames.length = Math.min(frames.length, Math.round(len * 30) + 1); }
+  else frames.length = Math.min(frames.length, 30 * (+process.env.TAKE_SECONDS || 60) + 1);
   // face the camera: remove the overall heading of the first seconds
   const fwd = new THREE.Vector3(); for (const f of frames.slice(0, 90)) fwd.add(new THREE.Vector3(0, 0, 1).applyQuaternion(f.G.hips));
   const Y = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.atan2(fwd.x, fwd.z));
   for (const f of frames) for (const n of names) f.G[n].premultiply(Y);
+  // YAW_LINEAR: also face forward at the end (a stance-change segment ends facing the camera), the heading
+  // correction spread evenly over the segment
+  if (process.env.YAW_LINEAR) {
+    const head = fs => { const v = new THREE.Vector3(); for (const f of fs) v.add(new THREE.Vector3(0, 0, 1).applyQuaternion(f.G.hips)); return Math.atan2(v.x, v.z); };
+    const y0 = head(frames.slice(0, 20)), y1 = head(frames.slice(-20)), up = new THREE.Vector3(0, 1, 0), R = new THREE.Quaternion();
+    frames.forEach((f, i) => { const k = i / (frames.length - 1); R.setFromAxisAngle(up, -(y0 + (y1 - y0) * k)); for (const n of names) f.G[n].premultiply(R); });
+  }
   // posture: remove most of the actor's constant slouch from the spine (tilt only, facing kept)
   for (const n of ['hips', 'spine', 'chest', 'upperChest', 'neck']) {
     const avg = new THREE.Vector4(), q = new THREE.Quaternion(), ref = frames[0].G[n];
@@ -162,9 +171,9 @@ if (process.argv[1].endsWith('build-gesture-bank.mjs')) {
   fs.mkdirSync(outdir, { recursive: true });
   const banks = {};
   for (const item of items) {
-    const [mood, file] = item.split(':');
-    const t = take(file), enc = encodeTake(t);
-    (banks[mood] ??= []).push({ id: file.split('/').pop().replace('.bvh', ''), duration: (t.frames.length - 1) / t.fps, ...enc });
+    const [mood, spec] = item.split(':'), [file, start, len, label] = spec.split('@');
+    const t = take(file, +start || 0, +len || 0), enc = encodeTake(t);
+    (banks[mood] ??= []).push({ id: label || file.split('/').pop().replace('.bvh', '').replace('_x_1_0', '') + (len ? '_' + start + 's' : ''), duration: (t.frames.length - 1) / t.fps, ...enc });
     console.log(mood, file.split('/').pop(), ((t.frames.length - 1) / t.fps).toFixed(1) + 's');
   }
   for (const [mood, takes] of Object.entries(banks)) {

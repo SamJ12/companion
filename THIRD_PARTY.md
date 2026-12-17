@@ -63,3 +63,5 @@ fonts/familjen-grotesk-latin-600-normal.woff2, SIL Open Font License 1.1. See fo
 - License: Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International.
 - Used for: `beta/gestures/*.json`, gesture motion generated with the published model and converted for the app (`tools/build-gesture-bank.mjs`).
 - Non-commercial use only. A paid or store release needs permission from Ubisoft.
+
+The V6 stance engine also uses short segments of the ZeroEGGS dataset's motion-capture recordings (listening stretches and stance steps), under the same CC BY-NC-ND 4.0 terms.

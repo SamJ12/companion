@@ -2,6 +2,15 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.1.0 · Stance Engine
+
+- Idle phase: the upper-body gestures no longer add the recording's torso sway on top of her idle's own sway (no more double swing).
+- Into the stance: a real recorded step from the Ubisoft motion-capture sessions (stance widens 17 → 27 cm), joined at its closest frame.
+- After talking: five real still moments from the Ubisoft motion-capture sessions (the actor pausing) as standing idles in the stance; arm motion about a fifth of talking.
+- Back to idle: legs from a real recorded step (stance narrows 25 → 15 cm) with a calm upper body, then her idle. No pop at the handover.
+- Feet: retarget skating in the stance reduced by about two thirds.
+- V6.0 stays selectable ("Stance engine · V6.0").
+
 ## V6.0.0 · Stance Engine (test)
 
 - New engine, selectable in Settings → Animation engine ("Stance engine · V6.0"); all older engines stay.

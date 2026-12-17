@@ -191,6 +191,16 @@ export function direct(info, emotion) {
 }
 
 // Full-body clip of a take stretch (V5.8.0 player), used by the V6 stance engine.
+// V6: legs and hips from one take, the rest of the body from another (a step with calm arms)
+export function buildMixedClip(a, legsTake, lf0, upperTake, uf0, count, name) {
+  const LEG = new Set(['hips', 'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes', 'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes']);
+  const legs = buildClip(a, legsTake, lf0, lf0 + count, name), up = buildClip(a, upperTake, uf0, uf0 + count, name + '_u');
+  const h = a.vrm.humanoid, legNames = new Set([...LEG].map(n => h.getNormalizedBoneNode(n)?.name).filter(Boolean));
+  const keep = t => legNames.has(t.name.split('.')[0]);
+  legs.tracks = [...legs.tracks.filter(keep), ...up.tracks.filter(t => !keep(t))];
+  legs.resetDuration?.();
+  return legs;
+}
 export function buildClip(a, take, f0, f1, name) {
   const rig = fit(a), { Q } = rig, fix = shoulderFix(rig, take);
   const any = Object.values(a.clips).find(c => c.tracks.some(t => t.name.endsWith('.quaternion')) && c.tracks.some(t => t.name.endsWith('.position')));
@@ -306,6 +316,7 @@ for (const side of ['left', 'right']) {
 Object.assign(LAYER, { spine: { w: 1, delay: 0 }, chest: { w: 1, delay: 0 }, upperChest: { w: 1, delay: 0 }, neck: { w: 1, delay: .03 }, head: { w: 1, delay: .05 } });
 // V5.8.3 profile, kept selectable in Settings: upper body turned down, energy-scaled strength, arm cap always on.
 const V583 = { spine: .4, chest: .55, upperChest: .55, neck: .4, head: .3, leftShoulder: .85, rightShoulder: .85 };
+const TORSO6 = new Set(['spine', 'chest', 'upperChest', 'neck', 'head']);
 const isV583 = a => a?.gestureProfile === 'v583';
 const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const FADE_IN = .5, FADE_OUT = .9;
@@ -342,19 +353,25 @@ export function update(a, dt) {
     l.weight = smooth(l.age / FADE_IN) * (l.exit == null ? 1 : 1 - smooth(l.exit / FADE_OUT));
   }
   s.layers = s.layers.filter(l => l.exit == null || l.exit < FADE_OUT + .2);
-  if (!s.layers.length) return;
+  if (!s.layers.length) { s.mean?.clear(); return; }
   // her sideways axis (toward her left), horizontal, from the shoulder joints
   const lu = h.getNormalizedBoneNode('leftUpperArm'), ru = h.getNormalizedBoneNode('rightUpperArm');
   if (lu && ru) { s.across ??= lu.position.clone(); s.vR ??= lu.position.clone(); lu.getWorldPosition(s.across).sub(ru.getWorldPosition(s.vR)); s.across.y = 0; s.across.normalize(); }
   else s.across ??= new (h.getNormalizedBoneNode('hips').position.constructor)(1, 0, 0);
   // V5.9.1: the arm cap only acts during stretches flagged as penguin poses; everywhere else arms move freely.
-  s.v583 = isV583(a); s.penguin = s.v583 ? 1 : 0;
+  s.v583 = isV583(a); s.v6 = a.gestureProfile === 'v6'; s.mean ??= new Map(); s.penguin = s.v583 ? 1 : 0;
   if (!s.v583) for (const l of s.layers) { const o = l.take.odd[Math.min(l.take.odd.length - 1, Math.floor(l.frame / 30))] || 0; s.penguin = Math.max(s.penguin, l.weight * smooth((o - 10) / 20)); }
   for (const [n, cfg] of Object.entries(LAYER)) {
     if (!rig.bones.includes(n)) continue;
     const node = h.getNormalizedBoneNode(n); if (!node) continue;
     if (!s.saved.has(node)) s.saved.set(node, node.quaternion.clone());
-    const base = s.saved.get(node), q = T.copy(base);
+    let base = s.saved.get(node); const q = T.copy(base);
+    // V6: the torso takes the recording's sway instead of adding it to her idle's own sway (no double swing):
+    // the recording's offsets go on a slowly averaged idle torso.
+    if (s.v6 && TORSO6.has(n)) {
+      const m = s.mean.get(n); if (!m) s.mean.set(n, base.clone()); else m.slerp(base, 1 - Math.exp(-dt / 4));
+      base = s.mean.get(n);
+    }
     for (const l of s.layers) {
       const wIn = smooth((l.age - cfg.delay) / FADE_IN), wOut = l.exit == null ? 1 : 1 - smooth((l.exit - cfg.delay * .5) / FADE_OUT);
       const w = (s.v583 ? V583[n] ?? cfg.w : cfg.w) * wIn * wOut;

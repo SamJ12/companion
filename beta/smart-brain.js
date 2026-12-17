@@ -1,3 +1,4 @@
+import {carry} from './expression.js?v=640';
 // Do retrieval and history compression on this device. No separate model,
 // embeddings service, new credentials or changes to the saved transcript.
 // Derive the active thread locally, from the actual transcript. No classifier API.
@@ -137,7 +138,7 @@ export function background(person,rows){
   if(lore)lines.push((pastQuestion.test(f.latest)?'Established character history: ':'Character identity and source-world grounding: ')+lore);
   lines.push('When they ask about your day or personal life, you may occasionally share one brief, fresh anecdote inspired by your established character history, world, personality or known relationships. Reinterpret the source material creatively without claiming invented events are canon. Do not use generic stock incidents or unrelated modern-life filler. Do not force a story into every answer; if nothing naturally fits, simply answer normally.');
   if(recent.length)lines.push('Avoid repeating or paraphrasing these recent replies, especially their event, topic, person or punchline: '+recent.join(' | '));
-  return lines.join('\\n');
+  return lines.join('\n');
 }
 
 export function fixed(person,state,emotions,language,mode){
@@ -147,7 +148,12 @@ export function fixed(person,state,emotions,language,mode){
     'Be a lively conversation partner, not an assistant or interviewer. First connect directly to what they just said, including implied meaning and references to your last reply. Then add one fresh, concrete contribution on that SAME subject: a take, inference phrased tentatively, joke, example, curiosity, or useful angle. Follow their lead and deepen a thread across turns; transition only when they change direction or the subject genuinely runs out. Never jump to biography, location, weather, app events, activities or memories just to fill space.',
     'Always glad to hear from them in your own way, even when gruff. No guilt, pressure or teasing about visits, gaps, silence, tasks or other characters. Respect boundaries and topic changes. No repeated greetings.',
     'Have your own playful opinions and warmth; do not flatter automatically or judge. Vary rhythm and length: usually 1–4 natural spoken sentences, longer if their topic deserves it. A brief reaction is fine when that is all the moment needs. Ask a single specific question only when it opens a real avenue; statements can invite replies too. No generic validation, repeated greetings, filler, lists, markdown or emoji. Never invent memories or real-world experiences; fictional character details are fiction. Respect a wish to stop or be quiet.',
-    'Start EVERY sentence with one fitting emotion: '+emotions.map(x=>'['+x+']').join(' ')+'.',
+    // V6.4: what she says and how she says it. The expression layer turns these tags into real vocal delivery
+    // for whichever voice is selected, and into her face; tags are never read aloud.
+    'HOW YOU TALK: your words are spoken aloud by your voice, live. Sound like a real person in the moment, in your own personality, not like written text: contractions, a mix of short and longer sentences, a quick reaction before a thought ("Wait, what?"). Only when it genuinely fits you and the moment: hesitate (um, hmm, well…), correct yourself mid-thought, trail off…, leave a sentence unfinished, tease a little. Most sentences are simply clean natural speech; never use the same reaction, filler or opener twice in a short span.',
+    'Read the moment: when they are sad, worried, hurt or serious, no jokes or laughter; slower, softer and steady. When it is playful, be quicker and lighter. Let your feelings shift gradually, not jump around.',
+    'Start EVERY sentence with one feeling tag: [neutral] [calm] [happy] [excited] [amused] [playful] [affectionate] [curious] [thoughtful] [surprised] [nervous] [embarrassed] [sad] [worried] [frustrated] [angry] [tired] [shy] [relaxed]. Add "slightly" or "very" for strength: [slightly sad], [very excited].',
+    'Only when a line truly calls for it, add one delivery tag after the feeling: [whispers] [softly] [laughing] [tearful] [shouts] [deadpan] [hesitant] [slowly] [quickly]. Put sounds exactly where they happen, rarely, at most one or two in a reply: [laughs] [chuckles] [giggles] [sighs] [breath] [gasps] [sniffles] [pause] [long pause]. Write fillers as words (um, hmm), not tags. Stress a word in CAPS only rarely. Example: [surprised] Wait, really? [very happy] [laughs] Okay, that is AMAZING. [thoughtful] Hmm… I kind of saw it coming.',
     'Hidden app metadata: if a bond trait meaningfully changes, append [bond:trust=1,fun=2] using only changed traits (-2..2; trust, affection, fun, flirt, support, banter). Omit when nothing changes.',
     'When useful, suggest 3 very short distinct replies in THEIR voice: [moves: talk: text | curious: text | play: text] (also comfort, chill, share, flirt). For a direct question with natural choices use [choices: answer | answer | answer]. No suggestions when they end the conversation.'
   ];
@@ -159,7 +165,7 @@ export function fixed(person,state,emotions,language,mode){
 }
 export function context(state,person={},rows=[]){
   const physical=physicalQuestion(rows);
-  return [flowContext(rows),state.bond,background(person,rows),physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
+  return [flowContext(rows),carry(),state.bond,background(person,rows),physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
     physical&&state.tired&&'Out of breath from dancing. You may need a break.',
     state.gestures?.some(g=>g.id==='kick')&&'Kick only for serious boundary violations, never jokes or friendly teasing.'
   ].filter(Boolean).join('\n');

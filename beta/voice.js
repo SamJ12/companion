@@ -3,6 +3,7 @@ import * as motion from './conversation.js?v=631';
 //  1) Device voice (free): speechSynthesis + text-based vowel timeline (re-synced on word boundaries)
 //  2) Cloud voice (user's own key: OpenAI, ElevenLabs, Deepgram, Google AI Studio or Fish Audio): real audio, mouth driven by audio analysis
 import { score, pose, audioTrack } from './articulation.js';
+import * as X from './expression.js?v=640';
 
 export class Voice {
   constructor(avatar) {
@@ -45,24 +46,43 @@ export class Voice {
   played(info) { const f = this.onPlay; this.onPlay = null; if (f) try { f(info); } catch { } }
   async _speak(text, {automatic=false} = {}) {
     this.cancelled = false;
-    const clean = text.replace(/\*[^*]*\*/g, '').trim();
+    // V6.4: tags and metadata are never spoken. The line's Expression says how it is said.
+    const clean = X.strip(text);
     if (!clean) return;
-    // Shouting (caps words, "!!") opens the mouth wider; one "!" a little.
-    this.avatar.loud = /\b[A-Z]{3,}\b/.test(clean) || /!{2,}/.test(clean) ? 1 : /!/.test(clean) ? 0.4 : 0;
+    const e = this.lineExpr(clean);
+    this.current = e;
+    // a natural beat between lines (longer after a question, a trailing "…" or a change of feeling)
+    if (e.gap) { await new Promise(r => setTimeout(r, e.gap * 1000)); if (this.cancelled) return; }
+    // Shouting opens the mouth wider; one "!" a little; whispering keeps it small.
+    this.avatar.loud = e.delivery === 'loud' || /!{2,}/.test(clean) ? 1 : e.delivery === 'whisper' ? 0 : /!/.test(clean) || e.emphasis.length ? 0.4 : 0;
+    // the face's laugh reaction (animation side) for a laugh the voice performs, not only for "haha" in the text
+    if (!this.pendingReaction && (e.events.some(v => /laugh|chuckle|giggle/.test(v.type)) || e.delivery === 'laughing')) this.pendingReaction = 'laugh';
+    this.avatar.expr = e;
+    // A line whose voice is already being fetched is a reply line, not a pre-recorded one: skip the device lookup
+    // (it can take a second). Otherwise the lookup runs during the pause before the line.
+    const ahead = !this.muted && this.pre?.has(this.preKey(e.text, this.tone, e));
+    const keptP = ahead ? Promise.resolve(null) : this.kept(clean).catch(() => null);
     // The phone's robot voice only plays when it was chosen on purpose. Text only, muted, or a cloud voice that
     // failed: no sound at all, her lips just move along with the caption.
-    if (!this.muted && this.cfg.engine === 'device') return this.speakDevice(clean,automatic);
+    if (!this.muted && this.cfg.engine === 'device') return this.speakDevice(e.text,automatic,e);
     // Warm Web Audio while the actual voice is being fetched or decoded.
     // Do not discard audio based on a suspended context before TTS is ready.
     if (automatic) this.prepareAutomaticAudio();
-    const kept = await this.kept(clean).catch(() => null);
+    const kept = await keptP;
     if (this.cancelled) return;
     if (kept) return this.playAnalysed(kept, clean, automatic);
     if (!this.muted && this.cfg.engine !== 'none') {
-      try { return await this.speakCloud(clean, automatic); }
+      try { return await this.speakCloud(e.text, automatic, e); }
       catch (e) { this.onError && this.onError(e); }
     }
     return this.mouthOnly(clean);
+  }
+
+  // The Expression for the line being spoken: the one the reply loop set, else read from the text itself.
+  lineExpr(clean) {
+    const e = this.expr;
+    if (e && X.strip(e.text) === clean) return e;
+    return X.fromText(clean, this.tone || 'neutral');
   }
 
   // No fake gestures, silent audio tricks, or extra permissions prompts.
@@ -211,7 +231,9 @@ export class Voice {
     });
   }
 
-  async speakDevice(text,automatic=false) {
+  async speakDevice(text,automatic=false,e=null) {
+    const prosody = e ? X.device(e) : { text, rate: 1, pitch: 1, volume: 1 };
+    text = prosody.text;
     if(!automatic)this.avatar.setTalking(true);
     const ctl = {};
     if (this.gate) { const g = this.gate; this.gate = null; await g; }
@@ -221,7 +243,7 @@ export class Voice {
       const u = new SpeechSynthesisUtterance(text);
       const v = this.voices().find(v => v.voiceURI === this.cfg.voiceURI) || this.pickDefault();
       if (v) u.voice = v;
-      u.rate = this.cfg.rate; u.pitch = this.cfg.pitch;
+      u.rate = Math.max(0.5, Math.min(2, this.cfg.rate * prosody.rate)); u.pitch = Math.max(0, Math.min(2, this.cfg.pitch * prosody.pitch)); u.volume = prosody.volume;
       ctl.waitEnd = true;
       const done = new Promise(r => { u.onend = u.onerror = () => { ctl.ended = true; r(); }; });
       u.onboundary = e => ctl.sync && ctl.sync(e.charIndex);
@@ -239,7 +261,7 @@ export class Voice {
       if(automatic)this.avatar.setTalking(true);
       // Safety: if the engine never fires onend, don't hang
       const guard = new Promise(r => setTimeout(() => { ctl.ended = true; r(); }, 2000 + text.length * 140));
-      await Promise.all([this.animate(text, this.cfg.rate, ctl), Promise.race([done, guard])]);
+      await Promise.all([this.animate(text, this.cfg.rate * prosody.rate, ctl), Promise.race([done, guard])]);
     } else {
       if(automatic)this.avatar.setTalking(true);
       await this.animate(text, 1, ctl);
@@ -263,12 +285,22 @@ export class Voice {
 
   // ElevenLabs with timestamps: we know exactly when every letter is spoken, so the mouth shapes each sound in sync.
   async speakEleven(text, automatic=false) { const r = await this.fetchEleven(text); if (this.cancelled) return; return r.al ? this.playEleven(r.buf, r.al, text, automatic) : this.playAnalysed(r.buf, text, automatic); }
-  async fetchEleven(text) {
-    const res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(this.cfg.elevenVoice || 'cgSgspJ2msm6clMCkdW9') + '/with-timestamps', {
-      method: 'POST', headers: { 'xi-api-key': this.cfg.elevenKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true } }),
-    });
-    if (!res.ok) { let d = ''; try { const j = await res.json(); d = j.detail?.message || j.detail?.status || JSON.stringify(j.detail || j).slice(0, 140); } catch { } throw new Error(res.status + (d ? ': ' + d : '')); }
+  // V6.4: Eleven v4 Turbo performs audio tags ([laughs], [whispers], [sighs]) with the user's own voice. An account or
+  // voice that can't use it falls back to v3, then to Multilingual v2 (plain line, expressive voice settings).
+  async fetchEleven(text, e = X.fromText(text, this.tone || 'neutral')) {
+    const chain = ['eleven_v4_turbo', 'eleven_v3', 'eleven_multilingual_v2'];
+    let res, d = '';
+    for (let k = Math.max(0, chain.indexOf(this.cfg.elevenModel)); k < chain.length; k++) {
+      const body = X.eleven(e, { model: chain[k], flirty: this.flirty });
+      res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(this.cfg.elevenVoice || 'cgSgspJ2msm6clMCkdW9') + '/with-timestamps', {
+        method: 'POST', headers: { 'xi-api-key': this.cfg.elevenKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) { this.cfg.elevenModel = chain[k]; break; }
+      d = ''; try { const j = await res.json(); d = j.detail?.message || j.detail?.status || JSON.stringify(j.detail || j).slice(0, 140); } catch { }
+      if (![400, 403, 404, 422].includes(res.status) || k === chain.length - 1) break;   // bad key, quota, rate limit: same on every model
+    }
+    if (!res.ok) throw new Error(res.status + (d ? ': ' + d : ''));
     const j = await res.json();
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const bin = Uint8Array.from(atob(j.audio_base64), c => c.charCodeAt(0)).buffer;
@@ -276,7 +308,8 @@ export class Voice {
     return { buf, al: j.alignment || j.normalized_alignment || null };
   }
   async playEleven(buf, al, text, automatic=false) {
-    const chars = al.characters, st = al.character_start_times_seconds, en = al.character_end_times_seconds, s = chars.join('');
+    // audio tags take time in the audio but move no lips and show no caption
+    const chars = al.characters, st = al.character_start_times_seconds, en = al.character_end_times_seconds, s = X.silenceTags(chars.join(''));
     if (!st || !en || st.length !== s.length || en.length !== s.length) return this.playAnalysed(buf, text, automatic);
     const plan = score(s, 14, st, en);
     if (this.gate) { const g = this.gate; this.gate = null; await g; }
@@ -310,12 +343,17 @@ export class Voice {
   // Deepgram Aura-2. Its REST API blocks browser calls (no CORS), so we use the WebSocket, which accepts the
   // key as a subprotocol. Audio comes back as raw 16-bit PCM chunks; we collect them, then play with audio lip-sync.
   async speakDeepgram(text, automatic=false) { const buf = await this.fetchDeepgram(text); if (this.cancelled) return; return this.playAnalysed(buf, text, automatic); }
-  async fetchDeepgram(text) {
-    const rate = 24000, model = this.cfg.deepgramVoice || 'aura-2-thalia-en';
+  // V6.4: speaking rate follows the line's pacing (English and Spanish Aura-2 voices); refused once -> never again.
+  async fetchDeepgram(text, speed = null) {
+    if (speed > 0 && !this.cfg.deepgramNoSpeed) {
+      try { return await this.fetchDeepgram(text, -speed); }
+      catch (e) { if (this.cancelled) throw e; const buf = await this.fetchDeepgram(text); this.cfg.deepgramNoSpeed = true; return buf; }
+    }
+    const rate = 24000, model = this.cfg.deepgramVoice || 'aura-2-thalia-en', pace = speed < 0 ? '&speed=' + (-speed) : '';
     if (!this.cfg.deepgramKey) throw new Error('no Deepgram key');
     const chunks = await new Promise((ok, bad) => {
       const parts = []; let done = false;
-      const ws = new WebSocket(`wss://api.deepgram.com/v1/speak?model=${encodeURIComponent(model)}&encoding=linear16&sample_rate=${rate}`, ['token', this.cfg.deepgramKey]);
+      const ws = new WebSocket(`wss://api.deepgram.com/v1/speak?model=${encodeURIComponent(model)}&encoding=linear16&sample_rate=${rate}${pace}`, ['token', this.cfg.deepgramKey]);
       ws.binaryType = 'arraybuffer';
       const finish = (err) => { if (done) return; done = true; clearTimeout(guard); try { ws.send(JSON.stringify({ type: 'Close' })); } catch { } try { ws.close(); } catch { } err ? bad(err) : ok(parts); };
       const guard = setTimeout(() => finish(parts.length ? null : new Error('timed out')), 15000 + text.length * 60);
@@ -340,15 +378,23 @@ export class Voice {
   // Google AI Studio (Gemini TTS). One request returns raw 16-bit PCM as base64; newest model first,
   // falling back to older ones if a model name isn't available on this key.
   async speakGoogle(text, automatic=false) { const buf = await this.fetchGoogle(text); if (this.cancelled) return; return this.playAnalysed(buf, text, automatic); }
-  async fetchGoogle(text) {
+  // V6.4: each Gemini model gets the expression in the form it understands (3.8: style annotation + <vocal events>,
+  // 3.1: [audio tags], older: the plain line). A model that refuses the expressive request is asked once plainly.
+  async fetchGoogle(text, e = X.fromText(text, this.tone || 'neutral')) {
     const key = this.cfg.googleKey; if (!key) throw new Error('no Google AI Studio key');
     const models = [this.cfg.googleModel, 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'].filter((m, i, a) => m && a.indexOf(m) === i);
     let j, lastErr;
     for (const model of models) {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const g = this.cfg.googlePlain ? { text: X.plain(e) } : X.gemini(e, { model, flirty: this.flirty });
+      const ask = part => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: this.cfg.googleVoice || 'Kore' } } } } }),
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [part] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: this.cfg.googleVoice || 'Kore' } } } } }),
       });
+      let res = await ask(g.style ? { text: g.text, speech_metadata: { style: g.style } } : { text: g.text });
+      if (res.status === 400 && (g.style || g.text !== X.plain(e))) {
+        const plainRes = await ask({ text: X.plain(e) });
+        if (plainRes.ok) { this.cfg.googlePlain = true; res = plainRes; }
+      }
       if (res.ok) { j = await res.json(); this.cfg.googleModel = model; break; }
       let d = ''; try { const e = await res.json(); d = e.error?.message || ''; } catch { }
       lastErr = new Error(res.status + (d ? ': ' + d.slice(0, 140) : ''));
@@ -382,31 +428,32 @@ export class Voice {
 
   // V5.9: every voice is fetched and played in two steps, so the next line's audio can be fetched while she is
   // still saying this one (prefetch). One request per line, as before; the gap between lines disappears.
-  preKey(text, tone = this.tone) { const c = this.cfg; return [c.engine, c.elevenVoice, c.openaiVoice, c.deepgramVoice, c.googleVoice, c.fishVoice, tone || '', this.flirty ? 1 : 0, text].join('|'); }
-  async prepareCloud(text) {
-    if (this.cfg.engine === 'deepgram') return { buf: await this.fetchDeepgram(text) };
-    if (this.cfg.engine === 'google') return { buf: await this.fetchGoogle(text) };
-    if (this.cfg.engine !== 'fish' && this.cfg.engine !== 'openai') return this.fetchEleven(text);
-    return { buf: await this.decode(await this.fetchCloud(text)) };
+  preKey(text, tone = this.tone, e = null) { const c = this.cfg; return [c.engine, c.elevenVoice, c.openaiVoice, c.deepgramVoice, c.googleVoice, c.fishVoice, tone || '', this.flirty ? 1 : 0, X.signature(e), text].join('|'); }
+  // V6.4: every voice gets the line's Expression, translated by its adapter (expression.js).
+  async prepareCloud(text, e = X.fromText(text, this.tone || 'neutral')) {
+    if (this.cfg.engine === 'deepgram') { const d = X.deepgram(e, { voice: this.cfg.deepgramVoice || 'aura-2-thalia-en' }); return { buf: await this.fetchDeepgram(d.text, d.speed) }; }
+    if (this.cfg.engine === 'google') return { buf: await this.fetchGoogle(text, e) };
+    if (this.cfg.engine !== 'fish' && this.cfg.engine !== 'openai') return this.fetchEleven(text, e);
+    return { buf: await this.decode(await this.fetchCloud(text, e)) };
   }
-  // Start fetching a line that comes next. Its delivery (tone) is the next line's, not the current one's.
-  prefetch(text, tone) {
-    const clean = (text || '').replace(/\*[^*]*\*/g, '').trim();
+  // Start fetching a line that comes next. Its delivery (tone, expression) is that line's, not the current one's.
+  prefetch(text, tone, e = null) {
+    const clean = X.strip(text);
     if (!clean || this.muted || !this.cfg.engine || ['none', 'device'].includes(this.cfg.engine)) return;
-    const pre = this.pre ??= new Map(), key = this.preKey(clean, tone);
+    const pre = this.pre ??= new Map(), key = this.preKey(clean, tone, e);
     if (pre.has(key)) return;
     const saved = this.tone; this.tone = tone;              // request builders read the tone synchronously
-    let p; try { p = this.prepareCloud(clean); } finally { this.tone = saved; }
+    let p; try { p = this.prepareCloud(clean, e || X.fromText(clean, tone || 'neutral')); } finally { this.tone = saved; }
     p.catch(() => pre.get(key) === p && pre.delete(key));
     pre.set(key, p);
     while (pre.size > 3) pre.delete(pre.keys().next().value);
   }
-  async speakCloud(text,automatic=false) {
-    const key = this.preKey(text), pre = this.pre?.get(key);
+  async speakCloud(text,automatic=false,expr=null) {
+    const key = this.preKey(text, this.tone, expr), pre = this.pre?.get(key);
     if (pre) this.pre.delete(key);
     let ready;
-    try { ready = await (pre || this.prepareCloud(text)); }
-    catch (e) { if (!pre) throw e; ready = await this.prepareCloud(text); }   // a failed prefetch: ask once more now
+    try { ready = await (pre || this.prepareCloud(text, expr || undefined)); }
+    catch (e) { if (!pre) throw e; ready = await this.prepareCloud(text, expr || undefined); }   // a failed prefetch: ask once more now
     if (this.cancelled) return;
     if (ready.al) return this.playEleven(ready.buf, ready.al, text, automatic);
     return this.playAnalysed(ready.buf, text, automatic);
@@ -481,10 +528,13 @@ export class Voice {
     return cue + ' ' + t;
   }
 
-  async fetchCloud(text) {
+  async fetchCloud(text, e = null) {
     let res;
+    const line = e || (this.tone != null ? X.fromText(text, this.tone) : null);
     if (this.cfg.engine === 'fish') {
-      const styled = this.tone !== undefined && this.tone !== null ? this.fishStyle(text) : null;
+      // V6.4: Fish S2 performs free-form [cues] anywhere in the line (feeling, whispering, [laughing], [sigh], [pause]).
+      const styled = line ? X.fish(line, { flirty: this.flirty }) : null;
+      if (line) text = X.plain(line);
       // Fish Audio: paid model first; out of credit (402) -> their free model, so a new key works right away
       if (!this.cfg.fishKey) throw new Error('no Fish Audio key');
       const ref = (this.cfg.fishVoice || '').trim().match(/[0-9a-f]{32}/i)?.[0];
@@ -509,7 +559,8 @@ export class Voice {
     } else {
       res = await fetch('https://api.openai.com/v1/audio/speech', {
         method: 'POST', headers: { Authorization: 'Bearer ' + this.cfg.openaiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: this.cfg.openaiVoice || 'nova', input: text, response_format: 'mp3' }),
+        // V6.4: how she says it goes in "instructions" (feeling, whisper, laugh, sigh, pace, stressed word); never spoken.
+        body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: this.cfg.openaiVoice || 'nova', response_format: 'mp3', ...(line ? X.openai(line, { flirty: this.flirty }) : { input: text }) }),
       });
     }
     if (!res.ok) { let d = ''; try { const j = await res.json(); d = j.detail?.message || j.detail?.status || j.error?.message || JSON.stringify(j.detail || j).slice(0, 140); } catch { } throw new Error(res.status + (d ? ': ' + d : '')); }

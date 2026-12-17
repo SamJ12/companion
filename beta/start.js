@@ -1,9 +1,10 @@
-import * as smart from './smart-brain.js?v=565';
+import * as smart from './smart-brain.js?v=640';
+import * as express from './expression.js?v=640';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=631';
+import { Voice as BaseVoice } from './voice.js?v=640';
 import { updateRollingCaption } from './captions.js?v=555';
-import * as welcome from './welcome.js?v=560';
+import * as welcome from './welcome.js?v=640';
 import {install as installWelcome} from './welcome-bridge.js?v=561';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=580';
@@ -139,8 +140,14 @@ async function launch() {
   // V6.2: the yawn only after a minute without conversation
   replace('{clip:"idle_yawn",when:25,','{clip:"idle_yawn",when:60,');
   // V5.9: while she says one line, the next line's voice is already being fetched (no pause between lines).
+  // V6.4: the next line is fetched with its own expression (delivery), not the current line's; the first line's
+  // fetch starts at once too (no device lookup in front of it).
   replace('for(let f of t){if(e!==Cn)return;we.setEmotion(f.emotion),Yi(f.emotion);',
-    'for(const [betaLine,f] of t.entries()){if(e!==Cn)return;{const next=t[betaLine+1];next&&De.prefetch?.(next.text,next.emotion||"neutral")}we.setEmotion(f.emotion),Yi(f.emotion);');
+    'for(const [betaLine,f] of t.entries()){if(e!==Cn)return;De.flirty=cr()!=="family"&&Yn();for(const next of betaLine?[t[betaLine+1]]:[f,t[1]])next&&De.prefetch?.(next.text,next.emotion||"neutral",next.expr);we.setEmotion(f.emotion,f.expr?.intensity??1),Yi(f.emotion);');
+  // V6.4: the expression layer reads every reply: feeling, delivery, sounds and pauses per line; tags never spoken.
+  replace('let t=E3(i),n=!1', 'let t=betaExpress.lines(E3(betaExpress.pre(i))),n=!1');
+  replace('De.tone=f.emotion||"neutral",De.flirty=cr()!=="family"&&Yn();', 'De.tone=f.emotion||"neutral",De.expr=f.expr||null,De.flirty=cr()!=="family"&&Yn();');
+  replace(',De.tone=null,!p&&e===Cn', ',De.tone=null,De.expr=null,!p&&e===Cn');
   replace('var Nd=class{constructor(e){this.avatar=e,this.cfg','var Nd=betaVoice,unusedVoice=class{constructor(e){this.avatar=e,this.cfg');
   replace('var Go=["aa","ih","ou","ee","oh"]','var Go=["aa","ih","ou","ee","oh",...Object.keys(betaShapes)]');
   replace('var yT={aa:/viseme','var yT={...betaShapes,aa:/viseme');
@@ -202,8 +209,8 @@ async function launch() {
   window.__betaBootStage='Reading saved settings';
   const profile = await openBrainStore();
   window.__betaBootStage='Starting app';
-  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile,betaSmart,betaCaption){\n',code,'\n}'],{type:'text/javascript'}));
-  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile,smart,updateRollingCaption); }
+  const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile,betaSmart,betaCaption,betaExpress){\n',code,'\n}'],{type:'text/javascript'}));
+  try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile,smart,updateRollingCaption,express); }
   finally { URL.revokeObjectURL(url); }
   const avatar=window.__av, engine=document.querySelector('#anim-engine');
   if(avatar && engine){
@@ -278,7 +285,7 @@ async function launch() {
       showState();if(chk)chk.onchange=()=>{try{settings.setItem('showAnimState',chk.checked?'1':'0');}catch{}showState();};
       setInterval(()=>{if(box.hidden)return;const l=stanceFlow.label(avatar);if(!l){box.textContent='';box.style.display='none';return;}box.style.display='';box.dataset.tone=l.tone;box.innerHTML='';box.append(l.text);const sm=document.createElement('small');sm.textContent=l.sub||'';box.append(sm);},150);
     }
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.3.1 · Clean Motion';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.4.0 · Living Voice';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

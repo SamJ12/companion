@@ -2,6 +2,18 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.4.0 · Living Voice
+
+- New expression layer (beta/expression.js) between the AI and the voice, the same for every AI provider. The AI writes what she feels and how she says it ([very excited], [whispers], [laughs], [sighs], [pause]…); each line becomes: words, feeling, strength, delivery, sounds at their exact place, stressed word, pace, and the beat before the line.
+- Every voice performs it in its own way: ElevenLabs on Eleven v4 Turbo with real audio tags (falls back to v3, then Multilingual v2 with expressive settings, and remembers), Fish Audio with inline cues, OpenAI with delivery instructions, Gemini 3.8 with a style note and vocal events (3.1: audio tags), Deepgram with speaking rate, the phone voice with rate, pitch and volume. Your voice choice is kept.
+- Tags are never spoken or shown: every unknown tag is dropped before the voice and the captions.
+- She talks more like a person: occasional hesitations, self-corrections, trailing off, quick reactions, in her own personality; no jokes or laughs when the moment is serious; never the same sound twice in a row, a laugh not in every reply.
+- Her mood carries into the next reply and changes gradually; it fades after a few minutes.
+- Natural rhythm: a short beat between lines, longer after a question, a "…" or a change of feeling.
+- Faster: her first line's voice is fetched at once and a slow on-device lookup no longer sits in front of every line (test, 0.9 s voice service: first voice about 0.9 s sooner, line to line 2.0 s → 1.6 s including the new beats).
+- The face's laugh reaction now also follows a laugh the voice performs.
+- For the animation side: the avatar carries the current line's expression (avatar.expr), and setEmotion gets its strength.
+
 ## V6.3.1 · Clean Motion
 
 - State 2 never uses the two clips recorded in the stiff "Neutral 0" style (calm05, calm13): about a third of each was the actor frozen with arms dead straight (the "soldier" pose).

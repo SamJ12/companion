@@ -1,4 +1,4 @@
-import {focus} from './smart-brain.js?v=557';
+import {focus} from './smart-brain.js?v=640';
 // Pick a single opening for this character. All clocks and topic cooldowns
 // stay on the device. Only the chosen conversational detail goes to the writer.
 const hour=3600000, day=24*hour;

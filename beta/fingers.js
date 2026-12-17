@@ -28,6 +28,8 @@ const thumb={
 export const shapes={
   // Palm-up offering: index almost straight, a clear cascade, thumb out wide.
   offer:{c:[[7,10,5],[13,18,9],[21,28,13],[29,36,18]],s:[12,3,-9,-22],t:thumb.wide},
+  // Single offering palm: thumb lifted high off the palm, soft cascade.
+  offerUp:{c:[[10,18,10],[20,30,16],[28,38,20],[36,44,24]],s:[6,0,-6,-12],t:[[.15,-.6,.78],[.2,-.6,.77],[.25,-.55,.8]]},
   // Raised "this one": index and thumb long, the others folded softly.
   lpoint:{c:[[6,9,4],[34,52,26],[50,70,32],[58,74,34]],s:[8,0,-5,-10],t:thumb.wide},
   // Casual pointing: index extended, the rest curled loosely (not a fist).

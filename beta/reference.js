@@ -25,7 +25,9 @@ const HOME={p:[.26,-.63,.36],f:[-.35,-.25,.9],n:[-.55,.78,-.1],hand:'home',pole:
 // a little toward the listener), as in the reference sheet.
 export const poses={
   offer:{title:'Offer · one open palm',
-    lead:{p:[.39,-.5,.5],f:[.6,.28,.75],n:[.02,.95,-.3],hand:'offer',pole:TUCK},
+    // In front of the body, elbow just outside the waist (clear of body
+    // contact), fingers across the body so the palm can open up toward you.
+    lead:{p:[.12,-.5,.58],f:[-.75,-.35,.45],n:[.05,.75,.65],hand:'offerUp',pole:[.9,-1,.05]},
     other:null,
     head:{tilt:.05,turn:.05,nod:-.02},speed:7.5},
   aside:{title:'Over there · raised hand and point',

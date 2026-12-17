@@ -2,6 +2,17 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.2.0 · Two States
+
+- New engine "Stance engine · V6.2" (V6.1 and V6.0 stay selectable).
+- State 1 (no conversation, or a calm one): her own idle. While she talks, upper-body gestures on top: one hand for calm lines (mostly the right; the other arm stays relaxed on her idle), both hands for intense ones.
+- State 1: her chest stays upright over the idle's hip sway (side lean about 10° → 2.5°); about 1 line in 20 keeps a little more sway.
+- State 2 only during a conversation: after about 7 s of her talking, or right away on an intense line. Ubisoft full-body clips untouched.
+- State 2 between lines: her own idle re-posed into the Ubisoft stance (legs and hips only; breathing, arms, head as recorded).
+- Back to state 1 after 3 calm lines in a row, or after 10 s without talk.
+- Into state 2: legs from a real recorded step, upper body talking in her current mood. Back: legs from a real recorded step, upper body her idle.
+- The yawn only after a minute without conversation; an idle moment (yawn, nails) is never cut when she starts talking: her gestures start when it ends.
+
 ## V6.1.0 · Stance Engine
 
 - Idle phase: the upper-body gestures no longer add the recording's torso sway on top of her idle's own sway (no more double swing).

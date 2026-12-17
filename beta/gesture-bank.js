@@ -316,6 +316,7 @@ for (const side of ['left', 'right']) {
 Object.assign(LAYER, { spine: { w: 1, delay: 0 }, chest: { w: 1, delay: 0 }, upperChest: { w: 1, delay: 0 }, neck: { w: 1, delay: .03 }, head: { w: 1, delay: .05 } });
 // V5.8.3 profile, kept selectable in Settings: upper body turned down, energy-scaled strength, arm cap always on.
 const V583 = { spine: .4, chest: .55, upperChest: .55, neck: .4, head: .3, leftShoulder: .85, rightShoulder: .85 };
+const SIDEBEND = new Set(['spine', 'chest', 'upperChest']);
 const TORSO6 = new Set(['spine', 'chest', 'upperChest', 'neck', 'head']);
 const isV583 = a => a?.gestureProfile === 'v583';
 const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -327,7 +328,7 @@ const st = a => { let s = states.get(a.vrm); if (!s) states.set(a.vrm, s = { rec
 function addLayer(s, sel) {
   for (const l of s.layers) if (l.exit == null) l.exit = 0;     // the previous gesture hands over
   s.layers.push({ take: sel.take, frame: sel.o * 30, age: 0, exit: null, strength: sel.strength ?? 1,
-    end: Math.min(sel.take.n - 2, (sel.o + sel.span) * 30), weight: 0 });
+    end: Math.min(sel.take.n - 2, (sel.o + sel.span) * 30), weight: 0, arms: sel.arms || null });
 }
 
 // Put back the joints the layer changed, before the mixer runs (fingers are outside the base engine's cache).
@@ -359,22 +360,19 @@ export function update(a, dt) {
   if (lu && ru) { s.across ??= lu.position.clone(); s.vR ??= lu.position.clone(); lu.getWorldPosition(s.across).sub(ru.getWorldPosition(s.vR)); s.across.y = 0; s.across.normalize(); }
   else s.across ??= new (h.getNormalizedBoneNode('hips').position.constructor)(1, 0, 0);
   // V5.9.1: the arm cap only acts during stretches flagged as penguin poses; everywhere else arms move freely.
-  s.v583 = isV583(a); s.v6 = a.gestureProfile === 'v6'; s.mean ??= new Map(); s.penguin = s.v583 ? 1 : 0;
+  s.v583 = isV583(a); s.v6 = a.gestureProfile === 'v62'; s.mean ??= new Map(); s.penguin = s.v583 ? 1 : 0;
   if (!s.v583) for (const l of s.layers) { const o = l.take.odd[Math.min(l.take.odd.length - 1, Math.floor(l.frame / 30))] || 0; s.penguin = Math.max(s.penguin, l.weight * smooth((o - 10) / 20)); }
   for (const [n, cfg] of Object.entries(LAYER)) {
     if (!rig.bones.includes(n)) continue;
     const node = h.getNormalizedBoneNode(n); if (!node) continue;
     if (!s.saved.has(node)) s.saved.set(node, node.quaternion.clone());
     let base = s.saved.get(node); const q = T.copy(base);
-    // V6: the torso takes the recording's sway instead of adding it to her idle's own sway (no double swing):
-    // the recording's offsets go on a slowly averaged idle torso.
-    if (s.v6 && TORSO6.has(n)) {
-      const m = s.mean.get(n); if (!m) s.mean.set(n, base.clone()); else m.slerp(base, 1 - Math.exp(-dt / 4));
-      base = s.mean.get(n);
-    }
+
     for (const l of s.layers) {
       const wIn = smooth((l.age - cfg.delay) / FADE_IN), wOut = l.exit == null ? 1 : 1 - smooth((l.exit - cfg.delay * .5) / FADE_OUT);
-      const w = (s.v583 ? V583[n] ?? cfg.w : cfg.w) * wIn * wOut;
+      // V6.2: one-hand lines keep the other arm on her idle (relaxed at her side)
+      const side = l.arms && (n.startsWith('left') ? 'left' : n.startsWith('right') ? 'right' : null);
+      const w = (s.v583 ? V583[n] ?? cfg.w : cfg.w) * wIn * wOut * (side ? l.arms[side] : 1);
       if (w <= 0) continue;
       // offset of the recording from its resting pose at this moment (between frames, for smooth 60 fps)
       const f = Math.floor(l.frame), k = l.frame - f;
@@ -382,6 +380,9 @@ export function update(a, dt) {
       localAt(a, rig, l.take, n, l.take.restFrame, R);
       D.copy(R.invert()).multiply(L);
       if (l.strength < .999 && !cfg.finger) D.copy(I.identity().slerp(D, l.strength));
+      // V6.2 hybrid phase: no sideways lean of the spine (in the recording the hips shift with it; on her idle hips
+      // it reads as a side stretch). Forward/back and turning motion stay.
+      if (s.v6 && SIDEBEND.has(n)) { const len = Math.hypot(D.z, D.w); if (len > 1e-6) { I.set(0, 0, -D.z / len, D.w / len); D.multiply(I); } }
       // added on top of her idle pose, blended by this joint's weight
       L2.copy(base).multiply(D);
       q.slerp(L2, w);
@@ -437,7 +438,7 @@ export function begin(a, info) {
   if (!takes) return;
   clearTimeout(s.endT);
   const sel = pick(a, s, takes, line);
-  if (sel) addLayer(s, sel);
+  if (sel) { sel.arms = info.arms || null; addLayer(s, sel); }
 }
 // Speech ended: the gesture fades out from its next calm moment (within ~0.6 s), back onto her idle.
 export function end(a) {

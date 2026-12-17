@@ -136,9 +136,25 @@ export function encodeTake(t) {
     keep.forEach((k, i) => { const q = qs[k]; val.set([q.x, q.y, q.z, q.w].map(x => Math.round(x * 32767)), i * 4); });
     tracks[n] = { k: b64(idx), q: b64(val) };
   }
+  // Odd poses: arms spread out to the sides (upper arm lifted sideways, or forearm pointing straight out),
+  // the "penguin" look. Stored as the share of such frames per second; the app avoids those stretches.
+  const secs = Math.ceil(t.frames.length / 30), odd = new Uint8Array(secs), cnt = new Uint16Array(secs);
+  const X = new THREE.Vector3();
+  t.frames.forEach((f, i) => {
+    let bad = false;
+    for (const [side, sgn] of [['left', 1], ['right', -1]]) {
+      const up = X.set(1, 0, 0).applyQuaternion(f.G[side + 'UpperArm']);
+      const lat = Math.atan2(up.x * sgn, -up.y) * 180 / Math.PI;
+      if (lat > 40 && Math.abs(up.z) < .5) bad = true;
+      const lo = X.set(1, 0, 0).applyQuaternion(f.G[side + 'LowerArm']);
+      if (lo.x * sgn > .72 && Math.abs(lo.y) < .5) bad = true;
+    }
+    if (bad) cnt[i / 30 | 0]++;
+  });
+  for (let k = 0; k < secs; k++) odd[k] = Math.round(100 * cnt[k] / 30);
   const hk = reduceVec(t.hip, 0.0015), hv = new Int16Array(hk.length * 3);
   hk.forEach((k, i) => hv.set(t.hip[k].map(x => Math.round(x * 16000)), i * 3));
-  return { frames: t.frames.length, tracks, hip: { k: b64(Uint16Array.from(hk)), p: b64(hv) } };
+  return { frames: t.frames.length, tracks, hip: { k: b64(Uint16Array.from(hk)), p: b64(hv) }, odd: b64(odd) };
 }
 
 if (process.argv[1].endsWith('build-gesture-bank.mjs')) {

@@ -21,3 +21,15 @@ for(const mood of MOODS){
   }
 }
 console.log('Gesture bank checks passed');
+import {direct} from '../gesture-bank.js';
+const line=(text,duration,extra={})=>direct({text,duration,question:/\?/.test(text),...extra},'neutral');
+assert(line('Okay.',.8).quiet,'short reply stays quiet');
+assert(line('Hey there!',1.1).quiet,'greeting stays quiet');
+assert(line('Sure',1.4,{intent:{quiet:true}}).quiet,'intent quiet');
+const calm=line('It was a quiet afternoon by the river, nothing special.',4.2);
+const excited=direct({text:'That was really amazing, I absolutely loved every second of it!',duration:4.2,plan:{gestures:[{t:1,p:.9},{t:2.5,p:.85}],beats:[]}},'happy');
+assert(!calm.quiet&&!excited.quiet);
+assert(excited.energy>calm.energy+.2,'excited lines are livelier');
+assert(excited.strength>=calm.strength);
+assert.equal(excited.accents.length,2);
+console.log('Director checks passed');

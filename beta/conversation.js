@@ -2,7 +2,7 @@ import {glance,eyeShift,followCamera,idleEyes} from './attention.js?v=flow53';
 export {normalizeTracks,settleClip} from './attention.js?v=flow53';
 import {intention,schedule,articulate,startAct,names as naturalNames,solve,getArms,shapeHand} from './gestures.js?v=570';
 import * as reference from './reference.js?v=580';
-import * as gestures from './gesture-bank.js?v=580';
+import * as gestures from './gesture-bank.js?v=581';
 import {pace} from './choreography.js?v=550';
 import {wideAmount,steadyTorso} from './stance.js?v=580';
 // Gesture previews for both engines; ids never collide (reference ids are prefixed).
@@ -93,7 +93,10 @@ export function plan(text,duration,emotion,buffer,starts){
 export function begin(a,text,duration,buffer,starts){
   if(!a.flow||!a.vrm)return;
   // V5.8: the speech-to-gesture engine owns the body while she talks.
-  if(a.gestureSet==='gesture'){gestures.begin(a,text,duration,/[?？]/.test(text));return;}
+  if(a.gestureSet==='gesture'){
+    gestures.begin(a,{text,duration,question:/[?？]/.test(text),plan:plan(text,duration,a.emotion,buffer,starts),intent:intention(text,duration,a.emotion,starts)});
+    return;
+  }
   const s=state(a);
   s.line=plan(text,duration,a.emotion,buffer,starts);
   Object.assign(s.line,intention(text,duration,a.emotion,starts));

@@ -61,13 +61,23 @@ export function expand(take) {
     const t = (f - hk[j]) / Math.max(1, hk[j + 1] - hk[j]);
     for (let c = 0; c < 3; c++) hip[f * 3 + c] = (hp[j * 3 + c] + (hp[(j + 1) * 3 + c] - hp[j * 3 + c]) * t) / 16000;
   }
-  // arm motion energy per second, to start a line on lively stretches rather than on a pause
-  const energy = new Float32Array(Math.ceil(n / 30));
+  // Arm speed per frame (smoothed): how much she is gesturing at each moment.
+  const raw = new Float32Array(n);
   for (const bone of ['leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand']) {
     const g = G[bone]; if (!g) continue;
-    for (let f = 1; f < n; f++) { const d = Math.abs(g[f * 4] * g[f * 4 - 4] + g[f * 4 + 1] * g[f * 4 - 3] + g[f * 4 + 2] * g[f * 4 - 2] + g[f * 4 + 3] * g[f * 4 - 1]); energy[f / 30 | 0] += Math.acos(Math.min(1, d)); }
+    for (let f = 1; f < n; f++) { const d = Math.abs(g[f * 4] * g[f * 4 - 4] + g[f * 4 + 1] * g[f * 4 - 3] + g[f * 4 + 2] * g[f * 4 - 2] + g[f * 4 + 3] * g[f * 4 - 1]); raw[f] += 2 * Math.acos(Math.min(1, d)) * 30; }
   }
-  return { id: take.id, n, duration: (n - 1) / 30, G, hip, energy };
+  const speed = new Float32Array(n);
+  for (let f = 0; f < n; f++) { let sum = 0, c = 0; for (let k = Math.max(0, f - 3); k <= Math.min(n - 1, f + 3); k++) { sum += raw[k]; c++; } speed[f] = sum / c; }
+  const sorted = Array.from(speed).sort((x, y) => x - y), p90 = sorted[Math.floor(n * .9)] || 1, p55 = sorted[Math.floor(n * .55)] || 0;
+  // Gesture strokes: clear peaks of arm speed, at least 0.35 s apart.
+  const strokes = [];
+  for (let f = 4; f < n - 4; f++) {
+    const v = speed[f]; if (v < p55 || v < speed[f - 1] || v < speed[f + 1]) continue;
+    let peak = true; for (let k = f - 5; k <= f + 5; k++) if (k >= 0 && k < n && speed[k] > v) { peak = false; break; }
+    if (peak && (!strokes.length || f / 30 - strokes.at(-1) > .35)) strokes.push(f / 30);
+  }
+  return { id: take.id, n, duration: (n - 1) / 30, G, hip, speed, p90, strokes };
 }
 
 // ---------- fitting to the character ----------
@@ -135,7 +145,8 @@ function shoulderFix(rig, take) {
   return fix;
 }
 
-export function buildClip(a, take, f0, f1, name) {
+const AMP = ['spine', 'chest', 'upperChest', 'neck', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand'];
+export function buildClip(a, take, f0, f1, name, strength = 1) {
   const rig = fit(a), { Q } = rig, fix = shoulderFix(rig, take);
   const any = Object.values(a.clips).find(c => c.tracks.some(t => t.name.endsWith('.quaternion')) && c.tracks.some(t => t.name.endsWith('.position')));
   const QT = any.tracks.find(t => t.name.endsWith('.quaternion')).constructor, VT = any.tracks.find(t => t.name.endsWith('.position')).constructor;
@@ -156,6 +167,13 @@ export function buildClip(a, take, f0, f1, name) {
       prev.x = L.x; prev.y = L.y; prev.z = L.z; prev.w = L.w;
       v[i * 4] = v0 ? -L.x : L.x; v[i * 4 + 1] = L.y; v[i * 4 + 2] = v0 ? -L.z : L.z; v[i * 4 + 3] = L.w;
     }
+    // Strength: a milder line plays the same motion smaller, around this stretch's own average pose.
+    if (strength < .999 && AMP.includes(n)) {
+      let x = 0, y = 0, z = 0, w = 0;
+      for (let i = 0; i < count; i++) { x += v[i * 4]; y += v[i * 4 + 1]; z += v[i * 4 + 2]; w += v[i * 4 + 3]; }
+      const M = new Q(x, y, z, w).normalize(), T = new Q();
+      for (let i = 0; i < count; i++) { T.fromArray(v, i * 4); M.clone().slerp(T, strength).toArray(v, i * 4); }
+    }
     tracks.push(new QT(node.name + '.quaternion', times, v));
   }
   const hv = new Float32Array(count * 3), hipsNode = h.getNormalizedBoneNode('hips');
@@ -164,6 +182,53 @@ export function buildClip(a, take, f0, f1, name) {
   const clip = new any.constructor(name, (count - 1) / 30, tracks);
   clip.userData = { pose: false, once: true, gesture: true };
   return clip;
+}
+
+// Motion matching: her rig's local rotation of a few key bones at a take frame, exactly as the clip would set it.
+const MATCH = [['spine', 1], ['chest', 1], ['leftShoulder', .5], ['rightShoulder', .5], ['leftUpperArm', 1.5], ['rightUpperArm', 1.5], ['leftLowerArm', 1], ['rightLowerArm', 1], ['leftHand', .4], ['rightHand', .4]];
+function localAt(a, rig, take, n, f, out) {
+  const { Q } = rig, W = out, P = new Q(), p = rig.parent[n];
+  W.fromArray(take.G[n], f * 4).multiply(rig.inv[n]);
+  if (p) { P.fromArray(take.G[p], f * 4).multiply(rig.inv[p]); W.premultiply(P.invert()); }
+  const fix = shoulderFix(rig, take), side = n.startsWith('left') ? 'left' : 'right';
+  if (fix[side] && n === side + 'Shoulder') W.multiply(fix[side].Ri);
+  if (fix[side] && n === side + 'UpperArm') W.premultiply(fix[side].R);
+  if (a.S === -1) { W.x = -W.x; W.z = -W.z; }
+  return W;
+}
+function poseDistance(a, rig, take, f) {
+  const cur = a.cleanQ; if (!cur) return null;
+  let sum = 0, wsum = 0; const q = new rig.Q();
+  for (const [n, w] of MATCH) {
+    if (!rig.bones.includes(n) || !cur[n]) continue;
+    localAt(a, rig, take, n, f, q);
+    sum += w * 2 * Math.acos(Math.min(1, Math.abs(q.dot(cur[n])))); wsum += w;
+  }
+  return wsum ? sum / wsum : null;   // radians
+}
+
+// ---------- the director: reads a line and decides how she should move ----------
+const EMPHASIS = /\b(really|never|always|so|totally|absolutely|exactly|seriously|literally|amazing|incredible|wirklich|niemals|immer|total|genau)\b/gi;
+export function direct(info, emotion) {
+  const text = info.text || '', d = Math.max(.3, info.duration || 0);
+  const words = (text.match(/[\p{L}\p{N}’']+/gu) || []).length;
+  const mood = moodFor(emotion, text, info.question);
+  // Greetings and short replies ("Hey!", "Okay.", "Sure") get no arm gesture: face and head only.
+  if (info.intent?.quiet || words <= 3 || d < 1.3) return { quiet: true, mood };
+  let E = { happy: .7, angry: .8, thinking: .38, sad: .28, calm: .45 }[mood];
+  E += Math.max(-.1, Math.min(.12, (words / d - 2.4) * .08));
+  if (/!/.test(text)) E += .12;
+  E += Math.min(.14, (text.match(EMPHASIS) || []).length * .07);
+  const strong = (info.plan?.gestures || []).filter(g => g.p > .7).length;
+  E += Math.min(.12, strong * .04);
+  if (d < 2.2) E -= .12;
+  if (words <= 5) E -= .1;
+  E = Math.max(.15, Math.min(1, E));
+  // stressed moments to land gesture strokes on (from her voice, else from the words)
+  const acc = [];
+  for (const g of [...(info.plan?.gestures || []), ...(info.plan?.beats || []).filter(b => b.p >= .5)])
+    if (g.t >= .35 && g.t <= d - .2 && acc.every(x => Math.abs(x.t - g.t) > .25)) acc.push({ t: g.t, p: Math.max(.4, g.p) });
+  return { quiet: false, mood, energy: E, strength: Math.max(.6, Math.min(1, .55 + .6 * E)), accents: acc, duration: d };
 }
 
 // ---------- loading ----------
@@ -180,31 +245,50 @@ export function preload(moods = ['calm', 'happy']) { for (const m of moods) load
 const states = new WeakMap();
 const st = a => { let s = states.get(a.vrm); if (!s) states.set(a.vrm, s = { n: 0, recent: [], clips: [] }); return s; };
 
-function pick(s, takes, seconds) {
-  const span = Math.min(seconds + 1.2, 18), opts = [];
+// Score every stretch of every take for this line and choose among the best.
+//   timing: gesture strokes land on her stressed syllables;  energy: as lively as the line needs;
+//   pose: starts where her body already is (motion matching);  freshness: not used recently.
+function pick(a, s, takes, line) {
+  const seconds = line.duration || 4, span = Math.min(seconds + 1.4, 18), opts = [], rig = fit(a);
   takes.forEach((t, ti) => {
-    for (let o = 1; o + span < t.duration - .3; o += .5) {
-      const a = o | 0, b = Math.min(t.energy.length - 1, (o + span) | 0);
-      let e = 0; for (let k = a; k <= b; k++) e += t.energy[k]; e /= (b - a + 1);
-      const used = s.recent.some(r => r.t === ti && Math.abs(r.o - o) < span + 2);
-      opts.push({ ti, o, score: e * (used ? .25 : 1) * (.85 + .3 * Math.random()) });
+    for (let o = .5; o + span < t.duration - .3; o += .2) {
+      const f0 = Math.round(o * 30), f1 = Math.min(t.n - 1, Math.round((o + seconds) * 30));
+      let e = 0; for (let f = f0; f <= f1; f += 2) e += t.speed[f]; e /= Math.max(1, (f1 - f0) / 2 + 1);
+      const energy = 1 - Math.min(1, Math.abs(e / t.p90 - (line.energy ?? .5)) * 1.6);
+      let timing = .5;
+      if (line.accents?.length) {
+        let sum = 0, w = 0;
+        for (const ac of line.accents) {
+          const at = o + ac.t; let best = 9;
+          for (const st of t.strokes) { const dd = Math.abs(st - at); if (dd < best) best = dd; if (st > at + 1) break; }
+          sum += ac.p * Math.exp(-((best / .16) ** 2)); w += ac.p;
+        }
+        timing = sum / w;
+      }
+      const used = s.recent.some(r => r.t === t.id && Math.abs(r.o - o) < span + 1.5);
+      opts.push({ ti, o, f0, base: .36 * timing + .3 * energy + .1 * Math.random() - (used ? .35 : 0) });
     }
   });
-  opts.sort((x, y) => y.score - x.score);
-  const best = opts[Math.floor(Math.random() * Math.min(6, opts.length))];
-  if (best) { s.recent.unshift({ t: best.ti, o: best.o }); s.recent.length = Math.min(8, s.recent.length); }
-  return best && { take: takes[best.ti], o: best.o, span };
+  if (!opts.length) return null;
+  // motion matching on the strongest candidates only (keeps it cheap)
+  opts.sort((x, y) => y.base - x.base);
+  const top = opts.slice(0, 40);
+  for (const c of top) { const d = poseDistance(a, rig, takes[c.ti], c.f0); c.score = c.base + .26 * (d == null ? .5 : Math.exp(-((d / .5) ** 2))); }
+  top.sort((x, y) => y.score - x.score);
+  const best = top[Math.floor(Math.random() * Math.min(3, top.length))];
+  s.recent.unshift({ t: takes[best.ti].id, o: best.o }); s.recent.length = Math.min(10, s.recent.length);
+  return { take: takes[best.ti], o: best.o, span, strength: line.strength ?? 1 };
 }
 
 function play(a, s, sel, fade) {
   const name = 'gesture_' + (++s.n);
   const f0 = Math.round(sel.o * 30), f1 = Math.min(sel.take.n, f0 + Math.round(sel.span * 30) + 1);
-  const clip = buildClip(a, sel.take, f0, f1, name);
+  const clip = buildClip(a, sel.take, f0, f1, name, sel.strength ?? 1);
   a.clips[name] = clip;
   const mine = a.playOnce(name, fade, () => onFinished(a, name));
   if (!mine) return;
   a.momentPlaying = null; a.gestureClip = name;
-  s.current = { name, take: sel.take, end: f1 };
+  s.current = { name, take: sel.take, f0, end: f1, strength: sel.strength ?? 1 };
   s.clips.push(name);
   // free clips that are fully faded out
   while (s.clips.length > 3) { const old = s.clips.shift(); try { a.mixer.uncacheClip(a.clips[old]); } catch { } delete a.clips[old]; }
@@ -215,8 +299,8 @@ function onFinished(a, name) {
   // still talking: continue the same take from where it ended (seamless), else rest
   if (a.talkTarget && a.flow && a.gestureSet === 'gesture') {
     const take = s.current.take, o = s.current.end / 30;
-    if (o + 4 < take.duration) return play(a, s, { take, o: o - .1, span: Math.min(12, take.duration - o - .2) }, .25);
-    const takes = takesFor(s.mood) || takesFor('calm'); const sel = takes && pick(s, takes, 8);
+    if (o + 4 < take.duration) return play(a, s, { take, o: o - .1, span: Math.min(12, take.duration - o - .2), strength: s.current.strength }, .25);
+    const takes = takesFor(s.mood) || takesFor('calm'); const sel = takes && pick(a, s, takes, { duration: 8, energy: .5, strength: s.current.strength });
     if (sel) return play(a, s, sel, .5);
   }
   rest(a);
@@ -228,25 +312,35 @@ function rest(a) {
 }
 
 export function active(a) { return !!(a?.vrm && a.flow && a.gestureSet === 'gesture' && a.mixer && a.clips); }
-export function begin(a, text, duration, question) {
+// info: {text, duration, question, plan (voice stresses), intent (greeting / short reply)}
+export function begin(a, info) {
   if (!active(a) || a.performing || a.studioDraft || a.previewMood) return;
-  const s = st(a), mood = moodFor(a.emotion, text, question);
-  s.mood = mood;
-  if (!ready[mood]) load(mood).then(t => { if (t) ready[mood] = t; });
-  const takes = takesFor(mood) || takesFor('calm');
-  if (!takes || duration < .9) return;          // very short replies ("Okay.") stay on the idle
-  const sel = pick(s, takes, duration);
+  const s = st(a), line = direct(info, a.emotion);
+  s.mood = line.mood;
+  if (!ready[line.mood]) load(line.mood).then(t => { if (t) ready[line.mood] = t; });
+  if (line.quiet) return;                       // a gesture already playing finishes calmly on its own
+  const takes = takesFor(line.mood) || takesFor('calm');
+  if (!takes) return;
+  clearTimeout(s.endT);
+  const sel = pick(a, s, takes, line);
   if (!sel) return;
   if (a.momentPlaying) a.momentPlaying = null;
-  // a new line while gesturing: blend from the current motion
   play(a, s, sel, a.gestureClip ? .45 : .55);
 }
+// Speech ended: finish the current gesture on its next calm moment (lowest arm speed within ~1 s),
+// then hand over to the idle, which itself starts at its closest matching pose.
 export function end(a) {
   if (!a?.vrm) return;
   const s = states.get(a.vrm); if (!s?.current) return;
-  // let the hands come down with the last words, not before
   clearTimeout(s.endT);
-  s.endT = setTimeout(() => { if (!a.talkTarget) rest(a); }, 350);
+  const c = s.current, act = a.action, take = c.take;
+  let wait = .35;
+  if (act?.getClip().name === c.name) {
+    const now = c.f0 + Math.round(act.time * 30); let best = now + 10, low = Infinity;
+    for (let f = now + 10; f < Math.min(c.end - 2, now + 32); f++) if (take.speed[f] < low) { low = take.speed[f]; best = f; }
+    wait = Math.max(.35, (best - now) / 30);
+  }
+  s.endT = setTimeout(() => { if (!a.talkTarget) rest(a); }, wait * 1000);
 }
 export function stop(a) { if (a?.vrm) rest(a); }
 
@@ -254,7 +348,9 @@ export function stop(a) { if (a?.vrm) rest(a); }
 export function preview(a, mood = 'calm', seconds = 7) {
   if (!active(a)) return;
   const go = () => { const s = st(a), takes = takesFor(mood) || takesFor('calm'); if (!takes) return;
-    s.mood = mood; const sel = pick(s, takes, seconds); if (!sel) return; play(a, s, sel, .5);
+    s.mood = mood; const sel = pick(a, s, takes, { duration: seconds, energy: .55, strength: .9 }); if (!sel) return; play(a, s, sel, .5);
     clearTimeout(s.previewT); s.previewT = setTimeout(() => { if (!a.talkTarget) rest(a); }, seconds * 1000); };
   if (takesFor(mood)) go(); else load(mood).then(t => { if (t) { ready[mood] = t; go(); } });
 }
+// Read-only view of the director's state (tests and debugging).
+export function inspect(a) { return a?.vrm && states.get(a.vrm); }

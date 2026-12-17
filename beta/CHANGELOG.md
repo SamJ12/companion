@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V5.9.0 · Seamless Voice
+
+- No pause between reply lines: while she says one line, the next line's voice is fetched in the background.
+- Same number of voice requests as before; works with ElevenLabs, Deepgram, Google, OpenAI and Fish.
+- If a background fetch fails, the line is fetched again when it is due.
+- Test (simulated 1.2 s voice service): gap between lines 1.6 s → about 0.01 s.
+
 ## V5.8.3 · Bigger Calm Pool — 2026-12-17
 - Normal, low-tension talk now draws from 19 minutes of motion (was 3), generated from 8 different style examples (5 relaxed, 3 neutral) and 8 different speech recordings, so no single actor's habit repeats.
 - Penguin filter: stretches where the arms spread out to the sides or the forearms point straight out are flagged when the bank is built; the director skips them and spreads its picks across the takes.

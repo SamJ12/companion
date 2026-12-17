@@ -1,4 +1,4 @@
-import * as motion from './conversation.js?v=583';
+import * as motion from './conversation.js?v=590';
 // Voice + lip-sync. Two drivers:
 //  1) Device voice (free): speechSynthesis + text-based vowel timeline (re-synced on word boundaries)
 //  2) Cloud voice (user's own key: OpenAI, ElevenLabs, Deepgram, Google AI Studio or Fish Audio): real audio, mouth driven by audio analysis
@@ -262,7 +262,8 @@ export class Voice {
   }
 
   // ElevenLabs with timestamps: we know exactly when every letter is spoken, so the mouth shapes each sound in sync.
-  async speakEleven(text, automatic=false) {
+  async speakEleven(text, automatic=false) { const r = await this.fetchEleven(text); if (this.cancelled) return; return r.al ? this.playEleven(r.buf, r.al, text, automatic) : this.playAnalysed(r.buf, text, automatic); }
+  async fetchEleven(text) {
     const res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(this.cfg.elevenVoice || 'cgSgspJ2msm6clMCkdW9') + '/with-timestamps', {
       method: 'POST', headers: { 'xi-api-key': this.cfg.elevenKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.35, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true } }),
@@ -272,8 +273,9 @@ export class Voice {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const bin = Uint8Array.from(atob(j.audio_base64), c => c.charCodeAt(0)).buffer;
     const buf = await new Promise((ok, bad) => this.ctx.decodeAudioData(bin, ok, bad));
-    const al = j.alignment || j.normalized_alignment;
-    if (!al) return this.playAnalysed(buf, text, automatic);
+    return { buf, al: j.alignment || j.normalized_alignment || null };
+  }
+  async playEleven(buf, al, text, automatic=false) {
     const chars = al.characters, st = al.character_start_times_seconds, en = al.character_end_times_seconds, s = chars.join('');
     if (!st || !en || st.length !== s.length || en.length !== s.length) return this.playAnalysed(buf, text, automatic);
     const plan = score(s, 14, st, en);
@@ -307,7 +309,8 @@ export class Voice {
 
   // Deepgram Aura-2. Its REST API blocks browser calls (no CORS), so we use the WebSocket, which accepts the
   // key as a subprotocol. Audio comes back as raw 16-bit PCM chunks; we collect them, then play with audio lip-sync.
-  async speakDeepgram(text, automatic=false) {
+  async speakDeepgram(text, automatic=false) { const buf = await this.fetchDeepgram(text); if (this.cancelled) return; return this.playAnalysed(buf, text, automatic); }
+  async fetchDeepgram(text) {
     const rate = 24000, model = this.cfg.deepgramVoice || 'aura-2-thalia-en';
     if (!this.cfg.deepgramKey) throw new Error('no Deepgram key');
     const chunks = await new Promise((ok, bad) => {
@@ -326,18 +329,18 @@ export class Voice {
       ws.onerror = () => finish(new Error(parts.length ? 'connection dropped' : 'could not connect (check key and voice)'));
       ws.onclose = (e) => finish(parts.length ? null : new Error('closed' + (e.reason ? ': ' + e.reason : ' (check key and voice)')));
     });
-    if (this.cancelled) return;
     let n = 0; for (const c of chunks) n += c.byteLength >> 1;
     if (!n) throw new Error('no audio returned');
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = this.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0); let o = 0;
     for (const c of chunks) { const v = new DataView(c); for (let i = 0; i + 1 < c.byteLength; i += 2) ch[o++] = v.getInt16(i, true) / 32768; }
-    return this.playAnalysed(buf, text, automatic);
+    return buf;
   }
 
   // Google AI Studio (Gemini TTS). One request returns raw 16-bit PCM as base64; newest model first,
   // falling back to older ones if a model name isn't available on this key.
-  async speakGoogle(text, automatic=false) {
+  async speakGoogle(text, automatic=false) { const buf = await this.fetchGoogle(text); if (this.cancelled) return; return this.playAnalysed(buf, text, automatic); }
+  async fetchGoogle(text) {
     const key = this.cfg.googleKey; if (!key) throw new Error('no Google AI Studio key');
     const models = [this.cfg.googleModel, 'gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'].filter((m, i, a) => m && a.indexOf(m) === i);
     let j, lastErr;
@@ -352,7 +355,6 @@ export class Voice {
       if (res.status !== 404 && res.status !== 400) throw lastErr;   // bad key / quota: no point trying other models
     }
     if (!j) throw lastErr || new Error('no voice model available');
-    if (this.cancelled) return;
     const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data);
     const inl = part && (part.inlineData || part.inline_data);
     if (!inl?.data) throw new Error('no audio returned');
@@ -361,7 +363,7 @@ export class Voice {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const buf = this.ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
     for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; ch[i] = v / 32768; }
-    return this.playAnalysed(buf, text, automatic);
+    return buf;
   }
 
   // Fish Audio doesn't allow voice requests straight from websites, so they go through a public relay
@@ -378,13 +380,36 @@ export class Voice {
     throw err;
   }
 
+  // V5.9: every voice is fetched and played in two steps, so the next line's audio can be fetched while she is
+  // still saying this one (prefetch). One request per line, as before; the gap between lines disappears.
+  preKey(text, tone = this.tone) { const c = this.cfg; return [c.engine, c.elevenVoice, c.openaiVoice, c.deepgramVoice, c.googleVoice, c.fishVoice, tone || '', this.flirty ? 1 : 0, text].join('|'); }
+  async prepareCloud(text) {
+    if (this.cfg.engine === 'deepgram') return { buf: await this.fetchDeepgram(text) };
+    if (this.cfg.engine === 'google') return { buf: await this.fetchGoogle(text) };
+    if (this.cfg.engine !== 'fish' && this.cfg.engine !== 'openai') return this.fetchEleven(text);
+    return { buf: await this.decode(await this.fetchCloud(text)) };
+  }
+  // Start fetching a line that comes next. Its delivery (tone) is the next line's, not the current one's.
+  prefetch(text, tone) {
+    const clean = (text || '').replace(/\*[^*]*\*/g, '').trim();
+    if (!clean || this.muted || !this.cfg.engine || ['none', 'device'].includes(this.cfg.engine)) return;
+    const pre = this.pre ??= new Map(), key = this.preKey(clean, tone);
+    if (pre.has(key)) return;
+    const saved = this.tone; this.tone = tone;              // request builders read the tone synchronously
+    let p; try { p = this.prepareCloud(clean); } finally { this.tone = saved; }
+    p.catch(() => pre.get(key) === p && pre.delete(key));
+    pre.set(key, p);
+    while (pre.size > 3) pre.delete(pre.keys().next().value);
+  }
   async speakCloud(text,automatic=false) {
-    if (this.cfg.engine === 'deepgram') return this.speakDeepgram(text,automatic);
-    if (this.cfg.engine === 'google') return this.speakGoogle(text,automatic);
-    if (this.cfg.engine !== 'fish' && this.cfg.engine !== 'openai') return this.speakEleven(text,automatic);
-    const ab = await this.fetchCloud(text);
-    if(this.cancelled)return;
-    return this.playAnalysed(await this.decode(ab), text,automatic);
+    const key = this.preKey(text), pre = this.pre?.get(key);
+    if (pre) this.pre.delete(key);
+    let ready;
+    try { ready = await (pre || this.prepareCloud(text)); }
+    catch (e) { if (!pre) throw e; ready = await this.prepareCloud(text); }   // a failed prefetch: ask once more now
+    if (this.cancelled) return;
+    if (ready.al) return this.playEleven(ready.buf, ready.al, text, automatic);
+    return this.playAnalysed(ready.buf, text, automatic);
   }
   async decode(ab) {
     if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();

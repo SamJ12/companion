@@ -1,14 +1,14 @@
 import * as smart from './smart-brain.js?v=565';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=583';
+import { Voice as BaseVoice } from './voice.js?v=590';
 import { updateRollingCaption } from './captions.js?v=555';
 import * as welcome from './welcome.js?v=560';
 import {install as installWelcome} from './welcome-bridge.js?v=561';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=580';
 import * as gestures from './gesture-bank.js?v=583';
-import * as body from './conversation.js?v=583';
+import * as body from './conversation.js?v=590';
 import * as motion from './performance.js?v=560';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
@@ -135,6 +135,9 @@ async function launch() {
   replace('update(){let e=this.fixedDt!=null?', 'update(){if(this.studioDraft?.frozen && this.vrm===this.studioDraft.model){this.clock.getDelta();return betaMotion.frozenFrame(this,Go)}let e=this.fixedDt!=null?');
   replace('window.__av=we;', 'window.__av=we;we.studioId=()=>_e;we.studioHome=()=>Rn("home");we.studioLoading=()=>Rr;');
   replace('var m2="1797109190"','var m2="beta-1"');
+  // V5.9: while she says one line, the next line's voice is already being fetched (no pause between lines).
+  replace('for(let f of t){if(e!==Cn)return;we.setEmotion(f.emotion),Yi(f.emotion);',
+    'for(const [betaLine,f] of t.entries()){if(e!==Cn)return;{const next=t[betaLine+1];next&&De.prefetch?.(next.text,next.emotion||"neutral")}we.setEmotion(f.emotion),Yi(f.emotion);');
   replace('var Nd=class{constructor(e){this.avatar=e,this.cfg','var Nd=betaVoice,unusedVoice=class{constructor(e){this.avatar=e,this.cfg');
   replace('var Go=["aa","ih","ou","ee","oh"]','var Go=["aa","ih","ou","ee","oh",...Object.keys(betaShapes)]');
   replace('var yT={aa:/viseme','var yT={...betaShapes,aa:/viseme');
@@ -235,7 +238,7 @@ async function launch() {
     const paceSelect=document.createElement('select');paceSelect.id='gesture-pace';
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.8.3 · Bigger Calm Pool';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V5.9.0 · Seamless Voice';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

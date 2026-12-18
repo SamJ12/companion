@@ -1,78 +1,90 @@
 // V6.7.5 DJ Scratch: the song itself gets scratched in, and winds down like a turntable losing power at the end.
 //
-// Uploaded songs (an <audio> element routed through Web Audio, nothing decoded): before the drop the record is held
-// on its first beat and "forward scratched" by hand: pushed forward (the song speeds up and slows back down), sound
-// cut, pulled back to the cue, pushed again, faster each time. Then it is let go and the song plays from that spot.
-// At the end, after the last note, the song slows down and drops in pitch to a halt (playbackRate with pitch kept off).
-// Memory: none beyond the element that already plays the song.
+// Uploaded songs (an <audio> element routed through Web Audio, nothing decoded; V6.7.7): the song plays into a short
+// delay line whose length is moved on the audio clock, like a hand on the record: you hear the song itself go forwards
+// and backwards (a baby scratch), then it is let go and plays from its first beat. At the end the delay grows so the
+// song slows to a stop and drops in pitch. iPhone-safe: nothing is changed on the element while it plays.
+// Memory: the delay line, at most 4 s of audio (about 1.4 MB).
 //
 // Built-in songs (synthesised live): the first 1.6 s and, at the end, the last 2.2 s of the song are rendered offline
 // into a short clip (about 0.5 MB, dropped right after) and that clip is scratched back and forth / slowed to a stop.
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const frame = () => new Promise(r => requestAnimationFrame(() => r()));
-function pitchFree(el, on) { try { el.preservesPitch = !on; el.webkitPreservesPitch = !on; el.mozPreservesPitch = !on; } catch { } }
 // a hand push: from standstill up to full speed and back, a little faster on the way up
 const bell = x => Math.sin(Math.PI * Math.pow(Math.min(1, Math.max(0, x)), .8));
 
-// ---------------- uploaded songs: the <audio> element ----------------
+// ---------------- uploaded songs: the <audio> element, scratched through a moving delay line ----------------
+// The song plays into a delay line. Output position = time - delay, so changing the delay moves "the record":
+// delay growing as fast as time = record held, faster = record pulled back (the song plays backwards), slower = pushed.
+// All of it is scheduled on the audio clock (iPhone-safe: no speed changes or seeks on the element while scratching).
+const SR = 200; // automation points per second
+// song -> game's volume (g) -> delay line (the record) -> fader (the DJ's crossfader) -> speakers
+function delayLine(file) {
+  const g = file.g, c = file.ctx;
+  if (g.__scratch && g.__scratch.dl.context === c) return g.__scratch;
+  const dl = c.createDelay(4), fd = c.createGain(); dl.delayTime.value = 0; fd.gain.value = 1;
+  try { g.disconnect(); } catch { }
+  g.connect(dl).connect(fd).connect(c.destination);
+  return (g.__scratch = { dl, fd });
+}
+const ease = x => .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
+
 async function intro(file, aborted) {
   const el = file?.el, g = file?.g, c = file?.ctx;
   if (!el || !g || !c) return true;
-  const cue = file.cs || 0, open = .9;
-  try {
-    g.gain.cancelScheduledValues(0); g.gain.value = 0;
-    pitchFree(el, true); el.playbackRate = 1; el.currentTime = cue;
-    await el.play();
-  } catch { pitchFree(el, false); return true; }
-  // [push seconds, pull-back seconds, top speed]: slow wikka, wikka, then quicker chirps
-  const moves = [[.17, .12, 2.1], [.17, .12, 2.1], [.15, .1, 2.4], [.12, .08, 2.6], [.12, .08, 2.6], [.1, .07, 2.9]];
-  for (const [push, back, top] of moves) {
-    if (aborted?.() || !el.src) { pitchFree(el, false); return false; }
-    const t0 = performance.now();
-    g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(open, c.currentTime, .004);
-    for (;;) {
-      const x = (performance.now() - t0) / 1000 / push;
-      if (x >= 1) break;
-      try { el.playbackRate = Math.max(.12, .15 + (top - .15) * bell(x)); } catch { }
-      await frame();
-    }
-    g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, .004);
-    try { el.playbackRate = 1; el.currentTime = cue; } catch { }
-    await sleep(back * 1000);
+  const { dl, fd } = delayLine(file), cue = file.cs || 0, open = .9, pre = .35;
+  // [push seconds, pull-back seconds, how far the record moves]: wikka, wikka, then quicker
+  const moves = [[.17, .13, .22], [.17, .13, .22], [.15, .11, .2], [.12, .09, .17], [.12, .09, .17], [.1, .08, .15]];
+  const total = pre + moves.reduce((s, m) => s + m[0] + m[1], 0);
+  const n = Math.ceil(total * SR) + 1, d = new Float32Array(n);
+  const segs = []; { let t = pre; for (const [push, back, A] of moves) { segs.push([t, t + push, 0, A]); t += push; segs.push([t, t + back, A, 0]); t += back; } }
+  for (let i = 0; i < n; i++) {
+    const t = i / SR; let p = 0;
+    for (const [a, b, from, to] of segs) if (t >= a && t <= b) { p = from + (to - from) * ease((t - a) / (b - a)); break; }
+    d[i] = Math.max(0, t - p);
   }
-  if (aborted?.() || !el.src) { pitchFree(el, false); return false; }
-  // let go: the song starts from the cue at normal speed, no fade-in
-  try { el.pause(); el.playbackRate = 1; } catch { }
-  pitchFree(el, false);
-  file.noFade = true;
-  g.gain.cancelScheduledValues(c.currentTime); g.gain.setValueAtTime(open, c.currentTime);
-  return true;
+  try {
+    // start the record silently first (the player may still be loading); the hand only moves once sound is flowing
+    g.gain.cancelScheduledValues(0); g.gain.setValueAtTime(open, c.currentTime);
+    const gg = fd.gain; gg.cancelScheduledValues(0); gg.setValueAtTime(0, c.currentTime);
+    dl.delayTime.cancelScheduledValues(0); dl.delayTime.setValueAtTime(0, c.currentTime);
+    el.playbackRate = 1; el.currentTime = cue;
+    await el.play();
+    for (let k = 0; k < 40 && (el.paused || el.readyState < 3); k++) await sleep(25);
+    if (aborted?.() || !el.src) return false;
+    const t0 = c.currentTime + .03;
+    dl.delayTime.setValueCurveAtTime(d, t0, (n - 1) / SR);
+    // fader: closed while the record is held, open for the strokes, a tiny dip at each turn
+    gg.setValueAtTime(0, t0 + pre - .005); gg.linearRampToValueAtTime(1, t0 + pre + .006);
+    for (const [a, b] of segs) { gg.setValueAtTime(1, t0 + b - .006); gg.linearRampToValueAtTime(.35, t0 + b); gg.linearRampToValueAtTime(1, t0 + b + .006); }
+    gg.setValueAtTime(1, t0 + total - .01); gg.linearRampToValueAtTime(0, t0 + total);
+    while (c.currentTime < t0 + total + .02) { if (aborted?.() || !el.src) { gg.cancelScheduledValues(0); gg.value = 0; return false; } await sleep(25); }
+    // let go: back to no delay (silent), then the game starts the song from the cue at full volume
+    try { el.pause(); } catch { }
+    dl.delayTime.cancelScheduledValues(0); dl.delayTime.setValueAtTime(0, c.currentTime);
+    await sleep(30);
+    gg.cancelScheduledValues(0); gg.setValueAtTime(1, c.currentTime);
+    file.noFade = true;
+    return !aborted?.();
+  } catch (e) { console.warn('scratch', e); try { dl.delayTime.cancelScheduledValues(0); dl.delayTime.value = 0; fd.gain.cancelScheduledValues(0); fd.gain.value = 1; g.gain.cancelScheduledValues(0); g.gain.value = open; } catch { } return true; }
 }
 
-// the turntable is switched off: the song slows to a stop and drops in pitch; then the round ends
+// the turntable is switched off: speed falls from 1 to 0 (delay = t^2 / 2T), pitch drops with it, sound muffles out
 function brake(file, seconds = 1.7) {
   const el = file?.el, g = file?.g, c = file?.ctx;
-  if (!el || !c || file.braking) return;
+  if (!el || !g || !c || file.braking) return;
   file.braking = true; file.fading = true;
-  pitchFree(el, true);
-  const t = c.currentTime;
-  if (g) { const v = g.gain.value; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + seconds * .55); g.gain.linearRampToValueAtTime(0, t + seconds); }
-  if (file.lp) { const f = file.lp.frequency; f.cancelScheduledValues(t); f.setValueAtTime(18000, t); f.exponentialRampToValueAtTime(350, t + seconds); }
-  const t0 = performance.now();
-  const step = () => {
-    if (file.braked || !el.src) return;
-    const x = (performance.now() - t0) / 1000 / seconds;
-    if (x >= 1) {
-      try { el.pause(); el.playbackRate = 1; } catch { }
-      pitchFree(el, false);
-      file.braked = true; // the dance game ends the round on this
-      return;
-    }
-    try { el.playbackRate = Math.max(.07, Math.pow(1 - x, 1.6)); } catch { }
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+  const { dl, fd } = delayLine(file), T = Math.min(2.4, Math.max(.8, seconds)), t = c.currentTime + .02;
+  const n = Math.ceil(T * SR) + 1, d = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = i / SR; d[i] = x * x / (2 * T); }
+  dl.delayTime.cancelScheduledValues(t); dl.delayTime.setValueAtTime(0, t); dl.delayTime.setValueCurveAtTime(d, t, T);
+  const gg = fd.gain; gg.cancelScheduledValues(t); gg.setValueAtTime(1, t); gg.setValueAtTime(1, t + T * .6); gg.linearRampToValueAtTime(0, t + T);
+  if (file.lp) { const f = file.lp.frequency; f.cancelScheduledValues(t); f.setValueAtTime(18000, t); f.exponentialRampToValueAtTime(300, t + T); }
+  setTimeout(() => {
+    try { el.pause(); } catch { }
+    try { dl.delayTime.cancelScheduledValues(0); dl.delayTime.setValueAtTime(0, c.currentTime + .05); fd.gain.cancelScheduledValues(0); fd.gain.setValueAtTime(1, c.currentTime + .05); } catch { }
+    file.braked = true; // the dance game ends the round on this
+  }, T * 1000 + 40);
 }
 
 // ---------------- built-in songs: render a short clip offline, scratch / stop the clip ----------------

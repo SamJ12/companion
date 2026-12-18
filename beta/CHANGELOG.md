@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.7 · Every Song
+
+- Fixed: the scratch-in and the wind-down did nothing with your own uploaded songs on iPhone (built-in songs worked). V6.7.6 changed the audio player's speed many times a second and jumped back in the song; iPhones ignore that.
+- Uploaded songs now play into a short delay line (a "tape loop" of at most 4 s) whose length is moved on the audio clock, like a hand on the record: you hear the song itself go forwards and backwards, faster each time, then it is let go and plays from its first beat. At the end the delay grows so the song slows to a stop and drops in pitch. The DJ fader sits after the record, like on a real mixer.
+- Nothing is changed on the audio player while it plays, nothing is decoded: works the same on every phone, about 1.4 MB at most for the delay line.
+- Test: the real output was recorded during the scratch-in (the song's melody arcs up and down, 12 strokes) and the wind-down (pitch slides to a stop); in the game, an uploaded song played through the scratch-in, the notes, the wind-down and the score screen without errors.
+
 ## V6.7.6 · Song Scratch
 
 - The song itself is scratched now, so every song sounds different (V6.7.5 played a separate scratch sound on top of the song; removed).

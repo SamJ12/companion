@@ -15,7 +15,7 @@ import * as body from './conversation.js?v=670';
 import * as motion from './performance.js?v=560';
 import './kiss-sync.js?v=660';
 import './game-hub.js?v=675';
-import './dance-scratch.js?v=676';
+import './dance-scratch.js?v=677';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
 import { create as songRemove } from './song-remove.js?v=570';
@@ -323,7 +323,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.7.6 · Song Scratch';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.7.7 · Every Song';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

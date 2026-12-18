@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.8 · Back Shots (scratches removed)
+
+- Back to V6.7.4: the DJ scratch intro and the record-stop outro (V6.7.5 to V6.7.7) are removed completely. Dance Floor starts and ends exactly as in V6.7.4, with the back camera shots.
+- Kept from V6.7.5: the Game hub fix (cards always show the character, never the paw or an empty card).
+
 ## V6.7.7 · Every Song
 
 - Fixed: the scratch-in and the wind-down did nothing with your own uploaded songs on iPhone (built-in songs worked). V6.7.6 changed the audio player's speed many times a second and jumped back in the song; iPhones ignore that.

@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.0 · Scripted Moves
+
+- Scripted animations (push-up, dances, idle moments like the yawn) now play exactly as recorded. While one runs, the animation engine adds nothing: no talking gestures, no posture or foot corrections, no state-2 clips.
+- Fixed: a push-up starting while she was talking or in state 2 got replaced by talking clips and corrections on top of it (the body "flipping over").
+- Whatever was showing before fades out from its current weight, so the scripted animation blends in and out smoothly; gestures for a line that started meanwhile begin after it ends.
+- Test: a push-up started mid-sentence in state 2 ran untouched (max difference from the recording 0.04°); halfway through it was the only animation playing.
+
 ## V6.6.0 · In Sync
 
 - The kiss sound lands on the kiss. A new frame-accurate trigger (beta/kiss-sync.js) follows the kiss animation itself: her voice is released when her hand reaches her lips; if the audio is still downloading she holds the pucker until it starts, so kiss and "mwah" release together.

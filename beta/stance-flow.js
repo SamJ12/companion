@@ -341,6 +341,26 @@ function upright(a, s, dt, release = false) {
   spine.quaternion.premultiply(P).premultiply(R).premultiply(P.invert());
 }
 
+// Scripted animations (push-up, dances, idle moments like a yawn) play exactly as recorded: nothing of this engine
+// touches the body while one runs. Gestures for a line that starts meanwhile wait for it to end.
+const scripted = a => !!(a.performing || a.momentPlaying);
+function yieldTo(a, s) {
+  if (s.mode !== 'home') { s.mode = 'home'; s.cur = null; s.talk = 0; s.lines = 0; s.homeSoon = 0; s.listenAt = 0; }
+  a.gestureClip = null; s.anchor = null; s.uLean = 0;
+  // whatever this engine was still showing fades out from the weight it has now (no leftovers under the scripted
+  // animation, no jump)
+  if (s.fades?.length || s.yielded !== a.action) {
+    for (const act of a.mixer._actions) {
+      if (act === a.action || !act.isRunning()) continue;
+      const w = act.getEffectiveWeight(); if (w <= 1e-3) continue;
+      act.stopFading(); act.setEffectiveWeight(w); act._scheduleFading(Math.max(.2, .6 * w), w, 0);
+    }
+    s.yielded = a.action;
+  }
+  s.fades = [];
+  if (G.inspect(a)?.layers?.length) G.stop(a);
+}
+
 // ---------- hooks from the conversation engine ----------
 // one hand for calm lines (mostly the right), both hands when the line is intense
 function armsFor(line) {
@@ -355,12 +375,9 @@ export function begin(a, info) {
   s.mood = line.mood; s.talking = true; s.lineAt = t; s.last = t; s.quietLine = line.quiet; s.energy = line.quiet ? 0 : line.energy;
   s.lines = (s.lines || 0) + 1; s.homeSoon = 0;
   let back = false;
+  if (scripted(a)) { yieldTo(a, s); s.pending = info; return; }
   if (s.mode === 'leaving') { s.mode = 'wide'; s.cur = null; back = true; }
-  if (s.mode === 'home') {
-    // an idle moment (a yawn, a nail check) plays to its end; her gestures start after it
-    if (a.momentPlaying) { s.pending = info; return; }
-    return homeLine(a, s, info, line);
-  }
+  if (s.mode === 'home') return homeLine(a, s, info, line);
   if (back) return line.quiet ? listenOn(a, s, 1.2) : talkOn(a, s, 1.2);
   if (!line.quiet && s.cur?.kind !== 'talk') talkOn(a, s, .7);
 }
@@ -387,12 +404,13 @@ export function end(a) {
 export function update(a, dt) {
   const s = st(a);
   clockOf.set(a.vrm, now(a) + dt);
+  if (scripted(a)) { yieldTo(a, s); if (G.inspect(a)?.layers?.length) G.update(a, dt); return; }
   runFades(a, s);
   if (!active(a)) { if (s.mode !== 'home') stop(a); return G.update(a, dt); }
   if (s.mode === 'home') {
-    if (s.pending && !a.momentPlaying) { const info = s.pending; s.pending = null; if (s.talking) homeLine(a, s, info, G.direct(info, a.emotion)); }
+    if (s.pending) { const info = s.pending; s.pending = null; if (s.talking) homeLine(a, s, info, G.direct(info, a.emotion)); }
     G.update(a, dt);
-    upright(a, s, dt, !!a.momentPlaying);
+    upright(a, s, dt);
     // remember her idle leg poses (what the way back has to meet)
     if (a.isOnIdle && !a.talkTarget && (s.sampleT += dt) > .5) {
       s.sampleT = 0; const rig = G.internals.fit(a);

@@ -3,15 +3,15 @@ import * as express from './expression.js?v=640';
 import * as sceneStyle from './scene-style.js?v=650';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
-import { Voice as BaseVoice } from './voice.js?v=640';
+import { Voice as BaseVoice } from './voice.js?v=670';
 import { updateRollingCaption } from './captions.js?v=555';
 import * as welcome from './welcome.js?v=640';
 import {install as installWelcome} from './welcome-bridge.js?v=561';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=580';
 import * as gestures from './gesture-bank.js?v=631';
-import * as stanceFlow from './stance-flow.js?v=631';
-import * as body from './conversation.js?v=631';
+import * as stanceFlow from './stance-flow.js?v=670';
+import * as body from './conversation.js?v=670';
 import * as motion from './performance.js?v=560';
 import './kiss-sync.js?v=660';
 import { consonants } from './articulation.js';
@@ -296,7 +296,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.6.0 · In Sync';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.7.0 · Scripted Moves';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

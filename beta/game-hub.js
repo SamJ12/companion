@@ -1,4 +1,4 @@
-// V6.7.1 Game Hub: the games badge in the top corner (same glass and shape as the relationship badge)
+// V6.7.1 Game Hub (V6.7.2: calmer motion, soft top edge): the games badge in the top corner (same glass and shape as the relationship badge)
 // opens a full-screen hub of game cards. The current character breaks out of each card in a pose from her own
 // animation library, rendered from her own model (window.__av.hubShot), so it works for every character.
 // Starting a game goes through the original games menu (#gmenu [data-g]), so the games themselves are untouched.
@@ -44,7 +44,7 @@ body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){
 #ghub.closing{visibility:visible}
 #ghub button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #ghub button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-#ghub .gtop{padding:calc(var(--st) + 10px) 14px 10px;position:relative;z-index:3;background:linear-gradient(180deg,rgba(14,10,20,.9) 65%,rgba(14,10,20,0))}
+#ghub .gtop{padding:calc(var(--st) + 10px) 14px 10px;position:absolute;left:0;right:0;top:0;z-index:3;background:linear-gradient(180deg,rgba(14,10,20,.55),rgba(14,10,20,0))}
 #ghub .gbar{display:flex;align-items:center;justify-content:space-between;height:46px}
 #ghub .gx{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);transition:transform .3s cubic-bezier(.16,1,.3,1)}
 #ghub .gx:active{transform:scale(.9) rotate(90deg)}
@@ -59,10 +59,10 @@ body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){
 #ghub .gchips button{flex:none;height:36px;padding:0 16px;border-radius:18px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);font-weight:600;font-size:13.5px;transition:background .3s,color .3s,transform .2s;animation:ghdrop .5s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(.3s + var(--i)*.05s)}
 #ghub .gchips button:active{transform:scale(.94)}
 #ghub .gchips button[aria-pressed=true]{background:#fff;color:#17121f;border-color:#fff}
-#ghub .glist{flex:1;overflow-y:auto;scrollbar-width:none;padding:112px 20px calc(var(--sb,0px) + 60px);display:flex;flex-direction:column;gap:126px;perspective:900px;overscroll-behavior:contain}
+#ghub .glist{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:calc(var(--st) + 232px) 20px calc(var(--sb,0px) + 60px);-webkit-mask-image:linear-gradient(180deg,transparent calc(var(--st) + 54px),#000 calc(var(--st) + 110px),#000 calc(100% - 40px),transparent);mask-image:linear-gradient(180deg,transparent calc(var(--st) + 54px),#000 calc(var(--st) + 110px),#000 calc(100% - 40px),transparent);display:flex;flex-direction:column;gap:126px;perspective:900px;overscroll-behavior:contain}
 #ghub .glist::-webkit-scrollbar{display:none}
-#ghub .gcard{position:relative;flex:none;height:176px;max-width:520px;width:100%;margin:0 auto;animation:ghrise .8s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(.32s + var(--i)*.1s)}
-@keyframes ghrise{from{opacity:0;transform:translateY(60px) scale(.96)}}
+#ghub .gcard{position:relative;flex:none;height:176px;max-width:520px;width:100%;margin:0 auto;animation:ghrise .9s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(.32s + var(--i)*.1s)}
+@keyframes ghrise{from{opacity:0;transform:translateY(24px) scale(.985)}}
 #ghub .gtilt{position:absolute;inset:0;border-radius:28px;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) scale(var(--s,1));transition:transform .5s cubic-bezier(.16,1,.3,1),box-shadow .4s,opacity .4s;border:1px solid rgba(255,255,255,.32);background:var(--bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 22px 40px -18px var(--glow),0 10px 24px rgba(0,0,0,.35)}
 #ghub .gcard.live .gtilt{transition:transform .12s linear,box-shadow .4s,opacity .4s}
 #ghub .gdeco{position:absolute;inset:0;border-radius:28px;overflow:hidden;pointer-events:none}
@@ -72,9 +72,9 @@ body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){
 #ghub .gcard.live .shine{opacity:1}
 #ghub .gdeco .grain{position:absolute;inset:0;opacity:.12;background:repeating-linear-gradient(115deg,rgba(255,255,255,.5) 0 1px,transparent 1px 9px)}
 #ghub .gclip{position:absolute;inset:0;clip-path:inset(-170px -70px 0 -70px round 0 0 28px 28px);pointer-events:none}
-#ghub .gclip img{position:absolute;bottom:-128px;height:420px;left:var(--x,10px);filter:drop-shadow(0 12px 14px var(--shade));translate:0 var(--py,0px);animation:ghpop .9s cubic-bezier(.3,1.4,.4,1) backwards}
+#ghub .gclip img{position:absolute;bottom:-128px;height:420px;left:var(--x,10px);filter:drop-shadow(0 12px 14px var(--shade));translate:0 var(--py,0px);animation:ghpop 1.1s cubic-bezier(.22,1,.36,1) backwards;transition:transform .8s cubic-bezier(.22,1,.36,1),filter .8s cubic-bezier(.22,1,.36,1)}
 #ghub .gclip img.fb{bottom:22px;height:120px;left:22px;filter:drop-shadow(0 10px 14px var(--shade))}
-@keyframes ghpop{from{transform:translateY(55%) scale(.9);opacity:0}}
+@keyframes ghpop{from{transform:translateY(18px);opacity:0}}
 #ghub .gtxt{position:absolute;left:158px;right:16px;top:18px;bottom:16px;display:flex;flex-direction:column}
 #ghub .gtag{font-weight:700;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.92}
 #ghub .gname{font-weight:800;font-size:25px;line-height:1.05;margin-top:4px;letter-spacing:-.01em;text-shadow:0 2px 10px rgba(0,0,0,.15)}
@@ -85,12 +85,13 @@ body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){
 #ghub .gplay{position:relative;flex:none;width:48px;height:48px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 8px 18px var(--shade);transition:transform .25s cubic-bezier(.16,1,.3,1)}
 #ghub .gplay:active{transform:scale(.9)}
 #ghub .gplay::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #fff;opacity:0}
-#ghub .gcard.go .gplay::after{animation:ghring .8s ease-out}
-@keyframes ghring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(2.2)}}
-#ghub .gcard.go{--s:1.04}
+#ghub .gcard.go .gplay::after{animation:ghring 1s cubic-bezier(.22,1,.36,1)}
+@keyframes ghring{from{opacity:.6;transform:scale(1)}to{opacity:0;transform:scale(1.8)}}
+#ghub .gcard.go{--s:1.02}
 #ghub .gcard.go .gtilt{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 30px 70px -10px var(--glow),0 10px 24px rgba(0,0,0,.35)}
-#ghub .gcard.go .gclip img{animation:ghhop .7s cubic-bezier(.3,1.6,.5,1)}
-@keyframes ghhop{40%{transform:translateY(-18px) rotate(-2deg)}}
+#ghub .gcard.go .gclip img{transform:translateY(-7px) scale(1.035);filter:drop-shadow(0 20px 22px var(--shade)) brightness(1.05)}
+#ghub .gdeco .spot{transition:transform 1s cubic-bezier(.22,1,.36,1),opacity 1s}
+#ghub .gcard.go .gdeco .spot{transform:scale(1.25);opacity:1;background:radial-gradient(circle,rgba(255,255,255,.5),rgba(255,255,255,0) 70%)}
 #ghub .glist.focus .gcard:not(.go) .gtilt{opacity:.25;--s:.96}
 #ghub .gcard.done .gtilt{filter:saturate(.6)}
 @media (prefers-reduced-motion:reduce){#ghub,#ghub *,#gplay.ghb *,#gplay.ghb .gring::before{animation:none!important;transition:none!important}#stage{transition:none}}
@@ -160,7 +161,7 @@ function drawList() {
      <button class="gplay" data-id="${g.id}" aria-label="${g.id === 'quest' ? 'Start' : 'Play'} ${esc(g.name)}"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="${g.ic}"><path d="M8 5v14l11-7z"/></svg></button></div></div>
   </div></article>`;
   }).join('');
-  list.querySelectorAll('.gclip img').forEach((im, i) => im.style.animationDelay = (0.55 + i * 0.1) + 's');
+  list.querySelectorAll('.gclip img').forEach((im, i) => im.style.animationDelay = (0.5 + i * 0.1) + 's');
   parallax();
 }
 function xFor(id) { return id === 'dance' ? '-24px' : '14px'; }
@@ -235,7 +236,7 @@ function onPlay(e) {
   tt = setTimeout(() => close(() => {
     if (g.id === 'quest') { const m = document.querySelector('#msg'); m?.focus(); return; }
     document.querySelector(`#gmenu [data-g="${g.g}"]`)?.click();
-  }), calm.matches ? 0 : 650);
+  }), calm.matches ? 0 : 850);
 }
 function onTilt(e) {
   if (calm.matches || e.pointerType === 'touch') return;
@@ -253,7 +254,7 @@ function parallax() {
   const h = list.clientHeight, top = list.getBoundingClientRect().top;
   list.querySelectorAll('.gcard').forEach(c => {
     const r = c.getBoundingClientRect(), d = (r.top - top + r.height / 2) / h - .5, im = c.querySelector('.gclip img');
-    if (im) im.style.setProperty('--py', (d * -26).toFixed(1) + 'px');
+    if (im) im.style.setProperty('--py', (d * -12).toFixed(1) + 'px');
   });
 }
 

@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.2 · Smooth Hub
+
+- Calmer entrance: the character now rises only a short way into her card (18 px instead of half her height) and settles with a long, soft ease-out, no bounce. The cards rise 24 px instead of 60, and the scroll parallax is half as strong.
+- Choosing a game: no more cartoon hop. She leans in a little (a few pixels up, 3.5% closer), her shadow deepens, the light behind her in the card swells, the card lifts slightly and the others dim, then the hub closes.
+- Scrolling: cards and characters fade out softly under the header instead of being cut off by a hard line at the top (and a short fade at the bottom).
+- Back to V6.7.1 at any time: branch beta-v6.7.1-game-hub.
+
 ## V6.7.1 · Game Hub
 
 - New games badge in the top corner, built like the relationship badge: same glass, same shape, mirrored on the right. Inside: two fanned cards with a star, a slowly turning ring in the game colours, a small wiggle now and then, and a teal dot while today's challenge is still open.

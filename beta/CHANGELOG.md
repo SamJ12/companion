@@ -2,6 +2,15 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.1 · Game Hub
+
+- New games badge in the top corner, built like the relationship badge: same glass, same shape, mirrored on the right. Inside: two fanned cards with a star, a slowly turning ring in the game colours, a small wiggle now and then, and a teal dot while today's challenge is still open.
+- Tapping it opens the Game hub instead of the small menu: it grows out of the badge as a circle, the scene behind blurs and dims, the header and filter tabs drop in, the cards rise one by one.
+- Every card shows the current character breaking out of it: head and hands above the card, cut off at the card's bottom edge, with a soft shadow. The poses come from her own animation library (a dance move for Dance Floor, a pointing gesture for Mind Cards, a blown kiss for today's challenge) and are rendered from her own model, so it works for every character. Same colours for everyone: coral for Dance Floor, violet for Mind Cards, teal for the daily challenge.
+- Cards: what kind of game it is, how it works in one line, and a fact (dance modes, card decks, the challenge reward). The daily challenge card shows the real challenge of the day and its +6 bond; Start closes the hub and opens the message field.
+- Play: the card grows, she hops, a ring pulses from the button, then the hub closes back into the badge and the game starts exactly as before.
+- Filter tabs (All, Rhythm, Brain, Daily), a little parallax while scrolling, tilt and light under the pointer on a computer, Escape closes. With reduced motion turned on, nothing moves.
+
 ## V6.7.0 · Scripted Moves
 
 - Scripted animations (push-up, dances, idle moments like the yawn) now play exactly as recorded. While one runs, the animation engine adds nothing: no talking gestures, no posture or foot corrections, no state-2 clips.

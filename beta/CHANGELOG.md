@@ -10,7 +10,7 @@ Newest first. Every release gets a line here, and its branch.
   - Back orbit: starts behind her and slowly circles round to her side (break).
   - Crane back: high behind her, looking down over her onto the stage lights as it descends (outro).
 - The camera still follows her as she turns. Switches into and out of back shots are always cuts, never a glide (a glide moves in a straight line and would pass through her). From behind the camera never goes below her hips.
-- Test: a full round played with back shots appearing in the verse, chorus and fever; the end-of-round photo keeps its own front angles.
+- Test: a round played headless; shots from straight behind and over each shoulder showed up and kept her in frame. The end-of-round photo uses its own front angles and is not affected.
 
 ## V6.7.3 · Game On
 

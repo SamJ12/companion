@@ -120,20 +120,21 @@ function upgradeButton() {
   btn = document.querySelector('#gplay');
   if (!btn || btn.classList.contains('ghb')) return;
   btn.classList.add('ghb');
-  btn.setAttribute('aria-label', 'Open game hub');
-  btn.innerHTML = `<span class="gring">${ICON}<span class="gdot" hidden></span></span><span class="gtx"><span class="n" style="display:block">Play</span><span class="m">${GAMES.length - 1} games</span></span>`;
+  btn.setAttribute('aria-label', 'Game on: open the games');
+  btn.innerHTML = `<span class="gring">${ICON}<span class="gdot" hidden></span></span><span class="gtx"><span class="n" style="display:block">Game on</span><span class="m">${games().length} to choose</span></span>`;
   refreshDot();
 }
 function refreshDot() {
   const q = quest(), dot = btn?.querySelector('.gdot');
   if (dot) dot.hidden = !(q && q.text && !q.done);
+  const m = btn?.querySelector('.gtx .m'); if (m) m.textContent = games().length + ' to choose';
 }
 
 function build() {
   const st = document.createElement('style'); st.id = 'ghub-css'; st.textContent = css; document.head.append(st);
   hub = document.createElement('section');
-  hub.id = 'ghub'; hub.setAttribute('role', 'dialog'); hub.setAttribute('aria-modal', 'true'); hub.setAttribute('aria-label', 'Game hub'); hub.setAttribute('aria-hidden', 'true');
-  hub.innerHTML = `<div class="gtop"><div class="gbar"><button class="gx" aria-label="Close game hub"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M6 6l12 12M18 6 6 18"/></svg></button><h2>Game hub</h2><div class="glv"><i></i><span></span></div></div><div class="gchips"></div></div><main class="glist"></main>`;
+  hub.id = 'ghub'; hub.setAttribute('role', 'dialog'); hub.setAttribute('aria-modal', 'true'); hub.setAttribute('aria-label', 'Game on'); hub.setAttribute('aria-hidden', 'true');
+  hub.innerHTML = `<div class="gtop"><div class="gbar"><button class="gx" aria-label="Close games"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M6 6l12 12M18 6 6 18"/></svg></button><h2>Game on</h2><div class="glv"><i></i><span></span></div></div><div class="gchips"></div></div><main class="glist"></main>`;
   document.body.append(hub);
   list = hub.querySelector('.glist'); chips = hub.querySelector('.gchips');
   hub.querySelector('.gx').addEventListener('click', () => close());
@@ -254,7 +255,7 @@ function parallax() {
   const h = list.clientHeight, top = list.getBoundingClientRect().top;
   list.querySelectorAll('.gcard').forEach(c => {
     const r = c.getBoundingClientRect(), d = (r.top - top + r.height / 2) / h - .5, im = c.querySelector('.gclip img');
-    if (im) im.style.setProperty('--py', (d * -12).toFixed(1) + 'px');
+    if (im) im.style.setProperty('--py', (d * -26).toFixed(1) + 'px');
   });
 }
 

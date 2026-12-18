@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.3 · Game On
+
+- The games badge reads "Game on" with "N to choose" under it (2, or 3 while today's challenge is open) instead of "Play · 2 games". The hub's title is "Game on" too.
+- The characters move with the scroll again at full strength (as in V6.7.1): each one drifts against her card while you scroll, so the cards feel alive. V6.7.2 had halved it.
+
 ## V6.7.2 · Smooth Hub
 
 - Calmer entrance: the character now rises only a short way into her card (18 px instead of half her height) and settles with a long, soft ease-out, no bounce. The cards rise 24 px instead of 60, and the scroll parallax is half as strong.

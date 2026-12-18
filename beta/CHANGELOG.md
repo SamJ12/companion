@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.9 · Dance Talk
+
+- During a Dance Floor song she now talks from time to time while she keeps dancing. Voice only, no text on screen (beta/dance-talk.js).
+- What she reacts to, most important first: fever starting; streaks of 10, 25, 50 and 100 in a row; your comeback after struggling (8 in a row); struggling (4 misses in a row, or half of the last 12 missed): warm and uplifting, never about the misses, at most twice a song; a run of 12 perfects (once a song); halfway, if it is going well; and, if it has been quiet a while and you are steady, a small "I love dancing with you" kind of line.
+- Not spammy: at most 4 lines a song, at least 12 s apart, never in the first 8 notes or the last 10% of the song, never over another line. A moment that falls in the quiet gap can still be said a little later, while it is still true. Lines never repeat until each pool is used up.
+- The music dips a little while she talks, then comes back.
+- Test: simulated songs (a strong player heard up to 4 building lines, a struggling one was lifted and then heard her notice the comeback, an average one heard 2, one missing almost everything heard 2 warm lines); in the real game she spoke two lines in a round with every note missed and kept dancing the same move through each line.
+
 ## V6.7.8 · Back Shots (scratches removed)
 
 - Back to V6.7.4: the DJ scratch intro and the record-stop outro (V6.7.5 to V6.7.7) are removed completely. Dance Floor starts and ends exactly as in V6.7.4, with the back camera shots.

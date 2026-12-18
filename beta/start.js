@@ -14,7 +14,7 @@ import * as stanceFlow from './stance-flow.js?v=670';
 import * as body from './conversation.js?v=670';
 import * as motion from './performance.js?v=560';
 import './kiss-sync.js?v=660';
-import './game-hub.js?v=673';
+import './game-hub.js?v=674';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
 import { create as songRemove } from './song-remove.js?v=570';
@@ -77,9 +77,22 @@ async function launch() {
   replace("x.pos=x.target,x.vel=0)}R()}function M(V,q)","x.pos=x.target,x.vel=0)}if(x.pos!==previous||x.drag||x._drawn!==x.pos){R();x._drawn=x.pos}}function M(V,q)");
   replace("let ln=[];for(let Ce=Math.max(0,L-6)","let ln=r._visibleNotes||(r._visibleNotes=[]);ln.length=0;for(let Ce=Math.max(0,L-6)");
   replace("ut=(Ut,Mn)=>{let Gt=[],lt=[];for(let wn=0;wn<=it;wn++){let Ht=me*wn/it,Nn=ge(Ht),hr=ve(Ce,Nn.s),Jn=It*.38*Nn.s*Ut,ur=Math.pow(Math.min(1,(me-Ht)/.1),.6),vn=Math.min(1,Ht/.03+.4),wi=Math.sin(Ht*Ze-pt*Xe*2+Mn)*Ue*Nn.s,kr=Math.sin(Ht*Ze*.6-pt*Xe*1.3+Mn*1.7)*Ue*.45*Nn.s;Gt.push([hr-(Jn+kr)*ur*vn+wi,Nn.y]),lt.push([hr+(Jn+kr)*ur*vn+wi,Nn.y])}C.beginPath(),Gt.forEach(([wn,Ht],Nn)=>Nn?C.lineTo(wn,Ht):C.moveTo(wn,Ht));for(let wn=lt.length-1;wn>=0;wn--)C.lineTo(lt[wn][0],lt[wn][1]);C.closePath()}","scratch=r._holdGeometry||(r._holdGeometry=new Float64Array(45*9)),ut=(Ut,Mn)=>{C.beginPath();for(let wn=0;wn<=it;wn++){const idx=wn*9;if(Mn===0){let Ht=me*wn/it,Nn=ge(Ht);scratch[idx]=Ht;scratch[idx+1]=Nn.s;scratch[idx+2]=Nn.y;scratch[idx+3]=ve(Ce,Nn.s);scratch[idx+4]=Math.pow(Math.min(1,(me-Ht)/.1),.6);scratch[idx+5]=Math.min(1,Ht/.03+.4)}const Ht=scratch[idx],ss=scratch[idx+1],y=scratch[idx+2],hr=scratch[idx+3],Jn=It*.38*ss*Ut,ur=scratch[idx+4],vn=scratch[idx+5],wi=Math.sin(Ht*Ze-pt*Xe*2+Mn)*Ue*ss,kr=Math.sin(Ht*Ze*.6-pt*Xe*1.3+Mn*1.7)*Ue*.45*ss,left=hr-(Jn+kr)*ur*vn+wi;scratch[idx+6]=hr+(Jn+kr)*ur*vn+wi;wn?C.lineTo(left,y):C.moveTo(left,y)}for(let wn=it;wn>=0;wn--)C.lineTo(scratch[wn*9+6],scratch[wn*9+2]);C.closePath()}");
-  replace("let q=new D,C=new D,re=new D,B=new D,G={leaving:0,w:0,init:!1,punch:0}","let q=new D,C=new D,re=new D,B=new D,crewQuat=new Ne,crewForward=new D,crewTarget=new D,crewPos=new D,crewGlideP=new D,crewGlideL=new D,crewLook=new D,crewFever=[[\"orbit\",2],[\"low\",2],[\"orbitR\",2],[\"lowL\",2]],G={leaving:0,w:0,init:!1,punch:0}");
+  replace("let q=new D,C=new D,re=new D,B=new D,G={leaving:0,w:0,init:!1,punch:0}","let q=new D,C=new D,re=new D,B=new D,crewQuat=new Ne,crewForward=new D,crewTarget=new D,crewPos=new D,crewGlideP=new D,crewGlideL=new D,crewLook=new D,crewFever=[[\"orbit\",2],[\"low\",2],[\"backR\",2],[\"orbitR\",2],[\"lowL\",2],[\"backL\",2]],G={leaving:0,w:0,init:!1,punch:0}");
   replace("getWorldQuaternion(new Ne),gt=xt?new D(0,0,1).applyQuaternion(xt):null","getWorldQuaternion(crewQuat),gt=xt?crewForward.set(0,0,1).applyQuaternion(xt):null");
   replace("ut=r.fever?[[\"orbit\",2],[\"low\",2],[\"orbitR\",2],[\"lowL\",2]]:V6[Nt.n]","ut=r.fever?crewFever:V6[Nt.n]");
+  // V6.7.4 Back Shots: five new dance cameras behind her, woven between the existing ones (every existing shot is unchanged).
+  // Behind = yaw around 180 deg from where she faces; she keeps turning, the camera follows her as before.
+  // Never a glide into or out of a back shot from the front (a glide moves in a straight line and would pass through her): cuts only.
+  // No camera below her hips from behind (pitch stays positive).
+  replace('face:{yaw:[10,4],pitch:[2,2],dist:[.3,.27],look:[.93,.93],fov:30,head:!0}}',
+    'face:{yaw:[10,4],pitch:[2,2],dist:[.3,.27],look:[.93,.93],fov:30,head:!0},'+
+    'back:{yaw:[174,186],pitch:[8,6],dist:[.95,.88],look:[.5,.52],fov:28},'+
+    'backR:{yaw:[-148,-160],pitch:[5,6],dist:[.72,.67],look:[.66,.68],fov:29},'+
+    'backL:{yaw:[150,162],pitch:[4,5],dist:[.74,.69],look:[.62,.64],fov:30},'+
+    'backOrbit:{yaw:[196,118],pitch:[6,8],dist:[.86,.84],look:[.54,.55],fov:29},'+
+    'craneBack:{yaw:[204,176],pitch:[30,17],dist:[1.06,.94],look:[.45,.52],fov:28}}');
+  replace('V6={intro:[["crane",4,!1]],verse:[["mid",2],["low",2],["orbit",4],["midR",2],["lowL",2]],build:[["wide",2],["face",2,!0]],chorus:[["low",2],["orbitR",2],["mid",2],["crane",2],["lowL",2],["orbit",2],["midR",2],["wide",2]],break:[["face",2],["orbit",2,!0]],outro:[["wide",2],["crane",2,!0]]}',
+    'V6={intro:[["crane",4,!1]],verse:[["mid",2],["low",2],["orbit",4],["back",2],["midR",2],["lowL",2]],build:[["wide",2],["face",2,!0]],chorus:[["low",2],["orbitR",2],["mid",2],["backR",2],["crane",2],["lowL",2],["orbit",2],["backL",2],["midR",2],["wide",2]],break:[["face",2],["backOrbit",2],["orbit",2,!0]],outro:[["craneBack",2],["wide",2],["crane",2,!0]]}');
   replace("pt=nt.head?new D(B.x,B.y-.04,B.z):new D(re.x*.7,Mt,re.z*.5)","pt=nt.head?crewTarget.set(B.x,B.y-.04,B.z):crewTarget.set(re.x*.7,Mt,re.z*.5)");
   replace("te=new D(Math.sin(dn)*Math.cos(Ce),Math.sin(Ce),Math.cos(dn)*Math.cos(Ce)).multiplyScalar(It).add(pt)","te=crewPos.set(Math.sin(dn)*Math.cos(Ce),Math.sin(Ce),Math.cos(dn)*Math.cos(Ce)).multiplyScalar(It).add(pt)");
   replace("fe=G.from.p.clone().lerp(te,it),me=G.from.l.clone().lerp(pt,it)","fe=crewGlideP.copy(G.from.p).lerp(te,it),me=crewGlideL.copy(G.from.l).lerp(pt,it)");
@@ -300,7 +313,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.7.3 · Game On';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.7.4 · Back Shots';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

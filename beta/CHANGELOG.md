@@ -2,6 +2,16 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.4 · Back Shots
+
+- Dance Floor has five new camera angles from behind her, woven between the existing ones (every existing shot, its timing and its look are unchanged):
+  - Back: a slow full-body shot from straight behind, drifting a little from one shoulder to the other (verse).
+  - Back right / back left: closer three-quarter shots from behind, over one shoulder (chorus, and in fever).
+  - Back orbit: starts behind her and slowly circles round to her side (break).
+  - Crane back: high behind her, looking down over her onto the stage lights as it descends (outro).
+- The camera still follows her as she turns. Switches into and out of back shots are always cuts, never a glide (a glide moves in a straight line and would pass through her). From behind the camera never goes below her hips.
+- Test: a full round played with back shots appearing in the verse, chorus and fever; the end-of-round photo keeps its own front angles.
+
 ## V6.7.3 · Game On
 
 - The games badge reads "Game on" with "N to choose" under it (2, or 3 while today's challenge is open) instead of "Play · 2 games". The hub's title is "Game on" too.

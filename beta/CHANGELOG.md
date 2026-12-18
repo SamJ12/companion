@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.5 · Scratch
+
+- Dance Floor opens like a DJ dropping a record: a turntable scratch ("wik-ka") on each count of the 3-2-1, a little faster and higher each time (three strokes on 1), and a long forward release on "Let's dance!" as the song comes in.
+- The end of a round sounds like the record losing power: the sound drops in pitch, wobbles ("woof, woof") and slows to a halt.
+- Built with Web Audio in the app's own audio context (beta/dance-scratch.js): no sound files, about 0.5 s of shared noise in memory, every sound under 1.5 s and cleaned up as soon as it ends. Nothing runs while the notes are playing.
+- Fixed: a Game hub card could show a fallback picture (the paw for Mind Cards) instead of the character, and stay empty after that. Each card now tries her preferred poses, then any calm animation she already has, and a failed render is retried the next time the hub opens.
+- Test: in a real round the scratches fired on 3, 2, 1 and "Let's dance!", one bar apart; the sounds rendered offline without clipping or errors. With the Mind Cards poses removed on purpose, the card still showed her, on the first and second open.
+
 ## V6.7.4 · Back Shots
 
 - Dance Floor has five new camera angles from behind her, woven between the existing ones (every existing shot, its timing and its look are unchanged):

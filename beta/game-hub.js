@@ -178,10 +178,18 @@ function trim(canvas) {
   return out.toDataURL('image/webp', .9);
 }
 function shoot(g) {
-  const av = window.__av; if (!av?.hubShot) return null;
-  for (const [clip, at] of g.poses) {
-    if (!av.clips?.[clip]) continue;
-    try { const c = av.hubShot(clip, at, 300, 470); if (c) return trim(c); } catch (e) { console.warn('game hub shot', e); }
+  const av = window.__av; if (!av?.hubShot || !av.vrm) return null;
+  // her preferred poses first, then any calm clip she already has loaded, so she is always in her card
+  const have = Object.keys(av.clips || {}).filter(n => !/^stance|pushup|test_|defeated|praying|dozing/.test(n));
+  const extra = have.filter(n => /talk|gesture|idle|breathing/.test(n)).map(n => [n, Math.min(1.2, (av.clips[n].duration || 2) * .4)]);
+  const tries = [...g.poses, ...extra, ...have.map(n => [n, 1])];
+  const seen = new Set();
+  for (const [clip, at] of tries) {
+    if (seen.has(clip) || !av.clips?.[clip]) continue;
+    seen.add(clip);
+    try { const c = av.hubShot(clip, at, 300, 470); const url = c && trim(c); if (url) return url; }
+    catch (e) { console.warn('game hub shot', clip, e); }
+    if (seen.size >= 6) break;
   }
   return null;
 }
@@ -192,7 +200,7 @@ function fillShots() {
     if (run !== shotRun || !hub.classList.contains('on')) return;
     const g = todo.shift(); if (!g) return;
     const url = shoot(g);
-    shots.set(key + '|' + g.id, url || '');
+    if (url) shots.set(key + '|' + g.id, url);
     const slot = list.querySelector(`.gcard[data-id="${g.id}"] .gclip`);
     if (slot && !slot.firstChild) {
       const im = new Image();

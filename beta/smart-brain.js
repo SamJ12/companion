@@ -51,7 +51,7 @@ export function focus(rows=[]){
   for(let i=assistants.length-1;i>=0&&/[?？]/.test(assistants[i]);i--)questions++;
   const lastReply=assistants.at(-1)||'';
   const query=closure.test(latest)||greeting.test(latest)?'':reset?latest:anchor===latest?latest:[anchor,latest].join(' ');
-  return {latest,anchor,query,reset,ended:closure.test(latest),questions,lastReply};
+  return {latest,anchor,query,reset,ended:closure.test(latest),questions,lastReply,dependent:!reset&&!closure.test(latest)&&dependent};
 }
 export function memoryContext(rows,transcript,state={}){
   const f=focus(transcript);
@@ -100,21 +100,31 @@ const dayQuestion=/\b(?:your (?:day|morning|evening)|how (?:are|were) you(?: doi
 export function physicalQuestion(rows){return /\b(?:wear(?:ing)?|outfit|clothes|dress|dance|gesture|moves?|shoes|shirt|tanzen|kleidung)\b/i.test(focus(rows).latest)}
 export function appQuestion(rows){return /\b(?:what did i just do|what did you notice in the app|my app activity|what did i change in the app)\b/i.test(focus(rows).latest)}
 const placeQuestion=/\b(?:weather|forecast|temperature|near (?:me|here)|my (?:city|location|town)|where (?:am i|i live|i am)|local time|what time|wetter|temperatur|in meiner nähe|wo bin ich|uhrzeit)\b/iu;
+// V6.7.11: a short answer ("yeah", "tell me") to her own line about her life counts as asking about it
+const ownLife=/\b(?:my|me|i)\b[^.?!]{0,50}\b(?:story|stories|day|morning|evening|week|weekend|news|sister|brother|friends?|family|mom|dad|mother|father|job|work|life|plans?|trip|secret|date|adventure|dream|past)\b/i;
+function aboutHer(f,s){
+  if(!f.dependent||!f.lastReply)return false;
+  if(ownLife.test(f.lastReply))return true;
+  const names=[...(s?.world?.cast||[]).map(x=>x.name),...(s?.world?.threads||[]).map(x=>x.title)].filter(n=>n&&n.length>2);
+  return names.some(n=>f.lastReply.toLowerCase().includes(String(n).toLowerCase()));
+}
 export function lifeContext(s,stage,place,rows,part,secret){
-  const f=focus(rows),q=f.query;
+  const f=focus(rows),q=f.query||(aboutHer(f,s)?f.lastReply:'');
   if(!q||f.ended)return '';
   const out=[];
   if(placeQuestion.test(f.latest)){
     if(/\b(?:local time|what time|uhrzeit)\b/i.test(f.latest))out.push('Device local time: '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.');
     else if(place?.city)out.push('User location, only to answer their current request: '+excerpt(place.city,90)+(/\b(?:weather|forecast|temperature|wetter|temperatur)\b/i.test(f.latest)&&place.weather?', '+excerpt(place.weather,90):'')+'. Do not imply you can see them.');
   }
-  if(selfQuestion.test(f.latest)){
+  const followUp=aboutHer(f,s);
+  if(selfQuestion.test(f.latest)||followUp){
     if(s.world){
       const details=[...(s.world.cast||[]).map(x=>x.name+' ('+x.who+')'),...(s.world.threads||[]).map(x=>x.title+': '+x.state),...(s.world.habits||[])];
       if(details.length)out.push('Character-grounded life context (use only what fits the question): '+excerpt(details.join('; '),260));
     }
     const dayBits=s.day?[s.day.mood,s.day[part],...(s.day.events||[])].filter(Boolean):[];
-    if(dayQuestion.test(f.latest)&&dayBits.length)out.push('Fictional character day: '+excerpt(dayBits.join('; '),160));
+    if((dayQuestion.test(f.latest)||followUp&&/\b(?:day|morning|evening|today|week)\b/i.test(f.lastReply))&&dayBits.length)out.push('Fictional character day: '+excerpt(dayBits.join('; '),160));
+    if(followUp)out.push('They are answering your own last line about your life: continue exactly that story or detail now, consistent with it.');
   }
   if(stage>=4&&secret&&/\b(?:tell|share|your|dein|erzähl)\b.{0,30}\b(?:secret|confidence|geheimnis)\b/i.test(f.latest))out.push('If appropriate, share this fictional confidence: '+excerpt(secret.text,140)+' [told] when actually shared.');
   // Shared callbacks are selected with other memories in memoryContext.
@@ -124,6 +134,7 @@ export function flowContext(rows=[]){
   const f=focus(rows),lines=[];
   if(f.ended)lines.push('They are ending or asking for space: acknowledge briefly, do not invite another turn.');
   else if(f.reset)lines.push('They changed the subject. Follow the new subject; leave old threads alone.');
+  else if(f.dependent&&f.lastReply)lines.push('Their short response answers your last line: "'+excerpt(f.lastReply,200)+'". Continue exactly that: if you offered to tell, show or do something, do it now.');
   else if(f.anchor&&f.anchor!==f.latest)lines.push('Their short response continues the thread: '+excerpt(f.anchor,180)+'. Interpret it together with your preceding reply.');
   if(f.questions>=2&&!f.ended)lines.push('You have asked several questions in a row. Offer a specific thought, playful angle or observation instead of interviewing them, unless clarification is essential.');
   if(f.lastReply&&rows.length>4)lines.push('Do not repeat the previous reply, its opening phrase, or an answered question.');
@@ -131,7 +142,7 @@ export function flowContext(rows=[]){
 }
 export function background(person,rows){
   const f=focus(rows);
-  if(!f.query||f.ended||!selfQuestion.test(f.latest))return '';
+  if(f.ended||!(f.query&&selfQuestion.test(f.latest)||aboutHer(f,null)))return '';
   const lore=person.backstory?excerpt(person.backstory,pastQuestion.test(f.latest)?1800:850):excerpt(person.persona||'',500);
   const recent=rows.filter(m=>m.role==='assistant').slice(-3).map(m=>excerpt(raw(m),105)).filter(Boolean);
   const lines=[];
@@ -165,7 +176,7 @@ export function fixed(person,state,emotions,language,mode){
 }
 export function context(state,person={},rows=[]){
   const physical=physicalQuestion(rows);
-  return [flowContext(rows),carry(),state.bond,background(person,rows),physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
+  return [flowContext(rows),carry(),globalThis.__together?.prompt?.(rows)||'',state.bond,background(person,rows),physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
     physical&&state.tired&&'Out of breath from dancing. You may need a break.',
     state.gestures?.some(g=>g.id==='kick')&&'Kick only for serious boundary violations, never jokes or friendly teasing.'
   ].filter(Boolean).join('\n');

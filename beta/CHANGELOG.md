@@ -2,6 +2,15 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.11 · Together
+
+- One train of thought. When you answer her own line with something short ("yeah", "sure", "tell me"), her reply now knows you are answering that line and continues it. If the line was about her own life (her story, her day, the people in her world), she gets that background again, so "Want to hear my latest story?" → "yeah" gets the story (before, a short answer only pointed back at your own earlier message, and her life details were left out).
+- Games are part of the conversation (beta/together.js). After Dance Floor or Mind Cards, her next replies know what you just did together: the song, how it went, a first time or a new personal best, who won at Mind Cards, how many times today, and what you were talking about before you left, including when you ran off in the middle of talking. She lets it color her reply like a person would and answers what you say; no scoreboard recitals.
+- For the rest of the day she keeps one short line about what you did together. After 5 dances in a day she may be tired of dancing; if you keep running off to games mid-conversation she may notice it, once.
+- Her last line in a game ("Again?") and her lines as you come back are now in the conversation, so answering them makes sense.
+- Everything else about how she talks is unchanged.
+- Test: "yeah" after her story offer now brings the story details and the "continue exactly that" note; "yeah" to an unrelated line does not pull in her life. In the app: a dance round started mid-conversation, then left: her game line was in the history and her next reply knew the song, the result, the first time and the interrupted topic.
+
 ## V6.7.10 · Back Shots (in-song talk removed)
 
 - Back to V6.7.8: her comments during the song (V6.7.9) are removed completely, including the music dip. Inside the song she only dances again.

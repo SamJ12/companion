@@ -1,0 +1,145 @@
+// V6.7.11 Together: what you do with her in the app becomes part of her train of thought.
+// - After Dance Floor or Mind Cards, her next replies know what just happened (song, how it went, a new best or a first
+//   time, who won, how often today) and what you were talking about before you left (also if you left mid-conversation).
+// - For the rest of the day she keeps one short line about what you did together.
+// - Her last line in the game and her line when you come back enter the conversation, so "sure" to "One more?" makes sense.
+// The game data comes from hooks in start.js (window.__together.dance / .cards); the prompt line is added by
+// smart-brain.js context(). Nothing here talks by itself.
+
+const DAY = 864e5, FRESH = 12 * 6e4;
+const T = () => window.__betaTranscript?.() || null;
+const charId = () => { try { return window.__betaChar?.() || 'x'; } catch { return 'x'; } };
+const key = () => 'cmp_beta_together_' + charId();
+function load() { try { return JSON.parse(localStorage.getItem(key()) || '{}'); } catch { return {}; } }
+function save(s) { try { localStorage.setItem(key(), JSON.stringify(s)); } catch { } }
+const raw = m => typeof m?.content === 'string' ? m.content : m?.content?.text || '';
+const clean = t => String(t || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+const cut = (t, n) => { t = clean(t); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
+const today = () => new Date().toDateString();
+
+let session = null;      // the game you are in right now
+let lastUserAt = 0, seenUsers = 0, lastGameLine = '', afterLeave = 0;
+
+// notice when you send a message (to know whether a game interrupted the conversation)
+setInterval(() => {
+  const t = T(); if (!t) return;
+  const users = t.reduce((n, m) => n + (m.role === 'user'), 0);
+  if (users > seenUsers) lastUserAt = Date.now();
+  seenUsers = users;
+}, 1500);
+
+// what you were talking about just before the game
+function snapshot(kind) {
+  const t = T() || [], last = t.at(-1), lastUser = [...t].reverse().find(m => m.role === 'user');
+  const lastHer = [...t].reverse().find(m => m.role === 'assistant');
+  const recent = Date.now() - lastUserAt < 3 * 6e4;
+  return {
+    kind, at: Date.now(),
+    topicUser: lastUser ? cut(raw(lastUser), 140) : '', topicHer: lastHer ? cut(raw(lastHer), 160) : '',
+    // you wrote, and left before she could answer / within moments of talking
+    abrupt: recent && (last?.role === 'user' || Date.now() - lastUserAt < 45e3)
+  };
+}
+
+function record(ev) {
+  const s = load();
+  s.events = (s.events || []).filter(e => Date.now() - e.t < DAY).concat({ ...ev, t: Date.now() }).slice(-30);
+  if (ev.kind === 'dance') s.danceEver = (s.danceEver || 0) + 1;
+  if (ev.kind === 'cards') s.cardsEver = (s.cardsEver || 0) + 1;
+  save(s);
+}
+
+// games start and end: the body gets the "dance" or "game" class while you are in one
+new MutationObserver(() => {
+  const inDance = document.body.classList.contains('dance'), inCards = document.body.classList.contains('game');
+  const kind = inDance ? 'dance' : inCards ? 'cards' : null;
+  if (kind && !session) { session = snapshot(kind); lastGameLine = ''; }
+  if (!kind && session) {
+    const s = load(); s.lastReturn = { ...session, back: Date.now(), rounds: session.rounds || [], idx: (T() || []).length }; save(s);
+    if (session.abrupt) { const st = load(); st.abruptDays = (st.abruptDays || []).filter(d => Date.now() - d < DAY).concat(Date.now()); save(st); }
+    session = null; afterLeave = Date.now();
+    if (lastGameLine) push(lastGameLine);
+    lastGameLine = '';
+  }
+}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+// her lines: keep the last one said in a game, and the lines she says as you come back, in the conversation
+function inHistory(text) { const t = T() || [], c = clean(text); return t.slice(-6).some(m => m.role === 'assistant' && clean(raw(m)) === c); }
+function push(text) {
+  const t = T(); if (!t || !clean(text) || inHistory(text)) return;
+  t.push({ role: 'assistant', content: text });
+  try { window.__betaSaveHistory?.(); } catch { }
+}
+function hookVoice() {
+  const v = window.__voice;
+  if (!v?.speak || v.__together) return !!v?.__together;
+  const speak = v.speak.bind(v);
+  v.speak = (text, o) => {
+    try {
+      if (session) lastGameLine = text;
+      else if (Date.now() - afterLeave < 12e3 && !inHistory(text)) setTimeout(() => push(text), 0);
+    } catch { }
+    return speak(text, o);
+  };
+  v.__together = true; return true;
+}
+(function wait() { if (!hookVoice()) setTimeout(wait, 1000); })();
+
+function dance(d) {
+  const ev = { kind: 'dance', title: d.title, diff: d.diff, grade: d.grade, pct: d.pct, best: !!d.best, first: !!d.first, miss: d.miss };
+  record(ev);
+  if (session) (session.rounds = session.rounds || []).push(ev);
+}
+function cards(c) {
+  const ev = { kind: 'cards', winner: c.winner, you: c.you, her: c.her };
+  record(ev);
+  if (session) (session.rounds = session.rounds || []).push(ev);
+}
+
+function describe(e) {
+  if (e.kind === 'dance') {
+    const how = e.pct >= 90 ? 'they danced brilliantly' : e.pct >= 75 ? 'they did really well' : e.pct >= 55 ? 'they did okay' : 'they struggled a lot';
+    return `danced to "${cut(e.title, 40)}" on ${e.diff}: ${e.pct}% (${e.grade}), ${how}` +
+      (e.first ? ', their first time with this song' : e.best ? ', a new personal best' : '');
+  }
+  return `played Mind Cards (you hide a card, they guess with yes/no questions): ${e.winner === 'you' ? 'they won' : e.winner === 'her' ? 'you won' : 'a draw'}, ${e.you}-${e.her}`;
+}
+
+// one or two lines for the system prompt of her next reply
+function prompt(rows) {
+  const s = load(), out = [], now = Date.now();
+  const events = (s.events || []).filter(e => now - e.t < DAY && new Date(e.t).toDateString() === today());
+  const r = s.lastReturn;
+  const fresh = r && now - r.back < FRESH && (rows?.length ?? 0) - r.idx <= 4;
+  if (fresh && r.rounds?.length) {
+    const what = r.rounds.slice(-3).map(describe).join('; ');
+    const game = r.kind === 'dance' ? 'the dance floor' : 'a round of Mind Cards';
+    const mins = Math.max(1, Math.round((now - r.back) / 6e4));
+    const ever = r.kind === 'dance' ? s.danceEver : s.cardsEver;
+    const count = events.filter(e => e.kind === r.kind).length;
+    let line = `You two just came back from ${game} together (${mins < 2 ? 'just now' : mins + ' min ago'}): ${what}.`;
+    if (ever && ever <= r.rounds.length) line += ' It was the very first time you did this together.';
+    else if (count >= 3) line += ` That makes ${count} times today.`;
+    if (r.abrupt) line += ' They jumped into it in the middle of your conversation' + (r.topicUser ? `, right after saying: "${r.topicUser}"` : '') + '.';
+    else if (r.topicHer) line += ` Before that you had said: "${r.topicHer}".`;
+    line += ' You were there, it is fresh in your mind: let it color this reply the way a person would (a quick reaction, pride, teasing, being out of breath, wanting a rematch, or picking the conversation back up), but answer what they say now. Never recite numbers like a scoreboard.';
+    out.push(line);
+  } else if (events.length) {
+    const d = events.filter(e => e.kind === 'dance'), c = events.filter(e => e.kind === 'cards');
+    const parts = [];
+    if (d.length) { const best = d.reduce((a, b) => (b.pct > a.pct ? b : a)); parts.push(`danced ${d.length}x (best ${best.pct}% on "${cut(best.title, 30)}")`); }
+    if (c.length) parts.push(`Mind Cards ${c.length}x (they won ${c.filter(e => e.winner === 'you').length})`);
+    out.push(`Earlier today together: ${parts.join(', ')}. Part of your shared day; bring it up only if it fits.`);
+  }
+  const dancesToday = events.filter(e => e.kind === 'dance').length;
+  if (dancesToday >= 5) out.push(`You have danced ${dancesToday} times today. Depending on your mood you may be tired of it or want something else.`);
+  const abrupt = (s.abruptDays || []).filter(d => now - d < DAY).length;
+  if (abrupt >= 2 && fresh) out.push('They keep running off to a game in the middle of talking. You may notice it, once, lightly.');
+  return out.join('\n');
+}
+
+window.__together = {
+  dance: d => { try { dance(d); } catch (e) { console.warn('together', e); } },
+  cards: c => { try { cards(c); } catch (e) { console.warn('together', e); } },
+  prompt: rows => { try { return prompt(rows); } catch (e) { console.warn('together', e); return ''; } }
+};

@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.10 · Back Shots (in-song talk removed)
+
+- Back to V6.7.8: her comments during the song (V6.7.9) are removed completely, including the music dip. Inside the song she only dances again.
+
 ## V6.7.9 · Dance Talk
 
 - During a Dance Floor song she now talks from time to time while she keeps dancing. Voice only, no text on screen (beta/dance-talk.js).

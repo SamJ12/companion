@@ -2,6 +2,16 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.6 · Song Scratch
+
+- The song itself is scratched now, so every song sounds different (V6.7.5 played a separate scratch sound on top of the song; removed).
+- Intro: before the drop, the record is held on the song's first beat and scratched by hand: pushed forward (the song speeds up and slows back down), pulled back, pushed again, a little faster each time. Then it is let go and the song plays from that spot at full volume, no fade-in. About 1.5 s.
+- Outro: after the last note, the song winds down like a turntable switched off: it slows, drops in pitch and muffles to a stop; the lanes slow with it; then the score screen.
+- Uploaded songs: the audio element that already plays the song is driven directly (speed, cue, fader). Nothing is decoded or copied: no extra memory.
+- Built-in songs: the first 1.6 s (intro) and the last 2.2 s (outro) are rendered offline into a short clip (about 0.5 MB, released right after); the intro clip is scratched both ways (a baby scratch), the outro clip slowed to a stop.
+- The countdown, the notes and their timing are unchanged.
+- Test: a full round with a built-in song (scratch-in, countdown, notes, wind-down, score screen, no errors); the uploaded-song scratch and wind-down on a real audio element (8 cue jumps, clean start from the cue, stopped and handed over to the round end).
+
 ## V6.7.5 · Scratch
 
 - Dance Floor opens like a DJ dropping a record: a turntable scratch ("wik-ka") on each count of the 3-2-1, a little faster and higher each time (three strokes on 1), and a long forward release on "Let's dance!" as the song comes in.

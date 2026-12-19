@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.19 · Level Once
+- A level-up celebrates once. Levels reached through XP (dances, chats) are now saved as celebrated right away, so reopening the app no longer replays the celebration.
+- After a dance kiss, the level-up waits for her thank-you, then dances without a second blow kiss and ends on "Best dance partner ever." The difficulty kisses stay as they are.
+
 ## V6.7.18 · Flat Feet
 
 - Fixed: while she talks (the conversation stance), her feet looked arched, as if bending. The stance recordings curl the toes 15-30 degrees (her own idle: 0-3), which bent the front of the foot down.

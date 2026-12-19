@@ -77,8 +77,10 @@ const WRAP_CHUNK = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
 	vec3 scatter = vec3( 1.0, 0.38, 0.26 ) * 0.22 * smoothstep( -0.38, 0.1, wNL ) * ( 1.0 - smoothstep( 0.1, 0.65, wNL ) );
 	reflectedLight.directDiffuse += directLight.color * ( wrapK + scatter ) * BRDF_Lambert( material.diffuseColor );`);
 function softSkin(m) {
-  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', WRAP_CHUNK); };
-  m.customProgramCacheKey = () => 'softskin'; m.needsUpdate = true;
+  // chain onto any patch already on the material (the key-art rim light): replacing it wiped the rim off skin
+  const orig = m.onBeforeCompile ? m.onBeforeCompile.bind(m) : null, ock = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+  m.onBeforeCompile = (sh, r) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', WRAP_CHUNK); orig && orig(sh, r); };
+  m.customProgramCacheKey = () => ock() + 'softskin'; m.needsUpdate = true;
 }
 const _avg = document.createElement('canvas'); _avg.width = _avg.height = 8;
 function luminanceOf(m) {   // average brightness of a material (texture x colour), to tell dark hair from skin

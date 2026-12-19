@@ -212,11 +212,11 @@ async function editGlb(model, pieces, o) {
   const imgs = (json.images || []).map((im, i) => ({ i, im })).filter(x => x.im.bufferView !== undefined || /^data:/.test(x.im.uri || ''));
   const rawOf = x => x.im.bufferView !== undefined ? views[x.im.bufferView] : Uint8Array.from(atob(x.im.uri.split(',')[1]), c => c.charCodeAt(0));
   const geomBytes = () => views.reduce((s, v, i) => s + (imgs.some(x => x.im.bufferView === i) ? 0 : v.length), 0);
-  let done = 0;
+  let done = 0, doneB = 0; for (const x of imgs) x.orig = rawOf(x);
+  const allB = imgs.reduce((a, x) => a + x.orig.length, 0) || 1;   // progress by bytes: big pictures take longest
   o.onStage('Shrinking textures', 0.05, `${imgs.length} textures to check`);
   for (const x of imgs) {
-    o.onStage(`Shrinking texture ${++done} of ${imgs.length}`, 0.05 + 0.7 * (done - 1) / Math.max(1, imgs.length));
-    x.orig = rawOf(x); x.mime = x.im.mimeType || (x.orig[0] === 0x89 ? 'image/png' : 'image/jpeg');
+    o.onStage(`Shrinking texture ${++done} of ${imgs.length}`, 0.05 + 0.7 * doneB / allB); doneB += x.orig.length; x.mime = x.im.mimeType || (x.orig[0] === 0x89 ? 'image/png' : 'image/jpeg');
     if (!/png|jpe?g/.test(x.mime)) { x.keep = true; continue; }   // KTX2/WebP/etc: leave as is
     try { x.bmp = await decode(new Blob([x.orig], { type: x.mime })); } catch { x.keep = true; continue; }
     x.cap = Math.min(o.maxCap, Math.max(x.bmp.width, x.bmp.height));
@@ -294,10 +294,10 @@ async function exportScene(model, pieces, o) {
   // pictures: shrink each, then export; if the file is still too big, shrink the biggest and export again
   const texs = new Map();
   scene.traverse(x => { if (!x.isMesh) return; for (const m of [].concat(x.material)) for (const k in m) { const t = m[k]; if (t?.isTexture && t.image?.width && !texs.has(t)) texs.set(t, { t, img: t.image }); } });
-  const list = [...texs.values()]; let n = 0;
+  const list = [...texs.values()]; let n = 0, doneP = 0; const allP = list.reduce((a, x) => a + x.img.width * x.img.height, 0) || 1;
   if (w) o.onStage(null, null, `Welded ${w} meshes (shared corners merged)`);
   o.onStage('Shrinking textures', 0.15, `${list.length} textures to check`);
-  for (const x of list) { o.onStage(`Shrinking texture ${++n} of ${list.length}`, 0.15 + 0.55 * n / Math.max(1, list.length)); x.cap = Math.min(o.maxCap, Math.max(x.img.width, x.img.height));
+  for (const x of list) { o.onStage(`Shrinking texture ${++n} of ${list.length}`, 0.15 + 0.55 * doneP / allP); doneP += x.img.width * x.img.height; x.cap = Math.min(o.maxCap, Math.max(x.img.width, x.img.height));
     try { const w0 = x.img.width, h0 = x.img.height; await encTex(x); o.onStage(null, null, `Texture ${n}: ${w0}×${h0} → ${x.w}×${x.h} ${x.png ? 'PNG (see-through)' : 'JPEG'}, ${kb(x.size)}`); } catch { o.onStage(null, null, `Texture ${n}: unreadable, left out`); x.size = 0; x.cap = 0; scene.traverse(y => { if (y.isMesh) for (const m of [].concat(y.material)) for (const k in m) if (m[k] === x.t) m[k] = null; }); } }   // unreadable picture (compressed DDS…): dropped
   const vis = new Map(); scene.traverse(x => { vis.set(x, x.visible); x.visible = true; for (const m of [].concat(x.material || [])) if (m) { vis.set(m, m.visible); m.visible = true; } });
   let buffer, guard = 0;

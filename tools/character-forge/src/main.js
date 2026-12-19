@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { THREE, AREAS, load, convert, check, show, newPiece } from './forge.js';
 
 const $ = s => document.querySelector(s), el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
-export const VERSION = '1.2';
+export const VERSION = '1.3';
 const mb = b => (b / 1e6 >= 10 ? Math.round(b / 1e6) : (b / 1e6).toFixed(1)) + ' MB';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let model = null, pieces = [], on = {}, result = null, busy = false;
@@ -30,11 +30,15 @@ function put(obj) {
 // ---------- progress: a bar with %, what it's doing right now, a running log, and a clock so you can see it's alive
 const P = { pct: 0, t0: 0, timer: 0, lo: 0, hi: 1 };
 function begin(title, lo = 0, hi = 1) {
-  P.pct = 0; P.lo = lo; P.hi = hi; P.t0 = performance.now(); $('#log').innerHTML = ''; $('#prog').classList.add('on'); $('#prog').classList.remove('fail', 'ok');
+  P.pct = 0; P.lo = lo; P.hi = hi; P.t0 = performance.now(); P.eta = null; $('#log').innerHTML = ''; $('#prog').classList.add('on'); $('#prog').classList.remove('fail', 'ok');
   $('#ptitle').textContent = title; paint(); clearInterval(P.timer); P.timer = setInterval(paint, 250);
 }
+const dur = s => s < 60 ? Math.max(1, Math.round(s)) + ' s' : Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s';
 function paint() { $('#ppct').textContent = Math.floor(P.pct * 100) + '%'; $('#pbar').style.width = (P.pct * 100).toFixed(1) + '%';
-  const s = (performance.now() - P.t0) / 1000; $('#ptime').textContent = s < 60 ? Math.floor(s) + ' s' : Math.floor(s / 60) + ' min ' + Math.floor(s % 60) + ' s'; }
+  const s = (performance.now() - P.t0) / 1000, p = P.pct, live = !$('#prog').matches('.ok,.fail');
+  // time left from how fast it has gone so far (smoothed so it doesn't jump around)
+  let left = ''; if (live) { if (p > 0.03 && s > 1.5) { const est = s * (1 - p) / p; P.eta = P.eta == null ? est : P.eta * 0.85 + est * 0.15; left = ' · about ' + dur(P.eta) + ' left'; } else left = ' · estimating time…'; }
+  $('#ptime').textContent = (live ? '' : 'took ') + dur(s) + left; }
 // text: what it's doing now · frac: progress within the current phase · log: a line for the record
 function status(text, frac, log) {
   if (text) $('#pnow').textContent = text;
@@ -48,7 +52,8 @@ function stage(name) { document.body.dataset.stage = name; }
 
 async function open(file) {
   if (busy || !file) return; busy = true; stage('loading'); result = null; $('#result').innerHTML = ''; put(null);
-  begin('Opening your model');
+  begin('Opening your model'); status('Got your file', 0.01, `Got your file: ${file.name} (${mb(file.size)})`);
+  await new Promise(r => setTimeout(r, 30));   // let the screen show it before the heavy work starts
   if (model) dispose(model.scene); model = null;
   try {
     model = await load(file, status, choose);
@@ -56,7 +61,8 @@ async function open(file) {
     if (model.isVrm && model.gltf.userData.vrm.meta?.metaVersion === '0') model.scene.userData.back = true;
     status('Showing it', 0.99); put(model.scene); show(pieces, on); drawInfo(); drawPieces(); stage('edit');
     finish(`Opened. ${pieces.length} wardrobe pieces found. Check them, then tap Convert.`);
-  } catch (e) { console.error(e); stage('start'); finish((e.friendly ? '' : 'Couldn\'t open it: ') + e.message, false); }
+  } catch (e) { console.error(e); if (!window.__formaQueued && !busy) stage('start');
+window.__formaReady = true; document.getElementById('boot')?.remove(); finish((e.friendly ? '' : 'Couldn\'t open it: ') + e.message, false); }
   busy = false;
 }
 function drawInfo() {
@@ -145,17 +151,21 @@ function drawResult(out, r, secs) {
     <button id="again" class="ghost">Convert another model</button>`;
   $('#dl').onclick = () => { const a = el('a'); a.href = URL.createObjectURL(result.blob); a.download = result.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
   if ($('#share')) $('#share').onclick = async () => { try { await navigator.share({ files: [new File([result.blob], result.name, { type: 'application/octet-stream' })] }); } catch (e) { if (e.name !== 'AbortError') status(null, null, 'Share failed: ' + e.message); } };
-  $('#again').onclick = () => { put(null); $('#prog').classList.remove('on'); stage('start'); scrollTo({ top: 0, behavior: 'smooth' }); };   // back to the picker: on iPhone a file can only be picked from a direct tap
+  $('#again').onclick = () => { put(null); $('#prog').classList.remove('on'); if (!window.__formaQueued && !busy) stage('start');
+window.__formaReady = true; document.getElementById('boot')?.remove(); scrollTo({ top: 0, behavior: 'smooth' }); };   // back to the picker: on iPhone a file can only be picked from a direct tap
 }
 function canShare() { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], 'x.glb', { type: 'application/octet-stream' })] }); } catch { return false; } }
 function dispose(root) { root?.traverse(o => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) { for (const k in m) m[k]?.isTexture && m[k].dispose(); m?.dispose?.(); } }); }
 
 // ---------- file in
-$('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; open(f); };
+// the page's built-in starter script catches the pick instantly (even before this file loaded) and hands it here
+window.__formaOpen = f => open(f);
+if (window.__formaQueued) { const f = window.__formaQueued; window.__formaQueued = null; open(f); }
 // the picker is a real <label> around the input (no accept filter): iOS opens it from a direct tap and greys nothing out
 const drop = $('#drop');
 addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
 addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); open(e.dataTransfer.files[0]); });
 window.__forma = { open, get model() { return model; }, get pieces() { return pieces; }, get result() { return result; } };   // for tests
-stage('start');
+if (!window.__formaQueued && !busy) stage('start');
+window.__formaReady = true; document.getElementById('boot')?.remove();

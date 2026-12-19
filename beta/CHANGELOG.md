@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.12 · Clean Captions
+
+- Fixed: right before her caption disappeared, the same text flashed again in a different place near the bottom. When the caption was hidden, its page layout was dropped at the same moment its fade-out started, so for the ~0.45 s fade the last page jumped to the old default layout and re-wrapped while still visible.
+- The page layout now stays until the fade-out has finished; the text fades out exactly where it was. Word and page animations are unchanged.
+- Test (in the app, measured every frame while the caption hides): before, the text jumped 50 px and changed layout at full opacity; now it stays in place (same position from opacity 1 to 0) and the layout only changes once it is invisible.
+
 ## V6.7.11 · Together
 
 - One train of thought. When you answer her own line with something short ("yeah", "sure", "tell me"), her reply now knows you are answering that line and continues it. If the line was about her own life (her story, her day, the people in her world), she gets that background again, so "Want to hear my latest story?" → "yeah" gets the story (before, a short answer only pointed back at your own earlier message, and her life details were left out).

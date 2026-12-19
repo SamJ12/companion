@@ -38,6 +38,15 @@ export function updateRollingCaption(caption){
   const previous=sessions.get(caption);
   if(previous){previous.cancel();sessions.delete(caption);}
   const kara=caption.querySelector('.kara');
+  clearTimeout(caption.__captionRelease);
+  // V6.7.12: when the caption is hidden it fades out (opacity, ~0.45 s). Keep the page layout until it is invisible:
+  // dropping it at once made the last page jump to the old bottom layout and re-wrap during the fade (a flash).
+  if(caption.classList.contains('off')&&kara&&caption.classList.contains('caption-pages')){
+    const release=()=>{if(caption.classList.contains('off'))caption.classList.remove('caption-pages');};
+    const fade=parseFloat(getComputedStyle(caption).transitionDuration)||0;
+    caption.__captionRelease=setTimeout(release,Math.max(450,fade*1000+80));
+    return;
+  }
   if(caption.classList.contains('off')||!kara){caption.classList.remove('caption-pages');return;}
   const tokens=[];let gap='',last=0;
   for(const node of [...kara.childNodes]){

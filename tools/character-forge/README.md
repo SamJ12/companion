@@ -1,8 +1,9 @@
 # Forma — Companion model converter
 
-Current version: **v1.4** (shown in the page header). Every update bumps it.
+Current version: **v1.5** (shown in the page header). Every update bumps it.
 
 ## Versions
+- v1.5: archives list what is inside (types and biggest files); archives inside archives are opened; clear message for Blender / XNALara / other files a browser cannot read
 - v1.4: 500 MB+ files on phones: VRM/GLB read in one pass (shape kept, each texture shrunk then let go), zip read in place (stored or packed), 7z/rar unpacked in a background worker straight from disk; tested 647 MB -> 26 MB with ~400 MB memory
 - v1.3: reacts the instant a file is picked (even while the converter is still downloading), time-left estimate, errors shown on screen
 - v1.2: iPhone file picker shows every file (no type filter, real tap target), page never served from an old cache, version tag in header

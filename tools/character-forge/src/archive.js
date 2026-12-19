@@ -6,6 +6,7 @@ export const MODEL_EXT = ['vrm', 'glb', 'gltf', 'fbx', 'pmx', 'pmd'];
 export const SIDE_EXT = /\.(png|jpe?g|tga|bmp|gif|webp|dds|tif|tiff|bin|spa|sph|toon)$/i;   // textures and glTF buffers
 export const extOf = n => (n.split('.').pop() || '').toLowerCase();
 export const baseOf = p => p.replace(/\\/g, '/').split('/').pop().toLowerCase();
+const NOT_YET = { blend: 'Blender file', xps: 'XNALara model', mesh: 'XNALara model', ascii: 'XNALara model', max: '3ds Max file', ma: 'Maya file', mb: 'Maya file', c4d: 'Cinema 4D file', unitypackage: 'Unity package', prefab: 'Unity prefab', uasset: 'Unreal asset', dae: 'Collada model', obj: 'OBJ model (no skeleton)', duf: 'Daz file', zprj: 'Marvelous file' };
 const junk = n => /(^|\/)__MACOSX\/|(^|\/)\._/.test(n);
 
 export async function sniff(blob, name = '') {
@@ -81,7 +82,7 @@ function ask(msg, onNote) {
 
 // ---------- one interface for both: list what's inside, pick the model, and fetch side files lazily
 // returns { model: Blob, modelName, kind, side: Map(basename -> () => Promise<Blob>) }
-export async function openArchive(file, kind, choose, say) {
+export async function openArchive(file, kind, choose, say, depth) {
   let list, read, readMany, source;
   if (kind === 'zip') {
     say('Reading the zip\'s file list…', 0.04);
@@ -97,6 +98,17 @@ export async function openArchive(file, kind, choose, say) {
   const models = list.filter(e => MODEL_EXT.includes(extOf(e.name)))
     .sort((a, b) => MODEL_EXT.indexOf(extOf(a.name)) - MODEL_EXT.indexOf(extOf(b.name)) || b.size - a.size);
   say(null, null, `Inside: ${list.length} files, ${models.length} model${models.length === 1 ? '' : 's'}`);
+  // what's in there, by type, so it's never a mystery
+  const byExt = {}; for (const e of list) { const x = extOf(e.name) || '(no extension)'; byExt[x] = (byExt[x] || 0) + 1; }
+  say(null, null, 'File types: ' + Object.entries(byExt).sort((a, b) => b[1] - a[1]).map(([x, n]) => `${n} .${x}`).join(', '));
+  for (const e of [...list].sort((a, b) => b.size - a.size).slice(0, 8)) say(null, null, `  · ${e.name} (${(e.size / 1e6).toFixed(1)} MB)`);
+  // an archive inside the archive: open that one (the biggest)
+  if (!models.length) { const inner = list.filter(e => /^(zip|7z|rar)$/.test(extOf(e.name))).sort((a, b) => b.size - a.size)[0];
+    if (inner && (depth || 0) < 3) { say(`Found another archive inside: ${baseOf(inner.name)}. Opening it…`, 0.06, `Opening the archive inside: ${inner.name}`);
+      const blob = read ? await read(inner) : (await readMany([inner.name], 'Unpacking')).get(inner.name);
+      return openArchive(new File([blob], baseOf(inner.name)), await sniff(blob, inner.name), choose, say, (depth || 0) + 1); } }
+  const other = Object.keys(byExt).find(x => NOT_YET[x]);
+  if (!models.length && other) throw Object.assign(new Error(`This archive has a ${NOT_YET[other]} (.${other}), which a browser can't open. Export it from ${other === 'blend' ? 'Blender' : 'that program'} as .fbx or .glb (or .vrm), then drop that in.`), { friendly: true });
   if (!models.length) throw Object.assign(new Error(`There is no 3D model in this ${kind === 'zip' ? 'zip' : 'archive'} (looked for .vrm, .glb, .fbx, .pmx).`), { friendly: true });
   let pick = models[0];
   if (models.length > 1) {

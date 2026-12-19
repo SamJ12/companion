@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.15 · Grounded (grounded idle removed)
+
+- Back to V6.7.13: the grounded idle (V6.7.14) is removed completely, including its Settings switch. It made her jump far away and back for a frame.
+
 ## V6.7.14 · Grounded Idle (beta)
 
 - In her standing idle (state 1) her feet now stay planted and her body moves over them instead: as she shifts her weight she sways a few cm, like a person standing there, instead of her feet sliding on the floor. A foot that lifts is let go and pinned again where it lands; drift beyond 6 cm fades back to centre (never more than 15 cm); the offset eases out when she starts talking, dances or plays a moment.

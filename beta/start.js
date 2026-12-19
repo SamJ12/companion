@@ -261,6 +261,8 @@ async function launch() {
   replace('ia=i=>Be.get("ward_"+i,{})','ia=i=>Be.get("ward_"+i,null)??{...(window.__betaWardDefaults||{})}');
   replace('["Head","Top","Bottom","Underwear","Legs","Feet","Accessories","Other"]','["Body","Head","Top","Bottom","Underwear","Legs","Feet","Accessories","Other"]');
   replace('(async()=>{await wC();let i=Be.get("loadingModel",null);','(async()=>{window.__betaBootStage="Reading saved characters";await wC();window.__betaBootStage="Loading selected character";let i=Be.get("loadingModel",null);');
+  // V6.7.22 Skin Rim Light: soft-skin shading keeps the key-art rim patch instead of replacing it (PBR skin catches the rim lights)
+  replace("function wA(i){i.onBeforeCompile=e=>{e.fragmentShader=e.fragmentShader.replace(\"#include <lights_physical_pars_fragment>\",vA)},i.customProgramCacheKey=()=>\"softskin\",i.needsUpdate=!0}","function wA(i){let e=i.onBeforeCompile?i.onBeforeCompile.bind(i):null,t=i.customProgramCacheKey?i.customProgramCacheKey.bind(i):()=>\"\";i.onBeforeCompile=(n,r)=>{n.fragmentShader=n.fragmentShader.replace(\"#include <lights_physical_pars_fragment>\",vA),e&&e(n,r)},i.customProgramCacheKey=()=>t()+\"softskin\",i.needsUpdate=!0}");
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
   code = smart.install(code);
   window.__betaBootStage='Reading saved settings';
@@ -333,7 +335,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.7.21 · Eye Animation Engine';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.7.22 · Skin Rim Light';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

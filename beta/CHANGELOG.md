@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.22 · Skin Rim Light
+- Fix: realistic (PBR) models now catch the coloured rim lights on their skin, not only on their hair. The soft-skin shading replaced the rim-light shader patch instead of adding to it; it now keeps it. MToon / VRM characters are unchanged.
+- Test (headless): Lucia (PBR) shows magenta and amber rims on her skin; the app boots with no errors.
+
 ## V6.7.21 · Eye Animation Engine
 - Its own release of the eye engine from V6.7.20 (Eye Talk), under its own name and tag. Same behaviour: her eyes, brows, blinks and gaze follow the mood and the stressed words of each line.
 

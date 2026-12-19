@@ -329,6 +329,71 @@ function sampleFoot(a, s, dt) {
   s.footRef = s.footRef == null ? lo : s.footRef + (lo - s.footRef) * Math.min(1, dt * 2);
 }
 
+// V6.7.14 Grounded idle (state 1): her idle is recorded "on the spot", so the foot carrying her slides on the floor as
+// she shifts her weight (up to 9 cm). Here the foot that carries the weight is pinned where it landed and the body
+// moves instead: she sways a few cm over her planted foot like a person standing there. A foot that lifts is let go
+// and pinned again where it lands; any drift fades back to centre (never more than 15 cm); the offset eases out
+// when she leaves the idle (talking stance, dances, moments). Switch: Settings > "Grounded feet (beta)".
+const GROUND_KEY = 'cmp_beta_grounded';
+let groundOn = (() => { try { return localStorage.getItem(GROUND_KEY) !== '0'; } catch { return true; } })();
+function feetNow(a, s) {
+  const h = a.vrm.humanoid, hips = h.getNormalizedBoneNode('hips'); if (!hips?.parent) return null;
+  const V = hips.position.constructor, out = s.gFeet ??= [new V(), new V()], tmp = s.gTmp ??= new V(), hp = s.gHip ??= new V();
+  hips.parent.updateWorldMatrix(true, false); hips.updateMatrixWorld(true);
+  hips.getWorldPosition(hp); hips.parent.worldToLocal(hp);
+  ['left', 'right'].forEach((side, i) => {
+    const toe = h.getNormalizedBoneNode(side + 'Toes'), foot = h.getNormalizedBoneNode(side + 'Foot');
+    foot.getWorldPosition(out[i]); hips.parent.worldToLocal(out[i]);
+    if (toe) { toe.getWorldPosition(tmp); hips.parent.worldToLocal(tmp); out[i].x = (out[i].x + tmp.x) / 2; out[i].z = (out[i].z + tmp.z) / 2; out[i].y = Math.min(out[i].y, tmp.y); }
+  });
+  return { feet: out, hip: hp };
+}
+function groundIdle(a, s, dt, on) {
+  const hips = a.vrm.humanoid.getNormalizedBoneNode('hips'); if (!hips) return;
+  const g = s.gi ??= { ox: 0, oz: 0, anchors: [null, null], low: [Infinity, Infinity], prev: [null, null], w: .5 };
+  if (!on || !groundOn) {                                   // ease out, forget the pins
+    const k = Math.exp(-dt * 5); g.ox *= k; g.oz *= k; g.anchors = [null, null];
+    if (Math.abs(g.ox) + Math.abs(g.oz) > 1e-4) { hips.position.x += g.ox; hips.position.z += g.oz; }
+    return;
+  }
+  const f = feetNow(a, s); if (!f) return;
+  const P = f.feet, contact = [0, 0];
+  for (let i = 0; i < 2; i++) {
+    g.low[i] = Math.min(g.low[i] + dt * .002, P[i].y);       // each foot's resting height (slowly re-learned)
+    const up = P[i].y - g.low[i];
+    const speed = g.prev[i] ? Math.hypot(P[i].x - g.prev[i].x, P[i].z - g.prev[i].z) / Math.max(dt, 1e-3) : 0;
+    g.prev[i] = (g.prev[i] || P[i].clone()).copy(P[i]);
+    // down = near its resting height; a foot clearly lifted or swinging fast is free
+    contact[i] = up > .03 || speed > .6 ? 0 : up < .012 ? 1 : 1 - (up - .012) / .018;
+    if (contact[i] > .5 && !g.anchors[i]) g.anchors[i] = { x: P[i].x + g.ox, z: P[i].z + g.oz };   // pinned where it shows now
+    if (contact[i] === 0) g.anchors[i] = null;
+  }
+  // every foot that is down holds its spot (in her idle both stay down: their distance changes by under 1 cm, so one
+  // shift of the body keeps both still); a foot that lifts simply stops counting until it lands again
+  let wl = contact[0], wr = contact[1];
+  const sum = wl + wr;
+  if (sum > 1e-3) {
+    wl /= sum; wr /= sum;
+    let tx = 0, tz = 0;
+    if (g.anchors[0]) { tx += wl * (g.anchors[0].x - P[0].x); tz += wl * (g.anchors[0].z - P[0].z); }
+    if (g.anchors[1]) { tx += wr * (g.anchors[1].x - P[1].x); tz += wr * (g.anchors[1].z - P[1].z); }
+    const k = 1 - Math.exp(-dt * 20); g.ox += (tx - g.ox) * k; g.oz += (tz - g.oz) * k;
+  }
+  // drift back to centre only beyond 6 cm, and very slowly (pulling back slides the feet), never further than 15 cm
+  const len0 = Math.hypot(g.ox, g.oz), back = len0 > .06 ? Math.min(1, dt * .25 * (len0 - .06) / len0) : 0;
+  for (const A of g.anchors) if (A) { A.x -= g.ox * back; A.z -= g.oz * back; }
+  const len = Math.hypot(g.ox, g.oz); if (len > .15) { g.ox *= .15 / len; g.oz *= .15 / len; }
+  hips.position.x += g.ox; hips.position.z += g.oz;
+}
+function groundSwitch() {
+  const box = document.getElementById('groundfeet'); if (!box || box.__wired) return !!box;
+  box.checked = groundOn; box.__wired = true;
+  box.addEventListener('change', () => { groundOn = box.checked; try { localStorage.setItem(GROUND_KEY, groundOn ? '1' : '0'); } catch { } });
+  return true;
+}
+if (typeof document !== 'undefined') (function wire() { if (!groundSwitch()) setTimeout(wire, 1000); })();
+export function groundInfo(a) { const g = a?.vrm && states.get(a.vrm)?.gi; return g ? { on: groundOn, x: g.ox, z: g.oz, pinned: g.anchors.map(Boolean) } : { on: groundOn }; }
+
 // Retargeted recordings make her feet skate a little (her legs are not the actor's). While she stands in the
 // stance, the body is shifted so the point between her feet stays put; slow drifts are let through.
 function plant(a, s, dt) {
@@ -434,13 +499,14 @@ export function end(a) {
 export function update(a, dt) {
   const s = st(a);
   clockOf.set(a.vrm, now(a) + dt);
-  if (scripted(a)) { yieldTo(a, s); if (G.inspect(a)?.layers?.length) G.update(a, dt); return; }
+  if (scripted(a)) { yieldTo(a, s); if (G.inspect(a)?.layers?.length) G.update(a, dt); groundIdle(a, s, dt, false); return; }
   runFades(a, s);
-  if (!active(a)) { if (s.mode !== 'home') stop(a); return G.update(a, dt); }
+  if (!active(a)) { if (s.mode !== 'home') stop(a); const r = G.update(a, dt); groundIdle(a, s, dt, a.isOnIdle && !a.momentPlaying && !a.talkTarget); return r; }
   if (s.mode === 'home') {
     if (s.pending) { const info = s.pending; s.pending = null; if (s.talking) homeLine(a, s, info, G.direct(info, a.emotion)); }
     G.update(a, dt);
     upright(a, s, dt);
+    groundIdle(a, s, dt, a.isOnIdle && !a.momentPlaying && now(a) - (s.stanceAt ?? -1e9) > 1.6);
     if (now(a) - (s.stanceAt ?? -1e9) < 1.6) ground(a, s, dt);          // the stance clip is still fading out
     else { s.offY = 0; if (a.isOnIdle && !a.talkTarget) sampleFoot(a, s, dt); }
     // remember her idle leg poses (what the way back has to meet)
@@ -453,6 +519,7 @@ export function update(a, dt) {
   }
   G.update(a, dt);                                 // the upper-body layer finishes fading out on top of the full body
   s.stanceAt = now(a);
+  groundIdle(a, s, dt, false);                     // the idle sway eases out as the stance takes over
   a.nextMomentAt = Infinity;                       // no nail checks or yawns while she stands in conversation
   plant(a, s, dt);
   if (Math.abs(s.uLean || 0) > 1e-3) upright(a, s, dt, true);   // the state-1 posture correction eases out

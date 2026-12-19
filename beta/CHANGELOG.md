@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.14 · Grounded Idle (beta)
+
+- In her standing idle (state 1) her feet now stay planted and her body moves over them instead: as she shifts her weight she sways a few cm, like a person standing there, instead of her feet sliding on the floor. A foot that lifts is let go and pinned again where it lands; drift beyond 6 cm fades back to centre (never more than 15 cm); the offset eases out when she starts talking, dances or plays a moment.
+- Switch: Settings > "Grounded feet (beta)" (on by default).
+- Talking stance, dances and games are unchanged.
+- Test (in the app, her settled idle for 20 s): off: each planted foot slid about 7 cm sideways (8 cm total); on: 1.5 to 1.7 cm total, staying within 0.2 to 0.4 cm, body sway 4 cm sideways and 3 cm forward-back, no jump when she starts talking (0.4 cm).
+
 ## V6.7.13 · Grounded
 
 - Fixed: when she started talking, she rose off the floor and floated with a gap under her feet. Her conversation stance (stance6 / stance62 clips) is built from motion-capture takes, and their hip height comes from the actor, whose hips sit higher than her own legs reach: her whole body was lifted (about 8.5 cm on Shibu, more on some characters).

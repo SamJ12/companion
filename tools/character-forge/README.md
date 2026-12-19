@@ -1,32 +1,21 @@
-# Forma — Character Forge
+# Forma — Companion model converter
 
-A browser-local first-pass character preparation tool for the SamJ12 companion app.
+Drop any downloaded character in the page, get a file the Companion app opens perfectly. Runs fully in the browser; nothing is uploaded.
 
-## Run
-Open `index.html` in a modern browser, or serve this folder with any static web server. Dependencies are loaded from jsDelivr at runtime.
+Live: https://samj12.github.io/companion/
 
-## Current beta capabilities
-- Import VRM, GLB, embedded-resource GLTF and FBX.
-- Inspect mesh counts, approximate geometry size, skinned meshes and humanoid core-bone presence.
-- Inspect VRM SpringBone availability.
-- Heuristically group clothing meshes by mesh names and toggle groups.
-- Export a GLB and a separate wardrobe/validation JSON manifest.
-- All model processing happens locally in the browser.
+## What it does (only what the app can't do at load time)
+- **Opens** VRM, GLB, glTF, FBX, PMX/PMD, or a zip / 7z / rar with one inside (the app's own importer).
+- **Wardrobe**: runs the app's wardrobe scan, lets you rename, regroup, mark 18+, set "starts off", remove junk, or turn missed parts into pieces. Writes them into the file as `wardrobe` tags (node extras), the format `beta/wardrobe-tags.js` reads. Clothes fused into one mesh as separate materials are split into their own tagged parts.
+- **Slims**: textures shrunk (JPEG when opaque, PNG when see-through), biggest first, until the file fits the size target (15 / 30 / 50 MB). Animations dropped (the app has its own). FBX meshes welded.
+- **Keeps VRM intact**: VRM/GLB files are edited in place, so expressions, spring bones and VRM settings are untouched.
+- **Checks**: the finished file is opened again with the app's loader, rig finder (`glbToVrm`) and wardrobe scan, and the report shows body, face, physics and wardrobe as the app will see them.
 
-## Important limitations
-- This is a preparation/inspection MVP, not a fully automatic rig-repair system.
-- Clothing must already be separate meshes. Fused clothing cannot be reliably segmented by name.
-- SpringBone chains are inspected, not invented. Models without authored physics need rigging work in Blender or another DCC tool.
-- GLTF files with external texture/buffer references need to be packaged as GLB first.
-- VRM export/round-tripping and app-side manifest consumption are not implemented yet.
-- The GLB exporter does not promise to preserve VRM-specific extensions; retain the original VRM when its SpringBone data is required.
+Rig finding, jiggle physics and wardrobe scanning are not rebuilt here: the app already does them on load.
 
-## Suggested source-model workflow
-1. Prefer VRM 1.0 or GLB with a clean humanoid skeleton.
-2. Keep body and each clothing item as separate meshes, with clear names (e.g. `Outfit_Top`, `Outfit_Skirt`, `Shoes_Boots`).
-3. Use one consistent skeleton for all skinned clothing.
-4. Author hair, cloth and body secondary-motion chains explicitly.
-5. Test the exported GLB and wardrobe JSON in the companion runtime before replacing a production character.
+## Build
+`npm run build:forge` (bundles `tools/character-forge/src` with the app's `src/` modules into `forge.js`). Pushing to `main` deploys via `.github/workflows/character-forge-pages.yml`.
 
-## License
-The app code in this repository is provided under the repository's existing license, if any. Third-party model assets retain their own licenses.
+## Limits
+- Very heavy meshes (400k+ triangles) aren't reduced, only reported.
+- Files over ~200 MB are best done on a computer (phone browsers can run out of memory).

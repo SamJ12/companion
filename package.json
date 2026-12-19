@@ -2,7 +2,8 @@
   "name": "companion",
   "private": true,
   "scripts": {
-    "build": "node tools/ui-strings.mjs && esbuild src/main.js --bundle --minify --format=iife --target=es2020 --alias:module=./src/nodeshim.js --log-override:empty-import-meta=silent --outfile=app.js"
+    "build": "node tools/ui-strings.mjs && esbuild src/main.js --bundle --minify --format=iife --target=es2020 --alias:module=./src/nodeshim.js --log-override:empty-import-meta=silent --outfile=app.js",
+    "build:forge": "esbuild tools/character-forge/src/main.js --bundle --minify --format=iife --target=es2020 --alias:module=./src/nodeshim.js --log-override:empty-import-meta=silent --outfile=tools/character-forge/forge.js && mkdir -p tools/character-forge/lib && cp lib/7zz.wasm lib/7zz-LICENSE.txt tools/character-forge/lib/"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3",

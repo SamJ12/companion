@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.13 · Grounded
+
+- Fixed: when she started talking, she rose off the floor and floated with a gap under her feet. Her conversation stance (stance6 / stance62 clips) is built from motion-capture takes, and their hip height comes from the actor, whose hips sit higher than her own legs reach: her whole body was lifted (about 8.5 cm on Shibu, more on some characters).
+- In the conversation stance her lower foot is now kept at the height it has in her own idle (measured while she is on her idle), also while the stance fades back to the idle. The sideways foot correction is unchanged; dances and other scripted moves are not touched.
+- Test (in the app, foot height every 0.25 s through three spoken lines): before, about 12 cm in every talking clip against 3.5 to 4 cm on her idle (ankle bone, so the soles are on the floor); now 3.6 to 4.5 cm while talking, the same as on her idle.
+
 ## V6.7.12 · Clean Captions
 
 - Fixed: right before her caption disappeared, the same text flashed again in a different place near the bottom. When the caption was hidden, its page layout was dropped at the same moment its fade-out started, so for the ~0.45 s fade the last page jumped to the old default layout and re-wrapped while still visible.

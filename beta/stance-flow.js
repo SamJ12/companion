@@ -300,6 +300,35 @@ function settle(a, s) {
   s.settledAt = now(a);
 }
 
+// V6.7.13: the stance recordings carry the actor's hip height, which can sit higher than her own legs reach, so in
+// conversation her whole body floated above the floor (about 8 cm on Shibu). Keep her lower foot at the height it has
+// in her own idle: the reference is sampled while she is on her idle; the offset is applied on top of the clip each
+// frame (the mixer resets the hips every frame, so nothing accumulates).
+function lowFoot(a, s) {
+  const h = a.vrm.humanoid, hips = h.getNormalizedBoneNode('hips');
+  if (!hips?.parent) return null;
+  const V = hips.position.constructor, p = s.gP ??= new V();
+  hips.parent.updateWorldMatrix(true, false); hips.updateMatrixWorld(true);
+  let lo = Infinity;
+  for (const n of ['leftToes', 'rightToes', 'leftFoot', 'rightFoot']) {
+    const b = h.getNormalizedBoneNode(n); if (!b) continue;
+    b.updateWorldMatrix(true, false); b.getWorldPosition(p); hips.parent.worldToLocal(p); lo = Math.min(lo, p.y);
+  }
+  return Number.isFinite(lo) ? lo : null;
+}
+function ground(a, s, dt) {
+  if (s.footRef == null) return;
+  const lo = lowFoot(a, s); if (lo == null) return;
+  const hips = a.vrm.humanoid.getNormalizedBoneNode('hips');
+  const want = Math.max(-.3, Math.min(.06, s.footRef - lo));
+  s.offY = (s.offY || 0) + (want - (s.offY || 0)) * (1 - Math.exp(-dt * 14));
+  hips.position.y += s.offY;
+}
+function sampleFoot(a, s, dt) {
+  const lo = lowFoot(a, s); if (lo == null) return;
+  s.footRef = s.footRef == null ? lo : s.footRef + (lo - s.footRef) * Math.min(1, dt * 2);
+}
+
 // Retargeted recordings make her feet skate a little (her legs are not the actor's). While she stands in the
 // stance, the body is shifted so the point between her feet stays put; slow drifts are let through.
 function plant(a, s, dt) {
@@ -309,14 +338,15 @@ function plant(a, s, dt) {
   hips.parent.updateWorldMatrix(true, false); hips.updateMatrixWorld(true);
   lf.getWorldPosition(mid); rf.getWorldPosition(tmp); mid.add(tmp).multiplyScalar(.5);
   hips.parent.worldToLocal(mid);
-  if (!s.anchor) { s.anchor = mid.clone(); s.off = new V(); return; }
+  if (!s.anchor) { s.anchor = mid.clone(); s.off = new V(); ground(a, s, dt); return; }
   if (s.cur?.kind === 'step' || s.cur?.kind === 'out') {   // steps move the feet on purpose: let the correction fade, never drop it
-    s.off.multiplyScalar(Math.exp(-dt * 4)); hips.position.add(s.off); s.anchor.copy(mid).add(s.off); return;
+    s.off.multiplyScalar(Math.exp(-dt * 4)); hips.position.add(s.off); s.anchor.copy(mid).add(s.off); ground(a, s, dt); return;
   }
   s.anchor.lerp(mid, 1 - Math.exp(-dt / 2.5));
   const want = tmp.copy(s.anchor).sub(mid); want.y = 0;
   s.off.lerp(want, 1 - Math.exp(-dt * 12));
   hips.position.add(s.off);
+  ground(a, s, dt);
 }
 
 // On her idle (and the upper-body gestures on top of it) her hips shift weight side to side and the whole torso
@@ -411,6 +441,8 @@ export function update(a, dt) {
     if (s.pending) { const info = s.pending; s.pending = null; if (s.talking) homeLine(a, s, info, G.direct(info, a.emotion)); }
     G.update(a, dt);
     upright(a, s, dt);
+    if (now(a) - (s.stanceAt ?? -1e9) < 1.6) ground(a, s, dt);          // the stance clip is still fading out
+    else { s.offY = 0; if (a.isOnIdle && !a.talkTarget) sampleFoot(a, s, dt); }
     // remember her idle leg poses (what the way back has to meet)
     if (a.isOnIdle && !a.talkTarget && (s.sampleT += dt) > .5) {
       s.sampleT = 0; const rig = G.internals.fit(a);
@@ -420,6 +452,7 @@ export function update(a, dt) {
     return;
   }
   G.update(a, dt);                                 // the upper-body layer finishes fading out on top of the full body
+  s.stanceAt = now(a);
   a.nextMomentAt = Infinity;                       // no nail checks or yawns while she stands in conversation
   plant(a, s, dt);
   if (Math.abs(s.uLean || 0) > 1e-3) upright(a, s, dt, true);   // the state-1 posture correction eases out

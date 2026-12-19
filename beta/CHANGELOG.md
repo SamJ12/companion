@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.24 · Foot Lock
+- Stand 2 feet now look like her idle feet. V6.7.23 only nudged the foot's up/down angle slowly; the side roll still came from the Ubisoft actor's flat-footed recording. Each foot now takes the full orientation it has in her own idle (pitch and roll, per character: heels, flats or bare feet), and only the direction it points follows the recording so it still turns with the leg. Tested on Shibu: idle 30° pitch / -1° roll, stand 2 now the same on every clip (was 25-34°).
+
 ## V6.7.23 · Heel Keep
 - Stand 2 (Ubisoft full-body stance) no longer tips her feet back onto the heel tips. The recordings carry the actor's flat foot; each foot now keeps the angle it has in her own idle (pointed for heels, flat for flats or bare feet), measured per character. Only the steady difference is corrected, so steps and heel lifts in the recordings still play as recorded. Models without toe bones are left unchanged.
 

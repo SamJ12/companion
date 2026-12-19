@@ -337,43 +337,45 @@ function keepToes(a, s) {
   const h = a.vrm.humanoid;
   TOES.forEach((n, i) => { const b = h.getNormalizedBoneNode(n); if (b && s.toeRef[i]) b.quaternion.copy(s.toeRef[i]); });
 }
-// V6.7.22: the stance recordings put the actor's flat foot on her. In heels her own idle holds the foot pointed down
-// (the heel up on the shoe); the recording tipped the whole foot back so she stood on the heel tip. Each foot keeps the
-// downward angle it has in her idle: only the steady difference to the recording is added back, so the recorded foot
-// motion (steps, heel lifts) still plays as recorded.
+// V6.7.24 Foot Lock: the stance recordings are another person's motion moved onto her, and they carry that actor's
+// flat-footed foot angles (pitch and roll). Her own idle was made on her rig, so her feet sit right in her shoes there.
+// In the stance each foot now takes exactly the orientation it has in her idle (relative to her body root); only the
+// direction the foot points (yaw) follows the recording, so the foot still turns with the leg. Toes as in V6.7.18.
 const FEET = [['leftFoot', 'leftToes'], ['rightFoot', 'rightToes']];
-function footPitch(a, s, i) {
-  const h = a.vrm.humanoid, f = h.getNormalizedBoneNode(FEET[i][0]), t = h.getNormalizedBoneNode(FEET[i][1]);
-  if (!f || !t) return null;
-  const V = f.position.constructor, p = s.hP ??= new V(), q = s.hQ ??= new V();
-  f.updateWorldMatrix(true, true); f.getWorldPosition(p); t.getWorldPosition(q);
-  const d = q.sub(p), len = d.length(); if (len < 1e-4) return null;
-  return Math.asin(Math.max(-1, Math.min(1, d.y / len)));
+function rootQ(a, s) { const Q = a.vrm.scene.quaternion.constructor, R = s.fR ??= new Q(); a.vrm.scene.getWorldQuaternion(R); return R; }
+function footFwd(f, t, q, out) {   // where the foot points, in the frame of quaternion q
+  out.copy(t.position).normalize().applyQuaternion(q); return out;
 }
 function sampleHeel(a, s) {
-  s.heelRef ??= [null, null];
-  for (let i = 0; i < 2; i++) { const e = footPitch(a, s, i); if (e != null) s.heelRef[i] = s.heelRef[i] == null ? e : s.heelRef[i] + (e - s.heelRef[i]) * .1; }
-  s.heelAvg = null;
+  const h = a.vrm.humanoid, Q = a.vrm.scene.quaternion.constructor;
+  s.footLock ??= [null, null];
+  const R = rootQ(a, s).clone().invert();
+  FEET.forEach(([fn, tn], i) => {
+    const f = h.getNormalizedBoneNode(fn), t = h.getNormalizedBoneNode(tn); if (!f || !t) return;
+    f.updateWorldMatrix(true, false);
+    const q = R.clone().multiply(f.getWorldQuaternion(new Q()));
+    s.footLock[i] = s.footLock[i] ? s.footLock[i].slerp(q, .1) : q;
+  });
 }
 function keepHeel(a, s, dt, w = 1) {
-  if (!s.heelRef) return;
-  const h = a.vrm.humanoid;
-  s.heelAvg ??= [...s.heelRef];
-  for (let i = 0; i < 2; i++) {
-    const ref = s.heelRef[i], e = footPitch(a, s, i), f = h.getNormalizedBoneNode(FEET[i][0]);
-    if (ref == null || e == null || !f?.parent) continue;
-    s.heelAvg[i] += (e - s.heelAvg[i]) * (1 - Math.exp(-dt / 2.5));
-    const delta = Math.max(-.6, Math.min(.6, ref - s.heelAvg[i])) * w;
-    if (Math.abs(delta) < 1e-3) continue;
-    const V = f.position.constructor, Q = f.quaternion.constructor;
-    const p = s.hP, d = s.hQ.clone().sub(p);  // foot -> toes, from footPitch
-    const axis = new V(0, 1, 0).cross(d); if (axis.lengthSq() < 1e-8) continue; axis.normalize();
-    const W = new Q(), P = new Q();
-    f.getWorldQuaternion(W); f.parent.getWorldQuaternion(P);
-    W.premultiply(new Q().setFromAxisAngle(axis, -delta));
-    f.quaternion.copy(P.invert().multiply(W));
+  if (!s.footLock || w <= 0) return;
+  const h = a.vrm.humanoid, Q = a.vrm.scene.quaternion.constructor, V = a.vrm.scene.position.constructor;
+  const R = rootQ(a, s), Ri = R.clone().invert(), up = new V(0, 1, 0);
+  FEET.forEach(([fn, tn], i) => {
+    const ref = s.footLock[i], f = h.getNormalizedBoneNode(fn), t = h.getNormalizedBoneNode(tn);
+    if (!ref || !f?.parent || !t) return;
+    f.updateWorldMatrix(true, false);
+    const cur = Ri.clone().multiply(f.getWorldQuaternion(new Q()));        // the recording's foot, root frame
+    const a1 = footFwd(f, t, ref, new V()), a2 = footFwd(f, t, cur, new V());
+    a1.y = 0; a2.y = 0; if (a1.lengthSq() < 1e-6 || a2.lengthSq() < 1e-6) return;
+    a1.normalize(); a2.normalize();
+    const yaw = Math.atan2(a1.clone().cross(a2).dot(up), a1.dot(a2));
+    const want = new Q().setFromAxisAngle(up, yaw).multiply(ref);           // her idle foot, turned with the leg
+    const target = cur.slerp(want, Math.min(1, w));
+    const P = f.parent.getWorldQuaternion(new Q());
+    f.quaternion.copy(P.invert().multiply(R.clone().multiply(target)));
     f.updateMatrixWorld(true);
-  }
+  });
 }
 function sampleFoot(a, s, dt) {
   const lo = lowFoot(a, s); if (lo == null) return;

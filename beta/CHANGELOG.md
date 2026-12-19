@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.21 · Eye Animation Engine
+- Its own release of the eye engine from V6.7.20 (Eye Talk), under its own name and tag. Same behaviour: her eyes, brows, blinks and gaze follow the mood and the stressed words of each line.
+
 ## V6.7.20 · Eye Talk
 - New: she talks with her eyes too (beta/eye-talk.js). Each line gets a vibe from her mood and what she says: warm, playful, curious, thinking, excited, tender, sad, shy, serious or surprised.
 - The vibe sets her brows and lids for the line, how she looks (steady eye contact, a glance up to think, eyes down when sad, a shy peek away, a sideways look when teasing) and how the line lands (an eye smile, brows held up after a question while she waits for your answer, a slow soft blink).

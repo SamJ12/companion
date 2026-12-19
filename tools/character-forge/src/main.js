@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { THREE, AREAS, load, convert, check, show, newPiece } from './forge.js';
 
 const $ = s => document.querySelector(s), el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
-export const VERSION = '1.3';
+export const VERSION = '1.4';
 const mb = b => (b / 1e6 >= 10 ? Math.round(b / 1e6) : (b / 1e6).toFixed(1)) + ' MB';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let model = null, pieces = [], on = {}, result = null, busy = false;
@@ -122,16 +122,15 @@ $('#go').onclick = async () => {
   if (busy || !model) return; busy = true; stage('working'); const t0 = performance.now();
   begin('Converting for Companion', 0, 0.9); scrollTo({ top: 0, behavior: 'smooth' });
   try {
-    const target = +$('#target').value * 1e6, maxCap = +$('#cap').value;
-    const out = await convert(model, pieces, { target, maxCap, onStage: status });
+    const target = +$('#target').value * 1e6;
+    const out = await convert(model, pieces, { target, onStage: status });
     P.lo = 0.9; P.hi = 1; status('Opening the new file like Companion will…', 0.1, `New file: ${mb(out.buffer.byteLength)}. Checking it with the app's own loader`);
     await new Promise(r => setTimeout(r, 30));
     const r = await check(out.buffer);
     status(null, 0.9, `Body: ${r.body}`); status(null, null, `Face: ${r.face || 'none'}`); status(null, null, `Physics: ${r.physics || 'none'}`); status(null, null, `Wardrobe: ${r.wardrobe.length} switches`);
-    const name = model.file.name.replace(/\.[^.]+$/, '') + '-companion.' + out.ext;
+    const name = (model.name || model.file.name).split('/').pop().replace(/\.[^.]+$/, '') + '-companion.' + out.ext;
     result = { blob: new Blob([out.buffer], { type: 'application/octet-stream' }), name };
-    if (!model.src) dispose(model.scene);   // the original was rebuilt; show the finished file instead
-    r.scene.userData.back = r.vrm && model.scene.userData.back; put(r.scene);
+    show(pieces, Object.fromEntries(pieces.map(p => [p.id, !p.off])));   // the preview shows how she'll start out in the app
     drawResult(out, r, (performance.now() - t0) / 1000);
     stage('done'); finish(r.ok ? `Done: ${mb(model.file.size)} → ${mb(out.buffer.byteLength)}. Download it below.` : 'Converted, but the app won\'t be able to animate it (see below).', r.ok);
   } catch (e) { console.error(e); stage('edit'); finish('Conversion failed: ' + e.message, false); }

@@ -1,86 +1,177 @@
 // Forma: turns any downloaded character into a Companion-ready file, in the browser.
 // It uses the app's own code (importer, rig finder, jiggle finder, wardrobe scan), so what it reports is what the app will do.
-//   1. open: .vrm .glb .gltf .fbx .pmx .pmd, or a .zip/.7z/.rar with one inside (same as the app)
-//   2. wardrobe: every switchable piece found, editable, written INTO the file as tags the app reads
-//   3. slim: textures shrunk until the file fits the size target; junk (animations, unused data) dropped
-//   4. check: the finished file is opened again the way the app opens it (skeleton, face, physics, wardrobe)
+// Built for big files on phones: nothing is ever held in memory whole.
+//   - VRM / GLB are read from the file in pieces (geometry once, each picture on its own)
+//   - archives: a zip is read in place, 7z / rar unpack in a background worker reading from disk
+//   - every picture is shrunk to its final size the moment it's read, then only the small copy is kept
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { openModel } from '../../../src/importer.js';
 import { glbToVrm } from '../../../src/glbrig.js';
 import { scanWardrobe } from '../../../src/wardrobe.js';
 import { scan as scanTags } from '../../../beta/wardrobe-tags.js';
+import { sniff, openArchive } from './archive.js';
+import { FINAL, store, side, dietOn, dietOff, dietStats, slim, decode, encode, canvas, free } from './diet.js';
 
 export { THREE };
 const OUTER = new Set(['Hat', 'Glasses', 'Jewelry', 'Scarf / tie', 'Jacket', 'Gloves', 'Belt', 'Socks / tights', 'Shoes', 'Bag', 'Accessory']);
 export const AREAS = ['Head', 'Top', 'Bottom', 'Legs', 'Feet', 'Accessories', 'Underwear', 'Body', 'Other'];
+const KIND = { zip: 'ZIP archive', '7z': '7-Zip archive', rar: 'RAR archive', glb: 'glTF / VRM model', fbx: 'FBX model', pmx: 'MMD model (PMX)', pmd: 'MMD model (PMD)', gltf: 'glTF model' };
+const kb = b => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
+const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+const friendly = m => Object.assign(new Error(m), { friendly: true });
 
-function makeLoader(manager, grab) {
-  const l = new GLTFLoader(manager); l.register(p => new VRMLoaderPlugin(p));
-  if (grab) { const parse = l.parseAsync.bind(l); l.parseAsync = (data, path) => { grab.buf = data; return parse(data, path); }; }
-  return l;
+function makeLoader(manager) { const l = new GLTFLoader(manager); l.register(p => new VRMLoaderPlugin(p)); return l; }
+
+// ---------- GLB pieces
+async function glbLayout(blob) {
+  const h = new DataView(await blob.slice(0, 20).arrayBuffer());
+  if (h.getUint32(0, true) !== 0x46546C67) throw friendly('This glTF file is damaged.');
+  const jl = h.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(await blob.slice(20, 20 + jl).arrayBuffer()));
+  let binStart = 0; if (blob.size > 20 + jl + 8) { const b = new DataView(await blob.slice(20 + jl, 28 + jl).arrayBuffer()); if (b.getUint32(4, true) === 0x004E4942) binStart = 28 + jl; }
+  json.bufferViews = json.bufferViews || [];
+  const imgViews = new Set((json.images || []).map(i => i.bufferView).filter(v => v !== undefined));
+  return { json, binStart, imgViews };
 }
-const isGLB = b => b instanceof ArrayBuffer && b.byteLength > 12 && new DataView(b).getUint32(0, true) === 0x46546C67;
+const viewOf = async (blob, L, i) => { const bv = L.json.bufferViews[i], s = L.binStart + (bv.byteOffset || 0); return new Uint8Array(await blob.slice(s, s + bv.byteLength).arrayBuffer()); };
+// 1x1 see-through PNG: stands in for every picture while the model's shape loads
+const DOT = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
+// the model without its pictures (usually a small part of the file)
+async function liteGlb(blob, L, say) {
+  const json = structuredClone(L.json), views = [];
+  for (let i = 0; i < json.bufferViews.length; i++) { views.push(L.imgViews.has(i) ? DOT : await viewOf(blob, L, i)); if (say && i % 20 === 0) say(i / json.bufferViews.length); }
+  for (const im of json.images || []) { if (im.bufferView !== undefined) im.mimeType = 'image/png'; else if (im.uri) { im.uri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='; delete im.mimeType; } }
+  // pictures in other formats (KTX2, WebP extensions) aren't needed for the shape
+  for (const t of json.textures || []) if (t.extensions) { for (const k of Object.keys(t.extensions)) if (/basisu|webp|avif|dds/i.test(k)) { const s = t.extensions[k].source; delete t.extensions[k]; if (t.source === undefined) t.source = s; } }
+  if (json.extensionsRequired) json.extensionsRequired = json.extensionsRequired.filter(e => !/basisu|webp|avif|dds/i.test(e));
+  return writeGlb(json, views);
+}
 
 // ---------- 1. open
 // onStage(text, fraction 0..1 or null, logLine?) : the page turns this into a bar, a % and a running log
-const KIND = { zip: 'ZIP archive', '7z': '7-Zip archive', rar: 'RAR archive', glb: 'glTF / VRM model', fbx: 'FBX model', pmx: 'MMD model (PMX)', pmd: 'MMD model (PMD)', gltf: 'glTF model' };
-async function sniffFile(file) {
-  const b = new Uint8Array(await file.slice(0, 32).arrayBuffer()), s = String.fromCharCode(...b);
-  if (s.startsWith('glTF')) return 'glb'; if (s.startsWith('PK\x03\x04')) return 'zip'; if (s.startsWith('7z\xBC\xAF\x27\x1C')) return '7z'; if (s.startsWith('Rar!')) return 'rar';
-  if (s.startsWith('Kaydara FBX Binary') || /^\s*;\s*FBX/.test(s)) return 'fbx'; if (s.startsWith('PMX ')) return 'pmx'; if (s.startsWith('Pmd')) return 'pmd'; if (/^\s*\{/.test(s)) return 'gltf';
-  return (file.name.split('.').pop() || '').toLowerCase();
-}
-// every picture the loaders fetch goes through a LoadingManager: count them for the progress bar
-const tex = { start: 0, end: 0, on: null };
-for (const [k, d] of [['itemStart', 's'], ['itemEnd', 'e'], ['itemError', 'e']]) { const f = THREE.LoadingManager.prototype[k];
-  THREE.LoadingManager.prototype[k] = function (u) { if (d === 's') tex.start++; else tex.end++; tex.on?.(); return f.call(this, u); }; }
-const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-export const sniff = sniffFile;
-
 export async function load(file, onStage = () => { }, choose) {
-  const kind0 = await sniffFile(file), archive = ['zip', '7z', 'rar'].includes(kind0), MB = (file.size / 1e6).toFixed(1);
-  onStage('Opening ' + file.name, 0.02, `File: ${file.name} (${MB} MB), looks like a ${KIND[kind0] || 'unknown file'}`);
-  if (archive) onStage(kind0 === 'zip' ? 'Unzipping… (the page can freeze for a few seconds on big files)' : 'Unpacking with 7-Zip… (first time loads the unpacker)', 0.08,
-    kind0 === 'zip' ? 'Unzipping with the built-in unzipper' : `Unpacking the ${kind0.toUpperCase()} with the built-in 7-Zip`);
-  else onStage('Reading the model…', 0.08);
+  const kind0 = await sniff(file, file.name);
+  onStage('Opening ' + file.name, 0.02, `File: ${file.name} (${kb(file.size)}), looks like a ${KIND[kind0] || 'file of unknown type'}`);
   await frame();
-  tex.start = tex.end = 0; let lastT = 0;
-  tex.on = () => { const n = tex.start; if (!n) return; const now = performance.now(); if (now - lastT < 120 && tex.end < n) return; lastT = now;
-    onStage(`Loading textures · ${tex.end} of ${n}`, 0.45 + 0.4 * tex.end / n); };
-  const url = URL.createObjectURL(file), grab = {}; let picked = null;
-  const pick = async list => { onStage('Found ' + list.length + ' models inside', 0.3, 'Inside: ' + list.map(x => x.name.split('/').pop()).join(', '));
-    picked = choose ? await choose(list) : list[0].name; if (picked) onStage('Using ' + picked.split('/').pop(), 0.32, 'Picked: ' + picked); return picked; };
-  onStage('Opening ' + file.name);
-  let res;
-  try { res = await openModel(url, m => makeLoader(m, grab), p => { if (archive && p <= 0.5) onStage(p < 0.4 ? 'Unpacking…' : 'Unpacked. Building the model…', 0.1 + p * 0.5, p >= 0.5 ? 'Archive unpacked' : null);
-      else if (p >= 1) onStage('Model built', 0.86); else if (!archive) onStage('Building the model…', 0.15 + p * 0.3); }, pick); }
-  finally { URL.revokeObjectURL(url); tex.on = null; }
-  const { gltf, kind } = res;
-  if (tex.start) onStage(`Textures loaded`, 0.87, `Loaded ${tex.end} textures`);
-  onStage('Finding clothes and parts…', 0.9, `Opened as ${gltf.userData?.vrm ? 'VRM' : (KIND[kind] || kind)}`); await frame();
-  const src = isGLB(grab.buf) ? grab.buf : null;   // glTF-based files are edited in place (keeps VRM data intact)
-  const isVrm = !!gltf.userData?.vrm;
-  const scene = gltf.userData?.vrm?.scene || gltf.scene;
+  let src = { blob: file, open: () => file.stream(), size: file.size }, kind = kind0, name = file.name; side.files = new Map();
+  if (['zip', '7z', 'rar'].includes(kind0)) {
+    const a = await openArchive(file, kind0, choose, onStage);
+    src = a.model; kind = a.kind; name = a.modelName; side.files = a.side;
+    onStage(null, 0.1, `Model inside: ${name.split('/').pop()} (${kb(src.size)})`);
+  }
+  if (!['glb', 'gltf', 'fbx', 'pmx', 'pmd'].includes(kind)) throw friendly('This file type can\'t be opened. Use .vrm, .glb, .fbx, .pmx, or a .zip / .7z / .rar with one inside.');
+
+  let gltf, imgs = null, L = null;
+  if (kind === 'glb') {
+    // one pass through the file: shape data kept, each picture shrunk the moment it has passed, nothing else held
+    ({ L, imgs } = await streamGlb(src, onStage));
+    onStage('Building the model…', 0.86); await frame();
+    gltf = await makeLoader().parseAsync(liteFrom(L), '');
+    showPictures(L, imgs, gltf);
+  } else {
+    if (!src.blob) { onStage('Unpacking the model…', 0.15); src = { ...src, blob: await new Response(src.open()).blob() }; }
+    onStage(kind === 'fbx' ? 'Reading the FBX… (big FBX files take a while)' : 'Reading the model…', 0.2); await frame();
+    let lastT = 0;
+    dietOn(() => { const now = performance.now(); if (now - lastT < 150 && dietStats.done < dietStats.pending) return; lastT = now;
+      if (dietStats.pending) onStage(`Shrinking textures as they load · ${dietStats.done} of ${dietStats.pending}`, 0.35 + 0.5 * dietStats.done / dietStats.pending); });
+    const url = URL.createObjectURL(src.blob);
+    try { gltf = (await openModel(url, m => makeLoader(m), p => { if (p < 1) onStage(null, 0.2 + 0.1 * p); })).gltf; }
+    finally { await dietOff(); URL.revokeObjectURL(url); }
+    if (dietStats.pending) onStage(null, 0.86, `Textures: ${dietStats.pending - dietStats.failed} shrunk to ${FINAL} px or less${dietStats.failed ? `, ${dietStats.failed} missing (not in the file)` : ''}`);
+  }
+  const isVrm = !!gltf.userData?.vrm, scene = gltf.userData?.vrm?.scene || gltf.scene;
+  onStage('Finding clothes and parts…', 0.9, `Opened as ${isVrm ? 'VRM' : (KIND[kind] || kind)}`); await frame();
   scene.updateMatrixWorld(true);
-  const m = { file, picked, kind, isVrm, gltf, scene, src, stats: measure(scene, file.size), pieces: findPieces(scene), parts: listParts(scene) };
+  const m = { file, src, name, kind, isVrm, gltf, scene, L, imgs, stats: measure(scene, file.size, imgs), pieces: findPieces(scene), parts: listParts(scene) };
   onStage('Ready', 1, `${m.stats.tris.toLocaleString()} triangles, ${m.stats.textures} textures, ${m.pieces.length} wardrobe pieces found`);
   return m;
 }
 
+// reads a stream front to back; only what's asked for is kept
+function byteReader(stream, onPos) {
+  const r = stream.getReader(); const buf = []; let have = 0, pos = 0;
+  async function fill(n) { while (have < n) { const { done, value } = await r.read(); if (done) throw friendly('The file ended early (it may be incomplete or still downloading).'); if (value.length) { buf.push(value); have += value.length; } } }
+  function take(n, into) { let o = 0; while (o < n) { const c = buf[0], k = Math.min(c.length, n - o); into(c.subarray(0, k), o); o += k; if (k === c.length) buf.shift(); else buf[0] = c.subarray(k); } have -= n; pos += n; onPos(pos); }
+  return {
+    get pos() { return pos; },
+    async read(n) { await fill(n); const out = new Uint8Array(n); take(n, (c, o) => out.set(c, o)); return out; },
+    async readBlob(n, type) { const parts = []; let left = n; while (left > 0) { await fill(1); const k = Math.min(buf[0].length, left); take(k, c => parts.push(c.slice())); left -= k; } return new Blob(parts, { type }); },
+    async skip(n) { while (n > 0) { await fill(1); const k = Math.min(buf[0].length, n); take(k, () => { }); n -= k; } },
+    async left() { try { await fill(1); return true; } catch { return false; } },
+    cancel() { r.cancel().catch(() => { }); },
+  };
+}
+async function streamGlb(src, onStage) {
+  let lastT = 0;
+  const R = byteReader(src.open(), p => { const now = performance.now(); if (now - lastT > 200) { lastT = now; onStage(null, 0.12 + 0.72 * p / (src.size || 1)); } });
+  const head = new DataView((await R.read(20)).buffer);
+  if (head.getUint32(0, true) !== 0x46546C67) throw friendly('This glTF / VRM file is damaged.');
+  const json = JSON.parse(new TextDecoder().decode(await R.read(head.getUint32(12, true))));
+  json.bufferViews = json.bufferViews || [];
+  let binStart = R.pos; if (await R.left()) { const c = new DataView((await R.read(8)).buffer); binStart = R.pos; if (c.getUint32(4, true) !== 0x004E4942) binStart = -1; }
+  const imgs = (json.images || []).map((im, i) => ({ i, im })), imgOfView = new Map(); imgs.forEach(x => { if (x.im.bufferView !== undefined) imgOfView.set(x.im.bufferView, x); });
+  const imgViews = new Set(imgOfView.keys()), geom = new Map(), kept = [];
+  const order = json.bufferViews.map((bv, i) => ({ i, s: (bv.byteOffset || 0), n: bv.byteLength })).sort((a, b) => a.s - b.s);
+  onStage('Reading the model and shrinking textures as they come…', 0.12, `${imgs.length} textures, ${(json.meshes || []).length} meshes, ${(json.nodes || []).length} nodes. Each texture is shrunk to ${FINAL} px or less, then let go`);
+  let n = 0;
+  for (const v of order) {
+    const at = binStart + v.s;
+    if (binStart < 0) break;
+    if (at < R.pos) {   // a view inside one already read (rare): copy it from there
+      const host = kept.find(k => k.s <= at && at + v.n <= k.s + k.bytes.length);
+      if (host && !imgViews.has(v.i)) geom.set(v.i, host.bytes.slice(at - host.s, at - host.s + v.n));
+      continue;
+    }
+    await R.skip(at - R.pos);
+    const x = imgOfView.get(v.i);
+    if (x) { onStage(`Shrinking texture ${++n} of ${imgs.length}`); await picture(x, await R.readBlob(v.n, x.im.mimeType || ''), n, onStage); }
+    else { const b = await R.read(v.n); geom.set(v.i, b); kept.push({ s: at, bytes: b }); }
+  }
+  R.cancel();
+  for (const x of imgs) if (!x.pv && !x.keep && x.im.uri) { try { await picture(x, await (await fetch(x.im.uri)).blob(), ++n, onStage); } catch { x.keep = true; } }
+  return { L: { json, geom, imgViews }, imgs };
+}
+// one picture: shrunk to its final size, a small copy kept for the preview, the original let go
+async function picture(x, bytes, n, onStage) {
+  x.origSize = bytes.size; x.mime = x.im.mimeType || bytes.type;
+  if (/ktx|basis/i.test(x.mime)) { x.keep = true; x.raw = bytes; onStage(null, null, `Texture ${n}: GPU format, kept as it is`); return; }
+  try {
+    const pv = await slim(bytes), st = store.get(pv);
+    Object.assign(x, st, { pv }); x.srcRef = bytes.size <= 3e6 ? bytes : null;
+    onStage(null, null, `Texture ${n}: ${st.w0}×${st.h0} → ${st.w}×${st.h} ${st.alpha ? 'PNG (see-through)' : 'JPEG'}, ${kb(x.origSize)} → ${kb(st.blob.size)}`);
+  } catch { x.keep = true; x.raw = bytes; onStage(null, null, `Texture ${n}: couldn't be read on this device, kept as it is`); }
+  await new Promise(r => setTimeout(r));
+}
+// the model without its pictures, for building the preview
+function liteFrom(L) {
+  const json = structuredClone(L.json), views = json.bufferViews.map((_, i) => L.imgViews.has(i) ? DOT : (L.geom.get(i) || new Uint8Array(0)));
+  for (const im of json.images || []) { if (im.bufferView !== undefined) im.mimeType = 'image/png'; else if (im.uri) { im.uri = 'data:image/png;base64,' + btoa(String.fromCharCode(...DOT)); delete im.mimeType; } }
+  for (const t of json.textures || []) if (t.extensions) { for (const k of Object.keys(t.extensions)) if (/basisu|webp|avif|dds/i.test(k)) { const s = t.extensions[k].source; delete t.extensions[k]; if (t.source === undefined) t.source = s; } }
+  if (json.extensionsRequired) json.extensionsRequired = json.extensionsRequired.filter(e => !/basisu|webp|avif|dds/i.test(e));
+  return writeGlb(json, views);
+}
+function showPictures(L, imgs, gltf) {
+  const json = L.json, texOf = new Map();
+  for (const [obj, a] of gltf.parser.associations) if (obj?.isTexture && a.textures !== undefined) {
+    const td = json.textures?.[a.textures]; if (!td) continue; let s = td.source; if (s === undefined && td.extensions) for (const e of Object.values(td.extensions)) if (e.source !== undefined) s = e.source;
+    if (s !== undefined) (texOf.get(s) || texOf.set(s, []).get(s)).push(obj); }
+  for (const x of imgs) if (x.pv) for (const t of texOf.get(x.i) || []) { t.dispose(); t.image = x.pv; t.needsUpdate = true; }
+}
+
+function measure(scene, bytes, imgs) {
+  let tris = 0, meshes = 0; const tex = new Set(); let px = 0;
+  scene.traverse(o => { if (!o.isMesh) return; meshes++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    for (const m of [].concat(o.material)) for (const t of texturesOf(m)) if (t.image) tex.add(t.image); });
+  if (imgs) { for (const x of imgs) px = Math.max(px, x.w0 || 0, x.h0 || 0); }
+  else for (const i of tex) { const s = store.get(i); px = Math.max(px, s?.w0 || i.width || 0, s?.h0 || i.height || 0); }
+  return { bytes, tris: Math.round(tris), meshes, textures: imgs ? imgs.length : tex.size, biggest: px };
+}
 // textures of any material, including VRM (MToon) ones that keep them in shader uniforms
 function texturesOf(m) { const out = new Set(); if (!m) return out; for (const k in m) if (m[k]?.isTexture) out.add(m[k]);
   for (const k in m.uniforms || {}) { const v = m.uniforms[k]?.value; if (v?.isTexture) out.add(v); } return out; }
-function measure(scene, bytes) {
-  let tris = 0, meshes = 0; const tex = new Set();
-  scene.traverse(o => { if (!o.isMesh) return; meshes++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
-    for (const m of [].concat(o.material)) for (const t of texturesOf(m)) if (t.image) tex.add(t.image); });
-  let px = 0; for (const i of tex) px = Math.max(px, i.width || 0, i.height || 0);
-  return { bytes, tris: Math.round(tris), meshes, textures: tex.size, biggest: px };
-}
 
 // every drawable part (mesh, or one material of a multi-material mesh), with a readable name
 function listParts(scene) {
@@ -100,68 +191,25 @@ function findPieces(scene) {
 }
 export function newPiece(part) { return { id: ++uid, name: tidyName(part.label), area: 'Other', adult: true, off: false, remove: false, targets: [{ mesh: part.mesh, mat: part.mat }] }; }
 const tidyName = s => s.split(' · ')[0].replace(/\(instance\)/ig, '').replace(/^N\d+_\d+_\d+_/i, '').replace(/[_.\-]+/g, ' ').replace(/\d+$/, '').trim().replace(/\b\w/g, c => c.toUpperCase()) || 'Piece';
-
 export function show(pieces, on) {   // preview: on = id -> bool
   for (const p of pieces) { const v = on[p.id] !== false && !p.remove; for (const t of p.targets) { if (t.mat) t.mat.visible = v; else t.mesh.visible = v; } }
 }
 const tagOf = p => ({ name: p.name.trim() || 'Piece', area: p.area, ...(p.adult ? { adult: true } : {}), ...(p.off ? { off: true } : {}) });
 
-// ---------- 3. textures
-// Safari doesn't take every option: try plain, then an <img> as the last resort
-async function decode(blob) {
-  try { return await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { }
-  try { return await createImageBitmap(blob); } catch { }
-  const u = URL.createObjectURL(blob);
-  try { const im = new Image(); im.src = u; await im.decode(); return im; } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
-}
-const free = c => { try { c.width = c.height = 0; } catch { } };   // iPhone Safari caps total canvas memory: give it back right away
-function canvas(w, h) { if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h); const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-async function toBlob(c, type, q) { return c.convertToBlob ? c.convertToBlob({ type, quality: q }) : new Promise(r => c.toBlob(r, type, q)); }
-function hasAlpha(ctx, w, h) { const d = ctx.getImageData(0, 0, w, h).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true; return false; }
-// shrink one picture to fit `cap`, JPEG when it has no see-through pixels, PNG when it does
-async function shrink(img, cap) {
-  const given = img;
-  const w0 = img.width, h0 = img.height, s = Math.min(1, cap / Math.max(w0, h0));
-  const w = Math.max(1, Math.round(w0 * s)), h = Math.max(1, Math.round(h0 * s));
-  const c = canvas(w, h), ctx = c.getContext('2d', { willReadFrequently: true });
-  if (img.data) {   // pixel arrays (TGA and similar): put them on a canvas first
-    const src = canvas(w0, h0), sx = src.getContext('2d'), d = new Uint8ClampedArray(w0 * h0 * 4), n = img.data.length / (w0 * h0);
-    for (let i = 0, j = 0; i < d.length; i += 4, j += n) { d[i] = img.data[j]; d[i + 1] = img.data[j + 1]; d[i + 2] = img.data[j + 2]; d[i + 3] = n > 3 ? img.data[j + 3] : 255; }
-    sx.putImageData(new ImageData(d, w0, h0), 0, 0); img = src;
-  }
-  ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, w, h);
-  const alpha = hasAlpha(ctx, w, h);
-  const blob = await toBlob(c, alpha ? 'image/png' : 'image/jpeg', 0.88);
-  if (img !== given) free(img);
-  return { blob, w, h, alpha, canvas: c };
-}
-
-// ---------- 4. export
-// opts: { target: bytes, maxCap: px, onStage }
-export async function convert(model, pieces, opts) {
-  const o = { target: 30e6, maxCap: 2048, onStage: () => { }, ...opts };
-  if (model.src) return editGlb(model, pieces, o);
-  // rebuilding changes the scene, so it works on a fresh copy; pieces are matched to it part by part
-  o.onStage('Re-opening the original to rebuild it…', 0.02, 'Rebuilding as a clean .glb (FBX / MMD / glTF files are converted)');
-  const fresh = await load(model.file, () => { }, model.picked ? async list => list.find(x => x.name === model.picked)?.name || list[0].name : undefined);
-  const idx = t => model.parts.findIndex(p => p.mesh === t.mesh && p.mat === t.mat);
-  const mapped = pieces.map(p => ({ ...p, targets: p.targets.map(t => { const k = idx(t); return k >= 0 ? fresh.parts[k] : null; }).filter(Boolean).map(t => ({ mesh: t.mesh, mat: t.mat })) }));
-  return exportScene(fresh, mapped, o);
-}
-
-// --- glTF/VRM: edit the file itself (every VRM setting, expression and spring bone stays exactly as it was)
+// ---------- GLB file writing
 function readGlb(buf) {
   const dv = new DataView(buf); let off = 12, json, bin;
   while (off < buf.byteLength) { const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true), chunk = new Uint8Array(buf, off + 8, len);
     if (type === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(chunk)); else if (type === 0x004E4942) bin = chunk; off += 8 + len; }
+  json.bufferViews = json.bufferViews || [];
   return { json, bin };
 }
 function writeGlb(json, views) {   // views: Uint8Array per bufferView, in order
   let size = 0; for (const v of views) size += (v.length + 3) & ~3;
   const bin = new Uint8Array(size); let off = 0;
   json.bufferViews.forEach((bv, i) => { const v = views[i]; bin.set(v, off); bv.byteOffset = off; bv.byteLength = v.length; bv.buffer = 0; off += (v.length + 3) & ~3; });
-  if (json.buffers?.length) json.buffers = [{ byteLength: size }];
-  let txt = new TextEncoder().encode(JSON.stringify(json)); const pad = (4 - txt.length % 4) % 4;
+  json.buffers = size ? [{ byteLength: size }] : [];
+  const txt = new TextEncoder().encode(JSON.stringify(json)), pad = (4 - txt.length % 4) % 4;
   const jb = new Uint8Array(txt.length + pad).fill(0x20); jb.set(txt);
   const total = 12 + 8 + jb.length + (size ? 8 + size : 0), out = new ArrayBuffer(total), dv = new DataView(out), u = new Uint8Array(out);
   dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
@@ -170,9 +218,29 @@ function writeGlb(json, views) {   // views: Uint8Array per bufferView, in order
   return out;
 }
 
+// ---------- 3. convert   opts: { target: bytes, onStage }
+export async function convert(model, pieces, opts) {
+  const o = { target: 30e6, onStage: () => { }, ...opts };
+  return model.L ? editGlb(model, pieces, o) : exportScene(model, pieces, o);
+}
+
+// pictures that still don't fit: the biggest goes down a size (never below 512 px) until the file fits
+async function fitBudget(list, fixed, o) {
+  const total = () => fixed + list.reduce((s, x) => s + x.size, 0);
+  let guard = 0;
+  while (total() > o.target && guard++ < 300) {
+    const x = list.filter(x => x.cap > 512).sort((a, b) => b.size - a.size)[0]; if (!x) break;
+    x.cap = Math.max(512, x.cap >> 1);
+    o.onStage(`${kb(total())} is over ${Math.round(o.target / 1e6)} MB: shrinking the biggest texture to ${x.cap} px`, 0.78, `Over target: a ${x.w}×${x.h} texture goes down to ${x.cap} px`);
+    const img = await decode(x.blob);
+    try { const r = await encode(img, x.cap, false, x.alpha); Object.assign(x, r, { size: r.blob.size }); } finally { free(img); }
+  }
+}
+
+// --- VRM / GLB: edit the file itself (every VRM setting, expression and spring bone stays exactly as it was)
 async function editGlb(model, pieces, o) {
-  const { json, bin } = readGlb(model.src.slice(0));
-  json.bufferViews = json.bufferViews || [];
+  const L = model.L, json = structuredClone(L.json);
+  o.onStage('Writing the wardrobe into the file…', 0.05);
   const assoc = model.gltf.parser.associations;
   json.nodes = json.nodes || []; json.meshes = json.meshes || [];
   const parentOf = new Map(); json.nodes.forEach((n, i) => (n.children || []).forEach(c => parentOf.set(c, i)));
@@ -206,68 +274,44 @@ async function editGlb(model, pieces, o) {
   }
   for (const node of json.nodes) if (node.__drop) { delete node.__drop; delete node.mesh; delete node.skin; }
   delete json.animations;   // the app brings its own animations
+  o.onStage(null, null, `Wardrobe written into the file: ${pieces.filter(p => !p.remove).length} pieces${pieces.some(p => p.remove) ? ', ' + pieces.filter(p => p.remove).length + ' removed' : ''}`);
 
-  // pictures: shrink until the whole file fits the target
-  const views = json.bufferViews.map(bv => bin.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength));
-  const imgs = (json.images || []).map((im, i) => ({ i, im })).filter(x => x.im.bufferView !== undefined || /^data:/.test(x.im.uri || ''));
-  const rawOf = x => x.im.bufferView !== undefined ? views[x.im.bufferView] : Uint8Array.from(atob(x.im.uri.split(',')[1]), c => c.charCodeAt(0));
-  const geomBytes = () => views.reduce((s, v, i) => s + (imgs.some(x => x.im.bufferView === i) ? 0 : v.length), 0);
-  let done = 0, doneB = 0; for (const x of imgs) x.orig = rawOf(x);
-  const allB = imgs.reduce((a, x) => a + x.orig.length, 0) || 1;   // progress by bytes: big pictures take longest
-  o.onStage('Shrinking textures', 0.05, `${imgs.length} textures to check`);
-  for (const x of imgs) {
-    o.onStage(`Shrinking texture ${++done} of ${imgs.length}`, 0.05 + 0.7 * doneB / allB); doneB += x.orig.length; x.mime = x.im.mimeType || (x.orig[0] === 0x89 ? 'image/png' : 'image/jpeg');
-    if (!/png|jpe?g/.test(x.mime)) { x.keep = true; continue; }   // KTX2/WebP/etc: leave as is
-    try { x.bmp = await decode(new Blob([x.orig], { type: x.mime })); } catch { x.keep = true; continue; }
-    x.cap = Math.min(o.maxCap, Math.max(x.bmp.width, x.bmp.height));
-    await encodeImg(x); o.onStage(null, null, texLine(done, x.bmp.width, x.bmp.height, x.orig.length, x));
+  // shape data straight from the file
+  const views = json.bufferViews.map((_, i) => L.imgViews.has(i) ? null : (L.geom.get(i) || new Uint8Array(0)));
+  const imgs = model.imgs.filter(x => !x.keep && x.blob).map(x => { x.cap = Math.max(x.w, x.h); x.size = x.blob.size; return x; });
+  const fixed = views.reduce((s, v) => s + (v ? v.length : 0), 0) + model.imgs.filter(x => x.keep && x.raw).reduce((s, x) => s + x.raw.size, 0) + 2e5;
+  o.onStage(null, 0.55, `Shape data: ${kb(fixed)}. Textures (already shrunk): ${kb(imgs.reduce((s, x) => s + x.size, 0))}`);
+  await fitBudget(imgs, fixed, o);
+  o.onStage('Writing the file…', 0.85);
+  for (const x of model.imgs) {
+    let bytes, type;
+    if (x.keep) { if (!x.raw) continue; bytes = new Uint8Array(await x.raw.arrayBuffer()); type = x.mime; }
+    else { const small = x.srcRef && x.cap >= Math.max(x.w0, x.h0) && x.srcRef.size <= x.blob.size;   // the original was already small: keep it exactly
+      bytes = new Uint8Array(await (small ? x.srcRef : x.blob).arrayBuffer()); type = small ? x.mime : x.blob.type; }
+    const im = json.images[x.i]; let bvI = im.bufferView;
+    if (bvI === undefined) { bvI = json.bufferViews.push({ buffer: 0, byteLength: 0 }) - 1; views.push(null); }
+    im.bufferView = bvI; delete im.uri; im.mimeType = type; views[bvI] = bytes;
   }
-  await fitBudget(imgs.filter(x => !x.keep), geomBytes() + 2e5, o, encodeImg);
-  for (const x of imgs) {
-    if (x.keep) continue;
-    if (x.im.bufferView === undefined) { x.im.bufferView = views.push(new Uint8Array(0)) - 1; json.bufferViews.push({ buffer: 0, byteLength: 0 }); delete x.im.uri; }
-    views[x.im.bufferView] = x.bytes; x.im.mimeType = x.type; x.bmp.close?.(); x.bmp = null;
-  }
-  o.onStage('Writing the file…', 0.85, `Wardrobe written into the file: ${pieces.filter(p => !p.remove).length} pieces${pieces.some(p => p.remove) ? ', ' + pieces.filter(p => p.remove).length + ' removed' : ''}`);
+  for (let i = 0; i < views.length; i++) if (!views[i]) views[i] = new Uint8Array(0);
   json.asset = { ...json.asset, generator: (json.asset?.generator ? json.asset.generator + ' + ' : '') + 'Forma for Companion' };
-  return { buffer: writeGlb(json, views), ext: model.isVrm ? 'vrm' : 'glb', textures: imgs.length };
-}
-const kb = b => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
-const texLine = (i, w0, h0, b0, x) => `Texture ${i}: ${w0}×${h0} → ${x.w}×${x.h} ${/png/.test(x.type) ? 'PNG (see-through)' : 'JPEG'}, ${kb(b0)} → ${kb(x.size)}`;
-async function encodeImg(x) {
-  const s = x.cap >= Math.max(x.bmp.width, x.bmp.height);
-  const r = await shrink(x.bmp, x.cap); free(r.canvas);
-  const bytes = new Uint8Array(await r.blob.arrayBuffer());
-  // an untouched JPEG that's already small enough stays exactly as it was
-  if (s && bytes.length >= x.orig.length) { x.bytes = x.orig; x.type = x.mime; } else { x.bytes = bytes; x.type = r.blob.type; }
-  x.size = x.bytes.length; x.w = r.w; x.h = r.h;
-}
-// biggest pictures go down a size first, never below 512 px, until everything fits
-async function fitBudget(list, fixed, o, enc) {
-  const total = () => fixed + list.reduce((s, x) => s + x.size, 0);
-  let guard = 0;
-  while (total() > o.target && guard++ < 200) {
-    const x = list.filter(x => x.cap > 512).sort((a, b) => b.size - a.size)[0]; if (!x) break;
-    x.cap = Math.max(512, x.cap >> 1); o.onStage(`Still ${kb(total())}, shrinking the biggest texture to ${x.cap} px`, 0.78, `Over ${Math.round(o.target / 1e6)} MB: a texture goes down to ${x.cap} px`); await enc(x);
-  }
+  return { buffer: writeGlb(json, views), ext: model.isVrm ? 'vrm' : 'glb', textures: model.imgs.length };
 }
 
-// --- FBX / PMX / glTF with loose files: rebuild as a clean .glb with the app's material style
+// --- FBX / PMX / glTF with loose files: rebuilt as a clean .glb with the app's material style
 async function exportScene(model, pieces, o) {
   const scene = model.scene;
-  // materials the exporter understands (MMD toon and old shiny ones become standard, like the app does)
   scene.traverse(m => { if (!m.isMesh) return; const conv = x => (!x || x.isMeshStandardMaterial || x.isMeshBasicMaterial) ? x : std(x);
     m.material = Array.isArray(m.material) ? m.material.map(conv) : conv(m.material); });
   // FBX meshes load with every triangle corner as its own vertex: weld identical ones (often 3-5x less data)
-  let w = 0; scene.traverse(m => { if (m.isMesh && !m.geometry.index) w++; }); let wi = 0;
   const weld = []; scene.traverse(m => { if (m.isMesh && !m.geometry.index) weld.push(m); });
-  for (const m of weld) { o.onStage(`Welding mesh ${++wi} of ${w}`, 0.04 + 0.1 * wi / w, null); await new Promise(r => setTimeout(r)); const g = m.geometry; g.deleteAttribute('tangent'); m.geometry = mergeVertices(g, 1e-5); g.dispose(); }
+  for (let i = 0; i < weld.length; i++) { const m = weld[i]; o.onStage(`Welding mesh ${i + 1} of ${weld.length}`, 0.02 + 0.13 * i / weld.length); await frame();
+    const g = m.geometry; g.deleteAttribute('tangent'); m.geometry = mergeVertices(g, 1e-5); g.dispose(); }
+  if (weld.length) o.onStage(null, null, `Welded ${weld.length} meshes (shared corners merged)`);
   // pieces whose garment is one material of a bigger mesh get their own mesh (sharing the same vertex data)
-  const hidden = [], added = [];
   for (const p of pieces) {
     for (const t of p.targets) {
       const mesh = t.mesh;
-      if (p.remove && !t.mat) { hidden.push([mesh, mesh.parent]); mesh.parent?.remove(mesh); continue; }
+      if (p.remove && !t.mat) { mesh.parent?.remove(mesh); continue; }
       if (!t.mat) { mesh.userData.wardrobe = tagOf(p); continue; }
       const mats = mesh.material, mi = mats.indexOf(t.mat), g = mesh.geometry;
       const groups = g.groups.filter(gr => gr.materialIndex === mi); if (!groups.length) continue;
@@ -280,46 +324,58 @@ async function exportScene(model, pieces, o) {
         if (mesh.morphTargetDictionary) { nm.morphTargetDictionary = mesh.morphTargetDictionary; nm.morphTargetInfluences = mesh.morphTargetInfluences.slice(); }
         nm.position.copy(mesh.position); nm.quaternion.copy(mesh.quaternion); nm.scale.copy(mesh.scale);
         mesh.parent.add(nm); if (mesh.isSkinnedMesh) nm.bind(mesh.skeleton, mesh.bindMatrix);
-        added.push(nm);
       }
       g.groups = g.groups.filter(gr => gr.materialIndex !== mi);   // the original mesh no longer draws it
     }
   }
-  // drop what the app never uses: per-object import data, tangents, unused colours / extra UV sets
   scene.traverse(x => { const w = x.userData?.wardrobe; x.userData = w ? { wardrobe: w } : {}; if (!x.isMesh) return; const g = x.geometry; g.userData = {};
     const mats = [].concat(x.material); g.deleteAttribute('tangent');
     if (!mats.some(m => m?.vertexColors)) g.deleteAttribute('color');
     if (!mats.some(m => m?.aoMap || m?.lightMap)) { g.deleteAttribute('uv1'); g.deleteAttribute('uv2'); } });
 
-  // pictures: shrink each, then export; if the file is still too big, shrink the biggest and export again
-  const texs = new Map();
-  scene.traverse(x => { if (!x.isMesh) return; for (const m of [].concat(x.material)) for (const k in m) { const t = m[k]; if (t?.isTexture && t.image?.width && !texs.has(t)) texs.set(t, { t, img: t.image }); } });
-  const list = [...texs.values()]; let n = 0, doneP = 0; const allP = list.reduce((a, x) => a + x.img.width * x.img.height, 0) || 1;
-  if (w) o.onStage(null, null, `Welded ${w} meshes (shared corners merged)`);
-  o.onStage('Shrinking textures', 0.15, `${list.length} textures to check`);
-  for (const x of list) { o.onStage(`Shrinking texture ${++n} of ${list.length}`, 0.15 + 0.55 * doneP / allP); doneP += x.img.width * x.img.height; x.cap = Math.min(o.maxCap, Math.max(x.img.width, x.img.height));
-    try { const w0 = x.img.width, h0 = x.img.height; await encTex(x); o.onStage(null, null, `Texture ${n}: ${w0}×${h0} → ${x.w}×${x.h} ${x.png ? 'PNG (see-through)' : 'JPEG'}, ${kb(x.size)}`); } catch { o.onStage(null, null, `Texture ${n}: unreadable, left out`); x.size = 0; x.cap = 0; scene.traverse(y => { if (y.isMesh) for (const m of [].concat(y.material)) for (const k in m) if (m[k] === x.t) m[k] = null; }); } }   // unreadable picture (compressed DDS…): dropped
+  // pictures: each one gets a tiny stand-in while the file is written; the real (already shrunk) picture goes in after
+  const groups = new Map(), texs = [];
+  scene.traverse(x => { if (!x.isMesh) return; for (const m of [].concat(x.material)) for (const k in m) { const t = m[k]; if (!t?.isTexture) continue;
+    if (!t.image || !(t.image.width > 0)) { m[k] = null; continue; } if (!texs.includes(t)) texs.push(t); } });
+  let n = 0;
+  o.onStage('Preparing textures…', 0.18, `${texs.length} textures`);
+  for (const t of texs) {
+    o.onStage(`Preparing texture ${++n} of ${texs.length}`, 0.18 + 0.4 * n / Math.max(1, texs.length));
+    const key = t.image, flip = !!t.flipY, id = (groups.size + 1);
+    const gk = [...groups.values()].find(g => g.image === key && g.flip === flip);
+    if (gk) { gk.textures.push(t); continue; }
+    let st = store.get(t.image);
+    if (!st) { try { const r = await encode(t.image, FINAL); st = { ...r, w0: t.image.width, h0: t.image.height }; } catch { o.onStage(null, null, `Texture ${n}: unreadable, left out`); continue; } }
+    // glTF pictures are stored top row first; FBX/MMD textures are flipped in the app, so flip the stored copy to match
+    let fin = st;
+    if (flip) { const img = await decode(st.blob); try { const r = await encode(img, FINAL, true, st.alpha); fin = { ...st, ...r }; } finally { free(img); } }
+    const ph = canvas(1, id); const c = ph.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 1, id);
+    groups.set(id, { id, image: key, flip, textures: [t], ph, blob: fin.blob, alpha: fin.alpha, w: fin.w, h: fin.h, w0: st.w0, h0: st.h0, cap: Math.max(fin.w, fin.h), size: fin.blob.size });
+    o.onStage(null, null, `Texture ${n}: ${st.w0}×${st.h0} → ${fin.w}×${fin.h} ${fin.alpha ? 'PNG (see-through)' : 'JPEG'}, ${kb(fin.blob.size)}`);
+  }
+  const keepImg = new Map(); for (const g of groups.values()) for (const t of g.textures) { keepImg.set(t, t.image); t.image = g.ph; t.userData.mimeType = 'image/png'; t.flipY = false; t.__flip = g.flip; }
   const vis = new Map(); scene.traverse(x => { vis.set(x, x.visible); x.visible = true; for (const m of [].concat(x.material || [])) if (m) { vis.set(m, m.visible); m.visible = true; } });
-  let buffer, guard = 0;
+  let out;
   try {
-    for (;;) {
-      o.onStage('Writing the file…', 0.75 + 0.03 * guard, guard ? null : 'Writing the .glb');
-      buffer = await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: false, animations: [] });
-      if (buffer.byteLength <= o.target || guard++ > 12) break;
-      const x = list.filter(x => x.cap > 512).sort((a, b) => b.size - a.size)[0]; if (!x) break;
-      x.cap = Math.max(512, x.cap >> 1); o.onStage(`File is ${kb(buffer.byteLength)}, over target: shrinking the biggest texture to ${x.cap} px`, 0.8, `Over ${Math.round(o.target / 1e6)} MB (${kb(buffer.byteLength)}): one texture down to ${x.cap} px, writing again`); await encTex(x);
-    }
+    o.onStage('Writing the shape…', 0.6, 'Writing the .glb');
+    out = await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: false, animations: [] });
   } finally {
     for (const [k, v] of vis) k.visible = v;
+    for (const [t, im] of keepImg) { t.image = im; t.flipY = t.__flip; delete t.__flip; t.needsUpdate = true; }
   }
-  return { buffer, ext: 'glb', textures: list.length };
-}
-async function encTex(x) {
-  const r = await shrink(x.img, x.cap);
-  // keep the small picture as a bitmap (not a canvas) so dozens of textures don't hit Safari's canvas limit
-  let small; try { small = await createImageBitmap(r.blob); free(r.canvas); } catch { small = r.canvas; }
-  x.t.image = small; x.t.userData.mimeType = r.alpha ? 'image/png' : 'image/jpeg'; x.t.needsUpdate = true;
-  x.size = r.blob.size; x.w = r.w; x.h = r.h; x.png = r.alpha;
+  const { json, bin } = readGlb(out);
+  const views = json.bufferViews.map(bv => bin.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength));
+  // which stand-in is which: its height is its number
+  const slot = new Map();
+  for (const im of json.images || []) { const v = views[im.bufferView]; if (!v || v.length < 24) continue; const h = new DataView(v.buffer, v.byteOffset + 20, 4).getUint32(0); const g = groups.get(h); if (g) slot.set(im, g); }
+  const imgViews = new Set((json.images || []).map(i => i.bufferView));
+  const fixed = views.reduce((s, v, i) => s + (imgViews.has(i) ? 0 : v.length), 0) + 2e5;
+  const list = [...new Set(slot.values())];
+  await fitBudget(list, fixed, o);
+  o.onStage('Putting the textures in…', 0.88);
+  for (const [im, g] of slot) { views[im.bufferView] = new Uint8Array(await g.blob.arrayBuffer()); im.mimeType = g.blob.type; }
+  json.asset = { ...json.asset, generator: 'Forma for Companion' };
+  return { buffer: writeGlb(json, views), ext: 'glb', textures: list.length };
 }
 function std(m) {
   const n = new THREE.MeshStandardMaterial({ name: m.name, color: m.color || new THREE.Color(1, 1, 1), map: m.map || null, normalMap: m.normalMap || null, alphaMap: m.alphaMap || null,
@@ -332,9 +388,10 @@ function std(m) {
   return n;
 }
 
-// ---------- 5. check: open the finished file the way the app does
+// ---------- 4. check: open the finished file the way the app does (shape only, so it's light on memory)
 export async function check(buffer) {
-  const gltf = await makeLoader().parseAsync(buffer.slice(0), '');
+  const blob = new Blob([buffer]), L = await glbLayout(blob);
+  const gltf = await makeLoader().parseAsync(await liteGlb(blob, L), '');
   const r = { ok: true, vrm: !!gltf.userData?.vrm, body: '', face: '', physics: '', wardrobe: [] };
   let scene = gltf.scene;
   if (r.vrm) {
@@ -351,6 +408,6 @@ export async function check(buffer) {
     } catch (e) { r.ok = false; r.body = e.message; }
   }
   r.wardrobe = scanTags(scene, true, scanWardrobe).map(p => ({ name: p.name, area: p.area, tagged: p.key.startsWith('Tag|') }));
-  r.scene = scene;
+  scene.traverse(o => { o.geometry?.dispose?.(); });
   return r;
 }

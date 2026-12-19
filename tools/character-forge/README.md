@@ -1,8 +1,9 @@
 # Forma — Companion model converter
 
-Current version: **v1.3** (shown in the page header). Every update bumps it.
+Current version: **v1.4** (shown in the page header). Every update bumps it.
 
 ## Versions
+- v1.4: 500 MB+ files on phones: VRM/GLB read in one pass (shape kept, each texture shrunk then let go), zip read in place (stored or packed), 7z/rar unpacked in a background worker straight from disk; tested 647 MB -> 26 MB with ~400 MB memory
 - v1.3: reacts the instant a file is picked (even while the converter is still downloading), time-left estimate, errors shown on screen
 - v1.2: iPhone file picker shows every file (no type filter, real tap target), page never served from an old cache, version tag in header
 - v1.1: live progress (bar, %, timer, step log), zip / 7z / rar messages, Safari fixes, Save to Files
@@ -26,4 +27,4 @@ Rig finding, jiggle physics and wardrobe scanning are not rebuilt here: the app 
 
 ## Limits
 - Very heavy meshes (400k+ triangles) aren't reduced, only reported.
-- Files over ~200 MB are best done on a computer (phone browsers can run out of memory).
+- A huge FBX (not in an archive with separate textures) still has to be read whole; VRM/GLB and zipped models don't.

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08080a">
-<title>Forma v1.3 · Companion model converter</title>
+<title>Forma v1.4 · Companion model converter</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <style>
 :root{color-scheme:dark;--bg:#08080a;--glass:rgba(255,255,255,.06);--glass2:rgba(255,255,255,.11);--rim:rgba(255,255,255,.1);--ink:#fff;--dim:rgba(255,255,255,.6);--acc:#b5f36b;--bad:#ff8a8a}
@@ -63,14 +63,14 @@ body[data-stage=done] #edit,body[data-stage=working] #edit{opacity:.45;pointer-e
 body:not([data-stage=done]) #result{display:none}
 </style></head>
 <body data-stage="start"><div class="wrap">
-<header><div class="mark">F</div><b>Forma</b><em class="ver">v1.3</em><span>Companion model converter</span></header>
+<header><div class="mark">F</div><b>Forma</b><em class="ver">v1.4</em><span>Companion model converter</span></header>
 
 <section id="drop" class="panel">
   <h1>Drop a character.<br>Get it Companion‑ready.</h1>
   <p>VRM, GLB, glTF, FBX, PMX, or a zip / 7z / rar with one inside. Forma finds the wardrobe pieces and physics bones, shrinks it to a phone‑friendly size, and checks it opens in the app. Nothing is uploaded: it all runs on this device.</p>
   <label id="pick" class="primary pickbtn">Choose a model<input id="file" type="file"></label>
   <p id="boot" class="small" style="margin:10px 0 0;color:var(--acc)">Loading the converter…</p>
-  <p class="small" style="margin:14px 0 0">Big files (200 MB+) work best on a computer.</p>
+  <p class="small" style="margin:14px 0 0">Big files (500 MB+) are fine: textures are shrunk one at a time, so it fits in a phone's memory.</p>
 </section>
 <section id="prog" class="panel">
   <div class="phead"><b id="ptitle">Working</b><span id="ptime">0 s</span></div>
@@ -89,7 +89,7 @@ body:not([data-stage=done]) #result{display:none}
       <details><summary id="partsHead">Other parts</summary><div id="parts"></div></details>
       <div class="opts">
         <label>Size target<select id="target"><option value="15">Under 15 MB</option><option value="30" selected>Under 30 MB</option><option value="50">Under 50 MB</option></select></label>
-        <label>Sharpest textures<select id="cap"><option value="1024">1024 px</option><option value="2048" selected>2048 px</option><option value="4096">4096 px</option></select></label>
+        <p class="small" style="margin:18px 0 0">Textures: 2048 px max (what the app shows on phones), smaller only if needed to fit.</p>
       </div>
       <button id="go" class="primary">Convert for Companion</button>
     </section>

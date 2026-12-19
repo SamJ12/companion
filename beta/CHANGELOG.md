@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.25 · Cloth Cover
+- New (beta/cloth-cover.js): skin no longer pokes through tight clothes. When a character loads, every skin spot that has solid clothing right over it (1.5 cm inside to 3.5 cm outside) is found once (about 50 ms). Those spots are drawn about 2 cm farther back in depth only, so the cloth over them always wins; their shape and place on screen do not change.
+- Only skin is moved back, never clothes. Lace, cut-outs and see-through parts are read from the texture and do not count as covers, so skin shows through them as before. Taking a piece off in the wardrobe shows the skin under it normally again.
+- Works by material names (skin, body, torso, legs, arms...). A model whose skin and clothes share one unnamed material is left unchanged. Add ?nocover to the URL to switch it off.
+
 ## V6.7.24 · Foot Lock
 - Stand 2 feet now look like her idle feet. V6.7.23 only nudged the foot's up/down angle slowly; the side roll still came from the Ubisoft actor's flat-footed recording. Each foot now takes the full orientation it has in her own idle (pitch and roll, per character: heels, flats or bare feet), and only the direction it points follows the recording so it still turns with the leg. Tested on Shibu: idle 30° pitch / -1° roll, stand 2 now the same on every clip (was 25-34°).
 

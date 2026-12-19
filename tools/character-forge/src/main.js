@@ -26,18 +26,36 @@ function put(obj) {
   ctl.update(); renderer.render(scene3, cam); })();
 
 // ---------- steps
-const status = (t, p) => { $('#status').textContent = t + (p != null && p < 1 ? ' · ' + Math.round(p * 100) + '%' : ''); };
+// ---------- progress: a bar with %, what it's doing right now, a running log, and a clock so you can see it's alive
+const P = { pct: 0, t0: 0, timer: 0, lo: 0, hi: 1 };
+function begin(title, lo = 0, hi = 1) {
+  P.pct = 0; P.lo = lo; P.hi = hi; P.t0 = performance.now(); $('#log').innerHTML = ''; $('#prog').classList.add('on'); $('#prog').classList.remove('fail', 'ok');
+  $('#ptitle').textContent = title; paint(); clearInterval(P.timer); P.timer = setInterval(paint, 250);
+}
+function paint() { $('#ppct').textContent = Math.floor(P.pct * 100) + '%'; $('#pbar').style.width = (P.pct * 100).toFixed(1) + '%';
+  const s = (performance.now() - P.t0) / 1000; $('#ptime').textContent = s < 60 ? Math.floor(s) + ' s' : Math.floor(s / 60) + ' min ' + Math.floor(s % 60) + ' s'; }
+// text: what it's doing now · frac: progress within the current phase · log: a line for the record
+function status(text, frac, log) {
+  if (text) $('#pnow').textContent = text;
+  if (frac != null) P.pct = Math.max(P.pct, Math.min(1, P.lo + (P.hi - P.lo) * frac));
+  if (log) { const li = el('li', '', esc(log)); $('#log').append(li); const L = $('#log'); L.scrollTop = L.scrollHeight; }
+  paint();
+}
+function finish(text, ok = true) { P.pct = ok ? 1 : P.pct; clearInterval(P.timer); paint(); $('#pnow').textContent = text; $('#prog').classList.add(ok ? 'ok' : 'fail');
+  status(null, null, (ok ? '✓ ' : '✗ ') + text); }
 function stage(name) { document.body.dataset.stage = name; }
 
 async function open(file) {
   if (busy || !file) return; busy = true; stage('loading'); result = null; $('#result').innerHTML = ''; put(null);
+  begin('Opening your model');
   if (model) dispose(model.scene); model = null;
   try {
     model = await load(file, status, choose);
     pieces = model.pieces; on = {}; for (const p of pieces) on[p.id] = !p.off;
     if (model.isVrm && model.gltf.userData.vrm.meta?.metaVersion === '0') model.scene.userData.back = true;
-    put(model.scene); show(pieces, on); drawInfo(); drawPieces(); stage('edit'); status('Ready. Check the wardrobe, then convert.');
-  } catch (e) { console.error(e); stage('start'); status((e.friendly ? '' : 'Couldn\'t open it: ') + e.message); }
+    status('Showing it', 0.99); put(model.scene); show(pieces, on); drawInfo(); drawPieces(); stage('edit');
+    finish(`Opened. ${pieces.length} wardrobe pieces found. Check them, then tap Convert.`);
+  } catch (e) { console.error(e); stage('start'); finish((e.friendly ? '' : 'Couldn\'t open it: ') + e.message, false); }
   busy = false;
 }
 function drawInfo() {
@@ -95,18 +113,21 @@ function choose(list) {
 // ---------- convert
 $('#go').onclick = async () => {
   if (busy || !model) return; busy = true; stage('working'); const t0 = performance.now();
+  begin('Converting for Companion', 0, 0.9); scrollTo({ top: 0, behavior: 'smooth' });
   try {
     const target = +$('#target').value * 1e6, maxCap = +$('#cap').value;
     const out = await convert(model, pieces, { target, maxCap, onStage: status });
-    status('Checking the result like the app will…');
+    P.lo = 0.9; P.hi = 1; status('Opening the new file like Companion will…', 0.1, `New file: ${mb(out.buffer.byteLength)}. Checking it with the app's own loader`);
+    await new Promise(r => setTimeout(r, 30));
     const r = await check(out.buffer);
+    status(null, 0.9, `Body: ${r.body}`); status(null, null, `Face: ${r.face || 'none'}`); status(null, null, `Physics: ${r.physics || 'none'}`); status(null, null, `Wardrobe: ${r.wardrobe.length} switches`);
     const name = model.file.name.replace(/\.[^.]+$/, '') + '-companion.' + out.ext;
-    result = { blob: new Blob([out.buffer], { type: 'model/gltf-binary' }), name };
+    result = { blob: new Blob([out.buffer], { type: 'application/octet-stream' }), name };
     if (!model.src) dispose(model.scene);   // the original was rebuilt; show the finished file instead
     r.scene.userData.back = r.vrm && model.scene.userData.back; put(r.scene);
     drawResult(out, r, (performance.now() - t0) / 1000);
-    stage('done'); status(r.ok ? 'Done. Download it and import it in Companion.' : 'Converted, but the app won\'t be able to animate it (see below).');
-  } catch (e) { console.error(e); stage('edit'); status('Conversion failed: ' + e.message); }
+    stage('done'); finish(r.ok ? `Done: ${mb(model.file.size)} → ${mb(out.buffer.byteLength)}. Download it below.` : 'Converted, but the app won\'t be able to animate it (see below).', r.ok);
+  } catch (e) { console.error(e); stage('edit'); finish('Conversion failed: ' + e.message, false); }
   busy = false;
 };
 function drawResult(out, r, secs) {
@@ -114,15 +135,18 @@ function drawResult(out, r, secs) {
   const row = (ok, k, v) => `<div class="check ${ok ? 'ok' : 'bad'}"><i>${ok ? '✓' : '!'}</i><b>${k}</b><span>${esc(v)}</span></div>`;
   const tagged = r.wardrobe.filter(w => w.tagged).length;
   $('#result').innerHTML = `<div class="big"><span>${mb(before)}</span><em>→</em><b>${mb(after)}</b></div>
-    <p class="small">${Math.round(100 - 100 * after / before)}% smaller · ${secs.toFixed(1)} s · .${out.ext}${after > target ? ' · still above your size target: the meshes alone are this heavy' : ''}</p>
+    <p class="small">${after <= before ? Math.round(100 - 100 * after / before) + '% smaller' : /zip|7z|rar/.test(model.kind) || /\.(zip|7z|rar)$/i.test(model.file.name) ? 'the archive was compressed, the model inside is what counts' : 'a little bigger: the original was packed tighter'} · ${secs.toFixed(1)} s · .${out.ext}${after > target ? ' · still above your size target: the meshes alone are this heavy' : ''}</p>
     ${row(r.ok, 'Body', r.body)}${row(true, 'Face', r.face || 'none')}${row(true, 'Physics', r.physics || 'none')}
     ${row(r.wardrobe.length > 0, 'Wardrobe', r.wardrobe.length ? `${r.wardrobe.length} switches (${tagged} tagged in the file)` : 'nothing switchable')}
     <div class="wl">${r.wardrobe.map(w => `<span>${esc(w.name)}</span>`).join('')}</div>
     <button id="dl" class="primary">Download ${esc(result.name)}</button>
+    ${canShare() ? '<button id="share">Save to Files / Share</button>' : ''}
     <button id="again" class="ghost">Convert another model</button>`;
   $('#dl').onclick = () => { const a = el('a'); a.href = URL.createObjectURL(result.blob); a.download = result.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+  if ($('#share')) $('#share').onclick = async () => { try { await navigator.share({ files: [new File([result.blob], result.name, { type: 'application/octet-stream' })] }); } catch (e) { if (e.name !== 'AbortError') status(null, null, 'Share failed: ' + e.message); } };
   $('#again').onclick = () => { $('#file').value = ''; $('#file').click(); };
 }
+function canShare() { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], 'x.glb', { type: 'application/octet-stream' })] }); } catch { return false; } }
 function dispose(root) { root?.traverse(o => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) { for (const k in m) m[k]?.isTexture && m[k].dispose(); m?.dispose?.(); } }); }
 
 // ---------- file in

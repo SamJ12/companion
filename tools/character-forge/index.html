@@ -20,8 +20,16 @@ header b{font-size:17px;letter-spacing:-.3px}header span{color:var(--dim);font-s
 .primary{background:var(--acc);border-color:var(--acc);color:#10150b;font-weight:700;padding:13px 20px;border-radius:14px}
 .ghost{background:none}
 .small{font-size:12px;color:var(--dim)}.muted{color:var(--dim)}.warn{color:#f2c46d;font-size:13px;margin:8px 0 0}
-#status{min-height:22px;margin:12px 2px;color:var(--dim);font-size:13px}
-body[data-stage=loading] #status,body[data-stage=working] #status{color:var(--acc)}
+#prog{display:none;margin:12px 0}#prog.on{display:block}
+body[data-stage=loading] #prog,body[data-stage=working] #prog{position:sticky;top:max(8px,env(safe-area-inset-top));z-index:5;background:rgba(18,20,24,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.phead{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}.phead span{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+.prow2{display:flex;align-items:center;gap:12px;margin:10px 0 6px}.prow2 b{font-size:26px;letter-spacing:-1px;min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
+.ptrack{flex:1;height:10px;border-radius:10px;background:rgba(255,255,255,.1);overflow:hidden}
+#pbar{height:100%;width:0;border-radius:10px;background:var(--acc);transition:width .35s ease;position:relative;overflow:hidden}
+#prog:not(.ok):not(.fail) #pbar:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:shine 1.2s linear infinite}
+@keyframes shine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#pnow{font-size:14px;color:#e8ecf2}#prog.fail #pnow{color:var(--bad)}#prog.fail #pbar{background:var(--bad)}
+#log{margin:4px 0 0;padding-left:20px;max-height:180px;overflow:auto;font-size:12px;color:var(--dim)}#log li{padding:2px 0}
 .grid{display:grid;grid-template-columns:1fr;gap:14px}
 @media(min-width:900px){.grid{grid-template-columns:1.1fr .9fr}.stick{position:sticky;top:14px}}
 #view{width:100%;height:52vh;min-height:320px;display:block;border-radius:18px;background:radial-gradient(circle at 50% 35%,#20232b,#0c0d10 70%);touch-action:none}
@@ -62,7 +70,12 @@ body:not([data-stage=done]) #result{display:none}
   <input id="file" type="file" hidden>
   <p class="small" style="margin:14px 0 0">Big files (200 MB+) work best on a computer.</p>
 </section>
-<div id="status"></div>
+<section id="prog" class="panel">
+  <div class="phead"><b id="ptitle">Working</b><span id="ptime">0 s</span></div>
+  <div class="prow2"><div class="ptrack"><div id="pbar"></div></div><b id="ppct">0%</b></div>
+  <div id="pnow">Starting…</div>
+  <details open><summary>What it's doing</summary><ol id="log"></ol></details>
+</section>
 
 <div class="grid work">
   <div class="stick"><canvas id="view"></canvas><div id="info" class="panel" style="margin-top:10px"></div></div>

@@ -10,7 +10,7 @@
 // wardrobe shows the skin under it normally again.
 
 const NEVER = /hair|eye|brow|lash|teeth|tooth|tongue|tong\b|mouth|outline|cornea|iris|pupil|tear|shadow|highlight|_face\b|blush|cheek/i;
-const SKIN = /skin|body|torso|\blegs?\b|\barms?\b|\bhands?\b|feet|foot|nail|face|head/i;
+const SKIN = /skin|body|torso|\blegs?\b|\barms?\b|\bhands?\b|feet|foot|nail/i;
 const skinOf = (o, m) => SKIN.test(m?.name || '') || !(m?.name) && SKIN.test(o.name || '');
 const never = (o, m) => NEVER.test(m?.name || '') || NEVER.test(o.name || '') && !/skin|body/i.test(m?.name || '');
 const PUSH = .02, IN = .015, OUT = .035, CELL = .03;   // metres for a 1.7 m tall character, scaled to hers
@@ -71,6 +71,9 @@ function build(a) {
   const data = new Map();
   for (const o of all) { const d = world(o, V); data.set(o, d); for (let i = 1; i < d.pos.length; i += 3) { lo = Math.min(lo, d.pos[i]); hi = Math.max(hi, d.pos[i]); } }
   const k = Math.max(.3, (hi - lo) / 1.7), cell = CELL * k;
+  // V6.7.26: nothing above the base of her neck is ever touched (eyes, lids, lips, ears sit in layers on purpose)
+  const neckB = a.vrm.humanoid.getNormalizedBoneNode('neck') || a.vrm.humanoid.getNormalizedBoneNode('head');
+  const neckY = neckB ? neckB.getWorldPosition(new V()).y - .01 * k : Infinity;
   // covers: opaque triangles, binned in a grid
   const covers = all.filter(o => mats(o).some(m => !alpha(m) && !never(o, m) && !skinOf(o, m)));   // skin never covers anything
   const bit = new Map(); covers.forEach((o, i) => bit.set(o, 1 << (i % 24)));
@@ -88,6 +91,7 @@ function build(a) {
         if (n < 3) continue;                  // lace, cut-outs and see-through parts are not covers
       }
       const A = [pos[i0 * 3], pos[i0 * 3 + 1], pos[i0 * 3 + 2]], B = [pos[i1 * 3], pos[i1 * 3 + 1], pos[i1 * 3 + 2]], C = [pos[i2 * 3], pos[i2 * 3 + 1], pos[i2 * 3 + 2]];
+      if (Math.min(A[1], B[1], C[1]) > neckY) continue;   // head and face: never a cover
       const e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
       const nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0], nl = Math.hypot(nx, ny, nz);
       if (nl < 1e-12) continue;
@@ -120,6 +124,7 @@ function build(a) {
     for (let i = 0; i < n; i++) {
       const p = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], d = [nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]];
       if (!d[0] && !d[1] && !d[2]) continue;
+      if (p[1] > neckY) continue;                         // head and face skin: never moved
       let m = 0; const seen = new Set();
       for (let t = -IN * k; t <= OUT * k + 1e-9; t += cell * .5) {
         const kk = key(Math.floor((p[0] + d[0] * t) / cell), Math.floor((p[1] + d[1] * t) / cell), Math.floor((p[2] + d[2] * t) / cell));

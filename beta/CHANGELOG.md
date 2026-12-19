@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.26 · Face Safe
+- Fix: V6.7.25 Cloth Cover treated the eyeballs as a layer over the eyelid skin and drew the lids behind them, so the eyes looked like they were popping out. Cloth Cover now never touches anything above the base of the neck (face, eyes, lids, lips, ears, hair) and face/head materials are no longer counted as skin to move. Body skin under clothes is handled as before.
+
 ## V6.7.25 · Cloth Cover
 - New (beta/cloth-cover.js): skin no longer pokes through tight clothes. When a character loads, every skin spot that has solid clothing right over it (1.5 cm inside to 3.5 cm outside) is found once (about 50 ms). Those spots are drawn about 2 cm farther back in depth only, so the cloth over them always wins; their shape and place on screen do not change.
 - Only skin is moved back, never clothes. Lace, cut-outs and see-through parts are read from the texture and do not count as covers, so skin shows through them as before. Taking a piece off in the wardrobe shows the skin under it normally again.

@@ -20,7 +20,7 @@ const GAMES = [
 const CATS = ['All', 'Rhythm', 'Brain', 'Daily'];
 
 const css = `
-#gplay.ghb{right:14px;top:calc(var(--st) + 64px);width:auto;height:44px;border-radius:22px;padding:0 6px 0 14px;display:flex;align-items:center;gap:8px;flex-direction:row-reverse;text-align:right;color:var(--ink);transition:opacity .35s,transform .45s cubic-bezier(.16,1,.3,1)}
+#gplay.ghb{right:14px;top:calc(var(--st) + 64px);width:auto;height:44px;border-radius:22px;padding:0 6px 0 16px;display:flex;align-items:center;gap:10px;flex-direction:row-reverse;text-align:right;color:var(--ink);transition:opacity .35s,transform .45s cubic-bezier(.16,1,.3,1)}
 #gplay.ghb:active{transform:scale(.95)}
 #gplay.ghb .gring{position:relative;width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center}
 #gplay.ghb .gring::before{content:"";position:absolute;inset:0;border-radius:50%;padding:2.4px;background:conic-gradient(from var(--gha,0deg),#ff5a8a,#ff9a5c,#7b6bff,#2fd3b8,#ff5a8a);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:ghspin 6s linear infinite}
@@ -29,8 +29,8 @@ const css = `
 #gplay.ghb .gdot{position:absolute;right:-2px;top:-2px;width:10px;height:10px;border-radius:50%;background:#2fd3b8;border:2px solid rgba(20,16,28,.9);z-index:2}
 #gplay.ghb .gdot::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #2fd3b8;animation:ghping 2s ease-out infinite}
 #gplay.ghb .gdot[hidden]{display:none}
-#gplay.ghb .gtx .n{font-weight:600;font-size:15px;line-height:1.1}
-#gplay.ghb .gtx .m{font-size:12px;color:var(--dim)}
+#gplay.ghb .gtx{display:grid;gap:1px;justify-items:end;line-height:1.1}#gplay.ghb .gtx .n{font-weight:600;font-size:15px;line-height:1.1}
+#gplay.ghb .gtx .m{display:block;font-size:12px;line-height:1.25;color:var(--dim)}
 @property --gha{syntax:"<angle>";inherits:false;initial-value:0deg}
 @keyframes ghspin{to{--gha:360deg}}
 @keyframes ghwig{0%,82%,100%{transform:none}86%{transform:rotate(-12deg) scale(1.12)}90%{transform:rotate(10deg) scale(1.12)}94%{transform:rotate(-4deg)}}

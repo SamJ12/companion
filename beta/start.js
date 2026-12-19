@@ -14,12 +14,13 @@ import * as stanceFlow from './stance-flow.js?v=6713';
 import * as body from './conversation.js?v=6713';
 import * as motion from './performance.js?v=560';
 import './kiss-sync.js?v=660';
-import './game-hub.js?v=678';
+import './game-hub.js?v=6717';
 import './together.js?v=6711';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
 import { create as songRemove } from './song-remove.js?v=570';
 import * as wardTags from './wardrobe-tags.js?v=6716';
+import './top-pills.js?v=6717';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
 
@@ -248,6 +249,8 @@ async function launch() {
   replace('kn=i=>{let e=U("#caption");if(!Ge.captions||!i){e.classList.add("off");return}e.innerHTML=i,e.classList.remove("off")}', 'kn=i=>{let e=U("#caption");if(!Ge.captions||!i){e.classList.add("off");betaCaption(e);return}e.innerHTML=i,e.classList.remove("off"),betaCaption(e)}');
   // Remove the old width/height animation altogether. One caption renderer owns layout.
   replace('let u=U("#caption"),d=!u.classList.contains("off")&&u.getBoundingClientRect();if(kn(`${Ev()}<span class="kara">${h}</span>`),d&&d.width&&u.animate){let f=u.getBoundingClientRect();(Math.abs(f.width-d.width)>2||Math.abs(f.height-d.height)>2)&&u.animate([{width:d.width+"px",height:d.height+"px"},{width:f.width+"px",height:f.height+"px"}],{duration:420,easing:"cubic-bezier(.22,1,.36,1)"})}', 'kn(`${Ev()}<span class="kara">${h}</span>`)');
+  // V6.7.17 Tidy Top: let the mood pill be measured again from outside (see top-pills.js).
+  replace('function $i(){if(mn.classList.contains("closed"))return;','window.__mqSize=()=>$i();function $i(){if(mn.classList.contains("closed"))return;');
   // V6.7.16 Wardrobe Tags: tags inside the model file, stacked body sets found by shape, pieces that start off, a Body area.
   replace('function Pf(i,e){let t=new Map;','function Pf(i,e){return window.__betaWardrobe?window.__betaWardrobe(i,e,Pf0):Pf0(i,e)}function Pf0(i,e){let t=new Map;');
   replace('ia=i=>Be.get("ward_"+i,{})','ia=i=>Be.get("ward_"+i,null)??{...(window.__betaWardDefaults||{})}');
@@ -325,7 +328,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.7.16 · Wardrobe Tags';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.7.17 · Tidy Top';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

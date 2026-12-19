@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.17 · Tidy Top
+
+- Fixed: right after opening the app, her mood pill (top right) showed its words cut off until you opened and closed it twice. It measured itself once, before the fonts and the name pill had settled. It now measures again whenever the header, the name pill or its own words change size, and once the fonts are in.
+- "Game on" pill: its two lines ("Game on" / "N to choose") are now set exactly like the mood pill's (same padding, gap, line heights), so the words sit centred instead of riding high.
+- Even spacing down the right side: mood pill, Game on and the wardrobe button now have the same 10 px gap (the wardrobe button was 18 px below Game on), and the wardrobe button lines up under the Game on ring.
+
 ## V6.7.16 · Wardrobe Tags
 
 - The wardrobe works the same way for every model, no per-model code. A model can now say what each piece is, inside its own file (glTF node extras `"wardrobe": {"name", "area", "adult", "off"}`): pieces with the same name share one switch, "adult" pieces only show for characters marked 18+, "off" pieces start switched off. Models without tags are scanned by name as before.

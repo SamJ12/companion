@@ -337,6 +337,44 @@ function keepToes(a, s) {
   const h = a.vrm.humanoid;
   TOES.forEach((n, i) => { const b = h.getNormalizedBoneNode(n); if (b && s.toeRef[i]) b.quaternion.copy(s.toeRef[i]); });
 }
+// V6.7.22: the stance recordings put the actor's flat foot on her. In heels her own idle holds the foot pointed down
+// (the heel up on the shoe); the recording tipped the whole foot back so she stood on the heel tip. Each foot keeps the
+// downward angle it has in her idle: only the steady difference to the recording is added back, so the recorded foot
+// motion (steps, heel lifts) still plays as recorded.
+const FEET = [['leftFoot', 'leftToes'], ['rightFoot', 'rightToes']];
+function footPitch(a, s, i) {
+  const h = a.vrm.humanoid, f = h.getNormalizedBoneNode(FEET[i][0]), t = h.getNormalizedBoneNode(FEET[i][1]);
+  if (!f || !t) return null;
+  const V = f.position.constructor, p = s.hP ??= new V(), q = s.hQ ??= new V();
+  f.updateWorldMatrix(true, true); f.getWorldPosition(p); t.getWorldPosition(q);
+  const d = q.sub(p), len = d.length(); if (len < 1e-4) return null;
+  return Math.asin(Math.max(-1, Math.min(1, d.y / len)));
+}
+function sampleHeel(a, s) {
+  s.heelRef ??= [null, null];
+  for (let i = 0; i < 2; i++) { const e = footPitch(a, s, i); if (e != null) s.heelRef[i] = s.heelRef[i] == null ? e : s.heelRef[i] + (e - s.heelRef[i]) * .1; }
+  s.heelAvg = null;
+}
+function keepHeel(a, s, dt, w = 1) {
+  if (!s.heelRef) return;
+  const h = a.vrm.humanoid;
+  s.heelAvg ??= [...s.heelRef];
+  for (let i = 0; i < 2; i++) {
+    const ref = s.heelRef[i], e = footPitch(a, s, i), f = h.getNormalizedBoneNode(FEET[i][0]);
+    if (ref == null || e == null || !f?.parent) continue;
+    s.heelAvg[i] += (e - s.heelAvg[i]) * (1 - Math.exp(-dt / 2.5));
+    const delta = Math.max(-.6, Math.min(.6, ref - s.heelAvg[i])) * w;
+    if (Math.abs(delta) < 1e-3) continue;
+    const V = f.position.constructor, Q = f.quaternion.constructor;
+    const p = s.hP, d = s.hQ.clone().sub(p);  // foot -> toes, from footPitch
+    const axis = new V(0, 1, 0).cross(d); if (axis.lengthSq() < 1e-8) continue; axis.normalize();
+    const W = new Q(), P = new Q();
+    f.getWorldQuaternion(W); f.parent.getWorldQuaternion(P);
+    W.premultiply(new Q().setFromAxisAngle(axis, -delta));
+    f.quaternion.copy(P.invert().multiply(W));
+    f.updateMatrixWorld(true);
+  }
+}
 function sampleFoot(a, s, dt) {
   const lo = lowFoot(a, s); if (lo == null) return;
   s.footRef = s.footRef == null ? lo : s.footRef + (lo - s.footRef) * Math.min(1, dt * 2);
@@ -346,6 +384,7 @@ function sampleFoot(a, s, dt) {
 // stance, the body is shifted so the point between her feet stays put; slow drifts are let through.
 function plant(a, s, dt) {
   keepToes(a, s);
+  keepHeel(a, s, dt);
   const h = a.vrm.humanoid, hips = h.getNormalizedBoneNode('hips'), lf = h.getNormalizedBoneNode('leftFoot'), rf = h.getNormalizedBoneNode('rightFoot');
   if (!hips?.parent || !lf || !rf) return;
   const V = hips.position.constructor, mid = s.pMid ??= new V(), tmp = s.pTmp ??= new V();
@@ -455,8 +494,8 @@ export function update(a, dt) {
     if (s.pending) { const info = s.pending; s.pending = null; if (s.talking) homeLine(a, s, info, G.direct(info, a.emotion)); }
     G.update(a, dt);
     upright(a, s, dt);
-    if (now(a) - (s.stanceAt ?? -1e9) < 1.6) { keepToes(a, s); ground(a, s, dt); }          // the stance clip is still fading out
-    else { s.offY = 0; if (a.isOnIdle && !a.talkTarget) { sampleFoot(a, s, dt); sampleToes(a, s); } }
+    if (now(a) - (s.stanceAt ?? -1e9) < 1.6) { keepToes(a, s); keepHeel(a, s, dt, 1 - (now(a) - s.stanceAt) / 1.6); ground(a, s, dt); }          // the stance clip is still fading out
+    else { s.offY = 0; if (a.isOnIdle && !a.talkTarget) { sampleFoot(a, s, dt); sampleToes(a, s); sampleHeel(a, s); } }
     // remember her idle leg poses (what the way back has to meet)
     if (a.isOnIdle && !a.talkTarget && (s.sampleT += dt) > .5) {
       s.sampleT = 0; const rig = G.internals.fit(a);

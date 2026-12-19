@@ -3,7 +3,7 @@ export {normalizeTracks,settleClip} from './attention.js?v=flow53';
 import {intention,schedule,articulate,startAct,names as naturalNames,solve,getArms,shapeHand} from './gestures.js?v=570';
 import * as reference from './reference.js?v=580';
 import * as gestures from './gesture-bank.js?v=631';
-import * as stanceFlow from './stance-flow.js?v=6718';
+import * as stanceFlow from './stance-flow.js?v=6723';
 import * as eyeTalk from './eye-talk.js?v=6720';
 const flowOf=a=>a.gestureProfile==='v62'?stanceFlow:null;
 import {pace} from './choreography.js?v=550';

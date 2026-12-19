@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.23 · Heel Keep
+- Stand 2 (Ubisoft full-body stance) no longer tips her feet back onto the heel tips. The recordings carry the actor's flat foot; each foot now keeps the angle it has in her own idle (pointed for heels, flat for flats or bare feet), measured per character. Only the steady difference is corrected, so steps and heel lifts in the recordings still play as recorded. Models without toe bones are left unchanged.
+
 ## V6.7.22 · Skin Rim Light
 - Fix: realistic (PBR) models now catch the coloured rim lights on their skin, not only on their hair. The soft-skin shading replaced the rim-light shader patch instead of adding to it; it now keeps it. MToon / VRM characters are unchanged.
 - Test (headless): Lucia (PBR) shows magenta and amber rims on her skin; the app boots with no errors.

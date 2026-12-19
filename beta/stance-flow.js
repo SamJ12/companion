@@ -324,6 +324,19 @@ function ground(a, s, dt) {
   s.offY = (s.offY || 0) + (want - (s.offY || 0)) * (1 - Math.exp(-dt * 14));
   hips.position.y += s.offY;
 }
+// V6.7.16: the stance recordings also curl the toes 15-30 degrees (her idle: 0-3), which arches the foot. Her toes keep
+// the pose they have in her own idle while she is in the stance and while it fades out.
+const TOES = ['leftToes', 'rightToes'];
+function sampleToes(a, s) {
+  const h = a.vrm.humanoid;
+  s.toeRef ??= [null, null];
+  TOES.forEach((n, i) => { const b = h.getNormalizedBoneNode(n); if (!b) return; s.toeRef[i] = s.toeRef[i] ? s.toeRef[i].slerp(b.quaternion, .1) : b.quaternion.clone(); });
+}
+function keepToes(a, s) {
+  if (!s.toeRef) return;
+  const h = a.vrm.humanoid;
+  TOES.forEach((n, i) => { const b = h.getNormalizedBoneNode(n); if (b && s.toeRef[i]) b.quaternion.copy(s.toeRef[i]); });
+}
 function sampleFoot(a, s, dt) {
   const lo = lowFoot(a, s); if (lo == null) return;
   s.footRef = s.footRef == null ? lo : s.footRef + (lo - s.footRef) * Math.min(1, dt * 2);
@@ -332,6 +345,7 @@ function sampleFoot(a, s, dt) {
 // Retargeted recordings make her feet skate a little (her legs are not the actor's). While she stands in the
 // stance, the body is shifted so the point between her feet stays put; slow drifts are let through.
 function plant(a, s, dt) {
+  keepToes(a, s);
   const h = a.vrm.humanoid, hips = h.getNormalizedBoneNode('hips'), lf = h.getNormalizedBoneNode('leftFoot'), rf = h.getNormalizedBoneNode('rightFoot');
   if (!hips?.parent || !lf || !rf) return;
   const V = hips.position.constructor, mid = s.pMid ??= new V(), tmp = s.pTmp ??= new V();
@@ -441,8 +455,8 @@ export function update(a, dt) {
     if (s.pending) { const info = s.pending; s.pending = null; if (s.talking) homeLine(a, s, info, G.direct(info, a.emotion)); }
     G.update(a, dt);
     upright(a, s, dt);
-    if (now(a) - (s.stanceAt ?? -1e9) < 1.6) ground(a, s, dt);          // the stance clip is still fading out
-    else { s.offY = 0; if (a.isOnIdle && !a.talkTarget) sampleFoot(a, s, dt); }
+    if (now(a) - (s.stanceAt ?? -1e9) < 1.6) { keepToes(a, s); ground(a, s, dt); }          // the stance clip is still fading out
+    else { s.offY = 0; if (a.isOnIdle && !a.talkTarget) { sampleFoot(a, s, dt); sampleToes(a, s); } }
     // remember her idle leg poses (what the way back has to meet)
     if (a.isOnIdle && !a.talkTarget && (s.sampleT += dt) > .5) {
       s.sampleT = 0; const rig = G.internals.fit(a);

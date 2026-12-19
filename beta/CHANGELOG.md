@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.18 · Flat Feet
+
+- Fixed: while she talks (the conversation stance), her feet looked arched, as if bending. The stance recordings curl the toes 15-30 degrees (her own idle: 0-3), which bent the front of the foot down.
+- Her toes now keep the pose they have in her own idle while she is in the stance and while it fades back out. Nothing else in the stance motion changes; her feet stay on the floor as before.
+- Test (in the app, through three spoken lines): toe bend in every stance clip went from 15-30 degrees to 1-2 degrees (same as her idle); foot height above the floor unchanged (3.4-4.4 cm, the ankle bone).
+
 ## V6.7.17 · Tidy Top
 
 - Fixed: right after opening the app, her mood pill (top right) showed its words cut off until you opened and closed it twice. It measured itself once, before the fonts and the name pill had settled. It now measures again whenever the header, the name pill or its own words change size, and once the fonts are in.

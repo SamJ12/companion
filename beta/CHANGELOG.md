@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.16 · Wardrobe Tags
+
+- The wardrobe works the same way for every model, no per-model code. A model can now say what each piece is, inside its own file (glTF node extras `"wardrobe": {"name", "area", "adult", "off"}`): pieces with the same name share one switch, "adult" pieces only show for characters marked 18+, "off" pieces start switched off. Models without tags are scanned by name as before.
+- New: models with two or more body sets in the same place (same body part, same size and position) list them as Body 1, Body 2… under a new "Body" area (18+ only); the extra sets start off so they don't flicker through each other.
+- Test (headless, app importer and wardrobe): prepared Chun-Li model lists Body A / Body B, Dress, Tights, Shoes, Earrings, Bracelets, Hair ribbons; the same model without tags finds Body 1 / Body 2 by shape; Shibu (no tags, one body) unchanged.
+
 ## V6.7.15 · Grounded (grounded idle removed)
 
 - Back to V6.7.13: the grounded idle (V6.7.14) is removed completely, including its Settings switch. It made her jump far away and back for a frame.

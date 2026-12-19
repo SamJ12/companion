@@ -1,4 +1,5 @@
 import {defaults} from './expressions/V1.js';
+import * as eyeTalk from './eye-talk.js?v=6720';
 export {defaults};
 // One set of expression cues for both the live dialogue and the face wheel.
 // Only animate controls recognised on this model. Never edit its geometry.
@@ -22,7 +23,10 @@ const lookup=new Map();
 for(const [kind,names] of Object.entries(aliases)) for(const name of names)
   for(const side of ['','left','right','l','r']) for(const key of [side+name,name+side])
     lookup.set(key,[kind,side.startsWith('l')?-1:side?1:0]);
+const vroid={brw_surprised:'outer',brw_sorrow:'inner',brw_angry:'down',eye_surprised:'wide',eye_joy:'cheek'};
 function identify(name) {
+  const f=/fcl_(brw|eye)_(surprised|sorrow|angry|joy)$/i.exec(String(name).split('.').pop());
+  if(f)return [vroid[(f[1]+'_'+f[2]).toLowerCase()],0];
   const clean=norm(name.split(':').pop());
   return lookup.get(clean) || lookup.get(clean.replace(/^(?:arkit|facial|blendshapes?|face|ccbase|fcl|bs|ctrl|[0-9])+/,''))
     || lookup.get(norm(name.split('.').pop()));
@@ -138,6 +142,15 @@ export function animate(a,dt,add){
   const edits=personal ? {...defaults[name],...personal} : defaults[name];
   s.edited=edits;
   if(edits) for(const [k,value] of Object.entries(edits)) target[k]=value*(['aa','oh','ee','ou'].includes(k)?1-.95*(draft?.frozen?0:a.talking):1);
+  // V6.8.0 Eye Talk: the line's vibe, stressed words, pauses and gaze on top of her expression
+  const eyes=!draft&&!preview&&!a.labFace?eyeTalk.overlay(a,dt):null;
+  if(eyes)for(const k in eyes)if(eyes[k])target[k]=(k==='lookX'||k==='lookY')?(target[k]||0)+eyes[k]:Math.min(1,(target[k]||0)+eyes[k]);
+  // models without separate brow / lid shapes: a light touch of the whole-face presets instead
+  if(eyes){const f=s.rig.found,put=(k,x)=>{if(x>.004)target[k]=Math.min(1,(target[k]||0)+x)};
+    if(!f.has('outer')&&!f.has('inner'))put('surprised',Math.min(.2,.42*Math.max(eyes.outer,eyes.wide,eyes.inner*.5)));
+    if(!f.has('inner'))put('sad',Math.min(.22,.4*Math.max(0,eyes.inner-eyes.outer)));
+    if(!f.has('down'))put('angry',Math.min(.18,.45*eyes.down));
+    if(!f.has('cheek'))put('relaxed',Math.min(.25,.6*eyes.cheek));}
   const strength=draft?1:(strengthByModel.get(a.vrm)??1)*(preview?1:(a.performing==='test_kick_cam'?1:clamp(a.intensity??1,1.2)));
   const v=s.values;
   for(const k in target) v[k]??=0;

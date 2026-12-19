@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.7.20 · Eye Talk
+- New: she talks with her eyes too (beta/eye-talk.js). Each line gets a vibe from her mood and what she says: warm, playful, curious, thinking, excited, tender, sad, shy, serious or surprised.
+- The vibe sets her brows and lids for the line, how she looks (steady eye contact, a glance up to think, eyes down when sad, a shy peek away, a sideways look when teasing) and how the line lands (an eye smile, brows held up after a question while she waits for your answer, a slow soft blink).
+- Stressed words (CAPS, "so/really ...", the word before "!") get a quick brow flash, timed to the beat in her voice. Blinks fall into the pauses between phrases.
+- Uses the brow, lid and cheek shapes each model has (VRoid brow/eye shapes are now recognised too). Models with only whole-face presets get a lighter version through those.
+
 ## V6.7.19 · Level Once
 - A level-up celebrates once. Levels reached through XP (dances, chats) are now saved as celebrated right away, so reopening the app no longer replays the celebration.
 - After a dance kiss, the level-up waits for her thank-you, then dances without a second blow kiss and ends on "Best dance partner ever." The difficulty kisses stay as they are.

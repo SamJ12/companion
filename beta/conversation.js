@@ -4,6 +4,7 @@ import {intention,schedule,articulate,startAct,names as naturalNames,solve,getAr
 import * as reference from './reference.js?v=580';
 import * as gestures from './gesture-bank.js?v=631';
 import * as stanceFlow from './stance-flow.js?v=6718';
+import * as eyeTalk from './eye-talk.js?v=6720';
 const flowOf=a=>a.gestureProfile==='v62'?stanceFlow:null;
 import {pace} from './choreography.js?v=550';
 import {wideAmount,steadyTorso} from './stance.js?v=580';
@@ -93,6 +94,7 @@ export function plan(text,duration,emotion,buffer,starts){
   return {duration,question,strong,soft,intent,emotion,wordCount:words.length,beats:candidates,gestures:chosen.sort((a,b)=>a.t-b.t)};
 }
 export function begin(a,text,duration,buffer,starts){
+  eyeTalk.begin(a,text,duration);
   if(!a.flow||!a.vrm)return;
   // V5.8: the speech-to-gesture engine owns the body while she talks.
   if(a.gestureSet==='gesture'){
@@ -115,10 +117,12 @@ export function begin(a,text,duration,buffer,starts){
   if(a.momentPlaying&&!a.performing)a.backToIdle(.85);
 }
 export function time(a,t){
+  eyeTalk.time(a,t);
   const s=a.vrm&&states.get(a.vrm);
   if(s?.line)s.line.time=Math.max(0,t);
 }
 export function end(a){
+  eyeTalk.end(a);
   (flowOf(a)||gestures).end(a);
   const s=a.vrm&&states.get(a.vrm);
   if(s){s.line=null;if(s.act&&!s.act.preview)s.act.release=Math.min(s.act.release,Math.max(s.act.rise,s.act.age));}

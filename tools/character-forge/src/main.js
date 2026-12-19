@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { THREE, AREAS, load, convert, check, show, newPiece } from './forge.js';
 
 const $ = s => document.querySelector(s), el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
+export const VERSION = '1.2';
 const mb = b => (b / 1e6 >= 10 ? Math.round(b / 1e6) : (b / 1e6).toFixed(1)) + ' MB';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let model = null, pieces = [], on = {}, result = null, busy = false;
@@ -144,14 +145,14 @@ function drawResult(out, r, secs) {
     <button id="again" class="ghost">Convert another model</button>`;
   $('#dl').onclick = () => { const a = el('a'); a.href = URL.createObjectURL(result.blob); a.download = result.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
   if ($('#share')) $('#share').onclick = async () => { try { await navigator.share({ files: [new File([result.blob], result.name, { type: 'application/octet-stream' })] }); } catch (e) { if (e.name !== 'AbortError') status(null, null, 'Share failed: ' + e.message); } };
-  $('#again').onclick = () => { $('#file').value = ''; $('#file').click(); };
+  $('#again').onclick = () => { put(null); $('#prog').classList.remove('on'); stage('start'); scrollTo({ top: 0, behavior: 'smooth' }); };   // back to the picker: on iPhone a file can only be picked from a direct tap
 }
 function canShare() { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], 'x.glb', { type: 'application/octet-stream' })] }); } catch { return false; } }
 function dispose(root) { root?.traverse(o => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) { for (const k in m) m[k]?.isTexture && m[k].dispose(); m?.dispose?.(); } }); }
 
 // ---------- file in
-$('#file').onchange = e => open(e.target.files[0]);
-$('#pick').onclick = () => $('#file').click();
+$('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; open(f); };
+// the picker is a real <label> around the input (no accept filter): iOS opens it from a direct tap and greys nothing out
 const drop = $('#drop');
 addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });

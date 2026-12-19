@@ -1,5 +1,12 @@
 # Forma — Companion model converter
 
+Current version: **v1.2** (shown in the page header). Every update bumps it.
+
+## Versions
+- v1.2: iPhone file picker shows every file (no type filter, real tap target), page never served from an old cache, version tag in header
+- v1.1: live progress (bar, %, timer, step log), zip / 7z / rar messages, Safari fixes, Save to Files
+- v1.0: converter: wardrobe tags in the file, size target, VRM kept intact, checked with the app's own code
+
 Drop any downloaded character in the page, get a file the Companion app opens perfectly. Runs fully in the browser; nothing is uploaded.
 
 Live: https://samj12.github.io/companion/

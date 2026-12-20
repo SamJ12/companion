@@ -332,9 +332,16 @@ export class Avatar {
     this.mixer = null; this.action = null; this.animActive = false; this.cleanQ = null; this.talkClip = null; this.clips = null; this.pendingClip = null; this.performing = null;
     vrm.scene.updateMatrixWorld(true);
     this.hipsWorldH = this.bones.hips.getWorldPosition(new THREE.Vector3()).y - vrm.scene.getWorldPosition(new THREE.Vector3()).y;
-    // Modest skirt: stiffer, heavier skirt physics so spins and kicks don't flip it up.
+    // Dress/skirt spring bones: keep the hem hanging cleanly, but let it lag softly behind turns and steps.
+    // The old tuning multiplied stiffness and forced heavy damping/gravity, which made light dresses feel rigid.
     vrm.springBoneManager?.joints?.forEach(j => {
-      if (/skirt|スカート/i.test(j.bone?.name || '')) { j.settings.stiffness = Math.max(j.settings.stiffness * 4, 2.5); j.settings.dragForce = Math.max(j.settings.dragForce, 0.7); j.settings.gravityPower = Math.max(j.settings.gravityPower, 0.6); j.settings.gravityDir?.set(0, -1, 0); }
+      if (/skirt|dress|スカート/i.test(j.bone?.name || '')) {
+        const s = j.settings;
+        s.stiffness = Math.max(0.65, Math.min(Number.isFinite(s.stiffness) ? s.stiffness : 0.9, 1.15));
+        s.dragForce = Math.max(0.32, Math.min(Number.isFinite(s.dragForce) ? s.dragForce : 0.42, 0.48));
+        s.gravityPower = Math.max(0.12, Math.min(Number.isFinite(s.gravityPower) ? s.gravityPower : 0.2, 0.24));
+        s.gravityDir?.set(0, -1, 0);
+      }
     });
     // Jiggle physics: the chest (and glute) springs the model ships with, kept as made so one knob can soften or firm them
     this.jig = []; this._nudgeY = 0; this.nudgeAt = null;

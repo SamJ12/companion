@@ -1,4 +1,4 @@
-const BUILD = '__BUILD__';
+const BUILD = '1797109191';
 import { scanWardrobe, applyWardrobe } from './wardrobe.js';
 import { initI18n, missing as langMissing, speakIn, quips as langQuips, activate as useLang, download as getLang, downloadState, removeLang, isReady, MAX_LANGS, lang as curLang, myLangs, SUGGEST, speechLang, jsonRule, isEnglish } from './i18n.js';
 import { Manpu, MANPU } from './manpu.js';

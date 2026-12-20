@@ -937,7 +937,7 @@ export class Avatar {
       if (item.enabled !== !!enabled) {
         item.enabled = !!enabled;
         if (enabled) { sb?.addJoint(item.j); try { item.j.reset(); } catch { } }
-        else { sb?.deleteJoint(item.j); item.j.bone?.updateMatrixWorld?.(true); }
+        else { try { item.j.reset(); } catch { } sb?.deleteJoint(item.j); item.j.bone?.updateMatrixWorld?.(true); }
       }
       if (!enabled) continue;
       item.j.settings.stiffness = item.s0 * (1.55 - 0.75 * v);

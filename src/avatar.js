@@ -332,14 +332,26 @@ export class Avatar {
     this.mixer = null; this.action = null; this.animActive = false; this.cleanQ = null; this.talkClip = null; this.clips = null; this.pendingClip = null; this.performing = null;
     vrm.scene.updateMatrixWorld(true);
     this.hipsWorldH = this.bones.hips.getWorldPosition(new THREE.Vector3()).y - vrm.scene.getWorldPosition(new THREE.Vector3()).y;
-    // Modest skirt: stiffer, heavier skirt physics so spins and kicks don't flip it up.
+    // Preserve the character's authored spring setup, but expose detected hair/garment chains as per-character controls.
+    // GLB imports carry a classifier tag; native VRM spring bones fall back to their bone names.
+    this.jig = []; this.motionPhysics = {}; this._nudgeY = 0; this.nudgeAt = null;
+    const motionKind = j => {
+      if (j._companionKind) return ({ skirt: 'clothing', frill: 'details', dangle: 'accessories' })[j._companionKind] || j._companionKind;
+      const n = j.bone?.name || '';
+      if (/hair|髪|bang|ponytail|braid|fringe|sidelock|もみあげ/i.test(n)) return 'hair';
+      if (/skirt|dress|coat_?tail|apron|loincloth|hem|petticoat|スカート/i.test(n)) return 'clothing';
+      if (/frill|ribbon|ruffle|lace|cape|cloak|scarf|sash|tassel|sleeve|bow|リボン/i.test(n)) return 'details';
+      if (/earring|pendant|necklace|charm|bell|tail|しっぽ/i.test(n)) return 'accessories';
+      return null;
+    };
     vrm.springBoneManager?.joints?.forEach(j => {
-      if (/skirt|スカート/i.test(j.bone?.name || '')) { j.settings.stiffness = Math.max(j.settings.stiffness * 4, 2.5); j.settings.dragForce = Math.max(j.settings.dragForce, 0.7); j.settings.gravityPower = Math.max(j.settings.gravityPower, 0.6); j.settings.gravityDir?.set(0, -1, 0); }
-    });
-    // Jiggle physics: the chest (and glute) springs the model ships with, kept as made so one knob can soften or firm them
-    this.jig = []; this._nudgeY = 0; this.nudgeAt = null;
-    vrm.springBoneManager?.joints?.forEach(j => {
-      if (/bust|breast|boob|oppai|mune|胸|glute|butt|尻/i.test(j.bone?.name || '')) this.jig.push({ j, s0: j.settings.stiffness, d0: j.settings.dragForce });
+      const kind = motionKind(j), s = j.settings || {};
+      if (/bust|breast|boob|oppai|mune|胸|glute|butt|尻/i.test(j.bone?.name || '')) this.jig.push({ j, s0: s.stiffness ?? 1, d0: s.dragForce ?? 0.4 });
+      if (kind) (this.motionPhysics[kind] || (this.motionPhysics[kind] = [])).push({
+        j, s0: Number.isFinite(s.stiffness) ? s.stiffness : 1,
+        d0: Number.isFinite(s.dragForce) ? s.dragForce : 0.4,
+        g0: Number.isFinite(s.gravityPower) ? s.gravityPower : 0.2, enabled: true,
+      });
     });
     // Smart physics (a toggle in the wardrobe): the same chest/glute bones as soft tissue with weight, see softjiggle.js
     const raw = n => vrm.humanoid.getRawBoneNode(n);
@@ -915,6 +927,28 @@ export class Avatar {
       if (v <= 0.5) { const t = (0.5 - v) / 0.5; j.settings.stiffness = s0 * (1 + 3 * t); j.settings.dragForce = d0 + (Math.max(d0, 0.75) - d0) * t; }
       else { const t = (v - 0.5) / 0.5; j.settings.stiffness = s0 * (1 - 0.55 * t); j.settings.dragForce = d0 * (1 - 0.75 * t); }
     }
+  }
+  // Independent, character-specific tuning for detected hair, loose clothing and accessories.
+  setMotionPhysics(kind, softness = 0.5, enabled = true) {
+    const group = this.motionPhysics?.[kind]; if (!group?.length) return false;
+    const v = Math.max(0, Math.min(1, Number(softness) || 0));
+    const sb = this.vrm?.springBoneManager;
+    for (const item of group) {
+      if (item.enabled !== !!enabled) {
+        item.enabled = !!enabled;
+        if (enabled) { sb?.addJoint(item.j); try { item.j.reset(); } catch { } }
+        else { sb?.deleteJoint(item.j); item.j.bone?.updateMatrixWorld?.(true); }
+      }
+      if (!enabled) continue;
+      item.j.settings.stiffness = item.s0 * (1.55 - 0.75 * v);
+      item.j.settings.dragForce = Math.max(0.12, Math.min(0.85, item.d0 * (1.25 - 0.45 * v)));
+      if (kind === 'clothing') item.j.settings.gravityPower = item.g0 * (0.8 + 0.2 * v);
+    }
+    return true;
+  }
+  get motionPhysicsSummary() {
+    return Object.fromEntries(Object.entries(this.motionPhysics || {}).map(([kind, items]) =>
+      [kind, { count: items.length, enabled: items.some(x => x.enabled) }]));
   }
   // Smart physics on/off, and how exaggerated (0 realistic … 1 extreme). False when this model has no chest/glute bones.
   setSmartJiggle(on, ex = 0) { const s = this.softJig; if (!s?.items.length) return false; s.setExaggerate(ex); s.enable(on); return true; }

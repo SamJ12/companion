@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.8 · Goon Ultra Vision
+- The Physics studio is renamed **Goon Ultra Vision** (card title and its button).
+
 ## V6.8.7 · New Icons
 - The Physics studio and Jiggle physics buttons use clearer icons from Lucide (same thin-line style): a standing figure for Full, a top for Chest, a 3D turn for Angle, a quarter turn for Side, a U-turn for Behind, a vibrating phone for Shake and a clapperboard for the studio.
 

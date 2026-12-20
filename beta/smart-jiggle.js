@@ -9,7 +9,7 @@
 // The wardrobe's Jiggle physics panel gets a Classic | Smart | Both picker; each engine keeps its own sliders,
 // per character, so you can tune one, flip to the other and compare. start.js calls window.__softJig.tick(avatar, dt)
 // each frame, after her pose is set and before the hair and cloth springs run.
-import { makeSoftJiggle } from '../src/softjiggle.js?v=687';
+import { makeSoftJiggle } from '../src/softjiggle.js?v=688';
 import { records } from './storage.js?v=535';
 
 // Settings live in memory first (shared with the engine's own settings), so a tap always takes effect, even when
@@ -89,7 +89,7 @@ function tick(a, dt) {
 // ---------- Wardrobe: Classic | Smart | Both, a Shake button, and each engine's own sliders
 const SHAKE_SVG = '<svg viewBox="0 0 24 24"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/><rect x="8" y="5" width="8" height="14" rx="2"/></svg>';
 const STUDIO_SVG = '<svg viewBox="0 0 24 24"><path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/></svg>';
-const PICK = `<div class="jeng"><div class="jseg" role="radiogroup" aria-label="Physics engine"><i class="jhl"></i><button type="button" role="radio" data-e="classic">Classic</button><button type="button" role="radio" data-e="smart">Smart</button><button type="button" role="radio" data-e="both">Both</button></div><button type="button" class="jshake" aria-label="Shake her to see it">${SHAKE_SVG}</button><button type="button" class="jshake jgo" aria-label="Open the physics studio">${STUDIO_SVG}</button></div><p class="jcap jcc">Classic springs</p>`;
+const PICK = `<div class="jeng"><div class="jseg" role="radiogroup" aria-label="Physics engine"><i class="jhl"></i><button type="button" role="radio" data-e="classic">Classic</button><button type="button" role="radio" data-e="smart">Smart</button><button type="button" role="radio" data-e="both">Both</button></div><button type="button" class="jshake" aria-label="Shake her to see it">${SHAKE_SVG}</button><button type="button" class="jshake jgo" aria-label="Open Goon Ultra Vision">${STUDIO_SVG}</button></div><p class="jcap jcc">Classic springs</p>`;
 const slider = (cls, label) => `<div class="jin"><span class="jsp"></span><div class="jsl ${cls}" role="slider" aria-label="${label}" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div>`;
 const SMART = `<div class="jsm"><p class="jcap">Smart physics</p>${slider('jsf', 'Smart physics firmness')}<div class="jends"><span>Firm</span><span>Soft</span></div>${slider('jxl', 'Exaggerate')}<div class="jends"><span>Real</span><span>Max</span></div></div>`;
 const SOFT_WORDS = ['Still', 'Subtle', 'Natural', 'Soft', 'Bouncy'];
@@ -193,7 +193,7 @@ function camTick(a, dt) {
 }
 function studioHTML() {
   const row = (cls, label, eng) => `<div class="jrw" data-eng="${eng}"><span class="jrl">${label}</span><div class="jsl ${cls}" role="slider" aria-label="${label}" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div><span class="jrv"></span></div>`;
-  return `<div class="jsc glass"><div class="jst"><b>Physics studio</b><button type="button" class="jsdone">Done</button></div>
+  return `<div class="jsc glass"><div class="jst"><b>Goon Ultra Vision</b><button type="button" class="jsdone">Done</button></div>
 <div class="jcams">${VIEWS.map(([v, l, d]) => `<button type="button" class="jcam" data-v="${v}" aria-pressed="false"><svg viewBox="0 0 24 24">${d}</svg><span>${l}</span></button>`).join('')}</div>
 <div class="jeng"><div class="jseg" role="radiogroup" aria-label="Physics engine"><i class="jhl"></i><button type="button" role="radio" data-e="classic">Classic</button><button type="button" role="radio" data-e="smart">Smart</button><button type="button" role="radio" data-e="both">Both</button></div><button type="button" class="jshake" aria-label="Shake her to see it">${SHAKE_SVG}</button></div>
 <div class="jrows">${row('jcl', 'Classic', 'classic')}${row('jsf', 'Softness', 'smart')}${row('jxl', 'Bounce', 'smart')}</div></div>`;

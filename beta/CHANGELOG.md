@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.7 · New Icons
+- The Physics studio and Jiggle physics buttons use clearer icons from Lucide (same thin-line style): a standing figure for Full, a top for Chest, a 3D turn for Angle, a quarter turn for Side, a U-turn for Behind, a vibrating phone for Shake and a clapperboard for the studio.
+
 ## V6.8.6 · Physics Studio
 - New: **Physics studio**. A new button next to Shake in Jiggle physics opens a small card at the bottom of the screen; the wardrobe steps aside so you see her, not the menu.
 - Camera views: **Full, Chest, Angle, Side, Behind**. Tap one and the camera glides there on an arc around her (never through her): from the front to behind it swings wide, at least 1.4 m away. It follows her gently if she moves, and dragging to look around still works.

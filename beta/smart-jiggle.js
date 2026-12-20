@@ -9,7 +9,7 @@
 // The wardrobe's Jiggle physics panel gets a Classic | Smart | Both picker; each engine keeps its own sliders,
 // per character, so you can tune one, flip to the other and compare. start.js calls window.__softJig.tick(avatar, dt)
 // each frame, after her pose is set and before the hair and cloth springs run.
-import { makeSoftJiggle } from '../src/softjiggle.js?v=686';
+import { makeSoftJiggle } from '../src/softjiggle.js?v=687';
 import { records } from './storage.js?v=535';
 
 // Settings live in memory first (shared with the engine's own settings), so a tap always takes effect, even when
@@ -87,8 +87,8 @@ function tick(a, dt) {
 }
 
 // ---------- Wardrobe: Classic | Smart | Both, a Shake button, and each engine's own sliders
-const SHAKE_SVG = '<svg viewBox="0 0 24 24"><path d="M3 12h2l2-5 3 10 3-12 3 12 2-5h3"/></svg>';
-const STUDIO_SVG = '<svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg>';
+const SHAKE_SVG = '<svg viewBox="0 0 24 24"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/><rect x="8" y="5" width="8" height="14" rx="2"/></svg>';
+const STUDIO_SVG = '<svg viewBox="0 0 24 24"><path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/></svg>';
 const PICK = `<div class="jeng"><div class="jseg" role="radiogroup" aria-label="Physics engine"><i class="jhl"></i><button type="button" role="radio" data-e="classic">Classic</button><button type="button" role="radio" data-e="smart">Smart</button><button type="button" role="radio" data-e="both">Both</button></div><button type="button" class="jshake" aria-label="Shake her to see it">${SHAKE_SVG}</button><button type="button" class="jshake jgo" aria-label="Open the physics studio">${STUDIO_SVG}</button></div><p class="jcap jcc">Classic springs</p>`;
 const slider = (cls, label) => `<div class="jin"><span class="jsp"></span><div class="jsl ${cls}" role="slider" aria-label="${label}" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div>`;
 const SMART = `<div class="jsm"><p class="jcap">Smart physics</p>${slider('jsf', 'Smart physics firmness')}<div class="jends"><span>Firm</span><span>Soft</span></div>${slider('jxl', 'Exaggerate')}<div class="jends"><span>Real</span><span>Max</span></div></div>`;
@@ -137,15 +137,16 @@ if (typeof window !== 'undefined') {
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
 }
 
+// Icons: Lucide (lucide.dev, ISC license): person-standing, shirt, rotate-3d, iteration-cw, redo-2, vibrate, clapperboard.
 // ---------- Physics studio: a small card instead of the whole wardrobe, and camera views that glide around her
 // The camera is flown on an arc (angle, height, distance, look-at point eased separately), so going from her front
 // to behind her swings around her instead of cutting through her. Dragging to look around still works on top.
 const VIEWS = [
-  ['full', 'Full', '<circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M8.5 11h7M10 21l2-6 2 6"/>'],
-  ['chest', 'Chest', '<path d="M6 5c1 2 2.5 3 6 3s5-1 6-3"/><path d="M6.5 9.5c0 3 2 5 4.5 5M17.5 9.5c0 3-2 5-4.5 5"/><path d="M6 20c2-1.5 4-2 6-2s4 .5 6 2"/>'],
-  ['angle', 'Angle', '<path d="M12 3a9 9 0 1 0 9 9"/><path d="M21 3l-6 6M21 3h-5M21 3v5"/>'],
-  ['side', 'Side', '<path d="M10 4c2 0 3 1.5 3 3s-1 2-1 3 2 2 2 4-1 3-1 6"/><path d="M8 21h6"/>'],
-  ['back', 'Behind', '<path d="M7 8c0 4 2 6 5 6s5-2 5-6"/><path d="M12 14v6"/><path d="M7 4h10"/>'],
+  ['full', 'Full', '<path d="M12 8v6"/><path d="m16 21-.59-1.27A32.6 32.6 0 0 0 12 14a32.6 32.6 0 0 0-3.41 5.73L8 21"/><path d="M5 6s3.5 2 7 2 7-2 7-2"/><circle cx="12" cy="4" r="1" fill="currentColor"/>'],
+  ['chest', 'Chest', '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23"/>'],
+  ['angle', 'Angle', '<path d="m15.194 13.707 3.814 1.86-1.86 3.814"/><path d="M16.472 7.528A5 10 0 1 0 13 21.798"/><path d="M21.798 11A10 5 0 1 0 19 15.57"/>'],
+  ['side', 'Side', '<path d="M4 10a8 8 0 1 1 8 8H4"/><path d="m8 22-4-4 4-4"/>'],
+  ['back', 'Behind', '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"/>'],
 ];
 const D2R = Math.PI / 180;
 let studio = null, view = 'full';

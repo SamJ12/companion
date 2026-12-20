@@ -321,45 +321,73 @@ function solidify(root) {
 }
 
 
-// ---------- Jiggle: plain models come with extra bones for hair, breasts, skirts, frills and earrings, but no physics.
-// Find those chains by name and give each kind its own springiness, plus invisible body shapes (head, chest, hips,
-// thighs, shins, upper arms) so hair and skirts swing around her instead of through her.
+// ---------- Secondary motion: classify rigged hair, garments and loose accessories.
+// Prefer author naming, then infer unnamed chains from the skin vertices they actually deform.
 const JIGGLE = [
-  // kind, name test, settings (stiffness = pull back to shape, drag = how fast it calms, gravity = droop)
   ['breast', /breast|bust|boob|oppai|乳|胸(?!.*上)|pecs?(?![a-z])/i, { stiffness: 2.2, dragForce: 0.22, gravityPower: 0.04, hitRadius: 0.02 }],
-  ['skirt', /skirt|スカート|dress|coat_?tail|apron|loincloth/i, { stiffness: 0.9, dragForce: 0.42, gravityPower: 0.35, hitRadius: 0.025 }],
+  ['skirt', /skirt|スカート|dress|coat_?tail|apron|loincloth|hem|petticoat/i, { stiffness: 1.05, dragForce: 0.48, gravityPower: 0.22, hitRadius: 0.025 }],
   ['hair', /hair|髪|bang|ponytail|twintail|braid|ahoge|fringe|sidelock|もみあげ/i, { stiffness: 1.1, dragForce: 0.45, gravityPower: 0.2, hitRadius: 0.02 }],
-  ['frill', /frill|ribbon|リボン|ruffle|lace|cape|cloak|scarf|sash|tie(?![a-z])|tassel|strap|belt_?(?:end|tip)|chain(?!.*arm)/i, { stiffness: 0.7, dragForce: 0.32, gravityPower: 0.3, hitRadius: 0.015 }],
-  ['dangle', /earring|ear_?ring|pierc|pendant|necklace|charm|bell|tail(?!.*(bone|end_?bone))|しっぽ/i, { stiffness: 0.5, dragForce: 0.25, gravityPower: 0.5, hitRadius: 0.01 }],
+  ['frill', /frill|ribbon|リボン|ruffle|lace|cape|cloak|scarf|sash|tie(?![a-z])|tassel|strap|belt_?(?:end|tip)|chain(?!.*arm)|sleeve|coat|jacket|bow/i, { stiffness: 0.85, dragForce: 0.4, gravityPower: 0.22, hitRadius: 0.015 }],
+  ['dangle', /earring|ear_?ring|pierc|pendant|necklace|charm|bell|tail(?!.*(bone|end_?bone))|しっぽ/i, { stiffness: 0.65, dragForce: 0.34, gravityPower: 0.3, hitRadius: 0.01 }],
 ];
 function addJiggle(inner, H) {
   const human = new Set(Object.values(H).filter(Boolean));
-  const kindOf = b => b.isBone && !human.has(b) ? JIGGLE.find(([, re]) => re.test(b.name)) : null;
-  const chains = [];
-  inner.traverse(b => { const k = kindOf(b); if (k && !(b.parent && kindOf(b.parent)?.[0] === k[0])) chains.push([b, k]); });   // the first bone of each chain
-  if (!chains.length) return { sb: null, kinds: [] };
   inner.updateMatrixWorld(true);
+  // Estimate each bone's mesh influence. This catches generic joint_17-style rigs without guessing from names alone.
+  const weighted = new Map(), pos = new THREE.Vector3();
+  inner.traverse(mesh => {
+    if (!mesh.isSkinnedMesh || !mesh.skeleton || !mesh.geometry?.attributes?.skinIndex || !mesh.geometry?.attributes?.skinWeight) return;
+    const g = mesh.geometry, p = g.attributes.position, ix = g.attributes.skinIndex, wt = g.attributes.skinWeight;
+    const stride = Math.max(1, Math.ceil(p.count / 9000));
+    for (let i = 0; i < p.count; i += stride) {
+      pos.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld);
+      for (let n = 0; n < 4; n++) {
+        const w = wt.getComponent(i, n); if (w < 0.18) continue;
+        const b = mesh.skeleton.bones[ix.getComponent(i, n)]; if (!b) continue;
+        let a = weighted.get(b); if (!a) weighted.set(b, a = { x: 0, y: 0, z: 0, w: 0 });
+        a.x += pos.x * w; a.y += pos.y * w; a.z += pos.z * w; a.w += w;
+      }
+    }
+  });
+  const centre = b => { const a = weighted.get(b); return a?.w > 0.5 ? new THREE.Vector3(a.x / a.w, a.y / a.w, a.z / a.w) : null; };
+  const world = b => b?.getWorldPosition(new THREE.Vector3()), head = world(H.head), hips = world(H.hips), neck = world(H.neck) || head;
+  const floor = new THREE.Box3().setFromObject(inner).min.y;
+  const limbRoots = [H.leftUpperArm, H.rightUpperArm, H.leftUpperLeg, H.rightUpperLeg].filter(Boolean);
+  const under = (b, root) => { for (let p = b; p; p = p.parent) if (p === root) return true; return false; };
+  const chainSize = b => { let count = 0, stack = [b]; while (stack.length && count < 30) { const o = stack.pop(); count++; stack.push(...o.children.filter(c => c.isBone)); } return count; };
+  const inferred = b => {
+    if (!b.isBone || human.has(b) || limbRoots.some(r => under(b, r)) || chainSize(b) < 2) return null;
+    const c = centre(b); if (!c) return null;
+    if (head && c.y > neck.y - 0.12 && c.distanceTo(head) < 0.62) return JIGGLE[2];
+    if (hips && c.y < hips.y + 0.22 && c.y > floor + 0.08 && Math.hypot(c.x - hips.x, c.z - hips.z) < 0.62) return JIGGLE[1];
+    if (hips && head && c.y > hips.y + 0.18 && c.y < head.y - 0.18 && Math.hypot(c.x - hips.x, c.z - hips.z) > 0.16) return JIGGLE[3];
+    return null;
+  };
+  const kindOf = b => b.isBone && !human.has(b) ? (JIGGLE.find(([, re]) => re.test(b.name)) || inferred(b)) : null;
+  const chains = [];
+  inner.traverse(b => { const k = kindOf(b); if (k && !(b.parent && kindOf(b.parent)?.[0] === k[0])) chains.push([b, k]); });
+  if (!chains.length) return { sb: null, kinds: [], counts: {} };
   const ws = new THREE.Vector3(), scl = o => o.getWorldScale(ws).x || 1;
-  // the body, as simple shapes on her bones (sizes in metres, she's ~1.65 m tall)
   const sphere = (bone, r, off = [0, 0, 0]) => { if (!bone) return null; const s = scl(bone), c = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeSphere({ radius: r / s, offset: new THREE.Vector3(...off).divideScalar(s) })); bone.add(c); return c; };
   const capsule = (bone, to, r) => { if (!bone || !to) return null; const s = scl(bone), tail = bone.worldToLocal(to.getWorldPosition(new THREE.Vector3())); const c = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeCapsule({ radius: r / s, offset: new THREE.Vector3(), tail })); bone.add(c); return c; };
-  const head = { name: 'head', colliders: [sphere(H.head, 0.1, [0, 0.07, 0]), sphere(H.neck, 0.055)].filter(Boolean) };
+  const headCol = { name: 'head', colliders: [sphere(H.head, 0.1, [0, 0.07, 0]), sphere(H.neck, 0.055)].filter(Boolean) };
   const torso = { name: 'torso', colliders: [sphere(H.upperChest || H.chest, 0.11), sphere(H.spine, 0.1), sphere(H.hips, 0.12)].filter(Boolean) };
   const legs = { name: 'legs', colliders: [capsule(H.leftUpperLeg, H.leftLowerLeg, 0.075), capsule(H.rightUpperLeg, H.rightLowerLeg, 0.075), capsule(H.leftLowerLeg, H.leftFoot, 0.05), capsule(H.rightLowerLeg, H.rightFoot, 0.05)].filter(Boolean) };
   const arms = { name: 'arms', colliders: [capsule(H.leftUpperArm, H.leftLowerArm, 0.045), capsule(H.rightUpperArm, H.rightLowerArm, 0.045)].filter(Boolean) };
-  const groups = { hair: [head, torso, arms], skirt: [legs, torso], frill: [torso, arms, legs], dangle: [head, torso], breast: [] };
+  const groups = { hair: [headCol, torso, arms], skirt: [legs, torso], frill: [torso, arms, legs], dangle: [headCol, torso], breast: [] };
   const sb = new VRMSpringBoneManager(), kinds = {};
   for (const [root, [kind, , set]] of chains) {
     const walk = b => {
       const kids = b.children.filter(c => c.isBone && !human.has(c));
       const joint = new VRMSpringBoneJoint(b, kids[0] || null, { ...set, gravityDir: new THREE.Vector3(0, -1, 0) }, groups[kind]);
+      joint._companionKind = kind; joint._companionRoot = root.name || kind;
       sb.addJoint(joint); kinds[kind] = (kinds[kind] || 0) + 1;
       kids.forEach(walk);
     };
     walk(root);
   }
   sb.setInitState();
-  return { sb, kinds: Object.keys(kinds) };
+  return { sb, kinds: Object.keys(kinds), counts: kinds };
 }
 
 export function glbToVrm(gltf) {

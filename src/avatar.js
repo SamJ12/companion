@@ -910,8 +910,7 @@ export class Avatar {
   setFraming(f) { this.framing = f; this.frame(); }
   // Shift the picture so she sits higher (for a panel below her): the view moves, not the page, so nothing uncovers.
   // 0 firm (stiff, damped: follows and stops) · 0.5 as the model was made · 1 soft (looser, rings out in a few bounces)
-  setJiggle(v) {
-    this.softJig?.setSoft(v);
+  setJiggle(v) {   // the classic springs only; the smart engine has its own knob (setSmartSoft)
     for (const { j, s0, d0 } of this.jig || []) {
       if (v <= 0.5) { const t = (0.5 - v) / 0.5; j.settings.stiffness = s0 * (1 + 3 * t); j.settings.dragForce = d0 + (Math.max(d0, 0.75) - d0) * t; }
       else { const t = (v - 0.5) / 0.5; j.settings.stiffness = s0 * (1 - 0.55 * t); j.settings.dragForce = d0 * (1 - 0.75 * t); }
@@ -924,6 +923,7 @@ export class Avatar {
   setJigglePart(kind, on) { this.softJig?.setPart(kind, on); }
   // The springs she came with (classic physics) on or off, separately from the smart physics
   setPlainJiggle(on) { this.softJig?.setPlain(on); }
+  setSmartSoft(v) { this.softJig?.setSoft(v); }
   get jiggleKinds() { return this.softJig?.kinds || []; }
   // A short workout so you can see the physics: a hop, a sway and a twist (about 1.6 s)
   shake() { this.shakeAt = performance.now(); }

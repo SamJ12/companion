@@ -995,24 +995,30 @@ body.paged #wardbtn,body.carded #wardbtn,body.typing #wardbtn,body.game #wardbtn
 #wardsheet .jsl.on .th{transform:scale(1.08)}
 #wardsheet .jsl:focus-visible .th{outline:2px solid var(--fc,#34c759);outline-offset:2px}
 #wardsheet .jends{display:flex;justify-content:space-between;padding:4px 0 0 46px;font-size:11.5px;color:var(--dim);opacity:.8}
-#wardsheet .jsm{margin-top:14px;padding-top:4px;border-top:.5px solid rgba(255,255,255,.1)}
-[data-tone=light] #wardsheet .jsm{border-top-color:rgba(0,0,0,.08)}
-#wardsheet .jrow{display:flex;align-items:center;gap:12px;padding:10px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#wardsheet .jrow .jt b{font-size:15px}
-#wardsheet .jsi{position:absolute;inset:0;width:100%!important;height:100%!important;min-height:0!important;margin:0;opacity:0;z-index:2;cursor:pointer}
-#wardsheet .jsi:checked ~ .tr{background:var(--fc,#34c759)}
-#wardsheet .jsi:checked ~ .kn{transform:translateX(20px)}
-#wardsheet .jsi:focus-visible ~ .tr{outline:2px solid var(--fc,#34c759);outline-offset:2px}
-#wardsheet .jx{display:block}
-#wardsheet .jxi{padding-bottom:2px}
-#wardsheet .jshake{all:unset;box-sizing:border-box;width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:50%;background:rgba(120,120,128,.24);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s}
-#wardsheet .jshake:active{transform:scale(.88)}
-#wardsheet .jshake svg{width:17px;height:17px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#wardsheet .jsm{margin-top:6px}
+#wardsheet .jeng{display:flex;align-items:center;gap:10px;padding:14px 0 0}
+#wardsheet .jseg{position:relative;flex:1;display:grid;grid-template-columns:repeat(3,1fr);padding:3px;border-radius:13px;background:rgba(120,120,128,.2)}
+[data-tone=light] #wardsheet .jseg{background:rgba(120,120,128,.14)}
+#wardsheet .jhl{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px) / 3);border-radius:10px;background:var(--fc,#ff8cc3);box-shadow:0 2px 8px color-mix(in srgb,var(--fc,#ff8cc3) 45%,transparent);transform:translateX(calc(var(--ei,0) * 100%));transition:transform .42s cubic-bezier(.3,1.25,.5,1)}
+#wardsheet .jseg button{all:unset;position:relative;z-index:1;text-align:center;padding:8px 0;font-size:14px;font-weight:500;color:var(--dim);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .25s,transform .15s}
+#wardsheet .jseg button[aria-checked=true]{color:#fff;font-weight:600}
+#wardsheet .jseg button:active{transform:scale(.95)}
+#wardsheet .jseg button:focus-visible{outline:2px solid var(--fc,#34c759);outline-offset:-2px;border-radius:10px}
+#wardsheet .jcap{margin:14px 0 0;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);opacity:.85}
+#wardsheet .jsp{width:30px;flex:none}
+#wardsheet .jshake{all:unset;box-sizing:border-box;width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:50%;background:rgba(120,120,128,.24);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s}
+#wardsheet .jshake:active{transform:scale(.88) rotate(-8deg)}
+#wardsheet .jshake svg{width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #wardsheet .jshake:focus-visible{outline:2px solid var(--fc,#34c759);outline-offset:2px}
 #wardsheet .jsl .fi{width:calc(14px + var(--v,.5) * (100% - 28px))}
 #wardsheet .jsl .th{left:calc(14px + var(--v,.5) * (100% - 28px))}
 #wardsheet .jxl .fi{width:calc(14px + var(--x,0) * (100% - 28px))}
 #wardsheet .jxl .th{left:calc(14px + var(--x,0) * (100% - 28px))}
+#wardsheet .jsf .fi{width:calc(14px + var(--s,.5) * (100% - 28px))}
+#wardsheet .jsf .th{left:calc(14px + var(--s,.5) * (100% - 28px))}
+#wardsheet .wjig[data-engine=smart] .jbi > .jin,#wardsheet .wjig[data-engine=smart] .jbi > .jends,#wardsheet .wjig[data-engine=smart] .jcc{display:none}
+#wardsheet .wjig[data-engine=classic] .jsm{display:none}
+#wardsheet .wjig:not([data-engine]) .jsm{display:none}
 #wardsheet .wnote{margin:12px 0 0;font-size:12px;color:var(--dim)}
 /* everything else makes room while the wardrobe is open */
 body :is(header,nav,#caption,#chips,.chips,#wardbtn,#gplay){transition:opacity .35s ease,transform .45s cubic-bezier(.16,1,.3,1)}

@@ -1460,7 +1460,7 @@ function refreshWardrobe() {
   if (!avatar.vrm || loadedId !== current) { $('#wardbtn').hidden = true; return; }
   const adultOK = !!packOf(current).adult, tag = current + (adultOK ? '+' : '');   // her own 18+ switch (Cast) decides
   if (!wardList || wardFor !== tag) { if (wardList) applyWardrobe(wardList, {}); wardList = scanWardrobe(avatar.vrm.scene, adultOK); wardFor = tag; }   // leaving 18+ mode: everything back on first
-  applyWardrobe(wardList, wardOff(current)); avatar.setJiggle(jigOf(current)); avatar.setSmartJiggle(smartOf(current), exOf(current)); avatar.setPlainJiggle(plainOf(current));
+  applyWardrobe(wardList, wardOff(current)); avatar.setJiggle(jigOf(current)); applyEngine();
   $('#wardbtn').hidden = !wardList.length; $('#wardbtn').classList.toggle('some', wardList.some(p => wardOff(current)[p.key]));
   renderWardSheet();
 }
@@ -1480,7 +1480,7 @@ function openWardrobe() {
   let sh = document.getElementById('wardsheet');
   if (!sh) {
     sh = document.createElement('div'); sh.id = 'wardsheet';
-    sh.innerHTML = `<div class="wp glass"><div class="whead"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall" aria-label="Put everything back on"><svg viewBox="0 0 24 24"><path d="M12 8.4V7.6c0-.6.4-1 .9-1.3A2.1 2.1 0 1 0 9.9 4.4"/><path d="M12 8.4 2.9 15.1a1.3 1.3 0 0 0 .8 2.4h16.6a1.3 1.3 0 0 0 .8-2.4z"/></svg>Dress up</button></h4><p class="wsub"></p></div><div class="wlist"></div><div class="wjig"><button type="button" class="jh" aria-expanded="false"><span class="jt"><b>Jiggle physics</b><small>How softly her body moves and settles.</small></span><span class="jv"></span><svg class="jc" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="jb"><div class="jbi"><div class="jin"><div class="jball"><i></i></div><div class="jsl" role="slider" aria-label="Jiggle physics" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Firm</span><span>Soft</span></div><div class="jsm"><label class="jrow"><span class="jt"><b>Classic physics</b><small>The springs she came with.</small></span><span class="wsw"><input type="checkbox" class="jsi jci" aria-label="Classic physics"><i class="tr"></i><b class="kn"></b></span></label><label class="jrow"><span class="jt"><b>Smart physics</b><small>Real weight: firm on top, soft below, moves every way.</small></span><span class="wsw"><input type="checkbox" class="jsi jss" aria-label="Smart physics"><i class="tr"></i><b class="kn"></b></span></label><div class="jx"><div class="jxi"><div class="jin"><button type="button" class="jshake" aria-label="Shake her to see it"><svg viewBox="0 0 24 24"><path d="M3 12h2l2-5 3 10 3-12 3 12 2-5h3"/></svg></button><div class="jsl jxl" role="slider" aria-label="Exaggerate" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Real</span><span>Max</span></div></div></div></div></div></div></div></div>`;
+    sh.innerHTML = `<div class="wp glass"><div class="whead"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall" aria-label="Put everything back on"><svg viewBox="0 0 24 24"><path d="M12 8.4V7.6c0-.6.4-1 .9-1.3A2.1 2.1 0 1 0 9.9 4.4"/><path d="M12 8.4 2.9 15.1a1.3 1.3 0 0 0 .8 2.4h16.6a1.3 1.3 0 0 0 .8-2.4z"/></svg>Dress up</button></h4><p class="wsub"></p></div><div class="wlist"></div><div class="wjig"><button type="button" class="jh" aria-expanded="false"><span class="jt"><b>Jiggle physics</b><small>How softly her body moves and settles.</small></span><span class="jv"></span><svg class="jc" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="jb"><div class="jbi"><div class="jeng"><div class="jseg" role="radiogroup" aria-label="Physics engine"><i class="jhl"></i><button type="button" role="radio" data-e="classic">Classic</button><button type="button" role="radio" data-e="smart">Smart</button><button type="button" role="radio" data-e="both">Both</button></div><button type="button" class="jshake" aria-label="Shake her to see it"><svg viewBox="0 0 24 24"><path d="M3 12h2l2-5 3 10 3-12 3 12 2-5h3"/></svg></button></div><p class="jcap jcc">Classic springs</p><div class="jin"><div class="jball"><i></i></div><div class="jsl" role="slider" aria-label="Jiggle physics" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Firm</span><span>Soft</span></div><div class="jsm"><p class="jcap">Smart physics</p><div class="jin"><span class="jsp"></span><div class="jsl jsf" role="slider" aria-label="Smart physics firmness" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Firm</span><span>Soft</span></div><div class="jin"><span class="jsp"></span><div class="jsl jxl" role="slider" aria-label="Exaggerate" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Real</span><span>Max</span></div></div></div></div></div></div>`;
     document.body.appendChild(sh); wireJiggle(sh);
     sh.addEventListener('click', e => { if (e.target.closest('.wall')) { store.set('ward_' + current, {}); refreshWardrobe(); return; } if (!e.target.closest('.wp')) closeWardrobe(); });
     sh.addEventListener('change', e => {
@@ -1506,9 +1506,12 @@ function openWardrobe() {
 // ---------- Jiggle physics: one knob per character (stiffness and drag together), folded away until you open it
 const JIG_WORDS = ['Still', 'Subtle', 'Natural', 'Soft', 'Bouncy'];
 const jigOf = id => store.get('jiggle_' + id, 0.5);
-const smartOf = id => !!store.get('jigsmart_' + id, false), exOf = id => store.get('jigx_' + id, 0);   // smart physics, and how exaggerated
+const JIG_ENGINES = ['classic', 'smart', 'both'];   // Classic: the springs she came with · Smart: weighted physics · Both: smart base, classic tips
+const engineOf = id => { const e = store.get('jigengine_' + id, null); if (JIG_ENGINES.includes(e)) return e;
+  const sm = !!store.get('jigsmart_' + id, false), pl = store.get('jigplain_' + id, true) !== false; return sm ? (pl ? 'both' : 'smart') : 'classic'; };
+const exOf = id => store.get('jigx_' + id, 0), smartSoftOf = id => store.get('jigsoft_' + id, 0.5);   // the smart engine's own sliders
 const EX_WORDS = ['Real', 'Lively', 'Bouncy', 'Bold', 'Max'];
-const plainOf = id => store.get('jigplain_' + id, true) !== false;   // the springs she came with, on or off
+function applyEngine() { const e = engineOf(current); avatar.setSmartSoft(smartSoftOf(current)); avatar.setPlainJiggle(e !== 'smart'); avatar.setSmartJiggle(e !== 'classic', exOf(current)); }
 let jigBall = null;
 function syncJiggle() {
   const sh = document.getElementById('wardsheet'); if (!sh) return;
@@ -1518,12 +1521,13 @@ function syncJiggle() {
   w.querySelector('small').textContent = has ? 'How softly her body moves and settles.' : `${packOf(current).name || 'She'} wasn't made with jiggle physics.`;
   w.style.setProperty('--v', v);
   w.querySelector('.jsl').setAttribute('aria-valuenow', Math.round(v * 100));
-  // smart physics: only for models with chest or glute bones
-  const on = smartOf(current), x = exOf(current);
-  w.classList.remove('none'); w.classList.toggle('smart', on);   // nothing is hidden or locked: every control works for every character
-  w.querySelector('.jss').checked = on; w.querySelector('.jci').checked = plainOf(current); w.style.setProperty('--x', x);
-  if (on) w.querySelector('.jv').textContent = JIG_WORDS[Math.round(v * 4)] + ' · ' + EX_WORDS[Math.round(x * 4)];
+  // the engine picker and the smart engine's own sliders (nothing is hidden or locked: every control works for every character)
+  const e = engineOf(current), x = exOf(current), sv = smartSoftOf(current);
+  w.classList.remove('none'); w.dataset.engine = e; w.style.setProperty('--x', x); w.style.setProperty('--s', sv); w.style.setProperty('--ei', JIG_ENGINES.indexOf(e));
+  w.querySelectorAll('.jseg button').forEach(b => b.setAttribute('aria-checked', b.dataset.e === e));
+  w.querySelector('.jv').textContent = e === 'smart' ? 'Smart · ' + EX_WORDS[Math.round(x * 4)] : e === 'both' ? 'Both' : 'Classic · ' + JIG_WORDS[Math.round(v * 4)];
   const xl = w.querySelector('.jxl'); xl.setAttribute('aria-valuenow', Math.round(x * 100)); xl.setAttribute('aria-valuetext', EX_WORDS[Math.round(x * 4)]);
+  const sf = w.querySelector('.jsf'); sf.setAttribute('aria-valuenow', Math.round(sv * 100)); sf.setAttribute('aria-valuetext', JIG_WORDS[Math.round(sv * 4)]);
 }
 function wireJiggle(sh) {
   const w = sh.querySelector('.wjig'), hd = w.querySelector('.jh'), sl = w.querySelector('.jsl'), ball = w.querySelector('.jball i');
@@ -1543,22 +1547,23 @@ function wireJiggle(sh) {
     store.set('jiggle_' + current, v); avatar.setJiggle(v); syncJiggle(); const s = Math.round(v * 4); if (s !== step) { if (step >= 0) try { navigator.vibrate && navigator.vibrate(6); } catch { } step = s; } };
   sl.addEventListener('pointerdown', e => { sl.setPointerCapture?.(e.pointerId); sl.classList.add('on'); step = Math.round(jigOf(current) * 4); set(e); });
   sl.addEventListener('pointermove', e => { if (sl.classList.contains('on')) set(e); });
-  const up = () => { if (!sl.classList.contains('on')) return; sl.classList.remove('on'); B.kick(); smartOf(current) ? avatar.shake() : avatar.nudge(); };
+  const up = () => { if (!sl.classList.contains('on')) return; sl.classList.remove('on'); B.kick(); avatar.shake(); };
   sl.addEventListener('pointerup', up); sl.addEventListener('pointercancel', up);
   sl.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 0.05 : e.key === 'ArrowLeft' ? -0.05 : 0; if (!d) return; e.preventDefault(); const v = Math.round(Math.max(0, Math.min(1, jigOf(current) + d)) * 100) / 100; store.set('jiggle_' + current, v); avatar.setJiggle(v); syncJiggle(); B.kick(); avatar.nudge(); });
-  // Smart physics: a switch, then how exaggerated (Real … Extreme), and a Shake button to see it work
-  const show = () => avatar.shake();   // hop, sway, twist: shows plain or smart physics alike
-  w.querySelector('.jss').addEventListener('change', e => { store.set('jigsmart_' + current, e.target.checked); avatar.setSmartJiggle(e.target.checked, exOf(current)); syncJiggle(); try { navigator.vibrate && navigator.vibrate(8); } catch { } show(); });
-  w.querySelector('.jshake').addEventListener('click', () => { show(); B.kick(); });
-  w.querySelector('.jci').addEventListener('change', e => { store.set('jigplain_' + current, e.target.checked); avatar.setPlainJiggle(e.target.checked); syncJiggle(); try { navigator.vibrate && navigator.vibrate(8); } catch { } show(); });
-  const xl = w.querySelector('.jxl'); let xstep = -1;
-  const setX = v => { v = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100; store.set('jigx_' + current, v); avatar.setSmartJiggle(true, v); syncJiggle(); const s = Math.round(v * 4); if (s !== xstep) { if (xstep >= 0) try { navigator.vibrate && navigator.vibrate(6); } catch { } xstep = s; } };
-  const xAt = e => { const r = xl.getBoundingClientRect(); return (e.clientX - r.left - 14) / (r.width - 28); };
-  xl.addEventListener('pointerdown', e => { xl.setPointerCapture?.(e.pointerId); xl.classList.add('on'); xstep = Math.round(exOf(current) * 4); setX(xAt(e)); });
-  xl.addEventListener('pointermove', e => { if (xl.classList.contains('on')) setX(xAt(e)); });
-  const xup = () => { if (!xl.classList.contains('on')) return; xl.classList.remove('on'); avatar.shake(); };
-  xl.addEventListener('pointerup', xup); xl.addEventListener('pointercancel', xup);
-  xl.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 0.05 : e.key === 'ArrowLeft' ? -0.05 : 0; if (!d) return; e.preventDefault(); setX(exOf(current) + d); avatar.shake(); });
+  // Engine picker (Classic | Smart | Both), a Shake button, and the smart engine's own sliders
+  const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch { } };
+  w.querySelectorAll('.jseg button').forEach(b => b.addEventListener('click', () => { if (engineOf(current) === b.dataset.e) return; store.set('jigengine_' + current, b.dataset.e); applyEngine(); syncJiggle(); buzz(8); avatar.shake(); }));
+  w.querySelector('.jshake').addEventListener('click', () => { avatar.shake(); B.kick(); });
+  const wireSlider = (el, get, put) => { let st = -1;   // follows the finger exactly (the knob stays 14 px inside each end)
+    const at = ev => { const r = el.getBoundingClientRect(); return (ev.clientX - r.left - 14) / (r.width - 28); };
+    const set = v => { v = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100; put(v); syncJiggle(); const s = Math.round(v * 4); if (s !== st) { if (st >= 0) buzz(6); st = s; } };
+    el.addEventListener('pointerdown', ev => { el.setPointerCapture?.(ev.pointerId); el.classList.add('on'); st = Math.round(get() * 4); set(at(ev)); });
+    el.addEventListener('pointermove', ev => { if (el.classList.contains('on')) set(at(ev)); });
+    const up = () => { if (!el.classList.contains('on')) return; el.classList.remove('on'); avatar.shake(); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('keydown', ev => { const d = ev.key === 'ArrowRight' ? 0.05 : ev.key === 'ArrowLeft' ? -0.05 : 0; if (!d) return; ev.preventDefault(); set(get() + d); avatar.shake(); }); };
+  wireSlider(w.querySelector('.jxl'), () => exOf(current), v => { store.set('jigx_' + current, v); avatar.setSmartJiggle(engineOf(current) !== 'classic', v); });
+  wireSlider(w.querySelector('.jsf'), () => smartSoftOf(current), v => { store.set('jigsoft_' + current, v); avatar.setSmartSoft(v); });
 }
 function closeWardrobe() {
   const sh = document.getElementById('wardsheet'); if (!sh || sh.hidden) return;

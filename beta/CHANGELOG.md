@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.4 · Engine Picker
+- The two switches are now one **Classic | Smart | Both** picker at the top of Jiggle physics, with a sliding highlight. The engines never fight over a bone: Classic is the springs she came with, Smart is the weighted physics, and Both lets Smart move the base while Classic swings the tips.
+- Each engine keeps its own sliders, per character: Classic has its Firm/Soft knob; Smart has its own Firm/Soft and Exaggerate. Tune one, flip to the other, compare. Only the chosen engine's sliders show.
+- The Shake button now sits next to the picker. Every slider and the picker shakes her when you let go, so you see the change right away.
+
 ## V6.8.3 · Two Switches
 - Jiggle physics now has two separate switches: **Classic physics** (the springs she came with) and **Smart physics** (the new weighted physics). Turn either one on or off on its own: classic only, smart only, both together, or neither.
 - Testing mode: nothing is hidden or locked. The Jiggle physics panel opens for every character, and Exaggerate is always shown, even when Smart physics is off.

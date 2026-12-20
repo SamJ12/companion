@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.6 · Physics Studio
+- New: **Physics studio**. A new button next to Shake in Jiggle physics opens a small card at the bottom of the screen; the wardrobe steps aside so you see her, not the menu.
+- Camera views: **Full, Chest, Angle, Side, Behind**. Tap one and the camera glides there on an arc around her (never through her): from the front to behind it swings wide, at least 1.4 m away. It follows her gently if she moves, and dragging to look around still works.
+- The card has the engine picker (Classic | Smart | Both), the Shake button and the sliders for the chosen engine: Classic, Softness and Bounce, each with its current setting shown.
+- **Done** flies the camera back to the front and hands it back to the app.
+
 ## V6.8.5 · Tap Fix
 - Fix: on phones whose browser storage is full, the engine picker and the sliders didn't respond: every change was saved, the save silently failed, and the setting snapped back. Settings now take effect in memory first, for the engine's own settings too, and saving is best effort. Tested with storage forced full: before, taps on Smart and Both did nothing and the Firm/Soft knob jumped back; now every tap and drag sticks.
 - The jiggle settings are also kept in the beta's database (which has room), so they come back after a restart even when storage is full.

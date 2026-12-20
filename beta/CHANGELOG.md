@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.0 · Smart Jiggle
+- New (src/softjiggle.js, beta/smart-jiggle.js): a **Smart physics** switch under Jiggle physics in the wardrobe. The chest and glutes now move like soft tissue with weight instead of a flap hinged at the bottom: each bone carries a weighted point that lags behind her body and is pulled back by springs.
+- Tuned from breast-motion research: it moves up and down, side to side and in and out (running traces a figure-of-eight, about half of it vertical; Scurr, White & Hedger, Univ. Portsmouth); it is soft going up and firm going down (spring above rest ~9x softer than below; Cai et al. 2017, J. Biomech); it settles with a damping ratio of ~0.2 (Chen et al. 2013, Ergonomics).
+- Firm on top, soft below: it swings around a point high on the chest wall, so the top stays put and the bottom moves most. No re-rigging needed. Squashes and stretches with about the same volume, and sags with gravity when she leans or lies down.
+- **Exaggerate** slider (Real, Lively, Bold, Wild, Extreme): slower, looser, up to about 4-5x the bounce, so you can see it work. A **Shake** button makes her hop, sway and twist for 1.6 s. The Firm/Soft knob still works on top.
+- Saved per character; off by default. Models without chest or glute bones don't show the switch. Runs on phones: one point per bone, small fixed steps.
+
 ## V6.7.26 · Face Safe
 - Fix: V6.7.25 Cloth Cover treated the eyeballs as a layer over the eyelid skin and drew the lids behind them, so the eyes looked like they were popping out. Cloth Cover now never touches anything above the base of the neck (face, eyes, lids, lips, ears, hair) and face/head materials are no longer counted as skin to move. Body skin under clothes is handled as before.
 

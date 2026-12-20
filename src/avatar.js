@@ -8,6 +8,8 @@ import { parseGIF, decompressFrames } from 'gifuct-js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { glbToVrm } from './glbrig.js';
+import { makeSoftJiggle } from './softjiggle.js';
+const SoftJiggle = makeSoftJiggle(THREE);
 import { openModel } from './importer.js';
 
 
@@ -339,6 +341,9 @@ export class Avatar {
     vrm.springBoneManager?.joints?.forEach(j => {
       if (/bust|breast|boob|oppai|mune|胸|glute|butt|尻/i.test(j.bone?.name || '')) this.jig.push({ j, s0: j.settings.stiffness, d0: j.settings.dragForce });
     });
+    // Smart physics (a toggle in the wardrobe): the same chest/glute bones as soft tissue with weight, see softjiggle.js
+    const raw = n => vrm.humanoid.getRawBoneNode(n);
+    this.softJig = this.jig.length ? new SoftJiggle(this.jig.map(x => x.j), vrm.springBoneManager, { hips: raw('hips'), chest: raw('chest'), upperChest: raw('upperChest'), leftUpperLeg: raw('leftUpperLeg'), rightUpperLeg: raw('rightUpperLeg') }) : null;
     stage(86, 'Setting up hair physics…');
     vrm.springBoneManager?.reset();
     for (let i = 0; i < 90; i++) vrm.update(1 / 60); // let hair/skirt physics settle before showing
@@ -906,11 +911,17 @@ export class Avatar {
   // Shift the picture so she sits higher (for a panel below her): the view moves, not the page, so nothing uncovers.
   // 0 firm (stiff, damped: follows and stops) · 0.5 as the model was made · 1 soft (looser, rings out in a few bounces)
   setJiggle(v) {
+    this.softJig?.setSoft(v);
     for (const { j, s0, d0 } of this.jig || []) {
       if (v <= 0.5) { const t = (0.5 - v) / 0.5; j.settings.stiffness = s0 * (1 + 3 * t); j.settings.dragForce = d0 + (Math.max(d0, 0.75) - d0) * t; }
       else { const t = (v - 0.5) / 0.5; j.settings.stiffness = s0 * (1 - 0.55 * t); j.settings.dragForce = d0 * (1 - 0.75 * t); }
     }
   }
+  // Smart physics on/off, and how exaggerated (0 realistic … 1 extreme). False when this model has no chest/glute bones.
+  setSmartJiggle(on, ex = 0) { const s = this.softJig; if (!s?.items.length) return false; s.setExaggerate(ex); s.enable(on); return true; }
+  get smartJiggleAvailable() { return !!this.softJig?.items.length; }
+  // A short workout so you can see the physics: a hop, a sway and a twist (about 1.6 s)
+  shake() { this.shakeAt = performance.now(); }
   nudge() { this.nudgeAt = performance.now(); }
   setLift(v, zoom = 1) { this.liftT = v; this.zoomT = zoom; }
   _liftTick(dt) {
@@ -1819,10 +1830,16 @@ export class Avatar {
     // a small dip and lift (after you set her jiggle physics) so you can see how she settles
     if (this.nudgeAt != null || this._nudgeY) { const nt = this.nudgeAt != null ? (performance.now() - this.nudgeAt) / 1000 : 1, ny = nt < 0.5 ? -0.03 * Math.sin(Math.PI * nt / 0.25) * (nt < 0.25 ? 1 : 0.35) : 0;
       if (nt >= 0.5) this.nudgeAt = null; vrm.scene.position.y += ny - (this._nudgeY || 0); this._nudgeY = ny; }
+    if (this.shakeAt != null || this._shk) {   // the wardrobe's "Shake" test: hop, sway, twist
+      const st = this.shakeAt != null ? (performance.now() - this.shakeAt) / 1000 : 9, on = st < 1.6, e = on ? Math.sin(Math.PI * Math.min(1, st / 1.6)) : 0;
+      const y = on ? 0.045 * Math.abs(Math.sin(2 * Math.PI * 1.9 * st)) * e : 0, x = on ? 0.03 * Math.sin(2 * Math.PI * 1.25 * st) * e : 0, ry = on ? 0.22 * Math.sin(2 * Math.PI * 1.25 * st + 1) * e : 0, o = this._shk || { x: 0, y: 0, ry: 0 };
+      vrm.scene.position.x += x - o.x; vrm.scene.position.y += y - o.y; vrm.scene.rotation.y += ry - o.ry;
+      this._shk = on ? { x, y, ry } : null; if (!on) this.shakeAt = null; }
     // Hair/cloth physics in small fixed steps: smooth swing even when the phone drops frames
     const sb = vrm.springBoneManager;
     if (sb) {
       vrm.springBoneManager = null; vrm.update(dt); vrm.springBoneManager = sb; this._helpers(vrm);
+      if (this.softJig?.active) { vrm.scene.updateMatrixWorld(true); this.softJig.update(dt); }   // smart chest/glute physics, before the hair and cloth springs ride on it
       this.sbAcc = Math.min((this.sbAcc || 0) + dt, 0.1);
       const st = 1 / (this.sbHz || 90); while (this.sbAcc >= st) { sb.update(st); this.sbAcc -= st; }
     } else { vrm.update(dt); this._helpers(vrm); }

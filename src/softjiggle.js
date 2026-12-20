@@ -11,6 +11,8 @@
 //   - it hangs from an attachment point high on the chest wall, so the top stays firm and the bottom
 //     swings most (a virtual pivot: no re-rigging needed);
 //   - it squashes and stretches while keeping its volume, and sags with gravity when she leans or lies down.
+// Soft walls keep it clean at every setting: it never swings or turns past a limit and barely presses into her body.
+// Chest and glutes can each be switched off, in either mode, to watch one on its own.
 // Cheap enough for a phone: one point per bone, a few multiply-adds, small fixed steps.
 // It takes three.js's classes as an argument (no import), so the beta app can use it with its own built-in copy.
 
@@ -20,21 +22,22 @@ const TUNE = {
   glute: { up: 3.4, down: 7.5, side: 4.6, out: 5.2, zeta: 0.3, pivotUp: 0.65, pivotBack: 0.15 },
 };
 const GLUTE = /glute|butt|尻|hip_?jiggle/i;
-  const kindOf = name => GLUTE.test(name) ? 'glute' : 'chest';   // butt bones are sometimes named glute_bust_*, so this test comes first
+const kindOf = name => GLUTE.test(name) ? 'glute' : 'chest';   // butt bones are sometimes named glute_bust_*, so this test comes first
+
 export function makeSoftJiggle(THREE) {
   const G = new THREE.Vector3(0, -9.81, 0);
   const STEP = 1 / 120;
-
   const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
   const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
   const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
-  const _s = new THREE.Vector3(), _p = new THREE.Vector3();
+  const _s = new THREE.Vector3(), _p = new THREE.Vector3(), _o = new THREE.Vector3();
   const W = { tp: new THREE.Vector3(), d: new THREE.Vector3(), rv: new THREE.Vector3(), a: new THREE.Vector3() };
+  const below = (o, b) => { for (let p = o.parent; p; p = p.parent) if (p === b) return true; return false; };
 
   class SoftJiggle {
     // joints: the spring-bone joints for chest/glute bones; humanoid: { hips, chest, upperChest, leftUpperLeg, rightUpperLeg } nodes
     constructor(joints, springManager, humanoid = {}) {
-      this.sb = springManager; this.on = false; this.soft = 0.5; this.ex = 0;
+      this.sb = springManager; this.on = false; this.soft = 0.5; this.ex = 0; this.parts = { chest: true, glute: true };
       const bones = new Set(joints.map(j => j.bone));
       const roots = joints.filter(j => j.bone?.parent && !bones.has(j.bone.parent));   // the first bone of each chain
       this.items = [];
@@ -48,11 +51,11 @@ export function makeSoftJiggle(THREE) {
         const b = j.bone, parent = b.parent, kind = kindOf(b.name);
         const core = (kind === 'chest' ? humanoid.upperChest || humanoid.chest : humanoid.hips) || parent;
         const head = worldPos(b);
-        // out: from the body's core toward this bone, flat; glutes point backward, breasts forward
+        // out: mostly straight forward (breasts) or back (glutes), turned a little toward her side
         const out = head.clone().sub(worldPos(core)); out.y = 0;
         const want = kind === 'chest' ? fwd : fwd.clone().negate();
         if (out.lengthSq() < 1e-6 || out.dot(want) < 0.2 * out.length()) out.copy(want);
-        else { out.normalize(); const side = out.clone().addScaledVector(want, -out.dot(want)); out.copy(want).addScaledVector(side, 0.3).normalize(); }   // mostly straight out, turned a little to her side
+        else { out.normalize(); const side = out.clone().addScaledVector(want, -out.dot(want)); out.copy(want).addScaledVector(side, 0.3).normalize(); }
         // size: the bone chain's length, else a guess from the twin on the other side, else 8 cm
         const kid = b.children.find(c => c.isBone);
         let size = kid ? worldPos(kid).distanceTo(head) * 1.6 : 0;
@@ -60,39 +63,60 @@ export function makeSoftJiggle(THREE) {
         size = Math.max(0.04, Math.min(0.2, size));
         // everything below is kept in the parent bone's space, so it rides along with her body
         const pq = parent.getWorldQuaternion(new THREE.Quaternion()), pqi = pq.clone().invert();
-        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(pqi), outL = out.clone().applyQuaternion(pqi);
-        const t = TUNE[kind];
-        const toLocal = w => parent.worldToLocal(w.clone());
-        const centre = toLocal(head.clone().addScaledVector(out, 0.45 * size));
-        const pivot = toLocal(head.clone().addScaledVector(_v4.set(0, 1, 0), t.pivotUp * size).addScaledVector(out, -t.pivotBack * size));
+        const t = TUNE[kind], toLocal = w => parent.worldToLocal(w.clone());
         this.items.push({
           j, b, parent, kind, size, t,
-          up, out: outL, centre, pivot, g0: G.clone().applyQuaternion(pqi),   // gravity as she stood when loaded
+          up: new THREE.Vector3(0, 1, 0).applyQuaternion(pqi), out: out.clone().applyQuaternion(pqi),
+          centre: toLocal(head.clone().addScaledVector(out, 0.45 * size)),
+          pivot: toLocal(head.clone().addScaledVector(_v4.set(0, 1, 0), t.pivotUp * size).addScaledVector(out, -t.pivotBack * size)),
+          g0: G.clone().applyQuaternion(pqi),   // gravity as she stood when loaded
           pos0: b.position.clone(), quat0: b.quaternion.clone(), scl0: b.scale.clone(),
-          m: new THREE.Vector3(), v: new THREE.Vector3(), prev: new THREE.Vector3(), ready: false, acc: 0,
+          // the rest of the chain (tip bones): they keep their plain spring unless this part is switched off
+          kids: joints.filter(o => o !== j && below(o.bone, b)).map(o => ({ j: o, q0: o.bone.quaternion.clone() })),
+          inRoot: true, inKids: true,
+          m: new THREE.Vector3(), v: new THREE.Vector3(), prev: new THREE.Vector3(), ready: false,
         });
       }
     }
-    get active() { return this.on && this.items.length > 0; }
+    get active() { return this.on && this.items.some(it => this.parts[it.kind] !== false); }
+    get kinds() { return [...new Set(this.items.map(it => it.kind))]; }
     // on: smart physics replaces the plain spring on these bones (and hands them back when off)
-    enable(on) {
-      on = !!on && this.items.length > 0; if (on === this.on) return; this.on = on;
+    enable(on) { this.on = !!on && this.items.length > 0; this._wire(); }
+    // Switch one part ('chest' or 'glute') off completely, in either mode, to see the other on its own
+    setPart(kind, on) { this.parts[kind] = !!on; this._wire(); }
+    // Who moves each bone: the smart physics (chain root), the plain springs, or nobody (part off: stays at rest)
+    _wire() {
       for (const it of this.items) {
-        if (on) { this.sb?.deleteJoint(it.j); it.ready = false; }
-        else { this._rest(it); this.sb?.addJoint(it.j); try { it.b.updateMatrix(); it.b.updateWorldMatrix(false, true); it.j.reset(); } catch { } }
+        const part = this.parts[it.kind] !== false, root = part && !this.on;
+        if (it.inKids !== part) {
+          it.inKids = part;
+          for (const k of it.kids) {
+            if (part) { this.sb?.addJoint(k.j); try { k.j.reset(); } catch { } }
+            else { this.sb?.deleteJoint(k.j); k.j.bone.quaternion.copy(k.q0); k.j.bone.updateMatrix(); }
+          }
+        }
+        if (it.inRoot !== root) {
+          it.inRoot = root; this._rest(it); it.ready = false;
+          if (root) { this.sb?.addJoint(it.j); try { it.j.reset(); } catch { } } else this.sb?.deleteJoint(it.j);
+        }
+        if (!part) this._rest(it);
       }
     }
-    // soft: 0 firm … 0.5 as made … 1 soft (the existing knob). ex: 0 realistic … 1 extreme (so you can see it work)
+    // soft: 0 firm … 0.5 as made … 1 soft (the existing knob). ex: 0 realistic … 1 the most it goes (still clean)
     setSoft(v) { this.soft = Math.max(0, Math.min(1, v)); }
     setExaggerate(v) { this.ex = Math.max(0, Math.min(1, v)); }
+    // The whole Exaggerate range stays clean: at the far right it's bouncy and lively, never wild.
     _params(it) {
       const s = this.soft, e = this.ex, t = it.t;
-      const fm = Math.pow(2, (0.5 - s) * 1.4) * (1 - 0.5 * e);   // lower = slower, looser
-      const zm = Math.max(0.25, (1.6 - 1.2 * s) * (1 - 0.6 * e));
+      const fm = Math.pow(2, (0.5 - s) * 1.2) * (1 - 0.3 * e);   // lower = slower, looser
+      const zm = Math.max(0.4, (1.5 - 1.0 * s) * (1 - 0.35 * e));
       const w = f => 2 * Math.PI * f * fm;
       return {
-        wUp: w(t.up), wDown: w(t.down * (1 - 0.35 * e)), wSide: w(t.side), wOut: w(t.out), zeta: t.zeta * zm,
-        gain: 1 + 1.8 * e, jelly: 0.3 + 0.9 * e, squash: 0.1 + 0.15 * e, max: it.size * (0.5 + 1.2 * e),
+        wUp: w(t.up), wDown: w(t.down * (1 - 0.2 * e)), wSide: w(t.side), wOut: w(t.out), zeta: t.zeta * zm,
+        gain: 1 + 0.9 * e, jelly: 0.3 + 0.4 * e, squash: 0.08 + 0.07 * e,
+        max: it.size * (0.4 + 0.35 * e),             // wall: furthest it's ever shown from rest
+        angle: (20 + 14 * e) * Math.PI / 180,        // wall: most it ever turns
+        inward: it.size * 0.1,                       // wall: how far it may press into her body
       };
     }
     _rest(it) { it.b.position.copy(it.pos0); it.b.quaternion.copy(it.quat0); it.b.scale.copy(it.scl0); this._commit(it); }
@@ -102,7 +126,7 @@ export function makeSoftJiggle(THREE) {
     update(dt) {
       if (!this.active || !(dt > 0)) return;
       dt = Math.min(dt, 0.1);
-      for (const it of this.items) this._step(it, dt);
+      for (const it of this.items) if (this.parts[it.kind] !== false) this._step(it, dt);
     }
     _step(it, dt) {
       const P = this._params(it), parent = it.parent;
@@ -116,7 +140,7 @@ export function makeSoftJiggle(THREE) {
       const vp = _p.copy(target).sub(it.prev).divideScalar(dt);            // how fast the body point is moving
       const gExtra = _s.copy(it.g0).applyQuaternion(Qp).negate().add(G);    // gravity, minus what the rest shape already holds
       const n = Math.min(12, Math.max(1, Math.ceil(dt / STEP))), h = dt / n;
-      const tp = W.tp, d = W.d, rv = W.rv, a = W.a, lim = P.max / P.gain * 1.15;
+      const tp = W.tp, d = W.d, rv = W.rv, a = W.a, lim = P.max / P.gain * 1.3;
       for (let i = 1; i <= n; i++) {
         tp.copy(it.prev).lerp(target, i / n);                                 // the body point, partway through this frame
         d.copy(it.m).sub(tp);                                                 // displacement from rest (world)
@@ -128,7 +152,7 @@ export function makeSoftJiggle(THREE) {
           .addScaledVector(O, -P.wOut * P.wOut * dd - 2 * P.zeta * P.wOut * vo)
           .add(gExtra);
         it.v.addScaledVector(a, h); it.m.addScaledVector(it.v, h);
-        // keep it on the body: a soft wall at the limit, and the push into the wall is absorbed
+        // keep the simulation itself in range too; the push past it is absorbed
         d.copy(it.m).sub(tp); const len = d.length();
         if (len > lim) {
           d.multiplyScalar(1 / len); it.m.copy(tp).addScaledVector(d, lim);
@@ -138,15 +162,25 @@ export function makeSoftJiggle(THREE) {
       it.prev.copy(target);
       this._pose(it, P, Mp, Qp, target);
     }
+    // The offset as shown: the simulated one scaled by Exaggerate, then eased into its walls (no hard stops)
+    _shown(it, P, target, Qp, out) {
+      const d = out.copy(it.m).sub(target).multiplyScalar(P.gain);
+      const O = _o.copy(it.out).applyQuaternion(Qp), inn = -d.dot(O);
+      if (inn > 0) d.addScaledVector(O, inn - P.inward * Math.tanh(inn / P.inward));   // into her body: barely
+      const len = d.length(); if (len > 1e-9) d.multiplyScalar(P.max * Math.tanh(len / P.max) / len);
+      return d;
+    }
     // Turn the mass's offset into a bone pose: swing around the high pivot, plus squash and stretch.
     _pose(it, P, Mp, Qp, target) {
-      const d = _v2.copy(it.m).sub(target).multiplyScalar(P.gain);
-      if (d.length() > P.max) d.setLength(P.max);
+      const d = this._shown(it, P, target, Qp, _v2);
       const pivotW = _v3.copy(it.pivot).applyMatrix4(Mp);
       const r = _v4.copy(target).sub(pivotW), rl = r.length();
       if (rl < 1e-6) { this._rest(it); return; }
       const r2 = _s.copy(r).add(d), r2l = r2.length();
-      const qw = _q2.setFromUnitVectors(r.divideScalar(rl), r2.divideScalar(r2l));   // the swing, in world space
+      r.divideScalar(rl); r2.divideScalar(r2l);
+      const qw = _q2.setFromUnitVectors(r, r2);                             // the swing, in world space
+      const ang = 2 * Math.acos(Math.min(1, Math.abs(qw.w)));
+      if (ang > P.angle) { qw.slerp(_q3.identity(), 1 - P.angle / ang); r2.copy(r).applyQuaternion(qw); }   // wall: never turns past the limit
       // new head position: the rest head swung around the pivot
       const headW = _p.copy(it.pos0).applyMatrix4(_m1.copy(Mp));
       headW.sub(pivotW).applyQuaternion(qw).add(pivotW);
@@ -161,11 +195,11 @@ export function makeSoftJiggle(THREE) {
       it.b.scale.set(it.scl0.x * f(u.x), it.scl0.y * f(u.y), it.scl0.z * f(u.z));
       this._commit(it);
     }
-    // How far each one is shown moved right now, for tests: [{ kind, up, side, out }] in metres
+    // How far each one is shown moved right now, for tests: [{ kind, up, side, out, size }] in metres
     probe() {
       return this.items.map(it => {
-        const P = this._params(it), Qp = it.parent.getWorldQuaternion(new THREE.Quaternion()), target = it.centre.clone().applyMatrix4(it.parent.matrixWorld), d = it.m.clone().sub(target).multiplyScalar(P.gain);
-        if (d.length() > P.max) d.setLength(P.max);
+        const P = this._params(it), Qp = it.parent.getWorldQuaternion(new THREE.Quaternion()), target = it.centre.clone().applyMatrix4(it.parent.matrixWorld);
+        const d = this._shown(it, P, target, Qp, new THREE.Vector3());
         const U = it.up.clone().applyQuaternion(Qp), O = it.out.clone().applyQuaternion(Qp), S = U.clone().cross(O);
         return { kind: it.kind, up: d.dot(U), side: d.dot(S), out: d.dot(O), size: it.size };
       });

@@ -24,13 +24,13 @@ function model() {
   const mesh = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({ name: 'Body' })); mesh.name = 'Body'; arm.add(mesh); mesh.bind(new THREE.Skeleton(all));
   return scene;
 }
-function run(smart, ex, label) {
+function run(smart, ex, label, parts = {}) {
   const { vrm } = glbToVrm({ scene: model(), animations: [] });
   const sb = vrm.springBoneManager, joints = [...sb.joints];
   const jig = joints.filter(j => /bust|breast|boob|oppai|mune|胸|glute|butt|尻/i.test(j.bone?.name || ''));
   const raw = n => vrm.humanoid.getRawBoneNode(n);
   const soft = new SoftJiggle(jig, sb, { hips: raw('hips'), chest: raw('chest'), upperChest: raw('upperChest'), leftUpperLeg: raw('leftUpperLeg'), rightUpperLeg: raw('rightUpperLeg') });
-  soft.setExaggerate(ex); soft.enable(smart);
+  soft.setExaggerate(ex); soft.enable(smart); for (const [k, v] of Object.entries(parts)) soft.setPart(k, v);
   const tip = vrm.scene.getObjectByName('breast_L_tip'), gtip = vrm.scene.getObjectByName('glute_bust_L_tip'), chest = raw('upperChest') || raw('chest'), hipsN = vrm.humanoid.getNormalizedBoneNode('hips');
   const rel = (o, ref) => ref.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
   sb.reset(); for (let i = 0; i < 90; i++) vrm.update(1 / 60);
@@ -53,5 +53,11 @@ const v1 = run(false, 0, 'plain springs'), real = run(true, 0, 'smart Real'), ex
 ok(real.kinds.join() === 'chest:breast_L,chest:breast_R,glute:glute_bust_L,glute:glute_bust_R', 'finds breasts and glutes (glute_bust_* counts as glute)');
 ok(real.b > 0.02 && real.b > v1.b, 'smart physics moves the breasts on a GLB model (it used to freeze them)');
 ok(real.g > 0.01, 'and the glutes');
-ok(ext.b > real.b * 1.8 && ext.g > real.g * 1.8, 'Extreme moves a lot more than Real');
+ok(ext.b > real.b * 1.5 && ext.g > real.g * 1.5, 'the far right of Exaggerate moves clearly more than Real');
+ok(ext.b < 0.12 && ext.g < 0.12, `but stays inside its walls (${(ext.b * 100).toFixed(1)} cm, ${(ext.g * 100).toFixed(1)} cm)`);
+for (const smart of [false, true]) {
+  const m = smart ? 'smart' : 'plain', c = run(smart, 0.5, m + ', chest off', { chest: false }), g = run(smart, 0.5, m + ', glutes off', { glute: false });
+  ok(c.b < 0.001 && c.g > 0.005, `${m}: chest switched off stays still, glutes still bounce`);
+  ok(g.g < 0.001 && g.b > 0.005, `${m}: glutes switched off stay still, chest still bounces`);
+}
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

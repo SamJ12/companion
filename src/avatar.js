@@ -920,6 +920,9 @@ export class Avatar {
   // Smart physics on/off, and how exaggerated (0 realistic … 1 extreme). False when this model has no chest/glute bones.
   setSmartJiggle(on, ex = 0) { const s = this.softJig; if (!s?.items.length) return false; s.setExaggerate(ex); s.enable(on); return true; }
   get smartJiggleAvailable() { return !!this.softJig?.items.length; }
+  // Chest ('chest') or glutes ('glute') bouncing on or off, in either mode; and which of the two she has
+  setJigglePart(kind, on) { this.softJig?.setPart(kind, on); }
+  get jiggleKinds() { return this.softJig?.kinds || []; }
   // A short workout so you can see the physics: a hop, a sway and a twist (about 1.6 s)
   shake() { this.shakeAt = performance.now(); }
   nudge() { this.nudgeAt = performance.now(); }

@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.2 · Jiggle Control
+- New: **Chest** and **Glutes** switches under Jiggle physics. Turn either one off to watch the other on its own, with plain or smart physics. Saved per character; a switch only shows if she has those bones.
+- Changed: Exaggerate is rescaled so the whole slider stays clean. The far right (now "Max") is about where the old slider started to look wrong at 10-20%: bouncy, never wild. Steps: Real, Lively, Bouncy, Bold, Max.
+- New: soft walls. However hard she moves, the chest and glutes ease to a stop instead of swinging too far (at most about 3/4 of their size), never turn more than 20-34 degrees, and barely press into her body, so no clipping.
+- Shake now works for the plain springs too, so you can compare both.
+- Fix: the slider knobs no longer get cut off at the right edge of the panel.
+
 ## V6.8.1 · Jiggle Fix
 - Fix: on imported GLB characters (Lucia and others), turning on Smart physics froze the chest instead of moving it. Their bones don't refresh their position on their own; the physics now pushes each new pose through by hand. Measured on a test GLB under a 4 cm hop: breast tip 6 cm at Real (plain springs: 1 cm), 19 cm at Extreme.
 - Fix: butt bones named glute_bust_* were treated as breasts (pointing forward). They now count as glutes.

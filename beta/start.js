@@ -22,7 +22,7 @@ import { create as songRemove } from './song-remove.js?v=570';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6717';
 import './cloth-cover.js?v=6726';
-import './smart-jiggle.js?v=682';
+import './smart-jiggle.js?v=683';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
 
@@ -48,6 +48,9 @@ async function launch() {
   replace('this._helpers(n),this.sbAcc=Math.min','this._helpers(n),window.__softJig?.tick(this,e),this.sbAcc=Math.min');
   // V6.8.2: the Firm/Soft knob stays inside the panel at both ends, so the finger maps to the same inset track
   replace('(h.clientX-d.left)/d.width))*100)/100;Be.set("jiggle_"','(h.clientX-d.left-14)/(d.width-28)))*100)/100;Be.set("jiggle_"');
+  // V6.8.3: testing: the Jiggle physics panel always opens, for every character (no lock)
+  replace('n.classList.toggle("none",!t)','n.classList.toggle("none",!1)');
+  replace('t.addEventListener("click",()=>{if(e.classList.contains("none"))return;let h=!e.classList.contains("open")','t.addEventListener("click",()=>{let h=!e.classList.contains("open")');
 
   // V5.4.3 Optimization Test: retain visual settings, free temporary resources.
   replace("if(Rr)return!1;Rr=!0,De.stop()","if(Rr){if(n.startsWith(\"blob:\"))URL.revokeObjectURL(n);return!1}Rr=!0,De.stop()");
@@ -341,7 +344,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.8.2 · Jiggle Control';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.8.3 · Two Switches';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

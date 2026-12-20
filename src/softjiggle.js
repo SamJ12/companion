@@ -37,7 +37,7 @@ export function makeSoftJiggle(THREE) {
   class SoftJiggle {
     // joints: the spring-bone joints for chest/glute bones; humanoid: { hips, chest, upperChest, leftUpperLeg, rightUpperLeg } nodes
     constructor(joints, springManager, humanoid = {}) {
-      this.sb = springManager; this.on = false; this.soft = 0.5; this.ex = 0; this.parts = { chest: true, glute: true };
+      this.sb = springManager; this.on = false; this.plain = true; this.soft = 0.5; this.ex = 0; this.parts = { chest: true, glute: true };
       const bones = new Set(joints.map(j => j.bone));
       const roots = joints.filter(j => j.bone?.parent && !bones.has(j.bone.parent));   // the first bone of each chain
       this.items = [];
@@ -82,16 +82,19 @@ export function makeSoftJiggle(THREE) {
     get kinds() { return [...new Set(this.items.map(it => it.kind))]; }
     // on: smart physics replaces the plain spring on these bones (and hands them back when off)
     enable(on) { this.on = !!on && this.items.length > 0; this._wire(); }
+    // The model's own (classic) spring bones on or off. With both off she holds still; with both on, the smart
+    // physics moves each chain's base and the classic springs swing the tips on top of it.
+    setPlain(on) { this.plain = !!on; this._wire(); }
     // Switch one part ('chest' or 'glute') off completely, in either mode, to see the other on its own
     setPart(kind, on) { this.parts[kind] = !!on; this._wire(); }
     // Who moves each bone: the smart physics (chain root), the plain springs, or nobody (part off: stays at rest)
     _wire() {
       for (const it of this.items) {
-        const part = this.parts[it.kind] !== false, root = part && !this.on;
-        if (it.inKids !== part) {
-          it.inKids = part;
+        const part = this.parts[it.kind] !== false, root = part && this.plain && !this.on, kids = part && this.plain;
+        if (it.inKids !== kids) {
+          it.inKids = kids;
           for (const k of it.kids) {
-            if (part) { this.sb?.addJoint(k.j); try { k.j.reset(); } catch { } }
+            if (kids) { this.sb?.addJoint(k.j); try { k.j.reset(); } catch { } }
             else { this.sb?.deleteJoint(k.j); k.j.bone.quaternion.copy(k.q0); k.j.bone.updateMatrix(); }
           }
         }
@@ -99,7 +102,7 @@ export function makeSoftJiggle(THREE) {
           it.inRoot = root; this._rest(it); it.ready = false;
           if (root) { this.sb?.addJoint(it.j); try { it.j.reset(); } catch { } } else this.sb?.deleteJoint(it.j);
         }
-        if (!part) this._rest(it);
+        if (!part || (!root && !this.on)) this._rest(it);
       }
     }
     // soft: 0 firm … 0.5 as made … 1 soft (the existing knob). ex: 0 realistic … 1 the most it goes (still clean)

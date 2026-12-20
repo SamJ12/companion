@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.3 · Two Switches
+- Jiggle physics now has two separate switches: **Classic physics** (the springs she came with) and **Smart physics** (the new weighted physics). Turn either one on or off on its own: classic only, smart only, both together, or neither.
+- Testing mode: nothing is hidden or locked. The Jiggle physics panel opens for every character, and Exaggerate is always shown, even when Smart physics is off.
+- Fix: the smart physics now reads the engine's own Firm/Soft setting (the beta keeps it under its own name), so both sliders always agree.
+- Removed the Chest / Glutes buttons for now.
+
 ## V6.8.2 · Jiggle Control
 - New: **Chest** and **Glutes** switches under Jiggle physics. Turn either one off to watch the other on its own, with plain or smart physics. Saved per character; a switch only shows if she has those bones.
 - Changed: Exaggerate is rescaled so the whole slider stays clean. The far right (now "Max") is about where the old slider started to look wrong at 10-20%: bouncy, never wild. Steps: Real, Lively, Bouncy, Bold, Max.

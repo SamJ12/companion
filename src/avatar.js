@@ -922,6 +922,8 @@ export class Avatar {
   get smartJiggleAvailable() { return !!this.softJig?.items.length; }
   // Chest ('chest') or glutes ('glute') bouncing on or off, in either mode; and which of the two she has
   setJigglePart(kind, on) { this.softJig?.setPart(kind, on); }
+  // The springs she came with (classic physics) on or off, separately from the smart physics
+  setPlainJiggle(on) { this.softJig?.setPlain(on); }
   get jiggleKinds() { return this.softJig?.kinds || []; }
   // A short workout so you can see the physics: a hop, a sway and a twist (about 1.6 s)
   shake() { this.shakeAt = performance.now(); }

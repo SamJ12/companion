@@ -30,7 +30,7 @@ function run(smart, ex, label, parts = {}) {
   const jig = joints.filter(j => /bust|breast|boob|oppai|mune|胸|glute|butt|尻/i.test(j.bone?.name || ''));
   const raw = n => vrm.humanoid.getRawBoneNode(n);
   const soft = new SoftJiggle(jig, sb, { hips: raw('hips'), chest: raw('chest'), upperChest: raw('upperChest'), leftUpperLeg: raw('leftUpperLeg'), rightUpperLeg: raw('rightUpperLeg') });
-  soft.setExaggerate(ex); soft.enable(smart); for (const [k, v] of Object.entries(parts)) soft.setPart(k, v);
+  soft.setExaggerate(ex); soft.enable(smart); for (const [k, v] of Object.entries(parts)) k === 'plain' ? soft.setPlain(v) : soft.setPart(k, v);
   const tip = vrm.scene.getObjectByName('breast_L_tip'), gtip = vrm.scene.getObjectByName('glute_bust_L_tip'), chest = raw('upperChest') || raw('chest'), hipsN = vrm.humanoid.getNormalizedBoneNode('hips');
   const rel = (o, ref) => ref.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
   sb.reset(); for (let i = 0; i < 90; i++) vrm.update(1 / 60);
@@ -60,4 +60,8 @@ for (const smart of [false, true]) {
   ok(c.b < 0.001 && c.g > 0.005, `${m}: chest switched off stays still, glutes still bounce`);
   ok(g.g < 0.001 && g.b > 0.005, `${m}: glutes switched off stay still, chest still bounces`);
 }
+{ const n = run(false, 0.5, 'both off', { plain: false }), so = run(true, 0.5, 'smart only', { plain: false }), both = run(true, 0.5, 'both on');
+  ok(n.b < 0.001 && n.g < 0.001, 'classic off and smart off: she holds still');
+  ok(so.b > 0.01, 'smart only: still bounces without the classic springs');
+  ok(both.b > 0.01, 'both on: bounces'); }
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

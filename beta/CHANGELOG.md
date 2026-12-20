@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.5 · Tap Fix
+- Fix: on phones whose browser storage is full, the engine picker and the sliders didn't respond: every change was saved, the save silently failed, and the setting snapped back. Settings now take effect in memory first, for the engine's own settings too, and saving is best effort. Tested with storage forced full: before, taps on Smart and Both did nothing and the Firm/Soft knob jumped back; now every tap and drag sticks.
+- The jiggle settings are also kept in the beta's database (which has room), so they come back after a restart even when storage is full.
+
 ## V6.8.4 · Engine Picker
 - The two switches are now one **Classic | Smart | Both** picker at the top of Jiggle physics, with a sliding highlight. The engines never fight over a bone: Classic is the springs she came with, Smart is the weighted physics, and Both lets Smart move the base while Classic swings the tips.
 - Each engine keeps its own sliders, per character: Classic has its Firm/Soft knob; Smart has its own Firm/Soft and Exaggerate. Tune one, flip to the other, compare. Only the chosen engine's sliders show.

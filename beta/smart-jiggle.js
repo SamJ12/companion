@@ -1,4 +1,4 @@
-// V6.8.4 Engine Picker: chest and glute physics, two engines, one picker.
+// V6.8.5 Tap Fix (V6.8.4 Engine Picker): chest and glute physics, two engines, one picker.
 //
 // The physics itself lives in ../src/softjiggle.js (shared with the main app). Two engines:
 //   Classic: the spring bones she came with (the engine's own Firm/Soft knob tunes them).
@@ -9,12 +9,29 @@
 // The wardrobe's Jiggle physics panel gets a Classic | Smart | Both picker; each engine keeps its own sliders,
 // per character, so you can tune one, flip to the other and compare. start.js calls window.__softJig.tick(avatar, dt)
 // each frame, after her pose is set and before the hair and cloth springs run.
-import { makeSoftJiggle } from '../src/softjiggle.js?v=684';
+import { makeSoftJiggle } from '../src/softjiggle.js?v=685';
+import { records } from './storage.js?v=535';
 
+// Settings live in memory first (shared with the engine's own settings), so a tap always takes effect, even when
+// the phone's browser storage is full and refuses writes. They're also saved to the beta's database, which has room.
+const mem = () => window.__betaMem || (window.__betaMem = new Map());
 const store = {
-  get(k, d) { try { const t = localStorage.getItem('cmp_' + k); return t ? JSON.parse(t) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('cmp_' + k, JSON.stringify(v)); } catch { } },
+  get(k, d) { try { const m = mem(), t = m.has(k) ? m.get(k) : localStorage.getItem('cmp_' + k); return t ? JSON.parse(t) : d; } catch { return d; } },
+  set(k, v) { const t = JSON.stringify(v); mem().set(k, t); try { localStorage.setItem('cmp_' + k, t); } catch { } save(); },
 };
+const DB_KEY = 'settings/jiggle';
+let saveT = 0;
+function save() {   // every jiggle setting (ours and the engine's Firm/Soft) in one record, a moment after the last change
+  clearTimeout(saveT); saveT = setTimeout(() => {
+    const all = {}; for (const [k, t] of mem()) if (/^jig/.test(k)) all[k] = t;
+    records('readwrite', s => s.put(all, DB_KEY)).catch(() => { });
+  }, 400);
+}
+records('readonly', s => s.get(DB_KEY)).then(all => {   // bring back what was saved (memory wins over a stale or full storage)
+  if (!all || typeof all !== 'object') return;
+  const m = mem(); for (const [k, t] of Object.entries(all)) if (!m.has(k) && typeof t === 'string') m.set(k, t);
+  idFor = null; sync();
+}).catch(() => { });
 const charId = () => { try { return window.__betaChar?.() || ''; } catch { return ''; } };
 const ENGINES = ['classic', 'smart', 'both'];
 const engineOf = id => {
@@ -24,7 +41,7 @@ const engineOf = id => {
 };
 const exOf = id => store.get('jigx_' + id, 0), smartSoftOf = id => store.get('jigsoft_' + id, 0.5);
 // the classic Firm/Soft knob belongs to the engine, which keeps it under its own name
-const classicOf = id => { try { let v = JSON.parse(localStorage.getItem('companion-beta:cmp_jiggle_' + id) ?? localStorage.getItem('cmp_jiggle_' + id) ?? '0.5'); if (typeof v === 'string') v = JSON.parse(v); return Math.max(0, Math.min(1, +v || 0)); } catch { return 0.5; } };
+const classicOf = id => { const v = +store.get('jiggle_' + id, 0.5); return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5; };
 const EX_WORDS = ['Real', 'Lively', 'Bouncy', 'Bold', 'Max'];
 
 let SoftJiggle = null, soft = null, vrmFor = null, idFor = null, av = null, shakeAt = null, shk = null, why = '';
@@ -110,7 +127,7 @@ function mount() {
   sync();
 }
 if (typeof window !== 'undefined') {
-  window.__softJig = { tick, shake, available, get state() { return soft; }, get why() { return why; } };
+  window.__softJig = { tick, shake, available, save, get state() { return soft; }, get why() { return why; } };
   // the wardrobe panel is made the first time it opens; add the controls then, and refresh them on every open
   new MutationObserver(() => { mount(); const sh = document.getElementById('wardsheet'); if (sh && !sh.hidden && sh.__sjSeen !== sh.className) { sh.__sjSeen = sh.className; ensure(); sync(); } })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });

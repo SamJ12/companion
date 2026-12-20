@@ -1461,6 +1461,10 @@ function refreshWardrobe() {
   const adultOK = !!packOf(current).adult, tag = current + (adultOK ? '+' : '');   // her own 18+ switch (Cast) decides
   if (!wardList || wardFor !== tag) { if (wardList) applyWardrobe(wardList, {}); wardList = scanWardrobe(avatar.vrm.scene, adultOK); wardFor = tag; }   // leaving 18+ mode: everything back on first
   applyWardrobe(wardList, wardOff(current)); avatar.setJiggle(jigOf(current)); applyEngine();
+  for (const [kind] of Object.entries(avatar.motionPhysics || {})) {
+    const p = store.get('motionphysics_' + current + '_' + kind, { softness: 0.5, enabled: true });
+    avatar.setMotionPhysics(kind, p.softness, p.enabled !== false);
+  }
   $('#wardbtn').hidden = !wardList.length; $('#wardbtn').classList.toggle('some', wardList.some(p => wardOff(current)[p.key]));
   renderWardSheet();
 }
@@ -1480,14 +1484,21 @@ function openWardrobe() {
   let sh = document.getElementById('wardsheet');
   if (!sh) {
     sh = document.createElement('div'); sh.id = 'wardsheet';
-    sh.innerHTML = `<div class="wp glass"><div class="whead"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall" aria-label="Put everything back on"><svg viewBox="0 0 24 24"><path d="M12 8.4V7.6c0-.6.4-1 .9-1.3A2.1 2.1 0 1 0 9.9 4.4"/><path d="M12 8.4 2.9 15.1a1.3 1.3 0 0 0 .8 2.4h16.6a1.3 1.3 0 0 0 .8-2.4z"/></svg>Dress up</button></h4><p class="wsub"></p></div><div class="wlist"></div><div class="wjig"><button type="button" class="jh" aria-expanded="false"><span class="jt"><b>Jiggle physics</b><small>How softly her body moves and settles.</small></span><span class="jv"></span><svg class="jc" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="jb"><div class="jbi"><div class="jeng"><div class="jseg" role="radiogroup" aria-label="Physics engine"><i class="jhl"></i><button type="button" role="radio" data-e="classic">Classic</button><button type="button" role="radio" data-e="smart">Smart</button><button type="button" role="radio" data-e="both">Both</button></div><button type="button" class="jshake" aria-label="Shake her to see it"><svg viewBox="0 0 24 24"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/><rect x="8" y="5" width="8" height="14" rx="2"/></svg></button></div><p class="jcap jcc">Classic springs</p><div class="jin"><div class="jball"><i></i></div><div class="jsl" role="slider" aria-label="Jiggle physics" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Firm</span><span>Soft</span></div><div class="jsm"><p class="jcap">Smart physics</p><div class="jin"><span class="jsp"></span><div class="jsl jsf" role="slider" aria-label="Smart physics firmness" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Firm</span><span>Soft</span></div><div class="jin"><span class="jsp"></span><div class="jsl jxl" role="slider" aria-label="Exaggerate" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Real</span><span>Max</span></div></div></div></div></div></div>`;
+    sh.innerHTML = `<div class="wp glass"><div class="whead"><i class="grab"></i><h4>Wardrobe<button type="button" class="wall" aria-label="Put everything back on"><svg viewBox="0 0 24 24"><path d="M12 8.4V7.6c0-.6.4-1 .9-1.3A2.1 2.1 0 1 0 9.9 4.4"/><path d="M12 8.4 2.9 15.1a1.3 1.3 0 0 0 .8 2.4h16.6a1.3 1.3 0 0 0 .8-2.4z"/></svg>Dress up</button></h4><p class="wsub"></p></div><div class="wlist"></div><div class="wjig"><button type="button" class="jh" aria-expanded="false"><span class="jt"><b>Jiggle physics</b><small>How softly her body moves and settles.</small></span><span class="jv"></span><svg class="jc" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="jb"><div class="jbi"><div class="jeng"><div class="jseg" role="radiogroup" aria-label="Physics engine"><i class="jhl"></i><button type="button" role="radio" data-e="classic">Classic</button><button type="button" role="radio" data-e="smart">Smart</button><button type="button" role="radio" data-e="both">Both</button></div><button type="button" class="jshake" aria-label="Shake her to see it"><svg viewBox="0 0 24 24"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/><rect x="8" y="5" width="8" height="14" rx="2"/></svg></button></div><p class="jcap jcc">Classic springs</p><div class="jin"><div class="jball"><i></i></div><div class="jsl" role="slider" aria-label="Jiggle physics" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Firm</span><span>Soft</span></div><div class="jsm"><p class="jcap">Smart physics</p><div class="jin"><span class="jsp"></span><div class="jsl jsf" role="slider" aria-label="Smart physics firmness" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Firm</span><span>Soft</span></div><div class="jin"><span class="jsp"></span><div class="jsl jxl" role="slider" aria-label="Exaggerate" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Real</span><span>Max</span></div></div></div></div><div class="wcloth"></div></div>`;
     document.body.appendChild(sh); wireJiggle(sh);
     sh.addEventListener('click', e => { if (e.target.closest('.wall')) { store.set('ward_' + current, {}); refreshWardrobe(); return; } if (!e.target.closest('.wp')) closeWardrobe(); });
     sh.addEventListener('change', e => {
+      const mp = e.target.closest('.mpenable');
+      if (mp) { const row = mp.closest('.mprow'), kind = row.dataset.kind, p = store.get('motionphysics_' + current + '_' + kind, { softness: 0.5, enabled: true }); p.enabled = mp.checked; store.set('motionphysics_' + current + '_' + kind, p); avatar.setMotionPhysics(kind, p.softness, p.enabled); row.querySelector('.mpsoft').disabled = !p.enabled; return; }
       const c = e.target.closest('.wsi'); if (!c) return; const off = wardOff(current); if (c.checked) delete off[c.dataset.k]; else off[c.dataset.k] = true; store.set('ward_' + current, off);
       try { navigator.vibrate && navigator.vibrate(8); } catch { }
       const row = c.closest('.wrow'); applyWardrobe(wardList, off); row.classList.toggle('off', !c.checked);
       const on = wardList.filter(p => !off[p.key]).length; sh.querySelector('.wsub').textContent = `${packOf(current).name || 'Her'} · ${on} of ${wardList.length} on`; sh.querySelector('.wall').hidden = on === wardList.length;
+    });
+    sh.addEventListener('input', e => {
+      const range = e.target.closest('.mpsoft'); if (!range) return;
+      const row = range.closest('.mprow'), kind = row.dataset.kind, p = store.get('motionphysics_' + current + '_' + kind, { softness: 0.5, enabled: true });
+      p.softness = Number(range.value); store.set('motionphysics_' + current + '_' + kind, p); avatar.setMotionPhysics(kind, p.softness, p.enabled);
     });
     // pull the panel down to close it
     const wp = sh.querySelector('.wp'), hd = sh.querySelector('.whead'); let y0 = null, dy = 0;
@@ -1528,6 +1539,31 @@ function syncJiggle() {
   w.querySelector('.jv').textContent = e === 'smart' ? 'Smart · ' + EX_WORDS[Math.round(x * 4)] : e === 'both' ? 'Both' : 'Classic · ' + JIG_WORDS[Math.round(v * 4)];
   const xl = w.querySelector('.jxl'); xl.setAttribute('aria-valuenow', Math.round(x * 100)); xl.setAttribute('aria-valuetext', EX_WORDS[Math.round(x * 4)]);
   const sf = w.querySelector('.jsf'); sf.setAttribute('aria-valuenow', Math.round(sv * 100)); sf.setAttribute('aria-valuetext', JIG_WORDS[Math.round(sv * 4)]);
+  // Hair and clothing are a separate set of controls: each character only shows groups its rig can move.
+  const panel = sh.querySelector('.wcloth'), groups = avatar.motionPhysicsSummary || {};
+  const labels = { hair: 'Hair', clothing: 'Skirts & loose clothing', details: 'Ribbons & loose details', accessories: 'Accessories' };
+  const entries = Object.entries(groups).filter(([k, v]) => v.count && labels[k]);
+  const signature = entries.map(([k, v]) => k + ':' + v.count).join('|') || 'none';
+  if (panel.dataset.signature !== signature) {
+    panel.dataset.signature = signature;
+    panel.innerHTML = '<button type="button" class="mphead" aria-expanded="false"><span><b>Hair & clothing physics</b><small class="mpsummary"></small></span><span class="mpchev">⌄</span></button><div class="mpbody"><div class="mprows"></div></div>';
+    panel.classList.remove('open');
+    panel.querySelector('.mphead').addEventListener('click', () => { const open = !panel.classList.contains('open'); panel.classList.toggle('open', open); panel.querySelector('.mphead').setAttribute('aria-expanded', open); });
+    panel.querySelector('.mprows').innerHTML = entries.length ? entries.map(([kind, info]) => {
+      const p = store.get('motionphysics_' + current + '_' + kind, { softness: 0.5, enabled: true });
+      const name = labels[kind];
+      return `<div class="mprow" data-kind="${kind}"><div class="mptxt"><b>${name}</b><small>${info.count} movable bones</small></div><div class="wsw"><input type="checkbox" class="mpenable" ${p.enabled === false ? '' : 'checked'} aria-label="Enable ${name}"><i class="tr"></i><b class="kn"></b></div><input class="mpsoft" type="range" min="0" max="1" step="0.01" value="${p.softness ?? 0.5}" aria-label="${name} softness"></div>`;
+    }).join('') : '<p class="mpempty">No separate hair or loose-clothing rig was detected. Tight, body-weighted clothing stays with the body.</p>';
+  }
+  panel.querySelector('.mpsummary').textContent = entries.length ? entries.map(([k, v]) => labels[k] + ' · ' + v.count).join('  /  ') : 'No movable hair or clothing chains found';
+  for (const [kind] of entries) {
+    const row = panel.querySelector(`.mprow[data-kind="${kind}"]`); if (!row) continue;
+    const p = store.get('motionphysics_' + current + '_' + kind, { softness: 0.5, enabled: true });
+    const check = row.querySelector('.mpenable'), range = row.querySelector('.mpsoft');
+    if (document.activeElement !== check) check.checked = p.enabled !== false;
+    if (document.activeElement !== range) range.value = p.softness ?? 0.5;
+    range.disabled = p.enabled === false;
+  }
 }
 function wireJiggle(sh) {
   const w = sh.querySelector('.wjig'), hd = w.querySelector('.jh'), sl = w.querySelector('.jsl'), ball = w.querySelector('.jball i');

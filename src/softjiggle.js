@@ -19,7 +19,8 @@ const TUNE = {
   chest: { up: 2.2, down: 6.0, side: 3.2, out: 3.8, zeta: 0.22, pivotUp: 0.55, pivotBack: 0.25 },
   glute: { up: 3.4, down: 7.5, side: 4.6, out: 5.2, zeta: 0.3, pivotUp: 0.65, pivotBack: 0.15 },
 };
-const CHEST = /bust|breast|boob|oppai|mune|胸|pecs?(?![a-z])/i;
+const GLUTE = /glute|butt|尻|hip_?jiggle/i;
+  const kindOf = name => GLUTE.test(name) ? 'glute' : 'chest';   // butt bones are sometimes named glute_bust_*, so this test comes first
 export function makeSoftJiggle(THREE) {
   const G = new THREE.Vector3(0, -9.81, 0);
   const STEP = 1 / 120;
@@ -44,7 +45,7 @@ export function makeSoftJiggle(THREE) {
       if (L && R) { fwd.copy(L.getWorldPosition(_v1)).sub(R.getWorldPosition(_v2)).cross(_v3.set(0, 1, 0)); fwd.y = 0; if (fwd.lengthSq() < 1e-8) fwd.set(0, 0, 1); fwd.normalize(); }
       const worldPos = o => o.getWorldPosition(new THREE.Vector3());
       for (const j of roots) {
-        const b = j.bone, parent = b.parent, kind = CHEST.test(b.name) ? 'chest' : 'glute';
+        const b = j.bone, parent = b.parent, kind = kindOf(b.name);
         const core = (kind === 'chest' ? humanoid.upperChest || humanoid.chest : humanoid.hips) || parent;
         const head = worldPos(b);
         // out: from the body's core toward this bone, flat; glutes point backward, breasts forward
@@ -55,7 +56,7 @@ export function makeSoftJiggle(THREE) {
         // size: the bone chain's length, else a guess from the twin on the other side, else 8 cm
         const kid = b.children.find(c => c.isBone);
         let size = kid ? worldPos(kid).distanceTo(head) * 1.6 : 0;
-        if (size < 0.03) { const twin = roots.find(o => o !== j && (CHEST.test(o.bone.name) ? 'chest' : 'glute') === kind); size = twin ? worldPos(twin.bone).distanceTo(head) * 0.55 : 0.08; }
+        if (size < 0.03) { const twin = roots.find(o => o !== j && kindOf(o.bone.name) === kind); size = twin ? worldPos(twin.bone).distanceTo(head) * 0.55 : 0.08; }
         size = Math.max(0.04, Math.min(0.2, size));
         // everything below is kept in the parent bone's space, so it rides along with her body
         const pq = parent.getWorldQuaternion(new THREE.Quaternion()), pqi = pq.clone().invert();
@@ -94,7 +95,9 @@ export function makeSoftJiggle(THREE) {
         gain: 1 + 1.8 * e, jelly: 0.3 + 0.9 * e, squash: 0.1 + 0.15 * e, max: it.size * (0.5 + 1.2 * e),
       };
     }
-    _rest(it) { it.b.position.copy(it.pos0); it.b.quaternion.copy(it.quat0); it.b.scale.copy(it.scl0); }
+    _rest(it) { it.b.position.copy(it.pos0); it.b.quaternion.copy(it.quat0); it.b.scale.copy(it.scl0); this._commit(it); }
+    // Imported (GLB) rigs turn off three.js's automatic matrix updates on their bones, so push the new pose through by hand
+    _commit(it) { it.b.updateMatrix(); it.b.updateMatrixWorld(true); }
     // Call once per frame after the body pose is set (animation applied), before the other spring bones run.
     update(dt) {
       if (!this.active || !(dt > 0)) return;
@@ -156,6 +159,7 @@ export function makeSoftJiggle(THREE) {
       const u = r2.applyQuaternion(_q3.copy(Qp).multiply(it.b.quaternion).invert());   // swing direction in the bone's own axes
       const f = c => 1 + k * (c * c - 0.5 * (1 - c * c));
       it.b.scale.set(it.scl0.x * f(u.x), it.scl0.y * f(u.y), it.scl0.z * f(u.z));
+      this._commit(it);
     }
     // How far each one is shown moved right now, for tests: [{ kind, up, side, out }] in metres
     probe() {

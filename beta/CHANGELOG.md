@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.1 · Jiggle Fix
+- Fix: on imported GLB characters (Lucia and others), turning on Smart physics froze the chest instead of moving it. Their bones don't refresh their position on their own; the physics now pushes each new pose through by hand. Measured on a test GLB under a 4 cm hop: breast tip 6 cm at Real (plain springs: 1 cm), 19 cm at Extreme.
+- Fix: butt bones named glute_bust_* were treated as breasts (pointing forward). They now count as glutes.
+- Fix: the Smart physics switch could get stuck after changing character (it still pointed at the previous model). It now follows whoever is on stage, and hides itself for characters without chest or glute bones.
+
 ## V6.8.0 · Smart Jiggle
 - New (src/softjiggle.js, beta/smart-jiggle.js): a **Smart physics** switch under Jiggle physics in the wardrobe. The chest and glutes now move like soft tissue with weight instead of a flap hinged at the bottom: each bone carries a weighted point that lags behind her body and is pulled back by springs.
 - Tuned from breast-motion research: it moves up and down, side to side and in and out (running traces a figure-of-eight, about half of it vertical; Scurr, White & Hedger, Univ. Portsmouth); it is soft going up and firm going down (spring above rest ~9x softer than below; Cai et al. 2017, J. Biomech); it settles with a damping ratio of ~0.2 (Chen et al. 2013, Ergonomics).

@@ -5,7 +5,7 @@
 // from a high pivot so the top stays firm and the bottom swings, with squash and stretch. This file plugs it into
 // the pinned engine: start.js calls window.__softJig.tick(avatar, dt) each frame, after her pose is set and before
 // the hair and cloth springs run. Settings are kept per character, next to the engine's own Firm/Soft knob.
-import { makeSoftJiggle } from '../src/softjiggle.js?v=680';
+import { makeSoftJiggle } from '../src/softjiggle.js?v=681';
 
 const store = {
   get(k, d) { try { const t = localStorage.getItem('cmp_' + k); return t ? JSON.parse(t) : d; } catch { return d; } },
@@ -15,17 +15,18 @@ const charId = () => { try { return window.__betaChar?.() || ''; } catch { retur
 const smartOf = id => !!store.get('jigsmart_' + id, false), exOf = id => store.get('jigx_' + id, 0), softOf = id => store.get('jiggle_' + id, 0.5);
 const EX_WORDS = ['Real', 'Lively', 'Bold', 'Wild', 'Extreme'];
 
-let SoftJiggle = null, soft = null, vrmFor = null, idFor = null, av = null, shakeAt = null, shk = null;
+let SoftJiggle = null, soft = null, vrmFor = null, idFor = null, av = null, shakeAt = null, shk = null, why = '';
 
 function build(a) {
-  vrmFor = a.vrm; soft = null;
-  const vrm = a.vrm; if (!vrm || !a.jig?.length) return;
+  if (soft && vrmFor !== a.vrm) { try { soft.enable(false); } catch { } }   // never leave the old model's bones switched off
+  vrmFor = a.vrm; soft = null; why = '';
+  const vrm = a.vrm; if (!vrm) return; if (!a.jig?.length) { why = 'no chest or glute bones'; return; }
   if (!SoftJiggle) { const c = a.camera; SoftJiggle = makeSoftJiggle({ Vector3: c.position.constructor, Quaternion: c.quaternion.constructor, Matrix4: c.matrixWorld.constructor }); }
   const raw = n => { try { return vrm.humanoid.getRawBoneNode(n); } catch { return null; } };
   try {
     soft = new SoftJiggle(a.jig.map(x => x.j), vrm.springBoneManager, { hips: raw('hips'), chest: raw('chest'), upperChest: raw('upperChest'), leftUpperLeg: raw('leftUpperLeg'), rightUpperLeg: raw('rightUpperLeg') });
-    if (!soft.items.length) soft = null;
-  } catch (e) { console.warn('smart jiggle', e); soft = null; }
+    if (!soft.items.length) { soft = null; why = 'no chest or glute bones'; }
+  } catch (e) { console.warn('smart jiggle', e); soft = null; why = String(e?.message || e); }
   // the engine's Firm/Soft knob reaches the smart physics too
   if (!a.__smartJigWrapped) { const orig = a.setJiggle.bind(a); a.setJiggle = v => { orig(v); soft?.setSoft(v); }; a.__smartJigWrapped = true; }
   idFor = null; apply();
@@ -35,7 +36,9 @@ function apply() {
   soft.setSoft(softOf(id)); soft.setExaggerate(exOf(id)); soft.enable(smartOf(id));
   sync();
 }
-export function available() { return !!soft; }
+// The model on stage may have changed since the last frame (or this engine skips the physics step for her): catch up
+function ensure() { const a = window.__av; if (a) { av = a; if (a.vrm !== vrmFor) build(a); else if (soft && charId() !== idFor) apply(); } }
+export function available() { ensure(); return !!soft; }
 export function shake() { shakeAt = performance.now(); }
 const show = () => smartOf(charId()) ? shake() : av?.nudge?.();
 
@@ -58,6 +61,7 @@ function tick(a, dt) {
 // ---------- Wardrobe: a Smart physics switch, then Exaggerate (Real … Extreme) and a Shake button
 const HTML = '<div class="jsm"><label class="jrow"><span class="jt"><b>Smart physics</b><small>Real weight: firm on top, soft below, moves every way.</small></span><span class="wsw"><input type="checkbox" class="jsi" aria-label="Smart physics"><i class="tr"></i><b class="kn"></b></span></label><div class="jx"><div class="jxi"><div class="jin"><button type="button" class="jshake" aria-label="Shake her to see it"><svg viewBox="0 0 24 24"><path d="M3 12h2l2-5 3 10 3-12 3 12 2-5h3"/></svg></button><div class="jsl jxl" role="slider" aria-label="Exaggerate" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div><div class="jends"><span>Real</span><span>Extreme</span></div></div></div></div>';
 function sync() {
+  ensure();
   const w = document.querySelector('#wardsheet .wjig'), box = w?.querySelector('.jsm'); if (!box) return;
   const id = charId(), on = !!soft && smartOf(id), x = exOf(id);
   w.classList.toggle('nosmart', !soft); w.classList.toggle('smart', on);
@@ -67,7 +71,7 @@ function sync() {
 function mount() {
   const jbi = document.querySelector('#wardsheet .wjig .jbi'); if (!jbi || jbi.querySelector('.jsm')) return;
   jbi.insertAdjacentHTML('beforeend', HTML); const box = jbi.querySelector('.jsm');
-  box.querySelector('.jsi').addEventListener('change', e => { const id = charId(); store.set('jigsmart_' + id, e.target.checked); apply(); try { navigator.vibrate && navigator.vibrate(8); } catch { } show(); });
+  box.querySelector('.jsi').addEventListener('change', e => { ensure(); const id = charId(); store.set('jigsmart_' + id, e.target.checked); apply(); sync(); try { navigator.vibrate && navigator.vibrate(8); } catch { } show(); });
   box.querySelector('.jshake').addEventListener('click', show);
   const xl = box.querySelector('.jxl'); let step = -1;
   const setX = v => { v = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100; const id = charId(); store.set('jigx_' + id, v); soft?.setExaggerate(v); sync(); const s = Math.round(v * 4); if (s !== step) { if (step >= 0) try { navigator.vibrate && navigator.vibrate(6); } catch { } step = s; } };
@@ -82,7 +86,7 @@ function mount() {
   sync();
 }
 if (typeof window !== 'undefined') {
-  window.__softJig = { tick, shake, available, get state() { return soft; } };
+  window.__softJig = { tick, shake, available, get state() { return soft; }, get why() { return why; } };
   // the wardrobe panel is made the first time it opens; add the controls then, and refresh them on every open
   new MutationObserver(() => { mount(); const sh = document.getElementById('wardsheet'); if (sh && !sh.hidden && sh.__sjSeen !== sh.className) { sh.__sjSeen = sh.className; sync(); } })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });

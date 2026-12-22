@@ -133,6 +133,15 @@ export class Her {
   aimAt(bx, bz, aim, style, ext = 0) { this.shot = { bx, bz, aim, ...this.shotSpot(bx, bz, aim), pull: .05 }; if (style) { this.shot.style = style; this.shot.far = false; this.shot.ext = ext; this.shot.p = stance.spot(style, bx, bz, this.shot.f, this.k, ext); } this.goTo(this.shot.p.x, this.shot.p.z); }
   relax() { this.shot = null; }
 
+  // Down on the shot she keeps still, but she's alive: her chest rises and falls, her shoulders a little with it, and her head stays
+  // on the line. Breaths are never quite the same. As she draws back to hit she holds it, and lets it go after the ball is away.
+  breathe(s, L, dt) {
+    const b = this.br ??= { t: 0, k: 0 }, n = this.n, focus = s?.focus ? .12 : 1; b.k += (focus - b.k) * Math.min(1, dt * (focus < b.k ? 2.6 : 1.4)); b.t += dt * (.27 + .035 * Math.sin(this.t * .37)) * (.35 + .65 * b.k);
+    const c = b.t % 1, air = c < .42 ? smooth(c / .42) : 1 - smooth(Math.min(1, (c - .42) / .5)), a = (air - .45) * b.k * L * (.88 + .12 * Math.sin(this.t * .61)); this.air = a;
+    const up = (k, x, z = 0) => { const o = n[k] || this.vrm.humanoid.getNormalizedBoneNode(k); if (o) { tE.set(x * this.S, 0, z * this.S); o.quaternion.multiply(tQ.setFromEuler(tE)); } };
+    const list = ['spine', 'chest', 'upperChest'].filter(k => n[k]); list.forEach((k, i) => up(k, -a * .036 * (i + 1) / (list.length * (list.length + 1) / 2))); up('neck', a * .014); up('head', a * .022); up('leftShoulder', 0, a * .05); up('rightShoulder', 0, -a * .05);
+  }
+
   // ---------- body
   e(n, x, y, z, k = 1) { const b = this.n[n] || this.vrm.humanoid.getNormalizedBoneNode(n); if (!b) return; tE.set(x * this.S, y, z * this.S); tQ.setFromEuler(tE); k >= 1 ? b.quaternion.copy(tQ) : b.quaternion.slerp(tQ, k); }
   dirTo(node, rest, dir) { tQ.setFromUnitVectors(tV.copy(rest).applyQuaternion(this.q0), dir).multiply(this.q0); node.parent.getWorldQuaternion(tQ2).invert(); node.quaternion.copy(tQ2.multiply(tQ)); node.updateWorldMatrix(false, true); }
@@ -182,8 +191,11 @@ export class Her {
     this.stepK = clamp((this.stepK || 0) + (this.turning && Math.abs(this.yawV) > .25 ? dt * 2.5 : -dt * 2.5), 0, 1); this.stepT = this.stepK > 0 ? (this.stepT || 0) + dt : 0;
 
     // base pose: motion-captured idle, or a simple standing pose until it has loaded
-    const ta = this.talker; if (ta) { ta.performing = moving > 0 || L > 0 || !!A || this.moveK > .25; this.G.restore(ta); }
-    if (this.cur) { this.mixer.update(dt); if (ta) this.G.update(ta, dt); }
+    const ta = this.talker; if (ta) { ta.performing = moving > 0 || L > 0 || !!A || this.moveK > .25; }
+    // The player only writes a bone when the recording moves it. What was laid over it last frame has to come off first, or a bone that
+    // is held still for a moment gets bent twice (a foot that jumps up).
+    if (this.clean) for (const [b, q, v] of this.clean) { b.quaternion.copy(q); if (v) b.position.copy(v); } if (ta) this.G.restore(ta);
+    if (this.cur) { this.mixer.update(dt); this.clean ??= Object.values(this.vrm.humanoid.normalizedHumanBones).map(b => [b.node, Q(), b.node === n.hips ? V() : null]); for (const [b, q, v] of this.clean) { q.copy(b.quaternion); v?.copy(b.position); } if (ta) this.G.update(ta, dt); }
     else { this.e('spine', Math.sin(t * 1.5) * .012, .05, .05); this.e('leftUpperArm', -.3, .1, -1.15); this.e('leftLowerArm', -.1, .4, 0); this.e('rightUpperArm', -.3, -.1, 1.15); this.e('rightLowerArm', -.1, -.4, 0); this.e('leftUpperLeg', 0, 0, .05); this.e('rightUpperLeg', 0, 0, -.05); }
     if (this.moveK > 0 && this.moves) {
       if (T) { const G = T.p.seg[T.i] || T.p.seg.at(-1); this.read(G.c, T.t, G.m, this.P1); this.kind = G.c; if (T.prev && T.fade < 1) { this.read(T.prev.c, T.prev.t, T.prev.m, this.P2); const e = smooth(T.fade); for (const b in this.P1) if (b.length > 1 && this.P2[b]?.isQuaternion) this.P1[b].copy(tQ2.copy(this.P2[b]).slerp(this.P1[b], e)); this.P1.x = this.P2.x + (this.P1.x - this.P2.x) * e; this.P1.y = this.P2.y + (this.P1.y - this.P2.y) * e; } }
@@ -199,6 +211,7 @@ export class Her {
       for (const k of parts) this.e(k, b, 0, 0, L); this.e('neck', -.5, 0, 0, L); this.e('head', -.52, 0, 0, L);
       this.e('leftUpperLeg', -.52, 0, .06, L); this.e('leftLowerLeg', .32, 0, 0, L); this.e('rightUpperLeg', .02, 0, -.1, L); this.e('rightLowerLeg', .08, 0, 0, L); this.e('leftFoot', -.1, 0, 0, L); this.e('rightFoot', -.3, 0, 0, L);
     }
+    if (L > 0) this.breathe(S0, L, dt);
     // Her head follows what she looks at, as far as a neck goes: 45 degrees to either side, less up and down. What is behind her she lets go.
     { const G = this.gaze.position, dx = G.x - p.x, dz = G.z - p.z, a = gap(this.yaw, Math.atan2(dx, dz)), u = Math.atan2(G.y - this.headH, Math.max(.25, Math.hypot(dx, dz))), see = 1 - THREE.MathUtils.smoothstep(Math.abs(a), 1.9, 2.5), free = see * (1 - L * .92) * (1 - (A ? A.k : 0)), q = Math.min(1, dt * (this.toYou ? 4.5 : 3.2));
       this.hy = (this.hy || 0) + (clamp(a, -.785, .785) * free - (this.hy || 0)) * q; this.hu = (this.hu || 0) + (clamp(u, -.42, .4) * free - (this.hu || 0)) * q;

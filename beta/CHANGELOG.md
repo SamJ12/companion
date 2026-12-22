@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.16 · Breathe
+She breathes while she concentrates on the shot, and holds her breath for the hit. After every match she says something about how it went while she celebrates or sulks, and the question about another round waits until she is done. Fixed: her foot could flick up for a split second while she was aiming.
+
 ## V6.10.15 · Stand Tall
 She holds her stick upright like a spear, standing and walking, and tips it straight down into the shot. No more flip. New medium hit animation in her turns, with two practice strokes and a follow-through. The stick stays clear of her body and the table far better than before.
 

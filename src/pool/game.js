@@ -126,6 +126,7 @@ async function herTurn() {
   if (her.lean > 0 || her.take) { follow = null; her.relax(); while (id === runId && (her.lean > 0 || her.take)) await new Promise(r => setTimeout(r, 30)); if (id !== runId) return; }   // first she comes all the way up from the last one
   herShot = s; strut(); her.aimAt(c.x, c.z, s.aim, fit); const l = stance.lift(wallBack(s.aim), fit), over = tiltFor(s.aim); her.shot.tilt = over > .241 ? Math.max(over, l.tilt) : l.tilt; her.shot.up = l.up; her.shot.pull = .03; herT = 0;
 }
+let herBad = false;                                         // whatever goes wrong with one body, the picture and the match go on
 let herShot = null, herT = 0, follow = null;               // follow: her cue after the hit, until she straightens up
 function herTick(dt) {
   if (follow) { if (her.shot !== follow.q) follow = null; else { follow.t += dt; follow.q.pull = stance.pull(follow.t, follow.p); if (follow.t > stance.HIT + .35) follow.q.focus = false; if (follow.t > stance.HIT + 1.05) { follow = null; her.relax(); } } }
@@ -389,7 +390,7 @@ function frame(dt) {
   toYou = her.lips || talk.reading || host?.mic?.() ? .8 : toYou - dt; her.toYou = toYou > 0;
   if (her.toYou || phase === 'over' || phase === 'menu' || (phase === 'aim' && T % 9 < 1.7)) her.gazeTo.copy(cam.position); else if (c.s === 2) her.gazeTo.set(0, BED, 0); else her.gazeTo.set(c.x, BED, c.z);
   her.look = phase === 'intro' ? tmp.set(her.root.position.x + 9, 0, her.root.position.z) : phase === 'over' ? tmp.set(her.root.position.x + Math.sin(her.yaw), 0, her.root.position.z + Math.cos(her.yaw)) : phase === 'menu' ? cam.position : tmp.set(0, 0, clamp(her.root.position.z, -.3, .3));
-  glide(dt); markT += dt; mark.visible = markT < .55; if (mark.visible) { const k = markT / .55; mark.scale.setScalar(R * (1.2 + 1.5 * (1 - (1 - k) ** 3))); mark.material.opacity = .85 * (1 - k); } her.update(dt || 1e-4); guide(); cuePose(dt); draw(dt); dock();
+  glide(dt); markT += dt; mark.visible = markT < .55; if (mark.visible) { const k = markT / .55; mark.scale.setScalar(R * (1.2 + 1.5 * (1 - (1 - k) ** 3))); mark.material.opacity = .85 * (1 - k); } try { her.update(dt || 1e-4); } catch (e) { if (!herBad) console.warn('her', e); herBad = true; } guide(); cuePose(dt); draw(dt); dock();
   free(dt); if (!placing) target(); moveCam(dt); if (shake > .01) { shake *= Math.exp(-dt * 9); cam.position.y += Math.sin(T * 70) * .012 * shake; cam.rotateZ(Math.sin(T * 53) * .004 * shake); }
   scene.environmentIntensity = .5 - .38 * clamp((cam.position.y - 1.9) / 1.5, 0, 1);
   if ((noteT -= dt) <= 0) $('#note').classList.remove('on');

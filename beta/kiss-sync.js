@@ -7,7 +7,7 @@
 // - onMoment(fn): something to do at the kiss (hearts)
 // - busy: true while a level-up celebration runs (replies wait for it instead of cutting it off)
 const KISS = 'gesture_blow_kiss';
-const AT = .42, HOLD_AT = .40, LATE = .62, MAX_HOLD = 2500;
+const AT = .205, HOLD_AT = .19, LATE = .3, MAX_HOLD = 2500;   // V6.12.4: the new kiss: both hands at her lips from 0.55 s, they let go at 0.85 s
 
 const K = { waiters: [], calls: [], armed: false, voiceOn: false, act: null, fired: false, held: 0, busy: false };
 
@@ -40,7 +40,7 @@ function fire() {
   const w = K.waiters.splice(0), c = K.calls.splice(0);
   w.forEach(r => r()); c.forEach(f => { try { f(); } catch { } });
 }
-function pause() { K.held = performance.now(); K.act?.setEffectiveTimeScale(0); }
+function pause() { K.held = performance.now(); K.act?.setEffectiveTimeScale(.05); }   // nearly still, not frozen (a full stop also counted as "not running", which let go at once)
 function resume() { if (!K.held) return; K.held = 0; K.armed = false; K.act?.setEffectiveTimeScale(1); }
 
 function tick() {

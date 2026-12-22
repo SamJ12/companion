@@ -13,7 +13,8 @@ import * as gestures from './gesture-bank.js?v=631';
 import * as stanceFlow from './stance-flow.js?v=6724';
 import * as body from './conversation.js?v=61013';
 import * as motion from './performance.js?v=6720';
-import './kiss-sync.js?v=660';
+import './blow-kiss.js?v=61204';
+import './kiss-sync.js?v=61204';
 import './daily.js?v=61203';
 import './game-hub.js?v=61203';
 import './together.js?v=61203';
@@ -26,10 +27,10 @@ import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6104';
 import './smart-circles.js?v=6104';
 import './cloth-cover.js?v=6200';
-import './smart-jiggle.js?v=6120';
+import './smart-jiggle.js?v=61204';
 import './hero-keep.js?v=689';
 import './text-motion.js?v=61014';
-import './pool-host.js?v=61203';
+import './pool-host.js?v=61204';
 import './smart-bubbles.js?v=6107';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
@@ -184,6 +185,10 @@ async function launch() {
   replace('update(){let e=this.fixedDt!=null?', 'update(){if(this.studioDraft?.frozen && this.vrm===this.studioDraft.model){this.clock.getDelta();return betaMotion.frozenFrame(this,Go)}let e=this.fixedDt!=null?');
   replace('window.__av=we;', 'window.__av=we;we.studioId=()=>_e;we.studioHome=()=>Rn("home");we.studioLoading=()=>Rr;');
   replace('var m2="1797109190"','var m2="beta-1"');
+  // V6.12.4: Sam's own blown kiss (blow-kiss.js): the clip, her hands fitted to her face, and the pucker on its own moment
+  replace('.map(r=>"anims/"+r+".json")', '.map(r=>r==="gesture_blow_kiss"?"beta/gestures/blow-kiss.json":"anims/"+r+".json")');
+  replace('this.updateBaseIdle(),this.idleClip&&this.play(this.idleClip,0)', 'window.__blowKiss?.fit(this),this.updateBaseIdle(),this.idleClip&&this.play(this.idleClip,0)');
+  replace('I=T(.18,.32,M)*(1-T(.5,.62,M)),F=T(.55,.7,M)*(1-T(.85,1,M))', 'I=T(.03,.13,M)*(1-T(.24,.34,M)),F=T(.32,.44,M)*(1-T(.85,1,M))');
   // V6.6 In Sync: the kiss sound comes from the animation's own clock, and big moments never cut each other off.
   replace('De=new Nd(we);','De=new Nd(we);window.__voice=De;');
   replace('var Ms=null;function Bv(){','window.__reply=Fn;window.__levelUp=O2;var Ms=null;function Bv(){');
@@ -386,7 +391,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.12.3 · Full Heart';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.12.4 · Your Kiss';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

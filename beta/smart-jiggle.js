@@ -19,9 +19,10 @@ const store = {
   set(k, v) { const t = JSON.stringify(v); mem().set(k, t); try { localStorage.setItem('cmp_' + k, t); } catch { } save(); },
 };
 const DB_KEY = 'settings/jiggle';
-let saveT = 0;
+let saveT = 0, ready = false;
 function save() {   // every jiggle setting (ours and the engine's Firm/Soft) in one record, a moment after the last change
-  clearTimeout(saveT); saveT = setTimeout(() => {
+  clearTimeout(saveT); if (!ready) return;   // not before the saved ones are back, or it would write over the other characters' settings
+  saveT = setTimeout(() => {
     const all = {}; for (const [k, t] of mem()) if (/^jig/.test(k)) all[k] = t;
     records('readwrite', s => s.put(all, DB_KEY)).catch(() => { });
   }, 400);
@@ -30,7 +31,7 @@ records('readonly', s => s.get(DB_KEY)).then(all => {   // bring back what was s
   if (!all || typeof all !== 'object') return;
   const m = mem(); for (const [k, t] of Object.entries(all)) if (!m.has(k) && typeof t === 'string') m.set(k, t);
   idFor = null; sync();
-}).catch(() => { });
+}).catch(() => { }).finally(() => { ready = true; save(); });
 const charId = () => { try { return window.__betaChar?.() || ''; } catch { return ''; } };
 const ENGINES = ['classic', 'smart', 'both'];
 const isShibu = () => { const m = window.__av?.vrm?.meta; return /shibu/i.test((m?.title || '') + (m?.name || '')); };   // also when her file is imported under another name

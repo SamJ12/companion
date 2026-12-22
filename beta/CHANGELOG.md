@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.12.4 · Your Kiss
+- Blown kiss: Sam's own animation (made with Text to Animation) replaces the old one everywhere she blows a kiss.
+  Her hands are fitted once to each character's own face, with natural fingers. The "mwah", hearts and pucker follow the new moment, and she really waits at her lips when her voice is late.
+- Pool Night: characters without finger bones (Eve) no longer freeze the game on their turn.
+- Jiggle settings: saved per character, and a change made right after opening the app can't overwrite the others.
+
 ## V6.12.3 · Full Heart
 - The heart in the games menu opens today's tasks: four a day with each character, from a list of 120 (pool, dance, Mind Cards, talking, things to do in her world). The app ticks them off by itself and the heart fills with red. Tap a task to start it. New ones at midnight, nothing from the last days again.
 - Tasks bring 3, 5 or 8 XP, all four together 10 more, and up to 20 for days in a row. Points and a small note arrive once you are back with her.

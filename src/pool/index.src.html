@@ -61,26 +61,24 @@ body[data-tone=dark] #side .glass{background:rgba(22,22,27,.42);backdrop-filter:
 #hint{position:fixed;left:70px;right:70px;bottom:calc(94px + var(--bot));margin:0;font-size:14.5px;text-align:center;text-shadow:var(--halo);pointer-events:none}
 #note{position:fixed;left:50%;top:21%;transform:translate(-50%,8px);opacity:0;transition:opacity .35s,transform .6s var(--out);display:grid;gap:4px;text-align:center;pointer-events:none;width:90%;text-shadow:var(--halo)}
 #note.on{opacity:1;transform:translate(-50%,0)}#note b{font-weight:600;font-size:28px;line-height:1.1;letter-spacing:-.01em}#note span{font-size:15.5px;opacity:.85}
-#bub{position:fixed;left:0;top:0;width:max-content;max-width:210px;border-radius:19px;padding:9px 15px;font-size:14.5px;line-height:1.3;opacity:0;transition:opacity .25s;pointer-events:none;background:var(--sheet)}#bub.on{opacity:1}.title #bub{display:none}
 </style>
 <div id="side"><div id="views" class="seg glass" role="group" aria-label="Camera view"></div><button id="gear" class="glass" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>
 <div id="pow" class="off" role="slider" tabindex="0" aria-label="Shot power. Pull down and let go to shoot" aria-valuemin="0" aria-valuemax="100" aria-orientation="vertical"><canvas></canvas></div>
-<button id="spin" class="off"><i></i></button><p id="hint"></p><div id="note" role="status"></div><div id="bub" class="glass" role="status"></div>
+<button id="spin" class="off"><i></i></button><p id="hint"></p><div id="note" role="status"></div>
 
 <style>
 #talk{position:fixed;right:14px;bottom:calc(27px + var(--bot) + var(--kb,0px));height:44px;width:44px;border-radius:22px;display:flex;align-items:center;overflow:hidden;z-index:3;transition:width .5s var(--spring),bottom .25s var(--out),opacity .5s}
-body[data-tone=dark] #talk{background:rgba(22,22,27,.5);backdrop-filter:blur(20px) saturate(80%);-webkit-backdrop-filter:blur(20px) saturate(80%)}body:has(#sheet:not([hidden])) #talk,body:has(#end:not([hidden])) #talk{opacity:0;pointer-events:none}body:has(#you.on) #hint{opacity:0}#talk.open{width:min(calc(100% - 28px),420px)}
+body[data-tone=dark] #talk{background:rgba(22,22,27,.5);backdrop-filter:blur(20px) saturate(80%);-webkit-backdrop-filter:blur(20px) saturate(80%)}body:has(#sheet:not([hidden])) #talk,body:has(#end:not([hidden])) #talk{opacity:0;pointer-events:none}#talk.open{width:min(calc(100% - 28px),420px)}
 #talk button{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:50%}#talk svg{width:20px;height:20px}#tb{position:absolute;right:0;top:0;transition:opacity .25s,transform .45s var(--spring)}.open #tb{opacity:0;pointer-events:none;transform:scale(.6)}
 #talk:not(.open)>:not(#tb){opacity:0;pointer-events:none}#talk>:not(#tb){transition:opacity .3s .1s}#shut svg{width:15px;height:15px;opacity:.6}
 #say{flex:1;height:42px;border:0;background:none;color:inherit;font:500 16px system-ui,-apple-system,sans-serif;outline:0;padding:0 2px;-webkit-user-select:text;user-select:text}#say::placeholder{color:var(--dim);text-overflow:ellipsis}
 #mic{margin-right:1px;background:var(--blob);transform:scale(.86);transition:background .3s,transform .3s var(--spring)}#mic .s{display:none}.has #mic .s{display:block}.has #mic .m{display:none}.has #mic{background:var(--ink);color:#0d0d10}[data-tone=light] .has #mic{color:#fff}
 .live #mic{background:#ff5a7d;color:#fff;animation:pulse 1.3s ease-in-out infinite}@keyframes pulse{50%{transform:scale(.98);box-shadow:0 0 0 7px rgba(255,90,125,.18)}}
 body:has(#talk.open) #spin{opacity:0;pointer-events:none}body:has(#talk.open) #hint{opacity:0}
-#you{position:fixed;right:14px;bottom:calc(96px + var(--bot));max-width:min(70%,280px);padding:9px 15px;border-radius:19px;font-size:14.5px;line-height:1.3;background:var(--ink);color:#0d0d10;opacity:0;transform:translateY(8px);transition:opacity .3s,transform .45s var(--out);pointer-events:none}[data-tone=light] #you{color:#fff}#you.on{opacity:.94;transform:none}
 #small{position:fixed;left:24px;right:24px;top:calc(74px + var(--top));text-align:center;font-size:13.5px;opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:var(--halo)}#small.on{opacity:.85}
 </style>
 <div id="talk" class="glass" hidden><button id="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><input id="say" type="text" autocomplete="off" enterkeyhint="send" aria-label="Say something"><button id="mic" aria-label="Talk or send"><svg class="m" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg class="s" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button><button id="tb" aria-label="Talk to her"><svg viewBox="0 0 24 24"><path d="M20.5 11.6c0 4.2-3.8 7.4-8.5 7.4-1 0-2-.15-2.9-.42L4.2 20l1.3-3.7a6.9 6.9 0 0 1-2-4.7C3.5 7.4 7.3 4.2 12 4.2s8.5 3.2 8.5 7.4z"/></svg></button></div>
-<div id="you" role="status"></div><div id="small" role="status"></div>
+<div id="small" role="status"></div>
 
 <style>
 /* opening titles: black and white until you start */

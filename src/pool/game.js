@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as P from './physics.js';
 import * as S3 from './scene.js';
 import { Her } from './her.js';
-import { play, unlock, sound, darkShot } from './sound.js';
+import { play, unlock as open, sound, darkShot, cut as unplug } from './sound.js';
 import { drawMeter, TRAVEL } from './meter.js';
 import { Talk } from './talk.js';
 
@@ -36,12 +36,10 @@ const LINES = {
   youFoul: ['Foul! Ball in hand for me.', 'I\'ll take that, thanks.'], foul: ['Oops. That\'s a foul.', 'Oh no. Ball in hand for you.'],
   win: ['I win! Rematch?', 'And that\'s the frame!'], lose: ['You got me. Again?', 'Okay, you earned that one.'], eight: ['Only the 8 left. Don\'t choke.', 'It\'s the 8. No pressure.'], her8: ['Just the 8 ball now.', 'Last one. Hold your breath.']
 };
-let bubT = 0;
-// she speaks: aloud in the app (the bubble comes with her voice), as a bubble alone everywhere else
-const bubble = (t, sec) => { $('#bub').textContent = t; bubT = sec; $('#bub').classList.add('on'); };
+// she speaks aloud, never in writing
+const unlock = () => open(host?.wake?.()); addEventListener("pagehide", unplug);
 const talk = new Talk(host, () => phase !== 'menu' && phase !== 'intro' && !leaving); talk.voice = O.voice; let leaving = false;
-function say(k, mood = 'happy', chance = 1) { if (hush || Math.random() > chance || !her.vrm) return false; const t = pick(LINES[k]); her.setMood(mood, 2.4 + t.length * .05); if (talk.app && talk.voice) { if (talk.busy || talk.quiet < 4) return false; talk.say(t, mood); return true; } bubble(t, 1.5 + t.length * .055); her.talk(Math.min(2.4, t.length * .06)); return true; }
-if (host) { host.line = t => { bubble(String(t).replace(/\[[^\]]*\]|\*[^*]*\*/g, '').trim(), 12); }; host.over = () => { bubT = Math.min(bubT, 1.1); }; }
+function say(k, mood = 'happy', chance = 1) { if (hush || Math.random() > chance || !her.vrm || !talk.app || !talk.voice || talk.busy || talk.quiet < 3) return false; const t = pick(LINES[k]); her.setMood(mood, 2.4 + t.length * .05); talk.say(t, mood); return true; }
 // what she knows about the match while you two talk
 const ballsOf = w => { const g = S.groups[w]; return !g ? 'no group yet' : onEight(w) ? 'only the 8 ball left' : `${P.left(balls, g)} ${g === 'lo' ? 'solids' : 'stripes'} left`; };
 const situation = () => `You (${NAME}) and they are playing 8-ball pool against each other, level ${LEVELS[O.level].toLowerCase()}. ${phase === 'over' ? 'The match just ended.' : S.brk ? 'The break is next.' : `It is ${S.turn === 'you' ? 'their' : 'your'} turn.`} You: ${ballsOf('her')}. They: ${ballsOf('you')}. Matches won: they ${O.frames.you}, you ${O.frames.her}.`;
@@ -66,7 +64,7 @@ const seen = { shot: false };
 let streak = 0, misses = 0, raged = false;
 const strut = () => { const g = S.groups, lead = g.her ? P.left(balls, g.you) - P.left(balls, g.her) : 0; her.style = (streak >= 2 || lead >= 2) && Math.random() < .7 ? 'sexy' : 'walk'; };
 const hurts = r => !raged && O.calm > 1 && Math.random() < .5 && (onEight('her') || (r.foul && S.groups.you && P.left(balls, S.groups.you) < P.left(balls, S.groups.her)) || misses >= 3);
-const rage = full => { const m = her.rage(full); if (!m) return false; raged = true; O.calm = 0; madAt = [m.x, m.z, m.yaw]; const p = her.root.position; madEye.set(p.x, 0, p.z); after(.35, () => setCine('mad')); her.setMood('angry', 5); $('#bub').classList.remove('on'); bubT = 0; return true; };
+const rage = full => { const m = her.rage(full); if (!m) return false; raged = true; O.calm = 0; madAt = [m.x, m.z, m.yaw]; const p = her.root.position; madEye.set(p.x, 0, p.z); after(.35, () => setCine('mad')); her.setMood('angry', 5); return true; };
 const calmed = fn => { const tick = () => her.busy ? after(.12, tick) : fn(); after(.3, tick); };
 let madAt = null; const madEye = V(0, 0, 0); her.onSlam = p => { const e = ear(p.x, p.z); play('rail', 5.5, e); play('cue', 5, e); play('hit', 1.6, e, .11); play('cue', 1.6, e, .2); shake = 1; try { navigator.vibrate?.([30, 40, 15]); } catch { } }; let shake = 0;
 const store = save;
@@ -268,7 +266,7 @@ function frame(dt) {
   if (introOn) { introOn.t += dt / 1.75; introK = Math.min(1, introOn.t); $('#bg').style.backgroundPositionX = O.bg === 'app' && appBg.img ? '' : `${Math.round(4.6 * introK ** 3 / 2.55 * innerHeight / 2 / Math.tan(cam.fov * PI / 360) * .4)}px`; black.style.transition = 'none'; black.style.opacity = clamp((introK - .5) / .42, 0, 1); if (introK >= 1) { $('#bg').style.backgroundPositionX = ''; black.style.opacity = ''; black.classList.add('on'); introOn.r(); introOn = null; } }
   if (phase === 'roll') { rollT += dt; let t = 0, d = 1; while (t < dt && (d = P.advance(balls, ev, clock))) t += d; for (; seenEv < ev.length; seenEv++) { const e = ev[seenEv]; play(e.k, e.v, e.k === 'pot' ? ear(P.POCKETS[e.p].x, P.POCKETS[e.p].z) : ear(e.x, e.z)); if (e.k === 'pot') hud(); } if (!d && rollT > .5) rolled(); }
   talk.tick(dt); her.lips = host?.mouth?.() || null;
-  if (phase === 'aim' && !paused && talk.quiet > 15 && !quietAsk) { quietAsk = true; if (!talk.wants({ calm: true })) after(5, () => quietAsk = false); else talk.remark(`${situation()} They are taking their time over a shot, and it has been quiet for a while.`, { calm: true }).finally(() => after(9, () => quietAsk = false)); }
+  if (phase === 'aim' && !paused && talk.quiet > 11 && !quietAsk) { quietAsk = true; if (!talk.wants({ calm: true })) after(5, () => quietAsk = false); else talk.remark(`${situation()} They are taking their time over a shot, and it has been quiet for a while.`, { calm: true }).finally(() => after(9, () => quietAsk = false)); }
   herTick(dt); for (const w of [...wait]) if ((w.t -= dt) <= 0) { wait.splice(wait.indexOf(w), 1); if (w.id === runId) w.fn(); }
   // she watches the ball that matters, or you
   const c = cueBall(); if (phase === 'roll' || phase === 'her') her.gazeTo.set(c.x, BED, c.z); else her.gazeTo.copy(cam.position); her.look = phase === 'intro' ? tmp.set(her.root.position.x + 9, 0, her.root.position.z) : phase === 'over' || cine === 'end' || phase === 'menu' ? cam.position : tmp.set(c.x, 0, c.z);
@@ -277,7 +275,6 @@ function frame(dt) {
   cam.position.lerpVectors(from.p, to.p, k); cam.quaternion.slerpQuaternions(from.q, to.q, k); cam.fov = from.f + (to.f - from.f) * k; cam.updateProjectionMatrix(); if (shake > .01) { shake *= Math.exp(-dt * 9); cam.position.y += Math.sin(T * 70) * .012 * shake; cam.rotateZ(Math.sin(T * 53) * .004 * shake); }
   scene.environmentIntensity = .5 - .38 * clamp((cam.position.y - 1.9) / 1.5, 0, 1);
   if ((noteT -= dt) <= 0) $('#note').classList.remove('on');
-  const bub = $('#bub'); if ((bubT -= dt) <= 0) bub.classList.remove('on'); else if (her.vrm) { const h = her.n.head.getWorldPosition(tmp2), [x, y, z] = onScreen(h.x, h.y + .28 * her.k, h.z), vis = z < 1 && x > -60 && x < innerWidth + 60; bub.style.transform = `translate(-50%,-100%) translate(${clamp(vis ? x : innerWidth / 2, 110, innerWidth - 110)}px,${clamp(vis ? y : 190, 150, innerHeight * .6)}px)`; }
   renderer.render(scene, cam);
 }
 let quietAsk = false; const tmp = V(0, 0, 0), tmp2 = V(0, 0, 0);
@@ -304,13 +301,12 @@ const musicRow = () => { $('#rmusic').hidden = !host?.music?.has(); if (host?.mu
 {
   const box = $('#talk'), inp = $('#say'), mic = $('#mic'), openT = v => { box.classList.toggle('open', v); $('#tb').setAttribute('aria-expanded', v); inp.tabIndex = mic.tabIndex = $('#shut').tabIndex = v ? 0 : -1; if (!v) { inp.blur(); inp.value = ''; box.classList.remove('has'); if (host?.mic?.()) host.app()?.mic(); } };
   box.hidden = !host?.app?.(); $('#tb').onclick = () => { unlock(); play('tap'); openT(true); }; $('#shut').onclick = () => openT(false);
-  const sendIt = () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; box.classList.remove('has'); openT(false); mine(t); talk.send(t); };
-  let mineT = 0; const mine = t => { $('#you').textContent = t; $('#you').classList.add('on'); clearTimeout(mineT); mineT = setTimeout(() => $('#you').classList.remove('on'), 2600 + t.length * 30); };
+  const sendIt = () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; box.classList.remove('has'); openT(false); talk.send(t); };
   inp.oninput = () => box.classList.toggle('has', !!inp.value.trim()); inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); sendIt(); } if (e.key === 'Escape') openT(false); };
   mic.onclick = () => { unlock(); if (inp.value.trim()) return sendIt(); talk.touch(); host.app()?.mic(); };
   let live = false, heard = '', note = ''; if (host?.app) setInterval(() => {
     const now = host.mic(), h = now ? host.heard() : ''; if (h && !/^(Listening|Tap )/.test(h)) heard = h; box.classList.toggle('live', now); if (now) { talk.touch(); inp.placeholder = heard || 'Listening…'; if (!live) { heard = ''; inp.blur(); } }
-    else if (live) { inp.placeholder = `Say something to ${NAME}`; if (heard) { mine(heard); setTimeout(() => openT(false), 250); } heard = ''; } live = now;
+    else if (live) { inp.placeholder = `Say something to ${NAME}`; if (heard) setTimeout(() => openT(false), 250); heard = ''; } live = now;
     const n = host.notice(); if (n && n !== note && !/^Got it/.test(n)) small(n); note = n;
     const kb = host.keyboard(); box.style.setProperty('--kb', kb + 'px'); if (kb && document.activeElement === inp) try { parent.scrollTo(0, 0); } catch { }
   }, 160); inp.placeholder = `Say something to ${NAME}`; openT(false);

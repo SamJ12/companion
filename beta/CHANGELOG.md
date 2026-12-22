@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.9 · Out Loud
+- Pool Night: her voice and your music now work on every phone. The backup mode for phones short on memory had neither; it now keeps the whole app (voice, brain, music) and only takes her out of the app's scene.
+- Voice, music and ball sounds share one sound output, woken by every tap and looked after while you play.
+- A phone that clears the app away in the background no longer ends up in the backup mode.
+- No more speech bubbles at the table: she only speaks aloud. She talks from the start of the match, and more often.
+
 ## V6.10.8 · Table Talk
 - Pool Night: she talks at the table in her own voice, through the app's own brain and memory. She comments on the game, mutters, teases, or carries on the conversation you had before. Afterwards she remembers the game.
 - Small talk button in the bottom corner: opens a slim bar for typing or speaking.

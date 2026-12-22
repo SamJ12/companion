@@ -2,7 +2,7 @@
 // what about: the shot that just happened, the conversation you two were having, or a mutter to herself. Never a stream of
 // remarks: she leaves room, and never talks over you.
 export class Talk {
-  constructor(host, on) { this.h = host; this.on = on; this.at = 0; this.ai = 0; this.busy = false; this.n = 0; this.kinds = []; this.t = 0; this.voice = true; }
+  constructor(host, on) { this.h = host; this.on = on; this.at = -60; this.ai = -60; this.busy = false; this.n = 0; this.kinds = []; this.t = 0; this.voice = true; }
   get app() { return this.h?.app?.() || null; }
   get smart() { const b = this.app?.brain?.(); return !!b && b !== 'demo'; }
   get quiet() { return this.t - this.at; }              // seconds since anyone spoke
@@ -15,7 +15,7 @@ export class Talk {
   // would she say something of her own right now? (decided at once, so a stock line can step in when not)
   wants({ big = false, calm = false } = {}) {
     if (!this.smart || !this.voice || this.busy || this.h.mic() || this.app.busy()) return false;
-    return this.quiet > (big ? 4 : 9) && this.t - this.ai > (big ? 10 : 20) && Math.random() < (big ? .85 : calm ? .8 : .55);
+    return this.quiet > (big ? 3 : 6) && this.t - this.ai > (big ? 8 : 13) && Math.random() < (big ? .9 : calm ? .85 : .65);
   }
   /* Something happened (or it has been quiet). Ask wants() first. */
   async remark(what, { big = false, calm = false } = {}) {

@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.4 · Smart Circles
+- The mood pill, Game on and the wardrobe now rest as three matching 44 px circles (beta/smart-circles.js). At launch the two pills open with their words, stay long enough to read, then roll up into their icons; starting to talk rolls them up early.
+- Mood: tap for its line, tap again for everything; left alone it goes back step by step. New words open the line by themselves.
+- Game on: one tap always opens the games. Coming back from them it is open for a moment, then rolls up.
+- Only one is open at a time, and the lower two slide down while the full mood panel is open. The icons never move.
+- The mood pill no longer measures itself on every frame of its own animation.
+- Branch: beta-v6.10.4-smart-circles.
+
 ## V6.10.3 · Pool Night Noir
 - New opening: the camera slides straight off to the left, slowly and then faster, into black. A shot is heard in the dark, "Preparing the table", then the titles: **Pool Night, with** whoever is on stage, in old New York theatre lettering, the camera drifting round the table in black and white. Pick a ball for the difficulty (1 Easy, 3 Medium, 8 Hard); colour floods in when you start.
 - No 3D room any more: the table stands on the background you have in the app, your own pictures included.
@@ -11,7 +19,7 @@ Newest first. Every release gets a line here, and its branch.
 - The app page is built from src/pool/index.src.html (`npm run build:pool`).
 
 ## V6.10.2 · Picture to Pose
-- Text to Animation, the pose editor and From picture (V6.9.0 to V6.9.3) released together with Pool Night, tested side by side. No other changes.
+- Text to Animation, the pose editor and From picture (V6.9.0 to V6.9.3) released together with Pool Night. No other changes.
 - Branch: beta-v6.10.2-picture-to-pose.
 
 ## V6.10.1 · Pool Fix

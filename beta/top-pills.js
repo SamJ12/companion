@@ -7,7 +7,7 @@ const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(size
 const ro = new ResizeObserver(soon);
 const watched = new WeakSet();
 function watch() {
-  for (const el of document.querySelectorAll('header, #who, #moodq, #moodq .row, #moodq .tx')) if (!watched.has(el)) { watched.add(el); ro.observe(el); }
+  for (const el of document.querySelectorAll('header, #who, #moodq .row'   /* not the pill itself: its size is the result, and measuring it on every frame of its own animation costs smoothness */)) if (!watched.has(el)) { watched.add(el); ro.observe(el); }
 }
 // the pill rebuilds its words when her mood changes: keep watching the new ones
 new MutationObserver(() => { watch(); soon(); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });

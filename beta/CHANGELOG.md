@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.8.9 · Opener Memory
+- Fix: she forgot her own opening lines. Some things she said never made it into the conversation: a question to start the chat, her hello when you pick her, lines after a dance, little reactions. So when you answered ("Miami Vice"), she had no idea what you were answering. Now every line she says outside a game becomes part of the conversation; lines that were already saved (her replies, welcomes) are recognised and never added twice. Voice samples in Settings are left out.
+- Tested with a recording stand-in for the AI service: before, her question "What's your favorite movie?" never reached her brain; now it comes right before your answer, exactly once.
+- Main app too: when the conversation starts with her line, it's no longer dropped before it's sent to the AI service; a quiet "(opens the conversation)" goes in front instead.
+
 ## V6.8.8 · Goon Ultra Vision
 - The Physics studio is renamed **Goon Ultra Vision** (card title and its button).
 

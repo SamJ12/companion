@@ -107,7 +107,8 @@ export function tidy(history) {
   const out = [];
   for (const m of history) { const c = typeof m.content === 'string' ? m.content : (m.content?.text || ''); if (!c.trim()) continue;
     const last = out[out.length - 1]; if (last && last.role === m.role) last.content += '\n' + c; else out.push({ role: m.role, content: c }); }
-  while (out.length && out[0].role !== 'user') out.shift();
+  // Keep her opening line: it's what they're answering. Services want the user to speak first, so a quiet arrival goes in front.
+  if (out[0]?.role === 'assistant') out.unshift({ role: 'user', content: '(opens the conversation)' });
   return out;
 }
 // Only her own line: if the model kept going and wrote the user's turn (or another turn of hers), cut it there.

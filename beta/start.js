@@ -22,7 +22,7 @@ import { create as songRemove } from './song-remove.js?v=570';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6717';
 import './cloth-cover.js?v=6726';
-import './smart-jiggle.js?v=688';
+import './smart-jiggle.js?v=6889';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
 
@@ -48,6 +48,10 @@ async function launch() {
   replace('this._helpers(n),this.sbAcc=Math.min','this._helpers(n),window.__softJig?.tick(this,e),this.sbAcc=Math.min');
   // V6.8.2: the Firm/Soft knob stays inside the panel at both ends, so the finger maps to the same inset track
   replace('(h.clientX-d.left)/d.width))*100)/100;Be.set("jiggle_"','(h.clientX-d.left-14)/(d.width-28)))*100)/100;Be.set("jiggle_"');
+  // V6.8.8.9: every line she says outside a game becomes part of the conversation, so when you answer an opener,
+  // a hello, or anything she said on her own, she knows what you're answering. (Lines already saved, like her
+  // replies and welcomes, are recognised and not added twice; voice samples in Settings are left out.)
+  replace('async function Fn(i,betaValid,betaPrepared=false){if(_l()&&!xl||','async function Fn(i,betaValid,betaPrepared=false){try{if(!xl&&typeof i=="string"&&!/Do you like this voice|This is how I sound|How do I sound/i.test(i)){let k=a=>String(a||"").replace(/\\[[^\\]]*\\]/g," ").replace(/\\s+/g," ").trim().toLowerCase(),c=k(i);c&&!on.slice(-6).some(m=>m.role==="assistant"&&k(typeof m.content=="string"?m.content:m.content?.text).includes(c))&&(on.push({role:"assistant",content:i}),Le.saveHistory(on))}}catch{}if(_l()&&!xl||');
   // V6.8.5: when the phone's storage is full, writes failed silently and every setting snapped back. Settings now
   // take effect in memory first (as text, so nobody shares an object by accident); saving is best effort.
   replace('Be={get(i,e){try{let t=localStorage.getItem("cmp_"+i);return t?JSON.parse(t):e}catch{return e}},set(i,e){try{localStorage.setItem("cmp_"+i,JSON.stringify(e))}catch{}}}','Be={get(i,e){try{let m=window.__betaMem,t=m&&m.has(i)?m.get(i):localStorage.getItem("cmp_"+i);return t?JSON.parse(t):e}catch{return e}},set(i,e){let s=JSON.stringify(e);(window.__betaMem||(window.__betaMem=new Map)).set(i,s);try{localStorage.setItem("cmp_"+i,s)}catch{}if(/^jig/.test(i))window.__softJig?.save?.()}}');
@@ -347,7 +351,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.8.8 · Goon Ultra Vision';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.8.8.9 · Opener Memory';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

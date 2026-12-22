@@ -450,8 +450,18 @@ function karaoke(text, { dur = 0, chars, st } = {}) {
       c.animate([{ width: was.width + 'px', height: was.height + 'px' }, { width: now.width + 'px', height: now.height + 'px' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
   }
 }
+// Every line she says outside a game is part of the conversation (openers, hellos, after-dance lines...), so when
+// they answer it she knows what they're answering. Lines already saved (her replies, greetings) aren't added twice.
+const lineKey = x => String(x || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+function keepLine(line) {
+  if (gameTalk || typeof line !== 'string' || /Do you like this voice|This is how I sound|How do I sound/i.test(line)) return;
+  const k = lineKey(line); if (!k) return;
+  if (history.slice(-6).some(m => m.role === 'assistant' && lineKey(typeof m.content === 'string' ? m.content : m.content?.text).includes(k))) return;
+  history.push({ role: 'assistant', content: line }); bond.saveHistory(history);
+}
 async function perform(reply) {
   if (playing() && !gameTalk) return;   // nothing else talks over the game
+  keepLine(reply);
   reply = await speakIn(reply);   // she always speaks your app language (translates a stray English line first)
   if (playing() && !gameTalk) return;
   voice.stop();   // never two voices: whatever she was saying stops before the new line

@@ -71,3 +71,7 @@ The V6 stance engine also uses short segments of the ZeroEGGS dataset's motion-c
 - Source: https://github.com/nv-tlabs/kimodo (code, Apache-2.0) and https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2 (model, NVIDIA Open Model License).
 - Text encoder: https://github.com/ubaada/kimodo-qwen-adapter (Apache-2.0), on Qwen3-Embedding-0.6B (Apache-2.0).
 - Used for: motions made on request by `.github/workflows/text-to-motion.yml`, and `beta/motions/*.json`. No model files are included here.
+
+## MediaPipe Pose (Google) — beta Picture to Pose
+- Source: https://www.npmjs.com/package/@mediapipe/pose (0.5.1675469404), files in `beta/pose-ai/`.
+- License: Apache-2.0, see `beta/pose-ai/LICENSE`.

@@ -105,10 +105,22 @@ class Rig {
     else if (b === 'head') { if (this.n.neck) this.turn('neck', this.part(q, 0.4)); this.turn('head', this.part(q, this.n.neck ? 0.6 : 1)); }
     else this.turn(b, q);
   }
-  ground() {   // nothing sinks into the floor
+  ground(land) {   // nothing sinks into the floor (land: also bring her down onto it)
     let low = Infinity; for (const s of SIDES) { low = Math.min(low, this.pos(s + 'Foot').y - this.ankle, this.pos(s + 'LowerLeg').y - 0.04 * this.H, this.pos(s + 'Hand').y - 0.01); if (this.n[s + 'Toes']) low = Math.min(low, this.pos(s + 'Toes').y - this.toe); }
     low = Math.min(low, this.pos('hips').y - 0.08 * this.H) - this.floor;
-    if (low < 0) { this.n.hips.position.y -= low; this.sync(); }
+    if (low < 0 || land) { this.n.hips.position.y -= low; this.sync(); }
+  }
+  // Feet that carry her lie flat; lifted ones keep their tilt. Then everything comes down onto the floor.
+  stand() {
+    this.ground(true);
+    for (let i = 0; i < 2; i++) {
+      for (const s of SIDES) {
+        const b = s + 'Foot', C = this.rot(b).multiply(this.base.clone().invert()), f = new this.V(0, 0, 1).applyQuaternion(C), up = new this.V(0, 1, 0).applyQuaternion(C);
+        if (this.pos(b).y - this.floor > this.ankle + 0.13 * this.H || up.y < 0.75 || Math.hypot(f.x, f.z) < 0.5) continue;
+        this.setRot(b, new this.Q().setFromAxisAngle(new this.V(0, 1, 0), Math.atan2(f.x, f.z)).multiply(this.base)); if (this.n[s + 'Toes']) this.n[s + 'Toes'].quaternion.identity();
+      }
+      this.ground(true);
+    }
   }
   measure() { this.write(TPOSE); this.ankle = this.pos('leftFoot').y - this.floor; this.toe = this.n.leftToes ? this.pos('leftToes').y - this.floor : 0; }
   // A frame of one of the engine's clips, as a pose
@@ -128,6 +140,7 @@ class Rig {
 const I = d => `<svg viewBox="0 0 24 24">${d}</svg>`;   // icons: Lucide (ISC)
 const UNDO = I('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'), FLIP = I('<path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 20v2M12 14v2M12 8v2M12 2v2"/>'),
   EYE = I('<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>'), FEET = I('<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>');
+const PIC = I('<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>');
 const CSS = `
 body.pe-on> :not(#stage,#pe,#peg){visibility:hidden!important;pointer-events:none!important}
 #peg{position:fixed;inset:0;width:100%;height:100%;background:#26282d}
@@ -141,7 +154,7 @@ body.pe-on #stage{pointer-events:none;z-index:1}
 #pe .t:last-child{display:grid;place-items:center end}
 #pe .t:disabled{opacity:.35}
 #pe svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#pe .hint{position:absolute;left:0;right:0;top:calc(var(--st) + 56px);text-align:center;font-size:13px;color:rgba(255,255,255,.75);pointer-events:none}
+#pe .hint{position:absolute;left:0;right:0;top:calc(var(--st) + 56px);text-align:center;padding:0 20px;font-size:13px;color:rgba(255,255,255,.75);pointer-events:none}
 #pe .dock{position:absolute;left:0;right:0;bottom:0;display:grid;gap:10px;max-width:480px;margin:0 auto;padding:12px 12px calc(12px + var(--sb));background:#1b1c20;border-radius:20px 20px 0 0}
 #pe .tools{display:flex;gap:8px}
 #pe .sg{flex:1.3;display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:13px;background:#33353b}
@@ -153,6 +166,10 @@ body.pe-on #stage{pointer-events:none;z-index:1}
 #pe .from{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px;align-items:center}
 #pe .from button{flex:none;min-height:42px;padding:0 13px;border-radius:13px;background:#33353b;font-size:14px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pe .from button[aria-pressed=true]{background:var(--on);color:#1c1305}
+#pe .from .pic{display:flex;align-items:center;gap:7px;background:#fff;color:#111;font-weight:600}#pe .from .pic svg{width:18px;height:18px}
+#pe .ref{position:absolute;left:12px;top:calc(var(--st) + 88px);width:92px;border-radius:12px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.4);padding:0}#pe .ref[hidden]{display:none}#pe .ref.big{width:min(62vw,300px)}#pe .ref img{display:block;width:100%;max-height:52dvh;object-fit:contain;background:#111}
+#pe .wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:rgba(27,28,32,.72);font-size:15px;font-weight:500}#pe .wait[hidden]{display:none}
+#pe .wait i{width:30px;height:30px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:pespin .9s linear infinite}@keyframes pespin{to{transform:rotate(1turn)}}
 #pe .scrub{display:flex;align-items:center;gap:10px;font-size:13px;color:rgba(255,255,255,.75)}#pe .scrub[hidden]{display:none}#pe .scrub input{flex:1;accent-color:var(--on);touch-action:none}
 #pe .go{min-height:50px;border-radius:15px;background:#fff;color:#111;font-size:16px;font-weight:600}`;
 
@@ -165,11 +182,11 @@ export function editPose(opts) {
     const cam = a.camera, rig = new Rig(a), before = rig.read(), V = rig.V;
     const grid = document.createElement('canvas'); grid.id = 'peg'; document.querySelector('#stage').before(grid);
     const root = document.createElement('div'); root.id = 'pe'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', opts.title);
-    root.innerHTML = `<canvas></canvas><div class="petop"><button type="button" class="t cancel">Cancel</button><b></b><button type="button" class="t undo" aria-label="Undo">${UNDO}</button></div><div class="hint"></div>
+    root.innerHTML = `<canvas></canvas><div class="petop"><button type="button" class="t cancel">Cancel</button><b></b><button type="button" class="t undo" aria-label="Undo">${UNDO}</button></div><div class="hint" role="status"></div><button type="button" class="ref" hidden aria-label="Your picture. Tap to resize"><img alt=""></button><input type="file" accept="image/*" hidden>
 <div class="dock"><div class="from" role="group" aria-label="Start from"></div><label class="scrub" hidden><span>Moment</span><input type="range" min="0" max="1" step="any" value="0"></label>
 <div class="tools"><div class="sg" role="group" aria-label="What dragging does"><button type="button" data-m="move">Move</button><button type="button" data-m="turn">Turn</button></div>
 <button type="button" class="i feet">${FEET}<span>Lock feet</span></button><button type="button" class="i flip">${FLIP}<span>Mirror</span></button><button type="button" class="i view">${EYE}<span>Front</span></button></div>
-<button type="button" class="go"></button></div>`;
+<button type="button" class="go"></button></div><div class="wait" hidden><i></i><span>Reading the pose</span></div>`;
     document.body.append(root); document.body.classList.add('pe-on');
     const $ = s => root.querySelector(s), cv = $('canvas'), g = cv.getContext('2d'), gg = grid.getContext('2d');
     $('b').textContent = opts.title; $('.go').textContent = opts.save;
@@ -196,6 +213,34 @@ export function editPose(opts) {
     rig.write(opts.pose || opts.first || standing());
     const froms = [['Standing', standing], ['T-pose', () => TPOSE], ...(opts.first ? [['First position', () => opts.first]] : [])];
     let clip = null, scrubbed = false;
+    // ---- a pose from a picture
+    { const b = document.createElement('button'); b.type = 'button'; b.className = 'pic'; b.innerHTML = PIC + 'From picture'; b.onclick = () => $('input[type=file]').click(); $('.from').append(b); }
+    let img = null;
+    $('.ref').onclick = e => {   // small: open it. Big: tap the person you want.
+      const big = $('.ref').classList.toggle('big'); if (big) return hint('Wrong person? Tap the right one.', 6000);
+      if (refAt) read({ x: clamp(refAt.x / (img.width * refAt.k), 0, 1) });
+    };
+    let refAt = null; $('.ref').onpointerdown = e => { const b = $('.ref img').getBoundingClientRect(), k = Math.min(b.width / img.width, b.height / img.height); refAt = { k, x: e.clientX - b.left - (b.width - img.width * k) / 2 }; };
+    $('input[type=file]').onchange = async e => {
+      const file = e.target.files[0]; e.target.value = ''; if (!file) return; $('.wait').hidden = false;
+      try { img = await (await import('./picture-pose.js?v=693')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
+      $('.ref img').src = img.toDataURL('image/jpeg', 0.8); $('.ref').hidden = false; $('.ref').classList.remove('big'); read();
+    };
+    async function read(at) {
+      $('.wait').hidden = false; $('.hint').textContent = '';
+      let msg = 'Could not read the pose. Try again.';
+      try {
+        const m = await import('./picture-pose.js?v=693'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
+        const got = await m.detect(img, at); if (closed) return;
+        if (!got) { msg = 'No person found. Try a picture with the whole body.'; throw 0; }
+        const { pose, missing } = m.poseFrom(got.world, got.flat);
+        settle(); snap(); const from = rig.read(); rig.write(pose); rig.stand(); const to = rig.read(); rig.write(from); go(to);
+        clip = null; $('.scrub').hidden = true; mark($('.pic'));
+        orbit.to = { yaw: 0, pitch: 0.03, dist: fit(), look: new V(0, rig.floor + rig.H * 0.92, 0) };   // seen from the camera's side, like the picture
+        hint(missing.length ? 'Hidden, so guessed: ' + missing.join(', ') + '.' : 'Fix anything that is off by dragging the dots.', 8000);
+      } catch { hint(msg, 7000); }
+      if (!closed) $('.wait').hidden = true;
+    }
     const mark = el => { for (const b of $('.from').children) b.setAttribute('aria-pressed', String(b === el)); };
     const chip = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => fn(b); $('.from').append(b); };
     for (const [label, p] of froms) chip(label, b => { settle(); snap(); clip = null; $('.scrub').hidden = true; mark(b); go(structuredClone(p())); });
@@ -233,7 +278,7 @@ export function editPose(opts) {
     }
     const wide = () => { const [p, q] = [...pts.values()]; return { d: Math.max(20, Math.hypot(p.x - q.x, p.y - q.y)), x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; };
     cv.onpointerdown = e => {
-      e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { } settle(); orbit.to = null;
+      e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { } settle(); orbit.to = null; $('.ref').classList.remove('big');
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2) { if (drag?.b && !drag.moved && drag.snapped) { undo.pop(); ui(); } drag = null; two = wide(); hint(HINT); return; }
       if (pts.size > 2) return;

@@ -8,7 +8,7 @@
 // make the movement between them; it starts and ends exactly in those positions. Text is optional there.
 // Finished motions, the key and anything still being made live in the beta's database on this device.
 import { records } from './storage.js?v=535';
-import { editPose } from './pose-editor.js?v=691';
+import { editPose } from './pose-editor.js?v=693';
 
 const REPO = 'SamJ12/companion', API = 'https://api.github.com/repos/' + REPO;
 const FILE = 'text-to-motion.yml', DB = 'settings/motions', MAX = 24, LIMIT = 25 * 60e3;

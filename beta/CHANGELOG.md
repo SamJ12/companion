@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.9.3 · Picture to Pose
+- New: **From picture** in the pose editor. Pick a photo and she takes that pose; then fix what is off with the dots. The photo stays in the corner to compare; tap it to enlarge, and tap a person in it to use that one instead.
+- Runs on the phone (beta/picture-pose.js) with Google's MediaPipe Pose; the photo is never uploaded. About 15 MB, loaded only when you use it.
+- Checked against known poses: arms, legs and torso are usually within about 5-25 degrees. Hidden parts are guessed, and the editor says which. Feet that carry her are laid flat on the floor.
+- Branch: beta-v6.9.3-picture-to-pose.
+
 ## V6.9.2 · Liquid Game Icon
 - The Game on button has a new icon: a rendered 3D liquid-chrome blob (pink, violet, a touch of teal) that slowly turns and morphs in a seamless 6-second loop, with a soft glow breathing behind it. It replaces the spinning colour ring and the small card drawing.
 - The pinging dot is gone.

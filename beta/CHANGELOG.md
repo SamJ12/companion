@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.7 · Smart Bubbles
+- One place (beta/smart-bubbles.js) now decides which suggestion bubbles appear and when; five separate pieces did before.
+- Launch: she talks first. Ideas only come after about a minute and a half of quiet, at most twice until you say something. Answers to an opening question wait 7 seconds.
+- Answers fit her question: this or that, yes/no, how are you, and "You tell me first" for hard ones. No question, no bubbles.
+- Invitations to Mind Cards, Dance Floor or Pool Night bring a bubble that starts the game; typing or saying a plain yes works too. "Maybe later" rests that game for 3 hours. She now knows all three games, and sometimes suggests one herself when it's quiet.
+- Kinds you tap come up more often; ideas aren't repeated soon.
+- Tests: beta/tests/smart-bubbles.mjs. Branch: beta-v6.10.7-smart-bubbles.
+
 ## V6.10.6 · Her Moves
 - She walks round the pool table on recorded steps: she starts, walks and stops with real footwork, and a planted foot stays where it is. She measures her own stride when she loads, so it fits every character.
 - Ahead or on a run she may use the confident walk. Short moves are a stroll with the cue as her staff.

@@ -1,12 +1,12 @@
-import * as smart from './smart-brain.js?v=6711';
+import * as smart from './smart-brain.js?v=6107';
 import * as express from './expression.js?v=640';
 import * as sceneStyle from './scene-style.js?v=650';
 import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
 import { Voice as BaseVoice } from './voice.js?v=6724';
 import { updateRollingCaption } from './captions.js?v=6712';
-import * as welcome from './welcome.js?v=640';
-import {install as installWelcome} from './welcome-bridge.js?v=561';
+import * as welcome from './welcome.js?v=6107';
+import {install as installWelcome} from './welcome-bridge.js?v=6107';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=580';
 import * as gestures from './gesture-bank.js?v=631';
@@ -27,6 +27,7 @@ import './smart-jiggle.js?v=689';
 import './hero-keep.js?v=689';
 import './text-motion.js?v=693';
 import './pool-host.js?v=6106';
+import './smart-bubbles.js?v=6107';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
 
@@ -290,6 +291,16 @@ async function launch() {
   replace("function wA(i){i.onBeforeCompile=e=>{e.fragmentShader=e.fragmentShader.replace(\"#include <lights_physical_pars_fragment>\",vA)},i.customProgramCacheKey=()=>\"softskin\",i.needsUpdate=!0}","function wA(i){let e=i.onBeforeCompile?i.onBeforeCompile.bind(i):null,t=i.customProgramCacheKey?i.customProgramCacheKey.bind(i):()=>\"\";i.onBeforeCompile=(n,r)=>{n.fragmentShader=n.fragmentShader.replace(\"#include <lights_physical_pars_fragment>\",vA),e&&e(n,r)},i.customProgramCacheKey=()=>t()+\"softskin\",i.needsUpdate=!0}");
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
   code = smart.install(code);
+  // V6.10.7 Smart Bubbles: one director decides which bubbles show and when (smart-bubbles.js). The old starters (right after
+  // launch, and after 20 s of quiet) are off; every line and every tap goes through it.
+  replace('async function qv(){if(b2===_e)return;','async function qv(){if(window.__betaBub)return;if(b2===_e)return;');
+  replace('function YR(){if(','function YR(){if(window.__betaBub)return!1;if(');
+  replace('function bh(i=1400){clearTimeout(Jo),na(),','function bh(i=1400){if(window.__bubbles){clearTimeout(Jo);na();window.__bubbles.wake();return}clearTimeout(Jo),na(),');
+  replace('e=betaWelcome.reply(betaContext(),i,e),','e=betaWelcome.reply(betaContext(),i,e),e=window.__bubbles?window.__bubbles.read(e):e,');
+  replace('async function ea(i){if(i=i.trim(),!!i&&!Tl?.on){','async function ea(i){if(i=i.trim(),!!i&&!Tl?.on){if(!wl?.on&&!Tn&&window.__bubbles?.said(i)){kn("");return}');
+  replace('e.classList.add("chosen"),e.dataset.act&&(Jc=e.dataset.act),','e.classList.add("chosen");{let a=e.dataset.act||"",done=window.__bubbles?.tap(a,e.dataset.say,e.dataset.k);if(done){Zn.classList.add("leaving");setTimeout(()=>{Zn.classList.remove("leaving"),na()},440);return}if(a.startsWith("bb:"))delete e.dataset.act}e.dataset.act&&(Jc=e.dataset.act),');
+  replace('window.__dance=Tl;','window.__dance=Tl;window.__betaBub={id:()=>_e,home:()=>bn==="home"&&U("#loading").classList.contains("done")&&!Rr,busy:()=>Tn||fo()||!!we.performing||we.talkTarget>0||!!qn||!!Es,hands:()=>sn.on,playing:()=>_l(),typing:()=>document.activeElement===U("#msg")||!!U("#msg")?.value?.trim(),show:of,hide:na,history:()=>on,asked:()=>jr?.a,choices:()=>Ts,moves:()=>sh,suggest:()=>l6(dt,bt,{mode:cr()},betaWelcome.choiceContext(betaContext())),pool:()=>$R(),need:()=>oi.s&&!oi.s.done?oi.s.need:null,fit:(n,k)=>J3(_e,n,k),demo:()=>dt.provider==="demo",lang:()=>Wn(),level:()=>Le.stage,romance:()=>Yn(),tired:()=>!!we.tired,low:()=>/sad|down|tired|exhaust|sleep|drain|grump|angry|hurt|upset|lonely/i.test(un.s.day?.mood||""),speak:i=>Fn(i)};');
+
   window.__betaBootStage='Reading saved settings';
   const profile = await openBrainStore();
   window.__betaBootStage='Starting app';
@@ -360,7 +371,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.10.6 · Her Moves';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.10.7 · Smart Bubbles';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

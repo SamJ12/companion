@@ -193,6 +193,7 @@ export function plan(c,now=Date.now()){
   if(!c.tired&&c.dances?.length)context('dance',c.lastDanceAt&&age(c.lastDanceAt)>day?76:65,36,'Invite them to watch you dance. Let them decide before any action.','Feel like a dance? You pick the music.','Lust auf einen Tanz? Du suchst die Musik aus.',pick(c.dances),'activity');
   if(c.cards)add('cards',63,48,'Offer one round of Mind Cards, as a choice. No invented previous game.','Up for a round of Mind Cards?','Lust auf eine Runde Mind Cards?','','activity');
   if(c.floor&&!c.tired)add('floor',60,48,'Suggest one song together in Dance Floor, just for fun.','One song on Dance Floor, just for fun?','Ein Song auf dem Dance Floor, einfach zum Spaß?','','activity');
+  if(c.pool)add('pool',62,48,'Offer one game of pool together, as a choice. No invented previous game.','Fancy a game of pool?','Lust auf eine Runde Billard?','','activity');
   add('pick',58,36,'Offer two contrasting moods for this conversation, casually.','Something silly or something real?','Lieber etwas Albernes oder etwas Echtes?');
   add('tinyJoy',56,36,'Ask for one tiny pleasant thing from their day.','What made you smile today, even a little?','Was hat dich heute zum Schmunzeln gebracht?');
   add('opinion',55,48,'Start a silly, low-stakes debate with a specific opinion of your own.','I say breakfast for dinner counts. Back me up?','Frühstück zum Abendessen ist völlig okay. Oder?');

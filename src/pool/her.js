@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { scene, makeCue, BED, OX, OZ } from './scene.js';
+import { scene, makeCue, BED, OX, OZ, PHONE, SAFE } from './scene.js';
 import { R } from './physics.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), PI = Math.PI, clamp = THREE.MathUtils.clamp;
@@ -18,9 +18,9 @@ export class Her {
   place() { const [x, z] = at(this.s); this.root.position.set(x, 0, z); }
   // tools: the app's own model reader and rig reader (only inside the app); look: which pieces of her outfit are on
   async load(src, tools, wear) {
-    const L = new GLTFLoader(); L.register(p => new VRMLoaderPlugin(p));
+    const lite = PHONE || SAFE, maker = m => { const l = new GLTFLoader(m); l.register(p => new VRMLoaderPlugin(p)); if (lite) l.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = onePicture(SAFE ? 512 : 1024); } })); return l; }, L = maker();
     let gltf; if (typeof src === 'string') gltf = await L.loadAsync(src);
-    else if (tools) { const u = URL.createObjectURL(src); try { gltf = (await tools.open(u, m => { const l = new GLTFLoader(m); l.register(p => new VRMLoaderPlugin(p)); return l; })).gltf; } finally { URL.revokeObjectURL(u); } }
+    else if (tools) { const u = URL.createObjectURL(src); try { gltf = (await tools.open(u, maker)).gltf; } finally { URL.revokeObjectURL(u); } }
     else gltf = await L.parseAsync(await src.arrayBuffer(), '');
     let vrm = gltf.userData.vrm; if (!vrm?.humanoid) { if (!tools) throw Error('no skeleton'); vrm = tools.rig(gltf).vrm; }
     if (wear) dress(vrm.scene, wear);
@@ -30,7 +30,7 @@ export class Her {
       for (const m of [o.material].flat()) if (m?.isMToonMaterial) { mtoon = true; m.parametricRimColorFactor?.multiplyScalar(.12); m.matcapFactor?.multiplyScalar(.12); } else if (m?.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, .1); m.envMapIntensity = .9; }
     });
     if (!mtoon) vrm.scene.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
-    if (matchMedia('(pointer:coarse)').matches) shrink(vrm.scene);
+    if (lite) shrink(vrm.scene);
     this.root.add(vrm.scene); vrm.scene.updateMatrixWorld(true);
     const n = this.n = {}; for (const k of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot']) n[k] = vrm.humanoid.getNormalizedBoneNode(k);
     this.hips0 = n.hips.position.clone(); this.hipH = n.hips.getWorldPosition(V()).y; this.headH = n.head.getWorldPosition(V()).y; this.k = this.headH / 1.35;
@@ -138,10 +138,23 @@ export class Her {
   }
 }
 const tE = new THREE.Euler(), tQ = Q(), tQ2 = Q(), tV = V(), tV2 = V(), mat = new THREE.Matrix4(), up = V(0, 1, 0), cueP = V(), cueQ = Q();
-// phones: keep her pictures at 1024 so a second copy of a big character still fits in memory
+// phones: her pictures are unpacked one at a time and scaled down straight away, so they're never all in memory full size
+function onePicture(cap) {
+  let chain = Promise.resolve(); const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  return { isImageBitmapLoader: true, setCrossOrigin() { return this; }, setRequestHeader() { return this; }, setPath() { return this; }, setOptions() { return this; },
+    load(url, done, _p, fail) { chain = chain.then(async () => { for (let i = 0; i < 3; i++) try { const b = await createImageBitmap(await (await fetch(url)).blob(), o); done(await scaled(b, cap)); return; } catch (e) { if (i === 2) fail?.(e); else await new Promise(r => setTimeout(r, 250 * (i + 1))); } }); } };
+}
+async function scaled(im, cap) {
+  const q = cap / Math.max(im.width, im.height); if (q >= 1) return im; const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * q)); c.height = Math.max(1, Math.round(im.height * q)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im.close?.();
+  const out = await createImageBitmap(c, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); c.width = c.height = 0; return out;
+}
+// then the subtle maps (bumps, shine, shadows) get half or a quarter of that, and face shapes keep only their shape
 function shrink(root) {
-  const seen = new Set(); root.traverse(o => { for (const m of [o.material].flat()) for (const k in m || {}) { const t = m[k]?.isTexture ? m[k] : null, i = t?.image; if (!i || seen.has(t.source) || !(i.width > 1024) || !t.isTexture || t.isCompressedTexture) continue; seen.add(t.source);
-    try { const c = document.createElement('canvas'), q = 1024 / Math.max(i.width, i.height); c.width = Math.round(i.width * q); c.height = Math.round(i.height * q); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); t.source.data = c; t.needsUpdate = true; i.close?.(); } catch { } } });
+  const base = SAFE ? 512 : 1024, need = new Map(), small = new Map(), cap = k => k === 'map' ? base : /normal|emissive|alpha|shadeMultiply/i.test(k) ? base / 2 : base / 4, each = fn => root.traverse(o => { for (const m of [o.material].flat()) for (const k in m || {}) { const t = m[k]; if (t?.isTexture && t.image?.width) fn(t, k); } });
+  root.traverse(o => { if (o.isMesh && o.geometry?.morphAttributes?.normal) delete o.geometry.morphAttributes.normal; });
+  each((t, k) => need.set(t.image, Math.max(need.get(t.image) || 0, cap(k))));
+  each(t => { const im = t.image, q = need.get(im) / Math.max(im.width, im.height); if (!(q < 1)) return; let c = small.get(im); if (!c) { c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * q)); c.height = Math.max(1, Math.round(im.height * q)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); small.set(im, c); } t.image = c; t.needsUpdate = true; });
+  for (const im of small.keys()) im.close?.();
 }
 // wear the same as in the app right now: the same pieces hidden, matched in order, or by name if the order differs
 function dress(root, wear) {

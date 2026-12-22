@@ -8,7 +8,7 @@ import { play, unlock, sound } from './sound.js';
 const { scene, cam, renderer, cue, table, BED, OX, OZ, RX, RZ, gMain, gObj, gCue, ghost, setLine, lamp, ballMesh, colOf } = S3;
 const $ = s => document.querySelector(s), V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, { R, HX, HZ } = P, clamp = THREE.MathUtils.clamp;
 const pick = a => a[Math.floor(Math.random() * a.length)], esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-let host = null; try { host = parent !== window && parent.__poolHost || null; } catch { }
+let host = null; try { host = parent !== window && parent.__poolHost || window.__poolCarry || null; } catch { }
 const NAME = host?.name?.() || 'Shibu', still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 // ---------- what is remembered on this device
@@ -226,15 +226,18 @@ const load = $('#load'); openMenu(); target(); cut(); blend = 1; hud(); power(0)
 document.querySelector('#menu').hidden = true;
 const ready = (async () => {
   try {
-    const src = await host?.model?.(), tools = window.__poolTools || null, sample = host?.sample || 'shibu.glb';
+    const src = S3.TRIES > 1 ? null : await host?.model?.(), tools = window.__poolTools || null, sample = host?.sample || 'shibu.glb';
     try { await her.load(src || sample, tools, host?.wear?.()); } catch (e) { if (!src) throw e; console.warn('her model did not load, using the sample', e); await her.load(sample, tools); }
     her.loadClips(host?.clips || 'clips/', ['idle_shift_weight', 'hiphop', 'defeated']);
   } catch (e) { console.warn('character did not load', e); }
-  load.style.opacity = 0; setTimeout(() => load.remove(), 700); if (phase === 'menu') $('#menu').hidden = false;
+  setTimeout(S3.settled, 12000); load.style.opacity = 0; setTimeout(() => load.remove(), 700); if (phase === 'menu') $('#menu').hidden = false;
 })();
 // keep it smooth: lower the sharpness a little on phones that can't keep up
-let last = 0, slow = 0, n = 0, pr = Math.min(devicePixelRatio || 1, 2);
+let last = 0, slow = 0, n = 0, pr = S3.SHARP;
 const loop = t => { const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; frame(dt); if (T > 2) { slow += dt; if (++n === 50) { if (slow / n > .024 && pr > .9) { pr = Math.max(.9, pr * .82); renderer.setPixelRatio(pr); resize(); } n = slow = 0; } } };
 window.__pool = { P, A, O, her, cam, scene, renderer, frame, shoot, begin, newFrame, setView, setCine, power, release, ready, get balls() { return balls; }, set balls(b) { balls = b; }, get S() { return S; }, get phase() { return phase; }, get cine() { return cine; } };
 if (location.hash !== '#still') renderer.setAnimationLoop(loop);
 addEventListener('visibilitychange', () => { last = 0; if (document.hidden && phase === 'aim') store(); });
+
+// if the phone takes the graphics away, start over in the lighter version instead of showing a frozen table
+$('#c').addEventListener('webglcontextlost', e => { e.preventDefault(); renderer.setAnimationLoop(null); if (phase === 'aim') store(); try { sessionStorage.setItem('pool:boot', S3.TRIES + 1); } catch { } removeEventListener('pagehide', S3.settled); if (S3.TRIES < 3) location.reload(); });

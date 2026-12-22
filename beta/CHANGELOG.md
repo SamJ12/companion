@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.1 · Pool Fix
+- Fix: on phones, opening Pool Night could restart the app. The table ran on top of the whole app, so two 3D scenes and two copies of her were in memory at once. On phones the game now opens as its own page and the app frees its 3D first; Leave starts the app again, and XP you won is added then.
+- The table itself is much lighter on phones: her pictures are unpacked one at a time and scaled down, all cues share one set of pictures, and the shadow and room pictures are smaller.
+- If the browser still stops the game, it opens again in a lighter version by itself.
+- On phones her lines show as speech bubbles only for now, without her voice.
+
 ## V6.10.0 · Pool Night
 - New game in Game on: **Pool Night**, 8-ball in 3D against whoever is on stage (beta/pool/, source in src/pool/, build with `npm run build:pool`).
 - She plays for real: walks round the table, bends over the shot, picks her shots by trying them in the same ball physics you play with. Easy, Medium, Hard.

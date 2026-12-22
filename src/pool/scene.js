@@ -7,14 +7,19 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 const clamp = THREE.MathUtils.clamp;
 
 // ---------- real table measurements, in metres (9-foot table)
+// Phones get a lighter table: smaller pictures and shadows. If the last try didn't survive (the browser killed the page
+// for memory), SAFE goes lighter still.
+export const PHONE = matchMedia('(pointer:coarse)').matches;
+export const TRIES = (() => { try { const n = +sessionStorage.getItem('pool:boot') || 0; sessionStorage.setItem('pool:boot', n + 1); return n; } catch { return 0; } })(), SAFE = TRIES > 0;
+export const settled = () => { try { sessionStorage.removeItem('pool:boot'); } catch { } }; addEventListener('pagehide', settled);
 const NOSE = .0363;   // cushion nose height
 export const IX = HX + CD, IZ = HZ + CD, OX = HX + .18, OZ = HZ + .18;
 export const BED = .78, RAIL = .048;
 const COL = { 1: '#f2b705', 2: '#1746b5', 3: '#d8242f', 4: '#5b2a93', 5: '#f06a1a', 6: '#0c7a49', 7: '#8c1c2b', 8: '#17151a' };
 export const colOf = n => COL[n > 8 ? n - 8 : n];
 
-export const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#c'), antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+export const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#c'), antialias: !SAFE, powerPreference: 'high-performance' });
+export const SHARP = Math.min(devicePixelRatio || 1, SAFE ? 1.25 : PHONE ? 1.75 : 2); renderer.setPixelRatio(SHARP);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 export const scene = new THREE.Scene(); scene.background = new THREE.Color('#1a0f16');
@@ -22,8 +27,8 @@ export const cam = new THREE.PerspectiveCamera(50, 1, .02, 40);
 
 // ---------- textures, all drawn here
 export const canvasTex = (w, h, draw, srgb = true) => {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  const k = w > 256 && (PHONE || SAFE) ? .5 : 1, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w * k; c.height = h * k; x.scale(k, k); draw(x, w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = PHONE ? 4 : 8; t.onUpdate = () => { t.onUpdate = null; c.width = c.height = 0; };   // on the graphics chip now: free the drawing
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 };
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -194,7 +199,8 @@ for (let n = 0; n < 16; n++) {
 }
 
 // ---------- cue stick
-export function makeCue() {
+let oneCue = null; export const makeCue = () => (oneCue ||= buildCue()).clone();   // every cue shares one set of pictures
+function buildCue() {
   const g = new THREE.Group(), L = 1.47;
   const r = t => .0062 + (.0145 - .0062) * Math.pow(t, 1.15);
   const seg = (a, b, mat) => { const c = new THREE.CylinderGeometry(r(b / L), r(a / L), b - a, 28); c.rotateX(PI / 2); const m = new THREE.Mesh(c, mat); m.position.z = (a + b) / 2; m.castShadow = true; g.add(m); };
@@ -272,7 +278,7 @@ export const lamp = new THREE.Group(); lamp.position.y = 1.83; scene.add(lamp);
   }
   for (const x of [-.5, .5]) add(lamp, new THREE.CylinderGeometry(.005, .005, 1, 8), M.brass, x, .77, 0, false);
 }
-const spot = (x, k, cast) => { const l = new THREE.SpotLight('#ffe3bd', k, 0, 1.08, .55, 2); l.position.set(x, 1.86, 0); l.target.position.set(x, 0, 0); if (cast) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -.00025; l.shadow.normalBias = .004; l.shadow.radius = 5; l.shadow.camera.near = .3; l.shadow.camera.far = 3.2; } scene.add(l, l.target); };
+const spot = (x, k, cast) => { const l = new THREE.SpotLight('#ffe3bd', k, 0, 1.08, .55, 2); l.position.set(x, 1.86, 0); l.target.position.set(x, 0, 0); if (cast) { l.castShadow = true; l.shadow.mapSize.setScalar(SAFE ? 512 : PHONE ? 1024 : 2048); l.shadow.bias = -.00025; l.shadow.normalBias = .004; l.shadow.radius = 5; l.shadow.camera.near = .3; l.shadow.camera.far = 3.2; } scene.add(l, l.target); };
 spot(-.68, 2.1, false); spot(0, 3.4, true); spot(.68, 2.1, false);
 scene.add(new THREE.HemisphereLight('#ffd9c4', '#3a1c22', .55));
 const face = new THREE.DirectionalLight('#ffe9d8', 1.15); face.position.set(3, 2.6, 1.6); scene.add(face);

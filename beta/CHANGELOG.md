@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.17 · Real Moves
+One whole sequence made with the NVIDIA motion engine from the app: she steps up to the ball, sets her feet, bends down into the medium hit, and comes back up from it, all as one natural movement. Her feet stay planted and her free hand keeps clear of the table.
+
 ## V6.10.16 · Breathe
 She breathes while she concentrates on the shot, and holds her breath for the hit. After every match she says something about how it went while she celebrates or sulks, and the question about another round waits until she is done. Fixed: her foot could flick up for a split second while she was aiming.
 

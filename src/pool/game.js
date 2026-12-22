@@ -115,7 +115,7 @@ function herTick(dt) {
   if (follow) { if (her.shot !== follow.q) follow = null; else { follow.t += dt; follow.q.pull = stance.pull(follow.t, follow.p); if (follow.t > stance.HIT + .35) follow.q.focus = false; if (follow.t > stance.HIT + 1.05) { follow = null; her.relax(); } } }
   if (phase !== 'her' || !herShot || !her.shot) return;
   if (!her.vrm) { herT += dt; if (herT > 1.2) { const s = herShot; herShot = null; shoot(s.aim, s.power, s.side, s.top); } return; }
-  if (her.lean < .98) { if (!her.shot.far && cine && Math.hypot(her.root.position.x - her.shot.p.x, her.root.position.z - her.shot.p.z) < 1.1) setCine('her'); return; }
+  if (her.lean < .98) { if (!her.shot.far && cine && Math.hypot(her.root.position.x - her.shot.p.x, her.root.position.z - her.shot.p.z) < (her.shot.go ? 1.6 : 1.1)) setCine('her'); return; }
   herT += dt; if (her.shot.style) {                       // the stance made for it: two calm practice strokes, a pause, the hit, and the cue runs on through
     if (her.lean < 1) { herT = 0; return; } her.shot.pull = stance.pull(herT, herShot.power); her.shot.focus = herT > 2.6;
     if (herT >= stance.HIT) { const s = herShot; herShot = null; shoot(s.aim, s.power, s.side, s.top); follow = { q: her.shot, t: herT, p: s.power }; }
@@ -156,7 +156,7 @@ function finish(r) {
   const R = review(r), id = runId; let onstage = false, told = false;
   talk.finale(`You (${NAME}) and they just finished a match of 8-ball pool against each other, level ${LEVELS[O.level].toLowerCase()}: ${won ? 'they beat you' : 'you beat them'}. ${R.facts} ${won ? `React to losing, in your own way: ${blow ? 'you are furious, you just slammed your cue on the floor' : 'a little hurt, or a good loser'}, and say how they played.` : 'You are celebrating your win right now: enjoy it, and say how they played or how good you were. Tease them a little, warmly.'}`, R.plan, blow ? 'angry' : won ? 'sad' : 'happy', () => onstage, () => id === runId && phase === 'over' && !leaving).finally(() => { told = true; });
   const show = () => { her.hold = 0; her.freeze(her.out); shotT = 0; shotWas = -1; shotN = Math.floor(Math.random() * SHOTS.length); her.play(won ? 'defeated' : 'hiphop', false, true); after(won ? 6.2 : 7.3, () => phase === 'over' && her.play('idle_default', true)); after(.5, () => { onstage = true; her.setMood(won ? 'sad' : 'happy', 6); }); setCine('end'); };
-  if (!blow) { const up = () => her.lean > .02 || her.trip ? after(.05, up) : show(); after(.7, up); }
+  if (!blow) { const up = () => her.lean > .02 || her.trip || her.take ? after(.05, up) : show(); after(.7, up); }
   const stand = () => { if (blow) { her.freeze(her.out); her.play('idle_default', true, true); shotT = 0; shotWas = -1; shotN = 1; setCine('end'); her.setMood('angry', 5); onstage = true; } }, card = () => { $('#end b').textContent = won ? 'You win' : `${NAME} wins`; $('#end p').textContent = r.early ? (r.win === 'you' ? `${NAME} sank the 8 ball too soon.` : before && onEight('you') ? 'The 8 ball went down on a foul.' : 'The 8 ball went down too soon.') : `Frames: you ${O.frames.you}, ${NAME} ${O.frames.her}`; $('#end').hidden = false; }; let w8 = 0; const last = () => told || w8 > 10 ? card() : (w8 += .2, after(.2, last)); blow ? calmed(() => { stand(); after(1, last); }) : after(4.6, last);   // the question about another round waits until she has said her piece
   host?.result?.({ winner: r.win, you: O.frames.you, her: O.frames.her, level: LEVELS[O.level], early: !!r.early }); if (won) host?.win?.(O.level); next = won ? 'her' : 'you';
 }
@@ -378,7 +378,7 @@ const ready = (async () => {
   try {
     const src = S3.TRIES > 1 ? null : await host?.model?.(), tools = window.__poolTools || null, sample = host?.sample || 'shibu.glb';
     try { await her.load(src || sample, tools, host?.wear?.()); } catch (e) { if (!src) throw e; console.warn('her model did not load, using the sample', e); await her.load(sample, tools); }
-    await her.loadMoves(host?.moves || 'clips/moves.json'); await her.loadClips(host?.clips || 'clips/', ['idle_default']); her.loadClips(host?.clips || 'clips/', ['hiphop', 'defeated']);
+    await her.loadMoves(host?.moves || 'clips/moves.json'); await her.loadTakes((host?.moves || 'clips/moves.json').replace('moves.json', 'takes.json')); await her.loadClips(host?.clips || 'clips/', ['idle_default']); her.loadClips(host?.clips || 'clips/', ['hiphop', 'defeated']);
   } catch (e) { console.warn('character did not load', e); }
   setTimeout(S3.settled, 12000);
 })();

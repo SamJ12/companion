@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.9.0 · Text to Animation
+- New (beta/text-motion.js): type what she should do and she does it, on any character. Tap Type, then the clapperboard. Add a line in the second field and she says it while she moves.
+- The motion is made by NVIDIA's Kimodo with ubaada's small text encoder on GitHub's free machines (.github/workflows/text-to-motion.yml): about 3 minutes for 4-6 seconds of motion. Finished clips go to the `motions` branch; the app picks them up and plays them by itself.
+- Without a key it opens a ready-made GitHub issue to confirm. With a GitHub key (Actions only, this repository only) it's one tap. Only the repository owner's issues are accepted.
+- The last 24 motions are kept on the phone. Four starters come with the app: Big wave, Happy dance, Jump and cheer, Bow.
+- Standing still at the start or end of a motion is cut off automatically.
+- Branch: beta-v6.9.0-text-to-animation.
+
 ## V6.8.9 · Profile Pictures
 - Fix: the big profile picture kept falling back to the small Cast thumbnail. It's rendered from her 3D model (a new pose each day) and was saved only in the phone's browser storage, which is often full: the save failed silently and the next launch had nothing. Now every picture is also kept in the beta's own database and loaded back at startup (hero-keep.js), so the last full-quality picture always shows. A new one replaces it only once it's made; an older one never replaces a newer one.
 - The day's picture is also made quietly in the background about 8 seconds after she's on screen (when nothing else is going on), so opening her profile doesn't wait for it.

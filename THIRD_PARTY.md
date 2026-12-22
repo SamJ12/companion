@@ -65,3 +65,9 @@ fonts/familjen-grotesk-latin-600-normal.woff2, SIL Open Font License 1.1. See fo
 - Non-commercial use only. A paid or store release needs permission from Ubisoft.
 
 The V6 stance engine also uses short segments of the ZeroEGGS dataset's motion-capture recordings (listening stretches and stance steps), under the same CC BY-NC-ND 4.0 terms.
+
+
+## Kimodo (NVIDIA) — beta Text to Animation
+- Source: https://github.com/nv-tlabs/kimodo (code, Apache-2.0) and https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2 (model, NVIDIA Open Model License).
+- Text encoder: https://github.com/ubaada/kimodo-qwen-adapter (Apache-2.0), on Qwen3-Embedding-0.6B (Apache-2.0).
+- Used for: motions made on request by `.github/workflows/text-to-motion.yml`, and `beta/motions/*.json`. No model files are included here.

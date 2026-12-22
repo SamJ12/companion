@@ -8,7 +8,7 @@ const id = () => { try { return window.__betaChar?.() || 'shibu'; } catch { retu
 const XP = [6, 10, 15];
 
 window.__poolHost = {
-  id, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=61019',
+  id, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=61102',
   name: () => (document.querySelector('#cname')?.textContent || '').trim() || 'Shibu',
   model: async () => { try { return (await records('readonly', s => s.get('m:' + id())))?.blob || null; } catch { return null; } },
   // which pieces of her are showing right now (wardrobe switches), in the order they appear in her model
@@ -45,8 +45,8 @@ async function backdrop() {
 window.__poolHost.bg = () => bg;
 
 // The way out, inside her world: the camera itself travels sideways past her, slowly and then faster and faster, so you see
-// her from the side as you leave. The light behind her stays where it is in the room. Then black, and a shot in the dark.
-const css = document.createElement('style'); css.textContent = `) format("woff2")}
+// her from the side as you leave. The light behind her stays where it is in the room. It all sinks into black on the way.
+const css = document.createElement('style'); css.textContent = `
 #poolblack{position:fixed;inset:0;z-index:89;background:#000;opacity:0;pointer-events:auto;display:grid;place-content:center;justify-items:center;gap:20px;color:#f4f1ea}
 #poolblack p{margin:0;font:500 15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;color:rgba(255,255,255,.72)}#poolblack span{position:relative;width:116px;height:1px;background:rgba(255,255,255,.16);overflow:hidden}
 #poolblack span::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#f4f1ea,transparent);animation:poolsweep 1.5s cubic-bezier(.5,0,.5,1) infinite}@keyframes poolsweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
@@ -54,12 +54,11 @@ const css = document.createElement('style'); css.textContent = `) format("woff2"
 body.poolgo>:not(#scene,#stage,#stagedim,#poolblack,#poolframe){opacity:0!important;pointer-events:none!important;transition:opacity .4s!important}
 body.poolgo #scene::before{translate:var(--poolx,0) 0}`; document.head.append(css);
 let dark = null, unhook = null;
-const soundsOff = () => { try { return JSON.parse(localStorage.getItem('pool:v1:' + id()) || '{}').sound === false; } catch { return false; } };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function slide() {
   const av = window.__av, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, scene = document.querySelector('#scene');
   dark = document.createElement('div'); dark.id = 'poolblack'; dark.innerHTML = '<p>Preparing the table</p><span></span>'; document.body.append(dark); document.body.classList.add('poolgo');
-  const pic = backdrop(); let snd = null; import(new URL('../src/pool/sound.js?v=61019', import.meta.url).href).then(async m => { await m.unlock(window.__voice?.ctx); m.fadeIn(); snd = m; }).catch(e => console.warn('pool sound', e));
+  const pic = backdrop();
   if (!calm && av?.camera && av.renderer) {
     const R = av.renderer, real = R.render, own = Object.hasOwn(R, 'render'), plain = scene?.dataset.s !== 'custom'; let d = 0;
     // each frame, just before it is drawn, the app's own camera is moved along its left; it keeps looking straight ahead
@@ -70,9 +69,9 @@ async function slide() {
     };
     unhook = () => { if (own) R.render = real; else delete R.render; if (scene) { scene.style.backgroundPositionX = ''; scene.style.removeProperty('--poolx'); } unhook = null; };
     await wait(260); const T = 2100, far = Math.min(4.2, (av.bd?.R || 9) * .8);
-    await new Promise(done => { const t0 = performance.now(), tick = () => { const k = Math.min(1, (performance.now() - t0) / T); d = far * k * k * k; window.__poolSlide = d; dark.style.opacity = Math.max(0, Math.min(1, (k - .54) / .36)); k < 1 ? requestAnimationFrame(tick) : done(); }; tick(); });
+    await new Promise(done => { const t0 = performance.now(), tick = () => { const k = Math.min(1, (performance.now() - t0) / T); d = far * k * k * k; window.__poolSlide = d; const x = Math.max(0, Math.min(1, (k - .2) / .52)); dark.style.opacity = x * x * (3 - 2 * x);   /* the black comes while she is still sliding out of the picture */ k < 1 ? requestAnimationFrame(tick) : done(); }; tick(); });
   }
-  dark.style.opacity = 1; dark.classList.add('poolsay'); if (snd && !soundsOff()) snd.darkShot(); await Promise.all([pic, wait(snd ? 2650 : 700)]); snd?.fadeOut(.25); await wait(260);   // let it ring out before the table opens
+  dark.style.opacity = 1; dark.classList.add('poolsay'); await Promise.all([pic, wait(900)]);
 }
 function undo() { unhook?.(); document.body.classList.remove('poolgo'); dark?.remove(); dark = null; }
 
@@ -118,7 +117,7 @@ async function open() {
   bare = solo();
   was = !!window.__av?.paused; const wear = window.__poolHost.wear(); await slide();
   unhook?.(); lighten(); if (bare) { const w = window.__poolHost.wear; window.__poolHost.wear = () => wear || w(); empty(); } mark(true);
-  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=61019';
+  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=61102';
   frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:90;background:#000;transition:opacity .5s';
   document.body.append(frame); going = false;
 }

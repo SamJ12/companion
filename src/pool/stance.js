@@ -97,7 +97,7 @@ export function grip(h, C, dir, f, r, O, k, w) {
 export function hands(h, s, u, held, out) {
   const F = frame(s), k = h.k, A = h.arm.right, tilt = s.tilt || .1, away = h.root.position.clone().sub(s.p).setY(0), ball = V(s.bx, BED + R + (s.up || 0), s.bz).add(away), back = V(-s.f.x * Math.cos(tilt), Math.sin(tilt), -s.f.z * Math.cos(tilt)), on = q => ball.clone().addScaledVector(back, q), dir1 = back.clone().negate();
   // the moment of the hit: the forearm hangs straight down onto the cue, so that decides where along the cue she holds it
-  const sh = h.shoulder('right'), rot = handOn(h, dir1, F.r), off = wristOf(h, V(), rot), up = V(0, A.l, 0).addScaledVector(F.r, A.l * .1), E = on(0).add(off).add(up).sub(sh), bq = E.dot(back), cq = E.lengthSq() - A.u * A.u, dq = bq * bq - cq, q = clamp(-bq + Math.sqrt(Math.max(0, dq)), .62 * k, 1.16 * k);
+  const sh = h.shoulder('right'), rot = handOn(h, dir1, F.r), off = wristOf(h, V(), rot), up = V(0, A.l, 0).addScaledVector(F.r, A.l * .1), E = on(0).add(off).add(up).sub(sh), bq = E.dot(back), cq = E.lengthSq() - A.u * A.u, dq = bq * bq - cq, q = clamp(-bq + Math.sqrt((dq + Math.sqrt(dq * dq + 2.5e-5)) / 2), .62 * k, 1.16 * k);
   const H0 = on(q), W0 = H0.clone().add(off), d = W0.clone().sub(sh), L = clamp(d.length(), .1, (A.u + A.l) * .995); d.normalize(); const c = clamp((A.u * A.u + L * L - A.l * A.l) / (2 * A.u * L), -1, 1), want = W0.clone().add(up).sub(sh), pp = want.addScaledVector(d, -want.dot(d)).normalize(), E0 = sh.clone().addScaledVector(d, c * A.u).addScaledVector(pp, Math.sqrt(1 - c * c) * A.u);
   // the swing: forearm and hand turn about the still elbow, the cue runs through the bridge
   const arm = H0.clone().sub(E0), hand = E0.clone().add(arm.applyAxisAngle(F.r, -(s.pull > 0 ? s.pull * Math.min(1, s.b * 3.1) : s.pull || 0) / arm.length())), G0 = on(s.b), dir = G0.clone().sub(hand).normalize();
@@ -105,7 +105,7 @@ export function hands(h, s, u, held, out) {
   out.hand = palm; out.pole = E0.clone().sub(sh.clone().add(W0).multiplyScalar(.5)).normalize(); out.k = m; out.elbow = E0; out.W0 = W0; out.exact = part(u, .75, 1); out.len += (q - R - out.len) * m; out.dir = u >= 1 ? dir : tip(out.dir, dir, part(u, .06, .7));
   // the bridge hand: see bridge(). It comes from wherever it is, over the edge of the table, and is set down from above
   const B = bridge(h, s, F, G0.clone().sub(away)), BW = B.W.clone().add(away), from = h.n.leftHand.getWorldPosition(V()), high = Math.max(from.y, BW.y + .11 * k), across = part(u, .34, .82), lift1 = part(u, .3, .55), low = part(u, .7, .97);
-  out.B = B; out.wrist = u >= 1 ? BW : V(from.x + (BW.x - from.x) * across, from.y + (high - from.y) * lift1 + (BW.y - high) * low, from.z + (BW.z - from.z) * across); out.left = part(u, .28, .56); out.open = part(u, .34, .7); return out;
+  out.B = B; out.wrist = u >= 1 ? BW : V(from.x + (BW.x - from.x) * across, from.y + (high - from.y) * lift1 + (BW.y - high) * low, from.z + (BW.z - from.z) * across); out.left = part(u, .24, .58); touch(h, u, out, F, k); return out;
 }
 // The open bridge: heel of the hand and fingertips on the table, knuckles up, the thumb raised against the first finger, and the cue in
 // the groove between the two. The hand is turned so that exactly that groove is under the cue. On the rail there is less room under the cue: the hand lies flatter.
@@ -128,9 +128,25 @@ export function bridge(h, s, F, G0) {
     let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, need = CUE + .0075 * k, cost = a => { eul('leftThumbMetacarpal', a[0], a[1], a[2]); eul('leftThumbProximal', 0, a[3], a[4]); eul('leftThumbDistal', 0, a[5], a[4] * .5); node('leftThumbMetacarpal').updateWorldMatrix(true, true); const p0 = P('Metacarpal'), p1 = P('Proximal'), p2 = P('Distal'), p3 = p2.clone().add(p2.clone().sub(p1).setLength(.021 * k)); let m = 0; for (const [x, y, z] of [[p0, p1, .9], [p1, p2, 1], [p2, p3, 1]]) for (let i = 0; i <= 4; i++) m = Math.max(m, need * z - line(x.clone().lerp(y, i / 4))); return p3.distanceTo(goal) * 70 + m * 320 + Math.max(0, floor + .008 * k + w0.y - W.y - p3.y) * 200 + (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) * .14 + (a[3] * a[3] + a[4] * a[4] + a[5] * a[5]) * .1; };
     const lim = [1, .8, .9, .7, .6, .8]; let best = [9e9, lim.map(() => 0)]; for (let i = 0; i < 1500; i++) { const wd = i < 600 ? 1 : i < 1100 ? .25 : .06, a = (i < 600 ? lim.map(() => 0) : best[1]).map((x, n) => clamp(x + (rnd() * 2 - 1) * lim[n] * wd, -lim[n], lim[n])), e = cost(a); if (e < best[0]) best = [e, a]; } cost(best[1]); h.bridgeCost = best[0];
   }
-  s.brOf = h.vrm; s.br = { W, rot, q: names.map(b => [node(b), node(b).quaternion.clone()]) }; for (const [b, q] of keep) b.quaternion.copy(q); hd.updateWorldMatrix(true, true); return s.br;
+  s.brOf = h.vrm; s.br = { W, rot, q: names.map(b => [node(b), node(b).quaternion.clone(), b, loose(b, s.rail ? .7 : 1, S)]) }; for (const [b, q] of keep) b.quaternion.copy(q); hd.updateWorldMatrix(true, true); return s.br;
 }
-export const fingers = (h, B, w) => { if (w > 0) for (const [b, q] of B.q) b.quaternion.slerp(q, w); };
+// An open, easy hand: every finger a little bent, the outer ones a little more
+const EASY = { Index: [.05, .17, .1], Middle: [.1, .22, .13], Ring: [.14, .26, .15], Little: [.17, .28, .17], Thumb: [0, .08, .08] };
+const loose = (b, m, S) => { const f = Object.keys(EASY).find(x => b.includes(x)), j = /Metacarpal/.test(b) || f !== 'Thumb' && /Proximal/.test(b) ? 0 : /Distal/.test(b) ? 2 : 1; return Q().setFromEuler(f === 'Thumb' ? new THREE.Euler(j ? 0 : .1 * S, j ? -.06 : .1, EASY[f][j] * S) : new THREE.Euler(0, j ? 0 : SPREAD[f] * .55, -EASY[f][j] * m * S)); };
+// How the hand gets there and leaves again. On the way it is open and loose, and trails a little behind the movement of the arm, like a
+// wave. The heel of the hand comes down first, then the fingers are laid down one after the other, from the little one to the first, and at
+// last the thumb comes up beside the cue. Then she shifts it a touch until it sits right. Leaving, thumb and fingers let go one by one while
+// the hand is already rising. h.landed: seconds since she is down. h.leaving: she is coming up. h.flow: how fast the hand goes up (+) or down (-).
+const LAND = { Little: [.8, 1.12], Ring: [.86, 1.2], Middle: [.92, 1.28], Index: [.98, 1.36], Thumb: [1.08, 1.6] }, LIFT = { Thumb: [.86, 1], Index: [.8, .985], Middle: [.76, .96], Ring: [.72, .935], Little: [.68, .91] };
+function touch(h, u, out, F, k) {
+  const v = u >= 1 ? 1 + (h.landed || 0) * .85 : u, T = h.leaving ? LIFT : LAND, B = out.B, fw = out.fw = {}; for (const f in T) fw[f] = part(v, ...T[f]); out.open = part(u, .24, .52); out.free = 1 - part(v, .84, h.leaving ? 1 : 1.12);
+  const turn = part(v, h.leaving ? .5 : .5, h.leaving ? 1 : 1.02), sway = clamp((h.flow || 0) * .75, -.34, .5) * out.free, X = F.r;                                       // the wrist: loose on the way, turned in as it is laid down
+  out.rot = Q().setFromAxisAngle(X, -sway - .1 * (1 - turn)).multiply(Q().setFromAxisAngle(Y, .3 * (1 - turn))).multiply(Q().setFromAxisAngle(F.f, .16 * (1 - turn))).multiply(B.rot); out.sway = sway;
+  if (u >= 1 && !h.leaving) { const t = h.landed || 0, w = Math.sin(Math.PI * part(t, .12, 1.05)) ; out.wrist.addScaledVector(F.f, .007 * k * w).addScaledVector(F.r, -.003 * k * Math.sin(2 * Math.PI * part(t, .2, 1.15))); out.rot.premultiply(Q().setFromAxisAngle(Y, -.035 * w)); }
+}
+export const fingers = (h, O) => {
+  for (const [b, q, name, easy] of O.B.q) { const f = Object.keys(EASY).find(x => name.includes(x)); b.quaternion.slerp(easy, O.open).slerp(q, O.fw[f]); if (f !== 'Thumb' && O.sway) b.quaternion.multiply(t1.setFromAxisAngle(v1.set(0, 0, h.S), -O.sway * (/Proximal/.test(name) ? .35 : .3) * O.open)); }
+};
 // Her other hand around the cue. Worked out once for her own hand: every finger closes joint by joint until it touches the wood, then the
 // thumb is laid over from the other side. No finger goes into the cue and none stands off it.
 const THICK = .0115;                                       // half the cue where she holds it

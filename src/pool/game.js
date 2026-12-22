@@ -4,7 +4,7 @@ import * as P from './physics.js';
 import * as S3 from './scene.js';
 import { Her } from './her.js';
 import * as stance from './stance.js';
-import { play, unlock as open, sound, darkShot, cut as unplug } from './sound.js';
+import { play, unlock as open, sound, cut as unplug } from './sound.js';
 import { drawMeter, TRAVEL } from './meter.js';
 import { Talk } from './talk.js';
 import { bag } from './mind.js';
@@ -52,14 +52,27 @@ let hush = false; const happened = (t, o) => { hush = talk.wants(o); if (hush) a
 // ---------- score and messages
 const pips = w => { const g = S.groups[w]; if (!g) return '<i class="o"></i>'.repeat(7); const ids = g === 'lo' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15]; return ids.map(n => balls.find(b => b.n === n).s ? '<i class="o"></i>' : `<i class="${n > 8 ? 's' : ''}" style="--c:${colOf(n)}"></i>`).join(''); };
 const onEight = w => S.groups[w] && !P.left(balls, S.groups[w]);
+const pip = (n, cls = '', d = 0) => `<i class="${n > 8 ? 's ' : ''}${cls}" data-n="${n}" style="--c:${colOf(n)};--d:${d}"></i>`;
+// Balls that went down while the table is still open belong to nobody yet: they wait in the middle of the bar. As soon as it is decided who
+// plays which, each of them flies over to its side.
+let loose = [];
+function middle() {
+  const box = $('#loose'), v = box.parentElement, now = S.groups.you ? [] : balls.filter(b => b.n && b.n !== 8 && b.s).map(b => b.n), fresh = now.filter(n => !loose.includes(n)), from = loose.length && S.groups.you && !still ? [...box.children].map(i => [+i.dataset.n, i.getBoundingClientRect()]) : [];
+  if (!now.length || fresh.length || now.length !== loose.length) { loose = loose.filter(n => now.includes(n)).concat(fresh); box.innerHTML = loose.map(n => pip(n, fresh.includes(n) ? 'new' : '', fresh.indexOf(n))).join(''); v.classList.toggle('has', loose.length > 0); box.setAttribute('aria-label', loose.length ? `Down, but nobody's yet: ${loose.join(', ')}` : ''); }
+  return () => from.forEach(([n, a], i) => {
+    const w = P.group(n) === S.groups.you ? 'you' : 'her', to = $('#p-' + w + ' .pips').children[(n - 1) % 8]; if (!to || !a.width) return; const b = to.getBoundingClientRect(), f = document.createElement('div'); f.className = 'fly pips'; f.innerHTML = pip(n); f.style.left = a.left + 'px'; f.style.top = a.top + 'px'; document.body.append(f);
+    const x = b.left - a.left, y = b.top - a.top; f.animate([{ transform: 'none' }, { transform: `translate(${x * .45}px,${y * .45 + 16}px) scale(1.7)`, offset: .45 }, { transform: `translate(${x}px,${y}px) scale(1)`, opacity: 1, offset: .92 }, { transform: `translate(${x}px,${y}px) scale(.6)`, opacity: 0 }], { duration: 950, delay: 120 + i * 130, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'both' }).finished.then(() => { f.remove(); to.classList.add('got'); }, () => f.remove());
+  });
+}
 function hud() {
+  const fly = middle();
   for (const w of ['you', 'her']) { const e = $('#p-' + w), g = S.groups[w]; e.classList.toggle('on', S.turn === w && phase !== 'over'); e.querySelector('.pips').innerHTML = onEight(w) ? `<i style="--c:${colOf(8)}"></i>` : pips(w); e.setAttribute('aria-label', `${w === 'you' ? 'You' : NAME}: ${!g ? 'open table' : onEight(w) ? 'on the 8 ball' : g === 'lo' ? 'solids' : 'stripes'}`); }
-  $('#score').dataset.turn = S.turn; $('#fy').textContent = O.frames.you; $('#fh').textContent = O.frames.her;
+  $('#score').dataset.turn = S.turn; $('#fy').textContent = O.frames.you; $('#fh').textContent = O.frames.her; fly();
 }
 let noteT = 0; const note = (t, sub = '', bad = false) => { const n = $('#note'); n.innerHTML = `<b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`; n.className = 'on' + (bad ? ' bad' : ''); noteT = 2.1; };
 const hint = t => { $('#hint').textContent = t; };
-const aimHint = () => hint(S.hand ? (S.brk ? 'Drag to aim. Move the cue ball if you like' : 'Drag the cue ball to place it') : seen.shot ? '' : 'Drag to aim, then pull the power bar down and let go');
-const seen = { shot: false };
+const aimHint = () => hint(S.hand ? (S.brk ? 'Drag to aim. Move the cue ball if you like' : 'Drag the cue ball to place it') : !seen.tap ? 'Tap a ball to aim at it, drag for the fine part' : seen.shot ? '' : 'Pull the stick down and let go to shoot');
+const seen = { shot: false, tap: false };
 
 // ---------- turns
 // How she carries herself. Ahead, or on a run: the confident walk. The cue slam is rare: only when it really hurts, never twice in
@@ -138,12 +151,13 @@ function rolled() {
   S.turn = r.next; S.brk = false; S.hand = r.hand;
   if (r.foul) { play('foul'); note(mine ? 'Foul' : `${NAME} fouls`, { scratch: 'Cue ball in the pocket', miss: 'No ball was hit', wrong: 'Wrong ball hit first', soft: 'No ball reached a cushion' }[r.foul], mine); mine ? say('youFoul', 'happy') : say('foul', 'sad'); }
   else if (r.assigned) { play('good'); const g = r.groups.you === 'lo' ? 'solids' : 'stripes'; note(`You have ${g}`, `${NAME} has ${g === 'solids' ? 'stripes' : 'solids'}`); mine ? say('youPot', 'surprised', .6) : say('pot'); }
+  else if (!r.groups.you && r.pots.length) { play('good'); note('The table is open', r.pots.length > 1 ? 'These balls are nobody\'s yet' : 'That ball is nobody\'s yet'); mine ? say('youPot', 'happy', .6) : say('pot', 'happy', .6); }
   else if (r.next === me) { play('good'); mine ? (r.pots.length > 1 ? say('youTwo', 'surprised') : say(onEight('you') ? 'eight' : 'youPot', onEight('you') ? 'surprised' : 'happy', .55)) : say(onEight('her') ? 'her8' : 'pot', 'happy', .6); }
   else mine ? say('youMiss', 'happy', brk ? 0 : .45) : say('miss', 'sad', brk ? 0 : .5);
   { const who = mine ? 'they' : 'you', n = r.pots.length, tgt = r.foul ? `${who} fouled (${{ scratch: 'the cue ball went down', miss: 'hit nothing', wrong: 'hit the wrong ball first', soft: 'too soft' }[r.foul]}), so ${mine ? 'you have' : 'they have'} ball in hand.` : n > 1 ? `${who} sank ${n} balls in one shot!` : n ? `${who} ${brk ? 'sank a ball on the break' : 'potted a ball'}${r.assigned ? ` and now ${mine ? 'they have' : 'you have'} ${r.groups[me] === 'lo' ? 'solids' : 'stripes'}` : ''}${onEight(me) ? ' and only the 8 is left' : ''}.` : brk ? `${who} broke, nothing went in.` : `${who} missed.`;
     happened(tgt, { big: !!r.foul && !mine || n > 1 || (n > 0 && onEight(me)) }); }
   if (!mine) { const ok = r.next === 'her'; streak = ok ? streak + 1 : 0; misses = ok ? 0 : misses + 1; if (!ok && !brk && hurts(r)) { her.relax(); if (rage(false)) { misses = 0; hud(); phase = 'between'; calmed(() => { place = true; begin(true); }); return; } } }
-  hud(); const slow = r.foul || r.assigned || r.respot8; phase = 'between'; after(slow ? 1.5 : .45, () => begin(slow));
+  hud(); const slow = r.foul || r.assigned || r.respot8 || !r.groups.you && r.pots.length > 0; phase = 'between'; after(slow ? 1.5 : .45, () => begin(slow));
 }
 function finish(r) {
   const won = r.win === 'you'; phase = 'over'; O.frames[r.win]++; hud(); store(); play(won ? 'win' : 'lose'); her.relax();
@@ -184,7 +198,7 @@ function cuePose(dt) {
   cue.position.set(c.x - dx * back * Math.cos(tilt) + sx, BED + R + back * Math.sin(tilt) + h, c.z - dz * back * Math.cos(tilt) + sz); cue.lookAt(cue.position.x - dx * Math.cos(tilt), cue.position.y + Math.sin(tilt), cue.position.z - dz * Math.cos(tilt)); if (phase !== 'roll') tiltHold = null;
 }
 let tiltHold = null, tiltKeep = 0;
-function release() { if (phase !== 'aim') return; const p = A.power; if (p < .03) { power(0); return; } seen.shot = true; stroke = { t: 0, len: .15 - p * .085, from: R + .012 + p * .24, p }; phase = 'stroke'; S.hand = false; hud(); dock(); setTimeout(() => power(0), 260); }
+function release() { if (phase !== 'aim') return; aimAtOnce(); const p = A.power; if (p < .03) { power(0); return; } seen.shot = true; stroke = { t: 0, len: .15 - p * .085, from: R + .012 + p * .24, p }; phase = 'stroke'; S.hand = false; hud(); dock(); setTimeout(() => power(0), 260); }
 
 // ---------- cameras
 // The camera is always described the same way: the point it looks at, the side it stands on (yaw), how high (lift), how far, and
@@ -262,14 +276,25 @@ const el = $('#c'), pc = $('#pow canvas'), ray = new THREE.Raycaster(), plane = 
 const ground = (x, y) => { ray.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, cam); return ray.ray.intersectPlane(plane, hitP); };
 const onScreen = (x, y, z) => { const q = V(x, y, z).project(cam); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight, q.z]; };
 let drag = null, turnAim = false, pinch = null, lastMove = 0;
+// Aiming. What your finger asks for is not taken at once: the cue glides there (turn is what is still left of the way). The slower your
+// finger, the finer it gets, down to a small part of a millimetre at the far end of the table.
+let turn = 0, tap = null; const aimBy = d => { turn += d; }, aimAtOnce = () => { A.aim += turn; turn = 0; };
+const gear = v => .1 + .5 * THREE.MathUtils.smoothstep(v, 60, 900);                     // v: how fast your finger goes, in pixels a second
+const glide = dt => { if (phase !== 'aim') { turn = 0; return; } if (!turn) return; const s = Math.abs(turn) < 1e-5 ? turn : turn * (1 - Math.exp(-dt * 13)); A.aim += s; turn -= s; };
+// Tap a ball: the cue swings round to it, straight at its middle. The fine part is yours.
+const mark = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, depthWrite: false })); mark.visible = false; mark.renderOrder = 3; scene.add(mark); let markT = 9;
+function pickBall(px, py) {
+  let best = null, bd = 1e9; for (const b of balls) { if (b.s || !b.n) continue; const [x, y, z] = onScreen(b.x, BED + R, b.z); if (z > 1) continue; const [x2, y2] = onScreen(b.x, BED + R * 2, b.z), size = Math.max(Math.hypot(x2 - x, y2 - y), 4), d = Math.hypot(px - x, py - y); if (d < Math.max(26, size * 1.5) && d < bd) { bd = d; best = b; } }
+  if (!best) return false; const c = cueBall(); turn = wrapA(Math.atan2(best.z - c.z, best.x - c.x) - A.aim); mark.position.set(best.x, BED + .003, best.z); markT = 0; seen.tap = true; play('tap'); try { navigator.vibrate?.(8); } catch { } aimHint(); return true;
+}
 const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
 const push = (k, d, dt) => { nudge(k, d); fling[k] += (d / dt - fling[k]) * .45; };
 el.addEventListener('pointerdown', e => {
   unlock(); fingers.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch { } lastMove = performance.now(); for (const k in fling) fling[k] = 0; if (view === 'room') { Object.assign(orbit, seenO); back = 0; }
-  if (fingers.size === 2) { drag = null; turnAim = false; if (placing) { placing = false; cut(); store(); } const s = spread(); pinch = { ...s, d0: s.d, done: false }; return; } if (fingers.size > 2) return;
-  drag = [e.clientX, e.clientY]; turnAim = false; if (phase !== 'aim' || cine) return; const c = cueBall(), [x, y, z] = onScreen(c.x, BED + R, c.z), d = z < 1 ? Math.hypot(e.clientX - x, e.clientY - y) : 1e9; if (S.hand && d < 46) placing = true; else if (view === 'room' && d < 70) turnAim = true;
+  if (fingers.size === 2) { drag = null; tap = null; turnAim = false; if (placing) { placing = false; cut(); store(); } const s = spread(); pinch = { ...s, d0: s.d, done: false }; return; } if (fingers.size > 2) return;
+  drag = [e.clientX, e.clientY]; turnAim = false; tap = { x: e.clientX, y: e.clientY, t: performance.now() }; if (phase !== 'aim' || cine) return; const c = cueBall(), [x, y, z] = onScreen(c.x, BED + R, c.z), d = z < 1 ? Math.hypot(e.clientX - x, e.clientY - y) : 1e9; if (S.hand && d < 46) placing = true; else if (view === 'room' && d < 70) turnAim = true;
 });
-const letGo = e => { if (!fingers.delete(e.pointerId)) return; pinch = null; if (performance.now() - lastMove > 70) for (const k in fling) fling[k] = 0; if (fingers.size) { drag = [...fingers.values()][0].slice(); return; } drag = null; turnAim = false; if (placing) { placing = false; cut(); store(); } };
+const letGo = e => { if (!fingers.delete(e.pointerId)) return; if (tap && e.type === 'pointerup' && !fingers.size && phase === 'aim' && !cine && performance.now() - tap.t < 380) pickBall(tap.x, tap.y); tap = null; pinch = null; if (performance.now() - lastMove > 70) for (const k in fling) fling[k] = 0; if (fingers.size) { drag = [...fingers.values()][0].slice(); return; } drag = null; turnAim = false; if (placing) { placing = false; cut(); store(); } };
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, letGo);
 el.addEventListener('pointermove', e => {
   if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); const now = performance.now(), dt = clamp((now - lastMove) / 1000, .006, .05);
@@ -279,27 +304,32 @@ el.addEventListener('pointermove', e => {
     } else if (!pinch.done && view !== 'room' && !cine && (s.d / pinch.d0 > 1.22 || s.d / pinch.d0 < .82)) { pinch.done = true; if (!!O.near[view] !== s.d > pinch.d0) again(view); }
     return;
   }
-  if (!drag) return; const mx = e.clientX - drag[0], my = e.clientY - drag[1];
+  if (!drag) return; if (tap) { if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 9) return; tap = null; drag = [e.clientX, e.clientY]; lastMove = now; return; }   // a tap or the start of a drag?
+  const mx = e.clientX - drag[0], my = e.clientY - drag[1], speed = Math.hypot(mx, my) / dt;
   if (placing) { const g = ground(e.clientX, e.clientY); if (g) { const lim = HX - R - .002, x = clamp(g.x, S.brk ? P.HEAD : -lim, lim), z = clamp(g.z, -HZ + R + .002, HZ - R - .002), c = cueBall(); if (P.free(balls, x, z, 0, S.brk)) { c.x = x; c.z = z; } } }
   else if (view === 'room' && !cine && !turnAim) { lastMove = now; push('yaw', mx * .0056, dt); push('lift', my * .0042, dt); }
   else if (phase === 'aim' && !cine) {
-    if (view === 'first') { const v = Math.abs(mx); A.aim += Math.sign(mx) * v * (v < 3 ? .0011 : v < 8 ? .0022 : .0034) * (O.near.first ? .7 : 1); }   // slow finger = fine aim
-    else { const c = cueBall(), [sx, sy] = onScreen(c.x, BED + R, c.z); let k = Math.atan2(e.clientY - sy, e.clientX - sx) - Math.atan2(drag[1] - sy, drag[0] - sx); if (k > PI) k -= 2 * PI; if (k < -PI) k += 2 * PI; if (Math.hypot(e.clientX - sx, e.clientY - sy) > 24) A.aim += k; }
+    lastMove = now; if (view === 'first') aimBy(mx * .0052 * gear(speed) * (O.near.first ? .7 : 1));
+    else {                                                 // from above: your finger leads the cue round the ball
+      const c = cueBall(), [sx, sy] = onScreen(c.x, BED + R, c.z), r = Math.hypot(e.clientX - sx, e.clientY - sy), k = wrapA(Math.atan2(e.clientY - sy, e.clientX - sx) - Math.atan2(drag[1] - sy, drag[0] - sx)); if (r > 24) aimBy(k * gear(speed) * Math.min(1, r / 90));
+    }
   }
   drag = [e.clientX, e.clientY];
 });
 el.addEventListener('wheel', e => { e.preventDefault(); if (cine) return; if (view === 'room') fling.far += clamp(e.deltaY, -80, 80) * .02 * orbit.far / 3; else if (Math.abs(e.deltaY) > 4 && !!O.near[view] !== e.deltaY < 0 && performance.now() - lastMove > 500) { lastMove = performance.now(); again(view); } }, { passive: false });
 const pw = $('#pow'), light = () => document.body.dataset.tone === 'light', meter = () => drawMeter(pc, O.meter, A.power, pull != null, light());
 function power(v) { A.power = clamp(v, 0, 1); pw.setAttribute('aria-valuenow', Math.round(A.power * 100)); meter(); }
-var pull = null; pw.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim') return; pull = e.clientY - A.power * TRAVEL; pw.setPointerCapture(e.pointerId); meter(); });
-pw.addEventListener('pointermove', e => { if (pull != null) power((e.clientY - pull) / TRAVEL); }); pw.addEventListener('pointerup', () => { if (pull != null) { pull = null; release(); meter(); } }); pw.addEventListener('pointercancel', () => { pull = null; power(0); });
+var pull = null, from0 = null; pw.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim') return; pull = e.clientY - A.power * TRAVEL; from0 = [e.clientX, e.clientY]; pw.setPointerCapture(e.pointerId); meter(); });
+// A finger that lands on the cue but goes sideways wants to aim, not to shoot: it is handed over to the table
+const aimsInstead = e => { if (!from0) return false; const x = Math.abs(e.clientX - from0[0]), y = Math.abs(e.clientY - from0[1]); if (Math.max(x, y) < 8) return true; if (x > y * 1.1) { from0 = null; pull = null; power(0); fingers.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; tap = null; lastMove = performance.now(); turnAim = view === 'room'; try { el.setPointerCapture(e.pointerId); } catch { } return true; } from0 = null; pull = e.clientY - A.power * TRAVEL; return false; };
+pw.addEventListener('pointermove', e => { if (pull != null && !aimsInstead(e)) power((e.clientY - pull) / TRAVEL); }); pw.addEventListener('pointerup', () => { if (pull != null) { pull = null; release(); meter(); } }); pw.addEventListener('pointercancel', () => { pull = null; power(0); });
 const sp = $('#spin'), spinDot = () => { sp.style.setProperty('--x', A.side); sp.style.setProperty('--y', -A.top); sp.setAttribute('aria-label', `Spin: ${Math.abs(A.side) < .1 && Math.abs(A.top) < .1 ? 'centre' : [A.top > .1 ? 'top' : A.top < -.1 ? 'bottom' : '', A.side > .1 ? 'right' : A.side < -.1 ? 'left' : ''].filter(Boolean).join(' ')}. Double tap to centre.`); };
 let sd = false; const spinTo = e => { const r = sp.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width * .34), y = (e.clientY - r.top - r.height / 2) / (r.height * .34); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } if (l < .16) x = y = 0; A.side = x; A.top = -y; spinDot(); };
 sp.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim') return; sd = true; sp.setPointerCapture(e.pointerId); spinTo(e); }); sp.addEventListener('pointermove', e => sd && spinTo(e)); for (const n of ['pointerup', 'pointercancel']) sp.addEventListener(n, () => sd = false); sp.addEventListener('dblclick', () => { A.side = A.top = 0; spinDot(); });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') return void sheet($('#sheet').hidden && phase !== 'menu' && phase !== 'intro'); if (phase !== 'aim' || !$('#sheet').hidden) return; const k = e.key, f = e.shiftKey ? .001 : .012;
   if (document.activeElement === sp && /^Arrow/.test(k)) { A.side = clamp(A.side + (k === 'ArrowRight') * .2 - (k === 'ArrowLeft') * .2, -1, 1); A.top = clamp(A.top + (k === 'ArrowUp') * .2 - (k === 'ArrowDown') * .2, -1, 1); spinDot(); e.preventDefault(); return; }
-  if (k === 'ArrowLeft') A.aim -= f; else if (k === 'ArrowRight') A.aim += f; else if (k === 'ArrowDown') power(A.power + .04); else if (k === 'ArrowUp') power(A.power - .04); else if ((k === ' ' || k === 'Enter') && !document.activeElement?.closest?.('#side,#sheet,#end,#talk')) release(); else return; e.preventDefault();
+  if (k === 'ArrowLeft') aimBy(-f); else if (k === 'ArrowRight') aimBy(f); else if (k === 'ArrowDown') power(A.power + .04); else if (k === 'ArrowUp') power(A.power - .04); else if ((k === ' ' || k === 'Enter') && !document.activeElement?.closest?.('#side,#sheet,#end,#talk')) release(); else return; e.preventDefault();
 });
 const dock = () => { const on = (phase === 'aim' || phase === 'stroke') && !cine; document.body.classList.toggle('play', phase !== 'menu' && phase !== 'intro' && phase !== 'over'); pw.classList.toggle('off', !on); sp.classList.toggle('off', !on); };
 
@@ -327,7 +357,7 @@ const black = $('#black'), fade = fn => { black.classList.add('on'); setTimeout(
 function backdrop(b) { $('#bg').dataset.s = b.s; $('#bg').style.backgroundImage = b.img ? `linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.18) 40%,rgba(0,0,0,.42)),url(${b.img})` : ''; document.body.dataset.tone = b.light ? 'light' : 'dark'; S3.setTone(b.light); meter(); }
 
 // ---------- the way in: she's in front of you, the camera slides off, black, the table is set, titles
-let introK = 0, introOn = null;
+let introK = 0, introOn = null; const smoothFade = k => { const x = clamp((k - .2) / .52, 0, 1); return x * x * (3 - 2 * x); };   // black comes while she is still sliding out of the picture
 async function enter(slide) {
   document.body.classList.remove('title'); phase = 'intro'; herShot = null; hud();
   if (slide && her.vrm && !still) {
@@ -335,8 +365,7 @@ async function enter(slide) {
     await new Promise(r => setTimeout(r, 900)); await new Promise(r => { introOn = { t: 0, r }; });
   }
   black.style.transition = 'none'; black.classList.add('on', 'card'); void black.offsetWidth; black.style.transition = ''; table.visible = floor.visible = true; her.hold = 1;
-  if (slide) darkShot();
-  await Promise.all([ready, new Promise(r => setTimeout(r, still ? 300 : slide ? 2700 : 1500))]); title(); black.classList.remove('card'); setTimeout(() => black.classList.remove('on'), 350);
+  await Promise.all([ready, new Promise(r => setTimeout(r, still ? 300 : slide ? 900 : 1500))]); title(); black.classList.remove('card'); setTimeout(() => black.classList.remove('on'), 350);
 }
 
 // where a sound comes from, for someone standing at the camera
@@ -349,7 +378,7 @@ function draw(dt) {
 }
 function frame(dt) {
   if (paused) dt = 0; T += dt; clock += dt;
-  if (introOn) { introOn.t += dt / 1.75; introK = Math.min(1, introOn.t); $('#bg').style.backgroundPositionX = O.bg === 'pic' && appBg?.img ? '' : `${Math.round(4.6 * introK ** 3 / 2.55 * innerHeight / 2 / Math.tan(cam.fov * PI / 360) * .4)}px`; black.style.transition = 'none'; black.style.opacity = clamp((introK - .5) / .42, 0, 1); if (introK >= 1) { $('#bg').style.backgroundPositionX = ''; black.style.opacity = ''; black.classList.add('on'); introOn.r(); introOn = null; } }
+  if (introOn) { introOn.t += dt / 1.75; introK = Math.min(1, introOn.t); $('#bg').style.backgroundPositionX = O.bg === 'pic' && appBg?.img ? '' : `${Math.round(4.6 * introK ** 3 / 2.55 * innerHeight / 2 / Math.tan(cam.fov * PI / 360) * .4)}px`; black.style.transition = 'none'; black.style.opacity = smoothFade(introK); if (introK >= 1) { $('#bg').style.backgroundPositionX = ''; black.style.opacity = ''; black.classList.add('on'); introOn.r(); introOn = null; } }
   if (phase === 'roll') { rollT += dt; let t = 0, d = 1; while (t < dt && (d = P.advance(balls, ev, clock))) t += d; for (; seenEv < ev.length; seenEv++) { const e = ev[seenEv]; play(e.k, e.v, e.k === 'pot' ? ear(P.POCKETS[e.p].x, P.POCKETS[e.p].z) : ear(e.x, e.z)); if (e.k === 'pot') hud(); } if (!d && rollT > .5) rolled(); }
   talk.tick(dt); her.lips = host?.mouth?.() || null;
   // a quiet moment: she shares a thought, and leaves more room each time you don't answer (mind.js)
@@ -360,7 +389,7 @@ function frame(dt) {
   toYou = her.lips || talk.reading || host?.mic?.() ? .8 : toYou - dt; her.toYou = toYou > 0;
   if (her.toYou || phase === 'over' || phase === 'menu' || (phase === 'aim' && T % 9 < 1.7)) her.gazeTo.copy(cam.position); else if (c.s === 2) her.gazeTo.set(0, BED, 0); else her.gazeTo.set(c.x, BED, c.z);
   her.look = phase === 'intro' ? tmp.set(her.root.position.x + 9, 0, her.root.position.z) : phase === 'over' ? tmp.set(her.root.position.x + Math.sin(her.yaw), 0, her.root.position.z + Math.cos(her.yaw)) : phase === 'menu' ? cam.position : tmp.set(0, 0, clamp(her.root.position.z, -.3, .3));
-  her.update(dt || 1e-4); guide(); cuePose(dt); draw(dt); dock();
+  glide(dt); markT += dt; mark.visible = markT < .55; if (mark.visible) { const k = markT / .55; mark.scale.setScalar(R * (1.2 + 1.5 * (1 - (1 - k) ** 3))); mark.material.opacity = .85 * (1 - k); } her.update(dt || 1e-4); guide(); cuePose(dt); draw(dt); dock();
   free(dt); if (!placing) target(); moveCam(dt); if (shake > .01) { shake *= Math.exp(-dt * 9); cam.position.y += Math.sin(T * 70) * .012 * shake; cam.rotateZ(Math.sin(T * 53) * .004 * shake); }
   scene.environmentIntensity = .5 - .38 * clamp((cam.position.y - 1.9) / 1.5, 0, 1);
   if ((noteT -= dt) <= 0) $('#note').classList.remove('on');

@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.11.2 · Soft Touch
+Balls that go down while the table is still open wait in the middle of the score bar and fly to their owner once it is decided. Tap a ball to aim at it. Aiming is much finer and smoother, and the stick on the right takes less room. Her hand comes to the table open and loose, lies down palm first and the fingers settle one after another. Her arms no longer go through her body when she celebrates, loses, rages or stands. The picture fades to black again on the way to the table, without the sound.
+
 ## V6.11.1 · Clean Wardrobe
 - Fix: the physics card in V6.11.0 squeezed the clothes list to nothing. The wardrobe is back as it was, every piece in one scrolling list. Physics is its last section: a switch like the others and, when it's on, one line with a round Bounce button and a Studio button.
 - Goon Ultra Vision: Butt & thighs has its own five cameras (Behind, Close-up, Angle, Low, Side), all centred on her butt in the space above the card, with the same gliding moves. Each half remembers its camera.

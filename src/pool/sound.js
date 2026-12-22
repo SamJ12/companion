@@ -30,5 +30,3 @@ export function play(k, v = 1, p = null, at = 0) {
 export const cut = () => { try { last_.disconnect(); } catch { } };   // the table is gone: leave the app's sound as it was
 export const fadeOut = sec => { if (ctx) hush.gain.setTargetAtTime(0, ctx.currentTime, sec / 4); };
 export const fadeIn = () => { if (ctx) { hush.gain.cancelScheduledValues(ctx.currentTime); hush.gain.setValueAtTime(1, ctx.currentTime); } };
-// a shot heard in the dark, for the way in
-export const darkShot = () => { play('cue', 3.2, { pan: .2, d: 1.4 }); play('hit', 4.4, { pan: 0, d: 1.5 }, .24); play('hit', 2.4, { pan: -.3, d: 1.8 }, .37); play('hit', 1.1, { pan: .35, d: 2 }, .58); play('pot', 2.4, { pan: -.45, d: 1.7 }, .86); };

@@ -94,6 +94,8 @@ export function plan(text,duration,emotion,buffer,starts){
   return {duration,question,strong,soft,intent,emotion,wordCount:words.length,beats:candidates,gestures:chosen.sort((a,b)=>a.t-b.t)};
 }
 export function begin(a,text,duration,buffer,starts){
+  // V6.10.13: at the pool table her body is over there; the same talk goes to it
+  if(window.__poolOn&&window.__poolHost?.gesture){window.__poolHost.gesture({text,duration,question:/[?？]/.test(text),plan:plan(text,duration,a.emotion,buffer,starts),intent:intention(text,duration,a.emotion,starts)},a.emotion);return;}
   eyeTalk.begin(a,text,duration);
   if(!a.flow||!a.vrm)return;
   // V5.8: the speech-to-gesture engine owns the body while she talks.
@@ -122,6 +124,7 @@ export function time(a,t){
   if(s?.line)s.line.time=Math.max(0,t);
 }
 export function end(a){
+  if(window.__poolOn)window.__poolHost?.gestureEnd?.();
   eyeTalk.end(a);
   (flowOf(a)||gestures).end(a);
   const s=a.vrm&&states.get(a.vrm);

@@ -38,6 +38,7 @@ const LINES = {
 };
 // she speaks aloud, never in writing
 const unlock = () => open(host?.wake?.()); addEventListener("pagehide", unplug);
+if (host?.gestures) { host.gesture = (info, emotion) => her.gesture(host.gestures, info, emotion, cam); host.gestureEnd = () => her.gestureEnd(); host.gestures.preload(['calm', 'happy']); addEventListener('pagehide', () => { host.gesture = host.gestureEnd = null; }); }
 const talk = new Talk(host, () => phase !== 'menu' && phase !== 'intro' && !leaving); talk.voice = O.voice; let leaving = false;
 function say(k, mood = 'happy', chance = 1) { if (hush || Math.random() > chance || !her.vrm || !talk.app || !talk.voice || talk.busy || talk.quiet < 3) return false; const t = pick(LINES[k]); her.setMood(mood, 2.4 + t.length * .05); talk.say(t, mood); return true; }
 // what she knows about the match while you two talk
@@ -65,21 +66,22 @@ let streak = 0, misses = 0, raged = false;
 const strut = () => { const g = S.groups, lead = g.her ? P.left(balls, g.you) - P.left(balls, g.her) : 0; her.style = (streak >= 2 || lead >= 2) && Math.random() < .7 ? 'sexy' : 'walk'; };
 const hurts = r => !raged && O.calm > 1 && Math.random() < .5 && (onEight('her') || (r.foul && S.groups.you && P.left(balls, S.groups.you) < P.left(balls, S.groups.her)) || misses >= 3);
 const rage = full => { const m = her.rage(full); if (!m) return false; raged = true; O.calm = 0; madAt = [m.x, m.z, m.yaw]; const p = her.root.position; madEye.set(p.x, 0, p.z); after(.35, () => setCine('mad')); her.setMood('angry', 5); return true; };
-const calmed = fn => { const tick = () => her.busy ? after(.12, tick) : fn(); after(.3, tick); };
+const calmed = fn => { const tick = () => her.busy ? after(.03, tick) : fn(); after(.3, tick); };
 let madAt = null; const madEye = V(0, 0, 0); her.onSlam = p => { const e = ear(p.x, p.z); play('rail', 5.5, e); play('cue', 5, e); play('hit', 1.6, e, .11); play('cue', 1.6, e, .2); shake = 1; try { navigator.vibrate?.([30, 40, 15]); } catch { } }; let shake = 0;
 const store = save;
 function newFrame(starter) {
   runId++; quietAsk = false; streak = misses = 0; raged = false; her.mad = her.storm = null; wait = []; balls = P.rack(); ballMesh.forEach(o => o.m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6));
-  S = { turn: starter, brk: true, hand: true, groups: { you: null, her: null } }; her.relax(); her.hold = 1; her.play('idle_default', true);
+  S = { turn: starter, brk: true, hand: true, groups: { you: null, her: null } }; const from = cine; her.relax(); her.hold = 1; if (from === 'end' || from === 'mad') { place = starter === 'you'; her.freeze(her.out + PI); her.play('idle_default', true, true); } else her.play('idle_default', true);
   say(starter === 'you' ? 'start' : 'meBreak'); begin(true);
 }
+let place = false;                                         // the next turn starts with a cut: she's already where she has to be
 function begin(quiet) {
   hush = false;  before = null; A.power = 0; A.side = A.top = 0; spinDot(); power(0); store();
   if (S.turn === 'you') {
     phase = 'aim'; const c = cueBall();
     if (S.brk) { A.aim = PI; } else { const g = P.geometry(balls, S.groups.you, c.x, c.z)[0], ok = P.legal(balls, S.groups.you), n = g ? null : balls.filter(b => !b.s && b.n && ok.includes(P.group(b.n))).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0]; if (g) A.aim = g.aim + (Math.random() < .5 ? -1 : 1) * (.05 + Math.random() * .05); else if (n) A.aim = Math.atan2(n.z - c.z, n.x - c.x); }
     // she steps out of your way, somewhere in front of the shot where you can see her
-    strut(); her.relax(); const d = [Math.cos(A.aim), Math.sin(A.aim)]; const far = Math.min((d[0] ? (Math.sign(d[0]) * (OX + .4) - c.x) / d[0] : 9), (d[1] ? (Math.sign(d[1]) * (OZ + .4) - c.z) / d[1] : 9)), sd = .32; her.goTo(c.x + d[0] * far + d[1] * sd, c.z + d[1] * far - d[0] * sd);
+    strut(); her.relax(); const d = [Math.cos(A.aim), Math.sin(A.aim)]; const far = Math.min((d[0] ? (Math.sign(d[0]) * (OX + .4) - c.x) / d[0] : 9), (d[1] ? (Math.sign(d[1]) * (OZ + .4) - c.z) / d[1] : 9)), sd = .32, px = her.root.position.x - c.x, pz = her.root.position.z - c.z, ahead = px * d[0] + pz * d[1], aside = Math.abs(px * d[1] - pz * d[0]), seen = ahead > .9 && aside > .24 && aside < ahead * .5 && !her.trip; if (place) { place = false; her.freeze(0); her.warp(c.x + d[0] * far + d[1] * sd, c.z + d[1] * far - d[0] * sd); her.yaw = Math.atan2(-her.root.position.x, clamp(her.root.position.z, -.3, .3) - her.root.position.z); hard = true; } else if (!seen) her.goTo(c.x + d[0] * far + d[1] * sd, c.z + d[1] * far - d[0] * sd);
     if (!quiet) note(S.hand ? 'Ball in hand' : 'Your shot', S.hand ? 'Place the cue ball anywhere' : ''); setCine(null); aimHint();
   } else { phase = 'her'; hint(''); setCine('over'); herTurn(); }
   hud();
@@ -118,14 +120,16 @@ function rolled() {
   else mine ? say('youMiss', 'happy', brk ? 0 : .45) : say('miss', 'sad', brk ? 0 : .5);
   { const who = mine ? 'they' : 'you', n = r.pots.length, tgt = r.foul ? `${who} fouled (${{ scratch: 'the cue ball went down', miss: 'hit nothing', wrong: 'hit the wrong ball first', soft: 'too soft' }[r.foul]}), so ${mine ? 'you have' : 'they have'} ball in hand.` : n > 1 ? `${who} sank ${n} balls in one shot!` : n ? `${who} ${brk ? 'sank a ball on the break' : 'potted a ball'}${r.assigned ? ` and now ${mine ? 'they have' : 'you have'} ${r.groups[me] === 'lo' ? 'solids' : 'stripes'}` : ''}${onEight(me) ? ' and only the 8 is left' : ''}.` : brk ? `${who} broke, nothing went in.` : `${who} missed.`;
     happened(tgt, { big: !!r.foul && !mine || n > 1 || (n > 0 && onEight(me)) }); }
-  if (!mine) { const ok = r.next === 'her'; streak = ok ? streak + 1 : 0; misses = ok ? 0 : misses + 1; if (!ok && !brk && hurts(r)) { her.relax(); if (rage(false)) { misses = 0; hud(); phase = 'between'; calmed(() => begin(true)); return; } } }
+  if (!mine) { const ok = r.next === 'her'; streak = ok ? streak + 1 : 0; misses = ok ? 0 : misses + 1; if (!ok && !brk && hurts(r)) { her.relax(); if (rage(false)) { misses = 0; hud(); phase = 'between'; calmed(() => { place = true; begin(true); }); return; } } }
   hud(); const slow = r.foul || r.assigned || r.respot8; phase = 'between'; after(slow ? 1.5 : .45, () => begin(slow));
 }
 function finish(r) {
   const won = r.win === 'you'; phase = 'over'; O.frames[r.win]++; hud(); store(); play(won ? 'win' : 'lose'); her.relax();
   const blow = won && !raged && O.calm > 1 && (O.calm > 3 || Math.random() < .55) ? rage(true) : false; if (!blow) O.calm++; save();
-  if (!blow) { her.style = won ? 'walk' : 'sexy'; her.hold = 0; her.goTo(OX + .36, .15); her.play(won ? 'defeated' : 'hiphop'); after(won ? 6.2 : 7.3, () => phase === 'over' && her.play('idle_default', true)); after(.3, () => say(won ? 'lose' : 'win', won ? 'sad' : 'happy')); setCine('end'); } 
-  const card = () => { if (blow) say('lose', 'angry'); $('#end b').textContent = won ? 'You win' : `${NAME} wins`; $('#end p').textContent = r.early ? (r.win === 'you' ? `${NAME} sank the 8 ball too soon.` : before && onEight('you') ? 'The 8 ball went down on a foul.' : 'The 8 ball went down too soon.') : `Frames: you ${O.frames.you}, ${NAME} ${O.frames.her}`; $('#end').hidden = false; }; blow ? calmed(card) : after(1.6, card);
+  // No walking, no gliding: she straightens up, the picture cuts, and she celebrates (or not) right where she stands
+  const show = () => { her.hold = 0; her.freeze(her.out); shotT = 0; shotWas = -1; shotN = Math.floor(Math.random() * SHOTS.length); her.play(won ? 'defeated' : 'hiphop', false, true); after(won ? 6.2 : 7.3, () => phase === 'over' && her.play('idle_default', true)); after(.3, () => say(won ? 'lose' : 'win', won ? 'sad' : 'happy')); setCine('end'); };
+  if (!blow) { const up = () => her.lean > .02 || her.trip ? after(.05, up) : show(); after(.7, up); }
+  const card = () => { if (blow) { her.freeze(her.out); her.play('idle_default', true, true); shotT = 0; shotWas = -1; shotN = 1; setCine('end'); say('lose', 'angry'); } $('#end b').textContent = won ? 'You win' : `${NAME} wins`; $('#end p').textContent = r.early ? (r.win === 'you' ? `${NAME} sank the 8 ball too soon.` : before && onEight('you') ? 'The 8 ball went down on a foul.' : 'The 8 ball went down too soon.') : `Frames: you ${O.frames.you}, ${NAME} ${O.frames.her}`; $('#end').hidden = false; }; blow ? calmed(card) : after(4.6, card);
   host?.result?.({ winner: r.win, you: O.frames.you, her: O.frames.her, level: LEVELS[O.level], early: !!r.early }); if (won) host?.win?.(O.level); next = won ? 'her' : 'you';
 }
 let next = 'you';
@@ -165,8 +169,9 @@ const to = [0, BED, 0, 0, .4, 1.1, 50], cur = [...to], err = to.map(() => 0), ve
 const mat = new THREE.Matrix4(), UP = V(0, 1, 0), cR = V(0, 0, 0), cU = V(0, 0, 0), cB = V(0, 0, 0), wrapA = a => { a %= 2 * PI; return a > PI ? a - 2 * PI : a < -PI ? a + 2 * PI : a; };
 const fovFor = (h, lo, hi) => clamp(2 * Math.atan(Math.tan(h * PI / 360) / cam.aspect) * 180 / PI, lo, hi), aimCam = (t, yaw, lift, far) => { to[0] = t.x; to[1] = t.y; to[2] = t.z; to[3] = yaw; to[4] = lift; to[5] = Math.log(far); };
 const look = (p, t) => { p.x = clamp(p.x, -RX + .2, RX - .2); p.z = clamp(p.z, -RZ + .2, RZ - .2); const x = p.x - t.x, y = p.y - t.y, z = p.z - t.z, d = Math.hypot(x, y, z) || .01; aimCam(t, Math.atan2(z, x), Math.asin(clamp(y / d, -1, 1)), d); };
-let pace = 1; const cut = (k = 1) => { fresh = !still; pace = k; }, snap = () => { fresh = false; err.fill(0); vel.fill(0); };
+let pace = 1; let hard = false; const cut = (k = 1) => { fresh = !still; pace = k; }, snap = () => { fresh = false; err.fill(0); vel.fill(0); };
 function moveCam(dt) {
+  if (hard) { hard = fresh = false; target(); err.fill(0); vel.fill(0); }
   if (fresh) { fresh = false; camT = 0; if (view === 'top' && !cine) { const b = cam.aspect < 1 ? 0 : PI / 2; topSide = Math.abs(wrapA(cur[3] - b)) > PI / 2 + .2 ? 1 : 0; target(); } for (let i = 0; i < 7; i++) err[i] = i === 3 ? wrapA(cur[3] - to[3]) : cur[i] - to[i]; }
   // what is left of the way melts away: it sets off gently, is quickest in the middle and glides to a stop
   for (let left = dt; left > 1e-5; left -= .01) { const h = Math.min(.01, left); camT += h; const e = Math.min(1, camT / .8), w = 4.7 * pace * e * e * (3 - 2 * e); for (let i = 0; i < 7; i++) { vel[i] += (-w * w * err[i] - 2 * Math.max(w, 2) * vel[i]) * h; err[i] += vel[i] * h; } }
@@ -177,7 +182,7 @@ function moveCam(dt) {
 // First person: after the shot you stay where you are. The camera only rises and leans back until the whole table is in view, and
 // from there you watch her turn, unless you pick another camera. Whatever you pick stays.
 let seat = null; const sit = (x, z, aim) => { seat = { x, z, aim }; };
-function setCine(c) { if (c === 'over' || c === 'her') c = view === 'first' ? 'watch' : null; if (c === cine) return; cine = c; cut(c === 'watch' ? .5 : 1); }
+function setCine(c) { if (c === 'over' || c === 'her') c = view === 'first' ? 'watch' : null; if (c === cine) return; const scene = x => x === 'mad' || x === 'end'; if (scene(c) || scene(cine)) hard = true; cine = c; cut(c === 'watch' ? .5 : 1); }
 const viewMarks = () => document.querySelectorAll('#views button').forEach((b, i) => { const v = Object.keys(VIEWS)[i]; b.setAttribute('aria-pressed', v === view); b.classList.toggle('two', v === view && !!O.near[v]); if (v === view) $('#views').style.setProperty('--i', i); });
 function setView(v) { view = O.view = v; save(); cine = phase === 'over' ? 'end' : phase === 'aim' || v !== 'first' ? null : 'watch'; cut(); viewMarks(); }
 // tapping the button you're already on: the second picture of that camera; for the free camera, back to where it started
@@ -192,6 +197,8 @@ function free(dt) {
   if (!fingers.size) for (const k in fling) { nudge(k, fling[k] * dt); fling[k] *= Math.exp(-dt * 4.2); const q = LIM[k]; if (q && (orbit[k] < q[0] || orbit[k] > q[1])) { fling[k] *= Math.exp(-dt * 14); orbit[k] += (clamp(orbit[k], ...q) - orbit[k]) * (1 - Math.exp(-dt * 9)); } }
   back = Math.max(0, back - dt / 1.6); for (const k in seenO) seenO[k] += (orbit[k] - seenO[k]) * (still ? 1 : 1 - Math.exp(-dt * (13 - 9.5 * back)));
 }
+// her scenes: side, height, distance, what to look at
+const SHOTS = [[.3, .04, 3.1, .86], [-.5, .1, 1.75, 1.16], [.75, .4, 3.5, .8], [-.85, -.02, 2.7, .95]]; let shotT = 0, shotN = 0, shotWas = -1;
 function target() {
   const tall = cam.aspect < 1, c = cueBall();
   if (cine === 'intro') {                                   // you're with her; the camera slides away to the left, slowly, then faster and faster
@@ -200,13 +207,16 @@ function target() {
   if (cine === 'menu') {                                    // opening titles: drifting round the table, low over the cloth
     const a = -.55 + T * .085, low = .5 + .5 * Math.sin(T * .11 + 1); look(V(Math.cos(a) * 2.75, BED + .34 + low * .42, Math.sin(a) * 2.35), V(-.3 * Math.cos(a * .5), BED - (tall ? .02 : .08), 0)); to[6] = fovFor(40, 40, 60); return;
   }
-  if (cine === 'end') { const h = her.root.position; look(V(h.x * .25 - .35, 1.42, h.z + .75), V(h.x, tall ? 1.0 : 1.12, h.z)); to[6] = fovFor(42, 44, 62); return; }
+  if (cine === 'end') {                                     // she stays where she is; the camera cuts between a few angles and drifts a little
+    const h = her.root.position, s = SHOTS[(shotN + Math.floor(shotT / 3.6)) % SHOTS.length], n = Math.floor(shotT / 3.6), t = shotT % 3.6, a = her.yaw + s[0] + (t - 1.8) * .035, l = s[1], d = (tall ? s[2] * 1.12 : s[2]) - t * .045; if (n !== shotWas) { shotWas = n; snap(); }
+    look(V(h.x + Math.sin(a) * Math.cos(l) * d, s[3] * her.k + Math.sin(l) * d, h.z + Math.cos(a) * Math.cos(l) * d), V(h.x, s[3] * her.k - (tall ? .1 : 0), h.z)); to[6] = fovFor(40, 42, 58); return;
+  }
   if (cine === 'her' && her.shot) {                         // from across the cue ball, with her face and the ball both in the picture
     const h = her.shot.p, dx = c.x - h.x, dz = c.z - h.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, hx = h.x + ux * .32, hz = h.z + uz * .32, hy = 1.2 * her.k, back = 1.0 - Math.min(.3, l * .15);
     look(V(c.x + ux * back - uz * .4, BED + .62, c.z + uz * back + ux * .4), V(c.x + (hx - c.x) * .45, BED + (hy - BED) * .38, c.z + (hz - c.z) * .45)); to[6] = fovFor(48, 52, 74); return;
   }
   if (cine === 'mad' && madAt) {                            // stand well back on the walkway: she needs the room
-    const [x, z, y] = madAt, fx = Math.sin(y), fz = Math.cos(y), h = her.root.position; madEye.lerp(tmp3.set(h.x, 0, h.z), .045); look(V(x + fx * 3.3 - fz * 1.5, 1.35, z + fz * 3.3 + fx * 1.5), V(madEye.x, tall ? .8 : .92, madEye.z)); to[6] = fovFor(40, 44, 66); return;
+    const [x, z, y] = madAt, fx = Math.sin(y), fz = Math.cos(y), h = her.body; madEye.lerp(tmp3.set(h.x, 0, h.z), .045); look(V(x + fx * 3.3 - fz * 1.5, 1.35, z + fz * 3.3 + fx * 1.5), V(madEye.x, tall ? .8 : .92, madEye.z)); to[6] = fovFor(40, 44, 66); return;
   }
   if (cine === 'watch') {
     const { x, z, aim } = seat || { x: P.HEAD, z: 0, aim: PI }, dx = Math.cos(aim), dz = Math.sin(aim), back = Math.max(1.45, x * dx + z * dz + 1.5), n = O.near.first;
@@ -286,7 +296,7 @@ $('#start').onclick = () => { host?.music?.start?.(); unlock(); play('cue', 4); 
 $('#again').onclick = () => { unlock(); $('#end').hidden = true; newFrame(next); };
 document.querySelectorAll('.hername').forEach(e => e.textContent = NAME);
 function startMatch(go) { document.body.classList.remove('title'); setTimeout(go, still ? 0 : 420); }   // colour floods in, then the first shot
-function title() { runId++; wait = []; phase = 'menu'; herShot = null; sheet(false); balls = P.rack(); her.relax(); her.hold = 1; her.play('idle_default', true); her.warp(-OX - .36, -.35); her.yaw = PI / 2; $('#end').hidden = true; cine = 'menu'; target(); snap(); for (const m of [gMain, gObj, gCue, ghost]) m.visible = false; document.body.classList.add('title'); T = 0; hud(); }
+function title() { runId++; wait = []; phase = 'menu'; herShot = null; sheet(false); balls = P.rack(); her.relax(); her.hold = 1; her.play('idle_default', true); her.warp(-OX - .36, .32); her.yaw = PI / 2; $('#end').hidden = true; cine = 'menu'; target(); snap(); for (const m of [gMain, gObj, gCue, ghost]) m.visible = false; document.body.classList.add('title'); T = 0; hud(); }
 const black = $('#black'), fade = fn => { black.classList.add('on'); setTimeout(() => { fn(); black.classList.remove('on'); }, still ? 0 : 650); };
 // the app's background, kept behind the table
 function backdrop(b) { $('#bg').dataset.s = b.s; $('#bg').style.backgroundImage = b.img ? `linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.18) 40%,rgba(0,0,0,.42)),url(${b.img})` : ''; document.body.dataset.tone = b.light ? 'light' : 'dark'; S3.setTone(b.light); meter(); }
@@ -318,12 +328,12 @@ function frame(dt) {
   if (phase === 'roll') { rollT += dt; let t = 0, d = 1; while (t < dt && (d = P.advance(balls, ev, clock))) t += d; for (; seenEv < ev.length; seenEv++) { const e = ev[seenEv]; play(e.k, e.v, e.k === 'pot' ? ear(P.POCKETS[e.p].x, P.POCKETS[e.p].z) : ear(e.x, e.z)); if (e.k === 'pot') hud(); } if (!d && rollT > .5) rolled(); }
   talk.tick(dt); her.lips = host?.mouth?.() || null;
   if (phase === 'aim' && !paused && talk.quiet > 11 && !quietAsk) { quietAsk = true; if (!talk.wants({ calm: true })) after(5, () => quietAsk = false); else talk.remark(`${situation()} They are taking their time over a shot, and it has been quiet for a while.`, { calm: true }).finally(() => after(9, () => quietAsk = false)); }
-  herTick(dt); for (const w of [...wait]) if ((w.t -= dt) <= 0) { wait.splice(wait.indexOf(w), 1); if (w.id === runId) w.fn(); }
+  if (cine === 'end') shotT += dt; herTick(dt); for (const w of [...wait]) if ((w.t -= dt) <= 0) { wait.splice(wait.indexOf(w), 1); if (w.id === runId) w.fn(); }
   // she watches the ball that matters, or you
   const c = cueBall(); // Her eyes and head are on the game. When she talks to you, or listens, she turns to you; while you aim she glances over now and then.
   toYou = her.lips || talk.reading || host?.mic?.() ? .8 : toYou - dt; her.toYou = toYou > 0;
   if (her.toYou || phase === 'over' || phase === 'menu' || (phase === 'aim' && T % 9 < 1.7)) her.gazeTo.copy(cam.position); else if (c.s === 2) her.gazeTo.set(0, BED, 0); else her.gazeTo.set(c.x, BED, c.z);
-  her.look = phase === 'intro' ? tmp.set(her.root.position.x + 9, 0, her.root.position.z) : phase === 'over' || cine === 'end' || phase === 'menu' ? cam.position : tmp.set(0, 0, clamp(her.root.position.z, -.3, .3));
+  her.look = phase === 'intro' ? tmp.set(her.root.position.x + 9, 0, her.root.position.z) : phase === 'over' ? tmp.set(her.root.position.x + Math.sin(her.yaw), 0, her.root.position.z + Math.cos(her.yaw)) : phase === 'menu' ? cam.position : tmp.set(0, 0, clamp(her.root.position.z, -.3, .3));
   her.update(dt || 1e-4); guide(); cuePose(dt); draw(dt); dock();
   free(dt); if (!placing) target(); moveCam(dt); if (shake > .01) { shake *= Math.exp(-dt * 9); cam.position.y += Math.sin(T * 70) * .012 * shake; cam.rotateZ(Math.sin(T * 53) * .004 * shake); }
   scene.environmentIntensity = .5 - .38 * clamp((cam.position.y - 1.9) / 1.5, 0, 1);

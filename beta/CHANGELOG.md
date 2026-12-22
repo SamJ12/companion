@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.13 · Real Talk
+- Pool Night: her mouth moves with every kind of face the app knows: mouth shapes, the nearest shape she has, or her jaw bone.
+- Talking at the table uses the app's own State 1: calm standing and one moving hand. The other hand keeps the cue.
+- Short ways use the recorded walk with smaller steps. The old shuffle is gone, and she only walks when it's worth it. She already stands in place when the game starts.
+- After a match she stays where she is, celebrates there, and the camera cuts between a few angles. After an angry moment the picture cuts too: no more gliding into place.
+
 ## V6.10.12 · Never Forget
 - Fix: she could get stuck on the same opening line at every launch. A line prepared in advance is thrown away once she has said it, but when the phone's small storage was full that never got saved, so it came back every time. New chats and memories were lost the same silent way.
 - What doesn't fit now goes to the beta's database (beta/storage-room.js) and is read back before the app starts.

@@ -121,6 +121,19 @@ export class Her {
       const a = this.mixer.clipAction(new THREE.AnimationClip(name, d.duration, tracks)); this.clips[name] = a; if (!this.cur) this.play(name, true);
     } catch (e) { console.warn('clip', name, e); }
   }
+  // The celebration, the losing one and the rage, fitted to her own body (body.js). Done while the title is up.
+  async fitMoves() {
+    if (!this.shape?.length || !this.vrm) return; const vrm = this.vrm, rest = () => new Promise(r => setTimeout(r, 8)); this.fitted ??= new Set();
+    for (const name of ['hiphop', 'defeated']) {
+      const clip = this.clips[name]?.getClip(); if (!clip || this.fitted.has(name)) continue; const all = clip.tracks.map(t => { const [o, p] = t.name.split('.'); return { t, p, node: vrm.scene.getObjectByName(o) || Object.values(vrm.humanoid.normalizedHumanBones).find(b => b.node.name === o)?.node, at: t.createInterpolant() }; }).filter(x => x.node), n = Math.round(clip.duration * 30) + 1, step = clip.duration / (n - 1), arm = {};
+      try {
+        await body.fitMove(this, this.shape, n, i => { for (const x of all) x.node[x.p].fromArray(x.at.evaluate(i * step)); }, (i, b, r) => { const a = arm[b] ??= new Float32Array(n * 4), o = i * 4; const s = i && a[o - 4] * r.x + a[o - 3] * r.y + a[o - 2] * r.z + a[o - 1] * r.w < 0 ? -1 : 1; a[o] = r.x * s; a[o + 1] = r.y * s; a[o + 2] = r.z * s; a[o + 3] = r.w * s; }, rest);
+        if (this.vrm !== vrm) return; const times = Float32Array.from({ length: n }, (_, i) => i * step), tracks = clip.tracks.filter(t => !Object.keys(arm).some(b => t.name === this.n[b].name + '.quaternion')).concat(Object.entries(arm).map(([b, a]) => new THREE.QuaternionKeyframeTrack(this.n[b].name + '.quaternion', times, a)));
+        if (this.cur === this.clips[name]) continue; this.mixer.uncacheClip(clip); this.clips[name] = this.mixer.clipAction(new THREE.AnimationClip(name, clip.duration, tracks)); this.fitted.add(name);
+      } catch (e) { console.warn('fit', name, e); }
+    }
+    const M = this.moves?.mad; if (M && !this.fitted.has('mad')) try { const S = this.S, put = {}; await body.fitMove(this, this.shape, M.n, i => { for (const b in M.q) { const o = this.nb[b] ??= vrm.humanoid.getNormalizedBoneNode(b) || 0, a = M.q[b], j = i * 4; if (o) o.quaternion.set(a[j] * S, a[j + 1], a[j + 2] * S, a[j + 3]).normalize(); } this.n.hips.position.set(M.x[i] * this.hips0.y * S, M.y[i] * this.hips0.y, this.hips0.z); }, (i, b, r) => { (put[b] ??= []).push(r.x * S, r.y, r.z * S, r.w); }, rest); if (this.vrm === vrm) { Object.assign(M.q, put); this.fitted.add('mad'); } } catch (e) { console.warn('fit mad', e); }
+  }
   play(name, loop = false, hard = false) { const a = this.clips?.[name]; if (!a || a === this.cur) return; if (hard) { this.mixer.stopAllAction(); this.cur = null; } a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce); a.clampWhenFinished = true; (hard ? a : a.fadeIn(.45)).play(); this.cur?.fadeOut(.45); this.cur = a; }
   // While she talks: the app's own State 1, the recorded one-hand talking on top of her idle. Her right hand has the cue, so it's the left.
   gesture(G, info, emotion, cam) {
@@ -235,15 +248,14 @@ export class Her {
     if (A && A.k > 0) this.wear(this.read('mad', Math.max(0, A.t), false, this.P2), smooth(A.k));
     if (this.shot) this.was = this.shot; const S0 = this.was;   // straightening up again, she is still coming from that shot
     const M = S0?.style && this.lean > 0; if (M) { if (!K) stance.body(this, S0, this.lean); }
-    this.settle(BODY, dt, 'body');
+    // The celebration, the losing one and the rage are recordings: they play exactly as recorded, nothing is smoothed or corrected on top.
+    const show = !!A || !!this.cur && this.cur !== this.clips.idle_default; if (show) this.soft = this.softP = null; else this.settle(BODY, dt, 'body');
     if (L > 0) this.breathe(S0, L, dt);
     // Her head follows what she looks at, as far as a neck goes: 45 degrees to either side, less up and down. What is behind her she lets go.
     { const G = this.gaze.position, dx = G.x - p.x, dz = G.z - p.z, a = gap(this.yaw, Math.atan2(dx, dz)), u = Math.atan2(G.y - this.headH, Math.max(.25, Math.hypot(dx, dz))), see = 1 - THREE.MathUtils.smoothstep(Math.abs(a), 1.9, 2.5), free = see * (1 - L * .92) * (1 - (A ? A.k : 0)), q = Math.min(1, dt * (this.toYou ? 4.5 : 3.2));
       this.hy = (this.hy || 0) + (clamp(a, -.785, .785) * free - (this.hy || 0)) * q; this.hu = (this.hu || 0) + (clamp(u, -.42, .4) * free - (this.hu || 0)) * q;
       for (const [b, k] of [['neck', .4], ['head', .6]]) if (n[b]) { tE.set(-this.hu * k * this.S, this.hy * k, 0, 'YXZ'); n[b].quaternion.premultiply(tQ.setFromEuler(tE)); } tE.order = 'XYZ'; }
     this.root.updateWorldMatrix(true, true); this.q0 = (this.nr ||= this.vrm.humanoid.normalizedHumanBonesRoot).getWorldQuaternion(this.q0 || Q());
-    // her arms never go through her, whatever she does (the hand on the cue and the hand on the table have their own place)
-    if (this.shape) { body.ready(this.shape); body.around(this, this.shape, 'left', M ? smooth(clamp(1 - this.lean * 2.2, 0, 1)) : 1); body.around(this, this.shape, 'right', Math.max(1 - this.hold, A ? smooth(A.k) : 0)); }
     const f = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = V(-f.z, 0, f.x), k = this.k, hold = this.hold;
     // Not shooting: she holds the cue upright beside her, like a spear, its thick end on the floor. Walking, she picks it up a
     // little and carries it by the middle; it leans and sways with her step. For a shot the tip simply tips forward onto the table.
@@ -270,7 +282,7 @@ export class Her {
       if (over > 0 && low > 0) { const lift = low * smooth(clamp(over / .1, 0, 1)); w.y += lift; stance.limb(this, 'left', w, n.leftHand.getWorldQuaternion(Q()), e.sub(this.shoulder('left').add(w).multiplyScalar(.5)).normalize(), smooth(clamp(lift / .05, 0, 1))); }
     }
     if (O) { stance.limb(this, 'left', O.wrist, O.rot, V(0, -.18, 0).addScaledVector(r, -1).addScaledVector(f, -.25), O.left); stance.fingers(this, O); }
-    this.settle(LEFT, dt, 'left');
+    if (!show) this.settle(LEFT, dt, 'left');
     { const y = n.leftHand.getWorldPosition(tV).y, v = this.handY == null || dt < 1e-3 ? 0 : clamp((y - this.handY) / dt, -1.2, 1.2); this.handY = y; this.flowA = (this.flowA || 0) + (v - (this.flowA || 0)) * Math.min(1, dt * 9); this.flow = (this.flow || 0) + (this.flowA - (this.flow || 0)) * Math.min(1, dt * 9); }
     if (mk > 0) for (const F of ['Index', 'Middle', 'Ring', 'Little']) for (const [j, q] of [['Proximal', 1.05], ['Intermediate', 1.3], ['Distal', .8]]) this.e('left' + F + j, 0, 0, -q * (mk > .3 && A.t < 2.6 ? 1 : .25), mk);
     if (hold > 0) stance.curl(this, hold);

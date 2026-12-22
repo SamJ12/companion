@@ -404,7 +404,7 @@ const ready = (async () => {
   try {
     const src = S3.TRIES > 1 ? null : await host?.model?.(), tools = window.__poolTools || null, sample = host?.sample || 'shibu.glb';
     try { await her.load(src || sample, tools, host?.wear?.()); } catch (e) { if (!src) throw e; console.warn('her model did not load, using the sample', e); await her.load(sample, tools); }
-    await her.loadMoves(host?.moves || 'clips/moves.json'); await her.loadTakes((host?.moves || 'clips/moves.json').replace('moves.json', 'takes.json')); await her.loadClips(host?.clips || 'clips/', ['idle_default']); her.loadClips(host?.clips || 'clips/', ['hiphop', 'defeated']);
+    await her.loadMoves(host?.moves || 'clips/moves.json'); await her.loadTakes((host?.moves || 'clips/moves.json').replace('moves.json', 'takes.json')); await her.loadClips(host?.clips || 'clips/', ['idle_default']); her.loadClips(host?.clips || 'clips/', ['hiphop', 'defeated']).then(() => her.fitMoves());
   } catch (e) { console.warn('character did not load', e); }
   setTimeout(S3.settled, 12000);
 })();

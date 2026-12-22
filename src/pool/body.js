@@ -6,9 +6,10 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THR
 const PARTS = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftUpperLeg', 'rightUpperLeg'], CUTS = 7, SIDES = ['left', 'right'];
 
 export function measure(h) {
-  const H = h.vrm.humanoid, name = new Map(); for (const k in H.humanBones) if (H.humanBones[k]?.node) name.set(H.humanBones[k].node, k); const own = b => { let o = b, far = 0; while (o && !name.has(o)) { o = o.parent; far++; } return o ? [name.get(o), far] : [null, 0]; };
+  const H = h.vrm.humanoid, name = new Map(); for (const k in H.humanBones) if (H.humanBones[k]?.node) name.set(H.humanBones[k].node, k).set(H.humanBones[k].node.name, k);   // (game models hang the skin on copies of the bones, with the same names)
+  const own = b => { let o = b, far = 0; while (o && !name.has(o) && !(o.name && name.has(o.name))) { o = o.parent; far++; } return o ? [name.get(o) ?? name.get(o.name), far] : [null, 0]; };
   // standing in her T-pose for a moment
-  const bones = Object.values(H.normalizedHumanBones).map(b => b.node), keep = bones.map(b => [b, b.quaternion.clone(), b.position.clone()]); for (const b of bones) b.quaternion.identity(); h.n.hips.position.copy(h.hips0); H.update(); h.root.updateWorldMatrix(true, true);
+  const bones = Object.values(H.normalizedHumanBones).map(b => b.node), keep = bones.map(b => [b, b.quaternion.clone(), b.position.clone()]); for (const b of bones) b.quaternion.identity(); h.n.hips.position.copy(h.hips0); H.update(); h.root.updateMatrixWorld(true);   // (this one also tells the skin where it is: without it her shape is measured beside her)
   const at = Object.fromEntries(PARTS.map(p => [p, H.getNormalizedBoneNode(p)]).filter(([, n]) => n)), inv = {}, pts = {}; for (const p in at) { inv[p] = at[p].matrixWorld.clone().invert(); pts[p] = []; } const v = V();
   h.vrm.scene.traverse(m => {
     if (!m.isSkinnedMesh || !m.visible) return; m.skeleton.update(); const J = m.geometry.attributes.skinIndex, W = m.geometry.attributes.skinWeight, n = m.geometry.attributes.position.count, who = m.skeleton.bones.map(own); const step = Math.max(1, Math.floor(n / 2600));
@@ -44,11 +45,22 @@ export function lead(h, s, target, side) {
   const spin = (n, from, to) => { const w = n.getWorldQuaternion(Q()).premultiply(q1.setFromUnitVectors(from.normalize(), to.normalize())); n.parent.getWorldQuaternion(q2).invert(); n.quaternion.copy(q2.multiply(w)); n.updateWorldMatrix(false, true); };
   spin(u, K.clone().sub(A), K1.clone().sub(A)); spin(l, f.getWorldPosition(V()).sub(l.getWorldPosition(V())), E1.sub(K1)); f.parent.getWorldQuaternion(q2).invert(); f.quaternion.copy(q2.multiply(q)); f.updateWorldMatrix(false, true);
 }
-// Lead an arm around her body. w: how much (0 when something else already decides where the hand goes)
-export function around(h, shape, s, w = 1) {
-  if (!(w > .001)) return; const out = V();
-  for (let go = 0; go < 4; go++) {
-    let sum = 0; const wrist = V(), elbow = V(); let es = 0; for (const [p, r, k, e] of armPoints(h, s)) { push(shape, p, r, out); const l = out.length(); if (l < 1e-5) continue; if (e) { elbow.copy(out); es = l; } const q = l * l; wrist.addScaledVector(out, q / Math.max(.45, k)); sum += q; }
-    if (!sum) return; wrist.multiplyScalar(w / sum); if (wrist.length() < 4e-4 && es < 4e-4) return; lead(h, s, h.n[s + 'Hand'].getWorldPosition(V()).add(wrist), es ? elbow.multiplyScalar(w * 5) : null);
+// A recorded move, fitted to her body once and for all: where an arm would go into her, its way is moved outwards, calmly, starting a little
+// before and ending a little after. Then it is only a recording again. pose(i) lays frame i on her, write(i, bone, quaternion) stores an arm.
+// Works in small bites (rest() lets the screen draw in between) and leaves her standing exactly as she was.
+export async function fitMove(h, shape, n, pose, write, rest = async () => {}) {
+  const nodes = Object.values(h.vrm.humanoid.normalizedHumanBones).map(b => b.node), out = V(), off = SIDES.map(() => Array.from({ length: n }, () => ({ w: V(), e: V() })));
+  const bites = async f => { for (let i = 0; i < n;) { const keep = nodes.map(b => [b, b.quaternion.clone(), b.position.clone()]); for (let k = 0; k < 10 && i < n; k++, i++) { pose(i); h.root.updateWorldMatrix(true, true); ready(shape); f(i); } for (const [b, q, p] of keep) { b.quaternion.copy(q); b.position.copy(p); } h.root.updateWorldMatrix(true, true); await rest(); } };
+  const turn = () => h.root.getWorldQuaternion(Q()), move = (s, o) => { const q = turn(); if (o.w.lengthSq() + o.e.lengthSq() < 1e-8) return; lead(h, s, h.n[s + 'Hand'].getWorldPosition(V()).add(o.w.clone().applyQuaternion(q)), o.e.lengthSq() > 1e-8 ? o.e.clone().applyQuaternion(q) : null); };
+  for (let round = 0; round < 3; round++) {
+    const need = SIDES.map(() => Array.from({ length: n }, () => V())), side = SIDES.map(() => Array.from({ length: n }, () => V()));
+    await bites(i => SIDES.forEach((s, k) => { move(s, off[k][i]); const back = turn().invert(); let sum = 0; const w = need[k][i]; for (const [p, r, a, e] of armPoints(h, s)) { push(shape, p, r + .004, out); const l = out.length(); if (l < 1e-4) continue; if (e) side[k][i].copy(out).multiplyScalar(5).applyQuaternion(back); w.addScaledVector(out, l * l / Math.max(.45, a)); sum += l * l; } if (sum) w.multiplyScalar(1 / sum).applyQuaternion(back); }));
+    SIDES.forEach((s, k) => { for (const [from, to] of [[need[k], 'w'], [side[k], 'e']]) {
+      const big = from.map((_, i) => { let m = 0; for (let j = Math.max(0, i - 5); j <= Math.min(n - 1, i + 5); j++) m = Math.max(m, from[j].length()); return m; });
+      for (let i = 0; i < n; i++) { let m = 0, g = 0; const d = V(); for (let j = -9; j <= 9; j++) { const x = clamp(i + j, 0, n - 1), y = Math.exp(-j * j / 24); m += big[x] * y; g += y; d.addScaledVector(from[x], y); } if (d.lengthSq() > 1e-12) off[k][i][to].addScaledVector(d.normalize(), m / g); }
+    } });
   }
+  // what is written is the recording plus a calm difference: nothing in it is quicker than what was recorded
+  const diff = {}, was = {}; await bites(i => SIDES.forEach((s, k) => { const names = ['UpperArm', 'LowerArm', 'Hand'].map(b => s + b); for (const b of names) (was[b] ??= [])[i] = h.n[b].quaternion.clone(); move(s, off[k][i]); for (const b of names) { const d = h.n[b].quaternion.clone().multiply(was[b][i].clone().invert()), p = (diff[b] ??= [])[i - 1]; if (p ? p.dot(d) < 0 : d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w); diff[b][i] = d; } }));
+  for (const b in diff) for (let i = 0; i < n; i++) { let x = 0, y = 0, z = 0, w = 0; for (let j = -7; j <= 7; j++) { const d = diff[b][clamp(i + j, 0, n - 1)], g = Math.exp(-j * j / 14); x += d.x * g; y += d.y * g; z += d.z * g; w += d.w * g; } write(i, b, Q().set(x, y, z, w).normalize().multiply(was[b][i])); }
 }

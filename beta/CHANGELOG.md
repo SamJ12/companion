@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.12.1 · Clean Finish
+The celebration, the losing one and the rage at the end of a match play exactly as they were recorded again: nothing smooths them on top anymore, which made them glitch. Each of them is fitted to her own body once while the title is up, so her arms stay outside of her.
+
 ## V6.12.0 · Smart Jiggle
 - New third option in Goon Ultra Vision, Butt & thighs: **Smart Jiggle** (src/flesh.js). Her hips, butt and thighs are filled with about 700 small pieces of soft tissue, firm near the bone and soft near the skin, that keep their volume. It squashes, bulges and ripples, each side on its own, instead of sliding up and down. Works without butt bones, uses the same Softness and Bounce sliders, about 1 ms a frame on a desktop processor.
 - Method: stable Neo-Hookean tissue solved with XPBD (Macklin & Müller 2021). Original and Body Mass are unchanged, and nothing switches by itself: pick it in the studio.

@@ -22,13 +22,11 @@ const CATS = ['All', 'Rhythm', 'Brain', 'Daily'];
 const css = `
 #gplay.ghb{right:14px;top:calc(var(--st) + 64px);width:auto;height:44px;border-radius:22px;padding:0 6px 0 16px;display:flex;align-items:center;gap:10px;flex-direction:row-reverse;text-align:right;color:var(--ink);transition:opacity .35s,transform .45s cubic-bezier(.16,1,.3,1)}
 #gplay.ghb:active{transform:scale(.95)}
-#gplay.ghb .gring{position:relative;width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center}
-#gplay.ghb .gring::before{content:"";position:absolute;inset:0;border-radius:50%;padding:2.4px;background:conic-gradient(from var(--gha,0deg),#ff5a8a,#ff9a5c,#7b6bff,#2fd3b8,#ff5a8a);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:ghspin 6s linear infinite}
-#gplay.ghb .gring::after{content:"";position:absolute;inset:3.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.3),rgba(255,255,255,.04) 70%)}
-#gplay.ghb svg.gic{position:relative;z-index:1;width:19px;height:19px;fill:initial;stroke:none;animation:ghwig 5s cubic-bezier(.16,1,.3,1) infinite}
-#gplay.ghb .gdot{position:absolute;right:-2px;top:-2px;width:10px;height:10px;border-radius:50%;background:#2fd3b8;border:2px solid rgba(20,16,28,.9);z-index:2}
-#gplay.ghb .gdot::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #2fd3b8;animation:ghping 2s ease-out infinite}
-#gplay.ghb .gdot[hidden]{display:none}
+#gplay.ghb .gring{position:relative;width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center}
+#gplay.ghb .gring::before{content:"";position:absolute;inset:-9px;border-radius:50%;background:radial-gradient(circle,rgba(255,79,139,.55),rgba(123,92,255,.32) 45%,rgba(47,224,192,0) 70%);filter:blur(6px);animation:ghglow 3.6s ease-in-out infinite;pointer-events:none}
+#gplay.ghb .gic{position:relative;z-index:1;width:34px;height:34px;display:block}
+#gplay.ghb .gdot{display:none!important}
+@keyframes ghglow{0%,100%{opacity:.55;transform:scale(.88)}50%{opacity:1;transform:scale(1.08)}}
 #gplay.ghb .gtx{display:grid;gap:1px;justify-items:end;line-height:1.1}#gplay.ghb .gtx .n{font-weight:600;font-size:15px;line-height:1.1}
 #gplay.ghb .gtx .m{display:block;font-size:12px;line-height:1.25;color:var(--dim)}
 @property --gha{syntax:"<angle>";inherits:false;initial-value:0deg}
@@ -97,7 +95,10 @@ body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){
 @media (prefers-reduced-motion:reduce){#ghub,#ghub *,#gplay.ghb *,#gplay.ghb .gring::before{animation:none!important;transition:none!important}#stage{transition:none}}
 `;
 
-const ICON = `<svg class="gic" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="ghcf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffd9ea"/></linearGradient></defs><rect x="3" y="5.2" width="10.5" height="14.5" rx="2.4" transform="rotate(-14 8.2 12.5)" fill="rgba(255,255,255,.55)"/><rect x="9.6" y="3.6" width="10.5" height="14.5" rx="2.4" transform="rotate(9 14.8 10.8)" fill="url(#ghcf)"/><path d="M15.1 7.6l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="#ff5a8a" transform="rotate(9 14.8 10.8)"/></svg>`;
+// V6.9.2: the icon is a rendered 3D liquid-chrome blob that slowly turns and morphs (a 6 s loop of 180 frames),
+// with a soft glow breathing behind it. Under Reduce Motion it holds still.
+const BLOB = new URL('./game-blob.webp?v=692', import.meta.url).href, BLOB_STILL = new URL('./game-blob-still.webp?v=692', import.meta.url).href;
+const ICON = `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${BLOB_STILL}"><img class="gic" src="${BLOB}" alt="" width="34" height="34" decoding="async"></picture>`;
 const DISC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="#1b1024"/><circle cx="60" cy="60" r="44" fill="none" stroke="#ffffff" stroke-opacity=".16"/><circle cx="60" cy="60" r="32" fill="none" stroke="#ffffff" stroke-opacity=".16"/><circle cx="60" cy="60" r="16" fill="#ffd1ea"/><circle cx="60" cy="60" r="3" fill="#1b1024"/></svg>');
 const FALLBACK = { dance: DISC, cards: 'img/decks/animals.webp', quest: 'img/kissmark.webp' };
 

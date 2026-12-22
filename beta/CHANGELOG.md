@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.9.2 · Liquid Game Icon
+- The Game on button has a new icon: a rendered 3D liquid-chrome blob (pink, violet, a touch of teal) that slowly turns and morphs in a seamless 6-second loop, with a soft glow breathing behind it. It replaces the spinning colour ring and the small card drawing.
+- The pinging dot is gone.
+- Under Reduce Motion the blob holds still and the glow stops. The animation is pre-rendered frames (96 px, about 430 KB), so it costs the phone almost nothing.
+
 ## V6.9.1 · Pose to Pose
 - New: the Text to Animation card has a **Text | Poses** switch. Under Poses you set a first and a last position, and the same GitHub machines make the movement between them. Text is optional there. The result is kept as a button like every other motion.
 - New pose editor (beta/pose-editor.js): drag dots on a visible skeleton; elbows and knees follow. Move or Turn, Lock feet, Mirror, Undo, and a free camera (drag the background, pinch to zoom, two fingers to slide). Start from Standing, T-pose, the first position, or any moment of an existing motion.

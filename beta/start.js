@@ -14,7 +14,7 @@ import * as stanceFlow from './stance-flow.js?v=6724';
 import * as body from './conversation.js?v=6724';
 import * as motion from './performance.js?v=6720';
 import './kiss-sync.js?v=660';
-import './game-hub.js?v=6717';
+import './game-hub.js?v=692';
 import './together.js?v=6711';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
@@ -358,7 +358,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.9.1 · Pose to Pose';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.9.2 · Liquid Game Icon';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

@@ -2,19 +2,30 @@
 // what about: the shot that just happened, the conversation you two were having, or a mutter to herself. Never a stream of
 // remarks: she leaves room, and never talks over you.
 export class Talk {
-  constructor(host, on) { this.h = host; this.on = on; this.at = -60; this.ai = -60; this.busy = false; this.n = 0; this.kinds = []; this.t = 0; this.voice = true; }
+  constructor(host, on) { this.h = host; this.on = on; this.at = -60; this.ai = -60; this.busy = false; this.n = 0; this.kinds = []; this.t = 0; this.voice = true; this.mail = []; this.talking = this.reading = false; }
   get app() { return this.h?.app?.() || null; }
   get smart() { const b = this.app?.brain?.(); return !!b && b !== 'demo'; }
   get quiet() { return this.t - this.at; }              // seconds since anyone spoke
   touch() { this.at = this.t; }
   tick(dt) { this.t += dt; }
   // a fixed line, in her voice
-  async say(text, mood) { this.touch(); if (!this.app || !this.voice) return false; if (this.busy || this.h.mic()) return false; this.busy = true; try { await this.app.say(`[${mood === 'angry' || mood === 'sad' || mood === 'surprised' ? mood : 'happy'}] ${text}`); } catch (e) { console.warn('talk', e); } finally { this.busy = false; this.touch(); } return true; }
-  // you say something to her: the normal conversation, she answers out loud
-  async send(text) { text = text.trim(); if (!text || !this.app) return; this.touch(); this.busy = true; try { await this.app.send(text); } finally { this.busy = false; this.touch(); } }
+  async say(text, mood) { this.touch(); if (!this.app || !this.voice) return false; if (this.busy || this.reading || this.h.mic()) return false; this.busy = this.talking = true; try { await this.app.say(`[${mood === 'angry' || mood === 'sad' || mood === 'surprised' ? mood : 'happy'}] ${text}`); } catch (e) { console.warn('talk', e); } finally { this.busy = this.talking = false; this.touch(); } return true; }
+  // You write to her: the normal conversation, she answers out loud. If she's in the middle of a line she finishes it first,
+  // then she comes to yours (several in a row are read together).
+  async send(text) {
+    text = text.trim(); if (!text || !this.app) return; this.mail.push(text); if (this.reading) return; this.reading = true;
+    try {
+      if (!this.talking && !this.app.busy()) this.n++;     // she was only thinking of something to say: your message goes first
+      while (this.mail.length) {
+        for (let i = 0; i < 150 && (this.talking || this.app.busy()); i++) await new Promise(r => setTimeout(r, 120));
+        const all = this.mail.splice(0).join('\n'); this.touch(); this.busy = true; this.talking = true;
+        try { await this.app.send(all); } catch (e) { console.warn('talk', e); } finally { this.busy = this.talking = false; this.touch(); }
+      }
+    } finally { this.reading = false; }
+  }
   // would she say something of her own right now? (decided at once, so a stock line can step in when not)
   wants({ big = false, calm = false } = {}) {
-    if (!this.smart || !this.voice || this.busy || this.h.mic() || this.app.busy()) return false;
+    if (!this.smart || !this.voice || this.busy || this.reading || this.h.mic() || this.app.busy()) return false;
     return this.quiet > (big ? 3 : 6) && this.t - this.ai > (big ? 8 : 13) && Math.random() < (big ? .9 : calm ? .85 : .65);
   }
   /* Something happened (or it has been quiet). Ask wants() first. */
@@ -26,7 +37,7 @@ export class Talk {
     try {
       const raw = await this.app.think(`(At the pool table. ${what} ${ask} One sentence, at most 16 words, one emotion tag, no other tags. This note is not something they said.)`);
       if (id !== this.n || this.h.mic() || !this.on()) return false; const line = trim(raw); if (!line) return false;
-      this.h.remember(line); await this.app.say(line); return true;
+      this.h.remember(line); this.talking = true; try { await this.app.say(line); } finally { this.talking = false; } return true;
     } catch (e) { console.warn('remark', e); return false; } finally { if (id === this.n) this.busy = false; this.touch(); }
   }
 }

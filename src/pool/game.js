@@ -43,7 +43,7 @@ function say(k, mood = 'happy', chance = 1) { if (hush || Math.random() > chance
 // what she knows about the match while you two talk
 const ballsOf = w => { const g = S.groups[w]; return !g ? 'no group yet' : onEight(w) ? 'only the 8 ball left' : `${P.left(balls, g)} ${g === 'lo' ? 'solids' : 'stripes'} left`; };
 const situation = () => `You (${NAME}) and they are playing 8-ball pool against each other, level ${LEVELS[O.level].toLowerCase()}. ${phase === 'over' ? 'The match just ended.' : S.brk ? 'The break is next.' : `It is ${S.turn === 'you' ? 'their' : 'your'} turn.`} You: ${ballsOf('her')}. They: ${ballsOf('you')}. Matches won: they ${O.frames.you}, you ${O.frames.her}.`;
-host?.live?.(() => `RIGHT NOW you two are at a pool table in a dark lounge, cues in hand. ${situation()} You are really there and really playing. Your conversation goes on as always: answer what they say, stay with the topic you two were on, and let the game colour it only when it fits. One or two short spoken sentences. No dance, gesture or scene tags. Never read out scores like a commentator.`);
+host?.live?.(() => `RIGHT NOW you two are at a pool table in a dark lounge, cues in hand. ${situation()} You are really there and really playing. Your conversation goes on as always: answer what they say, stay with the topic you two were on, and let the game colour it only when it fits. One or two short spoken sentences; when something needs no real answer, a word or a small sound is enough. No dance, gesture or scene tags. Never read out scores like a commentator.`);
 let hush = false; const happened = (t, o) => { hush = talk.wants(o); if (hush) after(.4, () => talk.remark(`${situation()} Just now: ${t}`, o)); };   // hush: her own words are coming, no stock line
 
 // ---------- score and messages
@@ -70,7 +70,7 @@ let madAt = null; const madEye = V(0, 0, 0); her.onSlam = p => { const e = ear(p
 const store = save;
 function newFrame(starter) {
   runId++; quietAsk = false; streak = misses = 0; raged = false; her.mad = her.storm = null; wait = []; balls = P.rack(); ballMesh.forEach(o => o.m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6));
-  S = { turn: starter, brk: true, hand: true, groups: { you: null, her: null } }; her.relax(); her.hold = 1; her.play('idle_shift_weight', true);
+  S = { turn: starter, brk: true, hand: true, groups: { you: null, her: null } }; her.relax(); her.hold = 1; her.play('idle_default', true);
   say(starter === 'you' ? 'start' : 'meBreak'); begin(true);
 }
 function begin(quiet) {
@@ -123,7 +123,7 @@ function rolled() {
 function finish(r) {
   const won = r.win === 'you'; phase = 'over'; O.frames[r.win]++; hud(); store(); play(won ? 'win' : 'lose'); her.relax();
   const blow = won && !raged && O.calm > 1 && (O.calm > 3 || Math.random() < .55) ? rage(true) : false; if (!blow) O.calm++; save();
-  if (!blow) { her.style = won ? 'walk' : 'sexy'; her.hold = 0; her.goTo(OX + .36, .15); her.play(won ? 'defeated' : 'hiphop', !won); after(.3, () => say(won ? 'lose' : 'win', won ? 'sad' : 'happy')); setCine('end'); } 
+  if (!blow) { her.style = won ? 'walk' : 'sexy'; her.hold = 0; her.goTo(OX + .36, .15); her.play(won ? 'defeated' : 'hiphop'); after(won ? 6.2 : 7.3, () => phase === 'over' && her.play('idle_default', true)); after(.3, () => say(won ? 'lose' : 'win', won ? 'sad' : 'happy')); setCine('end'); } 
   const card = () => { if (blow) say('lose', 'angry'); $('#end b').textContent = won ? 'You win' : `${NAME} wins`; $('#end p').textContent = r.early ? (r.win === 'you' ? `${NAME} sank the 8 ball too soon.` : before && onEight('you') ? 'The 8 ball went down on a foul.' : 'The 8 ball went down too soon.') : `Frames: you ${O.frames.you}, ${NAME} ${O.frames.her}`; $('#end').hidden = false; }; blow ? calmed(card) : after(1.6, card);
   host?.result?.({ winner: r.win, you: O.frames.you, her: O.frames.her, level: LEVELS[O.level], early: !!r.early }); if (won) host?.win?.(O.level); next = won ? 'her' : 'you';
 }
@@ -235,7 +235,7 @@ $('#start').onclick = () => { host?.music?.start?.(); unlock(); play('cue', 4); 
 $('#again').onclick = () => { unlock(); $('#end').hidden = true; newFrame(next); };
 document.querySelectorAll('.hername').forEach(e => e.textContent = NAME);
 function startMatch(go) { document.body.classList.remove('title'); setTimeout(go, still ? 0 : 420); }   // colour floods in, then the first shot
-function title() { runId++; wait = []; phase = 'menu'; herShot = null; sheet(false); balls = P.rack(); her.relax(); her.hold = 1; her.play('idle_shift_weight', true); her.warp(-OX - .36, -.35); her.yaw = PI / 2; $('#end').hidden = true; cine = 'menu'; blend = 1; for (const m of [gMain, gObj, gCue, ghost]) m.visible = false; document.body.classList.add('title'); T = 0; hud(); }
+function title() { runId++; wait = []; phase = 'menu'; herShot = null; sheet(false); balls = P.rack(); her.relax(); her.hold = 1; her.play('idle_default', true); her.warp(-OX - .36, -.35); her.yaw = PI / 2; $('#end').hidden = true; cine = 'menu'; blend = 1; for (const m of [gMain, gObj, gCue, ghost]) m.visible = false; document.body.classList.add('title'); T = 0; hud(); }
 const black = $('#black'), fade = fn => { black.classList.add('on'); setTimeout(() => { fn(); black.classList.remove('on'); }, still ? 0 : 650); };
 // the app's background, kept behind the table
 function backdrop(b) { $('#bg').dataset.s = b.s; $('#bg').style.backgroundImage = b.img ? `linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.18) 40%,rgba(0,0,0,.42)),url(${b.img})` : ''; document.body.dataset.tone = b.light ? 'light' : 'dark'; S3.setTone(b.light); meter(); }
@@ -269,7 +269,7 @@ function frame(dt) {
   if (phase === 'aim' && !paused && talk.quiet > 11 && !quietAsk) { quietAsk = true; if (!talk.wants({ calm: true })) after(5, () => quietAsk = false); else talk.remark(`${situation()} They are taking their time over a shot, and it has been quiet for a while.`, { calm: true }).finally(() => after(9, () => quietAsk = false)); }
   herTick(dt); for (const w of [...wait]) if ((w.t -= dt) <= 0) { wait.splice(wait.indexOf(w), 1); if (w.id === runId) w.fn(); }
   // she watches the ball that matters, or you
-  const c = cueBall(); if (phase === 'roll' || phase === 'her') her.gazeTo.set(c.x, BED, c.z); else her.gazeTo.copy(cam.position); her.look = phase === 'intro' ? tmp.set(her.root.position.x + 9, 0, her.root.position.z) : phase === 'over' || cine === 'end' || phase === 'menu' ? cam.position : tmp.set(c.x, 0, c.z);
+  const c = cueBall(); if (phase === 'roll' || phase === 'her') her.gazeTo.set(c.x, BED, c.z); else her.gazeTo.copy(cam.position); her.look = phase === 'intro' ? tmp.set(her.root.position.x + 9, 0, her.root.position.z) : phase === 'over' || cine === 'end' || phase === 'menu' ? cam.position : tmp.set(0, 0, clamp(her.root.position.z, -.3, .3));
   her.update(dt || 1e-4); guide(); cuePose(dt); draw(dt); dock();
   if (!placing) target(); blend = Math.min(1, blend + dt / .95); const k = blend < .5 ? 4 * blend ** 3 : 1 - Math.pow(-2 * blend + 2, 3) / 2;
   cam.position.lerpVectors(from.p, to.p, k); cam.quaternion.slerpQuaternions(from.q, to.q, k); cam.fov = from.f + (to.f - from.f) * k; cam.updateProjectionMatrix(); if (shake > .01) { shake *= Math.exp(-dt * 9); cam.position.y += Math.sin(T * 70) * .012 * shake; cam.rotateZ(Math.sin(T * 53) * .004 * shake); }
@@ -286,7 +286,7 @@ const ready = (async () => {
   try {
     const src = S3.TRIES > 1 ? null : await host?.model?.(), tools = window.__poolTools || null, sample = host?.sample || 'shibu.glb';
     try { await her.load(src || sample, tools, host?.wear?.()); } catch (e) { if (!src) throw e; console.warn('her model did not load, using the sample', e); await her.load(sample, tools); }
-    await her.loadMoves(host?.moves || 'clips/moves.json'); her.loadClips(host?.clips || 'clips/', ['idle_shift_weight', 'hiphop', 'defeated']);
+    await her.loadMoves(host?.moves || 'clips/moves.json'); await her.loadClips(host?.clips || 'clips/', ['idle_default']); her.loadClips(host?.clips || 'clips/', ['hiphop', 'defeated']);
   } catch (e) { console.warn('character did not load', e); }
   setTimeout(S3.settled, 12000);
 })();
@@ -301,12 +301,13 @@ const musicRow = () => { $('#rmusic').hidden = !host?.music?.has(); if (host?.mu
 {
   const box = $('#talk'), inp = $('#say'), mic = $('#mic'), openT = v => { box.classList.toggle('open', v); $('#tb').setAttribute('aria-expanded', v); inp.tabIndex = mic.tabIndex = $('#shut').tabIndex = v ? 0 : -1; if (!v) { inp.blur(); inp.value = ''; box.classList.remove('has'); if (host?.mic?.()) host.app()?.mic(); } };
   box.hidden = !host?.app?.(); $('#tb').onclick = () => { unlock(); play('tap'); openT(true); }; $('#shut').onclick = () => openT(false);
-  const sendIt = () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; box.classList.remove('has'); openT(false); talk.send(t); };
+  const sendIt = () => { const t = inp.value.trim(); if (!t) return; inp.value = ''; box.classList.remove('has'); openT(false); mine(t); talk.send(t); };
+  let mineT = 0; const mine = t => { $('#you').textContent = t; $('#you').classList.add('on'); clearTimeout(mineT); mineT = setTimeout(() => $('#you').classList.remove('on'), 2600 + t.length * 30); };
   inp.oninput = () => box.classList.toggle('has', !!inp.value.trim()); inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); sendIt(); } if (e.key === 'Escape') openT(false); };
   mic.onclick = () => { unlock(); if (inp.value.trim()) return sendIt(); talk.touch(); host.app()?.mic(); };
   let live = false, heard = '', note = ''; if (host?.app) setInterval(() => {
     const now = host.mic(), h = now ? host.heard() : ''; if (h && !/^(Listening|Tap )/.test(h)) heard = h; box.classList.toggle('live', now); if (now) { talk.touch(); inp.placeholder = heard || 'Listening…'; if (!live) { heard = ''; inp.blur(); } }
-    else if (live) { inp.placeholder = `Say something to ${NAME}`; if (heard) setTimeout(() => openT(false), 250); heard = ''; } live = now;
+    else if (live) { inp.placeholder = `Say something to ${NAME}`; if (heard) { mine(heard); setTimeout(() => openT(false), 250); } heard = ''; } live = now;
     const n = host.notice(); if (n && n !== note && !/^Got it/.test(n)) small(n); note = n;
     const kb = host.keyboard(); box.style.setProperty('--kb', kb + 'px'); if (kb && document.activeElement === inp) try { parent.scrollTo(0, 0); } catch { }
   }, 160); inp.placeholder = `Say something to ${NAME}`; openT(false);

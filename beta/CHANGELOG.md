@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.10 · Easy Does It
+- Pool Night: every walk plays at the speed it was recorded and covers the distance it was recorded with. Nothing is sped up; you wait until she gets there.
+- Standing, she uses the calm default idle, faces the table and no longer swivels after the ball. When she has to turn, she turns slowly, with steps.
+- Her cue lies level in her hanging hand. For a shot it comes up and over onto the table, and back the same way.
+- Your own message bubble is back. Hers stay gone.
+- Writing to her doesn't cut her off: she finishes her line, then comes to your message.
+
 ## V6.10.9 · Out Loud
 - Pool Night: her voice and your music now work on every phone. The backup mode for phones short on memory had neither; it now keeps the whole app (voice, brain, music) and only takes her out of the app's scene.
 - Voice, music and ball sounds share one sound output, woken by every tap and looked after while you play.

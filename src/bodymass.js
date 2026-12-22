@@ -39,15 +39,17 @@ function softnessAt(y, z, a, apex) {
   return 1 - (1 - butt) * (1 - thigh);
 }
 
-const DECL = 'attribute vec4 aBodyI;\nattribute vec4 aBodyW;\nuniform highp sampler2D uBodyT;\nuniform float uBodyOn;\nvec3 gBodyD = vec3( 0.0 );\n';
+const DECL = 'attribute vec4 aBodyI;\nattribute vec4 aBodyW;\nattribute vec4 aBodyI2;\nattribute vec4 aBodyW2;\nuniform highp sampler2D uBodyT;\nuniform float uBodyOn;\nvec3 gBodyD = vec3( 0.0 );\n';
 // d: where the skin goes. g: how that changes along the surface, which is what tilts the normals so the light follows.
 const NORMAL_CODE = `
 #ifdef USE_SKINNING
 	if ( uBodyOn > 0.0 && aBodyW.x > 0.0 ) {
 	  vec3 bn = mat3( modelMatrix ) * objectNormal, bt = vec3( 0.0 );
-	  for ( int i = 0; i < 4; i ++ ) {
-	    float w = aBodyW[ i ]; if ( w <= 0.0 ) continue;
-	    int row = int( aBodyI[ i ] + 0.5 );
+	  int many = aBodyW2.x > 0.0 ? 8 : 4;   // engines that need a smoother skin attach it to 8 points
+	  for ( int i = 0; i < 8; i ++ ) {
+	    if ( i >= many ) break;
+	    float w = i < 4 ? aBodyW[ i ] : aBodyW2[ i - 4 ]; if ( w <= 0.0 ) continue;
+	    int row = int( ( i < 4 ? aBodyI[ i ] : aBodyI2[ i - 4 ] ) + 0.5 );
 	    vec4 a = texelFetch( uBodyT, ivec2( 0, row ), 0 ), b = texelFetch( uBodyT, ivec2( 1, row ), 0 ), c = texelFetch( uBodyT, ivec2( 2, row ), 0 );
 	    gBodyD += w * a.xyz;
 	    bt += w * vec3( a.w * bn.x + b.z * bn.y + c.y * bn.z, b.x * bn.x + b.w * bn.y + c.z * bn.z, b.y * bn.x + c.x * bn.y + c.w * bn.z );
@@ -217,39 +219,45 @@ export function makeBodyMass(THREE) {
       this.sideH = S.clone().transformDirection(B.hips.matrixWorld.clone().invert());
     }
 
+    get many() { return 4; }
+    get spread() { return .004; }
     // Which points each vertex follows, and how much. The same everywhere at the same place, so clothes move with the skin under them.
     _paint(packs, legs, axis) {
       const nodes = this.nodes, R2 = .36 * .36, w = new Float64Array(N), empty = new Map(); let moved = 0;
       for (const k of packs.values()) {
-        const I = new Uint8Array(k.P.count * 4), W = new Uint16Array(k.P.count * 4); let any = 0;
+        const I = new Uint8Array(k.P.count * 4), W = new Uint16Array(k.P.count * 4), more = this.many > 4, I2 = more && new Uint8Array(k.P.count * 4), W2 = more && new Uint16Array(k.P.count * 4), Q = this.many; let any = 0;
         for (let q = 0; q < k.ids.length; q++) {
           const x = k.xyz[q * 3], y = k.xyz[q * 3 + 1], z = k.xyz[q * 3 + 2], side = x >= 0 ? 1 : -1, [ax, az] = axis(side, y);
           const soft = softnessAt(y, z, Math.atan2((x - ax) * side, -(z - az)), this.apex) * smooth(.3, .9, k.inn[q]); if (soft < .004) continue;
           const low = smooth(0, -.22, y), across = smooth(-.09, .09, x);   // which side: by place at the butt, by leg further down
           const left = across + (clamp(k.lr[q] * .75 + .5, 0, 1) - across) * low;
           let best = 0;
-          for (let j = 0; j < N; j++) { const n = nodes[j], c = n.c, d2 = (x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2; let f = d2 < R2 ? (1 - d2 / R2) : 0; if (f > best) best = f; f = f * f / (d2 + .004) * (n.side > 0 ? left : 1 - left); w[j] = f; }
-          const top = []; for (let t = 0; t < 5; t++) { let b = 0; for (let j = 1; j < N; j++) if (w[j] > w[b]) b = j; top.push([b, w[b]]); w[b] = -1; }
-          const cut = Math.max(0, top[4][1]); let sum = 0; for (let t = 0; t < 4; t++) sum += top[t][1] = Math.max(0, top[t][1] - cut);   // fades to nothing before the next point takes over: no creases
+          for (let j = 0; j < N; j++) { const n = nodes[j], c = n.c, d2 = (x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2; let f = d2 < R2 ? (1 - d2 / R2) : 0; if (f > best) best = f; f = f * f / (d2 + this.spread) * (n.side > 0 ? left : 1 - left); w[j] = f; }
+          const top = []; for (let t = 0; t <= Q; t++) { let b = 0; for (let j = 1; j < N; j++) if (w[j] > w[b]) b = j; top.push([b, w[b]]); w[b] = -1; }
+          const cut = Math.max(0, top[Q][1]); let sum = 0; for (let t = 0; t < Q; t++) sum += top[t][1] = Math.max(0, top[t][1] - cut);   // fades to nothing before the next point takes over: no creases
           if (!(sum > 1e-9)) continue; const s = soft * smooth(0, .35, best) / sum, v = k.ids[q] * 4;
-          for (let t = 0; t < 4; t++) { I[v + t] = top[t][0]; W[v + t] = Math.round(clamp(top[t][1] * s, 0, 1) * 65535); }
+          for (let t = 0; t < 4; t++) { I[v + t] = top[t][0]; W[v + t] = Math.round(clamp(top[t][1] * s, 0, 1) * 65535); if (more) { I2[v + t] = top[t + 4][0]; W2[v + t] = Math.round(clamp(top[t + 4][1] * s, 0, 1) * 65535); } }
           if (W[v] > 0) any++;
         }
-        moved += any; k.any = any; if (any) { k.aI = new THREE.BufferAttribute(I, 4); k.aW = new THREE.BufferAttribute(W, 4, true); }
+        moved += any; k.any = any; if (any) k.attr = { aBodyI: new THREE.BufferAttribute(I, 4), aBodyW: new THREE.BufferAttribute(W, 4, true), aBodyI2: more ? new THREE.BufferAttribute(I2, 4) : null, aBodyW2: more ? new THREE.BufferAttribute(W2, 4, true) : null };
       }
       this.moved = moved; this.painted = [...packs.values()].filter(k => k.any);
     }
+    _attach() {   // each engine brings its own weights
+      for (const k of this.painted) for (const o of k.by) for (const [n, a] of Object.entries(k.attr)) a ? o.geometry.setAttribute(n, a) : o.geometry.deleteAttribute(n);
+    }
     _install() {   // once, the first time it's switched on
-      if (this.installed) return; this.installed = true;
+      if (this.installed || this._peer?.installed) return; this.installed = true;
       for (const k of this.painted) for (const o of k.by) {
-        o.geometry.setAttribute('aBodyI', k.aI); o.geometry.setAttribute('aBodyW', k.aW);
         const mats = () => [].concat(o.material), U = this.U, before = o.onBeforeRender; for (const m of mats()) hook(m, U);
         o.onBeforeRender = function (...args) { for (const m of mats()) if (m && !inChain(m.onBeforeCompile, m.__bodyFn)) hook(m, U); before?.apply(this, args); };
       }
     }
 
+    // Two engines on one model: use the skin hookup the other one already made
+    share(o) { this.tex.dispose(); this.tex = o.tex; this.data = o.data; this.U = o.U; if (o.installed) this.installed = true; else o.installed = this.installed; this._peer = o; }
     get ok() { return this.nodes.length > 0; }
-    enable(on) { on = !!on && this.ok; if (on) this._install(); if (on !== this.on) this.ready = false; this.on = on; if (this.U) this.U.on.value = on ? 1 : 0; }
+    enable(on) { on = !!on && this.ok; if (on && !this.on) { this._attach(); this._install(); } if (on !== this.on) this.ready = false; this.on = on; if (this.U) this.U.on.value = on ? 1 : 0; }
     setSoft(v) { this.soft = clamp(v, 0, 1); }
     setExaggerate(v) { this.ex = clamp(v, 0, 1); }
 

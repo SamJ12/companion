@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.12.0 · Smart Jiggle
+- New third option in Goon Ultra Vision, Butt & thighs: **Smart Jiggle** (src/flesh.js). Her hips, butt and thighs are filled with about 700 small pieces of soft tissue, firm near the bone and soft near the skin, that keep their volume. It squashes, bulges and ripples, each side on its own, instead of sliding up and down. Works without butt bones, uses the same Softness and Bounce sliders, about 1 ms a frame on a desktop processor.
+- Method: stable Neo-Hookean tissue solved with XPBD (Macklin & Müller 2021). Original and Body Mass are unchanged, and nothing switches by itself: pick it in the studio.
+- 18+ characters only, never for Shibu, as before.
+- Test: tests/flesh.mjs. Branch: beta-v6.12.0-smart-jiggle. To go back: V6.11.2.
+
 ## V6.11.2 · Soft Touch
 Balls that go down while the table is still open wait in the middle of the score bar and fly to their owner once it is decided. Tap a ball to aim at it. Aiming is much finer and smoother, and the stick on the right takes less room. Her hand comes to the table open and loose, lies down palm first and the fingers settle one after another. Her arms no longer go through her body when she celebrates, loses, rages or stands. The picture fades to black again on the way to the table, without the sound.
 

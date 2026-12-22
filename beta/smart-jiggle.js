@@ -2,12 +2,13 @@
 // everything to tune lives in the studio, in two halves that work on their own:
 //   Chest:         Classic (the spring bones she came with), Smart (../src/softjiggle.js) or Both, as before.
 //   Butt & thighs: Body Mass (../src/bodymass.js: hips, butt and thighs as one connected soft mass, no butt bones
-//                  needed) or Original (her own butt bones, moved by the engine picked for the chest, as before).
+//                  needed), Smart Jiggle (../src/flesh.js: a real volume of soft tissue, squashes and ripples) or Original (her own butt bones, moved by the engine picked for the chest, as before).
 // Only for characters marked 18+ in the Cast, never for the built-in Shibu: for everyone else the chest and butt hold
 // still and the card isn't shown (hair and clothes move as always). start.js gives __betaAdult() and calls
 // window.__softJig.tick(avatar, dt) each frame, after her pose is set and before the hair and cloth springs run.
 import { makeSoftJiggle } from '../src/softjiggle.js?v=688';
-import { makeBodyMass } from '../src/bodymass.js?v=6200';
+import { makeBodyMass } from '../src/bodymass.js?v=6120';
+import { makeFlesh } from '../src/flesh.js?v=6120';
 import { records } from './storage.js?v=535';
 
 // Settings live in memory first (shared with the engine's own settings), so a tap always takes effect, even when
@@ -35,7 +36,7 @@ const ENGINES = ['classic', 'smart', 'both'];
 const isShibu = () => { const m = window.__av?.vrm?.meta; return /shibu/i.test((m?.title || '') + (m?.name || '')); };   // also when her file is imported under another name
 const adult = () => { try { return window.__betaAdult?.() === true && !isShibu(); } catch { return false; } };
 const onOf = id => store.get('jigon_' + id, true) !== false;
-const bodyOf = id => store.get('jigbody_' + id, 'mass') === 'old' ? 'old' : 'mass';
+const BODY = ['old', 'mass', 'flesh'], bodyOf = id => { const v = store.get('jigbody_' + id, 'mass'); return BODY.includes(v) ? v : 'mass'; };
 const engineOf = id => {
   const e = store.get('jigengine_' + id, null); if (ENGINES.includes(e)) return e;
   const sm = !!store.get('jigsmart_' + id, false), pl = store.get('jigplain_' + id, true) !== false;   // from V6.8.3's two switches
@@ -47,7 +48,7 @@ const classicOf = id => { const v = +store.get('jiggle_' + id, 0.5); return Numb
 const bodySoftOf = id => store.get('jigbsoft_' + id, 0.5), bodyExOf = id => store.get('jigbx_' + id, 0.4);
 const EX_WORDS = ['Real', 'Lively', 'Bouncy', 'Bold', 'Max'];
 
-let BodyMass = null, body = null, bodyFor = null;
+let BodyMass = null, Flesh = null, body = null, bodyFor = null, made = {};   // made: the engines already measured for this model
 let cam = null, SoftJiggle = null, soft = null, vrmFor = null, idFor = null, av = null, shakeAt = null, shk = null, why = '';
 
 function build(a) {
@@ -65,26 +66,31 @@ function build(a) {
 // Made the first time Body is picked for this model: measuring her takes a moment, and most frames don't need it
 function bodyOn(on) {
   const vrm = av?.vrm || window.__av?.vrm; if (!vrm) return;
-  if (bodyFor !== vrm) { try { body?.dispose(); } catch { } body = null; bodyFor = null; }
-  if (on && !bodyFor) {
-    bodyFor = vrm;
+  if (bodyFor !== vrm) { for (const b of Object.values(made)) try { b?.dispose(); } catch { } made = {}; body = null; bodyFor = vrm; }
+  const kind = bodyOf(charId()) === 'flesh' ? 'flesh' : 'mass';
+  if (on && !(kind in made)) {
+    made[kind] = null;
     try {
       if (!BodyMass) {
         const a = av || window.__av; let sk = null, geo = null; vrm.scene.traverse(o => { if (o.isSkinnedMesh) { sk ||= o.skeleton; if (o.geometry.index) geo ||= o.geometry; } });
         if (!sk || !geo) throw Error('no skinned mesh'); if (!sk.boneTexture) sk.computeBoneTexture();
         let BA = geo.index.constructor; while (Object.getPrototypeOf(BA).prototype?.isBufferAttribute) BA = Object.getPrototypeOf(BA);   // the plain BufferAttribute, not Uint16BufferAttribute
-        BodyMass = makeBodyMass({ Vector3: a.camera.position.constructor, Matrix4: a.camera.matrixWorld.constructor, BufferAttribute: BA, DataTexture: sk.boneTexture.constructor });
+        const T = { Vector3: a.camera.position.constructor, Matrix4: a.camera.matrixWorld.constructor, BufferAttribute: BA, DataTexture: sk.boneTexture.constructor };
+        BodyMass = makeBodyMass(T); Flesh = makeFlesh(T, BodyMass);
       }
-      const t0 = performance.now(), b = new BodyMass(vrm); if (b.ok) body = b; else console.warn('body physics', b.why);
-      console.debug('body physics ms', Math.round(performance.now() - t0));
+      const t0 = performance.now(), b = new (kind === 'flesh' ? Flesh : BodyMass)(vrm); if (b.ok) made[kind] = b; else console.warn('body physics', b.why);
+      const first = Object.values(made).find(x => x && x !== b); if (b.ok && first) b.share(first);   // both drive the same skin
+      console.debug('body physics', kind, 'ms', Math.round(performance.now() - t0));
     } catch (e) { console.warn('body physics', e); }
   }
+  for (const [k, b] of Object.entries(made)) if (b && (!on || k !== kind)) b.enable(false);
+  body = made[kind] || null;
   if (body) { const id = charId(); body.setSoft(bodySoftOf(id)); body.setExaggerate(bodyExOf(id)); body.enable(on); }
 }
 // which character and switch the settings were last applied for
 const keyNow = () => charId() + (adult() ? '+' : '');
 function apply() {
-  const id = charId(), e = engineOf(id), on = adult() && onOf(id), mass = on && bodyOf(id) === 'mass'; idFor = keyNow();
+  const id = charId(), e = engineOf(id), on = adult() && onOf(id), mass = on && bodyOf(id) !== 'old'; idFor = keyNow();
   bodyOn(mass);
   if (soft) {
     soft.setSoft(smartSoftOf(id)); soft.setExaggerate(exOf(id));
@@ -244,6 +250,7 @@ function camTick(a, dt) {
 const seg = (cls, label, opts) => `<div class="jseg ${cls}" role="radiogroup" aria-label="${label}" style="--n:${opts.length}"><i class="jhl"></i>${opts.map(([v, l]) => `<button type="button" role="radio" data-e="${v}">${l}</button>`).join('')}</div>`;
 const CHEST_NOTES = { classic: 'The springs she came with.', smart: 'Weighted: soft going up, caught on the way down.', both: 'Smart moves the base, Classic swings the tips.' };
 const MASS_NOTE = 'Hips, butt and thighs move as one soft mass. Steps ripple through it.';
+const FLESH_NOTE = 'Real soft tissue: it squashes, bulges and ripples, each side on its own.';
 let part = 'chest';
 const cams = (p, list) => `<div class="jcams jpane" data-p="${p}">${list.map(([v, l, d]) => `<button type="button" class="jcam" data-v="${v}" aria-pressed="false"><svg viewBox="0 0 24 24">${d}</svg><span>${l}</span></button>`).join('')}</div>`;
 function studioHTML() {
@@ -252,7 +259,7 @@ function studioHTML() {
 <div class="jtabs" role="tablist"><button type="button" role="tab" data-p="chest">Chest</button><button type="button" role="tab" data-p="body">Butt &amp; thighs</button></div>
 ${cams('chest', VIEWS)}${cams('body', BVIEWS)}
 <div class="jpane" data-p="chest"><div class="jeng">${seg('jsc1', 'Chest engine', [['classic', 'Classic'], ['smart', 'Smart'], ['both', 'Both']])}</div><p class="jnote"></p><div class="jrows">${row('jcl', 'Classic')}${row('jsf', 'Softness')}${row('jxl', 'Bounce')}</div></div>
-<div class="jpane" data-p="body"><div class="jeng">${seg('jsc2', 'Butt and thighs engine', [['old', 'Original'], ['mass', 'Body Mass']])}</div><p class="jnote"></p><div class="jrows">${row('jbs', 'Softness')}${row('jbx', 'Bounce')}</div></div>
+<div class="jpane" data-p="body"><div class="jeng">${seg('jsc2', 'Butt and thighs engine', [['old', 'Original'], ['mass', 'Body Mass'], ['flesh', 'Smart Jiggle']])}</div><p class="jnote"></p><div class="jrows">${row('jbs', 'Softness')}${row('jbx', 'Bounce')}</div></div>
 <button type="button" class="jbig">${SHAKE_SVG}<span>Bounce her</span></button></div>`;
 }
 function syncStudio() {
@@ -261,11 +268,11 @@ function syncStudio() {
   c.dataset.engine = e; c.dataset.body = m; c.dataset.part = part;
   c.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.p === part));
   const segTo = (q, v, i) => { $(q).style.setProperty('--ei', i); $(q).querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.e === v)); };
-  segTo('.jsc1', e, ENGINES.indexOf(e)); segTo('.jsc2', m, m === 'mass' ? 1 : 0);
+  segTo('.jsc1', e, ENGINES.indexOf(e)); segTo('.jsc2', m, BODY.indexOf(m));
   const val = (cls, v, words) => { const s = $('.' + cls), w = words[Math.round(v * 4)]; s.style.setProperty('--p', v); s.setAttribute('aria-valuenow', Math.round(v * 100)); s.setAttribute('aria-valuetext', w); s.closest('.jrw').querySelector('.jrv').textContent = w; };
   val('jcl', classicOf(id), SOFT_WORDS); val('jsf', smartSoftOf(id), SOFT_WORDS); val('jxl', exOf(id), EX_WORDS); val('jbs', bodySoftOf(id), SOFT_WORDS); val('jbx', bodyExOf(id), EX_WORDS);
   $('.jpane[data-p=chest] .jnote').textContent = hasChest() ? CHEST_NOTES[e] : 'This model has no chest bones, so there is nothing to move here.';
-  $('.jpane[data-p=body] .jnote').textContent = m === 'mass' ? (body ? MASS_NOTE : 'This model could not be measured. Original still works if she has butt bones.') : hasButt() ? 'Her own butt bones, moved by the engine picked under Chest.' : 'This model has no butt bones, so Original does nothing here.';
+  $('.jpane[data-p=body] .jnote').textContent = m !== 'old' ? (body ? m === 'flesh' ? FLESH_NOTE : MASS_NOTE : 'This model could not be measured. Original still works if she has butt bones.') : hasButt() ? 'Her own butt bones, moved by the engine picked under Chest.' : 'This model has no butt bones, so Original does nothing here.';
 }
 function buildStudio() {
   let st = document.getElementById('jstudio'); if (st) return st;

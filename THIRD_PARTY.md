@@ -78,6 +78,16 @@ The V6 stance engine also uses short segments of the ZeroEGGS dataset's motion-c
 
 ---
 
-Pool Night sounds (src/pool/clips.js): four recordings from Pooltool by Evan Kiefl and contributors, https://github.com/ekiefl/pooltool, licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Changes: trimmed, levelled and converted to WAV.
+Pool Night sounds (src/pool/clips.js): ball, cue and pocket recordings from Classic 8 Ball Pool by Chen Shmilovich, https://github.com/henshmi/Classic-8-Ball-Pool. Changes: background noise removed, trimmed, levelled and converted to WAV. The cushion sound is our own.
+
+MIT License
+
+Copyright (c) 2019 Chen Shmilovich
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Pool Night lettering: Limelight, Copyright (c) 2010 by Sorkin Type Co with Reserved Font Name Limelight, and Playfair Display, Copyright the Playfair Display Project Authors, both licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).

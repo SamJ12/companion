@@ -2,12 +2,12 @@
 // her model, her name, what she's wearing and her voice. The app's own 3D rests while the table is open.
 import { records } from './storage.js?v=535';
 
-let frame = null, was = false, day = { d: '', n: 0 };
+let remark = null, frame = null, was = false, day = { d: '', n: 0 };
 const id = () => { try { return window.__betaChar?.() || 'shibu'; } catch { return 'shibu'; } };
 const XP = [6, 10, 15];
 
 window.__poolHost = {
-  id, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=6106',
+  id, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=6108',
   name: () => (document.querySelector('#cname')?.textContent || '').trim() || 'Shibu',
   model: async () => { try { return (await records('readonly', s => s.get('m:' + id())))?.blob || null; } catch { return null; } },
   // which pieces of her are showing right now (wardrobe switches), in the order they appear in her model
@@ -16,7 +16,16 @@ window.__poolHost = {
     root.traverse(o => { if (!o.isMesh) return; let v = true; for (let x = o; x && x !== root; x = x.parent) if (x.visible === false) v = false; out.push({ n: o.name, v, m: [].concat(o.material || []).map(m => m?.visible !== false) }); });
     return out;
   },
-  speak: text => { try { window.__voice?.speak(text)?.catch?.(() => {}); } catch { } },
+  // her voice, her brain, your conversation and your music all stay in the app; the table talks to them through here
+  app: () => window.__poolApp || null, line: null, over: null,
+  mouth: () => { const a = window.__av; return a?.talkTarget ? a.mouthTarget : null; },
+  live: f => { window.__poolLive = f; },
+  mic: () => document.querySelector('#mic')?.classList.contains('live') || false, heard: () => (document.querySelector('#mic')?.classList.contains('live') && document.querySelector('#caption')?.innerText.replace(/^You\s*/, '').trim()) || '',
+  notice: () => { const t = document.querySelector('#toast'); return t && !t.classList.contains('off') ? t.textContent.trim() : ''; },
+  keyboard: () => { const v = window.visualViewport; return v ? Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) : 0; },
+  music: { has: () => !!window.__poolApp?.music()?.el, on: () => !window.__poolMute, set: v => { window.__poolMute = !v; } },
+  result: r => window.__together?.pool?.(r),
+  remember: text => { const t = window.__betaTranscript?.(); if (!t || !text) return; const i = remark && t.at(-1) === remark ? t.length - 1 : -1; remark = { role: 'assistant', content: text }; if (i >= 0) t[i] = remark; else t.push(remark); try { window.__betaSaveHistory?.(); } catch { } },   // an unanswered remark is replaced by the next one, so the talk never fills up with pool
   win: level => { const d = new Date().toDateString(); if (day.d !== d) day = { d, n: 0 }; day.n++; try { window.__betaXP?.(Math.max(1, Math.round((XP[level] || 6) * (day.n > 3 ? .5 : 1)))); } catch { } },   // after 3 wins a day: half
   close
 };
@@ -48,7 +57,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function slide() {
   const av = window.__av, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, scene = document.querySelector('#scene');
   dark = document.createElement('div'); dark.id = 'poolblack'; dark.innerHTML = '<p>Preparing the table</p><span></span>'; document.body.append(dark); document.body.classList.add('poolgo');
-  const pic = backdrop(); let snd = null; import(new URL('../src/pool/sound.js?v=6106', import.meta.url).href).then(async m => { await m.unlock(window.__voice?.ctx); m.fadeIn(); snd = m; }).catch(e => console.warn('pool sound', e));
+  const pic = backdrop(); let snd = null; import(new URL('../src/pool/sound.js?v=6108', import.meta.url).href).then(async m => { await m.unlock(window.__voice?.ctx); m.fadeIn(); snd = m; }).catch(e => console.warn('pool sound', e));
   if (!calm && av?.camera && av.renderer) {
     const R = av.renderer, real = R.render, own = Object.hasOwn(R, 'render'), plain = scene?.dataset.s !== 'custom'; let d = 0;
     // each frame, just before it is drawn, the app's own camera is moved along its left; it keeps looking straight ahead
@@ -65,14 +74,26 @@ async function slide() {
 }
 function undo() { unhook?.(); document.body.classList.remove('poolgo'); dark?.remove(); dark = null; }
 
-// Phones can't hold two 3D scenes: the browser ran out of memory and restarted the app. So there the game opens as its
-// own page, the app lets go of its 3D first, and coming back starts the app fresh.
-const phone = () => matchMedia('(pointer:coarse)').matches;
+// Two full 3D scenes at once are too much for a phone. So while the table is open, everything of the app's own scene is taken
+// off the graphics chip; it goes back by itself the moment the app draws again. The app stays awake underneath: that is why
+// her voice, the conversation and the music carry on. Should a phone still run out of memory, that is noticed at the next
+// start, and from then on the table opens as a page of its own there (without voice and talk).
+const phone = () => matchMedia('(pointer:coarse)').matches, get = k => { try { return localStorage.getItem(k) || sessionStorage.getItem(k); } catch { return null; } };
+try { if (sessionStorage.getItem('pool:in')) { sessionStorage.removeItem('pool:in'); sessionStorage.setItem('pool:solo', '1'); try { localStorage.setItem('pool:solo', '1'); } catch { } } } catch { }
+addEventListener('pagehide', () => { try { sessionStorage.removeItem('pool:in'); } catch { } });
+const solo = () => phone() && !!get('pool:solo');
+function lighten() {
+  const av = window.__av; if (!av?.renderer) return; av.paused = true; const seen = new Set();
+  try {
+    av.scene.traverse(o => { if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; } o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) for (const t of [...Object.values(m || {}), ...Object.values(m?.uniforms || {}).map(u => u?.value)]) if (t?.isTexture && !t.isRenderTargetTexture && t.image && !seen.has(t)) { seen.add(t); t.dispose(); } if (o.skeleton?.boneTexture) { o.skeleton.boneTexture.dispose(); o.skeleton.boneTexture = null; } });
+    av.renderer.renderLists?.dispose?.(); av.renderer.setSize(2, 2, false);
+  } catch (e) { console.warn('pool lighten', e); }
+}
 function leave() {
   try { sessionStorage.removeItem('pool:boot'); sessionStorage.setItem('pool:go', JSON.stringify({ id: id(), name: window.__poolHost.name(), wear: window.__poolHost.wear(), bg })); } catch { try { sessionStorage.setItem('pool:go', JSON.stringify({ id: id(), name: window.__poolHost.name(), wear: window.__poolHost.wear() })); } catch { } }
   const av = window.__av; try { window.__voice?.stop?.(); } catch { }
   if (av) { av.paused = true; try { av.mixer?.stopAllAction?.(); av.unload?.(); av.renderer?.forceContextLoss?.(); } catch (e) { console.warn(e); } }
-  setTimeout(() => { location.href = 'beta/pool/index.html?v=6106'; }, 60);
+  setTimeout(() => { location.href = 'beta/pool/index.html?v=6108'; }, 60);
 }
 addEventListener('pageshow', e => { if (e.persisted && window.__av?.paused && !frame) location.reload(); });   // swiped back: start the app again
 // XP won while the game was its own page
@@ -82,14 +103,23 @@ addEventListener('pageshow', e => { if (e.persisted && window.__av?.paused && !f
   if (!window.__betaXP) return; try { sessionStorage.removeItem('pool:won'); } catch { }
   await new Promise(r => setTimeout(r, 1500)); let n = 0; for (const w of won) if (w.id === id()) n += Math.round((XP[w.level] || 6) * (++day.n > 3 ? .5 : 1)); if (n) window.__betaXP(n);
 })();
-let going = false;
+let going = false, unsay = null;
 async function open() {
   if (frame || going) return; going = true;
   try { window.__voice?.unlock?.(); window.__voice?.stop?.(); } catch { }
-  await slide(); if (phone()) return leave();
-  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay'; frame.src = 'beta/pool/index.html?v=6106';
-  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:90;background:#000';
-  document.body.append(frame); const av = window.__av; if (av) { was = !!av.paused; av.paused = true; } going = false;
+  window.__poolOn = true; window.__poolMute = false; try { window.__poolApp?.home(); } catch { }
+  const alone = solo(); if (alone) window.__fadeOut?.();
+  was = !!window.__av?.paused; await slide(); if (alone) return leave();
+  unhook?.(); lighten(); try { sessionStorage.setItem('pool:in', '1'); } catch { }
+  // every line she says shows at the table, the moment her voice starts
+  const v = window.__voice; if (v?.speak) { const speak = v.speak; v.speak = function (t, o) { window.__poolHost.line?.(t); const r = speak.call(v, t, o); Promise.resolve(r).finally(() => window.__poolHost.over?.()).catch(() => { }); return r; }; unsay = () => { v.speak = speak; unsay = null; }; }
+  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=6108';
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:90;background:#000;transition:opacity .5s';
+  document.body.append(frame); going = false;
 }
-function close() { if (!frame) return; try { window.__voice?.stop?.(); } catch { } frame.remove(); frame = null; undo(); const av = window.__av; if (av) av.paused = was; }
+async function close() {
+  if (!frame) return; const f = frame; frame = null; try { window.__voice?.stop?.(); window.__poolApp?.stopMic(); } catch { } unsay?.(); Object.assign(window.__poolHost, { line: null, over: null }); window.__poolLive = null; remark = null;
+  try { sessionStorage.removeItem('pool:in'); } catch { } f.style.opacity = 0; await wait(520); f.remove(); window.__poolMute = false;
+  const av = window.__av; if (av) { av.paused = was; try { av.resize(); } catch { } } await wait(350); window.__poolOn = false; document.body.classList.remove('poolgo'); const d = dark; dark = null; if (d) { d.classList.remove('poolsay'); d.style.transition = 'opacity .9s'; d.style.opacity = 0; d.style.pointerEvents = 'none'; setTimeout(() => d.remove(), 950); } undo();
+}
 window.__pool = { open, close };

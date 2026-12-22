@@ -30,8 +30,8 @@ export const scene = new THREE.Scene();
 export const cam = new THREE.PerspectiveCamera(50, 1, .02, 40);
 
 // ---------- textures, all drawn here
-export const canvasTex = (w, h, draw, srgb = true) => {
-  const k = w > 256 && !TIER ? .5 : 1, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w * k; c.height = h * k; x.scale(k, k); draw(x, w, h);
+export const canvasTex = (w, h, draw, srgb = true, fine = false) => {
+  const k = w > 256 && (!TIER || (TIER < 2 && w === 1024 && fine)) ? .5 : 1, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w * k; c.height = h * k; x.scale(k, k); draw(x, w, h);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = TIER ? 8 : 4; t.onUpdate = () => { t.onUpdate = null; c.width = c.height = 0; };   // on the graphics chip now: free the drawing
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 };
@@ -178,7 +178,7 @@ function ballTex(n) {
       x.fillStyle = '#17131a'; x.font = `600 ${n > 9 ? 88 : 104}px Fredoka,Arial,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, u * w, h / 2 + 7);
       if (n === 6 || n === 9) x.fillRect(u * w - 24, h / 2 + 46, 48, 7);
     }
-  });
+  }, true, true);
 }
 const ballGeo = new THREE.SphereGeometry(R, 48, 32);
 const blob = canvasTex(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(.35, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });

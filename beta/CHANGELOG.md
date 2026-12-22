@@ -2,6 +2,16 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.8 · Table Talk
+- Pool Night: she talks at the table in her own voice, through the app's own brain and memory. She comments on the game, mutters, teases, or carries on the conversation you had before. Afterwards she remembers the game.
+- Small talk button in the bottom corner: opens a slim bar for typing or speaking.
+- Your music keeps playing into the game. Music switch in the settings, only when there is a song.
+- New ball, cue and pocket recordings without any noise behind them; no whoosh.
+- Title screen: Start and Exit only. Settings: Start again and Exit. Smaller buttons. Games are not saved.
+- The cue no longer tips up steeply when the cue ball is against a cushion.
+- The app stays open under the game and gives its graphics memory back; a phone that can't hold both falls back to the separate page.
+- A "yes" at the table never starts another game (Smart Bubbles).
+
 ## V6.10.7 · Smart Bubbles
 - One place (beta/smart-bubbles.js) now decides which suggestion bubbles appear and when; five separate pieces did before.
 - Launch: she talks first. Ideas only come after about a minute and a half of quiet, at most twice until you say something. Answers to an opening question wait 7 seconds.

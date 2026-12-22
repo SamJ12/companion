@@ -176,9 +176,9 @@ export class Her {
     cueP.set(cx.x + tiltW.x * (1.475 - gy), 1.475 + lift, cx.z + tiltW.z * (1.475 - gy)); cueQ.setFromUnitVectors(tV.set(0, 0, 1), tV2.set(-tiltW.x, -1, -tiltW.z).normalize());
     let gR = V(cx.x, gy + lift, cx.z), gL = null;
     if (this.shot && L > 0) {
-      const s = this.shot, tilt = s.tilt || .1, back = R + s.pull, ax = V(-s.f.x * Math.cos(tilt), Math.sin(tilt), -s.f.z * Math.cos(tilt)), tip = V(s.bx, BED + R, s.bz).addScaledVector(ax, back);
+      const s = this.shot, tilt = s.tilt || .1, back = R + s.pull, ax = V(-s.f.x * Math.cos(tilt), Math.sin(tilt), -s.f.z * Math.cos(tilt)), tip = V(s.bx, BED + R + (s.up || 0), s.bz).addScaledVector(ax, back);
       cueP.lerp(tip, L); mat.lookAt(tV.set(0, 0, 0), tV2.copy(ax).negate(), up); cueQ.slerp(tQ.setFromRotationMatrix(mat), L);
-      const pt = (side, want, lo, hi, pref) => { const o = this.shoulder(side), len = (this.arm[side].u + this.arm[side].l + .075 * k) * .97; let best = null, bd = 1e9; for (let q = lo; q <= hi; q += .03) { const w = V(s.bx, BED + R, s.bz).addScaledVector(ax, q), d = w.distanceTo(o), c = (d > len ? (d - len) * 20 : 0) + Math.abs(q - want) * pref; if (c < bd) { bd = c; best = w; } } return best; };
+      const pt = (side, want, lo, hi, pref) => { const o = this.shoulder(side), len = (this.arm[side].u + this.arm[side].l + .075 * k) * .97; let best = null, bd = 1e9; for (let q = lo; q <= hi; q += .03) { const w = V(s.bx, BED + R + (s.up || 0), s.bz).addScaledVector(ax, q), d = w.distanceTo(o), c = (d > len ? (d - len) * 20 : 0) + Math.abs(q - want) * pref; if (c < bd) { bd = c; best = w; } } return best; };
       const rest = R + .05; gR.lerp(pt('right', 1.12 * k, .55, 1.4, 1).addScaledVector(ax, back - rest), L); gL = pt('left', .24, .2, .95, 1).add(V(0, -.012, 0));
     }
     const mk = A ? smooth(A.k) : 0; if (mk > 0) {          // swinging it: the cue is fixed in her right hand, and stops at the floor
@@ -196,7 +196,7 @@ export class Her {
       this.moodT = (this.moodT || 0) - dt; const on = this.moodT > 0 ? 1 : 0; this.moodK += (on - this.moodK) * Math.min(1, dt * 6);
       for (const m of ['happy', 'sad', 'surprised', 'angry', 'relaxed']) if (has(m)) em.setValue(m, m === this.mood ? this.moodK * .85 : m === 'relaxed' ? .3 * (1 - this.moodK) : 0);
       if (has('blink')) em.setValue('blink', bl < .16 && !(this.mood === 'happy' && this.moodK > .4) ? Math.sin(bl / .16 * PI) : 0);
-      this.talkT -= dt; if (has('aa')) em.setValue('aa', this.talkT > 0 ? .25 + .3 * Math.sin(t * 17) * Math.sin(t * 7.3) : 0);
+      this.talkT -= dt; { const m = this.lips; this.lipK ??= {}; for (const v of ['aa', 'ih', 'ou', 'ee', 'oh']) if (has(v)) { const want = m ? Math.min(1, m[v] || 0) : v === 'aa' && this.talkT > 0 ? .25 + .3 * Math.sin(t * 17) * Math.sin(t * 7.3) : 0; this.lipK[v] = (this.lipK[v] || 0) + (want - (this.lipK[v] || 0)) * Math.min(1, dt * 24); em.setValue(v, this.lipK[v]); } }
     }
     this.gaze.position.lerp(this.gazeTo, Math.min(1, dt * 5)); this.vrm.update(dt);
   }

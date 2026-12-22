@@ -32,8 +32,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 <canvas id="c" aria-label="3D pool table. Drag to aim. Arrow keys: left and right aim, down and up set power, space shoots."></canvas>
 
 <style>
-#score,#side,#spin,#pow,#hint{transition:opacity .5s,transform .6s var(--out)}
-body:not(.play) :is(#score,#side,#spin,#pow,#hint){opacity:0;pointer-events:none}
+#score,#side,#spin,#pow,#hint,#talk{transition:opacity .5s,transform .6s var(--out)}
+body:not(.play) :is(#score,#side,#spin,#pow,#hint,#talk){opacity:0;pointer-events:none}
 body:not(.play) #score{transform:translateY(-20px)}body:not(.play) #side{transform:translate(-24px,-50%)}
 #score{position:fixed;top:calc(12px + var(--top));left:0;right:0;margin:auto;width:min(calc(100% - 28px),380px);height:52px;border-radius:26px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;padding:0 18px;pointer-events:none}
 #score::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 32px);border-radius:22px;background:var(--blob);box-shadow:inset 0 1px 0 rgba(255,255,255,.28);transition:left .6s var(--spring)}#score[data-turn=her]::before{left:calc(50% + 28px)}
@@ -67,6 +67,21 @@ body[data-tone=dark] #side .glass{background:rgba(22,22,27,.42);backdrop-filter:
 <button id="spin" class="off"><i></i></button><p id="hint"></p><div id="note" role="status"></div><div id="bub" class="glass" role="status"></div>
 
 <style>
+#talk{position:fixed;right:14px;bottom:calc(27px + var(--bot) + var(--kb,0px));height:44px;width:44px;border-radius:22px;display:flex;align-items:center;overflow:hidden;z-index:3;transition:width .5s var(--spring),bottom .25s var(--out),opacity .5s}
+body[data-tone=dark] #talk{background:rgba(22,22,27,.5);backdrop-filter:blur(20px) saturate(80%);-webkit-backdrop-filter:blur(20px) saturate(80%)}body:has(#sheet:not([hidden])) #talk,body:has(#end:not([hidden])) #talk{opacity:0;pointer-events:none}body:has(#you.on) #hint{opacity:0}#talk.open{width:min(calc(100% - 28px),420px)}
+#talk button{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:50%}#talk svg{width:20px;height:20px}#tb{position:absolute;right:0;top:0;transition:opacity .25s,transform .45s var(--spring)}.open #tb{opacity:0;pointer-events:none;transform:scale(.6)}
+#talk:not(.open)>:not(#tb){opacity:0;pointer-events:none}#talk>:not(#tb){transition:opacity .3s .1s}#shut svg{width:15px;height:15px;opacity:.6}
+#say{flex:1;height:42px;border:0;background:none;color:inherit;font:500 16px system-ui,-apple-system,sans-serif;outline:0;padding:0 2px;-webkit-user-select:text;user-select:text}#say::placeholder{color:var(--dim);text-overflow:ellipsis}
+#mic{margin-right:1px;background:var(--blob);transform:scale(.86);transition:background .3s,transform .3s var(--spring)}#mic .s{display:none}.has #mic .s{display:block}.has #mic .m{display:none}.has #mic{background:var(--ink);color:#0d0d10}[data-tone=light] .has #mic{color:#fff}
+.live #mic{background:#ff5a7d;color:#fff;animation:pulse 1.3s ease-in-out infinite}@keyframes pulse{50%{transform:scale(.98);box-shadow:0 0 0 7px rgba(255,90,125,.18)}}
+body:has(#talk.open) #spin{opacity:0;pointer-events:none}body:has(#talk.open) #hint{opacity:0}
+#you{position:fixed;right:14px;bottom:calc(96px + var(--bot));max-width:min(70%,280px);padding:9px 15px;border-radius:19px;font-size:14.5px;line-height:1.3;background:var(--ink);color:#0d0d10;opacity:0;transform:translateY(8px);transition:opacity .3s,transform .45s var(--out);pointer-events:none}[data-tone=light] #you{color:#fff}#you.on{opacity:.94;transform:none}
+#small{position:fixed;left:24px;right:24px;top:calc(74px + var(--top));text-align:center;font-size:13.5px;opacity:0;transition:opacity .3s;pointer-events:none;text-shadow:var(--halo)}#small.on{opacity:.85}
+</style>
+<div id="talk" class="glass" hidden><button id="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><input id="say" type="text" autocomplete="off" enterkeyhint="send" aria-label="Say something"><button id="mic" aria-label="Talk or send"><svg class="m" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg class="s" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button><button id="tb" aria-label="Talk to her"><svg viewBox="0 0 24 24"><path d="M20.5 11.6c0 4.2-3.8 7.4-8.5 7.4-1 0-2-.15-2.9-.42L4.2 20l1.3-3.7a6.9 6.9 0 0 1-2-4.7C3.5 7.4 7.3 4.2 12 4.2s8.5 3.2 8.5 7.4z"/></svg></button></div>
+<div id="you" role="status"></div><div id="small" role="status"></div>
+
+<style>
 /* opening titles: black and white until you start */
 .title #c{filter:grayscale(1) contrast(1.22) brightness(.86)}
 #noir,#title{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1s var(--out)}.title :is(#noir,#title){opacity:1}
@@ -78,13 +93,13 @@ body[data-tone=dark] #side .glass{background:rgba(22,22,27,.42);backdrop-filter:
 #title h1 span{display:block}#title .with{margin:16px 0 0;font:400 clamp(24px,7vw,36px)/1.1 PlayfairI,Georgia,serif;color:#e8e3d8;text-shadow:0 2px 14px #000}
 .title #title h1 span{animation:rise 1.5s var(--out) both .5s}.title #title h1 span+span{animation-delay:.72s}.title #title .with{animation:rise 1.5s var(--out) both 1.25s}.title #title .deck{animation:rise 1.2s var(--out) both 1.8s}
 @keyframes rise{from{opacity:0;transform:translateY(16px);filter:blur(10px)}}
-.deck{display:grid;gap:22px;justify-items:center;pointer-events:none}.title .deck{pointer-events:auto}
-#lv{display:grid;grid-template-columns:repeat(3,84px)}#lv button{display:grid;justify-items:center;gap:10px;font-size:14px;font-weight:500;color:rgba(255,255,255,.7);transition:color .3s}#lv [aria-pressed=true]{color:#fff}
-#lv i{--s:46px;position:relative;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle at 34% 24%,rgba(255,255,255,.9) 0 5%,rgba(255,255,255,.25) 13%,transparent 32%),radial-gradient(circle at 60% 70%,transparent 40%,rgba(0,0,0,.55) 100%),var(--c);display:grid;place-items:center;transition:transform .6s var(--spring),box-shadow .5s;box-shadow:0 10px 14px -5px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.1);filter:brightness(.62) saturate(.8)}
-#lv i::after{content:attr(data-n);width:21px;height:21px;border-radius:50%;background:#f4efe4;color:#121014;font:700 12px/21px system-ui,sans-serif;font-style:normal;text-align:center}
+.deck{display:grid;gap:18px;justify-items:center;pointer-events:none}.title .deck{pointer-events:auto}
+#lv{display:grid;grid-template-columns:repeat(3,74px)}#lv button{display:grid;justify-items:center;gap:9px;font-size:13.5px;font-weight:500;color:rgba(255,255,255,.7);transition:color .3s}#lv [aria-pressed=true]{color:#fff}
+#lv i{--s:38px;position:relative;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle at 34% 24%,rgba(255,255,255,.9) 0 5%,rgba(255,255,255,.25) 13%,transparent 32%),radial-gradient(circle at 60% 70%,transparent 40%,rgba(0,0,0,.55) 100%),var(--c);display:grid;place-items:center;transition:transform .6s var(--spring),box-shadow .5s;box-shadow:0 10px 14px -5px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.1);filter:brightness(.62) saturate(.8)}
+#lv i::after{content:attr(data-n);width:18px;height:18px;border-radius:50%;background:#f4efe4;color:#121014;font:700 10.5px/18px system-ui,sans-serif;font-style:normal;text-align:center}
 #lv [aria-pressed=true] i{transform:translateY(-7px) scale(1.18) rotate(360deg);box-shadow:0 20px 18px -8px rgba(0,0,0,.85),0 0 0 1.5px rgba(255,255,255,.75),0 0 26px -2px var(--g);filter:none}
-.go{display:flex;gap:10px}.cta{height:54px;padding:0 38px;border-radius:27px;background:#f7f4ee;color:#0d0d10;font-weight:650;font-size:17px;box-shadow:0 0 34px rgba(255,255,255,.22);transition:transform .25s var(--spring)}.cta:active{transform:scale(.95)}
-.ghost{height:54px;padding:0 24px;border-radius:27px;color:#fff;font-weight:600;font-size:16px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18)}
+.go{display:flex;flex-direction:column;align-items:center;gap:4px}.cta{height:44px;min-width:132px;padding:0 26px;border-radius:22px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.42);color:#fff;font-weight:600;font-size:15.5px;letter-spacing:.01em;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3);transition:transform .25s var(--spring)}.cta:active{transform:scale(.95)}
+.ghost{height:44px;padding:0 22px;color:rgba(255,255,255,.66);font-weight:500;font-size:14.5px}
 @media(max-height:560px){#title{padding-top:12px;padding-bottom:70px}#title h1{font-size:52px}#title h1 span{display:inline}#title .with{margin-top:4px}.deck{gap:10px}}
 </style>
 <div id="noir"></div>
@@ -92,7 +107,7 @@ body[data-tone=dark] #side .glass{background:rgba(22,22,27,.42);backdrop-filter:
   <div><h1><span>Pool</span> <span>Night</span></h1><p class="with">with <span class="hername"></span></p></div>
   <div class="deck">
     <div id="lv" role="group" aria-label="Difficulty"><button><i data-n="1" style="--c:#f2b705;--g:#f2b705"></i>Easy</button><button><i data-n="3" style="--c:#d8242f;--g:#ff4d57"></i>Medium</button><button><i data-n="8" style="--c:#2b2930;--g:#fff"></i>Hard</button></div>
-    <div class="go"><button class="cta" id="start">Start</button><button class="ghost" id="cont" hidden>Continue</button></div>
+    <div class="go"><button class="cta" id="start">Start</button><button class="ghost" id="exit" hidden>Exit</button></div>
   </div>
 </section>
 
@@ -102,8 +117,8 @@ body[data-tone=dark] #side .glass{background:rgba(22,22,27,.42);backdrop-filter:
 @keyframes fin{from{opacity:0}}@keyframes up{from{transform:translateY(40px);opacity:0}}
 .hd{display:flex;justify-content:space-between;align-items:center;font-weight:650;font-size:20px;padding-left:4px}.x{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--frost)}.x svg{width:16px;height:16px;stroke-width:2.4}
 .line{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:8px;min-height:44px;padding-left:4px}.line .seg{background:rgba(128,128,128,.16)}
-#snd{justify-self:end;width:52px;height:32px;border-radius:16px;background:rgba(128,128,128,.32);position:relative;transition:background .3s}#snd::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.3);transition:transform .35s var(--spring)}#snd[aria-checked=true]{background:#34c759}#snd[aria-checked=true]::after{transform:translateX(20px)}
-.pair{margin-top:6px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.pair button{height:48px;border-radius:24px;font-weight:600;font-size:14.5px;background:rgba(128,128,128,.2)}.pair .hot{background:var(--ink);color:var(--inv,#0d0d10)}[data-tone=light] .pair .hot{--inv:#fff}
+.sw{justify-self:end;width:52px;height:32px;border-radius:16px;background:rgba(128,128,128,.32);position:relative;transition:background .3s}.sw::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.3);transition:transform .35s var(--spring)}.sw[aria-checked=true]{background:#34c759}.sw[aria-checked=true]::after{transform:translateX(20px)}
+.pair{margin-top:6px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.pair button{height:42px;border-radius:21px;font-weight:600;font-size:14.5px;background:rgba(128,128,128,.2)}.pair .hot{background:var(--ink);color:var(--inv,#0d0d10)}[data-tone=light] .pair .hot{--inv:#fff}
 #end{position:fixed;left:12px;right:12px;width:auto;bottom:calc(14px + var(--bot));text-align:center}#end b{font:400 44px/1 Limelight,serif}#end p{margin:8px 0 0;color:var(--dim)}
 </style>
 <section id="sheet" aria-label="Settings" hidden><div class="glass">
@@ -113,10 +128,12 @@ body[data-tone=dark] #side .glass{background:rgba(22,22,27,.42);backdrop-filter:
   <div class="line"><span>Buttons</span><div class="seg" id="vw" role="group" aria-label="View buttons"></div></div>
   <div class="line"><span>Backdrop</span><div class="seg" id="bgs" role="group" aria-label="Background"></div></div>
   <div class="line"><span>Cloth</span><div class="seg" id="cloth" role="group" aria-label="Cloth colour"></div></div>
-  <div class="line"><span>Sound</span><button id="snd" role="switch" aria-label="Sound"></button></div>
-  <div class="pair"><button id="fresh">New match</button><button id="pi">Replay intro</button><button id="leave" hidden>Leave</button></div>
+  <div class="line"><span>Sounds</span><button class="sw" id="snd" role="switch" aria-label="Ball sounds"></button></div>
+  <div class="line" id="rvoice"><span>Her voice</span><button class="sw" id="voice" role="switch" aria-label="Her voice"></button></div>
+  <div class="line" id="rmusic"><span>Music</span><button class="sw" id="music" role="switch" aria-label="Background music"></button></div>
+  <div class="pair"><button id="fresh">Start again</button><button id="leave" hidden>Exit</button></div>
 </div></section>
-<section id="end" class="glass" aria-label="Match over" hidden><div><b></b><p></p></div><div class="pair"><button id="totitle">Menu</button><button class="hot" id="again">Rack again</button></div></section>
+<section id="end" class="glass" aria-label="Match over" hidden><div><b></b><p></p></div><div class="pair"><button id="quit" hidden>Exit</button><button class="hot" id="again">Play again</button></div></section>
 
 <style>
 #black{position:fixed;inset:0;background:#000;color:#f4f1ea;opacity:0;pointer-events:none;transition:opacity .65s;display:grid;place-content:center;justify-items:center;gap:20px}#black.on{opacity:1;pointer-events:auto}
@@ -125,5 +142,5 @@ body[data-tone=dark] #side .glass{background:rgba(22,22,27,.42);backdrop-filter:
 #black span{position:relative;width:116px;height:1px;background:rgba(255,255,255,.16);overflow:hidden}#black span::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#f4f1ea,transparent);animation:sweep 1.5s cubic-bezier(.5,0,.5,1) infinite}@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 </style>
 <div id="black" class="on card"><p>Preparing the table</p><span aria-hidden="true"></span></div>
-<script type="module" src="beta/pool/pool.js?v=6106"></script>
+<script type="module" src="beta/pool/pool.js?v=6108"></script>
 </body></html>

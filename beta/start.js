@@ -15,7 +15,7 @@ import * as body from './conversation.js?v=6724';
 import * as motion from './performance.js?v=6720';
 import './kiss-sync.js?v=660';
 import './game-hub.js?v=6100';
-import './together.js?v=6711';
+import './together.js?v=6108';
 import { consonants } from './articulation.js';
 import { settings, records, openBrainStore } from './storage.js?v=535';
 import { create as songRemove } from './song-remove.js?v=570';
@@ -26,7 +26,7 @@ import './cloth-cover.js?v=6726';
 import './smart-jiggle.js?v=689';
 import './hero-keep.js?v=689';
 import './text-motion.js?v=693';
-import './pool-host.js?v=6106';
+import './pool-host.js?v=6108';
 import './smart-bubbles.js?v=6107';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
@@ -198,7 +198,13 @@ async function launch() {
     'for(let k=0;k<100&&(Tn||v2!==-1&&v2===Cn||_l()||aa||Tl.on||Date.now()-(window.__betaLeaveAt||0)<2600||we.performing||we.talking>.05);k++)await new Promise(d=>setTimeout(d,250));window.__kiss.busy=!0;try{De.stop();let nk=Date.now()-(window.__betaKissAt||0)<9e4,r=++Cn,[s,o,a]=kv(i),l=Object.keys(Zo).filter(d=>we.clips?.[d]&&d!==Xr),c=we.clips?.northern_soul_spin?"northern_soul_spin":l[Math.floor(Math.random()*l.length)];we.setEmotion("happy",1),Yi("happy"),nk&&(a="Best dance partner ever.");c&&(Xr=c,we.perform(c,1,nk?null:"gesture_blow_kiss"));let h=c?we.clips[c].duration||4:0,u=nk?0:we.clips.gesture_blow_kiss?.duration||3;$n("sparkles",{force:!0,delay:2600}),setTimeout(()=>{r===Cn&&(we.setEmotion("neutral"),Yi("neutral")),Lv()},(h+u)*1e3+2500),await new Promise(d=>setTimeout(d,500));if(r!==Cn)return;vl(s),await De.speak(s);if(r!==Cn)return;vl(o),await De.speak(o);if(r!==Cn)return;if(c&&nk){vl(a);await De.speak(a)}else if(c){let g=window.__kiss.moment();window.__kiss.onMoment(()=>{r===Cn&&($n(Yn()?"hearts":"sparkles",{force:!0}),vl(a))});window.__kiss.hold(!0);De.gate=g;await De.speak(a)}r===Cn&&kn("")}finally{window.__kiss.busy=!1}}');
   // V6.7.1 Game Hub: posed cut-outs of the current character for the hub cards (any model), and today's challenge for its card.
   replace('}posedShot(e,t=720,n=900,r={happy:.7},s="#ffffff"){', '}hubShot(name,at,w=360,h=560){if(!this.vrm||!this.texOK||this.ctxLost)return null;let clip=this.clips&&this.clips[name];if(!clip)return null;let root=this.vrm.scene,hum=this.vrm.humanoid,saved=[];for(let tr of clip.tracks){let k=tr.name.lastIndexOf("."),node=root.getObjectByName(tr.name.slice(0,k)),prop=tr.name.slice(k+1);if(!node||!node[prop]||!node[prop].fromArray)continue;saved.push([node,prop,node[prop].clone()]);node[prop].fromArray(tr.createInterpolant().evaluate(Math.min(at,clip.duration)))}let em=this.vrm.expressionManager,names=em?em.expressions.map(x=>x.expressionName):[],prev=names.map(x=>em.getValue(x));if(em){names.forEach(x=>em.setValue(x,0));names.includes("happy")&&em.setValue("happy",.45)}hum.update();root.updateMatrixWorld(!0);let P=n=>{let b=hum.getNormalizedBoneNode(n);return b?b.getWorldPosition(new D):null},head=P("head"),hips=P("hips")||head;if(!head){for(let[a,b,c]of saved)a[b].copy(c);return null}let unit=Math.max(.2,(head.y-hips.y)/.62),top=head.y+.22*unit;for(let n of["leftHand","rightHand"]){let q=P(n);q&&(top=Math.max(top,q.y+.14*unit))}let bottom=hips.y-.8*unit,mid=(top+bottom)/2,half=(top-bottom)/2+.08*unit,fov=24,t=Math.tan(fov*Math.PI/360),dist=half/t,halfW=.3*unit;for(let n of["leftHand","rightHand","leftLowerArm","rightLowerArm","leftUpperArm","rightUpperArm"]){let q=P(n);q&&(halfW=Math.max(halfW,Math.abs(q.x-hips.x)+.12*unit))}dist=Math.max(dist,halfW/(t*w/h))*1.04;let cam=new Ln(fov,w/h,.05,40);cam.position.set(hips.x,mid+dist*.42,hips.z+dist*.9),cam.lookAt(hips.x,mid,hips.z);let g=this.gaze.position.clone();this.gaze.position.copy(cam.position),this.gaze.updateMatrixWorld(),this.vrm.update(0);let T=!this.realistic,grp=new Xt,L1=new Pi(16774378,T?.9:2.2);L1.position.set(cam.position.x+.8,cam.position.y+.6,cam.position.z);let L2=new Pi(15265535,T?.4:1);L2.position.set(cam.position.x-1.2,cam.position.y-.2,cam.position.z*.8);for(let l of[L1,L2])l.target.position.set(hips.x,mid,hips.z),grp.add(l,l.target);let keep=[[this.key,this.key.intensity],[this.rim,this.rim.intensity],[this.amb,this.amb.intensity],[this.hemi,this.hemi.intensity]];this.key.intensity*=.3,this.rim.intensity*=.5,this.amb.intensity=T?.35:.45,this.hemi.intensity*=.5,this.scene.add(grp);let z=this.renderer,W=w*2,H=h*2,rt=new Zi(W,H,{samples:4});rt.texture.colorSpace=Bt;let fv=this.floor.visible;this.floor.visible=!1,this.contact&&(this.contact.visible=!1),this.bd&&this.bd.meshes.forEach(m=>m.visible=!1);let px=new Uint8Array(W*H*4);try{z.setRenderTarget(rt),z.setClearColor(0,0),z.clear(),z.render(this.scene,cam),z.readRenderTargetPixels(rt,0,0,W,H,px)}finally{z.setRenderTarget(null),rt.dispose(),this.scene.remove(grp);for(let[l,v]of keep)l.intensity=v;this.floor.visible=fv,this.contact&&(this.contact.visible=!0),this.bd&&this.bd.meshes.forEach(m=>m.visible=!0);for(let[a,b,c]of saved)a[b].copy(c);this.gaze.position.copy(g),em&&names.forEach((x,i)=>em.setValue(x,prev[i])),this.vrm.update(0)}let cv=document.createElement("canvas");cv.width=W,cv.height=H;let id=new ImageData(W,H);for(let y=0;y<H;y++)id.data.set(px.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4);cv.getContext("2d").putImageData(id,0,0);return cv}posedShot(e,t=720,n=900,r={happy:.7},s="#ffffff"){');
-  replace('window.__game=wl;', 'window.__game=wl;window.__betaXP=i=>_h(i);window.__betaQuest=()=>{try{return co().quest(Le.stage,Yn())}catch{return null}};');
+  // V6.10.8 Pool Night: at the table she is still herself. Nothing in the app talks over the game, but what you say to her,
+  // and what she says there, runs through the same brain, voice and memory. No kiss or kick scenes while the table is open.
+  replace('_l=()=>!!wl?.on||!!Tl?.on', '_l=()=>!!wl?.on||!!Tl?.on||!!window.__poolOn');
+  replace('try{await NR(i)}catch(e){console.warn(e),Tn=!1,kn("")}finally{if(Tn=!1', 'let betaPool=!!window.__poolOn;betaPool&&(xl=!0);try{await NR(i)}catch(e){console.warn(e),Tn=!1,kn("")}finally{betaPool&&(xl=!1);if(Tn=!1');
+  replace('function U2(i,e){return new Promise(', 'function U2(i,e){if(window.__poolOn)return Promise.resolve();return new Promise(');
+  replace('e=M4()*(we.talkTarget', 'e=M4()*(window.__poolMute?0:1)*(we.talkTarget');
+  replace('window.__game=wl;', 'window.__game=wl;window.__betaXP=i=>_h(i);window.__poolApp={think:ev=>Sd(dt,bt,[...on,{role:"user",content:ev}],{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult}),say:async t=>{xl=!0;try{await Fn(t)}finally{xl=!1}},send:t=>ea(t),mic:()=>G2(),home:()=>Rn("home"),brain:()=>dt.provider,busy:()=>Tn,music:()=>an,stopMic:()=>{try{bn==="talk"&&Rn("home")}catch{}}};window.__betaQuest=()=>{try{return co().quest(Le.stage,Yn())}catch{return null}};');
   // V6.7.11 Together: games feed her train of thought (beta/together.js). The transcript and character for it, the dance
   // result with its percentage, first time and new best, and the Mind Cards result.
   replace('window.__dance=Tl;', 'window.__dance=Tl;window.__betaTranscript=()=>on;window.__betaSaveHistory=()=>Le.saveHistory(on);window.__betaChar=()=>_e;');
@@ -297,7 +303,7 @@ async function launch() {
   replace('function YR(){if(','function YR(){if(window.__betaBub)return!1;if(');
   replace('function bh(i=1400){clearTimeout(Jo),na(),','function bh(i=1400){if(window.__bubbles){clearTimeout(Jo);na();window.__bubbles.wake();return}clearTimeout(Jo),na(),');
   replace('e=betaWelcome.reply(betaContext(),i,e),','e=betaWelcome.reply(betaContext(),i,e),e=window.__bubbles?window.__bubbles.read(e):e,');
-  replace('async function ea(i){if(i=i.trim(),!!i&&!Tl?.on){','async function ea(i){if(i=i.trim(),!!i&&!Tl?.on){if(!wl?.on&&!Tn&&window.__bubbles?.said(i)){kn("");return}');
+  replace('async function ea(i){if(i=i.trim(),!!i&&!Tl?.on){','async function ea(i){if(i=i.trim(),!!i&&!Tl?.on){if(!wl?.on&&!Tn&&!window.__poolOn&&window.__bubbles?.said(i)){kn("");return}');
   replace('e.classList.add("chosen"),e.dataset.act&&(Jc=e.dataset.act),','e.classList.add("chosen");{let a=e.dataset.act||"",done=window.__bubbles?.tap(a,e.dataset.say,e.dataset.k);if(done){Zn.classList.add("leaving");setTimeout(()=>{Zn.classList.remove("leaving"),na()},440);return}if(a.startsWith("bb:"))delete e.dataset.act}e.dataset.act&&(Jc=e.dataset.act),');
   replace('window.__dance=Tl;','window.__dance=Tl;window.__betaBub={id:()=>_e,home:()=>bn==="home"&&U("#loading").classList.contains("done")&&!Rr,busy:()=>Tn||fo()||!!we.performing||we.talkTarget>0||!!qn||!!Es,hands:()=>sn.on,playing:()=>_l(),typing:()=>document.activeElement===U("#msg")||!!U("#msg")?.value?.trim(),show:of,hide:na,history:()=>on,asked:()=>jr?.a,choices:()=>Ts,moves:()=>sh,suggest:()=>l6(dt,bt,{mode:cr()},betaWelcome.choiceContext(betaContext())),pool:()=>$R(),need:()=>oi.s&&!oi.s.done?oi.s.need:null,fit:(n,k)=>J3(_e,n,k),demo:()=>dt.provider==="demo",lang:()=>Wn(),level:()=>Le.stage,romance:()=>Yn(),tired:()=>!!we.tired,low:()=>/sad|down|tired|exhaust|sleep|drain|grump|angry|hurt|upset|lonely/i.test(un.s.day?.mood||""),speak:i=>Fn(i)};');
 
@@ -371,7 +377,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.10.7 · Smart Bubbles';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.10.8 · Table Talk';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

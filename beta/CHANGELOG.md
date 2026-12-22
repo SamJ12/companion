@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.0 · Pool Night
+- New game in Game on: **Pool Night**, 8-ball in 3D against whoever is on stage (beta/pool/, source in src/pool/, build with `npm run build:pool`).
+- She plays for real: walks round the table, bends over the shot, picks her shots by trying them in the same ball physics you play with. Easy, Medium, Hard.
+- First person, top and room views; pull the power bar down and let go to shoot; the white ball in the corner sets spin.
+- She wears what she's wearing in the app. Frames won are kept per character, and an unfinished frame is waiting when you come back.
+- Beating her gives XP: 6 on Easy, 10 on Medium, 15 on Hard.
+- The app's own 3D rests while the table is open, so the phone only draws one scene.
+
 ## V6.9.3 · Picture to Pose
 - New: **From picture** in the pose editor. Pick a photo and she takes that pose; then fix what is off with the dots. The photo stays in the corner to compare; tap it to enlarge, and tap a person in it to use that one instead.
 - Runs on the phone (beta/picture-pose.js) with Google's MediaPipe Pose; the photo is never uploaded. About 15 MB, loaded only when you use it.

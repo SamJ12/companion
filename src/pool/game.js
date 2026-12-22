@@ -1,0 +1,240 @@
+// Pool: turns, cameras, controls and everything on screen.
+import * as THREE from 'three';
+import * as P from './physics.js';
+import * as S3 from './scene.js';
+import { Her } from './her.js';
+import { play, unlock, sound } from './sound.js';
+
+const { scene, cam, renderer, cue, table, BED, OX, OZ, RX, RZ, gMain, gObj, gCue, ghost, setLine, lamp, ballMesh, colOf } = S3;
+const $ = s => document.querySelector(s), V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, { R, HX, HZ } = P, clamp = THREE.MathUtils.clamp;
+const pick = a => a[Math.floor(Math.random() * a.length)], esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let host = null; try { host = parent !== window && parent.__poolHost || null; } catch { }
+const NAME = host?.name?.() || 'Shibu', still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// ---------- what is remembered on this device
+const KEY = 'pool:v1:' + (host?.id?.() || 'shibu'), LEVELS = ['Easy', 'Medium', 'Hard'];
+const CLOTH = [['Classic green', '#0f7a4c'], ['Tournament blue', '#1f6fb5'], ['Wine', '#8e1f3f'], ['Violet', '#5a3aa8']];
+const O = { level: 1, cloth: 0, sound: true, frames: { you: 0, her: 0 }, game: null, view: 'first' };
+try { Object.assign(O, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(O)); } catch { } };
+
+// ---------- the frame being played
+let balls = P.rack(), S = { turn: 'you', brk: true, hand: true, groups: { you: null, her: null } };
+let phase = 'menu';                                        // menu, aim, stroke, roll, her, over
+const A = { aim: PI, power: 0, side: 0, top: 0 }, her = new Her();
+let ev = [], before = null, clock = 0, rollT = 0, stroke = null, cueShow = 0, wait = [], placing = false, runId = 0;
+const after = (sec, fn) => wait.push({ t: sec, fn, id: runId });
+const cueBall = () => balls[0];
+
+const LINES = {
+  start: ['Ready to lose?', 'You break. Make it a good one.', 'Okay, chalk up!'], meBreak: ['My break. Watch this.', 'I break this time!'],
+  pot: ['Yes! In it goes.', 'Nice and clean.', 'Did you see that?', 'One less for me.'], miss: ['Ugh, so close.', 'That was going in!', 'Okay, not my best.'],
+  youPot: ['Nice shot!', 'Oh, you can play.', 'Hmm. Lucky?', 'Okay, that was good.'], youTwo: ['Two at once?!', 'No way!'], youMiss: ['My turn!', 'Thank you very much.', 'Aww. So close.'],
+  youFoul: ['Foul! Ball in hand for me.', 'I\'ll take that, thanks.'], foul: ['Oops. That\'s a foul.', 'Oh no. Ball in hand for you.'],
+  win: ['I win! Rematch?', 'And that\'s the frame!'], lose: ['You got me. Again?', 'Okay, you earned that one.'], eight: ['Only the 8 left. Don\'t choke.', 'It\'s the 8. No pressure.'], her8: ['Just the 8 ball now.', 'Last one. Hold your breath.']
+};
+let bubT = 0;
+function say(k, mood = 'happy', chance = 1) { if (Math.random() > chance || !her.vrm) return; const t = pick(LINES[k]); $('#bub').textContent = t; bubT = 1.5 + t.length * .055; $('#bub').classList.add('on'); her.setMood(mood, bubT + .4); her.talk(Math.min(2.4, t.length * .06)); if (sound.on) host?.speak?.(t, mood); }
+
+// ---------- score and messages
+const pips = w => { const g = S.groups[w]; if (!g) return '<i class="o"></i>'.repeat(7); const ids = g === 'lo' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15]; return ids.map(n => balls.find(b => b.n === n).s ? '<i class="o"></i>' : `<i class="${n > 8 ? 's' : ''}" style="--c:${colOf(n)}"></i>`).join(''); };
+const onEight = w => S.groups[w] && !P.left(balls, S.groups[w]);
+function hud() {
+  for (const w of ['you', 'her']) { const e = $('#p-' + w), g = S.groups[w]; e.classList.toggle('on', S.turn === w && phase !== 'menu' && phase !== 'over'); e.querySelector('.pips').innerHTML = onEight(w) ? `<i style="--c:${colOf(8)}"></i>` : pips(w); e.querySelector('small').textContent = !g ? 'Open table' : onEight(w) ? 'On the 8 ball' : g === 'lo' ? 'Solids' : 'Stripes'; }
+  $('#fy').textContent = O.frames.you; $('#fh').textContent = O.frames.her;
+}
+let noteT = 0; const note = (t, sub = '', bad = false) => { const n = $('#note'); n.innerHTML = `<b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`; n.className = 'on' + (bad ? ' bad' : ''); noteT = 2.1; };
+const hint = t => { $('#hint').textContent = t; };
+const aimHint = () => hint(S.hand ? (S.brk ? 'Drag the cue ball to move it. Drag anywhere to aim' : 'Drag the cue ball to place it') : seen.shot ? '' : 'Drag to aim, then pull the power bar down and let go');
+const seen = { shot: false };
+
+// ---------- turns
+function store() { O.game = phase === 'over' ? null : { balls: balls.map(b => ({ n: b.n, x: b.x, z: b.z, s: b.s })), S }; save(); }
+function newFrame(starter) {
+  runId++; wait = []; balls = P.rack(); ballMesh.forEach(o => o.m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6));
+  S = { turn: starter, brk: true, hand: true, groups: { you: null, her: null } }; her.relax(); her.hold = 1; her.play('idle_shift_weight', true);
+  say(starter === 'you' ? 'start' : 'meBreak'); begin(true);
+}
+function resume(g) { runId++; wait = []; balls = g.balls.map(b => Object.assign(P.makeBall(b.n, b.x, b.z), { s: b.s })); S = g.S; begin(true); }
+function begin(quiet) {
+  before = null; A.power = 0; A.side = A.top = 0; spinDot(); power(0); store();
+  if (S.turn === 'you') {
+    phase = 'aim'; const c = cueBall();
+    if (S.brk) { A.aim = PI; } else { const g = P.geometry(balls, S.groups.you, c.x, c.z)[0], ok = P.legal(balls, S.groups.you), n = g ? null : balls.filter(b => !b.s && b.n && ok.includes(P.group(b.n))).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0]; if (g) A.aim = g.aim + (Math.random() < .5 ? -1 : 1) * (.05 + Math.random() * .05); else if (n) A.aim = Math.atan2(n.z - c.z, n.x - c.x); }
+    // she steps out of your way, somewhere in front of the shot where you can see her
+    her.relax(); const d = [Math.cos(A.aim), Math.sin(A.aim)]; const far = Math.min((d[0] ? (Math.sign(d[0]) * (OX + .4) - c.x) / d[0] : 9), (d[1] ? (Math.sign(d[1]) * (OZ + .4) - c.z) / d[1] : 9)), sd = .32; her.goTo(c.x + d[0] * far + d[1] * sd, c.z + d[1] * far - d[0] * sd);
+    if (!quiet) note(S.hand ? 'Ball in hand' : 'Your shot', S.hand ? 'Place the cue ball anywhere' : ''); if (S.hand && !S.brk && view === 'first') setView('top'); else setCine(null); aimHint();
+  } else { phase = 'her'; hint(''); setCine('over'); herTurn(); }
+  hud();
+}
+async function herTurn() {
+  const id = runId, t0 = performance.now(); let s = await P.think(balls, S, O.level, () => new Promise(r => setTimeout(r)));
+  if (id !== runId) return; const c = cueBall(); if (S.hand) { c.x = s.x; c.z = s.z; }
+  herShot = s; her.aimAt(c.x, c.z, s.aim); her.shot.tilt = tiltFor(s.aim); herT = 0;
+}
+let herShot = null, herT = 0;
+function herTick(dt) {
+  if (phase !== 'her' || !herShot || !her.shot) return;
+  if (!her.vrm) { herT += dt; if (herT > 1.2) { const s = herShot; herShot = null; shoot(s.aim, s.power, s.side, s.top); } return; }
+  if (her.lean < .98) { if (!her.shot.far && cine !== 'her' && Math.hypot(her.root.position.x - her.shot.p.x, her.root.position.z - her.shot.p.z) < 1.1) setCine('her'); return; }
+  herT += dt; const pw = .06 + herShot.power * .2, t = herT;
+  // two feathering strokes, a pause at the back, then the hit
+  her.shot.pull = t < 1.3 ? .035 + (1 - Math.cos(t / .65 * 2 * PI)) / 2 * pw * .6 : t < 1.75 ? .035 + (t - 1.3) / .45 * pw : t < 1.9 ? .035 + pw : Math.max(-.0, (.035 + pw) * (1 - ((t - 1.9) / .09) ** 2));
+  if (t >= 1.99) { const s = herShot; herShot = null; her.shot.pull = 0; shoot(s.aim, s.power, s.side, s.top); after(.45, () => her.relax()); }
+}
+function shoot(aim, power, side, top) {
+  const c = cueBall(); before = P.cloneBalls(balls); P.strike(c, aim, power, side, top, S.brk); ev = []; rollT = 0; clock = 0; phase = 'roll'; seenEv = 0; play('cue', P.speedOf(power, S.brk));
+  try { if (S.turn === 'you') navigator.vibrate?.(12); } catch { } hint(''); after(S.turn === 'you' ? .3 : .5, () => { if (phase === 'roll') setCine('over'); });
+}
+let seenEv = 0;
+function rolled() {
+  const r = P.judge(before, ev, S), me = S.turn, mine = me === 'you', brk = S.brk;
+  S.groups = r.groups;
+  if (r.win) return finish(r);
+  if (r.respot8) { const q = balls.find(b => b.n === 8); q.s = 0; q.y = 0; [q.x, q.z] = P.spotFor(balls, 8); note('8 ball on the break', 'It goes back on the spot'); }
+  const c = cueBall(); if (c.s) { Object.assign(c, P.makeBall(0, 0, 0)); c.s = 2;[c.x, c.z] = P.spotFor(balls, 0, P.HEAD, 0); c.s = 0; }
+  S.turn = r.next; S.brk = false; S.hand = r.hand;
+  if (r.foul) { play('foul'); note(mine ? 'Foul' : `${NAME} fouls`, { scratch: 'Cue ball in the pocket', miss: 'No ball was hit', wrong: 'Wrong ball hit first', soft: 'No ball reached a cushion' }[r.foul], mine); mine ? say('youFoul', 'happy') : say('foul', 'sad'); }
+  else if (r.assigned) { play('good'); const g = r.groups.you === 'lo' ? 'solids' : 'stripes'; note(`You have ${g}`, `${NAME} has ${g === 'solids' ? 'stripes' : 'solids'}`); mine ? say('youPot', 'surprised', .6) : say('pot'); }
+  else if (r.next === me) { play('good'); mine ? (r.pots.length > 1 ? say('youTwo', 'surprised') : say(onEight('you') ? 'eight' : 'youPot', onEight('you') ? 'surprised' : 'happy', .55)) : say(onEight('her') ? 'her8' : 'pot', 'happy', .6); }
+  else mine ? say('youMiss', 'happy', brk ? 0 : .45) : say('miss', 'sad', brk ? 0 : .5);
+  hud(); const slow = r.foul || r.assigned || r.respot8; phase = 'between'; after(slow ? 1.5 : .45, () => begin(slow));
+}
+function finish(r) {
+  const won = r.win === 'you'; phase = 'over'; O.frames[r.win]++; hud(); store(); play(won ? 'win' : 'lose'); her.relax(); her.hold = 0; her.goTo(OX + .36, .15); her.play(won ? 'defeated' : 'hiphop', !won); after(.3, () => say(won ? 'lose' : 'win', won ? 'sad' : 'happy')); setCine('end');
+  after(1.6, () => { $('#end b').textContent = won ? 'You win' : `${NAME} wins`; $('#end p').textContent = r.early ? (r.win === 'you' ? `${NAME} sank the 8 ball too soon.` : before && onEight('you') ? 'The 8 ball went down on a foul.' : 'The 8 ball went down too soon.') : `Frames: you ${O.frames.you}, ${NAME} ${O.frames.her}`; $('#end').hidden = false; });
+  if (won) host?.win?.(O.level); next = won ? 'her' : 'you';
+}
+let next = 'you';
+
+// ---------- aiming
+function tiltFor(aim) {                                    // lift the butt over the cushion or any ball behind the cue ball
+  const c = cueBall(), dx = -Math.cos(aim), dz = -Math.sin(aim), wall = Math.min(dx ? (Math.sign(dx) * HX - c.x) / dx : 9, dz ? (Math.sign(dz) * HZ - c.z) / dz : 9); let t = Math.max(.07, Math.atan2(.036, Math.max(.03, wall)));
+  for (const b of balls) { if (b.s || !b.n) continue; const ax = b.x - c.x, az = b.z - c.z, q = ax * dx + az * dz, o = Math.abs(ax * dz - az * dx); if (q > 0 && q < 1.2 && o < R + .012) t = Math.max(t, Math.atan2(R + .016, q - R * .6)); } return Math.min(t, .62);
+}
+function guide() {
+  const show = phase === 'aim'; for (const m of [gMain, gObj, gCue, ghost]) m.visible = show; if (!show) return;
+  const c = cueBall(), dx = Math.cos(A.aim), dz = Math.sin(A.aim); let best = 9, hit = null;
+  for (const b of balls) { if (b.s || !b.n) continue; const ax = b.x - c.x, az = b.z - c.z, t = ax * dx + az * dz, k = 4 * R * R - (ax * ax + az * az - t * t); if (t > 0 && k > 0) { const h = t - Math.sqrt(k); if (h < best) { best = h; hit = b; } } }
+  const wall = Math.min(dx ? (Math.sign(dx) * (HX - R) - c.x) / dx : 9, dz ? (Math.sign(dz) * (HZ - R) - c.z) / dz : 9); if (wall < best) { best = Math.max(0, wall); hit = null; }
+  const gx = c.x + dx * best, gz = c.z + dz * best, w = view === 'top' && !cine ? .005 : .0032; setLine(gMain, c.x + dx * R, c.z + dz * R, dx, dz, Math.max(.001, best - R * 2), w); ghost.position.set(gx, .0022, gz);
+  const bad = hit && !S.brk && !P.legal(balls, S.groups.you).includes(P.group(hit.n)); gMain.material.color.set(bad ? '#ff7a7a' : '#ffffff'); gObj.visible = gCue.visible = !!hit;
+  if (hit) { const ox = (hit.x - gx) / (2 * R), oz = (hit.z - gz) / (2 * R), cut = clamp(dx * ox + dz * oz, 0, 1), len = [.34, .2, .1][O.level]; setLine(gObj, hit.x + ox * R, hit.z + oz * R, ox, oz, .03 + len * cut, w); let tx = dx - ox * cut, tz = dz - oz * cut; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; setLine(gCue, gx + tx * R, gz + tz * R, tx, tz, Math.max(.001, len * .8 * tl), w); }
+}
+function cuePose(dt) {
+  const vis = phase === 'aim' || phase === 'stroke' || (phase === 'roll' && S.turn === 'you' && clock < .32); cueShow += ((vis ? 1 : 0) - cueShow) * Math.min(1, dt * 14); cue.visible = vis; if (!vis) return;
+  const c = before && phase === 'roll' ? before[0] : cueBall(), dx = Math.cos(A.aim), dz = Math.sin(A.aim), tilt = tiltHold ??= tiltFor(A.aim); let back = R + .012 + A.power * .24;
+  if (phase === 'aim') back += still ? 0 : (1 - Math.min(1, A.power * 12)) * (.006 + .006 * Math.sin(T * 1.8));
+  if (phase === 'stroke') { stroke.t += dt; const k = Math.min(1, stroke.t / stroke.len); back = R + (stroke.from - R) * (1 - k * k); if (k >= 1) { tiltKeep = tilt; shoot(A.aim, stroke.p, A.side, A.top); } }
+  if (phase === 'roll') back = R - .05 * Math.min(1, clock / .09);
+  const sx = -dz * A.side * R * .5, sz = dx * A.side * R * .5, h = A.top * R * .5;
+  cue.position.set(c.x - dx * back * Math.cos(tilt) + sx, BED + R + back * Math.sin(tilt) + h, c.z - dz * back * Math.cos(tilt) + sz); cue.lookAt(cue.position.x - dx * Math.cos(tilt), cue.position.y + Math.sin(tilt), cue.position.z - dz * Math.cos(tilt)); if (phase !== 'roll') tiltHold = null;
+}
+let tiltHold = null, tiltKeep = 0;
+function release() { if (phase !== 'aim') return; const p = A.power; if (p < .03) { power(0); return; } seen.shot = true; stroke = { t: 0, len: .15 - p * .085, from: R + .012 + p * .24, p }; phase = 'stroke'; S.hand = false; hud(); dock(); }
+
+// ---------- cameras
+const VIEWS = { first: 'First person', top: 'Top', room: 'Room' }; let view = VIEWS[O.view] ? O.view : 'first', cine = 'menu', blend = 1, T = 0;
+const from = { p: V(0, 0, 0), q: new THREE.Quaternion(), f: 50 }, to = { p: V(0, 0, 0), q: new THREE.Quaternion(), f: 50 }, orbit = { yaw: 0, pitch: 0 }, mat = new THREE.Matrix4(), UP = V(0, 1, 0);
+const fovFor = (h, lo, hi) => clamp(2 * Math.atan(Math.tan(h * PI / 360) / cam.aspect) * 180 / PI, lo, hi), look = (p, t, up = UP) => { p.x = clamp(p.x, -RX + .2, RX - .2); if (up === UP) p.z = clamp(p.z, -RZ + .2, RZ - .2); to.p.copy(p); to.q.setFromRotationMatrix(mat.lookAt(p, t, up)); };
+const cut = () => { from.p.copy(cam.position); from.q.copy(cam.quaternion); from.f = cam.fov; blend = still ? 1 : 0; };
+function setCine(c) { if (view !== 'first' && (c === 'over' || c === 'her')) c = null; if (c === cine) return; cine = c; cut(); }
+function setView(v) { view = v; O.view = v; save(); if (phase === 'aim' || v !== 'first') cine = phase === 'over' ? 'end' : null; else cine = 'over'; cut(); document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
+function target() {
+  const tall = cam.aspect < 1, c = cueBall();
+  if (cine === 'menu') { const a = .5 + Math.sin(T * .12) * .35; look(V(-.2 + Math.cos(a) * 3.5, 1.75, Math.sin(a) * 3.1), V(-.45, tall ? .75 : .9, -.1)); to.f = fovFor(38, 42, 66); return; }
+  if (cine === 'end') { const h = her.root.position; look(V(h.x * .25 - .35, 1.42, h.z + .75), V(h.x, tall ? 1.0 : 1.12, h.z)); to.f = fovFor(42, 44, 62); return; }
+  if (cine === 'her' && her.shot) {                         // from across the cue ball, with her face and the ball both in the picture
+    const h = her.shot.p, dx = c.x - h.x, dz = c.z - h.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, hx = h.x + ux * .32, hz = h.z + uz * .32, hy = 1.2 * her.k, back = 1.0 - Math.min(.3, l * .15);
+    look(V(c.x + ux * back - uz * .4, BED + .62, c.z + uz * back + ux * .4), V(c.x + (hx - c.x) * .45, BED + (hy - BED) * .38, c.z + (hz - c.z) * .45)); to.f = fovFor(48, 52, 74); return;
+  }
+  if (cine === 'over') { look(V(2.75, BED + (tall ? 1.75 : 1.2), .55), V(-.12, BED - (tall ? .1 : .02), 0)); to.f = fovFor(37, 44, 64); return; }
+  if (view === 'first') { const dx = Math.cos(A.aim), dz = Math.sin(A.aim), z = 1 + A.power * .08; look(V(c.x - dx * .95 * z - dz * .04, BED + .4, c.z - dz * .95 * z + dx * .04), V(c.x + dx * .75, BED + (tall ? .09 : .14), c.z + dz * .75)); to.f = fovFor(44, 52, 72); return; }
+  if (view === 'room') { const t = V(-.2, tall ? .9 : .88, tall ? -.12 : 0), r = tall ? 3.55 : 3.4, a = .3 + orbit.yaw, h = .24 + orbit.pitch; look(V(t.x + Math.cos(a) * Math.cos(h) * r, t.y + Math.sin(h) * r, t.z + Math.sin(a) * Math.cos(h) * r), t); to.f = fovFor(38, 42, 66); return; }
+  const side = 72, w = (tall ? OZ * 2 + .06 : OX * 2 + .3) * innerWidth / (innerWidth - side), h = tall ? OX * 2 + .1 : OZ * 2 + .1, tan = Math.tan(PI / 12), d = Math.max(h / (tall ? .76 : .74) / (2 * tan), w / (2 * tan * cam.aspect)), up = tall ? V(-1, 0, 0) : V(0, 0, -1);
+  look(V(0, BED + d, 0), V(0, BED, 0), up); to.f = 30; const sh = .02 * d * tan * 2; tall ? to.p.x += sh : to.p.z += sh; if (tall) to.p.z -= side / 2 / innerHeight * d * tan * 2;
+}
+
+// ---------- controls
+const el = $('#c'), ray = new THREE.Raycaster(), plane = new THREE.Plane(UP.clone(), -(BED + R)), hitP = V(0, 0, 0);
+const ground = (x, y) => { ray.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, cam); return ray.ray.intersectPlane(plane, hitP); };
+const onScreen = (x, y, z) => { const q = V(x, y, z).project(cam); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight, q.z]; };
+let drag = null;
+el.addEventListener('pointerdown', e => { unlock(); drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); if (phase === 'aim' && S.hand && !cine) { const c = cueBall(), [x, y] = onScreen(c.x, BED + R, c.z); if (Math.hypot(e.clientX - x, e.clientY - y) < 46) placing = true; } });
+for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { drag = null; if (placing) { placing = false; cut(); store(); } });
+el.addEventListener('pointermove', e => {
+  if (!drag) return; const mx = e.clientX - drag[0], my = e.clientY - drag[1];
+  if (placing) { const g = ground(e.clientX, e.clientY); if (g) { const lim = HX - R - .002, x = clamp(g.x, S.brk ? P.HEAD : -lim, lim), z = clamp(g.z, -HZ + R + .002, HZ - R - .002), c = cueBall(); if (P.free(balls, x, z, 0, S.brk)) { c.x = x; c.z = z; } } }
+  else if (view === 'room' && !cine) { orbit.yaw = clamp(orbit.yaw + mx * .006, -1.5, 1.4); orbit.pitch = clamp(orbit.pitch + my * .004, -.2, .4); }
+  else if (phase === 'aim' && !cine) {
+    if (view === 'first') { const v = Math.abs(mx); A.aim += Math.sign(mx) * v * (v < 3 ? .0011 : v < 8 ? .0022 : .0034); }   // slow finger = fine aim
+    else { const c = cueBall(), [sx, sy] = onScreen(c.x, BED + R, c.z); let k = Math.atan2(e.clientY - sy, e.clientX - sx) - Math.atan2(drag[1] - sy, drag[0] - sx); if (k > PI) k -= 2 * PI; if (k < -PI) k += 2 * PI; if (Math.hypot(e.clientX - sx, e.clientY - sy) > 24) A.aim += k; }
+  }
+  drag = [e.clientX, e.clientY];
+});
+const pw = $('#pow'); function power(v) { A.power = clamp(v, 0, 1); pw.style.setProperty('--p', A.power); const n = Math.round(A.power * 100); pw.setAttribute('aria-valuenow', n); pw.querySelector('span').textContent = n ? n + '%' : 'Power'; }
+let pull = null; pw.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim') return; pull = e.clientY - A.power * (pw.clientHeight - 26); pw.setPointerCapture(e.pointerId); });
+pw.addEventListener('pointermove', e => { if (pull != null) power((e.clientY - pull) / (pw.clientHeight - 26)); }); pw.addEventListener('pointerup', () => { if (pull != null) { pull = null; release(); } }); pw.addEventListener('pointercancel', () => { pull = null; power(0); });
+const sp = $('#spin'), spinDot = () => { sp.style.setProperty('--x', A.side); sp.style.setProperty('--y', -A.top); sp.setAttribute('aria-label', `Spin: ${Math.abs(A.side) < .1 && Math.abs(A.top) < .1 ? 'centre' : [A.top > .1 ? 'top' : A.top < -.1 ? 'bottom' : '', A.side > .1 ? 'right' : A.side < -.1 ? 'left' : ''].filter(Boolean).join(' ')}. Double tap to centre.`); };
+let sd = false; const spinTo = e => { const r = sp.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width * .34), y = (e.clientY - r.top - r.height / 2) / (r.height * .34); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } if (l < .16) x = y = 0; A.side = x; A.top = -y; spinDot(); };
+sp.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim') return; sd = true; sp.setPointerCapture(e.pointerId); spinTo(e); }); sp.addEventListener('pointermove', e => sd && spinTo(e)); for (const n of ['pointerup', 'pointercancel']) sp.addEventListener(n, () => sd = false); sp.addEventListener('dblclick', () => { A.side = A.top = 0; spinDot(); });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') return void ($('#menu').hidden ? openMenu() : phase !== 'menu' && closeMenu()); if (phase !== 'aim' || !$('#menu').hidden) return; const k = e.key, f = e.shiftKey ? .001 : .012;
+  if (document.activeElement === sp && /^Arrow/.test(k)) { A.side = clamp(A.side + (k === 'ArrowRight') * .2 - (k === 'ArrowLeft') * .2, -1, 1); A.top = clamp(A.top + (k === 'ArrowUp') * .2 - (k === 'ArrowDown') * .2, -1, 1); spinDot(); e.preventDefault(); return; }
+  if (k === 'ArrowLeft') A.aim -= f; else if (k === 'ArrowRight') A.aim += f; else if (k === 'ArrowDown') power(A.power + .04); else if (k === 'ArrowUp') power(A.power - .04); else if ((k === ' ' || k === 'Enter') && !document.activeElement?.closest?.('#dock,#gear,#end')) release(); else return; e.preventDefault();
+});
+const dock = () => { const on = phase === 'aim' && !cine; pw.classList.toggle('off', !on); sp.classList.toggle('off', !on); };
+
+// ---------- menu
+const radio = (id, items, cur, fn) => { const g = $(id); g.innerHTML = items.map((t, i) => `<button type="button" aria-pressed="${i === cur}" ${t.c ? `aria-label="${t.n}"` : ''}>${t.c ? `<i style="--c:${t.c}"></i>` : t}</button>`).join(''); g.onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = [...g.children].indexOf(b); [...g.children].forEach((x, k) => x.setAttribute('aria-pressed', k === i)); unlock(); play('tap'); fn(i); save(); }; };
+function openMenu() { $('#menu').hidden = false; $('#go').textContent = phase === 'menu' ? (O.game ? 'Continue frame' : 'Play') : 'Resume'; $('#fresh').hidden = phase === 'menu' && !O.game; if (phase !== 'menu') paused = true; document.body.classList.add('inmenu'); }
+function closeMenu() { $('#menu').hidden = true; paused = false; document.body.classList.remove('inmenu'); }
+let paused = false;
+radio('#lvl', LEVELS, O.level, i => O.level = i); radio('#cloth', CLOTH.map(([n, c]) => ({ n, c })), O.cloth, i => { O.cloth = i; S3.paintCloth(CLOTH[i][1]); }); S3.paintCloth(CLOTH[O.cloth][1]);
+sound.on = O.sound; radio('#snd', ['On', 'Off'], O.sound ? 0 : 1, i => { sound.on = O.sound = !i; });
+$('#go').onclick = () => { unlock(); closeMenu(); if (phase !== 'menu') return; O.game ? resume(O.game) : newFrame('you'); };
+$('#fresh').onclick = () => { unlock(); closeMenu(); $('#end').hidden = true; newFrame('you'); }; $('#gear').onclick = () => openMenu();
+$('#again').onclick = () => { unlock(); $('#end').hidden = true; newFrame(next); };
+$('#leave').hidden = !host; $('#leave').onclick = () => { store(); host?.close?.(); };
+$('#views').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" aria-pressed="${k === view}">${v}</button>`).join(''); $('#views').onclick = e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); };
+document.querySelectorAll('.hername').forEach(e => e.textContent = NAME);
+
+// ---------- every frame
+const q = new THREE.Quaternion(), ax = V(0, 0, 0);
+function draw(dt) {
+  for (const b of balls) { const o = ballMesh[b.n], on = b.s !== 2; o.m.visible = on; o.sh.visible = b.s === 0; if (!on) continue; o.m.position.set(b.x, R + b.y, b.z); o.sh.position.set(b.x, .001, b.z); const w = Math.hypot(b.wx, b.wy, b.wz); if (w > .01 && phase === 'roll') { ax.set(b.wx / w, b.wy / w, b.wz / w); q.setFromAxisAngle(ax, w * dt); o.m.quaternion.premultiply(q); } }
+}
+function frame(dt) {
+  if (paused) dt = 0; T += dt; clock += dt;
+  if (phase === 'roll') { rollT += dt; let t = 0, d = 1; while (t < dt && (d = P.advance(balls, ev, clock))) t += d; for (; seenEv < ev.length; seenEv++) { const e = ev[seenEv]; play(e.k, e.v); if (e.k === 'pot') hud(); } if (!d && rollT > .5) rolled(); }
+  herTick(dt); for (const w of [...wait]) if ((w.t -= dt) <= 0) { wait.splice(wait.indexOf(w), 1); if (w.id === runId) w.fn(); }
+  // she watches the ball that matters, or you
+  const c = cueBall(); if (phase === 'roll' || phase === 'her') her.gazeTo.set(c.x, BED, c.z); else her.gazeTo.copy(cam.position); her.look = phase === 'over' || cine === 'end' || phase === 'menu' ? cam.position : tmp.set(c.x, 0, c.z);
+  her.update(dt || 1e-4); guide(); cuePose(dt); draw(dt); dock();
+  if (!placing) target(); blend = Math.min(1, blend + dt / .95); const k = blend < .5 ? 4 * blend ** 3 : 1 - Math.pow(-2 * blend + 2, 3) / 2;
+  cam.position.lerpVectors(from.p, to.p, k); cam.quaternion.slerpQuaternions(from.q, to.q, k); cam.fov = from.f + (to.f - from.f) * k; cam.updateProjectionMatrix();
+  lamp.visible = cam.position.y < 1.95; scene.environmentIntensity = .5 - .38 * clamp((cam.position.y - 1.9) / 1.5, 0, 1);
+  if ((noteT -= dt) <= 0) $('#note').classList.remove('on');
+  const bub = $('#bub'); if ((bubT -= dt) <= 0) bub.classList.remove('on'); else if (her.vrm) { const h = her.n.head.getWorldPosition(tmp2), [x, y, z] = onScreen(h.x, h.y + .28 * her.k, h.z), vis = z < 1 && x > -60 && x < innerWidth + 60; bub.style.transform = `translate(-50%,-100%) translate(${clamp(vis ? x : innerWidth / 2, 110, innerWidth - 110)}px,${clamp(vis ? y : 190, 150, innerHeight * .6)}px)`; }
+  renderer.render(scene, cam);
+}
+const tmp = V(0, 0, 0), tmp2 = V(0, 0, 0);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
+
+// ---------- start
+const load = $('#load'); openMenu(); target(); cut(); blend = 1; hud(); power(0); spinDot();
+document.querySelector('#menu').hidden = true;
+const ready = (async () => {
+  try {
+    const src = await host?.model?.(), tools = window.__poolTools || null, sample = host?.sample || 'shibu.glb';
+    try { await her.load(src || sample, tools, host?.wear?.()); } catch (e) { if (!src) throw e; console.warn('her model did not load, using the sample', e); await her.load(sample, tools); }
+    her.loadClips(host?.clips || 'clips/', ['idle_shift_weight', 'hiphop', 'defeated']);
+  } catch (e) { console.warn('character did not load', e); }
+  load.style.opacity = 0; setTimeout(() => load.remove(), 700); if (phase === 'menu') $('#menu').hidden = false;
+})();
+// keep it smooth: lower the sharpness a little on phones that can't keep up
+let last = 0, slow = 0, n = 0, pr = Math.min(devicePixelRatio || 1, 2);
+const loop = t => { const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; frame(dt); if (T > 2) { slow += dt; if (++n === 50) { if (slow / n > .024 && pr > .9) { pr = Math.max(.9, pr * .82); renderer.setPixelRatio(pr); resize(); } n = slow = 0; } } };
+window.__pool = { P, A, O, her, cam, scene, renderer, frame, shoot, begin, newFrame, setView, setCine, power, release, ready, get balls() { return balls; }, set balls(b) { balls = b; }, get S() { return S; }, get phase() { return phase; }, get cine() { return cine; } };
+if (location.hash !== '#still') renderer.setAnimationLoop(loop);
+addEventListener('visibilitychange', () => { last = 0; if (document.hidden && phase === 'aim') store(); });

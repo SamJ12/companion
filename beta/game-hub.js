@@ -12,12 +12,16 @@ const GAMES = [
     desc: 'Ask yes-or-no questions and guess her secret card.', stat: 'Decks', val: '4 decks',
     poses: [['talk_pointing_fed_up', 2], ['talk_sassy', 1.5], ['talk_easygoing', 1]],
     bg: 'linear-gradient(135deg,#4b3cf0,#6f5cff 55%,#9b7bff)', glow: 'rgba(91,75,255,.85)', shade: 'rgba(10,0,60,.5)', ic: '#5444f5' },
+  { id: 'pool', g: 'pool', cat: 'Table', tag: 'Table', name: 'Pool Night',
+    desc: '8-ball in 3D. Aim, add spin, and take turns with her.', stat: 'Levels', val: 'Easy to hard',
+    poses: [['talk_sassy', 1.5], ['idle_shift_weight', 1], ['talk_easygoing', 1]],
+    bg: 'linear-gradient(135deg,#0b5a3a,#12804f 55%,#2aa869)', glow: 'rgba(24,150,95,.8)', shade: 'rgba(0,40,20,.55)', ic: '#0f7a4c' },
   { id: 'quest', cat: 'Daily', tag: 'Daily', name: "Today's challenge",
     desc: '', stat: 'Reward', val: '+6 bond',
     poses: [['gesture_blow_kiss', 1.6], ['talk_easygoing', 1], ['breathing_idle', 1]],
     bg: 'linear-gradient(135deg,#0a8f86,#14ad9a 55%,#3fc9b0)', glow: 'rgba(24,191,169,.8)', shade: 'rgba(0,45,40,.55)', ic: '#0a8f86' }
 ];
-const CATS = ['All', 'Rhythm', 'Brain', 'Daily'];
+const CATS = ['All', 'Rhythm', 'Brain', 'Table', 'Daily'];
 
 const css = `
 #gplay.ghb{right:14px;top:calc(var(--st) + 64px);width:auto;height:44px;border-radius:22px;padding:0 6px 0 16px;display:flex;align-items:center;gap:10px;flex-direction:row-reverse;text-align:right;color:var(--ink);transition:opacity .35s,transform .45s cubic-bezier(.16,1,.3,1)}
@@ -100,7 +104,8 @@ body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){
 const BLOB = new URL('./game-blob.webp?v=692', import.meta.url).href, BLOB_STILL = new URL('./game-blob-still.webp?v=692', import.meta.url).href;
 const ICON = `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${BLOB_STILL}"><img class="gic" src="${BLOB}" alt="" width="34" height="34" decoding="async"></picture>`;
 const DISC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="#1b1024"/><circle cx="60" cy="60" r="44" fill="none" stroke="#ffffff" stroke-opacity=".16"/><circle cx="60" cy="60" r="32" fill="none" stroke="#ffffff" stroke-opacity=".16"/><circle cx="60" cy="60" r="16" fill="#ffd1ea"/><circle cx="60" cy="60" r="3" fill="#1b1024"/></svg>');
-const FALLBACK = { dance: DISC, cards: 'img/decks/animals.webp', quest: 'img/kissmark.webp' };
+const BALL = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="#17151a"/><circle cx="60" cy="54" r="25" fill="#f7efdf"/><text x="60" y="67" font-family="Arial" font-weight="700" font-size="36" text-anchor="middle" fill="#17151a">8</text></svg>');
+const FALLBACK = { pool: BALL, dance: DISC, cards: 'img/decks/animals.webp', quest: 'img/kissmark.webp' };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -245,6 +250,7 @@ function onPlay(e) {
   clearTimeout(tt);
   tt = setTimeout(() => close(() => {
     if (g.id === 'quest') { const m = document.querySelector('#msg'); m?.focus(); return; }
+    if (g.id === 'pool') { window.__pool?.open(); return; }
     document.querySelector(`#gmenu [data-g="${g.g}"]`)?.click();
   }), calm.matches ? 0 : 850);
 }

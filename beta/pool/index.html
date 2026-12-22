@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><base href="../../">
+<title>Pool</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff6ec;--dim:#cdb9b4;--panel:rgba(30,17,24,.72);--rim:rgba(255,226,196,.2);--hot:#ff6f9f;--brass:#e2b46c;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#170d13;color:var(--ink);font:500 16px/1.35 Fredoka,ui-rounded,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.panel{background:var(--panel);border:1px solid var(--rim);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c" aria-label="3D pool table. Drag to aim. Arrow keys: left and right aim, down and up set power, space shoots."></canvas>
+
+<style>
+#score{position:fixed;top:calc(12px + var(--top,0px));left:12px;right:68px;max-width:470px;margin:auto;border-radius:22px;padding:9px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;pointer-events:none}
+.p{display:grid;gap:3px;opacity:.6;transition:opacity .3s}.p.on{opacity:1}#p-her{justify-items:end;text-align:right}
+.p b{font-weight:600;font-size:16px;display:flex;align-items:center;gap:6px;max-width:100%}.p b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p b::after{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--hot);opacity:0}.p.on b::after{opacity:1}#p-her b{flex-direction:row-reverse}
+.p small{font-size:13px;color:var(--dim)}
+#score .v{font-weight:600;font-size:27px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}#score .v i{font-style:normal;color:var(--dim);padding:0 5px}
+.pips{display:flex;gap:3px;height:12px}.pips i{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:inset -2px -2px 3px rgba(0,0,0,.35),inset 2px 2px 2px rgba(255,255,255,.4)}
+.pips .s{background:linear-gradient(#f6eee0 24%,var(--c) 24% 76%,#f6eee0 76%)}.pips .o{background:none;box-shadow:inset 0 0 0 1.5px rgba(255,235,215,.35)}
+#gear{position:fixed;top:calc(12px + var(--top,0px));right:12px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center}
+@media(min-width:760px){#score{right:12px}}
+.inmenu :is(#score,#gear,#dock,#pow,#spin,#hint,#note,#bub){opacity:0!important;pointer-events:none!important}
+</style>
+<div id="score" class="panel">
+  <div class="p" id="p-you"><b><span>You</span></b><small></small><span class="pips"></span></div>
+  <div class="v" aria-label="Frames won"><span id="fy">0</span><i>:</i><span id="fh">0</span></div>
+  <div class="p" id="p-her"><b><span class="hername"></span></b><small></small><span class="pips"></span></div>
+</div>
+<button id="gear" class="panel" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+
+<style>
+#note{position:fixed;left:50%;top:26%;transform:translate(-50%,-8px);opacity:0;transition:opacity .25s,transform .25s;display:grid;gap:2px;text-align:center;pointer-events:none;text-shadow:0 2px 10px #000,0 0 26px #000;width:90%}
+#note.on{opacity:1;transform:translate(-50%,0)}#note b{font-weight:600;font-size:32px;line-height:1.1}#note span{font-size:17px}#note.bad b{color:#ff9d9d}
+#bub{position:fixed;left:0;top:0;width:max-content;max-width:210px;background:#fff6ec;color:#2a1520;border-radius:18px;padding:9px 14px;font-size:15px;line-height:1.25;opacity:0;transition:opacity .2s;pointer-events:none}
+#bub.on{opacity:1}#bub::after{content:"";position:absolute;left:50%;bottom:-6px;width:14px;height:14px;margin-left:-7px;background:inherit;transform:rotate(45deg);border-radius:3px}
+</style>
+<div id="note" role="status"></div><div id="bub" role="status"></div>
+
+<style>
+#pow{position:fixed;right:12px;top:50%;width:50px;height:min(290px,38vh);transform:translateY(-54%);border-radius:25px;touch-action:none;cursor:grab;transition:opacity .25s;padding:0}
+#pow::before{content:"";position:absolute;inset:-14px -12px -40px -22px}
+.off{opacity:0!important;pointer-events:none!important}
+#pow .t{position:absolute;inset:7px;border-radius:18px;overflow:hidden;background:rgba(0,0,0,.35)}
+#pow .f{position:absolute;inset:0;background:linear-gradient(#ffd98a,#ff9a55 50%,#ff3f77);clip-path:inset(0 0 calc(100% - var(--p)*100%) 0)}
+#pow .k{position:absolute;left:3px;right:3px;height:14px;border-radius:7px;background:#fff6ec;box-shadow:0 2px 8px rgba(0,0,0,.5);top:calc(6px + var(--p)*(100% - 26px))}
+#pow span{position:absolute;top:calc(100% + 6px);left:-10px;right:-10px;text-align:center;font-size:14px;text-shadow:0 1px 4px #000}
+#spin{position:fixed;left:14px;bottom:calc(84px + var(--bot,0px));width:66px;height:66px;border-radius:50%;padding:0;touch-action:none;cursor:pointer;transition:opacity .25s;background:radial-gradient(circle at 36% 28%,#fff,#efe4d2 46%,#a8957f);box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 5px rgba(30,17,24,.55)}
+#spin::before{content:"";position:absolute;inset:16%;border-radius:50%;border:1.5px dashed rgba(60,30,40,.3)}
+#spin i{position:absolute;left:50%;top:50%;width:17px;height:17px;margin:-8.5px;border-radius:50%;background:#e0305f;box-shadow:0 1px 4px rgba(0,0,0,.4);transform:translate(calc(var(--x,0)*22px),calc(var(--y,0)*22px))}
+#hint{position:fixed;left:92px;right:92px;bottom:calc(90px + var(--bot,0px));margin:0;font-size:15px;text-align:center;text-shadow:0 1px 5px #000,0 0 12px #000;pointer-events:none}
+#dock{position:fixed;left:12px;right:12px;bottom:calc(14px + var(--bot,0px));max-width:440px;margin:auto}
+#views,.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-radius:26px;padding:4px}
+#views button,.seg button{height:46px;border-radius:22px;font-size:15px;padding:0 4px}
+#views [aria-pressed=true],.seg [aria-pressed=true]{background:#fff6ec;color:#2a1520}
+</style>
+<div id="pow" class="panel off" role="slider" tabindex="0" aria-label="Shot power. Pull down and let go to shoot" aria-valuemin="0" aria-valuemax="100" aria-orientation="vertical"><div class="t"><div class="f"></div></div><div class="k"></div><span></span></div>
+<button id="spin" class="off"><i></i></button>
+<p id="hint"></p>
+<div id="dock"><div id="views" class="panel" role="group" aria-label="Camera view"></div></div>
+
+<style>
+#menu,#end{position:fixed;left:12px;right:12px;bottom:calc(14px + var(--bot,0px));max-width:420px;margin:auto;border-radius:30px;padding:20px 18px 18px;display:grid;gap:14px}
+#menu[hidden],#end[hidden],[hidden]{display:none!important}
+#menu h1{margin:0;font-weight:600;font-size:44px;line-height:1}#menu p,#end p{margin:0;color:var(--dim)}
+.row{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:8px}.seg{background:rgba(0,0,0,.28)}
+#cloth i{display:block;width:26px;height:26px;margin:auto;border-radius:50%;background:var(--c);border:2px solid rgba(255,255,255,.4)}#cloth [aria-pressed=true]{background:rgba(255,246,236,.24)}#cloth [aria-pressed=true] i{border-color:#fff}
+.main{height:56px;border-radius:28px;background:var(--hot);color:#2a0716;font-weight:600;font-size:19px}.sub{height:46px;border-radius:23px;background:rgba(255,246,236,.12)}
+.two{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+#end b{font-weight:600;font-size:38px;line-height:1}
+@media(max-height:520px){#menu h1{font-size:28px}#menu{gap:8px;padding:12px}.main{height:46px}}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#170d13;transition:opacity .6s;font-size:18px;pointer-events:none}
+</style>
+<section id="menu" class="panel" aria-label="Pool menu" hidden>
+  <div><h1>Pool</h1><p>8-ball against <span class="hername"></span></p></div>
+  <div class="row"><span>Level</span><div class="seg" id="lvl" role="group" aria-label="Level"></div></div>
+  <div class="row"><span>Cloth</span><div class="seg" id="cloth" role="group" aria-label="Cloth colour"></div></div>
+  <div class="row"><span>Sound</span><div class="seg" id="snd" role="group" aria-label="Sound"></div></div>
+  <button class="main" id="go">Play</button>
+  <div class="two"><button class="sub" id="fresh">New frame</button><button class="sub" id="leave" hidden>Leave</button></div>
+</section>
+<section id="end" class="panel" aria-label="Frame over" hidden><div><b></b><p></p></div><button class="main" id="again">Rack again</button></section>
+<div id="load">Setting up the table</div>
+
+<script type="module" src="beta/pool/pool.js?v=6100"></script>
+</body></html>

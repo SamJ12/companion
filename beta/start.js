@@ -5,7 +5,7 @@ import * as brainSettings from './brain-settings.js?v=536';
 import * as claude from './claude.js?v=536';
 import { Voice as BaseVoice } from './voice.js?v=6724';
 import { updateRollingCaption } from './captions.js?v=6712';
-import * as welcome from './welcome.js?v=6107';
+import * as welcome from './welcome.js?v=61018';
 import {install as installWelcome} from './welcome-bridge.js?v=6107';
 import * as contact from './contact.js?v=flow52';
 import * as stance from './stance.js?v=580';
@@ -28,7 +28,7 @@ import './cloth-cover.js?v=6726';
 import './smart-jiggle.js?v=689';
 import './hero-keep.js?v=689';
 import './text-motion.js?v=61014';
-import './pool-host.js?v=61017';
+import './pool-host.js?v=61018';
 import './smart-bubbles.js?v=6107';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
@@ -206,7 +206,7 @@ async function launch() {
   replace('try{await NR(i)}catch(e){console.warn(e),Tn=!1,kn("")}finally{if(Tn=!1', 'let betaPool=!!window.__poolOn;betaPool&&(xl=!0);try{await NR(i)}catch(e){console.warn(e),Tn=!1,kn("")}finally{betaPool&&(xl=!1);if(Tn=!1');
   replace('function U2(i,e){return new Promise(', 'function U2(i,e){if(window.__poolOn)return Promise.resolve();return new Promise(');
   replace('e=M4()*(we.talkTarget', 'e=M4()*(window.__poolMute?0:1)*(we.talkTarget');
-  replace('window.__game=wl;', 'window.__game=wl;window.__betaXP=i=>_h(i);window.__poolApp={think:ev=>Sd(dt,bt,[...on,{role:"user",content:ev}],{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult}),say:async t=>{xl=!0;try{await Fn(t)}finally{xl=!1}},send:t=>ea(t),mic:()=>G2(),home:()=>Rn("home"),brain:()=>dt.provider,busy:()=>Tn,music:()=>an,stopMic:()=>{try{bn==="talk"&&Rn("home")}catch{}}};window.__betaQuest=()=>{try{return co().quest(Le.stage,Yn())}catch{return null}};');
+  replace('window.__game=wl;', 'window.__game=wl;window.__betaXP=i=>_h(i);window.__poolApp={heard:()=>{const txt=m=>typeof m?.content==="string"?m.content:m?.content?.text||"",u=on.filter(m=>m.role==="user"),h=on.filter(m=>m.role==="assistant");return{n:u.length,text:txt(u.at(-1)),her:txt(h.at(-1)),fresh:Date.now()-Be.get("lastTalk_"+_e,0)<36e5*3}},topics:()=>{const s=un.s,o=[],ok=betaWelcome.usable,now=Date.now(),add=(k,t,lead)=>{t=String(t||"").replace(/\s+/g," ").trim().slice(0,200);if(t&&ok(t))o.push({id:k+":"+t.toLowerCase().slice(0,60),text:lead+t+(/[.!?]$/.test(t)?"":".")})};const u=on.filter(m=>m.role==="user").map(m=>typeof m.content==="string"?m.content:m.content?.text||"").filter(t=>t.split(" ").length>4);for(const t of u.slice(-7,-1).reverse())add("chat",t,"earlier they told you: ");for(const x of (s.hooks||[]).slice(-4))if(now-x.t<14*864e5)add("hook",x.text,"from an earlier talk: ");for(const x of (s.jokes||[]).slice(-6).reverse())add("joke",x.text,"a joke you two share: ");for(const x of (s.picked||[]).slice(-4).reverse())add("pick",x.text,"something they introduced you to: ");for(const x of (s.follow||[]).filter(f=>!f.done).slice(-3))add("plan",x.text,"something they have going on: ");for(const x of (Le.mem||[]).slice(-14).reverse())add("know",x.text,"something you know about them: ");return o},think:ev=>Sd(dt,bt,[...on,{role:"user",content:ev}],{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult}),say:async t=>{xl=!0;try{await Fn(t)}finally{xl=!1}},send:t=>ea(t),mic:()=>G2(),home:()=>Rn("home"),brain:()=>dt.provider,busy:()=>Tn,music:()=>an,stopMic:()=>{try{bn==="talk"&&Rn("home")}catch{}}};window.__betaQuest=()=>{try{return co().quest(Le.stage,Yn())}catch{return null}};');
   // V6.7.11 Together: games feed her train of thought (beta/together.js). The transcript and character for it, the dance
   // result with its percentage, first time and new best, and the Mind Cards result.
   replace('window.__dance=Tl;', 'window.__dance=Tl;window.__betaTranscript=()=>on;window.__betaSaveHistory=()=>Le.saveHistory(on);window.__betaChar=()=>_e;');
@@ -380,7 +380,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.10.17 · Real Moves';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.10.18 · Table Company';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

@@ -7,6 +7,7 @@ import * as stance from './stance.js';
 import { play, unlock as open, sound, darkShot, cut as unplug } from './sound.js';
 import { drawMeter, TRAVEL } from './meter.js';
 import { Talk } from './talk.js';
+import { bag } from './mind.js';
 
 const { scene, cam, renderer, cue, table, BED, OX, OZ, RX, RZ, gMain, gObj, gCue, ghost, setLine, floor, ballMesh, colOf } = S3;
 const $ = s => document.querySelector(s), V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, { R, HX, HZ } = P, clamp = THREE.MathUtils.clamp;
@@ -31,21 +32,21 @@ const after = (sec, fn) => wait.push({ t: sec, fn, id: runId });
 const cueBall = () => balls[0];
 
 const LINES = {
-  start: ['Ready to lose?', 'You break. Make it a good one.', 'Okay, chalk up!'], meBreak: ['My break. Watch this.', 'I break this time!'],
-  pot: ['Yes! In it goes.', 'Nice and clean.', 'Did you see that?', 'One less for me.'], miss: ['Ugh, so close.', 'That was going in!', 'Okay, not my best.'],
-  youPot: ['Nice shot!', 'Oh, you can play.', 'Hmm. Lucky?', 'Okay, that was good.'], youTwo: ['Two at once?!', 'No way!'], youMiss: ['My turn!', 'Thank you very much.', 'Aww. So close.'],
-  youFoul: ['Foul! Ball in hand for me.', 'I\'ll take that, thanks.'], foul: ['Oops. That\'s a foul.', 'Oh no. Ball in hand for you.'],
-  win: ['I win! Rematch?', 'And that\'s the frame!'], lose: ['You got me. Again?', 'Okay, you earned that one.'], eight: ['Only the 8 left. Don\'t choke.', 'It\'s the 8. No pressure.'], her8: ['Just the 8 ball now.', 'Last one. Hold your breath.']
-};
+  start: ['Ready to lose?', 'You break. Make it a good one.', 'Okay, chalk up!', 'Show me what you\'ve got.', 'Your break. I\'m watching.', 'Go on, wake them up.'], meBreak: ['My break. Watch this.', 'I break this time!', 'Stand back a little.', 'Okay, here goes nothing.'],
+  pot: ['Yes! In it goes.', 'Nice and clean.', 'Did you see that?', 'One less for me.', 'That felt good.', 'Oh, I meant that one.', 'There we go.', 'Bye bye, little one.'], miss: ['Ugh, so close.', 'That was going in!', 'Okay, not my best.', 'The pocket moved. I saw it.', 'Hmm. No.', 'Let\'s pretend that was a safety.', 'Rude.'],
+  youPot: ['Nice shot!', 'Oh, you can play.', 'Hmm. Lucky?', 'Okay, that was good.', 'Smooth.', 'I felt that one.', 'All right, all right.', 'Pretty.'], youTwo: ['Two at once?!', 'No way!', 'Show-off.', 'Okay, that\'s just mean.'], youMiss: ['My turn!', 'Thank you very much.', 'Aww. So close.', 'I\'ll take it from here.', 'Ooh, unlucky.', 'That one deserved better.', 'Kind of you.'],
+  youFoul: ['Foul! Ball in hand for me.', 'I\'ll take that, thanks.', 'Oh, for me? Sweet.', 'Oops. My gain.'], foul: ['Oops. That\'s a foul.', 'Oh no. Ball in hand for you.', 'We don\'t talk about that one.', 'Well. Help yourself.'],
+  win: ['I win! Rematch?', 'And that\'s the frame!'], lose: ['You got me. Again?', 'Okay, you earned that one.'], eight: ['Only the 8 left. Don\'t choke.', 'It\'s the 8. No pressure.', 'The 8. My heart.'], her8: ['Just the 8 ball now.', 'Last one. Hold your breath.', 'Hello, number 8.']
+}, stock = bag(LINES);
 // she speaks aloud, never in writing
 const unlock = () => open(host?.wake?.()); addEventListener("pagehide", unplug);
 if (host?.gestures) { host.gesture = (info, emotion) => her.gesture(host.gestures, info, emotion, cam); host.gestureEnd = () => her.gestureEnd(); host.gestures.preload(['calm', 'happy']); addEventListener('pagehide', () => { host.gesture = host.gestureEnd = null; }); }
-const talk = new Talk(host, () => phase !== 'menu' && phase !== 'intro' && !leaving); talk.voice = O.voice; let leaving = false;
-function say(k, mood = 'happy', chance = 1) { if (hush || Math.random() > chance || !her.vrm || !talk.app || !talk.voice || talk.busy || talk.quiet < 3) return false; const t = pick(LINES[k]); her.setMood(mood, 2.4 + t.length * .05); talk.say(t, mood); return true; }
+const talk = new Talk(host, () => phase !== 'menu' && phase !== 'intro' && !leaving, (() => { try { return JSON.parse(localStorage.getItem(KEY + ':talk') || '{}'); } catch { return {}; } })(), k => { try { localStorage.setItem(KEY + ':talk', JSON.stringify(k)); } catch { } }); talk.voice = O.voice; let leaving = false;
+function say(k, mood = 'happy', chance = 1) { if (hush || Math.random() > chance || !her.vrm || !talk.app || !talk.voice || talk.busy || talk.quiet < 3) return false; const t = stock(k); her.setMood(mood, 2.4 + t.length * .05); talk.say(t, mood); return true; }
 // what she knows about the match while you two talk
 const ballsOf = w => { const g = S.groups[w]; return !g ? 'no group yet' : onEight(w) ? 'only the 8 ball left' : `${P.left(balls, g)} ${g === 'lo' ? 'solids' : 'stripes'} left`; };
 const situation = () => `You (${NAME}) and they are playing 8-ball pool against each other, level ${LEVELS[O.level].toLowerCase()}. ${phase === 'over' ? 'The match just ended.' : S.brk ? 'The break is next.' : `It is ${S.turn === 'you' ? 'their' : 'your'} turn.`} You: ${ballsOf('her')}. They: ${ballsOf('you')}. Matches won: they ${O.frames.you}, you ${O.frames.her}.`;
-host?.live?.(() => `RIGHT NOW you two are at a pool table in a dark lounge, cues in hand. ${situation()} You are really there and really playing. Your conversation goes on as always: answer what they say, stay with the topic you two were on, and let the game colour it only when it fits. One or two short spoken sentences; when something needs no real answer, a word or a small sound is enough. No dance, gesture or scene tags. Never read out scores like a commentator.`);
+host?.live?.(() => `RIGHT NOW you two are at a pool table in a dark lounge, cues in hand. ${situation()} You are really there and really playing. Your conversation goes on as always: answer what they say, stay with the topic you two were on, and let the game colour it only when it fits. One or two short spoken sentences; when something needs no real answer, a word or a small sound is enough. No dance, gesture or scene tags. Never read out scores like a commentator. If they don't answer something, let it go: never ask the same thing twice, and never hurry them.${talk.mind.note()}`);
 let hush = false; const happened = (t, o) => { hush = talk.wants(o); if (hush) after(.4, () => talk.remark(`${situation()} Just now: ${t}`, o)); };   // hush: her own words are coming, no stock line
 
 // ---------- score and messages
@@ -356,7 +357,8 @@ function frame(dt) {
   if (introOn) { introOn.t += dt / 1.75; introK = Math.min(1, introOn.t); $('#bg').style.backgroundPositionX = O.bg === 'pic' && appBg?.img ? '' : `${Math.round(4.6 * introK ** 3 / 2.55 * innerHeight / 2 / Math.tan(cam.fov * PI / 360) * .4)}px`; black.style.transition = 'none'; black.style.opacity = clamp((introK - .5) / .42, 0, 1); if (introK >= 1) { $('#bg').style.backgroundPositionX = ''; black.style.opacity = ''; black.classList.add('on'); introOn.r(); introOn = null; } }
   if (phase === 'roll') { rollT += dt; let t = 0, d = 1; while (t < dt && (d = P.advance(balls, ev, clock))) t += d; for (; seenEv < ev.length; seenEv++) { const e = ev[seenEv]; play(e.k, e.v, e.k === 'pot' ? ear(P.POCKETS[e.p].x, P.POCKETS[e.p].z) : ear(e.x, e.z)); if (e.k === 'pot') hud(); } if (!d && rollT > .5) rolled(); }
   talk.tick(dt); her.lips = host?.mouth?.() || null;
-  if (phase === 'aim' && !paused && talk.quiet > 11 && !quietAsk) { quietAsk = true; if (!talk.wants({ calm: true })) after(5, () => quietAsk = false); else talk.remark(`${situation()} They are taking their time over a shot, and it has been quiet for a while.`, { calm: true }).finally(() => after(9, () => quietAsk = false)); }
+  // a quiet moment: she shares a thought, and leaves more room each time you don't answer (mind.js)
+  if (phase === 'aim' && !paused && talk.quiet > 11 && !quietAsk) { quietAsk = true; const free = () => { quietAsk = false; }; if (!talk.wants({ calm: true })) setTimeout(free, 1500); else talk.remark(`${situation()} It is a relaxed, quiet moment between shots.`, { calm: true }).finally(() => setTimeout(free, 4000)); }
   if (cine === 'end') shotT += dt; herTick(dt); for (const w of [...wait]) if ((w.t -= dt) <= 0) { wait.splice(wait.indexOf(w), 1); if (w.id === runId) w.fn(); }
   // she watches the ball that matters, or you
   const c = cueBall(); // Her eyes and head are on the game. When she talks to you, or listens, she turns to you; while you aim she glances over now and then.

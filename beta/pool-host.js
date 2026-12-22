@@ -3,12 +3,12 @@
 import { records } from './storage.js?v=535';
 
 import * as gestures from './gesture-bank.js?v=631';   // the same one the app uses: nothing is loaded twice
-let remark = null, frame = null, was = false, day = { d: '', n: 0 };
+let remarks = [], frame = null, was = false, day = { d: '', n: 0 };
 const id = () => { try { return window.__betaChar?.() || 'shibu'; } catch { return 'shibu'; } };
 const XP = [6, 10, 15];
 
 window.__poolHost = {
-  id, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=61017',
+  id, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=61018',
   name: () => (document.querySelector('#cname')?.textContent || '').trim() || 'Shibu',
   model: async () => { try { return (await records('readonly', s => s.get('m:' + id())))?.blob || null; } catch { return null; } },
   // which pieces of her are showing right now (wardrobe switches), in the order they appear in her model
@@ -27,7 +27,7 @@ window.__poolHost = {
   keyboard: () => { const v = window.visualViewport; return v ? Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) : 0; },
   music: { has: () => !!window.__poolApp?.music()?.el, on: () => !window.__poolMute, set: v => { window.__poolMute = !v; } },
   result: r => window.__together?.pool?.(r),
-  remember: text => { const t = window.__betaTranscript?.(); if (!t || !text) return; const i = remark && t.at(-1) === remark ? t.length - 1 : -1; remark = { role: 'assistant', content: text }; if (i >= 0) t[i] = remark; else t.push(remark); try { window.__betaSaveHistory?.(); } catch { } },   // an unanswered remark is replaced by the next one, so the talk never fills up with pool
+  remember: text => { const t = window.__betaTranscript?.(); if (!t || !text) return; const r = { role: 'assistant', content: text }; if (!remarks.length || t.at(-1) !== remarks.at(-1)) remarks = []; remarks.push(r); t.push(r); if (remarks.length > 3) { const i = t.indexOf(remarks.shift()); if (i >= 0) t.splice(i, 1); } try { window.__betaSaveHistory?.(); } catch { } },   // her last 3 unanswered remarks stay, so she knows what she said and you can answer any of them
   win: level => { const d = new Date().toDateString(); if (day.d !== d) day = { d, n: 0 }; day.n++; try { window.__betaXP?.(Math.max(1, Math.round((XP[level] || 6) * (day.n > 3 ? .5 : 1)))); } catch { } },   // after 3 wins a day: half
   close
 };
@@ -59,7 +59,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function slide() {
   const av = window.__av, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, scene = document.querySelector('#scene');
   dark = document.createElement('div'); dark.id = 'poolblack'; dark.innerHTML = '<p>Preparing the table</p><span></span>'; document.body.append(dark); document.body.classList.add('poolgo');
-  const pic = backdrop(); let snd = null; import(new URL('../src/pool/sound.js?v=61017', import.meta.url).href).then(async m => { await m.unlock(window.__voice?.ctx); m.fadeIn(); snd = m; }).catch(e => console.warn('pool sound', e));
+  const pic = backdrop(); let snd = null; import(new URL('../src/pool/sound.js?v=61018', import.meta.url).href).then(async m => { await m.unlock(window.__voice?.ctx); m.fadeIn(); snd = m; }).catch(e => console.warn('pool sound', e));
   if (!calm && av?.camera && av.renderer) {
     const R = av.renderer, real = R.render, own = Object.hasOwn(R, 'render'), plain = scene?.dataset.s !== 'custom'; let d = 0;
     // each frame, just before it is drawn, the app's own camera is moved along its left; it keeps looking straight ahead
@@ -118,12 +118,12 @@ async function open() {
   bare = solo();
   was = !!window.__av?.paused; const wear = window.__poolHost.wear(); await slide();
   unhook?.(); lighten(); if (bare) { const w = window.__poolHost.wear; window.__poolHost.wear = () => wear || w(); empty(); } mark(true);
-  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=61017';
+  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=61018';
   frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:90;background:#000;transition:opacity .5s';
   document.body.append(frame); going = false;
 }
 async function close() {
-  if (!frame) return; const f = frame; frame = null; try { window.__voice?.stop?.(); window.__poolApp?.stopMic(); } catch { } window.__poolLive = null; remark = null;
+  if (!frame) return; const f = frame; frame = null; try { window.__voice?.stop?.(); window.__poolApp?.stopMic(); } catch { } window.__poolLive = null; remarks = [];
   mark(false); f.style.opacity = 0; await wait(520); if (bare) return location.reload(); f.remove(); window.__poolMute = false;
   const av = window.__av; if (av) { av.paused = was; try { av.resize(); } catch { } } await wait(350); window.__poolOn = false; document.body.classList.remove('poolgo'); const d = dark; dark = null; if (d) { d.classList.remove('poolsay'); d.style.transition = 'opacity .9s'; d.style.opacity = 0; d.style.pointerEvents = 'none'; setTimeout(() => d.remove(), 950); } undo();
 }

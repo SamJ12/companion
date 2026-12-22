@@ -1,8 +1,9 @@
 // Talking at the table. Inside the app she keeps her own brain, voice and memory; here we decide when she says something and
-// what about: the shot that just happened, the conversation you two were having, or a mutter to herself. Never a stream of
-// remarks: she leaves room, and never talks over you.
+// what about: the shot that just happened, the conversation you two were having, or whatever crosses her mind (mind.js). She
+// never repeats herself, never asks again when you don't answer, and never talks over you.
+import { Mind, plain } from './mind.js';
 export class Talk {
-  constructor(host, on) { this.h = host; this.on = on; this.at = -60; this.ai = -60; this.busy = false; this.n = 0; this.kinds = []; this.t = 0; this.voice = true; this.mail = []; this.talking = this.reading = false; }
+  constructor(host, on, kept, keep) { this.h = host; this.on = on; this.mind = new Mind(kept); this.keep = keep; this.at = -60; this.ai = -60; this.busy = false; this.n = 0; this.t = 0; this.voice = true; this.mail = []; this.talking = this.reading = false; }
   get app() { return this.h?.app?.() || null; }
   get smart() { const b = this.app?.brain?.(); return !!b && b !== 'demo'; }
   get quiet() { return this.t - this.at; }              // seconds since anyone spoke
@@ -23,20 +24,32 @@ export class Talk {
       }
     } finally { this.reading = false; }
   }
+  // What was said since we last looked, by typing, by voice or in the app: it all counts as one conversation
+  sync() {
+    const h = this.app?.heard?.(); if (!h) return; const k = h.n + '|' + h.text;
+    if (this.seen === undefined) { this.seen = k; this.hers = h.her; if (h.text && h.fresh) this.mind.heard(h.text); if (h.her) this.mind.spoke(h.her, false); return; }   // she arrives with what you two were just talking about
+    if (k !== this.seen) { this.seen = k; this.mind.heard(h.text); }
+    if (h.her !== this.hers) { this.hers = h.her; if (!this.mind.said.slice(-3).includes(plain(h.her))) this.mind.spoke(h.her, false); }
+  }
   // would she say something of her own right now? (decided at once, so a stock line can step in when not)
   wants({ big = false, calm = false } = {}) {
-    if (!this.smart || !this.voice || this.busy || this.reading || this.ending || this.h.mic() || this.app.busy()) return false;
-    return this.quiet > (big ? 3 : 6) && this.t - this.ai > (big ? 8 : 13) && Math.random() < (big ? .9 : calm ? .85 : .65);
+    if (!this.app || !this.voice || this.busy || this.reading || this.ending || this.h.mic() || this.app.busy()) return false;
+    this.sync(); const room = this.mind.room;
+    if (calm) return this.quiet > room && this.t - this.ai > room;
+    return this.smart && this.quiet > (big ? 3 : 6) && this.t - this.ai > (big ? 8 : Math.max(13, room * .8)) && Math.random() < (big ? .9 : .6);
   }
-  /* Something happened (or it has been quiet). Ask wants() first. */
+  /* Something happened, or it has been quiet and she has a thought. Ask wants() first. */
   async remark(what, { big = false, calm = false } = {}) {
-    // take turns between the game, your conversation, and thinking out loud
-    const last = this.kinds.at(-1), kind = big ? 'game' : calm ? (last === 'thread' && Math.random() < .5 ? 'tease' : 'thread') : last === 'game' ? (Math.random() < .6 ? 'thread' : 'mutter') : Math.random() < .55 ? 'game' : Math.random() < .6 ? 'thread' : 'mutter';
-    this.kinds.push(kind); if (this.kinds.length > 6) this.kinds.shift(); this.ai = this.t; this.busy = true; const id = ++this.n;
-    const ask = { game: 'Say one short, spontaneous thing about that, in your own way.', mutter: 'Mutter one short thing to yourself while you study the table.', tease: 'Tease them a little while they take their time.', thread: 'Pick up something from your conversation before, or something you know about them: carry that on with one natural sentence or question. Do not talk about the game this time.' }[kind];
+    this.ai = this.t; this.busy = true; const id = ++this.n, m = this.mind; let line = '', beat = null;
+    const gone = () => id !== this.n || this.h.mic() || !this.on();
     try {
-      const raw = await this.app.think(`(At the pool table. ${what} ${ask} One sentence, at most 16 words, one emotion tag, no other tags. This note is not something they said.)`);
-      if (id !== this.n || this.h.mic() || !this.on()) return false; const line = trim(raw); if (!line) return false;
+      for (let i = 0; i < 2 && this.smart && !line; i++) {   // if it turns out to be something she already said, one more try with another idea
+        beat = m.next({ event: !calm, big, topics: this.app.topics?.() || [] }); let raw = '';
+        try { raw = await this.app.think(`(At the pool table. ${what} ${beat.ask}${m.note()} One sentence, at most 18 words, one emotion tag, no other tags. This note is not something they said.)`); } catch (e) { console.warn('remark', e); }
+        if (gone()) return false; line = trim(raw); if (line && m.repeats(line)) { if (beat.kind !== 'game') m.done(beat); line = ''; }
+      }
+      if (!line) { if (!calm) return false; beat = null; line = m.line(); if (!line) return false; line = '[relaxed] ' + line; }
+      if (beat) m.done(beat); m.spoke(line); this.keep?.(m.keep);
       this.h.remember(line); this.talking = true; try { await this.app.say(line); } finally { this.talking = false; } return true;
     } catch (e) { console.warn('remark', e); return false; } finally { if (id === this.n) this.busy = false; this.touch(); }
   }
@@ -45,12 +58,12 @@ export class Talk {
   async finale(what, plan, mood, ready, still) {
     this.n++; const nap = ms => new Promise(r => setTimeout(r, ms)); if (!this.app || !this.voice) return false; this.ending = true;   // no stock lines or remarks from now on
     try {
-      let line = null, over = false; const own = this.smart ? this.app.think(`(At the pool table. ${what} Two short sentences out loud, at most 30 words together, one emotion tag, no other tags. Mention something that really happened in this match, never list numbers. Do not ask for a rematch. This note is not something they said.)`).then(r => { line = trim(r); }, e => console.warn('finale', e)).finally(() => { over = true; }) : (over = true);
+      let line = null, over = false; const own = this.smart ? this.app.think(`(At the pool table. ${what}${this.mind.note()} Two short sentences out loud, at most 30 words together, one emotion tag, no other tags. Mention something that really happened in this match, never list numbers. Do not ask for a rematch. This note is not something they said.)`).then(r => { line = trim(r); }, e => console.warn('finale', e)).finally(() => { over = true; }) : (over = true);
       for (let i = 0; i < 120 && still() && (!ready() || this.talking || this.app.busy?.() && over); i++) await nap(100);
       for (let i = 0; i < 45 && still() && !over; i++) await nap(100);
       for (let i = 0; i < 80 && still() && this.h.mic(); i++) await nap(100);
       while (still() && this.talking) await nap(100);           // you wrote something: that is answered first
-      if (!still()) return false; line ||= `[${mood}] ${plan}`; this.h.remember(line);
+      if (!still()) return false; if (!line || this.mind.said.some(s => s === plain(line))) line = `[${mood}] ${plan}`; this.mind.spoke(line, false); this.keep?.(this.mind.keep); this.h.remember(line);
       this.busy = this.talking = true; this.touch(); try { await this.app.say(line); } catch (e) { console.warn('finale', e); } finally { this.busy = this.talking = false; this.touch(); } return true;
     } finally { this.ending = false; }
   }

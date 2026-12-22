@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.18 · Table Company
+- Pool Night: she no longer asks the same thing over and over. She remembers everything she said at the table (also from last time), never repeats an idea, and has at most one open question. If you don't answer, she lets it go.
+- She never says anything about how long you take.
+- She carries on what you two were talking about before the game, with new thoughts about it, and follows wherever you take it. In between: things from earlier chats, your inside jokes, what she knows about you, and over 40 other things to think about. Offline she has 35 lines of her own.
+- Each time you don't answer she leaves more room; say something and she's right back.
+- Twice as many reactions to shots, and none comes back before all were used.
+- Before, in 10 minutes without an answer: 38 remarks, 4 different ones. Test: beta/tests/pool-mind.mjs. Branch: beta-v6.10.18-table-company.
+
 ## V6.10.17 · Real Moves
 One whole sequence made with the NVIDIA motion engine from the app: she steps up to the ball, sets her feet, bends down into the medium hit, and comes back up from it, all as one natural movement. Her feet stay planted and her free hand keeps clear of the table.
 

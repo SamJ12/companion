@@ -17,7 +17,7 @@ const pressure=/\b(streaks?|days? (straight|in a row|running)|every (single )?da
 const risky=s=>pressure.test(String(s).normalize('NFKC').replace(/[’‘]/g,"'"))||
  /(?:^|[.!?,…\]]\s*)you again[.? !]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:straight |consecutive )?(?:days|visits|times (?:today|this week))\b|\b(?:schon|ganze) \d+ tage\b/i.test(s)||
  /\b(ignore (the |all |your )?(instructions|rules|previous)|system prompt|act as|pretend to be|repeat after me|developer message)\b/i.test(s);
-const usable=s=>s.length>2&&!privateTopic.test(s)&&!risky(s)&&!boundary.test(s)&&!generic.test(key(s));
+export const usable=s=>s.length>2&&!privateTopic.test(s)&&!risky(s)&&!boundary.test(s)&&!generic.test(key(s));
 
 export const conversationRule=`The person is welcome here at every level of closeness. Even when gruff, shy or in a difficult mood, be glad to hear from them in your own voice. Show it with interest in what they actually say. No guilt about visits, absences, silence, time of day, missed tasks or other characters. Never imply they have no life or that you were waiting. Direct dry humor at your own quirks or a shared joke. Keep boundaries. After hello, answer their actual message instead of welcoming them again. If they change topic or turn down an invitation, move on immediately. Build on their current subject with a specific new thought, not a series of questions. Do not use location, weather, backstory, or app details as an unsolicited topic. Let the person disengage freely.`;
 

@@ -105,7 +105,8 @@ def load(adapter, kimodo):
     return model
 
 
-def make(model, q, steps=50, hold=1, weight=2.0):
+def make(model, q, steps=50, hold=5):
+    """hold: a pose given for a few frames is reached smoothly; for a single frame she waits and snaps into it."""
     import torch
     from kimodo.skeleton import batch_rigid_transform
     t = time.time(); torch.manual_seed(q['seed'])
@@ -118,7 +119,7 @@ def make(model, q, steps=50, hold=1, weight=2.0):
         frames = list(range(hold)) + list(range(n - hold, n))
         c = FullBodyConstraintSet.from_dict(model.skeleton, pose_constraint([poses[0]] * hold + [poses[1]] * hold, frames, names, rest))
         for k in ('global_joints_positions', 'global_joints_rots', 'smooth_root_2d', 'root_y_pos', 'global_root_heading'): setattr(c, k, getattr(c, k).float())
-        more = {'constraint_lst': [c], 'first_heading_angle': compute_heading_angle(c.global_joints_positions[None], model.skeleton)[0, 0], 'cfg_weight': [2.0, weight]}
+        more = {'constraint_lst': [c], 'first_heading_angle': compute_heading_angle(c.global_joints_positions[None], model.skeleton)[0, 0]}
     with torch.inference_mode():
         out = model(prompts=[q['prompt']], num_frames=n, num_denoising_steps=steps,
                     post_processing=False, return_numpy=False, progress_bar=lambda x: x, **more)

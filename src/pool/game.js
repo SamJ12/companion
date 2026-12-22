@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as P from './physics.js';
 import * as S3 from './scene.js';
 import { Her } from './her.js';
-import { play, unlock, sound } from './sound.js';
+import { play, unlock, sound, rolling, darkShot } from './sound.js';
 import { drawMeter, TRAVEL } from './meter.js';
 
 const { scene, cam, renderer, cue, table, BED, OX, OZ, RX, RZ, gMain, gObj, gCue, ghost, setLine, floor, ballMesh, colOf } = S3;
@@ -85,7 +85,7 @@ function herTick(dt) {
   if (t >= 1.99) { const s = herShot; herShot = null; her.shot.pull = 0; shoot(s.aim, s.power, s.side, s.top); after(.45, () => her.relax()); }
 }
 function shoot(aim, power, side, top) {
-  const c = cueBall(); before = P.cloneBalls(balls); P.strike(c, aim, power, side, top, S.brk); ev = []; rollT = 0; clock = 0; phase = 'roll'; seenEv = 0; play('cue', P.speedOf(power, S.brk));
+  const c = cueBall(); before = P.cloneBalls(balls); P.strike(c, aim, power, side, top, S.brk); ev = []; rollT = 0; clock = 0; phase = 'roll'; seenEv = 0; play('cue', P.speedOf(power, S.brk), ear(c.x, c.z));
   try { if (S.turn === 'you') navigator.vibrate?.(12); } catch { } hint(''); after(S.turn === 'you' ? .3 : .5, () => { if (phase === 'roll') setCine('over'); });
 }
 let seenEv = 0;
@@ -224,9 +224,12 @@ async function enter(slide) {
     await new Promise(r => setTimeout(r, 900)); await new Promise(r => { introOn = { t: 0, r }; });
   }
   black.style.transition = 'none'; black.classList.add('on', 'card'); void black.offsetWidth; black.style.transition = ''; table.visible = floor.visible = true; her.hold = 1;
-  if (slide) { play('cue', 3); setTimeout(() => play('hit', 5), 260); setTimeout(() => play('hit', 2.4), 390); setTimeout(() => play('hit', 1.1), 610); setTimeout(() => play('pot', 2), 980); }   // a shot in the dark
-  await Promise.all([ready, new Promise(r => setTimeout(r, still ? 300 : 1900))]); title(); black.classList.remove('card'); setTimeout(() => black.classList.remove('on'), 350);
+  if (slide) darkShot();
+  await Promise.all([ready, new Promise(r => setTimeout(r, still ? 300 : slide ? 2700 : 1500))]); title(); black.classList.remove('card'); setTimeout(() => black.classList.remove('on'), 350);
 }
+
+// where a sound comes from, for someone standing at the camera
+const ear = (x, z) => { const d = tmp3.set(x, BED, z).sub(cam.position), l = d.length() || 1; return { pan: d.dot(tmp4.setFromMatrixColumn(cam.matrixWorld, 0)) / l * 1.5, d: l }; }, tmp3 = V(0, 0, 0), tmp4 = V(0, 0, 0);
 
 // ---------- every frame
 const q = new THREE.Quaternion(), ax = V(0, 0, 0);
@@ -235,8 +238,9 @@ function draw(dt) {
 }
 function frame(dt) {
   if (paused) dt = 0; T += dt; clock += dt;
-  if (introOn) { introOn.t += dt / 1.75; introK = Math.min(1, introOn.t); black.style.transition = 'none'; black.style.opacity = clamp((introK - .5) / .42, 0, 1); if (introK >= 1) { black.style.opacity = ''; black.classList.add('on'); introOn.r(); introOn = null; } }
-  if (phase === 'roll') { rollT += dt; let t = 0, d = 1; while (t < dt && (d = P.advance(balls, ev, clock))) t += d; for (; seenEv < ev.length; seenEv++) { const e = ev[seenEv]; play(e.k, e.v); if (e.k === 'pot') hud(); } if (!d && rollT > .5) rolled(); }
+  if (introOn) { introOn.t += dt / 1.75; introK = Math.min(1, introOn.t); $('#bg').style.backgroundPositionX = O.bg === 'app' && appBg.img ? '' : `${Math.round(4.6 * introK ** 3 / 2.55 * innerHeight / 2 / Math.tan(cam.fov * PI / 360) * .4)}px`; black.style.transition = 'none'; black.style.opacity = clamp((introK - .5) / .42, 0, 1); if (introK >= 1) { $('#bg').style.backgroundPositionX = ''; black.style.opacity = ''; black.classList.add('on'); introOn.r(); introOn = null; } }
+  if (phase === 'roll') { rollT += dt; let t = 0, d = 1; while (t < dt && (d = P.advance(balls, ev, clock))) t += d; for (; seenEv < ev.length; seenEv++) { const e = ev[seenEv]; play(e.k, e.v, e.k === 'pot' ? ear(P.POCKETS[e.p].x, P.POCKETS[e.p].z) : ear(e.x, e.z)); if (e.k === 'pot') hud(); } if (!d && rollT > .5) rolled(); }
+  { let e = 0; if (phase === 'roll' && !paused) for (const b of balls) if (b.s === 0) e += Math.hypot(b.vx, b.vz); rolling(e); }
   herTick(dt); for (const w of [...wait]) if ((w.t -= dt) <= 0) { wait.splice(wait.indexOf(w), 1); if (w.id === runId) w.fn(); }
   // she watches the ball that matters, or you
   const c = cueBall(); if (phase === 'roll' || phase === 'her') her.gazeTo.set(c.x, BED, c.z); else her.gazeTo.copy(cam.position); her.look = phase === 'intro' ? tmp.set(her.root.position.x + 9, 0, her.root.position.z) : phase === 'over' || cine === 'end' || phase === 'menu' ? cam.position : tmp.set(c.x, 0, c.z);

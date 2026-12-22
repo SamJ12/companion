@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.5 · Pool in the Room
+- The way into Pool Night is now a real camera move: the app's own 3D camera travels sideways past her, slowly and then faster, and the light behind her stays in its place in the room. Before, the finished picture was pushed off the screen.
+- Fix: every hit sounded chopped off. The recordings ended while still ringing. Each one now dies away by itself, the ball rings, and the room answers with echoes and a tail of about a second.
+- Sounds come from where they happen on the table: left, right, near or far. Rolling balls murmur on the cloth, and a potted ball rolls away under the table.
+- The shot heard in the dark rings out fully before the table opens.
+
 ## V6.10.4 · Smart Circles
 - The mood pill, Game on and the wardrobe now rest as three matching 44 px circles (beta/smart-circles.js). At launch the two pills open with their words, stay long enough to read, then roll up into their icons; starting to talk rolls them up early.
 - Mood: tap for its line, tap again for everything; left alone it goes back step by step. New words open the line by themselves.

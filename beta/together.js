@@ -46,14 +46,22 @@ function record(ev) {
   s.events = (s.events || []).filter(e => Date.now() - e.t < DAY).concat({ ...ev, t: Date.now() }).slice(-30);
   if (ev.kind === 'dance') s.danceEver = (s.danceEver || 0) + 1;
   if (ev.kind === 'pool') s.poolEver = (s.poolEver || 0) + 1;
+  // V6.12.3: finished matches (the last 20) and your longest run of wins, for the games menu
+  if (ev.kind === 'pool' && ev.winner) {
+    const m = e => ({ w: e.winner, l: e.level, n: e.you + e.her });
+    s.poolLog = (s.poolLog || s.events.slice(0, -1).filter(e => e.kind === 'pool' && e.winner).map(m)).concat(m(ev)).slice(-20);
+    let run = 0; for (const x of s.poolLog) { run = x.w === 'you' ? run + 1 : 0; s.poolRun = Math.max(s.poolRun || 0, run); }
+  }
   if (ev.kind === 'cards') {
     s.cardsEver = (s.cardsEver || 0) + 1;
     // V6.12.2: rounds won, all time (starts from what today's list still knows)
     const w = s.cardsWon || s.events.slice(0, -1).reduce((o, e) => { if (e.kind === 'cards' && e.winner in o) o[e.winner]++; return o; }, { you: 0, her: 0 });
     if (ev.winner in w) w[ev.winner]++;
     s.cardsWon = w;
+    s.cardsLast = { winner: ev.winner, you: ev.you, her: ev.her }; s.cardsBest = Math.max(s.cardsBest || 0, ev.you || 0);
   }
   save(s);
+  window.__daily?.event(ev);   // V6.12.3: today's tasks
 }
 
 // games start and end: the body gets the "dance" or "game" class while you are in one

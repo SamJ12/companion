@@ -1,7 +1,8 @@
 // V6.12.2 Glass Games (was the Game Hub, V6.7.1): the games badge in the top corner opens this menu over her blurred room.
 // Light: white glass cards with your scores. Dark: one game at a time, up close. Both share the same 3D objects
-// (src/hub/objects.js, loaded the first time you open it) and glide into each other. It follows the light of the scene;
-// the button at the top right switches it, and that is remembered.
+// (src/hub/objects.js, loaded the first time you open it) and glide into each other. V6.12.3: it always has the look
+// of the app's own menus, which comes from Settings › Scene (black: dark, white: light). Level, song and deck are picked in
+// the games themselves; here you see how the two of you are doing.
 // Games start the way they always did: the original games menu (#gmenu [data-g]) and window.__pool.
 
 const T_ = { Q: null, V: null, C: null };   // three's small math classes, once the objects are loaded
@@ -10,7 +11,6 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') || { matches: false };
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
 let hub, btn;
 
 const css = `
@@ -28,9 +28,9 @@ body.ghub.ghlight #stage{filter:blur(10px) saturate(1.2)}
 #stage{transition:filter .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
 body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){opacity:0!important;pointer-events:none!important}
 
-#ghub{position:fixed;inset:0;z-index:60;visibility:hidden;overflow:hidden;touch-action:none;font:400 15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;letter-spacing:-.011em;-webkit-user-select:none;user-select:none;color:var(--gi);--gi:#151517;--gs:#4e4e58;--gf:rgba(30,24,60,.07);--gt:#fff;--gc:#151517;--gci:#fff;--gr:rgba(255,255,255,.75)}
+#ghub{position:fixed;inset:0;z-index:60;visibility:hidden;overflow:hidden;touch-action:none;font:400 15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;letter-spacing:-.011em;-webkit-user-select:none;user-select:none;color:var(--gi);--gi:#151517;--gs:#4e4e58;--gf:rgba(30,24,60,.07);--gt:#fff;--gc:#151517;--gci:#fff;--gr:rgba(255,255,255,.75);--gl:rgba(30,24,60,.13)}
 #ghub.on{visibility:visible}#ghub:not(.on){display:none}
-#ghub.night{--gi:#fff;--gs:#b4b4bd;--gf:rgba(255,255,255,.09);--gt:rgba(255,255,255,.17);--gc:#fff;--gci:#0a0a0b;--gr:rgba(255,255,255,.1)}
+#ghub.night{--gi:#fff;--gs:#b4b4bd;--gf:rgba(255,255,255,.09);--gt:rgba(255,255,255,.17);--gc:#fff;--gci:#0a0a0b;--gr:rgba(255,255,255,.1);--gl:rgba(255,255,255,.13)}
 #ghub *{box-sizing:border-box}
 #ghub :is(h2,h3,p,b){margin:0;font-family:inherit;text-transform:none;text-shadow:none}
 #ghub button{font:inherit;letter-spacing:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
@@ -50,7 +50,7 @@ body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){
 .gh-lip b{display:block;font-size:26px;line-height:1.1;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 .gh-lip p{font-size:13.5px;line-height:1.35;color:var(--gs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gh-lip .gh-go{width:44px;height:44px;border-radius:50%;background:#151517;display:grid;place-items:center;flex:none}
-.gh-row>span{position:absolute;left:94px;right:18px;top:50%;transform:translateY(-50%)}
+.gh-row>span{position:absolute;left:94px;right:84px;top:50%;transform:translateY(-50%)}
 .gh-row b{font-size:16px;font-weight:600;letter-spacing:-.015em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .gh-pane{background:linear-gradient(170deg,rgba(255,255,255,.88),rgba(255,255,255,.5));will-change:clip-path,opacity;pointer-events:none}
 #ghub canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -63,15 +63,28 @@ body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){
 .gh-panel>*{will-change:transform,opacity}
 .gh-panel h2{font-size:33px;line-height:1.1;font-weight:600;letter-spacing:-.035em}
 .gh-stats{display:flex;justify-content:center;margin:13px 0 17px}
-.gh-stats div{flex:0 1 124px;min-width:0;font-size:14px;color:var(--gs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gh-stats div{flex:0 1 146px;min-width:0;font-size:14px;color:var(--gs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gh-stats b{display:block;height:32px;overflow:hidden;font-size:27px;line-height:32px;font-weight:500;letter-spacing:-.035em;color:var(--gi);font-variant-numeric:tabular-nums}
 .gh-stats b span{display:block}
-.gh-seg{position:relative;height:44px;border-radius:22px;background:var(--gf);margin-bottom:12px;overflow:hidden;transition:background .5s}
-.gh-seg>div{position:relative;display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x;border-radius:22px;overscroll-behavior:contain}
-.gh-seg>div::-webkit-scrollbar{display:none}
-.gh-seg i{position:absolute;left:0;top:4px;height:36px;width:40px;border-radius:18px;background:var(--gt);box-shadow:0 2px 8px rgba(30,20,70,.12);transition:transform .5s cubic-bezier(.3,1.25,.4,1),width .5s cubic-bezier(.3,1,.4,1),background .5s,opacity .3s}
-#ghub .gh-seg button{position:relative;flex:1 0 auto;max-width:180px;padding:0 13px;text-align:center;font-size:14px;font-weight:500;color:var(--gs);transition:color .3s;border-radius:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#ghub .gh-seg [aria-pressed=true]{color:var(--gi)}
+.gh-facts{margin:0 0 14px!important;padding:3px 16px!important;border-radius:20px;background:var(--gf);list-style:none;transition:background .5s}
+.gh-facts li{display:flex;align-items:center;justify-content:space-between;gap:14px;height:37px;margin:0;font-size:14.5px;color:var(--gs);white-space:nowrap}
+.gh-facts li+li{box-shadow:0 -.5px var(--gl)}
+.gh-facts span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gh-facts em{font-style:normal;font-weight:500;color:var(--gi);font-variant-numeric:tabular-nums;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gh-facts em small{font-size:14.5px;font-weight:400;color:var(--gs);margin-right:9px}
+.gh-row em{position:absolute;right:18px;top:50%;transform:translateY(-50%);display:flex;gap:5px}.gh-row em i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(30,24,60,.28)}.gh-row em i.on{background:#d80f2c;box-shadow:none}
+.gh-sub{margin:5px 0 14px!important;font-size:15px;color:var(--gs)}
+.gh-tasks{margin:0!important;padding:3px 14px!important;border-radius:24px;background:var(--gf);list-style:none;transition:background .5s;text-align:left}
+.gh-tasks li{margin:0;padding:0}.gh-tasks li+li{box-shadow:0 -.5px var(--gl)}
+#ghub .gh-tasks button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:7px 0;transition:opacity .2s}
+#ghub .gh-tasks button:active{opacity:.55}
+.gh-tasks i{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.6px var(--gl);transition:background .35s,box-shadow .35s,transform .6s cubic-bezier(.3,1.6,.4,1)}
+.gh-tasks i path{stroke:#fff;stroke-dasharray:16;stroke-dashoffset:16;transition:stroke-dashoffset .45s .12s cubic-bezier(.3,0,.2,1)}
+.gh-tasks .done i{background:#d80f2c;box-shadow:none}.gh-tasks .done i path{stroke-dashoffset:0}.gh-tasks .pop i{transform:scale(1.16)}
+.gh-tasks span{flex:1;min-width:0;font-size:15.5px;font-weight:500;line-height:1.28;text-wrap:balance;color:var(--gi);transition:color .5s}.gh-tasks .done span{color:var(--gs)}
+.gh-tasks small{display:block;height:3px;margin-top:6px;border-radius:2px;background:var(--gl);overflow:hidden}.gh-tasks u{display:block;height:100%;border-radius:2px;background:#d80f2c}
+.gh-tasks em{flex:none;font-style:normal;font-size:14px;color:var(--gs);font-variant-numeric:tabular-nums}
+.gh-all{display:flex;align-items:center;justify-content:space-between;padding:13px 16px 0;font-size:15px;color:var(--gs);text-align:left}.gh-all b{font-weight:600;color:var(--gi)}.gh-all small{font-size:15px;margin-left:8px;color:var(--gi)}
 .gh-note{min-height:44px;margin-bottom:12px!important;display:grid;place-items:center;font-size:16px;line-height:1.35;color:var(--gs);text-wrap:balance}
 #ghub .gh-cta{display:block;width:100%;height:56px;border-radius:28px;background:var(--gc);color:var(--gci);text-align:center;font-size:17px;font-weight:600;transition:background .5s,color .5s,scale .45s cubic-bezier(.3,1.4,.4,1)}
 #ghub .gh-cta:active{scale:.97;transition-duration:.5s,.5s,.12s}
@@ -84,8 +97,6 @@ body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){
 #ghub .gh-c{width:44px;height:44px;border-radius:50%;background:var(--gr);display:grid;place-items:center;transition:background .5s,scale .45s cubic-bezier(.3,1.4,.4,1);box-shadow:inset 0 0 0 .75px rgba(255,255,255,.25)}
 #ghub .gh-c:active{scale:.9}
 .gh-c svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.gh-sun *{transform-origin:12px 12px;transition:transform .7s cubic-bezier(.3,1.2,.4,1),opacity .4s}
-.gh-sun .m{transform:rotate(-70deg) scale(.3);opacity:0}.night .gh-sun .m{transform:none;opacity:1}.night .gh-sun .s{transform:rotate(80deg) scale(.3);opacity:0}
 .gh-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (prefers-reduced-motion:reduce){#ghub *,#gplay.ghb *,#gplay.ghb .gring::before{animation:none!important;transition:none!important}#stage{transition:none}}
 `;
@@ -96,12 +107,11 @@ const BLOB = new URL('./game-blob.webp?v=692', import.meta.url).href, BLOB_STILL
 const ICON = `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${BLOB_STILL}"><img class="gic" src="${BLOB}" alt="" width="34" height="34" decoding="async"></picture>`;
 
 /* ---------- what you two have played (everything here is saved by the games themselves) ---------- */
-const LEVELS = ['Easy', 'Medium', 'Hard'], DECKS = ['Animals', 'Food', 'Places', 'Things'], RANK = 'DCBAS';
+const RANK = 'DCBAS';
 const OURS = [{ id: 'glitter', n: 'Glitter Rush' }, { id: 'velvet', n: 'Velvet Groove' }, { id: 'starlight', n: 'Starlight Run' }];
 const charId = () => { try { return window.__betaChar?.() || 'shibu'; } catch { return 'shibu'; } };
 const charName = () => (document.querySelector('#cname')?.textContent || '').trim() || 'Her';
-const quest = () => { try { const q = window.__betaQuest?.(); return q?.text ? q : null; } catch { return null; } };
-const poolKey = () => 'pool:v1:' + charId();
+const today = () => { try { window.__betaQuest?.(); return window.__daily?.view() || null; } catch { return null; } };   // today's tasks (beta/daily.js)
 export function songs() { return [...OURS, ...read('cmp_rh_mine', []).map(m => ({ id: 'u_' + m.id, n: String(m.name || 'My song') }))]; }
 // your best grade for a song, and on which difficulty (the harder one if you have it twice)
 export function bestOf(id, B = read('cmp_rh_best', {})) {
@@ -109,21 +119,34 @@ export function bestOf(id, B = read('cmp_rh_best', {})) {
   for (const [k, d] of [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]) { const b = B?.[id + ':' + k]; if (b?.g && (!r || RANK.indexOf(b.g) >= RANK.indexOf(r.g))) r = { g: b.g, d, s: b.s || 0 }; }
   return r;
 }
-export function cardsWon(s = read('cmp_beta_together_' + charId(), {})) {
+export function cardsWon(s = {}) {
   return s.cardsWon || (s.events || []).reduce((o, e) => { if (e.kind === 'cards' && e.winner in o) o[e.winner]++; return o; }, { you: 0, her: 0 });
 }
+// Pool: the last match and your longest run. The table keeps the totals; the list of matches comes from beta/together.js.
+export function poolLog(s, total) {
+  const log = s.poolLog || (s.events || []).filter(e => e.kind === 'pool' && e.winner).map(e => ({ w: e.winner, l: e.level, n: e.you + e.her }));
+  let run = 0, best = s.poolRun || 0; for (const m of log) { run = m.w === 'you' ? run + 1 : 0; best = Math.max(best, run); }
+  const last = log.at(-1); return { last: last && last.n === total ? last : null, best };   // a match the list doesn't know: say nothing rather than something old
+}
+export function cardsLog(s) {
+  const all = (s.events || []).filter(e => e.kind === 'cards');
+  return { last: s.cardsLast || all.at(-1) || null, best: Math.max(s.cardsBest || 0, ...all.map(e => e.you || 0)) };
+}
 const lead = (you, her, who) => you === her ? 'All even' : you > her ? `You're ahead of ${who}` : `${who} is ahead`;
-const pick = read('cmp_beta_hub', {});   // { song, deck, mode }: what you chose last in this menu
-const keepPick = () => write('cmp_beta_hub', pick);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 function games() {
-  const who = charName(), P = read(poolKey(), {}), f = { you: 0, her: 0, ...P.frames }, lv = clamp(P.level ?? 1, 0, 2) | 0, L = songs(), B = read('cmp_rh_best', {}), c = cardsWon(), q = quest();
-  const on = Math.max(0, L.findIndex(s => s.id === pick.song)), b = bestOf(L[on].id, B), top = L.map(s => ({ ...s, b: bestOf(s.id, B) })).filter(s => s.b).sort((x, y) => RANK.indexOf(y.b.g) - RANK.indexOf(x.b.g) || y.b.s - x.b.s)[0];
+  const who = charName(), mem = read('cmp_beta_together_' + charId(), {}), f = { you: 0, her: 0, ...read('pool:v1:' + charId(), {}).frames }, n = f.you + f.her, p = poolLog(mem, n), B = read('cmp_rh_best', {}), c = cardsWon(mem), cl = cardsLog(mem), q = today();
+  const L = songs().map(s => ({ ...s, b: bestOf(s.id, B) })), did = L.filter(s => s.b).sort((x, y) => RANK.indexOf(y.b.g) - RANK.indexOf(x.b.g) || y.b.s - x.b.s), top = did[0];
+  const won = w => (w === 'you' ? 'You' : who) + ' won';
   return [
-    { id: 'pool', kind: 0, name: 'Pool Night', opts: LEVELS, on: lv, cta: f.you + f.her ? 'Rematch' : 'Play', stats: [[f.you, 'You'], [f.her, who]], lip: f.you + f.her ? [`${f.you} to ${f.her}`, lead(f.you, f.her, who)] : ['New', 'Your first match'] },
-    { id: 'dance', kind: 1, name: 'Dance Floor', opts: L.map(s => s.n), on, cta: 'Dance', stats: b ? [[b.g, 'Your best'], [b.d, 'Level']] : [['New', 'Not danced yet']], lip: top ? [top.b.g, top.n] : ['New', 'Your first dance'] },
-    { id: 'cards', kind: 2, name: 'Mind Cards', opts: DECKS, on: DECKS.indexOf(pick.deck), cta: 'Play', stats: [[c.you, 'You'], [c.her, who]], lip: c.you + c.her ? [`${c.you} to ${c.her}`, c.you === c.her ? 'All even' : c.you > c.her ? "You're ahead" : `${who} is ahead`] : ['New', 'Your first round'] },
-    q && { id: 'quest', kind: 3, name: "Today's challenge", note: q.text, cta: q.done ? 'Back to her' : 'Go for it', stats: [[q.done ? 'Done' : 'Open', 'Today'], ['+6', 'Bond']], row: [q.text, q.done ? 'Done today, +6 bond' : "Today's challenge, +6 bond"] }
+    { id: 'pool', kind: 0, name: 'Pool Night', cta: n ? 'Rematch' : 'Play', stats: [[f.you, 'You'], [f.her, who]], lip: n ? [`${f.you} to ${f.her}`, lead(f.you, f.her, who)] : ['New', 'Your first match'],
+      facts: n ? [p.last ? ['Last match', won(p.last.w), p.last.l && 'on ' + p.last.l] : ['Matches played', n], p.best > 1 ? ['Your longest run', plural(p.best, 'win')] : ['You win', Math.round(f.you / n * 100) + '% of the time']] : null, note: `Sink the 8 ball before ${who} does.` },
+    { id: 'dance', kind: 1, name: 'Dance Floor', cta: 'Dance', stats: top ? [[top.b.g, 'Best grade'], [mem.danceEver || 0, 'Dances with ' + who]] : [['New', 'Not danced yet']], lip: top ? [top.b.g, top.n] : ['New', 'Your first dance'],
+      facts: top ? [...did, ...L.filter(s => !s.b)].slice(0, 3).map(s => s.b ? [s.n, s.b.g, s.b.d] : [s.n, 'Not yet']) : null, note: 'Hit the beat with her. An S is the best you can get.' },
+    { id: 'cards', kind: 2, name: 'Mind Cards', cta: 'Play', stats: [[c.you, 'You'], [c.her, who]], lip: c.you + c.her ? [`${c.you} to ${c.her}`, c.you === c.her ? 'All even' : c.you > c.her ? "You're ahead" : `${who} is ahead`] : ['New', 'Your first game'],
+      facts: cl.last ? [['Last game', cl.last.winner === 'you' || cl.last.winner === 'her' ? won(cl.last.winner) : 'A draw', `${cl.last.you} to ${cl.last.her}`], cl.best ? ['Your best score', plural(cl.best, 'point')] : ['Games played', mem.cardsEver || 1]] : mem.cardsEver ? [['Games played', mem.cardsEver]] : null, note: 'Guess her card with yes-or-no questions.' },
+    q && { id: 'quest', kind: 3, name: 'Today', today: q, stats: [], row: ["Today's tasks", q.all ? 'All done. See you tomorrow' : `${q.done} of ${q.tasks.length} done`] }
   ].filter(Boolean);
 }
 
@@ -137,8 +160,8 @@ function upgradeButton() {
   refreshDot();
 }
 function refreshDot() {
-  const q = quest(), dot = btn?.querySelector('.gdot');
-  if (dot) dot.hidden = !(q && !q.done);
+  const q = today(), dot = btn?.querySelector('.gdot');
+  if (dot) dot.hidden = !(q && !q.all);
   const m = btn?.querySelector('.gtx .m'), t = (q ? 4 : 3) + ' to choose'; if (m && m.textContent !== t) m.textContent = t;
 }
 
@@ -154,6 +177,7 @@ const dark = new Spring(0, 60, 1);      // 0 light, 1 dark
 const pos = new Spring(0, 130, .92);    // which game is in front
 const show = new Spring(0, 62, 1);      // 0 closed, 1 open
 const lookX = new Spring(0, 40, 1), lookY = new Spring(0, 40, 1); // the whole menu leans a little toward your finger
+const heart = new Spring(0, 26, .8);   // how full it is
 const fan = new Spring(1, 120, .55), flip = new Spring(0, 62, .82), glint = new Spring(0, 14, 1);
 const O = [0, 1, 2, 3].map(i => ({
   i, enter: new Spring(0, 62 - i * 4, .88), press: new Spring(0, 260, .8), tx: new Spring(0, 170, .72), ty: new Spring(0, 170, .72), up: new Spring(0, 80, .86), z: new Spring(0, 150, .55), pulse: new Spring(1, 210, .38),
@@ -169,7 +193,7 @@ function build() {
   hub.id = 'ghub'; hub.setAttribute('role', 'dialog'); hub.setAttribute('aria-modal', 'true'); hub.setAttribute('aria-label', 'Games'); hub.setAttribute('aria-hidden', 'true');
   hub.innerHTML = `<div class="gh-veil l"></div><div class="gh-veil d"></div><div class="gh-in"><div class="gh-lay" id="ghbacks"></div><div class="gh-lay gh-pane"></div><canvas aria-hidden="true"></canvas><div class="gh-lay" id="ghlips" style="pointer-events:none"></div><div class="gh-edge l"></div><div class="gh-edge r"></div>
 <div class="gh-lay gh-foc"><div id="ghpanels"></div><div class="gh-dots"></div></div>
-<div class="gh-bar"><button class="gh-c" data-x aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><p>Games<span class="gh-lv"></span></p><button class="gh-c" data-mode aria-label="Light or dark menu"><svg class="gh-sun" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><g class="s"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.8v1.8M12 19.4v1.8M2.8 12h1.8M19.4 12h1.8M5.5 5.5l1.3 1.3M17.2 17.2l1.3 1.3M18.5 5.5l-1.3 1.3M6.8 17.2l-1.3 1.3"/></g><path class="m" d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg></button></div><p class="gh-sr" aria-live="polite"></p></div>`;
+<div class="gh-bar"><button class="gh-c" data-x aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><p>Games<span class="gh-lv"></span></p><span style="width:44px"></span></div><p class="gh-sr" aria-live="polite"></p></div>`;
   document.body.append(hub);
   room = document.createElement('div'); room.id = 'ghroom'; document.querySelector('#stage')?.before(room);   // a white room behind her for the light menu, whatever the scene
   pane = $('.gh-pane'); edges = $$('.gh-edge'); bar = $('.gh-bar'); veilL = $('.gh-veil.l'); veilD = $('.gh-veil.d'); dotBox = $('.gh-dots'); canvas = $('canvas'); inner = $('.gh-in');
@@ -178,18 +202,16 @@ function build() {
 function fill() {
   G = games();
   $('#ghbacks').innerHTML = G.map((g, i) => `<button class="gh-card" data-i="${i}" aria-label="${esc(g.name)}">${g.row ? '' : `<h3>${esc(g.name)}</h3>`}</button>`).join('');
-  $('#ghlips').innerHTML = G.map((g, i) => g.row ? `<div class="gh-lip gh-row"><span><b>${esc(g.row[0])}</b><p>${esc(g.row[1])}</p></span></div>` : `<div class="gh-lip"><div><span><b>${esc(g.lip[0])}</b><p>${esc(g.lip[1])}</p></span>${i ? '' : PLAY}</div></div>`).join('');
-  $('#ghpanels').innerHTML = G.map((g, i) => `<section class="gh-panel" data-i="${i}" aria-label="${esc(g.name)}"><h2>${esc(g.name)}</h2><div class="gh-stats">${stats(g)}</div>${g.opts ? `<div class="gh-seg"><div><i></i>${g.opts.map((o, k) => `<button data-k="${k}" aria-pressed="${k === g.on}">${esc(o)}</button>`).join('')}</div></div>` : `<p class="gh-note">${esc(g.note)}</p>`}<button class="gh-cta">${esc(g.cta)}</button></section>`).join('');
+  $('#ghlips').innerHTML = G.map((g, i) => g.row ? `<div class="gh-lip gh-row"><span><b>${esc(g.row[0])}</b><p>${esc(g.row[1])}</p></span><em>${g.today.tasks.map(t => `<i${t.done ? ' class="on"' : ''}></i>`).join('')}</em></div>` : `<div class="gh-lip"><div><span><b>${esc(g.lip[0])}</b><p>${esc(g.lip[1])}</p></span>${i ? '' : PLAY}</div></div>`).join('');
+  $('#ghpanels').innerHTML = G.map((g, i) => g.today ? tasks(g, i) : `<section class="gh-panel" data-i="${i}" aria-label="${esc(g.name)}"><h2>${esc(g.name)}</h2><div class="gh-stats">${stats(g)}</div>${g.facts ? `<ul class="gh-facts">${g.facts.map(([a, b, small]) => `<li><span>${esc(a)}</span><em>${small ? `<small>${esc(small)}</small>` : ''}${esc(b)}</em></li>`).join('')}</ul>` : `<p class="gh-note">${esc(g.note)}</p>`}<button class="gh-cta">${esc(g.cta)}</button></section>`).join('');
   dotBox.innerHTML = G.map((g, i) => `<button data-i="${i}" aria-label="${esc(g.name)}"><i></i></button>`).join('');
   backs = $$('.gh-card'); lips = $$('.gh-lip'); panels = $$('.gh-panel'); dots = $$('.gh-dots i');
   const lv = (document.querySelector('#lv')?.textContent || '').trim(); $('.gh-lv').textContent = lv ? 'Level ' + lv : charName();
 }
+// the heart's window: today's four tasks, ticked off by the app. Tap one to start it
+const tasks = (g, i) => { const q = g.today, tick = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.4 8.6l3 3 6.2-7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return `<section class="gh-panel" data-i="${i}" aria-label="Today's tasks"><h2>Today with ${esc(charName())}</h2><p class="gh-sub">${q.all ? 'Her heart is full. New ones tomorrow.' : 'Every task fills her heart a little more.'}</p><ul class="gh-tasks">${q.tasks.map((t, k) => `<li><button data-t="${k}"${t.done && t.shown ? ' class="done"' : ''} aria-label="${esc(t.t)}${t.done ? ', done' : ''}"><i>${tick}</i><span>${esc(t.t)}${t.n > 1 && !t.done ? `<small><u style="width:${Math.round(t.p / t.n * 100)}%"></u></small>` : ''}</span><em>${t.n > 1 && !t.done ? `${t.p} of ${t.n}` : `+${t.xp} XP`}</em></button></li>`).join('')}</ul><div class="gh-all"><span>${q.all ? 'All four done' : 'Do all four'}${q.all && q.streak > 1 ? `<small>${q.streak} days in a row</small>` : !q.all && q.streak ? `<small>for day ${q.streak + 1} in a row</small>` : ''}</span><b>+${q.bonus} XP</b></div></section>`; };
 const stats = g => g.stats.map(([v, l]) => `<div><b><span>${esc(v)}</span></b>${esc(l)}</div>`).join('');
-function thumb(i) {
-  const t = panels[i]?.querySelector('.gh-seg i'), b = panels[i]?.querySelector('[aria-pressed=true]'); if (!t) return; if (!b) { t.style.opacity = 0; return; }
-  t.style.opacity = 1; t.style.width = b.offsetWidth - 8 + 'px'; t.style.transform = `translateX(${b.offsetLeft + 4}px)`;
-  const s = t.parentNode; s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: calm.matches || !hub.classList.contains('on') ? 'auto' : 'smooth' });
-}
 // text slides up to its new value
 function roll(el, v) {
   v = String(v); if (!el || el.textContent === v) return; if (calm.matches || !el.animate) { el.textContent = v; return; }
@@ -199,7 +221,7 @@ function roll(el, v) {
 }
 
 /* ---------- layout ---------- */
-let W = 1, H = 1, slots = [], F = { x: 0, y: 0, R: 1 };
+let W = 1, H = 1, slots = [], Fs = [], F = { x: 0, y: 0, R: 1 };
 function layout() {
   W = inner.clientWidth; H = inner.clientHeight; if (!W || !H || !G.length) return; world?.size(W, H);
   const cs = getComputedStyle(bar), st = parseFloat(cs.top) - 12 || 0, sb = parseFloat(getComputedStyle(dotBox).bottom) - 6 || 0;
@@ -211,14 +233,13 @@ function layout() {
   slots[0].o = [W - m - R0 * 1.02 - 10, top + big * .43, R0];
   slots[1].o = [m + half / 2, top + big + g + 46 + R1, R1]; slots[2].o = [m + half * 1.5 + g, top + big + g + 46 + R1, R1 * 1.13];
   if (q) slots[3].o = [m + 48, slots[3].y + row / 2, row * .33];
-  const ph = Math.max(...panels.map(p => p.offsetHeight)) + 46 + sb, a = H - ph - 66 - st;
-  F = { x: W / 2, y: st + 62 + a * .5, R: Math.max(40, Math.min(a * .4, W * .345)) };
-  panels.forEach((p, i) => thumb(i));
+  // each object gets the room its own words leave
+  Fs = panels.map(p => { const a = H - p.offsetHeight - 46 - sb - 66 - st; return { x: W / 2, y: st + 62 + a * .5, R: Math.max(34, Math.min(a * .4, W * .345)) }; }); F = Fs[0];
 }
 
 /* ---------- the 3D objects: loaded once, their graphics memory given back when a game starts ---------- */
 let lib = null, world = null, drop = 0;
-const load = () => lib ||= import('./hub/objects.js?v=61202').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
+const load = () => lib ||= import('./hub/objects.js?v=61203').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
 async function wake() {
   clearTimeout(drop); const m = await load(); if (!m) return;
   if (!T_.Q) { T_.Q = m.Quaternion; T_.V = m.Vector3; T_.C = m.Color; tools(); }
@@ -226,7 +247,6 @@ async function wake() {
   if (!world) {
     try { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); canvas.replaceWith(c); canvas = c; world = m.createWorld(c); } catch (e) { console.warn('game menu 3D', e); world = null; return; }
     O.forEach((o, i) => { o.it = world.items[i]; o.q ||= o.it.rest.clone(); o.w ||= new T_.V(); }); flip.set(0); fan.set(1);
-    if (pick.deck && DECKS.includes(pick.deck)) flip.set(world.items[2].show(DECKS.indexOf(pick.deck)));
   }
   layout();
 }
@@ -239,7 +259,7 @@ const say = t => { $('.gh-sr').textContent = t; };
 async function openMenu(byKey) {
   if (hub.classList.contains('on') || document.body.matches('.game,.dance,.dancepick,.paged,.carded,.poolgo')) return;
   after = null; const prev = was; fill(); was = G;
-  isDark = pick.mode ? pick.mode === 'dark' : sceneDark();
+  isDark = sceneDark();
   hub.style.setProperty('--white', sceneDark() && document.querySelector('#scene')?.dataset.s === 'custom' ? .84 : .42);
   hub.classList.toggle('night', isDark); hub.classList.add('on'); hub.setAttribute('aria-hidden', 'false'); btn.setAttribute('aria-expanded', 'true');
   document.body.classList.add('ghub'); document.body.classList.toggle('ghlight', !isDark);
@@ -251,9 +271,15 @@ async function openMenu(byKey) {
   await Promise.race([wake(), new Promise(r => setTimeout(r, 1200))]);   // the cards never wait long for the objects
   if (!hub.classList.contains('on') || !show.to) return;
   O.forEach((o, k) => setTimeout(() => { if (show.to) o.enter.to = 1; }, calm.matches ? 0 : k * 75));
+  const q = G.find(g => g.today)?.today, qi = G.findIndex(g => g.today), full = n => q ? n / q.tasks.length : 0;
+  if (q) {   // tasks done since you last looked are ticked off in front of you, and the heart fills up to them
+    const fresh = q.tasks.map((t, k) => t.done && !t.shown ? k : -1).filter(k => k >= 0), before = q.done - fresh.length; heart.set(level(full(before)));
+    let told = false; const tell = () => { if (told) return; told = true; fresh.forEach((k, n) => setTimeout(() => { const b = panels[qi]?.querySelector(`[data-t="${k}"]`); if (!b) return; b.classList.add('done', 'pop'); setTimeout(() => b.classList.remove('pop'), 260); heart.to = level(full(before + n + 1)); O[3].pulse.d += 2.6; }, 350 + n * 420)); window.__daily?.seen(); };
+    if (fresh.length) { heart.wait = setInterval(() => { if (!hub.classList.contains('on')) return clearInterval(heart.wait); if (told || !show.to) return clearInterval(heart.wait); if (open.v > .8 && Math.abs(pos.v - qi) < .1) { clearInterval(heart.wait); tell(); } }, 120); setTimeout(() => { if (open.to < .5 && !told) heart.to = level(full(q.done)); }, 1300); }
+  }
   // what changed since you last looked rolls to its new value in front of you
   if (prev && prev.map(g => g.id).join() === G.map(g => g.id).join()) G.forEach((g, i) => {
-    const o = prev[i]; if (o.name !== g.name || o.stats.length !== g.stats.length || g.id === 'quest' && o.note !== g.note || o.stats.some((x, k) => x[1] !== g.stats[k][1])) return;
+    const o = prev[i]; if (o.name !== g.name || o.stats.length !== g.stats.length || g.today || o.stats.some((x, k) => x[1] !== g.stats[k][1])) return;
     const els = [...panels[i].querySelectorAll('.gh-stats span')]; g.stats.forEach(([v], k) => { if (o.stats[k][0] !== v) { els[k].textContent = o.stats[k][0]; setTimeout(() => roll(els[k], v), 1100); } });
     if (g.lip && o.lip[0] !== g.lip[0]) { const b = lips[i].querySelector('b'); b.textContent = o.lip[0]; setTimeout(() => roll(b, g.lip[0]), 1100); }
   });
@@ -274,54 +300,43 @@ function openGame(i) { pos.set(i); open.to = 1; O[G[i].kind].z.d += 260; backs.f
 function closeGame() { open.to = 0; pos.to = Math.round(clamp(pos.to, 0, G.length - 1)); backs.forEach(b => b.tabIndex = 0); }
 function setDark(d) {
   isDark = d; dark.to = d ? 1 : 0; hub.classList.toggle('night', d); document.body.classList.toggle('ghlight', !d);
-  if (d === sceneDark()) delete pick.mode; else pick.mode = d ? 'dark' : 'light'; keepPick();
   if (d) { if (open.to < .5) openGame(Math.round(clamp(pos.v, 0, G.length - 1))); } else closeGame();
 }
+const level = f => f <= 0 ? 0 : f >= 1 ? 1 : .1 + .8 * f;   // a little up from the tip, a little below the top until it's full
 const go = i => { pos.to = clamp(i, 0, G.length - 1); say(G[pos.to].name); };
 
+let deck = -1;
 // each object answers a touch in its own way; hx, hy say where it was hit
 function poke(i, hx = .3, hy = .1, f = 1) {
   const o = O[G[i].kind]; if (!o.w) return; o.free = 0;
   if (o.i === 0) { o.z.d -= 900 * f; o.w.x += -hy * 9 * f; o.w.y += hx * 9 * f + 2.4; }
   if (o.i === 1) { o.w.y += 9 * f; o.z.d -= 260 * f; glint.d += 6; }
-  if (o.i === 2) { fan.d += 9 * f; o.w.y += hx * 5; o.w.x += -hy * 5; o.z.d += 300 * f; }
+  if (o.i === 2) { if (o.it) flip.to = o.it.show(deck = (deck + 1) % 4); fan.d += 9 * f; o.w.y += hx * 5; o.w.x += -hy * 5; o.z.d += 300 * f; }
   if (o.i === 3) { o.pulse.d += 4.2 * f; setTimeout(() => o.pulse.d += 3 * f, 170); o.w.y += hx * 3; }
 }
-function choose(i, k) {
-  const g = G[i]; if (g.on === k) return; g.on = k; panels[i].querySelectorAll('[data-k]').forEach((b, n) => b.setAttribute('aria-pressed', n === k)); thumb(i); const o = O[g.kind];
-  if (g.id === 'pool') { write(poolKey(), { ...read(poolKey(), {}), level: k }); if (o.w) { o.free = 0; o.w.y += [5, 9, 15][k]; o.z.d -= 250; } }
-  if (g.id === 'dance') {
-    pick.song = songs()[k]?.id; keepPick(); const n = games()[i], box = panels[i].querySelector('.gh-stats'), els = box.querySelectorAll('span');
-    if (n.stats.length === g.stats.length) n.stats.forEach(([v], x) => roll(els[x], v)); else { box.innerHTML = stats(n); box.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); }
-    g.stats = n.stats; if (o.w) o.w.y += 8; glint.d += 5;
-  }
-  if (g.id === 'cards') { pick.deck = DECKS[k]; keepPick(); if (o.it) flip.to = o.it.show(k); fan.d += 4; }
-}
-
 /* ---------- starting a game: its object takes off, the menu clears, and you're in ---------- */
 let busy = false;
 function start(i) {
   if (busy) return; busy = true; const g = G[i], o = O[g.kind];
   try { window.__voice?.unlock?.(); } catch { }   // inside your tap: iPhones only let sound start from one
-  if (g.id !== 'quest') { o.up.to = -H * 1.1; if (o.w) o.w.x -= o.i === 2 ? 2 : 9; o.free = 0; if (o.i === 1) glint.d += 8; } else poke(i, 0, 0, 1);
+  o.up.to = -H * 1.1; if (o.w) o.w.x -= o.i === 2 ? 2 : 9; o.free = 0; if (o.i === 1) glint.d += 8;
   setTimeout(() => closeMenu(() => launch(g)), calm.matches ? 0 : 420);
 }
+// a task: straight to its game, or back to her with the words in the message field
+function doTask(i, k) {
+  const t = G[i].today.tasks[k]; if (!t || busy) return; if (t.done) { poke(i, 0, 0, .8); return; }
+  if (t.go === 'any') { const n = G.findIndex(g => g.id !== 'quest' && (g.id !== 'cards' || !t.id.startsWith('mix_win'))); go(n < 0 ? 0 : n); return; }
+  busy = true; try { window.__voice?.unlock?.(); } catch { } poke(i, 0, 0, .6); setTimeout(() => closeMenu(() => launch({ id: t.go, hint: t.t })), calm.matches ? 0 : 260);
+}
 function launch(g) {
-  if (g.id === 'quest') { document.querySelector('#msg')?.focus(); return; }
+  if (g.id === 'talk') { const m = document.querySelector('#msg'); if (!m) return; const was = m.placeholder; if (g.hint) { m.placeholder = g.hint; m.addEventListener('blur', () => { if (m.placeholder === g.hint) m.placeholder = was; }, { once: true }); } m.focus(); return; }
+  if (g.id === 'wardrobe') { document.querySelector('#wardbtn')?.click(); return; }
   if (g.id === 'pool') { window.__pool?.open(); return; }
   document.querySelector(`#gmenu [data-g="${g.id}"]`)?.click();
-  if (g.id === 'cards' && g.on >= 0) take(12e3, () => {   // the deck you picked here is dealt as soon as she asks
-    if (!document.body.classList.contains('game')) return null; const p = document.querySelector('#gpick.on'), b = p?.querySelector(`[data-deck="${DECKS[g.on]}"]`); if (!b) return false; b.click(); return b.classList.contains('on');
-  }, 700);
-  if (g.id === 'dance') take(3e3, () => {   // the covers glide to the song you picked here
-    const f = document.querySelector('#rhpick.on #rflow'); if (!f?.children.length) return false; const key = k => f.dispatchEvent(new KeyboardEvent('keydown', { key: k })); for (let k = 0; k < 40; k++) key('ArrowLeft'); for (let k = 0; k < g.on; k++) key('ArrowRight'); return true;
-  });
 }
-// try every so often until it works; null stops it
-function take(ms, f, first = 0) { const t0 = Date.now(), go = () => { const r = f(); if (r || (r === null && Date.now() - t0 > 2e3) || Date.now() - t0 > ms) return; setTimeout(go, 160); }; setTimeout(go, first); }
 
 /* ---------- touch ---------- */
-let P = null;
+let P = null, dragged = 0;
 const at = e => { const r = inner.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 function aim(i, x, y) { const s = slots[i], o = O[G[i].kind]; o.tx.to = clamp((x - s.x) / s.w * 2 - 1, -1, 1); o.ty.to = clamp((y - s.y) / s.h * 2 - 1, -1, 1); }
 let qd, ax;
@@ -329,7 +344,7 @@ function turn(o, dx, dy) { if (!o.q) return; ax.set(dy, dx, 0); const a = ax.len
 function touch() {
   hub.addEventListener('pointerdown', e => {
     if (P || busy || !show.to || e.button > 0) return; const [x, y] = at(e); lookX.to = clamp(x / W * 2 - 1, -1, 1); lookY.to = clamp(y / H * 2 - 1, -1, 1);
-    if (e.target.closest('.gh-bar button,.gh-seg,.gh-cta,.gh-dots')) return;
+    if (e.target.closest('.gh-bar button,.gh-cta,.gh-dots')) return;
     P = { id: e.pointerId, x, y, lx: x, ly: y, t: performance.now(), vx: 0, vy: 0, moved: false, mode: '', p0: pos.v };
     if (open.to < .5) { const c = e.target.closest('.gh-card'); if (!c) { P.mode = 'none'; return; } P.i = +c.dataset.i; P.mode = 'card'; O[G[P.i].kind].press.to = 1; aim(P.i, x, y); }
     else { P.mode = 'focus'; P.i = Math.round(clamp(pos.v, 0, G.length - 1)); if (Math.hypot(x - F.x, y - F.y) < F.R * 1.1) { P.hit = [(x - F.x) / F.R, (F.y - y) / F.R]; O[G[P.i].kind].press.to = .5; } }
@@ -345,7 +360,7 @@ function touch() {
     if (P.mode === 'pull') { open.held = true; open.v = clamp(1 - ty / (H * .62), 0, 1.04); }
   });
   const lift = e => {
-    if (!P || e.pointerId !== P.id) return; const p = P; P = null; if (performance.now() - p.t > 90) p.vx = p.vy = 0;
+    if (!P || e.pointerId !== P.id) return; const p = P; P = null; if (p.moved) dragged = performance.now(); if (performance.now() - p.t > 90) p.vx = p.vy = 0;
     if (e.pointerType !== 'mouse') { lookX.to = 0; lookY.to = 0; }
     if (p.mode === 'none' || !G[p.i]) return; const o = O[G[p.i].kind]; o.press.to = 0; o.tx.to = o.ty.to = 0;
     if (o.hold) { o.hold = false; o.free = 0; o.w?.set(clamp(p.vy / o.R, -22, 22), clamp(p.vx / o.R, -22, 22), 0); if (o.i === 1) glint.d += Math.min(7, Math.abs(p.vx) / 160); if (o.i === 2) fan.d += Math.min(7, Math.abs(p.vx) / 200); }
@@ -360,10 +375,11 @@ function touch() {
   hub.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || busy) return;
     if ('x' in b.dataset) return open.to > .5 && !isDark ? closeGame() : closeMenu();
-    if ('mode' in b.dataset) return setDark(!isDark);
     if (b.classList.contains('gh-card')) { if (e.detail === 0) openGame(+b.dataset.i); return; }
     if (b.closest('.gh-dots')) return go(+b.dataset.i);
-    const p = b.closest('.gh-panel'); if (!p) return; if (b.classList.contains('gh-cta')) start(+p.dataset.i); else choose(+p.dataset.i, +b.dataset.k);
+    if (performance.now() - dragged < 120) return;   // that was a swipe
+    if (b.dataset.t != null) return doTask(+b.closest('.gh-panel').dataset.i, +b.dataset.t);
+    const p = b.closest('.gh-panel'); if (!p) return; start(+p.dataset.i);
   });
   addEventListener('keydown', e => {
     if (!hub.classList.contains('on') || !show.to) return; if (e.key === 'Escape') { e.stopPropagation(); return open.to > .5 && !isDark ? closeGame() : closeMenu(); }
@@ -372,8 +388,8 @@ function touch() {
 }
 
 /* ---------- every frame ---------- */
-let err, qa, qb, X, Y, Z, axisY, axisR, shL, shD, hue, tint;
-function tools() { const { Q, V, C } = T_; [err, qa, qb, qd] = [0, 0, 0, 0].map(() => new Q()); [ax, axisY, axisR] = [0, 0, 0].map(() => new V()); X = new V(1, 0, 0); Y = new V(0, 1, 0); Z = new V(0, 0, 1); shL = new C(0x1d1640); shD = new C(0); hue = [0xf3f1fb, 0xffe4ec, 0xd9e8ff].map(c => new C(c)); tint = hue[0].clone(); }
+let err, qa, qb, X, Y, Z, axisY, axisR, shL, shD;
+function tools() { const { Q, V, C } = T_; [err, qa, qb, qd] = [0, 0, 0, 0].map(() => new Q()); [ax, axisY, axisR] = [0, 0, 0].map(() => new V()); X = new V(1, 0, 0); Y = new V(0, 1, 0); Z = new V(0, 0, 1); shL = new C(0x1d1640); shD = new C(0); }
 function physics(h) {
   for (const s of springs) s.step(h);
   for (const o of O) {
@@ -390,6 +406,7 @@ function physics(h) {
 const vis = (e, on) => { const v = on ? 'visible' : 'hidden'; if (e.style.visibility !== v) e.style.visibility = v; };
 function paint(t) {
   const p = open.v, p1 = clamp(p), d = clamp(dark.v), still = calm.matches ? 0 : 1, lx = lookX.v + Math.sin(t * .31) * .16 * still, ly = lookY.v + Math.cos(t * .24) * .16 * still, front = Math.round(clamp(pos.v, 0, G.length - 1)), sv = clamp(show.v), first = O[G[0].kind];
+  F = Fs[front] || F;
   veilL.style.opacity = room.style.opacity = (sv * (1 - d)).toFixed(3); veilD.style.opacity = (sv * d).toFixed(3);
   // glass cards
   const away = clamp(p * 1.7);
@@ -415,11 +432,12 @@ function paint(t) {
   bar.style.opacity = clamp(sv * 1.4 - .3).toFixed(3);
 }
 function objects(t, p, p1, d, lx, ly, still, front) {
+  O[3].it.fill.value = clamp(heart.v); O[3].it.wave.value = t * 1.3 * still + heart.d * 2;
   O[2].it.pose(fan.v + O[2].press.v * .3 + p1 * .12, flip.v);
-  const dg = G.findIndex(g => g.id === 'dance'); tint.lerp(hue[Math.max(0, G[dg].on) % 3], .05); O[1].it.mirror.color.copy(tint);
+  const dg = G.findIndex(g => g.id === 'dance');
   O.forEach(o => {
     const i = G.findIndex(g => g.kind === o.i), sh = o.it.shadow; if (i < 0) { o.it.g.visible = sh.visible = false; return; }
-    const [gx, gy, gR] = slots[i].o, k = i - pos.v, ak = Math.abs(k), near = 1 - clamp(ak), me = i === front, en = o.enter.v;
+    const F = Fs[i], [gx, gy, gR] = slots[i].o, k = i - pos.v, ak = Math.abs(k), near = 1 - clamp(ak), me = i === front, en = o.enter.v;
     const fx = F.x + Math.sign(k) * (1 - Math.exp(-ak * 1.5)) * W * .66, fR = F.R * mix(.5, o.i === 2 ? 1.1 : 1, ease(near)), arc = me ? Math.sin(p1 * Math.PI) : 0, bob = Math.sin(t * .9 + i * 1.7) * still;
     const R = Math.max(1, mix(gR, fR, p) * (1 + o.press.v * .045) * o.pulse.v * mix(.6, 1, clamp(en, 0, 1.1)) * (me ? 1 : 1 - Math.sin(p1 * Math.PI) * .6));
     const x = mix(gx, fx, p) + lx * mix(5, 9, p1) + o.tx.v * 5, y = mix(gy, F.y + (1 - near) * F.R * .1, p) + ly * mix(5, 7, p1) + o.ty.v * 5 + bob * mix(1.3, 3.2, p1) - arc * 12 + (1 - en) * mix(150, H * .8, p1) + o.up.v;
@@ -457,6 +475,9 @@ function install() {
   }, true);
   btn.addEventListener('pointerdown', () => { load(); }, { passive: true });
   setInterval(refreshDot, 4000);
+  // the scene changed while the menu is open: it changes with it
+  new MutationObserver(() => { if (hub.classList.contains('on') && show.to && sceneDark() !== isDark) setDark(sceneDark()); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tone'] });
+  try { localStorage.removeItem('cmp_beta_hub'); } catch { }   // V6.12.2 kept picks and a look of its own here
   // fetched ahead once the app has been quiet for a while, so the first opening is instant
   setTimeout(() => (window.requestIdleCallback || (f => setTimeout(f, 500)))(() => { load(); }), 15e3);
   window.__hub = { open: openMenu, close: closeMenu, step, get state() { return { open: open.v, pos: pos.v, dark: dark.v, world: !!world, games: G }; }, stop() { cancelAnimationFrame(raf); } };

@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.12.3 · Full Heart
+- The heart in the games menu opens today's tasks: four a day with each character, from a list of 120 (pool, dance, Mind Cards, talking, things to do in her world). The app ticks them off by itself and the heart fills with red. Tap a task to start it. New ones at midnight, nothing from the last days again.
+- Tasks bring 3, 5 or 8 XP, all four together 10 more, and up to 20 for days in a row. Points and a small note arrive once you are back with her.
+- Talking tasks: her reply already carries a hidden rating of your message, now it also notes when a message did a task (no extra AI request); a word check catches what she misses. The first one is also her challenge on the relationship page. Romance tasks only for adult characters with it on, never for Shibu.
+- The games menu always has the look of the app's own menus (Settings, Scene): black is dark, white is light. The switch in the corner is gone.
+- Level, song and deck are picked in the games only. In their place: last match and longest run in pool, your best songs with grade and level, last game and best score in Mind Cards.
+- Files: beta/daily.js, beta/game-hub.js. Tests: beta/tests/daily.mjs, game-hub.mjs. Branch: beta-v6.12.3-full-heart. To go back: V6.12.2.
+
 ## V6.12.2 · Glass Games
 - The games menu is new. White glass cards over her blurred room in light, one game at a time in dark. It follows the light of your scene; the button at the top right switches it and is remembered.
 - An 8-ball, a mirror ball, cards and a heart in live 3D (src/hub/objects.js, made in code). Drag to spin, tap to open, swipe between games, pull down to close.

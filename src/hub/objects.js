@@ -79,8 +79,17 @@ export function createWorld(canvas) {
       const x = d.x * a, y = d.y * a, z = d.z * a, e = .15;   /* a wide step: soft, even reflections */ p.setXYZ(i, x * .88, (y - .1) * .88, z * .88);
       d.set(F(x + e, y, z) - F(x - e, y, z), F(x, y + e, z) - F(x, y - e, z), F(x, y, z + e) - F(x, y, z - e)); if (d.lengthSq() < 1e-14) d.set(x, y, z); d.normalize(); n.setXYZ(i, d.x, d.y, d.z);
     }
-    g.add(new T.Mesh(geo, phys({ color: 0xd80f2c, roughness: .3, clearcoat: 1, clearcoatRoughness: .15 }, M, env, .92)));
-    return { g, M, rest: new T.Quaternion().setFromEuler(new T.Euler(.06, -.36, 0)) };
+    // it fills from below, like a glass: pale porcelain above the line, red under it
+    const fill = { value: 1 }, wave = { value: 0 }, m = phys({ color: 0xffffff, roughness: .3, clearcoat: 1, clearcoatRoughness: .15 }, M, env, .92);
+    m.onBeforeCompile = s => {
+      s.uniforms.uFill = fill; s.uniforms.uWave = wave;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform float uFill, uWave;').replace('#include <color_fragment>', `#include <color_fragment>
+        float line = mix(-1.04, 1.1, uFill) + (sin(vAt.x * 4.2 + uWave) * .028 + sin(vAt.x * 7. - uWave * 1.6 + vAt.z * 3.) * .014) * smoothstep(0., .08, uFill) * smoothstep(1., .92, uFill);
+        float red = smoothstep(line + .012, line - .012, vAt.y); diffuseColor.rgb = mix(vec3(.97, .83, .855), mix(vec3(.69, .004, .025), vec3(.80, .02, .06), smoothstep(-.4, 0., vAt.y - line) * step(uFill, .985)), red);`);
+    };
+    g.add(new T.Mesh(geo, m));
+    return { g, M, fill, wave, rest: new T.Quaternion().setFromEuler(new T.Euler(.06, -.36, 0)) };
   }
 
   const items = [ball(), disco(), cards(), heart()];

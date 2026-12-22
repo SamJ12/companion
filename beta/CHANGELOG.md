@@ -2,7 +2,7 @@
 
 Newest first. Every release gets a line here, and its branch.
 
-## V6.10.6 · She's Got Moves
+## V6.10.6 · Her Moves
 - She walks round the pool table on recorded steps: she starts, walks and stops with real footwork, and a planted foot stays where it is. She measures her own stride when she loads, so it fits every character.
 - Ahead or on a run she may use the confident walk. Short moves are a stroll with the cue as her staff.
 - The cue slam: when a miss really hurts, or she loses, she may storm two steps off and slam the cue on the floor. Never twice in a match, with at least one calm match in between, and even then not always.

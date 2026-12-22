@@ -75,3 +75,9 @@ The V6 stance engine also uses short segments of the ZeroEGGS dataset's motion-c
 ## MediaPipe Pose (Google) — beta Picture to Pose
 - Source: https://www.npmjs.com/package/@mediapipe/pose (0.5.1675469404), files in `beta/pose-ai/`.
 - License: Apache-2.0, see `beta/pose-ai/LICENSE`.
+
+---
+
+Pool Night sounds (src/pool/clips.js): four recordings from Pooltool by Evan Kiefl and contributors, https://github.com/ekiefl/pooltool, licensed under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Changes: trimmed, levelled and converted to WAV.
+
+Pool Night lettering: Limelight, Copyright (c) 2010 by Sorkin Type Co with Reserved Font Name Limelight, and Playfair Display, Copyright the Playfair Display Project Authors, both licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).

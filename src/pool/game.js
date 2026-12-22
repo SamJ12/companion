@@ -4,8 +4,9 @@ import * as P from './physics.js';
 import * as S3 from './scene.js';
 import { Her } from './her.js';
 import { play, unlock, sound } from './sound.js';
+import { drawMeter, TRAVEL } from './meter.js';
 
-const { scene, cam, renderer, cue, table, BED, OX, OZ, RX, RZ, gMain, gObj, gCue, ghost, setLine, lamp, ballMesh, colOf } = S3;
+const { scene, cam, renderer, cue, table, BED, OX, OZ, RX, RZ, gMain, gObj, gCue, ghost, setLine, floor, ballMesh, colOf } = S3;
 const $ = s => document.querySelector(s), V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, { R, HX, HZ } = P, clamp = THREE.MathUtils.clamp;
 const pick = a => a[Math.floor(Math.random() * a.length)], esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let host = null; try { host = parent !== window && parent.__poolHost || window.__poolCarry || null; } catch { }
@@ -13,8 +14,9 @@ const NAME = host?.name?.() || 'Shibu', still = matchMedia('(prefers-reduced-mot
 
 // ---------- what is remembered on this device
 const KEY = 'pool:v1:' + (host?.id?.() || 'shibu'), LEVELS = ['Easy', 'Medium', 'Hard'];
+const BGS = { black: { s: 'black' }, white: { s: 'construct', light: true }, grey: { s: 'concrete', light: true } };
 const CLOTH = [['Classic green', '#0f7a4c'], ['Tournament blue', '#1f6fb5'], ['Wine', '#8e1f3f'], ['Violet', '#5a3aa8']];
-const O = { level: 1, cloth: 0, sound: true, frames: { you: 0, her: 0 }, game: null, view: 'first' };
+const O = { level: 1, cloth: 0, sound: true, frames: { you: 0, her: 0 }, game: null, view: 'first', meter: 'cue', row: false, bg: 'app' };
 try { Object.assign(O, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(O)); } catch { } };
 
@@ -40,12 +42,12 @@ function say(k, mood = 'happy', chance = 1) { if (Math.random() > chance || !her
 const pips = w => { const g = S.groups[w]; if (!g) return '<i class="o"></i>'.repeat(7); const ids = g === 'lo' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15]; return ids.map(n => balls.find(b => b.n === n).s ? '<i class="o"></i>' : `<i class="${n > 8 ? 's' : ''}" style="--c:${colOf(n)}"></i>`).join(''); };
 const onEight = w => S.groups[w] && !P.left(balls, S.groups[w]);
 function hud() {
-  for (const w of ['you', 'her']) { const e = $('#p-' + w), g = S.groups[w]; e.classList.toggle('on', S.turn === w && phase !== 'menu' && phase !== 'over'); e.querySelector('.pips').innerHTML = onEight(w) ? `<i style="--c:${colOf(8)}"></i>` : pips(w); e.querySelector('small').textContent = !g ? 'Open table' : onEight(w) ? 'On the 8 ball' : g === 'lo' ? 'Solids' : 'Stripes'; }
-  $('#fy').textContent = O.frames.you; $('#fh').textContent = O.frames.her;
+  for (const w of ['you', 'her']) { const e = $('#p-' + w), g = S.groups[w]; e.classList.toggle('on', S.turn === w && phase !== 'over'); e.querySelector('.pips').innerHTML = onEight(w) ? `<i style="--c:${colOf(8)}"></i>` : pips(w); e.setAttribute('aria-label', `${w === 'you' ? 'You' : NAME}: ${!g ? 'open table' : onEight(w) ? 'on the 8 ball' : g === 'lo' ? 'solids' : 'stripes'}`); }
+  $('#score').dataset.turn = S.turn; $('#fy').textContent = O.frames.you; $('#fh').textContent = O.frames.her;
 }
 let noteT = 0; const note = (t, sub = '', bad = false) => { const n = $('#note'); n.innerHTML = `<b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}`; n.className = 'on' + (bad ? ' bad' : ''); noteT = 2.1; };
 const hint = t => { $('#hint').textContent = t; };
-const aimHint = () => hint(S.hand ? (S.brk ? 'Drag the cue ball to move it. Drag anywhere to aim' : 'Drag the cue ball to place it') : seen.shot ? '' : 'Drag to aim, then pull the power bar down and let go');
+const aimHint = () => hint(S.hand ? (S.brk ? 'Drag to aim. Move the cue ball if you like' : 'Drag the cue ball to place it') : seen.shot ? '' : 'Drag to aim, then pull the power bar down and let go');
 const seen = { shot: false };
 
 // ---------- turns
@@ -131,7 +133,7 @@ function cuePose(dt) {
   cue.position.set(c.x - dx * back * Math.cos(tilt) + sx, BED + R + back * Math.sin(tilt) + h, c.z - dz * back * Math.cos(tilt) + sz); cue.lookAt(cue.position.x - dx * Math.cos(tilt), cue.position.y + Math.sin(tilt), cue.position.z - dz * Math.cos(tilt)); if (phase !== 'roll') tiltHold = null;
 }
 let tiltHold = null, tiltKeep = 0;
-function release() { if (phase !== 'aim') return; const p = A.power; if (p < .03) { power(0); return; } seen.shot = true; stroke = { t: 0, len: .15 - p * .085, from: R + .012 + p * .24, p }; phase = 'stroke'; S.hand = false; hud(); dock(); }
+function release() { if (phase !== 'aim') return; const p = A.power; if (p < .03) { power(0); return; } seen.shot = true; stroke = { t: 0, len: .15 - p * .085, from: R + .012 + p * .24, p }; phase = 'stroke'; S.hand = false; hud(); dock(); setTimeout(() => power(0), 260); }
 
 // ---------- cameras
 const VIEWS = { first: 'First person', top: 'Top', room: 'Room' }; let view = VIEWS[O.view] ? O.view : 'first', cine = 'menu', blend = 1, T = 0;
@@ -142,7 +144,12 @@ function setCine(c) { if (view !== 'first' && (c === 'over' || c === 'her')) c =
 function setView(v) { view = v; O.view = v; save(); if (phase === 'aim' || v !== 'first') cine = phase === 'over' ? 'end' : null; else cine = 'over'; cut(); document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
 function target() {
   const tall = cam.aspect < 1, c = cueBall();
-  if (cine === 'menu') { const a = .5 + Math.sin(T * .12) * .35; look(V(-.2 + Math.cos(a) * 3.5, 1.75, Math.sin(a) * 3.1), V(-.45, tall ? .75 : .9, -.1)); to.f = fovFor(38, 42, 66); return; }
+  if (cine === 'intro') {                                   // you're with her; the camera slides away to the left, slowly, then faster and faster
+    const p = her.root.position, k = introK, d = 4.6 * k * k * k, h = tall ? .98 : 1.05; look(V(p.x + 2.55, h, p.z + d), V(p.x, h, p.z + d)); to.f = fovFor(24, 34, 50); return;
+  }
+  if (cine === 'menu') {                                    // opening titles: drifting round the table, low over the cloth
+    const a = -.55 + T * .085, low = .5 + .5 * Math.sin(T * .11 + 1); look(V(Math.cos(a) * 2.75, BED + .34 + low * .42, Math.sin(a) * 2.35), V(-.3 * Math.cos(a * .5), BED - (tall ? .02 : .08), 0)); to.f = fovFor(40, 40, 60); return;
+  }
   if (cine === 'end') { const h = her.root.position; look(V(h.x * .25 - .35, 1.42, h.z + .75), V(h.x, tall ? 1.0 : 1.12, h.z)); to.f = fovFor(42, 44, 62); return; }
   if (cine === 'her' && her.shot) {                         // from across the cue ball, with her face and the ball both in the picture
     const h = her.shot.p, dx = c.x - h.x, dz = c.z - h.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, hx = h.x + ux * .32, hz = h.z + uz * .32, hy = 1.2 * her.k, back = 1.0 - Math.min(.3, l * .15);
@@ -151,12 +158,12 @@ function target() {
   if (cine === 'over') { look(V(2.75, BED + (tall ? 1.75 : 1.2), .55), V(-.12, BED - (tall ? .1 : .02), 0)); to.f = fovFor(37, 44, 64); return; }
   if (view === 'first') { const dx = Math.cos(A.aim), dz = Math.sin(A.aim), z = 1 + A.power * .08; look(V(c.x - dx * .95 * z - dz * .04, BED + .4, c.z - dz * .95 * z + dx * .04), V(c.x + dx * .75, BED + (tall ? .09 : .14), c.z + dz * .75)); to.f = fovFor(44, 52, 72); return; }
   if (view === 'room') { const t = V(-.2, tall ? .9 : .88, tall ? -.12 : 0), r = tall ? 3.55 : 3.4, a = .3 + orbit.yaw, h = .24 + orbit.pitch; look(V(t.x + Math.cos(a) * Math.cos(h) * r, t.y + Math.sin(h) * r, t.z + Math.sin(a) * Math.cos(h) * r), t); to.f = fovFor(38, 42, 66); return; }
-  const side = 72, w = (tall ? OZ * 2 + .06 : OX * 2 + .3) * innerWidth / (innerWidth - side), h = tall ? OX * 2 + .1 : OZ * 2 + .1, tan = Math.tan(PI / 12), d = Math.max(h / (tall ? .76 : .74) / (2 * tan), w / (2 * tan * cam.aspect)), up = tall ? V(-1, 0, 0) : V(0, 0, -1);
-  look(V(0, BED + d, 0), V(0, BED, 0), up); to.f = 30; const sh = .02 * d * tan * 2; tall ? to.p.x += sh : to.p.z += sh; if (tall) to.p.z -= side / 2 / innerHeight * d * tan * 2;
+  const side = 72, w = (tall ? OZ * 2 + .06 : OX * 2 + .3) * innerWidth / (innerWidth - side - (tall ? 74 : 0)), h = tall ? OX * 2 + .1 : OZ * 2 + .1, tan = Math.tan(PI / 12), d = Math.max(h / (tall ? .76 : .74) / (2 * tan), w / (2 * tan * cam.aspect)), up = tall ? V(-1, 0, 0) : V(0, 0, -1);
+  look(V(0, BED + d, 0), V(0, BED, 0), up); to.f = 30; const sh = .02 * d * tan * 2; tall ? to.p.x += sh : to.p.z += sh; if (tall) to.p.z -= (side - 66) / 2 / innerHeight * d * tan * 2;
 }
 
 // ---------- controls
-const el = $('#c'), ray = new THREE.Raycaster(), plane = new THREE.Plane(UP.clone(), -(BED + R)), hitP = V(0, 0, 0);
+const el = $('#c'), pc = $('#pow canvas'), ray = new THREE.Raycaster(), plane = new THREE.Plane(UP.clone(), -(BED + R)), hitP = V(0, 0, 0);
 const ground = (x, y) => { ray.setFromCamera({ x: x / innerWidth * 2 - 1, y: 1 - y / innerHeight * 2 }, cam); return ray.ray.intersectPlane(plane, hitP); };
 const onScreen = (x, y, z) => { const q = V(x, y, z).project(cam); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight, q.z]; };
 let drag = null;
@@ -172,32 +179,54 @@ el.addEventListener('pointermove', e => {
   }
   drag = [e.clientX, e.clientY];
 });
-const pw = $('#pow'); function power(v) { A.power = clamp(v, 0, 1); pw.style.setProperty('--p', A.power); const n = Math.round(A.power * 100); pw.setAttribute('aria-valuenow', n); pw.querySelector('span').textContent = n ? n + '%' : 'Power'; }
-let pull = null; pw.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim') return; pull = e.clientY - A.power * (pw.clientHeight - 26); pw.setPointerCapture(e.pointerId); });
-pw.addEventListener('pointermove', e => { if (pull != null) power((e.clientY - pull) / (pw.clientHeight - 26)); }); pw.addEventListener('pointerup', () => { if (pull != null) { pull = null; release(); } }); pw.addEventListener('pointercancel', () => { pull = null; power(0); });
+const pw = $('#pow'), light = () => document.body.dataset.tone === 'light', meter = () => drawMeter(pc, O.meter, A.power, pull != null, light());
+function power(v) { A.power = clamp(v, 0, 1); pw.setAttribute('aria-valuenow', Math.round(A.power * 100)); meter(); }
+var pull = null; pw.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim') return; pull = e.clientY - A.power * TRAVEL; pw.setPointerCapture(e.pointerId); meter(); });
+pw.addEventListener('pointermove', e => { if (pull != null) power((e.clientY - pull) / TRAVEL); }); pw.addEventListener('pointerup', () => { if (pull != null) { pull = null; release(); meter(); } }); pw.addEventListener('pointercancel', () => { pull = null; power(0); });
 const sp = $('#spin'), spinDot = () => { sp.style.setProperty('--x', A.side); sp.style.setProperty('--y', -A.top); sp.setAttribute('aria-label', `Spin: ${Math.abs(A.side) < .1 && Math.abs(A.top) < .1 ? 'centre' : [A.top > .1 ? 'top' : A.top < -.1 ? 'bottom' : '', A.side > .1 ? 'right' : A.side < -.1 ? 'left' : ''].filter(Boolean).join(' ')}. Double tap to centre.`); };
 let sd = false; const spinTo = e => { const r = sp.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width * .34), y = (e.clientY - r.top - r.height / 2) / (r.height * .34); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } if (l < .16) x = y = 0; A.side = x; A.top = -y; spinDot(); };
 sp.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim') return; sd = true; sp.setPointerCapture(e.pointerId); spinTo(e); }); sp.addEventListener('pointermove', e => sd && spinTo(e)); for (const n of ['pointerup', 'pointercancel']) sp.addEventListener(n, () => sd = false); sp.addEventListener('dblclick', () => { A.side = A.top = 0; spinDot(); });
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') return void ($('#menu').hidden ? openMenu() : phase !== 'menu' && closeMenu()); if (phase !== 'aim' || !$('#menu').hidden) return; const k = e.key, f = e.shiftKey ? .001 : .012;
+  if (e.key === 'Escape') return void sheet($('#sheet').hidden && phase !== 'menu' && phase !== 'intro'); if (phase !== 'aim' || !$('#sheet').hidden) return; const k = e.key, f = e.shiftKey ? .001 : .012;
   if (document.activeElement === sp && /^Arrow/.test(k)) { A.side = clamp(A.side + (k === 'ArrowRight') * .2 - (k === 'ArrowLeft') * .2, -1, 1); A.top = clamp(A.top + (k === 'ArrowUp') * .2 - (k === 'ArrowDown') * .2, -1, 1); spinDot(); e.preventDefault(); return; }
-  if (k === 'ArrowLeft') A.aim -= f; else if (k === 'ArrowRight') A.aim += f; else if (k === 'ArrowDown') power(A.power + .04); else if (k === 'ArrowUp') power(A.power - .04); else if ((k === ' ' || k === 'Enter') && !document.activeElement?.closest?.('#dock,#gear,#end')) release(); else return; e.preventDefault();
+  if (k === 'ArrowLeft') A.aim -= f; else if (k === 'ArrowRight') A.aim += f; else if (k === 'ArrowDown') power(A.power + .04); else if (k === 'ArrowUp') power(A.power - .04); else if ((k === ' ' || k === 'Enter') && !document.activeElement?.closest?.('#side,#sheet,#end')) release(); else return; e.preventDefault();
 });
-const dock = () => { const on = phase === 'aim' && !cine; pw.classList.toggle('off', !on); sp.classList.toggle('off', !on); };
+const dock = () => { const on = (phase === 'aim' || phase === 'stroke') && !cine; document.body.classList.toggle('play', phase !== 'menu' && phase !== 'intro' && phase !== 'over'); pw.classList.toggle('off', !on); sp.classList.toggle('off', !on); };
 
-// ---------- menu
-const radio = (id, items, cur, fn) => { const g = $(id); g.innerHTML = items.map((t, i) => `<button type="button" aria-pressed="${i === cur}" ${t.c ? `aria-label="${t.n}"` : ''}>${t.c ? `<i style="--c:${t.c}"></i>` : t}</button>`).join(''); g.onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = [...g.children].indexOf(b); [...g.children].forEach((x, k) => x.setAttribute('aria-pressed', k === i)); unlock(); play('tap'); fn(i); save(); }; };
-function openMenu() { $('#menu').hidden = false; $('#go').textContent = phase === 'menu' ? (O.game ? 'Continue frame' : 'Play') : 'Resume'; $('#fresh').hidden = phase === 'menu' && !O.game; if (phase !== 'menu') paused = true; document.body.classList.add('inmenu'); }
-function closeMenu() { $('#menu').hidden = true; paused = false; document.body.classList.remove('inmenu'); }
-let paused = false;
-radio('#lvl', LEVELS, O.level, i => O.level = i); radio('#cloth', CLOTH.map(([n, c]) => ({ n, c })), O.cloth, i => { O.cloth = i; S3.paintCloth(CLOTH[i][1]); }); S3.paintCloth(CLOTH[O.cloth][1]);
-sound.on = O.sound; radio('#snd', ['On', 'Off'], O.sound ? 0 : 1, i => { sound.on = O.sound = !i; });
-$('#go').onclick = () => { unlock(); closeMenu(); if (phase !== 'menu') return; O.game ? resume(O.game) : newFrame('you'); };
-$('#fresh').onclick = () => { unlock(); closeMenu(); $('#end').hidden = true; newFrame('you'); }; $('#gear').onclick = () => openMenu();
-$('#again').onclick = () => { unlock(); $('#end').hidden = true; newFrame(next); };
-$('#leave').hidden = !host; $('#leave').onclick = () => { store(); host?.close?.(); };
-$('#views').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}" aria-pressed="${k === view}">${v}</button>`).join(''); $('#views').onclick = e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); };
+// ---------- title, settings
+const seg = (id, items, cur, fn) => { const g = $(id); g.style.setProperty('--n', items.length); g.style.setProperty('--i', cur); g.innerHTML = '<span class="blob"></span>' + items.map((t, i) => `<button type="button" aria-pressed="${i === cur}" ${t.n ? `aria-label="${t.n}" title="${t.n}"` : ''}>${t.h || t}</button>`).join(''); g.onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = [...g.querySelectorAll('button')].indexOf(b); g.style.setProperty('--i', i); g.querySelectorAll('button').forEach((x, k) => x.setAttribute('aria-pressed', k === i)); unlock(); play('tap'); fn(i); save(); }; };
+let paused = false; const sheet = on => { $('#sheet').hidden = !on; paused = on; };
+const dots = CLOTH.map(([n, c]) => ({ n, h: `<i class="dot" style="--c:${c}"></i>` }));
+const level = () => { $('#lv').style.setProperty('--i', O.level); document.querySelectorAll('#lv button').forEach((b, i) => b.setAttribute('aria-pressed', i === O.level)); };
+$('#lv').onclick = e => { const b = e.target.closest('button'); if (!b) return; O.level = [...document.querySelectorAll('#lv button')].indexOf(b); unlock(); play('hit', 1.2); level(); save(); }; level();
+S3.paintCloth(CLOTH[O.cloth][1]); seg('#cloth', dots, O.cloth, i => { O.cloth = i; S3.paintCloth(CLOTH[i][1]); });
+sound.on = O.sound; $('#snd').setAttribute('aria-checked', O.sound); $('#snd').onclick = () => { sound.on = O.sound = !O.sound; $('#snd').setAttribute('aria-checked', O.sound); unlock(); play('tap'); save(); };
+seg('#tier', ['Low', 'High', 'Ultra'], S3.TIER, i => { try { localStorage.setItem('pool:tier', i); } catch { } tier = i; pr = S3.sharpness(i); renderer.setPixelRatio(pr); resize(); }); let tier = S3.TIER;
+const ICONS = { first: ['First person', '<svg viewBox="0 0 24 24"><path d="M2.6 12S6 5.8 12 5.8 21.4 12 21.4 12 18 18.2 12 18.2 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.7"/></svg>'], top: ['From above', '<svg viewBox="0 0 24 24"><rect x="5.5" y="2.5" width="13" height="19" rx="2.4"/><path stroke-width="2.7" d="M8.3 5.3h.01M15.7 5.3h.01M8.3 12h.01M15.7 12h.01M8.3 18.7h.01M15.7 18.7h.01"/></svg>'], room: ['Look around', '<svg viewBox="0 0 24 24"><path d="M12 3.2 19.6 7.6v8.8L12 20.8 4.4 16.4V7.6z"/><path d="M4.6 7.7 12 12l7.4-4.3M12 12v8.6"/></svg>'] };
+seg('#views', Object.values(ICONS).map(([n, h]) => ({ n, h })), Object.keys(ICONS).indexOf(view), i => setView(Object.keys(ICONS)[i]));
+$('#gear').onclick = () => { unlock(); play('tap'); sheet(true); }; $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.closest('.x')) sheet(false); });
+$('#fresh').onclick = () => { if (phase === 'aim') store(); sheet(false); fade(() => title()); }; $('#leave').hidden = !host; $('#leave').onclick = () => { store(); host?.close?.(); };
+$('#start').onclick = () => { unlock(); play('cue', 4); $('#start').blur(); startMatch(() => newFrame('you')); }; $('#cont').onclick = () => { unlock(); play('cue', 4); startMatch(() => resume(O.game)); };
+$('#again').onclick = () => { unlock(); $('#end').hidden = true; newFrame(next); }; $('#totitle').onclick = () => { $('#end').hidden = true; fade(() => title()); };
 document.querySelectorAll('.hername').forEach(e => e.textContent = NAME);
+function startMatch(go) { document.body.classList.remove('title'); setTimeout(go, still ? 0 : 420); }   // colour floods in, then the first shot
+function title() { runId++; wait = []; phase = 'menu'; herShot = null; sheet(false); balls = P.rack(); her.relax(); her.hold = 1; her.play('idle_shift_weight', true); her.goTo(-OX - .36, -.35); $('#end').hidden = true; $('#cont').hidden = !O.game; cine = 'menu'; blend = 1; for (const m of [gMain, gObj, gCue, ghost]) m.visible = false; document.body.classList.add('title'); T = 0; hud(); }
+const black = $('#black'), fade = fn => { black.classList.add('on'); setTimeout(() => { fn(); black.classList.remove('on'); }, still ? 0 : 650); };
+// the app's background, kept behind the table
+function backdrop(b) { $('#bg').dataset.s = b.s; $('#bg').style.backgroundImage = b.img ? `linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.18) 40%,rgba(0,0,0,.42)),url(${b.img})` : ''; document.body.dataset.tone = b.light ? 'light' : 'dark'; S3.setTone(b.light); meter(); }
+
+// ---------- the way in: she's in front of you, the camera slides off, black, the table is set, titles
+let introK = 0, introOn = null;
+async function enter(slide) {
+  document.body.classList.remove('title'); phase = 'intro'; herShot = null; hud();
+  if (slide && her.vrm && !still) {
+    her.goTo(0, OZ + .36); her.s = her.goal; her.goal = null; her.hold = 0; her.relax(); her.yaw = PI / 2; her.place(); introK = 0; table.visible = floor.visible = false; cine = 'intro'; blend = 1; black.classList.remove('on', 'card'); black.style.transition = 'opacity .5s';
+    await new Promise(r => setTimeout(r, 900)); await new Promise(r => { introOn = { t: 0, r }; });
+  }
+  black.style.transition = 'none'; black.classList.add('on', 'card'); void black.offsetWidth; black.style.transition = ''; table.visible = floor.visible = true; her.hold = 1;
+  if (slide) { play('cue', 3); setTimeout(() => play('hit', 5), 260); setTimeout(() => play('hit', 2.4), 390); setTimeout(() => play('hit', 1.1), 610); setTimeout(() => play('pot', 2), 980); }   // a shot in the dark
+  await Promise.all([ready, new Promise(r => setTimeout(r, still ? 300 : 1900))]); title(); black.classList.remove('card'); setTimeout(() => black.classList.remove('on'), 350);
+}
 
 // ---------- every frame
 const q = new THREE.Quaternion(), ax = V(0, 0, 0);
@@ -206,14 +235,15 @@ function draw(dt) {
 }
 function frame(dt) {
   if (paused) dt = 0; T += dt; clock += dt;
+  if (introOn) { introOn.t += dt / 1.75; introK = Math.min(1, introOn.t); black.style.transition = 'none'; black.style.opacity = clamp((introK - .5) / .42, 0, 1); if (introK >= 1) { black.style.opacity = ''; black.classList.add('on'); introOn.r(); introOn = null; } }
   if (phase === 'roll') { rollT += dt; let t = 0, d = 1; while (t < dt && (d = P.advance(balls, ev, clock))) t += d; for (; seenEv < ev.length; seenEv++) { const e = ev[seenEv]; play(e.k, e.v); if (e.k === 'pot') hud(); } if (!d && rollT > .5) rolled(); }
   herTick(dt); for (const w of [...wait]) if ((w.t -= dt) <= 0) { wait.splice(wait.indexOf(w), 1); if (w.id === runId) w.fn(); }
   // she watches the ball that matters, or you
-  const c = cueBall(); if (phase === 'roll' || phase === 'her') her.gazeTo.set(c.x, BED, c.z); else her.gazeTo.copy(cam.position); her.look = phase === 'over' || cine === 'end' || phase === 'menu' ? cam.position : tmp.set(c.x, 0, c.z);
+  const c = cueBall(); if (phase === 'roll' || phase === 'her') her.gazeTo.set(c.x, BED, c.z); else her.gazeTo.copy(cam.position); her.look = phase === 'intro' ? tmp.set(her.root.position.x + 9, 0, her.root.position.z) : phase === 'over' || cine === 'end' || phase === 'menu' ? cam.position : tmp.set(c.x, 0, c.z);
   her.update(dt || 1e-4); guide(); cuePose(dt); draw(dt); dock();
   if (!placing) target(); blend = Math.min(1, blend + dt / .95); const k = blend < .5 ? 4 * blend ** 3 : 1 - Math.pow(-2 * blend + 2, 3) / 2;
   cam.position.lerpVectors(from.p, to.p, k); cam.quaternion.slerpQuaternions(from.q, to.q, k); cam.fov = from.f + (to.f - from.f) * k; cam.updateProjectionMatrix();
-  lamp.visible = cam.position.y < 1.95; scene.environmentIntensity = .5 - .38 * clamp((cam.position.y - 1.9) / 1.5, 0, 1);
+  scene.environmentIntensity = .5 - .38 * clamp((cam.position.y - 1.9) / 1.5, 0, 1);
   if ((noteT -= dt) <= 0) $('#note').classList.remove('on');
   const bub = $('#bub'); if ((bubT -= dt) <= 0) bub.classList.remove('on'); else if (her.vrm) { const h = her.n.head.getWorldPosition(tmp2), [x, y, z] = onScreen(h.x, h.y + .28 * her.k, h.z), vis = z < 1 && x > -60 && x < innerWidth + 60; bub.style.transform = `translate(-50%,-100%) translate(${clamp(vis ? x : innerWidth / 2, 110, innerWidth - 110)}px,${clamp(vis ? y : 190, 150, innerHeight * .6)}px)`; }
   renderer.render(scene, cam);
@@ -222,19 +252,28 @@ const tmp = V(0, 0, 0), tmp2 = V(0, 0, 0);
 function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
 
 // ---------- start
-const load = $('#load'); openMenu(); target(); cut(); blend = 1; hud(); power(0); spinDot();
-document.querySelector('#menu').hidden = true;
+target(); cut(); blend = 1; hud(); power(0); spinDot();
 const ready = (async () => {
   try {
     const src = S3.TRIES > 1 ? null : await host?.model?.(), tools = window.__poolTools || null, sample = host?.sample || 'shibu.glb';
     try { await her.load(src || sample, tools, host?.wear?.()); } catch (e) { if (!src) throw e; console.warn('her model did not load, using the sample', e); await her.load(sample, tools); }
     her.loadClips(host?.clips || 'clips/', ['idle_shift_weight', 'hiphop', 'defeated']);
   } catch (e) { console.warn('character did not load', e); }
-  setTimeout(S3.settled, 12000); load.style.opacity = 0; setTimeout(() => load.remove(), 700); if (phase === 'menu') $('#menu').hidden = false;
+  setTimeout(S3.settled, 12000);
 })();
+const appBg = host?.bg?.() || BGS.black, BG = ['app', 'black', 'grey', 'white'], showBg = () => backdrop(BGS[O.bg] || appBg);
+showBg(); const side = () => $('#side').classList.toggle('row', O.row); side();
+const MET = ['cue', 'ticks', 'bow']; seg('#met', ['Cue', 'Ticks', 'Bow'], Math.max(0, MET.indexOf(O.meter)), i => { O.meter = MET[i]; meter(); });
+seg('#bgs', ['App', 'Black', 'Grey', 'White'], Math.max(0, BG.indexOf(O.bg)), i => { O.bg = BG[i]; showBg(); });
+seg('#vw', ['Upright', 'Flat'], O.row ? 1 : 0, i => { O.row = !!i; side(); });
+$('#pi').onclick = () => { if (phase === 'aim') store(); runId++; wait = []; $('#end').hidden = true; sheet(false); fade(() => enter(true)); };
+black.classList.add('on'); ready.then(() => enter(!host));
+
 // keep it smooth: lower the sharpness a little on phones that can't keep up
-let last = 0, slow = 0, n = 0, pr = S3.SHARP;
-const loop = t => { const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; frame(dt); if (T > 2) { slow += dt; if (++n === 50) { if (slow / n > .024 && pr > .9) { pr = Math.max(.9, pr * .82); renderer.setPixelRatio(pr); resize(); } n = slow = 0; } } };
+let last = 0, slow = 0, n = 0, pr = S3.sharpness(S3.TIER);
+let loading = true; ready.then(() => loading = false);
+const loop = t => { if (loading) { last = t; return; }   // behind the black: leave the phone free to load her
+  const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; frame(dt); if (T > 2) { slow += dt; if (++n === 50) { const low = [.9, 1.5, 2][tier]; if (slow / n > .026 && pr > low) { pr = Math.max(low, pr * .88); renderer.setPixelRatio(pr); resize(); } n = slow = 0; } } };
 window.__pool = { P, A, O, her, cam, scene, renderer, frame, shoot, begin, newFrame, setView, setCine, power, release, ready, get balls() { return balls; }, set balls(b) { balls = b; }, get S() { return S; }, get phase() { return phase; }, get cine() { return cine; } };
 if (location.hash !== '#still') renderer.setAnimationLoop(loop);
 addEventListener('visibilitychange', () => { last = 0; if (document.hidden && phase === 'aim') store(); });

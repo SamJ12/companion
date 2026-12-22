@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.3 · Pool Night Noir
+- New opening: the camera slides straight off to the left, slowly and then faster, into black. A shot is heard in the dark, "Preparing the table", then the titles: **Pool Night, with** whoever is on stage, in old New York theatre lettering, the camera drifting round the table in black and white. Pick a ball for the difficulty (1 Easy, 3 Medium, 8 Hard); colour floods in when you start.
+- No 3D room any more: the table stands on the background you have in the app, your own pictures included.
+- New controls: a slim score bar, three view icons with the tab bar's moving bubble, a settings button under them, and a new power meter in three styles (Cue, Ticks, Bow).
+- Settings: Quality (Low, High, Ultra), Power, Buttons (upright or flat), Backdrop, Cloth, Sound, New match, Replay intro. High is the normal one and much sharper than before; Ultra uses every pixel the screen has.
+- Recorded ball, cue, cushion and pocket sounds, louder the harder the hit (from Pooltool, see THIRD_PARTY.md).
+- The app page is built from src/pool/index.src.html (`npm run build:pool`).
+
 ## V6.10.2 · Picture to Pose
 - Text to Animation, the pose editor and From picture (V6.9.0 to V6.9.3) released together with Pool Night, tested side by side. No other changes.
 - Branch: beta-v6.10.2-picture-to-pose.

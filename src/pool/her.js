@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { scene, makeCue, BED, OX, OZ, PHONE, SAFE } from './scene.js';
+import { scene, makeCue, BED, OX, OZ, PHONE, SAFE, TIER } from './scene.js';
 import { R } from './physics.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), PI = Math.PI, clamp = THREE.MathUtils.clamp;
@@ -18,7 +18,7 @@ export class Her {
   place() { const [x, z] = at(this.s); this.root.position.set(x, 0, z); }
   // tools: the app's own model reader and rig reader (only inside the app); look: which pieces of her outfit are on
   async load(src, tools, wear) {
-    const lite = PHONE || SAFE, maker = m => { const l = new GLTFLoader(m); l.register(p => new VRMLoaderPlugin(p)); if (lite) l.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = onePicture(SAFE ? 512 : 1024); } })); return l; }, L = maker();
+    const lite = PHONE || SAFE, big = [512, 1024, 2048][TIER], maker = m => { const l = new GLTFLoader(m); l.register(p => new VRMLoaderPlugin(p)); if (lite) l.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = onePicture(big); } })); return l; }, L = maker();
     let gltf; if (typeof src === 'string') gltf = await L.loadAsync(src);
     else if (tools) { const u = URL.createObjectURL(src); try { gltf = (await tools.open(u, maker)).gltf; } finally { URL.revokeObjectURL(u); } }
     else gltf = await L.parseAsync(await src.arrayBuffer(), '');
@@ -30,7 +30,7 @@ export class Her {
       for (const m of [o.material].flat()) if (m?.isMToonMaterial) { mtoon = true; m.parametricRimColorFactor?.multiplyScalar(.12); m.matcapFactor?.multiplyScalar(.12); } else if (m?.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, .1); m.envMapIntensity = .9; }
     });
     if (!mtoon) vrm.scene.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
-    if (lite) shrink(vrm.scene);
+    if (lite) shrink(vrm.scene, big);
     this.root.add(vrm.scene); vrm.scene.updateMatrixWorld(true);
     const n = this.n = {}; for (const k of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot']) n[k] = vrm.humanoid.getNormalizedBoneNode(k);
     this.hips0 = n.hips.position.clone(); this.hipH = n.hips.getWorldPosition(V()).y; this.headH = n.head.getWorldPosition(V()).y; this.k = this.headH / 1.35;
@@ -149,8 +149,8 @@ async function scaled(im, cap) {
   const out = await createImageBitmap(c, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); c.width = c.height = 0; return out;
 }
 // then the subtle maps (bumps, shine, shadows) get half or a quarter of that, and face shapes keep only their shape
-function shrink(root) {
-  const base = SAFE ? 512 : 1024, need = new Map(), small = new Map(), cap = k => k === 'map' ? base : /normal|emissive|alpha|shadeMultiply/i.test(k) ? base / 2 : base / 4, each = fn => root.traverse(o => { for (const m of [o.material].flat()) for (const k in m || {}) { const t = m[k]; if (t?.isTexture && t.image?.width) fn(t, k); } });
+function shrink(root, base) {
+  const need = new Map(), small = new Map(), cap = k => k === 'map' ? base : /normal|emissive|alpha|shadeMultiply/i.test(k) ? base / 2 : base / 4, each = fn => root.traverse(o => { for (const m of [o.material].flat()) for (const k in m || {}) { const t = m[k]; if (t?.isTexture && t.image?.width) fn(t, k); } });
   root.traverse(o => { if (o.isMesh && o.geometry?.morphAttributes?.normal) delete o.geometry.morphAttributes.normal; });
   each((t, k) => need.set(t.image, Math.max(need.get(t.image) || 0, cap(k))));
   each(t => { const im = t.image, q = need.get(im) / Math.max(im.width, im.height); if (!(q < 1)) return; let c = small.get(im); if (!c) { c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * q)); c.height = Math.max(1, Math.round(im.height * q)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); small.set(im, c); } t.image = c; t.needsUpdate = true; });

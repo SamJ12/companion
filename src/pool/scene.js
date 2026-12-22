@@ -1,4 +1,4 @@
-// The pool lounge: table, balls, cue, lamp and room. Everything is modelled and drawn here in code.
+// The pool table, balls and cues. Everything is modelled and drawn here in code.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { HX, HZ, R, CD, CP, SP, CM, SM, CC, SC } from './physics.js';
@@ -12,23 +12,27 @@ const clamp = THREE.MathUtils.clamp;
 export const PHONE = matchMedia('(pointer:coarse)').matches;
 export const TRIES = (() => { try { const n = +sessionStorage.getItem('pool:boot') || 0; sessionStorage.setItem('pool:boot', n + 1); return n; } catch { return 0; } })(), SAFE = TRIES > 0;
 export const settled = () => { try { sessionStorage.removeItem('pool:boot'); } catch { } }; addEventListener('pagehide', settled);
+// Low 0, High 1, Ultra 2. Low is the safe one, High is sharp, Ultra uses every pixel the screen has.
+export let TIER = 1; try { TIER = SAFE ? 0 : +(localStorage.getItem('pool:tier') ?? 1); } catch { }
+export const sharpness = t => Math.min(devicePixelRatio || 1, [1.25, 2, 3][t]);
+export const RX = 30, RZ = 30;
 const NOSE = .0363;   // cushion nose height
 export const IX = HX + CD, IZ = HZ + CD, OX = HX + .18, OZ = HZ + .18;
 export const BED = .78, RAIL = .048;
 const COL = { 1: '#f2b705', 2: '#1746b5', 3: '#d8242f', 4: '#5b2a93', 5: '#f06a1a', 6: '#0c7a49', 7: '#8c1c2b', 8: '#17151a' };
 export const colOf = n => COL[n > 8 ? n - 8 : n];
 
-export const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#c'), antialias: !SAFE, powerPreference: 'high-performance' });
-export const SHARP = Math.min(devicePixelRatio || 1, SAFE ? 1.25 : PHONE ? 1.75 : 2); renderer.setPixelRatio(SHARP);
+export const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#c'), antialias: !SAFE, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(sharpness(TIER));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-export const scene = new THREE.Scene(); scene.background = new THREE.Color('#1a0f16');
+export const scene = new THREE.Scene();
 export const cam = new THREE.PerspectiveCamera(50, 1, .02, 40);
 
 // ---------- textures, all drawn here
 export const canvasTex = (w, h, draw, srgb = true) => {
-  const k = w > 256 && (PHONE || SAFE) ? .5 : 1, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w * k; c.height = h * k; x.scale(k, k); draw(x, w, h);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = PHONE ? 4 : 8; t.onUpdate = () => { t.onUpdate = null; c.width = c.height = 0; };   // on the graphics chip now: free the drawing
+  const k = w > 256 && !TIER ? .5 : 1, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = w * k; c.height = h * k; x.scale(k, k); draw(x, w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = TIER ? 8 : 4; t.onUpdate = () => { t.onUpdate = null; c.width = c.height = 0; };   // on the graphics chip now: free the drawing
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 };
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -51,23 +55,13 @@ const noise = canvasTex(256, 256, (x, w, h) => {
   x.putImageData(d, 0, 0);
 });
 noise.repeat.set(5, 5);
-const floorTex = canvasTex(1024, 1024, (x, w, h) => {
-  for (let r = 0; r < 8; r++) for (let k = -1; k < 3; k++) {
-    const y = r * 128, x0 = k * 512 + (r % 2) * 256, l = 17 + rnd() * 9;
-    x.fillStyle = `hsl(${14 + rnd() * 8} 42% ${l}%)`; x.fillRect(x0, y, 512, 128);
-    x.save(); x.beginPath(); x.rect(x0, y, 512, 128); x.clip();
-    for (let i = 0; i < 40; i++) { x.globalAlpha = .1 + rnd() * .12; x.strokeStyle = rnd() < .6 ? '#160805' : '#8c5636'; x.lineWidth = 1 + rnd() * 2; const q = y + rnd() * 128; x.beginPath(); x.moveTo(x0, q); x.bezierCurveTo(x0 + 170, q + rnd() * 14 - 7, x0 + 340, q + rnd() * 14 - 7, x0 + 512, q); x.stroke(); }
-    x.restore(); x.globalAlpha = 1; x.strokeStyle = '#0c0503'; x.lineWidth = 3; x.strokeRect(x0, y, 512, 128);
-  }
-});
-floorTex.repeat.set(4, 4);
 
 // ---------- what the shiny things reflect: a dark lounge with three warm lamps
 {
   const s = new THREE.Scene(), glow = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: 2 });
-  s.add(new THREE.Mesh(new THREE.BoxGeometry(10, 6, 10), new THREE.MeshBasicMaterial({ color: '#3a2530', side: THREE.BackSide })));
+  s.add(new THREE.Mesh(new THREE.BoxGeometry(10, 6, 10), new THREE.MeshBasicMaterial({ color: '#26262c', side: THREE.BackSide })));
   for (const x of [-1.6, 0, 1.6]) { const m = new THREE.Mesh(new THREE.CircleGeometry(.62, 32), glow('#ffe2b5', 26)); m.position.set(x, 2.3, 0); m.rotation.x = PI / 2; s.add(m); }
-  const a = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.2), glow('#ff6f9f', 3)); a.position.set(-4.8, 1, 0); a.rotation.y = PI / 2; s.add(a);
+  const a = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.2), glow('#ffffff', 2.4)); a.position.set(-4.8, 1, 0); a.rotation.y = PI / 2; s.add(a);
   const b = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), glow('#7da0ff', 2.4)); b.position.set(4.8, 1, 1); b.rotation.y = -PI / 2; s.add(b);
   const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(s, .015).texture; scene.environmentIntensity = .5; p.dispose();
 }
@@ -166,9 +160,9 @@ for (const [x, z, r, a, half] of pockets) {
   const prof = [[.0, 0], [.062, 0], [.066, .012], [.066, .035], [.052, .05], [.05, .09], [.064, .2], [.086, .36], [.092, .42], [.08, .47], [.095, .49], [.098, .53], [.098, .6]].map(p => new THREE.Vector2(...p));
   const leg = new THREE.LatheGeometry(prof, 40); { const u = leg.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getY(i) * .5, u.getX(i)); }
   for (const x of [1, -1]) for (const z of [1, -1]) {
-    add(scene, leg, M.wood, x * (OX - .2), 0, z * (OZ - .19));
-    add(scene, new THREE.CylinderGeometry(.068, .07, .045, 32), M.brass, x * (OX - .2), .023, z * (OZ - .19));
-    add(scene, new THREE.TorusGeometry(.089, .006, 10, 40).rotateX(PI / 2), M.brass, x * (OX - .2), .475, z * (OZ - .19));
+    add(table, leg, M.wood, x * (OX - .2), -BED, z * (OZ - .19));
+    add(table, new THREE.CylinderGeometry(.068, .07, .045, 32), M.brass, x * (OX - .2), .023 - BED, z * (OZ - .19));
+    add(table, new THREE.TorusGeometry(.089, .006, 10, 40).rotateX(PI / 2), M.brass, x * (OX - .2), .475 - BED, z * (OZ - .19));
   }
 }
 
@@ -225,65 +219,18 @@ const line = o => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotat
 export const gMain = line(.75), gObj = line(.6), gCue = line(.35), ghost = new THREE.Mesh(new THREE.RingGeometry(R * .9, R, 40).rotateX(-PI / 2), gMain.material); table.add(ghost);
 export const setLine = (m, x, z, dx, dz, len, w) => { m.position.set(x, .0022, z); m.rotation.y = -Math.atan2(dz, dx); m.scale.set(len, 1, w); };
 
-// ---------- lounge
-export const RX = 4.3, RZ = 3.5, RH = 3.1;
-{
-  add(scene, new THREE.PlaneGeometry(RX * 2, RZ * 2).rotateX(-PI / 2), std({ map: floorTex, roughness: .36, metalness: .05 }), 0, 0, 0, false);
-  add(scene, new THREE.PlaneGeometry(RX * 2, RZ * 2).rotateX(PI / 2), std({ color: '#170d14', roughness: 1 }), 0, RH, 0, false);
-  const rug = canvasTex(1024, 640, (x, w, h) => {
-    x.fillStyle = '#4c1730'; x.fillRect(0, 0, w, h); x.strokeStyle = '#d9a066'; x.lineWidth = 6; x.strokeRect(28, 28, w - 56, h - 56); x.lineWidth = 2; x.strokeRect(46, 46, w - 92, h - 92);
-    x.strokeStyle = 'rgba(217,160,102,.4)'; x.lineWidth = 3; for (let i = 0; i < 15; i++) for (let j = 0; j < 9; j++) { const u = 80 + i * 62, v = 74 + j * 62; x.beginPath(); x.moveTo(u, v - 20); x.lineTo(u + 20, v); x.lineTo(u, v + 20); x.lineTo(u - 20, v); x.closePath(); x.stroke(); }
-    for (let i = 0; i < 9000; i++) { x.fillStyle = rnd() < .5 ? 'rgba(0,0,0,.13)' : 'rgba(255,220,200,.06)'; x.fillRect(rnd() * w, rnd() * h, 2, 5); }
-  });
-  add(scene, new THREE.BoxGeometry(4.5, .012, 2.9), std({ map: rug, roughness: 1 }), 0, .006, 0, false);
-  const paint = std({ color: '#5a2440', roughness: .85 }), panel = phy({ map: walnut, color: '#a98d84', roughness: .5, clearcoat: .3 });
-  const wall = (w, x, z, ry) => {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
-    add(g, new THREE.PlaneGeometry(w, RH), paint, 0, RH / 2, 0, false); add(g, new THREE.BoxGeometry(w, .95, .03), panel, 0, .475, .015, false);
-    add(g, new THREE.BoxGeometry(w, .05, .07), M.wood, 0, .97, .035, false); add(g, new THREE.BoxGeometry(w, .14, .06), M.wood, 0, .07, .03, false); add(g, new THREE.BoxGeometry(w, .012, .01), M.brass, 0, 2.62, .01, false);
-    const n = Math.round(w / .8); for (let i = 0; i < n; i++) add(g, new RoundedBoxGeometry(w / n - .14, .62, .025, 2, .008), panel, -w / 2 + w / n * (i + .5), .54, .04, false);
-    return g;
-  };
-  const back = wall(RZ * 2, -RX, 0, PI / 2), left = wall(RX * 2, 0, -RZ, 0), right = wall(RX * 2, 0, RZ, PI); wall(RZ * 2, RX, 0, -PI / 2);
-  // neon eight on the far wall
-  const neon = (g, c) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.2), toneMapped: false })); return m; };
-  const sign = new THREE.Group(); sign.position.set(-.75, 2.02, .06); back.add(sign);
-  sign.add(neon(new THREE.TorusGeometry(.33, .011, 10, 80), '#ff5a94')); for (const [y, r] of [[.075, .068], [-.075, .085]]) { const m = neon(new THREE.TorusGeometry(r, .011, 10, 48), '#ffd7a0'); m.position.y = y; sign.add(m); }
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, x => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,100,150,.55)'); g.addColorStop(.45, 'rgba(255,80,140,.2)'); g.addColorStop(1, 'rgba(255,80,140,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }), blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(1.7); halo.position.z = -.04; sign.add(halo);
-  const pl = new THREE.PointLight('#ff5a94', 3.2, 5, 1.8); pl.position.set(-RX + .5, 2.0, .75); scene.add(pl);
-  // cue rack on the far wall
-  const rack = new THREE.Group(); rack.position.set(.95, 0, .05); back.add(rack);
-  add(rack, new RoundedBoxGeometry(.8, .09, .1, 3, .01), M.wood, 0, 2.2, .03); add(rack, new RoundedBoxGeometry(.8, .06, .12, 3, .01), M.wood, 0, 1.06, .03);
-  for (let i = 0; i < 5; i++) { const c = makeCue(); c.rotation.x = PI / 2; c.position.set(-.3 + i * .15, 2.52, .075); rack.add(c); }
-  // night window and frames on the long walls
-  const city = canvasTex(1024, 512, (x, w, h) => {
-    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0b1030'); g.addColorStop(.7, '#4b2a5c'); g.addColorStop(1, '#a34a62'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    for (let l = 0; l < 3; l++) for (let u = -20; u < w;) { const b = 40 + rnd() * 70, t = 90 + rnd() * 200 - l * 25; x.fillStyle = ['#2a1f45', '#1b1633', '#0f0d20'][l]; x.fillRect(u, h - t, b, t); for (let a = 8; a < b - 8; a += 11) for (let q = 12; q < t; q += 15) if (rnd() < .33) { x.fillStyle = rnd() < .75 ? '#ffce86' : '#9fc6ff'; x.fillRect(u + a, h - t + q, 4, 6); } u += b + rnd() * 8; }
-  });
-  for (const x of [-1.7, 1.2]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.35), new THREE.MeshBasicMaterial({ map: city })); w.position.set(x, 1.85, .02); left.add(w); for (const [a, b, u, v] of [[2.02, .07, 0, .7], [2.02, .07, 0, -.7], [.07, 1.4, .98, 0], [.07, 1.4, -.98, 0], [.04, 1.35, 0, 0]]) add(left, new THREE.BoxGeometry(a, b, .07), M.wood, x + u, 1.85 + v, .035, false); }
-  const art = [['#e9c46a', '#b3263f'], ['#26567d', '#f3e3c3'], ['#c9536e', '#22182c']];
-  art.forEach(([a, b], i) => { const t = canvasTex(256, 320, (x, w, h) => { x.fillStyle = a; x.fillRect(0, 0, w, h); x.fillStyle = b; for (let r = 0; r < 5; r++) for (let k = 0; k <= r; k++) { x.beginPath(); x.arc(w / 2 + (k - r / 2) * 40, 90 + r * 35, 18, 0, 7); x.fill(); } }); add(right, new THREE.BoxGeometry(.66, .82, .03), M.wood, -1.2 + i * 1.2, 1.85, .02, false); add(right, new THREE.PlaneGeometry(.58, .74), std({ map: t, roughness: .6 }), -1.2 + i * 1.2, 1.85, .037, false); });
-}
-
-// ---------- lamp over the table
-export const lamp = new THREE.Group(); lamp.position.y = 1.83; scene.add(lamp);
-{
-  add(lamp, new THREE.CylinderGeometry(.014, .014, 1.75, 20).rotateZ(PI / 2), M.brass, 0, .27, 0, false);
-  const prof = [[.03, .2], [.05, .19], [.1, .16], [.15, .1], [.178, .03], [.183, 0]].map(p => new THREE.Vector2(...p)), sh = new THREE.LatheGeometry(new THREE.SplineCurve(prof).getPoints(24), 48);
-  const glass = phy({ color: '#8f1f42', roughness: .16, clearcoat: 1, emissive: '#b3204c', emissiveIntensity: .35 }), inner = std({ color: '#fff0d6', emissive: '#ffd79a', emissiveIntensity: 1.1, side: THREE.FrontSide });
-  for (const x of [-.68, 0, .68]) {
-    add(lamp, sh, glass, x, 0, 0, false).material.side = THREE.BackSide; const i = add(lamp, sh, inner, x, 0, 0, false); i.scale.setScalar(.985);
-    add(lamp, new THREE.TorusGeometry(.183, .005, 8, 48).rotateX(PI / 2), M.brass, x, 0, 0, false); add(lamp, new THREE.CylinderGeometry(.022, .034, .07, 24), M.brass, x, .225, 0, false);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(.05, 20, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe6bd').multiplyScalar(3), toneMapped: false })); b.position.set(x, .06, 0); lamp.add(b);
-  }
-  for (const x of [-.5, .5]) add(lamp, new THREE.CylinderGeometry(.005, .005, 1, 8), M.brass, x, .77, 0, false);
-}
-const spot = (x, k, cast) => { const l = new THREE.SpotLight('#ffe3bd', k, 0, 1.08, .55, 2); l.position.set(x, 1.86, 0); l.target.position.set(x, 0, 0); if (cast) { l.castShadow = true; l.shadow.mapSize.setScalar(SAFE ? 512 : PHONE ? 1024 : 2048); l.shadow.bias = -.00025; l.shadow.normalBias = .004; l.shadow.radius = 5; l.shadow.camera.near = .3; l.shadow.camera.far = 3.2; } scene.add(l, l.target); };
-spot(-.68, 2.1, false); spot(0, 3.4, true); spot(.68, 2.1, false);
-scene.add(new THREE.HemisphereLight('#ffd9c4', '#3a1c22', .55));
-const face = new THREE.DirectionalLight('#ffe9d8', 1.15); face.position.set(3, 2.6, 1.6); scene.add(face);
-const cool = new THREE.DirectionalLight('#8fa8ff', .5); cool.position.set(-1, 2.2, -3); scene.add(cool);
-
+// ---------- no room: the table stands on whatever background the app has, with just a pool of light and its shadow
+export const floor = new THREE.Group(); scene.add(floor);
+const glowTex = canvasTex(256, 256, x => { const g = x.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.55)'); g.addColorStop(.7, 'rgba(255,255,255,.14)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); });
+const pool = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 4.9).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, toneMapped: false })); pool.position.y = .001; floor.add(pool);
+const under = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 3).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, color: '#000', transparent: true, depthWrite: false })); under.position.y = .002; floor.add(under);
+export function setTone(light) { pool.material.color.set(light ? '#ffffff' : '#b9c0d0'); pool.material.opacity = light ? 0 : .13; under.material.opacity = light ? .34 : .8; }
+setTone(false);
+const spot = (x, k, cast) => { const l = new THREE.SpotLight('#fff1de', k, 0, 1.08, .55, 2); l.position.set(x, 1.95, 0); l.target.position.set(x, 0, 0); if (cast) { l.castShadow = true; l.shadow.mapSize.setScalar(TIER ? 2048 : 1024); l.shadow.bias = -.00025; l.shadow.normalBias = .004; l.shadow.radius = 5; l.shadow.camera.near = .3; l.shadow.camera.far = 3.2; } scene.add(l, l.target); };
+spot(-.68, 2.3, false); spot(0, 3.8, true); spot(.68, 2.3, false);
+scene.add(new THREE.HemisphereLight('#f4ecec', '#3a3440', .7));
+const face = new THREE.DirectionalLight('#fff0e4', 1.25); face.position.set(3, 2.6, 1.6); scene.add(face);
+const cool = new THREE.DirectionalLight('#a9b8ff', .9); cool.position.set(-2, 2.2, -3); scene.add(cool);
 
 export function paintCloth(hex) {
   const c = new THREE.Color(hex).multiplyScalar(.6); M.felt.color.copy(c); M.cush.color.copy(c).multiplyScalar(.95); M.cush.emissive.copy(c).multiplyScalar(.13);

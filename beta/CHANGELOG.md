@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.8.9 · Profile Pictures
+- Fix: the big profile picture kept falling back to the small Cast thumbnail. It's rendered from her 3D model (a new pose each day) and was saved only in the phone's browser storage, which is often full: the save failed silently and the next launch had nothing. Now every picture is also kept in the beta's own database and loaded back at startup (hero-keep.js), so the last full-quality picture always shows. A new one replaces it only once it's made; an older one never replaces a newer one.
+- The day's picture is also made quietly in the background about 8 seconds after she's on screen (when nothing else is going on), so opening her profile doesn't wait for it.
+- Tested with browser storage forced full: a full-quality picture survives a restart.
+
 ## V6.8.8.9 · Opener Memory
 - Fix: she forgot her own opening lines. Some things she said never made it into the conversation: a question to start the chat, her hello when you pick her, lines after a dance, little reactions. So when you answered ("Miami Vice"), she had no idea what you were answering. Now every line she says outside a game becomes part of the conversation; lines that were already saved (her replies, welcomes) are recognised and never added twice. Voice samples in Settings are left out.
 - Tested with a recording stand-in for the AI service: before, her question "What's your favorite movie?" never reached her brain; now it comes right before your answer, exactly once.

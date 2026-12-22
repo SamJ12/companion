@@ -14,8 +14,8 @@ import * as stanceFlow from './stance-flow.js?v=6724';
 import * as body from './conversation.js?v=61013';
 import * as motion from './performance.js?v=6720';
 import './kiss-sync.js?v=660';
-import './game-hub.js?v=6100';
-import './together.js?v=6108';
+import './game-hub.js?v=61202';
+import './together.js?v=61202';
 import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
@@ -28,7 +28,7 @@ import './cloth-cover.js?v=6200';
 import './smart-jiggle.js?v=6120';
 import './hero-keep.js?v=689';
 import './text-motion.js?v=61014';
-import './pool-host.js?v=61201';
+import './pool-host.js?v=61202';
 import './smart-bubbles.js?v=6107';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
@@ -380,7 +380,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.12.1 · Clean Finish';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.12.2 · Glass Games';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

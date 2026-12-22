@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+const box = {}; globalThis.localStorage = { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } };
+const { bestOf, cardsWon, songs } = await import('../game-hub.js');
+// best grade per song: the better grade wins, and at the same grade the harder level
+assert.equal(bestOf('glitter', {}), null);
+assert.deepEqual(bestOf('glitter', { 'glitter:easy': { s: 10, g: 'S' }, 'glitter:hard': { s: 9, g: 'A' }, 'velvet:hard': { s: 9, g: 'S' } }), { g: 'S', d: 'Easy', s: 10 });
+assert.equal(bestOf('glitter', { 'glitter:easy': { s: 10, g: 'A' }, 'glitter:hard': { s: 9, g: 'A' } }).d, 'Hard');
+// Mind Cards: rounds won, counted from today's list until the first new round saves the total
+assert.deepEqual(cardsWon({}), { you: 0, her: 0 });
+assert.deepEqual(cardsWon({ events: [{ kind: 'cards', winner: 'you' }, { kind: 'cards', winner: 'draw' }, { kind: 'pool', winner: 'her' }, { kind: 'cards', winner: 'her' }] }), { you: 1, her: 1 });
+assert.deepEqual(cardsWon({ cardsWon: { you: 7, her: 4 }, events: [{ kind: 'cards', winner: 'you' }] }), { you: 7, her: 4 });
+// your own songs come after ours, under the id Dance Floor uses
+box['cmp_rh_mine'] = JSON.stringify([{ id: 'ab', name: 'Mine' }]); assert.deepEqual(songs().at(-1), { id: 'u_ab', n: 'Mine' }); assert.equal(songs().length, 4);
+console.log('Game menu checks passed');

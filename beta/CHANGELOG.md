@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.12.2 · Glass Games
+- The games menu is new. White glass cards over her blurred room in light, one game at a time in dark. It follows the light of your scene; the button at the top right switches it and is remembered.
+- An 8-ball, a mirror ball, cards and a heart in live 3D (src/hub/objects.js, made in code). Drag to spin, tap to open, swipe between games, pull down to close.
+- Your real scores on every card: pool matches, your best grade and song, Mind Cards rounds won (saved for good from now on), today's challenge. What changed since you last looked rolls to its new value.
+- Pool level, song and card deck are picked right in the menu and carried into the game.
+- While the menu is open she is drawn at a third of the frame rate behind the glass, and the menu gives its graphics memory back when a game starts.
+- Test: beta/tests/game-hub.mjs. Branch: beta-v6.12.2-glass-games. To go back: V6.12.1.
+
 ## V6.12.1 · Clean Finish
 The celebration, the losing one and the rage at the end of a match play exactly as they were recorded again: nothing smooths them on top anymore, which made them glitch. Each of them is fitted to her own body once while the title is up, so her arms stay outside of her.
 

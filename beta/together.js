@@ -46,7 +46,13 @@ function record(ev) {
   s.events = (s.events || []).filter(e => Date.now() - e.t < DAY).concat({ ...ev, t: Date.now() }).slice(-30);
   if (ev.kind === 'dance') s.danceEver = (s.danceEver || 0) + 1;
   if (ev.kind === 'pool') s.poolEver = (s.poolEver || 0) + 1;
-  if (ev.kind === 'cards') s.cardsEver = (s.cardsEver || 0) + 1;
+  if (ev.kind === 'cards') {
+    s.cardsEver = (s.cardsEver || 0) + 1;
+    // V6.12.2: rounds won, all time (starts from what today's list still knows)
+    const w = s.cardsWon || s.events.slice(0, -1).reduce((o, e) => { if (e.kind === 'cards' && e.winner in o) o[e.winner]++; return o; }, { you: 0, her: 0 });
+    if (ev.winner in w) w[ev.winner]++;
+    s.cardsWon = w;
+  }
   save(s);
 }
 

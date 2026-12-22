@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.2 · Picture to Pose
+- Text to Animation, the pose editor and From picture (V6.9.0 to V6.9.3) released together with Pool Night, tested side by side. No other changes.
+- Branch: beta-v6.10.2-picture-to-pose.
+
 ## V6.10.1 · Pool Fix
 - Fix: on phones, opening Pool Night could restart the app. The table ran on top of the whole app, so two 3D scenes and two copies of her were in memory at once. On phones the game now opens as its own page and the app frees its 3D first; Leave starts the app again, and XP you won is added then.
 - The table itself is much lighter on phones: her pictures are unpacked one at a time and scaled down, all cues share one set of pictures, and the shadow and room pictures are smaller.

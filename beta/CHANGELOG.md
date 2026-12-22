@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.6 · She's Got Moves
+- She walks round the pool table on recorded steps: she starts, walks and stops with real footwork, and a planted foot stays where it is. She measures her own stride when she loads, so it fits every character.
+- Ahead or on a run she may use the confident walk. Short moves are a stroll with the cue as her staff.
+- The cue slam: when a miss really hurts, or she loses, she may storm two steps off and slam the cue on the floor. Never twice in a match, with at least one calm match in between, and even then not always.
+- No more whoosh: the noise under rolling balls and the hissing room tail are gone. Only the balls, and a few soft echoes.
+- The moves live in beta/pool/moves.json, made by tools/convert-pool-moves.mjs.
+
 ## V6.10.5 · Pool in the Room
 - The way into Pool Night is now a real camera move: the app's own 3D camera travels sideways past her, slowly and then faster, and the light behind her stays in its place in the room. Before, the finished picture was pushed off the screen.
 - Fix: every hit sounded chopped off. The recordings ended while still ringing. Each one now dies away by itself, the ball rings, and the room answers with echoes and a tail of about a second.

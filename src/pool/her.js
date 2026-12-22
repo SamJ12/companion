@@ -7,14 +7,62 @@ import { scene, makeCue, BED, OX, OZ, PHONE, SAFE, TIER } from './scene.js';
 import { R } from './physics.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), PI = Math.PI, clamp = THREE.MathUtils.clamp;
-const PX = OX + .36, PZ = OZ + .36, LOOP = 4 * (PX + PZ);
-// the walkway around the table, as one loop measured in metres
-const at = s => { s = ((s % LOOP) + LOOP) % LOOP; if (s < 2 * PX) return [-PX + s, PZ]; s -= 2 * PX; if (s < 2 * PZ) return [PX, PZ - s]; s -= 2 * PZ; if (s < 2 * PX) return [PX - s, -PZ]; s -= 2 * PX; return [-PX, -PZ + s]; };
-const near = (x, z) => { let b = 0, d = 1e9; for (let s = 0; s < LOOP; s += .06) { const p = at(s), q = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (q < d) { d = q; b = s; } } return b; };
+const PX = OX + .36, PZ = OZ + .36, RC = .42, SX = 2 * (PX - RC), SZ = 2 * (PZ - RC), Q4 = RC * PI / 2, LOOP = 2 * (SX + SZ) + 4 * Q4;
+// the walkway around the table: one loop with round corners, measured in metres
+const turn = (cx, cz, a) => [cx + Math.cos(a) * RC, cz + Math.sin(a) * RC];
+const at = s => { s = ((s % LOOP) + LOOP) % LOOP; const x = PX - RC, z = PZ - RC;
+  if (s < SX) return [-x + s, PZ]; s -= SX; if (s < Q4) return turn(x, z, PI / 2 - s / RC); s -= Q4; if (s < SZ) return [PX, z - s]; s -= SZ; if (s < Q4) return turn(x, -z, -s / RC); s -= Q4;
+  if (s < SX) return [x - s, -PZ]; s -= SX; if (s < Q4) return turn(-x, -z, -PI / 2 - s / RC); s -= Q4; if (s < SZ) return [-PX, -z + s]; s -= SZ; return turn(-x, z, -PI - s / RC); };
+const near = (x, z) => { let b = 0, d = 1e9; for (let s = 0; s < LOOP; s += .04) { const p = at(s), q = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (q < d) { d = q; b = s; } } return b; };
+const smooth = k => k * k * (3 - 2 * k), flip = b => b.startsWith('left') ? 'right' + b.slice(4) : b.startsWith('right') ? 'left' + b.slice(5) : b;
 const angTo = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * k; };
 
 export class Her {
-  constructor() { this.root = new THREE.Group(); scene.add(this.root); this.cue = makeCue(); scene.add(this.cue); this.cue.visible = false; this.s = near(-PX, -.4); this.yaw = PI / 2; this.lean = 0; this.t = 0; this.walk = 0; this.gaze = new THREE.Object3D(); scene.add(this.gaze); this.gaze.position.set(1.6, 1.4, 0); this.gazeTo = V(1.6, 1.4, 0); this.mood = null; this.moodK = 0; this.talkT = 0; this.off = V(); this.hold = 1; this.place(); }
+  constructor() { this.root = new THREE.Group(); scene.add(this.root); this.cue = makeCue(); scene.add(this.cue); this.cue.visible = false; this.s = near(-PX, -.4); this.yaw = PI / 2; this.lean = 0; this.t = 0; this.walk = 0; this.gaze = new THREE.Object3D(); scene.add(this.gaze); this.gaze.position.set(1.6, 1.4, 0); this.gazeTo = V(1.6, 1.4, 0); this.mood = null; this.moodK = 0; this.talkT = 0; this.off = V(); this.hold = 1; this.moveK = 0; this.nb = {}; this.P1 = {}; this.P2 = {}; this.place(); }
+  // ---------- walking on recorded steps (moves.json, made by tools/convert-pool-moves.mjs)
+  async loadMoves(url) { try { this.moves = await (await fetch(url)).json(); this.measure(); } catch (e) { console.warn('moves', e); } }
+  // Her legs aren't the recording's legs. Walk her on the spot once and see how far the standing foot really carries her.
+  measure() {
+    this.stride = this.hipH; if (!this.vrm) return; const M = this.moves.walk, h = this.vrm.humanoid, toe = ['left', 'right'].map(s => h.getNormalizedBoneNode(s + 'Toes') || h.getNormalizedBoneNode(s + 'Foot')), keep = Object.values(this.n).filter(Boolean).map(b => [b, b.quaternion.clone(), b.position.clone()]), yaw = this.root.rotation.y; let last = null, run = 0;
+    this.root.rotation.y = 0; for (let i = 0; i <= 58; i++) { this.wear(this.read('walk', i / 60, false, this.P1), 1); this.root.updateWorldMatrix(true, true); const q = toe.map(b => b.getWorldPosition(V())), hz = this.n.hips.getWorldPosition(V()).z, lo = q[0].y < q[1].y ? 0 : 1, z = q.map(v => v.z - hz); if (last) run += last[lo] - z[lo]; last = z; }
+    this.root.rotation.y = yaw; for (const [b, q, p] of keep) { b.quaternion.copy(q); b.position.copy(p); } const s = run / M.z.at(-1); if (s > this.hipH * .6 && s < this.hipH * 1.4) this.stride = s;
+  }
+  // Chain: start walking, whole or half steps, stop. Every piece joins where the same foot is on the floor. The chain whose length
+  // is closest to the way she has to go is taken, and her stride is stretched by the few percent that are left.
+  plan(D) {
+    const M = this.moves, z = (c, a, b) => this.zAt(c, b) - this.zAt(c, a), d = D / this.stride;
+    if (d < 1.35) { const n = Math.max(1, Math.round(d / .46)); return { k: d / (n * M.staff.z.at(-1)), rate: 1.75, seg: Array.from({ length: n }, () => ({ c: 'staff', a: 0, b: M.staff.dur, m: false })) }; }
+    const loop = this.style === 'sexy' ? 'sexy' : 'walk', H = loop === 'sexy' ? [.7, .03 + M.sexy.dur] : [.52, .04 + M.walk.dur], out = [];
+    const add = (seg, last) => { const tot = seg.reduce((s, q) => s + (q.len ??= q.c === loop ? this.wrap(loop, q.a, q.b) : z(q.c, q.a, q.b)), 0); out.push({ seg, tot, e: Math.abs(Math.log(d / tot)) + last }); };
+    add([{ c: 'start', a: 0, b: 1.25 }, { c: 'stop', a: .53, b: M.stop.dur }], 0);
+    for (let k = 0; k < 14; k++) { const steps = Array.from({ length: k }, (_, i) => i % 2 ? { c: loop, a: H[1] - M[loop].dur, b: H[0] } : { c: loop, a: H[0], b: H[1] }), odd = k % 2 === 1, st = { c: 'start', a: 0, b: M.start.dur };
+      add([st, ...steps.map(q => ({ ...q })), { c: 'stop', a: 0, b: M.stop.dur, m: odd }], 0); add([st, ...steps.map(q => ({ ...q })), { c: 'stop', a: .53, b: M.stop.dur, m: !odd }], .02); }
+    const best = out.sort((a, b) => a.e - b.e)[0]; return { k: d / best.tot, rate: loop === 'sexy' ? 1.18 : 1.34, seg: best.seg };
+  }
+  zAt(c, t) { const m = this.moves[c], f = clamp(t * 30, 0, m.n - 1), i = Math.min(m.n - 2, Math.floor(f)); return m.z[i] + (m.z[i + 1] - m.z[i]) * (f - i); }
+  wrap(c, a, b) { const L = this.moves[c].dur, T = this.moves[c].z.at(-1); return (this.zAt(c, b % L) + (b >= L ? T : 0)) - (this.zAt(c, a % L) + (a >= L ? T : 0)); }
+  // read a pose out of a move into this.P (standard bones), and her hip sway
+  read(c, t, m, P) {
+    const M = this.moves[c], cyc = c === 'walk' || c === 'sexy' || c === 'staff', f = cyc ? (((t % M.dur) + M.dur) % M.dur) * 30 : clamp(t * 30, 0, M.n - 1.001), i = Math.min(M.n - 2, Math.floor(f)), k = f - i;
+    for (const b in M.q) { const a = M.q[b], j = i * 4; (P[m ? flip(b) : b] ||= Q()).set(a[j], a[j + 1], a[j + 2], a[j + 3]).slerp(tQ.set(a[j + 4], a[j + 5], a[j + 6], a[j + 7]), k); if (m) { const q = P[flip(b)]; q.set(q.x, -q.y, -q.z, q.w); } }
+    P.x = (M.x[i] + (M.x[i + 1] - M.x[i]) * k) * (m ? -1 : 1); P.y = M.y[i] + (M.y[i + 1] - M.y[i]) * k; return P;
+  }
+  // lay a pose over whatever the body is doing, w = how much
+  wear(P, w) { const S = this.S; for (const b in P) { const n = b.length > 1 && (this.nb[b] ??= this.vrm.humanoid.getNormalizedBoneNode(b) || 0); if (n) n.quaternion.slerp(tQ.set(P[b].x * S, P[b].y, P[b].z * S, P[b].w), w); } this.n.hips.position.lerp(tV2.set(P.x * this.hips0.y * S, P.y * this.hips0.y, this.hips0.z), w); }
+  warp(x, z) { this.s = near(x, z); this.goal = null; this.trip = null; this.moveK = 0; this.mad = null; this.storm = null; this.off.set(0, 0, 0); this.place(); }
+  begin() {
+    let path = ((this.goal - this.s) % LOOP + LOOP) % LOOP; if (path > LOOP / 2) path -= LOOP; const g = at(this.goal), off1 = this.shot ? this.shot.p.clone().setY(0).sub(V(g[0], 0, g[1])) : this.storm ? this.storm.off.clone() : V(), D = Math.hypot(path, off1.distanceTo(this.off));
+    if (D < .05 || !this.moves) { if (this.moves) { this.goal = null; return; } }
+    const p = this.moves ? this.plan(D) : null; this.trip = { goal: this.goal, path, s0: this.s, off0: this.off.clone(), off1, D, u: 0, i: 0, t: p?.seg[0].a || 0, done: 0, fade: 1, prev: null, p, yaw0: this.yaw, small: D < .32 };
+  }
+  spot(u) { const T = this.trip, a = at(T.s0 + T.path * u), e = smooth(u); return tV.set(a[0] + T.off0.x + (T.off1.x - T.off0.x) * e, 0, a[1] + T.off0.z + (T.off1.z - T.off0.z) * e); }
+  // the angry one: she slams the cue on the floor. She turns first so that the swing goes away from the table.
+  // First two steps away from the table, so there is room for the swing.
+  rage(full) {
+    if (!this.moves || !this.vrm) return null; this.shot = null; this.style = 'walk'; const s = this.s + 1.3, a = at(s), b = at(s + .05), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]), out = V(-Math.cos(yaw), 0, Math.sin(yaw)).multiplyScalar(.5);
+    this.goal = s; this.storm = { off: out, yaw, full }; return { x: a[0] + out.x, z: a[1] + out.z, yaw };
+  }
+  get busy() { return !!(this.mad || this.storm); }
   place() { const [x, z] = at(this.s); this.root.position.set(x, 0, z); }
   // tools: the app's own model reader and rig reader (only inside the app); look: which pieces of her outfit are on
   async load(src, tools, wear) {
@@ -78,32 +126,42 @@ export class Her {
     this.dirTo(u, A.ud, elbow.clone().sub(o).normalize()); this.dirTo(l, A.ld, o.clone().addScaledVector(d, L).sub(elbow).normalize()); h.quaternion.identity();
     if (k < 1) { u.quaternion.copy(q1.slerp(u.quaternion, k)); l.quaternion.copy(q2.slerp(l.quaternion, k)); h.quaternion.copy(q3.slerp(h.quaternion, k)); } u.updateWorldMatrix(false, true);
   }
+  palm(side) { const h = this.n[side + 'Hand'], e = h.getWorldPosition(V()), a = this.n[side + 'LowerArm'].getWorldPosition(V()); return e.addScaledVector(tV2.copy(e).sub(a).normalize(), .075 * this.k); }
+  shotFace(p) { const s = this.shot, c = tV2.set(s.bx, 0, s.bz).addScaledVector(s.f, s.far ? -.8 * this.k : .35).sub(p); return Math.atan2(c.x, c.z); }
   shoulder(side) { return this.n[side + 'UpperArm'].getWorldPosition(V()); }
   update(dt) {
     if (!this.vrm) return; const n = this.n; this.t += dt; const t = this.t;
-    // walking the loop, the short way round
-    let speed = 0; const p = this.root.position;
-    if (this.lean < .06 && this.goal != null) {
-      this.off.multiplyScalar(Math.max(0, 1 - dt * 5));
-      let d = ((this.goal - this.s) % LOOP + LOOP) % LOOP; if (d > LOOP / 2) d -= LOOP; const st = Math.sign(d) * Math.min(Math.abs(d), 1.75 * dt);
-      if (Math.abs(d) < .015) { this.goal = null; } else { const a = at(this.s); this.s += st; const b = at(this.s); speed = 1; this.head = Math.atan2(b[0] - a[0], b[1] - a[1]); }
+    if (this.storm && this.goal == null && !this.trip) { this.mad = { t: -.12, end: this.storm.full ? 7.4 : 2.95, yaw: this.storm.yaw, k: 0, hit: false, p0: null }; this.storm = null; }
+    const p = this.root.position; let moving = 0, face = Math.atan2(this.look?.x - p.x || -p.x, this.look?.z - p.z || -p.z), rate = 5;
+    if (this.lean < .04 && this.goal != null && !this.trip && !this.mad) this.begin();
+    const T = this.trip;
+    if (T && this.moves) {                                 // recorded steps: the feet decide how far she gets
+      const G = T.p.seg[T.i], d = dt * T.p.rate, z0 = G.c === 'walk' || G.c === 'sexy' ? null : this.zAt(G.c, T.t); T.t += d; const lim = Math.min(T.t, G.b);
+      T.done += (z0 == null ? this.wrap(G.c, lim - Math.min(d, lim - G.a), lim) : this.zAt(G.c, lim) - z0) * T.p.k * this.stride; if (T.prev) T.prev.t += d; T.fade = Math.min(1, T.fade + dt / .2);
+      if (T.t >= G.b) { const N = T.p.seg[T.i + 1]; if (N) { const cont = N.c === G.c && G.c !== 'stop'; if (!cont) { T.prev = { c: G.c, t: T.t, m: G.m }; T.fade = 0; } T.t = N.a + (T.t - G.b); T.i++; } else T.over = true; }
+      T.u = T.over ? 1 : clamp(T.done / T.D, 0, 1); moving = 1; const e = this.spot(Math.min(1, T.u + .03)).clone(), c = this.spot(T.u); const hx = e.x - c.x, hz = e.z - c.z; p.copy(c);
+      const S = T.p.seg[T.i], lastBit = !this.storm && T.i === T.p.seg.length - 1 && S.b - T.t < .85; if (this.shot) face = this.shotFace(V(this.shot.p.x, 0, this.shot.p.z));
+      if (!T.small && !lastBit && hx * hx + hz * hz > 1e-6) { face = Math.atan2(hx, hz); rate = T.i === 0 ? 4.6 : 8; }
+      if (T.over) { this.s = T.s0 + T.path; this.off.copy(T.off1); if (this.goal === T.goal) this.goal = null; this.trip = null; }
+    } else if (T) { T.u = Math.min(1, T.u + dt * 1.6 / T.D); p.copy(this.spot(T.u)); if (T.u >= 1) { this.s = T.s0 + T.path; this.off.copy(T.off1); if (this.goal === T.goal) this.goal = null; this.trip = null; } }
+    else { const a = at(this.s); p.set(a[0] + this.off.x, 0, a[1] + this.off.z); }
+    const down = this.shot && this.goal == null && !this.trip ? 1 : 0; this.lean = clamp(this.lean + (down ? dt * 1.6 : -dt * 2.2), 0, 1); const L = this.lean * this.lean * (3 - 2 * this.lean);
+    if (down) face = this.shotFace(p);
+    this.moveK += (moving - this.moveK) * Math.min(1, dt * (moving ? 7 : 5)); if (this.moveK < .004) this.moveK = 0;
+    const A = this.mad; if (A) {
+      A.t += dt * (A.t > 2.6 ? 1.15 : 1); face = A.yaw; rate = 7; if (A.t >= 0) { A.p0 ||= p.clone(); this.yaw = A.yaw; rate = 0; const i = Math.min(this.moves.mad.n - 1, Math.round(A.t * 30)), M = this.moves.mad, x = M.x[i] * this.hipH, z = M.z[i] * this.hipH, s = Math.sin(A.yaw), c = Math.cos(A.yaw); p.set(A.p0.x + x * c + z * s, 0, A.p0.z - x * s + z * c); }
+      A.k = clamp(A.k + (A.t >= -.12 && A.t < A.end ? dt / .3 : A.t >= A.end ? -dt / .45 : 0), 0, 1); if (A.t >= A.end && A.k <= 0) { this.s = near(p.x, p.z); const a = at(this.s); this.off.set(p.x - a[0], 0, p.z - a[1]); this.mad = null; } else if (A.t >= A.end) { const a = p; this.madP ||= a.clone(); }
     }
-    this.walk += ((speed ? 1 : 0) - this.walk) * Math.min(1, dt * 9); if (speed) this.phase = (this.phase || 0) + dt * 8.6 / this.k;
-    const down = this.shot && this.goal == null ? 1 : 0; this.lean = clamp(this.lean + (down ? dt * 1.6 : -dt * 2.2), 0, 1); const L = this.lean * this.lean * (3 - 2 * this.lean);
-    const base = at(this.s); p.set(base[0], 0, base[1]);
-    if (this.shot) this.off.copy(this.shot.p).sub(p).setY(0).multiplyScalar(L); else if (L > 0) this.off.multiplyScalar(Math.max(0, 1 - dt * 6)); if (this.off.lengthSq() > 1e-6) p.add(this.off);
-    let face = speed ? this.head : Math.atan2(this.look?.x - p.x || -p.x, this.look?.z - p.z || -p.z);
-    if (down) { const s = this.shot, c = V(s.bx, 0, s.bz).addScaledVector(s.f, s.far ? -.8 * this.k : .35).sub(p); face = Math.atan2(c.x, c.z); }
-    this.yaw = angTo(this.yaw, face, Math.min(1, dt * 7)); this.root.rotation.y = this.yaw;
+    this.yaw = angTo(this.yaw, face, Math.min(1, dt * rate)); this.root.rotation.y = this.yaw;
 
     // base pose: motion-captured idle, or a simple standing pose until it has loaded
     if (this.cur) this.mixer.update(dt);
     else { this.e('spine', Math.sin(t * 1.5) * .012, .05, .05); this.e('leftUpperArm', -.3, .1, -1.15); this.e('leftLowerArm', -.1, .4, 0); this.e('leftUpperLeg', 0, 0, .05); this.e('rightUpperLeg', 0, 0, -.05); }
-    if (this.walk > .01) {
-      const a = this.phase || 0, w = this.walk, up = (s, ph) => { const c = Math.sin(a + ph); this.e(s + 'UpperLeg', -c * .46 - .06, 0, 0, w); this.e(s + 'LowerLeg', .1 + Math.max(0, Math.cos(a + ph)) * .85, 0, 0, w); this.e(s + 'Foot', c * .15, 0, 0, w); };
-      up('left', 0); up('right', PI); this.e('hips', .03, Math.sin(a) * .1, 0, w); this.e('spine', .02, -Math.sin(a) * .12, 0, w); this.e('leftUpperArm', Math.sin(a) * .5, 0, -1.25, w); this.e('leftLowerArm', 0, .35, 0, w);
-      n.hips.position.lerp(tV2.copy(this.hips0).setY(this.hips0.y - .012 - Math.abs(Math.sin(a)) * .02), w);
+    if (this.moveK > 0 && this.moves) {
+      if (T) { const G = T.p.seg[T.i] || T.p.seg.at(-1); this.read(G.c, T.t, G.m, this.P1); this.kind = G.c; if (T.prev && T.fade < 1) { this.read(T.prev.c, T.prev.t, T.prev.m, this.P2); const e = smooth(T.fade); for (const b in this.P1) if (b.length > 1 && this.P2[b]) this.P1[b].copy(tQ2.copy(this.P2[b]).slerp(this.P1[b], e)); this.P1.x = this.P2.x + (this.P1.x - this.P2.x) * e; this.P1.y = this.P2.y + (this.P1.y - this.P2.y) * e; } }
+      this.wear(this.P1, this.moveK);
     }
+    if (A && A.k > 0) this.wear(this.read('mad', Math.max(0, A.t), false, this.P2), smooth(A.k));
     if (L > 0) {                                           // bent over the shot
       const parts = ['spine', 'chest', 'upperChest'].filter(k => n[k]), b = (this.shot?.far ? 1.35 : 1.02) / parts.length;
       this.e('hips', .3, 0, 0, L); n.hips.position.lerp(tV2.copy(this.hips0).add(V(0, -.02, -.05 * this.S)), L);
@@ -112,19 +170,25 @@ export class Her {
     }
     this.root.updateWorldMatrix(true, true); this.q0 = (this.nr ||= this.vrm.humanoid.normalizedHumanBonesRoot).getWorldQuaternion(this.q0 || Q());
     const f = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = V(-f.z, 0, f.x), k = this.k, hold = this.hold;
-    // upright: the cue stands beside her in her right hand
-    const cx = p.clone().addScaledVector(r, .27 * k).addScaledVector(f, .2 * k), lift = .05 * this.walk; cueP.set(cx.x, 1.475 + lift, cx.z); cueQ.setFromAxisAngle(tV.set(1, 0, 0), PI / 2);
-    let gR = V(cx.x, 1.0 * k + lift, cx.z), gL = null;
+    // upright: the cue stands beside her in her right hand. Walking, she carries it with the swing of her arm; strolling, it is her staff.
+    const W = this.moveK, cx = p.clone().addScaledVector(r, .27 * k).addScaledVector(f, .2 * k), lift = .05 * W; let gy = 1.0 * k; const tiltW = V();
+    if (W > 0) { const m = this.palm('right'), staff = this.kind === 'staff' ? 1 : .55; cx.lerp(V(m.x, 0, m.z).addScaledVector(r, .03), W * staff); gy += (m.y - .02 - gy) * W * (this.kind === 'staff' ? 1 : .8); tiltW.copy(m).sub(p).setY(0); const fwd = tiltW.dot(f); tiltW.copy(f).multiplyScalar(clamp((fwd - .12 * k) * .35, -.16, .16) * W * (this.kind === 'staff' ? .2 : 1)); }
+    cueP.set(cx.x + tiltW.x * (1.475 - gy), 1.475 + lift, cx.z + tiltW.z * (1.475 - gy)); cueQ.setFromUnitVectors(tV.set(0, 0, 1), tV2.set(-tiltW.x, -1, -tiltW.z).normalize());
+    let gR = V(cx.x, gy + lift, cx.z), gL = null;
     if (this.shot && L > 0) {
       const s = this.shot, tilt = s.tilt || .1, back = R + s.pull, ax = V(-s.f.x * Math.cos(tilt), Math.sin(tilt), -s.f.z * Math.cos(tilt)), tip = V(s.bx, BED + R, s.bz).addScaledVector(ax, back);
       cueP.lerp(tip, L); mat.lookAt(tV.set(0, 0, 0), tV2.copy(ax).negate(), up); cueQ.slerp(tQ.setFromRotationMatrix(mat), L);
       const pt = (side, want, lo, hi, pref) => { const o = this.shoulder(side), len = (this.arm[side].u + this.arm[side].l + .075 * k) * .97; let best = null, bd = 1e9; for (let q = lo; q <= hi; q += .03) { const w = V(s.bx, BED + R, s.bz).addScaledVector(ax, q), d = w.distanceTo(o), c = (d > len ? (d - len) * 20 : 0) + Math.abs(q - want) * pref; if (c < bd) { bd = c; best = w; } } return best; };
       const rest = R + .05; gR.lerp(pt('right', 1.12 * k, .55, 1.4, 1).addScaledVector(ax, back - rest), L); gL = pt('left', .24, .2, .95, 1).add(V(0, -.012, 0));
     }
+    const mk = A ? smooth(A.k) : 0; if (mk > 0) {          // swinging it: the cue is fixed in her right hand, and stops at the floor
+      const m = this.palm('right'), ax = V(...this.moves.mad.axis); ax.x *= this.S; ax.z *= this.S; ax.applyQuaternion(n.rightHand.getWorldQuaternion(tQ)); const reach = 1.22, low = -(m.y - .012) / reach; if (ax.y < low) { const h = Math.sqrt(Math.max(1e-6, ax.x * ax.x + ax.z * ax.z)), w = Math.sqrt(Math.max(0, 1 - low * low)) / h; ax.set(ax.x * w, low, ax.z * w); if (!A.hit && A.t > 1.15) { A.hit = true; this.onSlam?.(m.clone().addScaledVector(ax, reach)); } }
+      cueP.lerp(m.clone().addScaledVector(ax, reach), mk); cueQ.slerp(tQ.setFromUnitVectors(tV.set(0, 0, 1), ax.clone().negate()), mk);
+    }
     this.cue.position.copy(cueP); this.cue.quaternion.copy(cueQ); this.cue.visible = hold > .5;
-    if (hold > .01) this.reach('right', gR, L > .5 ? V(0, .75, 0).addScaledVector(r, .25).addScaledVector(f, -1) : V(0, -.6, 0).addScaledVector(r, 1).addScaledVector(f, -.6), hold);
+    const hk = hold * (1 - mk); if (hk > .01) this.reach('right', gR, L > .5 ? V(0, .75, 0).addScaledVector(r, .25).addScaledVector(f, -1) : V(0, -.6, 0).addScaledVector(r, 1).addScaledVector(f, -.6), hk);
     if (gL) this.reach('left', gL, V(0, -.5, 0).addScaledVector(r, -1), L);
-    const g = Math.max(L, .0); for (const F of ['Index', 'Middle', 'Ring', 'Little']) for (const [j, q] of [['Proximal', 1.05], ['Intermediate', 1.3], ['Distal', .8]]) { this.e('right' + F + j, 0, 0, q * hold); if (g) this.e('left' + F + j, 0, 0, -q * .25, g); }
+    const g = Math.max(L, mk); for (const F of ['Index', 'Middle', 'Ring', 'Little']) for (const [j, q] of [['Proximal', 1.05], ['Intermediate', 1.3], ['Distal', .8]]) { this.e('right' + F + j, 0, 0, q * hold); if (g) this.e('left' + F + j, 0, 0, -q * (mk > .3 && A.t < 2.6 ? 1 : .25), g); }
 
     // face
     const em = this.vrm.expressionManager; if (em) {

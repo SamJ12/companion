@@ -10,7 +10,7 @@ if (parent === window) {
   let go = null; try { go = JSON.parse(sessionStorage.getItem('pool:go') || 'null'); } catch { }
   const id = go?.id || 'shibu';
   window.__poolCarry = {
-    id: () => id, name: () => go?.name || 'Shibu', wear: () => go?.wear || null, bg: () => go?.bg || null, sample: 'shibu.vrm', clips: 'anims/',
+    id: () => id, name: () => go?.name || 'Shibu', wear: () => go?.wear || null, bg: () => go?.bg || null, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=6106',
     model: async () => { try { return (await records('readonly', s => s.get('m:' + id)))?.blob || null; } catch { return null; } },
     win: level => { try { const w = JSON.parse(sessionStorage.getItem('pool:won') || '[]'); w.push({ id, level }); sessionStorage.setItem('pool:won', JSON.stringify(w)); } catch { } },
     close: () => location.replace('beta/')

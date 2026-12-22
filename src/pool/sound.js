@@ -1,19 +1,16 @@
-// Pool sounds in a room. Every hit is a recorded click (clips.js) that dies away naturally, the ring of the ball itself, and
-// the room answering: early echoes, then a soft tail. Hits come from where they happen on the table, near or far, left or
-// right, and rolling balls murmur on the cloth.
+// Pool sounds. Every hit is a recorded click (clips.js) that dies away naturally, the short ring of the ball itself, and a few
+// soft echoes off the walls. Hits come from where they happen on the table: near or far, left or right.
 import CLIPS from './clips.js';
-let ctx = null, out = null, room = null, hush = null, roll = null, noise = null; const buf = {}; export const sound = { on: true };
+let ctx = null, out = null, room = null, hush = null; const buf = {}; export const sound = { on: true };
 // How long each recording may sound before it has faded (they were cut short at the source, so they are faded by hand)
 const LEN = { ball: .07, cue: .058, cushion: .115, pocket: .135 };
 
 export function build(c, dest = c.destination) {          // c: any audio context (also an offline one, for tests)
   ctx = c; hush = c.createGain(); const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 6; lim.attack.value = .002; lim.release.value = .18; out = c.createGain(); out.gain.value = 2.7; out.connect(hush); const soft = c.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; cv[i] = Math.tanh(x * 1.25) / Math.tanh(1.25) * .92; } soft.curve = cv; soft.oversample = '2x'; hush.connect(lim).connect(soft).connect(dest);   // never harsh, however many balls meet
-  // the room: a few early echoes off the walls, then 1.7 seconds of tail that gets darker as it fades
-  const sr = c.sampleRate, N = Math.floor(sr * 1.7), ir = c.createBuffer(2, N, sr);
-  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < N; i++) { const t = i / sr, a = .1 + .72 * Math.min(1, t / .7); lp += (Math.random() * 2 - 1 - lp) * (1 - a); d[i] = lp * Math.pow(10, -3 * t / 1.35) * Math.min(1, t / .012) * (1 - i / N); }
-    for (const [ms, g] of [[13, .5], [19, .42], [27, .34], [38, .27], [53, .2], [71, .14]]) d[Math.floor(sr * (ms + ch * 2.3) / 1000)] += g * (ch ? .9 : 1); }
+  // the room: only a handful of soft, distinct echoes off the walls, each a little darker. No noise anywhere, so nothing hisses.
+  const sr = c.sampleRate, N = Math.floor(sr * .26), ir = c.createBuffer(2, N, sr);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); [[17, .5], [29, .38], [43, .3], [61, .22], [84, .15], [113, .1], [149, .06], [196, .03]].forEach(([ms, g], n) => { const at = Math.floor(sr * (ms + ch * 3.1) / 1000), w = 3 + n * 3; for (let i = 0; i < w; i++) d[at + i] += g * (1 - Math.cos(2 * Math.PI * (i + .5) / w)) / w; }); }
   room = c.createGain(); const conv = c.createConvolver(); conv.buffer = ir; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180; const wet = c.createGain(); wet.gain.value = 1.15; room.connect(hp).connect(conv).connect(wet).connect(out);
-  noise = c.createBuffer(1, sr * 2, sr); const n = noise.getChannelData(0); let b = 0; for (let i = 0; i < n.length; i++) { b = b * .97 + (Math.random() * 2 - 1) * .1; n[i] = b; } for (let i = 0; i < 2000; i++) n[i] = n[i] * i / 2000 + n[n.length - 2000 + i] * (1 - i / 2000);
   return Promise.all(Object.entries(CLIPS).map(([k, v]) => { const s = atob(v), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Promise(r => c.decodeAudioData(a.buffer, x => { buf[k] = x; r(); }, r)); }));
 }
 let ready = null;
@@ -33,18 +30,12 @@ export function play(k, v = 1, p = null, at = 0) {
   if (k === 'hit') { const g = .05 + Math.pow(a, .8) * .85, to = place(p, .34 + .2 * a); clip('ball', g, to, { at, bright: .12 + a * .88, rate: 1.02 }); ring(1720 * n, g * .16, .1 + a * .07, to, at); ring(2960 * n, g * .1, .06 + a * .05, to, at); ring(4650 * n, g * .05 * a, .05, to, at); }
   if (k === 'rail') { const g = .06 + a * .6, to = place(p, .3); clip('cushion', g, to, { at, bright: .05 + a * .3 }); ring(118 * n, g * .55, .2, to, at, 72); }
   if (k === 'cue') { const g = .22 + a * .62, to = place(p, .32); clip('cue', g, to, { at, bright: .3 + a * .6 }); ring(640 * n, g * .14, .09, to, at); ring(1380 * n, g * .1, .07, to, at); }
-  if (k === 'pot') { const g = .4 + a * .35, to = place(p, .42); clip('pocket', g, to, { at: at + .02, bright: .25 }); ring(150, g * .4, .24, to, at + .02, 84); [[.17, .16, .8], [.29, .1, .74], [.4, .06, .7]].forEach(([d, q, r]) => { clip('ball', g * q, to, { at: at + d, rate: r, bright: .12 }); ring(210, g * q * .5, .1, to, at + d, 150); });
-    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), e = ctx.createGain(); s.buffer = noise; s.playbackRate.value = .8; f.type = 'lowpass'; f.frequency.value = 420; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.5 * g, t + .45); e.gain.exponentialRampToValueAtTime(.0005, t + 1.25); s.connect(f).connect(e).connect(to); s.start(t); s.stop(t + 1.3); }   // and it rolls away under the table
+  if (k === 'pot') { const g = .4 + a * .35, to = place(p, .42); clip('pocket', g, to, { at: at + .02, bright: .25 }); ring(150, g * .4, .24, to, at + .02, 84); [[.17, .16, .8], [.29, .1, .74], [.4, .06, .7]].forEach(([d, q, r]) => { clip('ball', g * q, to, { at: at + d, rate: r, bright: .12 }); ring(210, g * q * .5, .1, to, at + d, 150); }); }
   if (k === 'good') { chime(784, .06, .7, at); chime(1175, .05, 1, at + .09); }
   if (k === 'foul') { chime(330, .07, .6, at); chime(262, .07, .9, at + .13); }
   if (k === 'win') [523, 659, 784, 1047].forEach((f, i) => chime(f, .07, 1.3, at + i * .12));
   if (k === 'lose') [392, 330, 262].forEach((f, i) => chime(f, .07, 1.1, at + i * .17));
   if (k === 'tap') chime(1320, .02, .09, at);
-}
-// balls rolling on cloth: energy is the sum of their speeds
-export function rolling(e) {
-  if (!ctx || ctx.state !== 'running') return; if (!roll) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = .5; f.frequency.value = 240; g.gain.value = 0; s.connect(f).connect(g).connect(out); s.start(); roll = { g, f }; }
-  const v = sound.on ? Math.min(.11, .028 * Math.sqrt(e)) : 0; roll.g.gain.setTargetAtTime(e > .02 ? v : 0, ctx.currentTime, .09); roll.f.frequency.setTargetAtTime(190 + Math.min(420, e * 60), ctx.currentTime, .1);
 }
 export const fadeOut = sec => { if (ctx) hush.gain.setTargetAtTime(0, ctx.currentTime, sec / 4); };
 export const fadeIn = () => { if (ctx) { hush.gain.cancelScheduledValues(ctx.currentTime); hush.gain.setValueAtTime(1, ctx.currentTime); } };

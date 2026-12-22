@@ -15,6 +15,7 @@ for s, S in (('left', 'Left'), ('right', 'Right')):
         s + 'UpperLeg': (S + 'Leg', 'hips'), s + 'LowerLeg': (S + 'Shin', s + 'UpperLeg'),
         s + 'Foot': (S + 'Foot', s + 'LowerLeg'), s + 'Toes': (S + 'ToeBase', s + 'Foot')})
 FPS = 30
+PIN = lambda n: min(15, n // 3)   # frames over which a pose is settled exactly
 
 
 def active(G, J, use):
@@ -28,22 +29,54 @@ def active(G, J, use):
     return (a, b) if b - a >= FPS * 1.5 else (max(0, min(a, len(G) - int(FPS * 1.5))), max(b, a + int(FPS * 1.5)))
 
 
-def to_clip(name, prompt, G, J, names, rest):
+FLOOR = 0.02   # height of the toe joints when she stands on the floor (Kimodo's metres)
+
+
+def pose_constraint(poses, frames, names, rest):
+    """First and last pose (our bones, see beta/pose-editor.js) as a full-body constraint for Kimodo."""
+    import numpy as np
+    from scipy.spatial.transform import Rotation as R
+    ix = {n: i for i, n in enumerate(names)}
+    stand = -float(rest[ix['LeftToeBase'], 1])
+    rot, root = np.zeros((len(poses), len(names), 3)), np.zeros((len(poses), 3))
+    for k, p in enumerate(poses):   # both skeletons rest in the same T-pose, so local rotations carry over as they are
+        for b, (src, _) in BONES.items(): rot[k, ix[src]] = R.from_quat(p['q'][b]).as_rotvec()
+        root[k] = np.array(p['p']) * stand + [0, FLOOR, 0]
+    return {'type': 'fullbody', 'frame_indices': frames, 'local_joints_rot': rot.tolist(), 'root_positions': root.tolist(),
+            'smooth_root_2d': root[:, [0, 2]].tolist()}
+
+
+def pin(track, target, at_end, frames):
+    """Kimodo gets very close to a pose, not exactly on it: spread the small rest over the nearest frames."""
+    import numpy as np
+    from scipy.spatial.transform import Rotation as R
+    n = len(track); d = np.arange(n)[::-1] if at_end else np.arange(n)
+    w = np.clip(1 - d / frames, 0, 1); w = w * w * (3 - 2 * w); k = -1 if at_end else 0
+    if track.shape[1] == 3: return track + w[:, None] * (np.array(target) - track[k])
+    a = R.from_quat(track); off = (R.from_quat(target) * a[k].inv()).as_rotvec()
+    return (R.from_rotvec(w[:, None] * off) * a).as_quat()
+
+
+def to_clip(name, prompt, G, J, names, rest, poses=None):
     """G: global rotations [T, joints, 3, 3], J: joint positions [T, joints, 3], rest: T-pose joints (hips at 0)."""
     import numpy as np
     from scipy.spatial.transform import Rotation as R
     ix = {n: i for i, n in enumerate(names)}
-    a, b = active(G, J, [ix[src] for src, _ in BONES.values()])
-    G, J = G[a:b], J[a:b]
+    if not poses:
+        a, b = active(G, J, [ix[src] for src, _ in BONES.values()])
+        G, J = G[a:b], J[a:b]
     # she faces the camera: take out the overall heading of the first half second
     f = G[:FPS // 2, ix['Hips'], :, 2].mean(0)
-    Y = R.from_euler('y', -np.arctan2(f[0], f[2]))
+    Y = R.from_euler('y', 0 if poses else -np.arctan2(f[0], f[2]))   # given poses already say where she faces
     W = {b: Y * R.from_matrix(G[:, ix[src]]) for b, (src, _) in BONES.items()}
     T = np.arange(len(G)) / FPS
     t = [round(float(x), 4) for x in T]
     tracks = []
     for b, (_, parent) in BONES.items():
         q = (W[parent].inv() * W[b] if parent else W[b]).as_quat()
+        if poses:
+            print(f"{b:14s} off by {np.degrees((R.from_quat(q[0]).inv() * R.from_quat(poses[0]['q'][b])).magnitude()):5.1f} / {np.degrees((R.from_quat(q[-1]).inv() * R.from_quat(poses[1]['q'][b])).magnitude()):5.1f} degrees")
+            q = pin(pin(q, poses[0]['q'][b], False, PIN(len(q))), poses[1]['q'][b], True, PIN(len(q)))
         for i in range(1, len(q)):   # no sign flips between frames
             if q[i] @ q[i - 1] < 0: q[i] = -q[i]
         tracks.append({'b': b, 'p': 'q', 't': t, 'v': [round(float(x), 4) for x in q.ravel()]})
@@ -54,6 +87,10 @@ def to_clip(name, prompt, G, J, names, rest):
     p = Y.apply(J[:, ix['Hips']] - J[0, ix['Hips']] * [1, 0, 1])
     drift = np.stack([p[np.abs(T - x) <= 0.75].mean(0) for x in T])
     v = np.stack([(p[:, 0] - drift[:, 0]) / stand, (J[:, ix['Hips'], 1] - ground) / stand, (p[:, 2] - drift[:, 2]) / stand], 1)
+    if poses:   # she really moves from the first spot to the last one
+        v = (J[:, ix['Hips']] - [0, FLOOR, 0]) / stand
+        print('hips off by', np.round(v[0] - poses[0]['p'], 3), np.round(v[-1] - poses[1]['p'], 3))
+        v = pin(pin(v, poses[0]['p'], False, PIN(len(v))), poses[1]['p'], True, PIN(len(v)))
     tracks.append({'b': 'hips', 'p': 'p', 't': t, 'v': [round(float(x), 4) for x in v.ravel()]})
     return {'name': name, 'duration': t[-1], 'pose': False, 'once': True, 'source': 'Kimodo', 'prompt': prompt, 'tracks': tracks}
 
@@ -76,15 +113,23 @@ def main():
     model = load_model('Kimodo-SOMA-RP-v1.2', device='cpu', text_encoder=enc)
     print(f'loaded in {time.time() - t:.0f}s', flush=True); t = time.time()
     torch.manual_seed(q['seed'])
+    n, sk, poses = round(q['seconds'] * FPS), model.output_skeleton, q.get('poses')
+    rest, names = (sk.neutral_joints - sk.neutral_joints[sk.root_idx]).numpy(), list(sk.bone_order_names)
+    pinned, facing = [], None
+    if poses:
+        from kimodo.constraints import FullBodyConstraintSet
+        from kimodo.motion_rep.feature_utils import compute_heading_angle
+        d = pose_constraint(poses, [0, n - 1], names, rest)
+        pinned = [FullBodyConstraintSet.from_dict(model.skeleton, d)]
+        for k in ('global_joints_positions', 'global_joints_rots', 'smooth_root_2d', 'root_y_pos', 'global_root_heading'): setattr(pinned[0], k, getattr(pinned[0], k).float())
+        facing = compute_heading_angle(pinned[0].global_joints_positions[None], model.skeleton)[0, 0]
     with torch.inference_mode():
-        out = model(prompts=[q['prompt']], num_frames=round(q['seconds'] * FPS), num_denoising_steps=a.steps,
+        out = model(prompts=[q['prompt']], num_frames=n, constraint_lst=pinned, first_heading_angle=facing, num_denoising_steps=a.steps,
                     post_processing=False, return_numpy=False, progress_bar=lambda x: x)
     print(f"generated {q['seconds']}s of motion in {time.time() - t:.0f}s", flush=True)
-    sk = model.output_skeleton
     rot, J = out['local_rot_mats'][0].clone(), out['posed_joints'][0].clone()
     _, G = batch_rigid_transform(rot, sk.neutral_joints[None].expand(len(rot), -1, -1), sk.joint_parents, sk.root_idx)
-    rest = (sk.neutral_joints - sk.neutral_joints[sk.root_idx]).numpy()
-    json.dump(to_clip(q['id'], q['prompt'], G.numpy(), J.numpy(), list(sk.bone_order_names), rest), open(a.out, 'w'), separators=(',', ':'))
+    json.dump(to_clip(q['id'], q['prompt'], G.numpy(), J.numpy(), names, rest, poses), open(a.out, 'w'), separators=(',', ':'))
 
 
 if __name__ == '__main__':

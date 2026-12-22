@@ -4,8 +4,11 @@
 // for one, waits a few minutes, picks up the finished clip from the `motions` branch and plays it on whoever is on stage:
 // clips are stored per standard human bone, so every character can use every motion.
 // Two ways to ask: with a GitHub key (one tap, stays in the app), or without (opens a ready-made GitHub issue to confirm).
+// V6.9.1 Pose to Pose: the card's second side. Set a first and a last position (pose-editor.js) and the same machines
+// make the movement between them; it starts and ends exactly in those positions. Text is optional there.
 // Finished motions, the key and anything still being made live in the beta's database on this device.
 import { records } from './storage.js?v=535';
+import { editPose } from './pose-editor.js?v=691';
 
 const REPO = 'SamJ12/companion', API = 'https://api.github.com/repos/' + REPO;
 const FILE = 'text-to-motion.yml', DB = 'settings/motions', MAX = 24, LIMIT = 25 * 60e3;
@@ -13,7 +16,7 @@ const STARTERS = [
   ['mstarter1wave', 'Big wave'], ['mstarter1dance', 'Happy dance'], ['mstarter1jump', 'Jump and cheer'], ['mstarter1bow', 'Bow'],
 ].map(([id, label]) => ({ id, prompt: label, starter: true }));
 
-let data = { key: '', list: [], wait: null, sec: 4 }, busy = false, timer = 0, playing = null, note = '';
+let data = { key: '', list: [], wait: null, sec: 4, tab: 'text', psec: 2, first: null, last: null, made: 0 }, busy = false, timer = 0, playing = null, note = '';
 const cache = new Map();   // clip json by id
 const loaded = records('readonly', s => s.get(DB)).then(d => { if (d && typeof d === 'object') data = { ...data, ...d }; }).catch(() => { });
 const save = () => records('readwrite', s => s.put(data, DB)).catch(() => { });
@@ -28,7 +31,7 @@ export function validClip(c) {
 }
 export const issueUrl = r => {
   const u = new URL('https://github.com/' + REPO + '/issues/new');
-  u.searchParams.set('title', '[Motion] ' + r.prompt.slice(0, 60)); u.searchParams.set('body', JSON.stringify(r));
+  u.searchParams.set('title', '[Motion] ' + (r.prompt || 'Pose to pose').slice(0, 60)); u.searchParams.set('body', JSON.stringify(r));
   return u.href;
 };
 
@@ -79,10 +82,10 @@ async function dispatch(r) {
   if (res.status === 403 || res.status === 404) throw Error('This key needs the companion repository, with Actions set to "Read and write".');
   throw Error('GitHub did not accept it (' + res.status + '). Try again.');
 }
-async function create(prompt, line) {
+async function create(prompt, line, poses) {
   if (busy || data.wait) return;
-  const r = { id: newId(), prompt, seconds: data.sec, seed: Math.floor(Math.random() * 1e6) };
-  const wait = { ...r, say: line, at: Date.now() };
+  const r = { id: newId(), prompt, seconds: poses ? data.psec : data.sec, seed: Math.floor(Math.random() * 1e6), ...(poses ? { poses } : {}) };
+  const wait = { id: r.id, seconds: r.seconds, prompt: prompt || 'My move ' + ++data.made, say: line, at: Date.now() };
   if (!data.key) {   // no key: a ready-made issue; she starts waiting as soon as you go there
     data.wait = { ...wait, issue: true }; save(); window.open(issueUrl(r), '_blank', 'noopener'); say(''); poll(45e3); return;
   }
@@ -127,7 +130,7 @@ const CSS = `
 #tmgo svg,#tmcard .tmmake svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #tmcard{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;padding:0 10px calc(10px + var(--sb));pointer-events:none}
 #tmcard[hidden]{display:none}
-#tmcard .tmc{pointer-events:auto;width:100%;max-width:440px;max-height:62dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:24px;padding:12px 16px 14px;display:grid;gap:10px;transform:translateY(calc(100% + 30px));opacity:0;transition:transform .45s cubic-bezier(.2,1.1,.3,1),opacity .3s;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+#tmcard .tmc{pointer-events:auto;width:100%;max-width:440px;max-height:68dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:24px;padding:12px 16px 14px;display:grid;gap:10px;transform:translateY(calc(100% + 30px));opacity:0;transition:transform .45s cubic-bezier(.2,1.1,.3,1),opacity .3s;box-shadow:0 10px 40px rgba(0,0,0,.35)}
 #tmcard .tmc.glass{--frost:rgba(30,30,34,.62)}[data-tone=light] #tmcard .tmc.glass{--frost:rgba(255,255,255,.7)}
 #tmcard.open .tmc{transform:none;opacity:1}
 #tmcard .tmh{display:flex;align-items:center;justify-content:space-between}#tmcard .tmh b{font-size:16px;font-weight:600}
@@ -136,15 +139,19 @@ const CSS = `
 #tmcard .tmrow{display:flex;gap:8px}#tmcard .seg{flex:1}
 #tmcard .tmmake{flex:1.2;min-height:48px;border-radius:14px;background:#fff;color:#111;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
 [data-tone=light] #tmcard .tmmake{background:#0d0d10;color:#fff}#tmcard .tmmake:disabled{opacity:.4}
-#tmcard .tmlist{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+#tmcard .tmlist{min-height:42px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
 #tmcard .tmm{flex:none;display:flex;align-items:center;border-radius:14px;background:rgba(127,127,127,.2)}
 #tmcard .tmm .p{min-height:42px;max-width:190px;padding:0 13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 #tmcard .tmm.on{background:#fff;color:#111}[data-tone=light] #tmcard .tmm.on{background:#0d0d10;color:#fff}
 #tmcard .tmm .x{width:34px;height:42px;opacity:.6;font-size:17px}
+#tmcard .tmtabs{grid-template-columns:1fr 1fr}
+#tmcard .tmposes{display:grid;grid-template-columns:1fr 1fr;gap:8px}#tmcard .tmposes[hidden]{display:none}
+#tmcard .tmp{display:flex;align-items:center;gap:10px;padding:6px;border-radius:14px;background:rgba(127,127,127,.2);text-align:left;font-size:14px;line-height:1.25}
+#tmcard .tmp i{flex:none;width:56px;height:68px;border-radius:10px;background:rgba(127,127,127,.25) center/cover}#tmcard .tmp b{font-weight:600;display:block}#tmcard .tmp small{font-size:12px;color:var(--dim)}
 #tmcard .tmst{display:grid;gap:7px;font-size:13px;color:var(--dim)}#tmcard .tmst:empty{display:none}
 #tmcard .tmb{height:4px;border-radius:4px;background:rgba(127,127,127,.3);overflow:hidden}#tmcard .tmb i{display:block;height:100%;background:var(--ink);border-radius:4px;transition:width 1s linear}
 #tmcard .tmk{display:grid;gap:8px}#tmcard .tmk[hidden]{display:none}#tmcard .tmk a{color:var(--ink)}
-body.tm-on :is(#caption){bottom:calc(var(--sb) + 60dvh)}body.tm-on :is(nav,#composer,#wardbtn,#gplay,#gmenu){opacity:0!important;pointer-events:none!important}`;
+body.tm-on :is(#caption){bottom:calc(var(--sb) + 68dvh)}body.tm-on :is(nav,#composer,#wardbtn,#gplay,#gmenu){opacity:0!important;pointer-events:none!important}`;
 let card = null, tick = 0;
 const $ = s => card.querySelector(s);
 function say(t) { note = t || ''; draw(); }
@@ -156,21 +163,42 @@ function make() {
   card.innerHTML = `<div class="tmc glass" role="dialog" aria-label="Text to Animation">
 <div class="tmh"><b>Text to Animation</b><button type="button" class="tmx">Done</button></div>
 <div class="tmlist" role="group" aria-label="Motions"></div>
+<div class="seg tmtabs" role="group" aria-label="How to make a motion"><button type="button" data-tab="text">Text</button><button type="button" data-tab="pose">Poses</button></div>
+<div class="tmposes"><button type="button" class="tmp" data-p="first"><i></i><span><b>First position</b><small></small></span></button><button type="button" class="tmp" data-p="last"><i></i><span><b>Last position</b><small></small></span></button></div>
 <input class="tmdo" maxlength="300" placeholder="What should she do?" aria-label="What should she do?" autocomplete="off">
 <input class="tmsay" maxlength="300" placeholder="What should she say? (optional)" aria-label="What should she say?" autocomplete="off">
-<div class="tmrow"><div class="seg" role="group" aria-label="Length">${[4, 6, 10].map(n => `<button type="button" data-s="${n}">${n} s</button>`).join('')}</div><button type="button" class="tmmake">${ICON}<span>Create</span></button></div>
+<div class="tmrow"><div class="seg" role="group" aria-label="Length"></div><button type="button" class="tmmake">${ICON}<span>Create</span></button></div>
 <div class="tmst" role="status"></div>
 <button type="button" class="lnk tmkey"></button>
 <div class="tmk" hidden><p class="note">With a GitHub key, one tap makes a motion without leaving the app. <a href="${keyUrl}" target="_blank" rel="noopener">Make a key</a>: choose only the companion repository, with Actions on "Read and write". It stays on this phone and goes only to GitHub.</p>
 <div class="tmrow"><input class="tmkin" type="password" placeholder="Paste the key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button" class="tmmake tmksave" style="flex:none;padding:0 18px">Save</button></div></div></div>`;
-  document.body.append(card);
+  document.body.append(card); new ResizeObserver(aim).observe($('.tmc'));
   $('.tmx').onclick = closeCard;
-  $('.tmmake').onclick = () => { const t = $('.tmdo').value.trim(); document.activeElement?.blur?.(); if (t.length > 2) create(t, $('.tmsay').value.trim()); else { say('Describe the move first, like "She stretches and yawns".'); $('.tmdo').focus(); } };
-  for (const b of card.querySelectorAll('.seg button')) b.onclick = () => { data.sec = +b.dataset.s; save(); draw(); };
+  $('.tmmake').onclick = () => {
+    const t = $('.tmdo').value.trim(); document.activeElement?.blur?.();
+    if (data.tab === 'pose') { if (data.first && data.last) create(t, $('.tmsay').value.trim(), [data.first.pose, data.last.pose]); return; }
+    if (t.length > 2) create(t, $('.tmsay').value.trim()); else { say('Describe the move first, like "She stretches and yawns".'); $('.tmdo').focus(); }
+  };
+  for (const b of card.querySelectorAll('.tmtabs button')) b.onclick = () => { data.tab = b.dataset.tab; note = ''; save(); draw(); };
+  for (const b of card.querySelectorAll('.tmp')) b.onclick = () => pose(b.dataset.p);
   $('.tmkey').onclick = () => { if (data.key) { data.key = ''; save(); draw(); } else $('.tmk').hidden = !$('.tmk').hidden; };
   $('.tmksave').onclick = () => { const k = $('.tmkin').value.trim(); if (!/^(github_pat_|gh[a-z]_)\w+$/.test(k)) return say('That does not look like a GitHub key. It starts with github_pat_.'); data.key = k; $('.tmkin').value = ''; $('.tmk').hidden = true; save(); say(''); };
 }
-let shown = '';
+// Open the editor for one position. After the first one is saved, it goes straight on to the last one.
+async function pose(which) {
+  const a = window.__av; if (!a?.vrm || !a.mixer) return say('She is still loading. Try again in a moment.');
+  if (a.performing) a.stopPerform();
+  const own = [...data.list, ...STARTERS].map(m => ({ label: m.prompt, clip: async () => build(a, await clipOf(m)) }));
+  const app = [['Idle', 'idle_default'], ['Hip hop', 'hiphop'], ['Rumba', 'rumba'], ['Northern soul', 'northern_soul'], ['Praying', 'praying'], ['Push-up', 'pushup_down'], ['Yawn', 'idle_yawn'], ['Blow a kiss', 'gesture_blow_kiss']]
+    .filter(([, k]) => a.clips?.[k]).map(([label, k]) => ({ label, clip: async () => a.clips[k] }));
+  const isFirst = which === 'first';
+  const got = await editPose({ title: isFirst ? 'First position' : 'Last position', save: isFirst ? 'Save first position' : 'Save last position',
+    pose: data[which]?.pose, first: isFirst ? null : data.first?.pose, motions: [...own, ...app] });
+  if (!got) return draw();
+  data[which] = got; save(); draw();
+  if (isFirst && !data.last) return pose('last');
+}
+let shown = '', segs = '';
 function draw() {
   if (!card || card.hidden) return;
   const all = [...data.list, ...STARTERS], sig = all.map(m => m.id).join();
@@ -186,8 +214,17 @@ function draw() {
     }));
   }
   for (const d of $('.tmlist').children) d.classList.toggle('on', d.dataset.id === playing);
-  for (const b of card.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(+b.dataset.s === data.sec));
-  $('.tmmake').disabled = busy || !!data.wait;
+  const posing = data.tab === 'pose', key = posing ? 'psec' : 'sec', lens = posing ? [2, 4, 6] : [4, 6, 10];
+  if (segs !== key) {
+    segs = key; $('.tmrow .seg').replaceChildren(...lens.map(n => { const b = document.createElement('button'); b.type = 'button'; b.dataset.s = n; b.textContent = n + ' s'; b.onclick = () => { data[key] = n; save(); draw(); }; return b; }));
+  }
+  for (const b of card.querySelectorAll('.tmrow .seg button')) b.setAttribute('aria-pressed', String(+b.dataset.s === data[key]));
+  for (const b of card.querySelectorAll('.tmtabs button')) b.setAttribute('aria-pressed', String(b.dataset.tab === data.tab));
+  $('.tmposes').hidden = !posing; $('.tmdo').placeholder = posing ? 'How does she get there? (optional)' : 'What should she do?';
+  if (posing) for (const b of card.querySelectorAll('.tmp')) {
+    const d = data[b.dataset.p]; b.querySelector('i').style.backgroundImage = d?.thumb ? `url(${d.thumb})` : ''; b.querySelector('small').textContent = d ? 'Tap to change' : 'Tap to set'; b.classList.toggle('set', !!d);
+  }
+  $('.tmmake').disabled = busy || !!data.wait || (posing && !(data.first && data.last));
   $('.tmkey').textContent = data.key ? 'GitHub connected. Disconnect' : 'Connect GitHub to skip the GitHub page';
   const w = data.wait, st = $('.tmst');
   if (w) {
@@ -201,10 +238,16 @@ const NEED = w => 110 + w.seconds * 14;   // measured on GitHub: about 3 min for
 export async function openCard() {
   await loaded; make();
   if (document.body.classList.contains('typing')) document.querySelector('nav button[data-t=type]')?.click();
-  card.hidden = false; shown = ''; draw(); document.body.classList.add('tm-on');
+  card.hidden = false; shown = segs = ''; draw(); document.body.classList.add('tm-on');
   requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('open')));
-  try { window.__av?.setLift(.2, .62); window.__av?.setFraming('full'); } catch { }
+  try { window.__av?.setFraming('full'); } catch { }
+  aim();
   clearInterval(tick); tick = setInterval(() => data.wait && draw(), 1000);
+}
+// she always fits in the space above the card, however tall it is
+function aim() {
+  if (!card?.classList.contains('open') && !document.body.classList.contains('tm-on')) return;
+  const c = ($('.tmc').offsetHeight + 10) / innerHeight; try { window.__av?.setLift(c / 2, Math.max(.36, 1 - c)); } catch { }
 }
 export function closeCard() {
   if (!card) return; card.classList.remove('open'); document.body.classList.remove('tm-on'); clearInterval(tick); document.activeElement?.blur?.();

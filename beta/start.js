@@ -24,7 +24,7 @@ import './top-pills.js?v=6717';
 import './cloth-cover.js?v=6726';
 import './smart-jiggle.js?v=689';
 import './hero-keep.js?v=689';
-import './text-motion.js?v=690';
+import './text-motion.js?v=691';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
 
@@ -239,6 +239,8 @@ async function launch() {
   replace('t.getWorldQuaternion(c);let f=l.clone().invert()',
     't.getWorldQuaternion(c);betaBody.settleClip(this,e,s,c,h);let f=l.clone().invert()');
   replace('d=this.talking>.05||this.sfx?.on?1:.6','d=.6+.4*this.talking');
+  // V6.9.1: while the pose editor is open it draws every frame itself (pose-editor.js)
+  replace('update(){if(this.studioDraft?.frozen','update(){if(window.__poseEdit?.on)return window.__poseEdit.frame(this);if(this.studioDraft?.frozen');
   replace(',x=Math.abs(p),w=x<.9?1:x>1.3?0:1-(x-.9)/.4,E=(T,I)=>Math.max(-I,Math.min(I,T)),S=(E(p,.52)-m)*d*w,R=(E(v,.3)-b)*d*w,k=1-Math.exp(-e*3.2);if(s.y+=(E(S,.7)-s.y)*k,s.p+=(E(R,.4)-s.p)*k,Math.abs(s.y)<1e-4&&Math.abs(s.p)<1e-4)return;',
     ';a.set(0,1,0).applyQuaternion(f);betaBody.track(this,e,s,p,v,m,b,d,Math.atan2(-a.x,a.y));if(Math.abs(s.y)+Math.abs(s.p)+Math.abs(s.r)<1e-6)return;');
   replace('new gn(-s.p*I,s.y*I,0,"YXZ")','new gn(-s.p*I,s.y*I,s.r*I,"YXZ")');
@@ -356,7 +358,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.9.0 · Text to Animation';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.9.1 · Pose to Pose';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

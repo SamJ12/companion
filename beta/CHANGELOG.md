@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.9.1 · Pose to Pose
+- New: the Text to Animation card has a **Text | Poses** switch. Under Poses you set a first and a last position, and the same GitHub machines make the movement between them. Text is optional there. The result is kept as a button like every other motion.
+- New pose editor (beta/pose-editor.js): drag dots on a visible skeleton; elbows and knees follow. Move or Turn, Lock feet, Mirror, Undo, and a free camera (drag the background, pinch to zoom, two fingers to slide). Start from Standing, T-pose, the first position, or any moment of an existing motion.
+- Every motion starts and ends exactly in the two positions. Each position is given to the AI for 5 frames: with a single frame she waited and then snapped into it.
+- She now always fits in the space above the card.
+- Branch: beta-v6.9.1-pose-to-pose.
+
 ## V6.9.0 · Text to Animation
 - New (beta/text-motion.js): type what she should do and she does it, on any character. Tap Type, then the clapperboard. Add a line in the second field and she says it while she moves.
 - The motion is made by NVIDIA's Kimodo with ubaada's small text encoder on GitHub's free machines (.github/workflows/text-to-motion.yml): about 3 minutes for 4-6 seconds of motion. Finished clips go to the `motions` branch; the app picks them up and plays them by itself.

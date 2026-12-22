@@ -71,11 +71,11 @@ def to_clip(name, prompt, G, J, names, rest, poses=None):
     W = {b: Y * R.from_matrix(G[:, ix[src]]) for b, (src, _) in BONES.items()}
     T = np.arange(len(G)) / FPS
     t = [round(float(x), 4) for x in T]
-    tracks = []
+    tracks, missed = [], []   # missed: how far off each bone was before pinning, in degrees (first, last)
     for b, (_, parent) in BONES.items():
         q = (W[parent].inv() * W[b] if parent else W[b]).as_quat()
         if poses:
-            print(f"{b:14s} off by {np.degrees((R.from_quat(q[0]).inv() * R.from_quat(poses[0]['q'][b])).magnitude()):5.1f} / {np.degrees((R.from_quat(q[-1]).inv() * R.from_quat(poses[1]['q'][b])).magnitude()):5.1f} degrees")
+            missed.append([round(float(np.degrees((R.from_quat(q[k]).inv() * R.from_quat(p['q'][b])).magnitude())), 1) for k, p in ((0, poses[0]), (-1, poses[1]))])
             q = pin(pin(q, poses[0]['q'][b], False, PIN(len(q))), poses[1]['q'][b], True, PIN(len(q)))
         for i in range(1, len(q)):   # no sign flips between frames
             if q[i] @ q[i - 1] < 0: q[i] = -q[i]
@@ -89,47 +89,54 @@ def to_clip(name, prompt, G, J, names, rest, poses=None):
     v = np.stack([(p[:, 0] - drift[:, 0]) / stand, (J[:, ix['Hips'], 1] - ground) / stand, (p[:, 2] - drift[:, 2]) / stand], 1)
     if poses:   # she really moves from the first spot to the last one
         v = (J[:, ix['Hips']] - [0, FLOOR, 0]) / stand
-        print('hips off by', np.round(v[0] - poses[0]['p'], 3), np.round(v[-1] - poses[1]['p'], 3))
         v = pin(pin(v, poses[0]['p'], False, PIN(len(v))), poses[1]['p'], True, PIN(len(v)))
     tracks.append({'b': 'hips', 'p': 'p', 't': t, 'v': [round(float(x), 4) for x in v.ravel()]})
-    return {'name': name, 'duration': t[-1], 'pose': False, 'once': True, 'source': 'Kimodo', 'prompt': prompt, 'tracks': tracks}
+    return {'name': name, 'duration': t[-1], 'pose': False, 'once': True, 'source': 'Kimodo', 'prompt': prompt, **({'missed': np.max(missed, 0).tolist()} if poses else {}), 'tracks': tracks}
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument('--request', required=True, help='JSON file: {id, prompt, seconds, seed}')
-    p.add_argument('--out', required=True)
-    p.add_argument('--adapter-repo', required=True); p.add_argument('--kimodo-repo', required=True)
-    p.add_argument('--steps', type=int, default=50)
-    a = p.parse_args()
-    q = json.load(open(a.request))
-    sys.path[:0] = [a.adapter_repo, a.kimodo_repo]
-    import torch
+def load(adapter, kimodo):
+    sys.path[:0] = [adapter, kimodo]
     from kimodo.model.load_model import load_model
-    from kimodo.skeleton import batch_rigid_transform
     from kimodo_qwen_encoder import QwenKimodoEncoder
     t = time.time()
     enc = QwenKimodoEncoder.from_pretrained('ubaada/kimodo-qwen3-0.6b-adapter', device='cpu', dtype='float32')
     model = load_model('Kimodo-SOMA-RP-v1.2', device='cpu', text_encoder=enc)
-    print(f'loaded in {time.time() - t:.0f}s', flush=True); t = time.time()
-    torch.manual_seed(q['seed'])
+    print(f'loaded in {time.time() - t:.0f}s', flush=True)
+    return model
+
+
+def make(model, q, steps=50, hold=1, weight=2.0):
+    import torch
+    from kimodo.skeleton import batch_rigid_transform
+    t = time.time(); torch.manual_seed(q['seed'])
     n, sk, poses = round(q['seconds'] * FPS), model.output_skeleton, q.get('poses')
     rest, names = (sk.neutral_joints - sk.neutral_joints[sk.root_idx]).numpy(), list(sk.bone_order_names)
-    pinned, facing = [], None
+    more = {}
     if poses:
         from kimodo.constraints import FullBodyConstraintSet
         from kimodo.motion_rep.feature_utils import compute_heading_angle
-        d = pose_constraint(poses, [0, n - 1], names, rest)
-        pinned = [FullBodyConstraintSet.from_dict(model.skeleton, d)]
-        for k in ('global_joints_positions', 'global_joints_rots', 'smooth_root_2d', 'root_y_pos', 'global_root_heading'): setattr(pinned[0], k, getattr(pinned[0], k).float())
-        facing = compute_heading_angle(pinned[0].global_joints_positions[None], model.skeleton)[0, 0]
+        frames = list(range(hold)) + list(range(n - hold, n))
+        c = FullBodyConstraintSet.from_dict(model.skeleton, pose_constraint([poses[0]] * hold + [poses[1]] * hold, frames, names, rest))
+        for k in ('global_joints_positions', 'global_joints_rots', 'smooth_root_2d', 'root_y_pos', 'global_root_heading'): setattr(c, k, getattr(c, k).float())
+        more = {'constraint_lst': [c], 'first_heading_angle': compute_heading_angle(c.global_joints_positions[None], model.skeleton)[0, 0], 'cfg_weight': [2.0, weight]}
     with torch.inference_mode():
-        out = model(prompts=[q['prompt']], num_frames=n, constraint_lst=pinned, first_heading_angle=facing, num_denoising_steps=a.steps,
-                    post_processing=False, return_numpy=False, progress_bar=lambda x: x)
+        out = model(prompts=[q['prompt']], num_frames=n, num_denoising_steps=steps,
+                    post_processing=False, return_numpy=False, progress_bar=lambda x: x, **more)
     print(f"generated {q['seconds']}s of motion in {time.time() - t:.0f}s", flush=True)
     rot, J = out['local_rot_mats'][0].clone(), out['posed_joints'][0].clone()
     _, G = batch_rigid_transform(rot, sk.neutral_joints[None].expand(len(rot), -1, -1), sk.joint_parents, sk.root_idx)
-    json.dump(to_clip(q['id'], q['prompt'], G.numpy(), J.numpy(), names, rest, poses), open(a.out, 'w'), separators=(',', ':'))
+    return to_clip(q['id'], q['prompt'], G.numpy(), J.numpy(), names, rest, poses)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--request', required=True, help='JSON file from request.py: {id, prompt, seconds, seed, poses}')
+    p.add_argument('--out', required=True)
+    p.add_argument('--adapter-repo', required=True); p.add_argument('--kimodo-repo', required=True)
+    p.add_argument('--steps', type=int, default=50)
+    a = p.parse_args()
+    clip = make(load(a.adapter_repo, a.kimodo_repo), json.load(open(a.request)), a.steps)
+    json.dump(clip, open(a.out, 'w'), separators=(',', ':'))
 
 
 if __name__ == '__main__':

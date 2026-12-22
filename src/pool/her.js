@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { scene, lightHer, makeCue, BED, OX, OZ, PHONE, SAFE, TIER } from './scene.js';
 import { R } from './physics.js';
+import * as stance from './stance.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), PI = Math.PI, clamp = THREE.MathUtils.clamp;
 const PX = OX + .6, PZ = OZ + .6, RC = .55, SX = 2 * (PX - RC), SZ = 2 * (PZ - RC), Q4 = RC * PI / 2, LOOP = 2 * (SX + SZ) + 4 * Q4;
@@ -124,10 +125,12 @@ export class Her {
   // stand behind the cue ball for this aim, as close as the table lets her
   shotSpot(bx, bz, aim) {
     const f = V(Math.cos(aim), 0, Math.sin(aim)), r = V(-f.z, 0, f.x), grip = 1.02 * this.k, p = V(bx, 0, bz).addScaledVector(f, -grip - .1).addScaledVector(r, -.15 * this.k);
-    const ex = OX + .13, ez = OZ + .13; if (Math.abs(p.x) < ex && Math.abs(p.z) < ez) { const cx = [[ex, p.z], [-ex, p.z], [p.x, ez], [p.x, -ez]].sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))[0]; p.x = cx[0]; p.z = cx[1]; }
+    const ex = OX + .17, ez = OZ + .17; if (Math.abs(p.x) < ex && Math.abs(p.z) < ez) {
+      // straight back along the stick until she is clear of the table, as long as her arms still get there; that keeps the stick beside her
+      const t = Math.min(f.x ? (Math.sign(-f.x) * ex - p.x) / -f.x : 9, f.z ? (Math.sign(-f.z) * ez - p.z) / -f.z : 9); if (t < .42 * this.k) p.addScaledVector(f, -t); else { const cx = [[ex, p.z], [-ex, p.z], [p.x, ez], [p.x, -ez]].sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))[0]; p.x = cx[0]; p.z = cx[1]; } }
     const ideal = V(bx, 0, bz).addScaledVector(f, -grip - .1).addScaledVector(r, -.15 * this.k); return { p, f, r, far: ideal.distanceTo(p) > .3 };
   }
-  aimAt(bx, bz, aim) { this.shot = { bx, bz, aim, ...this.shotSpot(bx, bz, aim), pull: .05 }; this.goTo(this.shot.p.x, this.shot.p.z); }
+  aimAt(bx, bz, aim, style, ext = 0) { this.shot = { bx, bz, aim, ...this.shotSpot(bx, bz, aim), pull: .05 }; if (style) { this.shot.style = style; this.shot.far = false; this.shot.ext = ext; this.shot.p = stance.spot(style, bx, bz, this.shot.f, this.k, ext); } this.goTo(this.shot.p.x, this.shot.p.z); }
   relax() { this.shot = null; }
 
   // ---------- body
@@ -144,7 +147,7 @@ export class Her {
     if (k < 1) { u.quaternion.copy(q1.slerp(u.quaternion, k)); l.quaternion.copy(q2.slerp(l.quaternion, k)); h.quaternion.copy(q3.slerp(h.quaternion, k)); } u.updateWorldMatrix(false, true);
   }
   palm(side) { const h = this.n[side + 'Hand'], e = h.getWorldPosition(V()), a = this.n[side + 'LowerArm'].getWorldPosition(V()); return e.addScaledVector(tV2.copy(e).sub(a).normalize(), .075 * this.k); }
-  shotFace(p) { const s = this.shot, c = tV2.set(s.bx, 0, s.bz).addScaledVector(s.f, s.far ? -.8 * this.k : .35).sub(p); return Math.atan2(c.x, c.z); }
+  shotFace(p) { const s = this.shot; if (s.style) return Math.atan2(s.f.x, s.f.z); const c = tV2.set(s.bx, 0, s.bz).addScaledVector(s.f, s.far ? -.8 * this.k : .35).sub(p); return Math.atan2(c.x, c.z); }
   shoulder(side) { return this.n[side + 'UpperArm'].getWorldPosition(V()); }
   update(dt) {
     if (!this.vrm) return; const n = this.n; this.t += dt; const t = this.t;
@@ -166,7 +169,7 @@ export class Her {
       p.set(a[0] + this.off.x, 0, a[1] + this.off.z);
     }
     const ready = this.shot && this.goal == null && !this.trip, down = this.down = ready && (this.lean > 0 || Math.abs(gap(this.yaw, this.shotFace(p))) < .5) ? 1 : 0;   // she faces the shot first, then bends down
-     this.lean = clamp(this.lean + (down ? dt * .85 : -dt * 1.05), 0, 1); const L = this.lean * this.lean * (3 - 2 * this.lean);
+     this.lean = clamp(this.lean + (down ? dt * (this.shot.style ? .52 : .85) : -dt * (this.was?.style ? .72 : 1.05)), 0, 1); const L = this.lean * this.lean * (3 - 2 * this.lean);
     if (ready) face = this.shotFace(p);
     this.moveK += (moving - this.moveK) * Math.min(1, dt * (moving ? 7 : 5)); if (this.moveK < .004) this.moveK = 0;
     const A = this.mad; if (A) {
@@ -189,7 +192,8 @@ export class Her {
     if (this.stepK > 0 && this.moves && this.moveK < .5) this.wear(this.read('walk', this.stepT, false, this.P2), smooth(this.stepK) * .3 * (1 - this.moveK));
     if (A && A.k > 0) this.wear(this.read('mad', Math.max(0, A.t), false, this.P2), smooth(A.k));
     if (this.shot) this.was = this.shot; const S0 = this.was;   // straightening up again, she is still coming from that shot
-    if (L > 0) {                                           // bent over the shot
+    const M = S0?.style && this.lean > 0; if (M) stance.body(this, S0, this.lean);
+    else if (L > 0) {                                      // bent over the shot
       const parts = ['spine', 'chest', 'upperChest'].filter(k => n[k]), b = (S0?.far ? 1.35 : 1.02) / parts.length;
       this.e('hips', .3, 0, 0, L); n.hips.position.lerp(tV2.copy(this.hips0).add(V(0, -.02, -.05 * this.S)), L);
       for (const k of parts) this.e(k, b, 0, 0, L); this.e('neck', -.5, 0, 0, L); this.e('head', -.52, 0, 0, L);
@@ -201,14 +205,18 @@ export class Her {
       for (const [b, k] of [['neck', .4], ['head', .6]]) if (n[b]) { tE.set(-this.hu * k * this.S, this.hy * k, 0, 'YXZ'); n[b].quaternion.premultiply(tQ.setFromEuler(tE)); } tE.order = 'XYZ'; }
     this.root.updateWorldMatrix(true, true); this.q0 = (this.nr ||= this.vrm.humanoid.normalizedHumanBonesRoot).getWorldQuaternion(this.q0 || Q());
     const f = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = V(-f.z, 0, f.x), k = this.k, hold = this.hold;
-    // Not shooting: her arm hangs and swings as it was recorded, and the cue lies level in that hand, held where it balances, along
-    // her side with the thick end forward. For a shot the tip comes up and over, down onto the table.
-    const HELD = 1.12, palm = this.palm('right'), side = palm.clone().sub(p).dot(r), gR = palm.clone().addScaledVector(r, Math.max(0, .25 * k - side)); let gL = null, len = HELD; const dir = tV.copy(f).multiplyScalar(-1).setY(-.07).normalize().clone();
-    if (S0 && L > 0) {
+    // Not shooting: she holds the cue upright beside her, like a spear, its thick end on the floor. Walking, she picks it up a
+    // little and carries it by the middle; it leans and sways with her step. For a shot the tip simply tips forward onto the table.
+    const go = smooth(Math.min(1, Math.max(this.moveK, this.stepK))), pr = this.palm('right').sub(p), sway = go * clamp(pr.dot(f) / k, -.3, .3), HELD = 1.475 - stance.CARRY.y * k;
+    const gR = p.clone().addScaledVector(f, (stance.CARRY.f + sway * .22) * k).addScaledVector(r, stance.CARRY.r * k).setY((stance.CARRY.y + go * .06) * k); let gL = null, len = HELD; const dir = V(0, 1, 0).addScaledVector(f, .03 + go * .07 - sway * .22).addScaledVector(r, .03).normalize();
+    { const X = Math.abs(gR.x) - OX - .05, Z = Math.abs(gR.z) - OZ - .05; if (X < 0 && Z < 0) { const c = Math.min(-X, -Z); gR.addScaledVector(f, Math.min(.15, c * 1.3) * Math.max(0, 1 - Math.abs(X > Z ? f.x : f.z) * 1.6)); if (X > Z) gR.x += Math.sign(gR.x) * c; else gR.z += Math.sign(gR.z) * c;
+      const ax = X > Z ? 'z' : 'x', nx = X > Z ? 'x' : 'z', q = p.clone().addScaledVector(r, .1 * k), u = gR[ax] - q[ax], w = gR[nx] - q[nx], need = Math.sqrt(Math.max(0, (.235 * k) ** 2 - w * w)); if (Math.abs(u) < need) gR[ax] = q[ax] + (Math.sign(Math.abs(u) > .03 ? u : f[ax] + r[ax]) || 1) * need; } }   // never through the table, and never into her leg: it slides along the edge instead
+    let O = null; if (M) { O = stance.hands(this, S0, this.lean, gR, { dir, len }); gR.copy(O.hand); len = O.len; dir.copy(O.dir); }
+    else if (S0 && L > 0) {
       const s = S0, tilt = s.tilt || .1, back = R + s.pull, ax = V(-s.f.x * Math.cos(tilt), Math.sin(tilt), -s.f.z * Math.cos(tilt)), tip = V(s.bx, BED + R + (s.up || 0), s.bz).addScaledVector(ax, back);
       const pt = (side, want, lo, hi, pref) => { const o = this.shoulder(side), len = (this.arm[side].u + this.arm[side].l + .075 * k) * .97; let best = null, bd = 1e9; for (let q = lo; q <= hi; q += .03) { const w = V(s.bx, BED + R + (s.up || 0), s.bz).addScaledVector(ax, q), d = w.distanceTo(o), c = (d > len ? (d - len) * 20 : 0) + Math.abs(q - want) * pref; if (c < bd) { bd = c; best = w; } } return best; };
       const rest = R + .05, to = pt('right', 1.12 * k, .55, 1.4, 1).addScaledVector(ax, back - rest); gR.lerp(to, L); gL = pt('left', .24, .2, .95, 1).add(V(0, -.012, 0));
-      const a = Math.PI + .07 + (-tilt - Math.PI - .07) * L, h = tV2.copy(s.f).lerp(f, 1 - L).setY(0).normalize(); dir.copy(h).multiplyScalar(Math.cos(a)).setY(Math.sin(a)); len += (tip.distanceTo(to) - HELD) * L;
+      dir.copy(stance.tip(dir, ax.clone().negate(), smooth(clamp(L * 1.25, 0, 1)))); len += (tip.distanceTo(to) - HELD) * L;
     }
     cueP.copy(gR).addScaledVector(dir, len); cueQ.setFromUnitVectors(tV.set(0, 0, 1), tV2.copy(dir).negate());
     const mk = A ? smooth(A.k) : 0; if (mk > 0) {          // swinging it: the cue is fixed in her right hand, and stops at the floor
@@ -216,12 +224,15 @@ export class Her {
       cueP.lerp(m.clone().addScaledVector(ax, reach), mk); cueQ.slerp(tQ.setFromUnitVectors(tV.set(0, 0, 1), ax.clone().negate()), mk);
     }
     this.cue.position.copy(cueP); this.cue.quaternion.copy(cueQ); this.cue.visible = hold > .5;
-    const hk = hold * (1 - mk); if (hk > .01) {            // the hand goes to the cue; the elbow stays where the recording has it, until she bends down
-      const a = this.shoulder('right'), pole = n.rightLowerArm.getWorldPosition(V()).sub(a.lerp(this.palm('right'), .5)); if (pole.lengthSq() < 1e-4) pole.copy(f).negate(); pole.normalize();
-      this.reach('right', gR, pole.lerp(V(0, .75, 0).addScaledVector(r, .25).addScaledVector(f, -1), smooth(Math.min(1, L * 2))), hk);
+    const hk = hold * (1 - mk); if (hk > .01) stance.grip(this, gR, dir, f, r, O, O ? O.k : L, hk);
+    if (gL) {                                              // up and over the edge of the table, then down onto the cloth
+      const a = this.palm('left'), e = smooth(clamp((L - .12) / .88, 0, 1)), i = 1 - e, m = a.clone().lerp(gL, .35).setY(BED + .34 * k); { const X = Math.abs(a.x) - OX - .06, Z = Math.abs(a.z) - OZ - .06; if (X < 0 && Z < 0) { if (X > Z) a.x -= Math.sign(a.x) * X; else a.z -= Math.sign(a.z) * Z; } }
+      this.reach('left', a.multiplyScalar(i * i).addScaledVector(m, 2 * i * e).addScaledVector(gL, e * e), V(0, -.5, 0).addScaledVector(r, -1), smooth(Math.min(1, L * 7)));
     }
-    if (gL) this.reach('left', gL, V(0, -.5, 0).addScaledVector(r, -1), L);
-    const g = Math.max(L, mk); for (const F of ['Index', 'Middle', 'Ring', 'Little']) for (const [j, q] of [['Proximal', 1.05], ['Intermediate', 1.3], ['Distal', .8]]) { this.e('right' + F + j, 0, 0, q * hold); if (g) this.e('left' + F + j, 0, 0, -q * (mk > .3 && A.t < 2.6 ? 1 : .25), g); }
+    if (O) { stance.place(this, 'left', O.wrist, O.leftQ, V(0, -.25, 0).addScaledVector(r, -1), O.left); stance.fingers(this, smooth(Math.min(1, this.lean * 1.4))); }
+    const g = Math.max(L, mk); if (!O) for (const F of ['Index', 'Middle', 'Ring', 'Little']) for (const [j, q] of [['Proximal', 1.05], ['Intermediate', 1.3], ['Distal', .8]]) { if (g) this.e('left' + F + j, 0, 0, -q * (mk > .3 && A.t < 2.6 ? 1 : .25), g); }
+
+    if (hold > 0) stance.curl(this, hold);
 
     // face
     const em = this.vrm.expressionManager; if (em) {

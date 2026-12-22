@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.15 · Stand Tall
+She holds her stick upright like a spear, standing and walking, and tips it straight down into the shot. No more flip. New medium hit animation in her turns, with two practice strokes and a follow-through. The stick stays clear of her body and the table far better than before.
+
 ## V6.10.14 · Medium Hit
 - Pose editor: a new "Medium hit" tag, a pool stance to start from. It shows the stick lying in her two hands while you move them, and keeps it when you save.
 

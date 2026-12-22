@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as P from './physics.js';
 import * as S3 from './scene.js';
 import { Her } from './her.js';
+import * as stance from './stance.js';
 import { play, unlock as open, sound, darkShot, cut as unplug } from './sound.js';
 import { drawMeter, TRAVEL } from './meter.js';
 import { Talk } from './talk.js';
@@ -86,17 +87,25 @@ function begin(quiet) {
   } else { phase = 'her'; hint(''); setCine('over'); herTurn(); }
   hud();
 }
+const suits = (x, z, aim) => { if (!her.vrm) return null; const c = cueBall(), a = c.x, b = c.z; c.x = x; c.z = z; const keep = liftUp, r = stance.fits('medium', x, z, aim, her.k, wallBack(aim), tiltFor(aim), balls, OX, OZ); liftUp = keep; c.x = a; c.z = b; return r; };
 async function herTurn() {
-  const id = runId, t0 = performance.now(); let s = await P.think(balls, S, O.level, () => new Promise(r => setTimeout(r)));
-  if (id !== runId) return; const c = cueBall(); if (S.hand) { c.x = s.x; c.z = s.z; }
-  herShot = s; strut(); her.aimAt(c.x, c.z, s.aim); her.shot.tilt = tiltFor(s.aim); her.shot.up = liftUp; herT = 0;
+  const id = runId, t0 = performance.now(); let s = await P.think(balls, S, O.level, () => new Promise(r => setTimeout(r)), Math.random, (x, z, aim) => suits(x, z, aim) == null ? 0 : 24);   // of two equal shots she takes the one she can stand well for
+  if (id !== runId) return; const c = cueBall(); if (S.hand) { c.x = s.brk && her.vrm ? .9 : s.x; c.z = s.z; }   // breaking, she puts the ball where she can stand properly behind it
+  const tilt = tiltFor(s.aim), up = liftUp, ext = suits(c.x, c.z, s.aim);
+  herShot = s; strut(); her.aimAt(c.x, c.z, s.aim, ext == null ? '' : 'medium', ext || 0); her.shot.tilt = tilt; her.shot.up = up; her.shot.pull = .03; herT = 0;
 }
-let herShot = null, herT = 0;
+let herShot = null, herT = 0, follow = null;               // follow: her cue after the hit, until she straightens up
 function herTick(dt) {
+  if (follow) { if (her.shot !== follow.q) follow = null; else { follow.t += dt; follow.q.pull = stance.pull(follow.t, follow.p); if (follow.t > stance.HIT + 1.05) { follow = null; her.relax(); } } }
   if (phase !== 'her' || !herShot || !her.shot) return;
   if (!her.vrm) { herT += dt; if (herT > 1.2) { const s = herShot; herShot = null; shoot(s.aim, s.power, s.side, s.top); } return; }
   if (her.lean < .98) { if (!her.shot.far && cine && Math.hypot(her.root.position.x - her.shot.p.x, her.root.position.z - her.shot.p.z) < 1.1) setCine('her'); return; }
-  herT += dt; const pw = .06 + herShot.power * .2, t = herT;
+  herT += dt; if (her.shot.style) {                       // the stance made for it: two calm practice strokes, a pause, the hit, and the cue runs on through
+    if (her.lean < 1) { herT = 0; return; } her.shot.pull = stance.pull(herT, herShot.power);
+    if (herT >= stance.HIT) { const s = herShot; herShot = null; shoot(s.aim, s.power, s.side, s.top); follow = { q: her.shot, t: herT, p: s.power }; }
+    return;
+  }
+  const pw = .06 + herShot.power * .2, t = herT;
   // two feathering strokes, a pause at the back, then the hit
   her.shot.pull = t < 1.3 ? .035 + (1 - Math.cos(t / .65 * 2 * PI)) / 2 * pw * .6 : t < 1.75 ? .035 + (t - 1.3) / .45 * pw : t < 1.9 ? .035 + pw : Math.max(-.0, (.035 + pw) * (1 - ((t - 1.9) / .09) ** 2));
   if (t >= 1.99) { const s = herShot; herShot = null; her.shot.pull = 0; shoot(s.aim, s.power, s.side, s.top); after(.45, () => her.relax()); }
@@ -136,6 +145,7 @@ let next = 'you';
 
 // ---------- aiming
 let liftUp = 0;
+const wallBack = aim => { const c = cueBall(), dx = -Math.cos(aim), dz = -Math.sin(aim); return Math.min(dx ? (Math.sign(dx) * HX - c.x) / dx : 9, dz ? (Math.sign(dz) * HZ - c.z) / dz : 9); };   // from the cue ball straight back to the cushion
 function tiltFor(aim) {                                    // lift the butt over the cushion or any ball behind the cue ball
   const c = cueBall(), dx = -Math.cos(aim), dz = -Math.sin(aim), wall = Math.min(dx ? (Math.sign(dx) * HX - c.x) / dx : 9, dz ? (Math.sign(dz) * HZ - c.z) / dz : 9); let t = Math.max(.07, Math.min(.24, Math.atan2(.036, Math.max(.03, wall)))); liftUp = clamp(.056 - (R + Math.tan(t) * Math.max(.03, wall)), 0, R * .72);   // against a cushion: hit the ball higher, like real players do, rather than tipping the cue up
   for (const b of balls) { if (b.s || !b.n) continue; const ax = b.x - c.x, az = b.z - c.z, q = ax * dx + az * dz, o = Math.abs(ax * dz - az * dx); if (q > 0 && q < 1.2 && o < R + .012) t = Math.max(t, Math.atan2(R + .016, q - R * .6)); } return Math.min(t, .62);

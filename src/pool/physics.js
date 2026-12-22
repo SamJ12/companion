@@ -178,7 +178,7 @@ function worth(balls, ev, S, me) {
   return v;
 }
 // level: 0 easy, 1 medium, 2 hard. pause() lets the screen keep drawing while she thinks.
-export async function think(balls, S, level, pause = async () => {}, rnd = Math.random) {
+export async function think(balls, S, level, pause = async () => {}, rnd = Math.random, like = () => 0) {
   const me = S.turn, cue = balls[0], out = { side: 0, top: 0 };
   const tryShot = (aim, power, top) => { const c = cloneBalls(balls); strike(c[0], aim, power, 0, top); const ev = run(c, 12); c.before = balls; return worth(c, ev, S, me); };
   if (S.brk) return { ...out, aim: Math.PI + (rnd() - .5) * .012, power: .93 + rnd() * .07, x: HEAD, z: (rnd() - .5) * .3, brk: true };
@@ -187,7 +187,7 @@ export async function think(balls, S, level, pause = async () => {}, rnd = Math.
     for (const b of balls) if (b.n && !b.s) for (const p of POCKETS) for (const back of [.22, .38]) for (const off of [0, .3, -.3]) { const a = Math.atan2(b.z - p.az, b.x - p.ax) + off, x = b.x + Math.cos(a) * back, z = b.z + Math.sin(a) * back; if (!free(balls, x, z)) continue; const s = geometry(balls, S.groups[me], x, z)[0]; if (s && (!best || s.q > best.q)) best = { q: s.q, x, z }; }
     if (best) { cue.x = best.x; cue.z = best.z; }
   }
-  let best = null, tick = performance.now(); const consider = async (aim, power, top, info) => { const v = tryShot(aim, power, top) + rnd() * 2 + (info ? info.q * 25 : -8); if (!best || v > best.v) best = { v, aim, power, top, ...info }; if (performance.now() - tick > 9) { await pause(); tick = performance.now(); } };
+  let best = null, tick = performance.now(); const consider = async (aim, power, top, info) => { const v = tryShot(aim, power, top) + rnd() * 2 + (info ? info.q * 25 : -8) + like(cue.x, cue.z, aim); if (!best || v > best.v) best = { v, aim, power, top, ...info }; if (performance.now() - tick > 9) { await pause(); tick = performance.now(); } };
   const cand = geometry(balls, S.groups[me], cue.x, cue.z).slice(0, [4, 5, 7][level]);
   for (const s of cand) {
     const need = Math.sqrt(2 * .16 * G * .06 * (s.d + s.pd / (s.cut * s.cut))) * .6 + .6, p0 = Math.min(.8, Math.pow(Math.max(.02, (need - .25) / 7.75), 1 / 1.65));

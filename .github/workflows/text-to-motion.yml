@@ -51,9 +51,11 @@ jobs:
       fail-fast: false
       matrix:
         r:
-        - '{"id": "mstarter0wave", "prompt": "A person waves hello with both hands, happy and excited.", "seconds": 4, "seed": 42}'
-        - '{"id": "mstarter0spin", "prompt": "A person dances and spins around once.", "seconds": 6, "seed": 42}'
-        - '{"id": "mstarter0stretch", "prompt": "A person stretches their arms up high, then relaxes.", "seconds": 5, "seed": 42}'
+        - '{"id": "mstarter1wave", "prompt": "A person raises both arms above the head and waves with both hands.", "seconds": 4, "seed": 7}'
+        - '{"id": "mstarter1dance", "prompt": "A person is dancing happily, moving hips and arms to the music.", "seconds": 8, "seed": 3}'
+        - '{"id": "mstarter1spin", "prompt": "A person does a ballet spin.", "seconds": 5, "seed": 5}'
+        - '{"id": "mstarter1jump", "prompt": "A person jumps up and down cheering with arms in the air.", "seconds": 4, "seed": 11}'
+        - '{"id": "mstarter1bow", "prompt": "She bows politely.", "seconds": 4, "seed": 2}'
 'on':
   push:
     branches:

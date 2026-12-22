@@ -17,11 +17,24 @@ for s, S in (('left', 'Left'), ('right', 'Right')):
 FPS = 30
 
 
+def active(G, J, use):
+    """Frames where something happens: clips often begin or end with her just standing there."""
+    import numpy as np
+    v = np.abs(np.diff(J[:, use], axis=0)).sum(-1).max(-1) * FPS   # fastest joint, m/s
+    v = np.convolve(np.pad(v, 2, 'edge'), np.ones(5) / 5, 'valid')
+    on = np.flatnonzero(v > 0.35)
+    if len(on) < FPS // 2: return 0, len(G)
+    a, b = max(0, on[0] - 6), min(len(G), on[-1] + 10)
+    return (a, b) if b - a >= FPS * 1.5 else (max(0, min(a, len(G) - int(FPS * 1.5))), max(b, a + int(FPS * 1.5)))
+
+
 def to_clip(name, prompt, G, J, names, rest):
     """G: global rotations [T, joints, 3, 3], J: joint positions [T, joints, 3], rest: T-pose joints (hips at 0)."""
     import numpy as np
     from scipy.spatial.transform import Rotation as R
     ix = {n: i for i, n in enumerate(names)}
+    a, b = active(G, J, [ix[src] for src, _ in BONES.values()])
+    G, J = G[a:b], J[a:b]
     # she faces the camera: take out the overall heading of the first half second
     f = G[:FPS // 2, ix['Hips'], :, 2].mean(0)
     Y = R.from_euler('y', -np.arctan2(f[0], f[2]))

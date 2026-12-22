@@ -8,6 +8,9 @@ except ValueError: r = {}
 rid, prompt = str(r.get('id', '')), ' '.join(str(r.get('prompt', '')).split())[:300]
 if not re.fullmatch(r'm[a-z0-9]{6,24}', rid): sys.exit('Bad request id')
 if len(prompt) < 3: sys.exit('Empty prompt')
+# the model learned from captions that start with "A person ..."
+prompt = re.sub(r'^(please\s+)?(she|he|they|you|her|him|the (girl|woman|character|companion))\b(\s+(should|is|are))?', 'A person', prompt, flags=re.I)
+if not re.search(r'\b(person|someone|people|man|woman)\b', prompt, re.I): prompt = 'A person ' + prompt[0].lower() + prompt[1:]
 try: seconds = min(10.0, max(2.0, float(r.get('seconds', 4))))
 except (TypeError, ValueError): seconds = 4.0
 try: seed = int(r.get('seed', 42)) % 2**31

@@ -1,4 +1,4 @@
-// V6.11.0 Body Mass: body physics for adult characters. The wardrobe has one card (on/off, Bounce, the studio);
+// V6.11.0 Body Mass: body physics for adult characters. The wardrobe has one row at the end of its list (on/off, Bounce, the studio);
 // everything to tune lives in the studio, in two halves that work on their own:
 //   Chest:         Classic (the spring bones she came with), Smart (../src/softjiggle.js) or Both, as before.
 //   Butt & thighs: Body Mass (../src/bodymass.js: hips, butt and thighs as one connected soft mass, no butt bones
@@ -120,24 +120,17 @@ function tick(a, dt) {
 // ---------- Wardrobe: Classic | Smart | Both, a Shake button, and each engine's own sliders
 const SHAKE_SVG = '<svg viewBox="0 0 24 24"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/><rect x="8" y="5" width="8" height="14" rx="2"/></svg>';
 const STUDIO_SVG = '<svg viewBox="0 0 24 24"><path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/></svg>';
-const ARROW_SVG = '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
-const CARD = `<div class="jx"><div class="jxh"><span class="jt"><b>Jiggle physics</b><small></small></span><span class="wsw"><input type="checkbox" class="wsi jxon" aria-label="Jiggle physics"><i class="tr"></i><b class="kn"></b></span></div>
-<div class="jxb"><div class="jxbi"><div class="jxs"><div><span>Chest</span><b class="jxc"></b></div><div><span>Butt &amp; thighs</span><b class="jxd"></b></div></div>
-<button type="button" class="jxgo">${STUDIO_SVG}<span><b>Goon Ultra Vision</b><small>Tune her chest, butt and thighs up close</small></span>${ARROW_SVG}</button>
-<button type="button" class="jxt">${SHAKE_SVG}<span>Bounce her</span></button></div></div></div>`;
+// The last section of the wardrobe's own list: a row like every other, and when it's on, one small line under it
+const ROW = `<h5>Physics</h5><label class="wrow jxr"><span>Jiggle physics</span><span class="wsw"><input type="checkbox" class="wsi jxon" aria-label="Jiggle physics"><i class="tr"></i><b class="kn"></b></span></label>
+<div class="jxb"><div class="jxbi"><div class="jxl"><p>Her body has weight. Bounce her, or fine-tune it in the studio.</p>
+<button type="button" class="jxt" aria-label="Bounce her">${SHAKE_SVG}</button><button type="button" class="jxgo" aria-label="Open the studio, Goon Ultra Vision">${STUDIO_SVG}<span>Studio</span></button></div></div></div>`;
 const SOFT_WORDS = ['Still', 'Subtle', 'Natural', 'Soft', 'Bouncy'];
-const chestWords = id => { const e = engineOf(id); return e === 'smart' ? 'Smart · ' + EX_WORDS[Math.round(exOf(id) * 4)] : e === 'both' ? 'Both engines' : 'Classic · ' + SOFT_WORDS[Math.round(classicOf(id) * 4)]; };
 const hasChest = () => !!soft?.kinds.includes('chest'), hasButt = () => !!soft?.kinds.includes('glute');
-function bodyWords(id) { return bodyOf(id) === 'mass' ? (body ? 'Body Mass · ' + EX_WORDS[Math.round(bodyExOf(id) * 4)] : onOf(id) ? 'Not on this model' : 'Body Mass') : hasButt() ? 'Original' : 'No butt bones'; }
 function sync() {
   syncStudio();
-  const w = document.querySelector('#wardsheet .wjig'), box = w?.querySelector('.jx'); if (!box) return;
-  const ok = adult(); w.hidden = !ok; if (!ok) return;
-  const id = charId(), on = onOf(id);
-  box.classList.toggle('on', on); box.querySelector('.jxon').checked = on;
-  box.querySelector('.jxb').inert = !on;
-  box.querySelector('small').textContent = on ? 'Her body has weight: it follows, bounces and settles.' : 'Off. Her chest and butt hold still.';
-  box.querySelector('.jxc').textContent = hasChest() ? chestWords(id) : 'No chest bones'; box.querySelector('.jxd').textContent = bodyWords(id);
+  const box = document.querySelector('#wardsheet .jx'); if (!box) return;
+  const ok = adult(), on = ok && onOf(charId());
+  box.hidden = !ok; box.classList.toggle('on', on); box.querySelector('.jxon').checked = on; box.querySelector('.jxb').inert = !on;
 }
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch { } };
 // a slider that follows the finger exactly (the knob stays 14 px inside each end)
@@ -151,12 +144,17 @@ function wireSlider(el, get, put) {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('keydown', ev => { const d = ev.key === 'ArrowRight' ? 0.05 : ev.key === 'ArrowLeft' ? -0.05 : 0; if (!d) return; ev.preventDefault(); set(get() + d); shake(); });
 }
+// The engine redraws the list whenever clothes change, so the section is put back at its end each time. (Its own folded
+// panel below the list has to stay in the page, because the engine keeps updating it; it isn't shown.)
 function mount() {
-  const w = document.querySelector('#wardsheet .wjig'); if (!w || w.querySelector('.jx')) return;
-  w.insertAdjacentHTML('afterbegin', CARD);   // the engine's own folded panel stays in the page (it updates itself) but isn't shown
-  w.querySelector('.jxon').addEventListener('change', ev => { ev.stopPropagation(); ensure(); store.set('jigon_' + charId(), ev.target.checked); apply(); buzz(8); if (ev.target.checked) shake(); });
-  w.querySelector('.jxt').addEventListener('click', () => { buzz(8); shake(); });
-  w.querySelector('.jxgo').addEventListener('click', () => openStudio());
+  const list = document.querySelector('#wardsheet .wlist'); if (!list || list.querySelector('.jx')) return;
+  const box = document.createElement('div'); box.className = 'jx'; box.innerHTML = ROW; list.appendChild(box);
+  box.querySelector('.jxon').addEventListener('change', ev => {
+    ev.stopPropagation(); const on = ev.target.checked; ensure(); store.set('jigon_' + charId(), on); apply(); buzz(8); if (!on) return;
+    shake(); setTimeout(() => list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' }), 320);   // the line that just opened comes into view
+  });
+  box.querySelector('.jxt').addEventListener('click', () => { buzz(8); shake(); });
+  box.querySelector('.jxgo').addEventListener('click', () => openStudio());
   sync();
 }
 if (typeof window !== 'undefined') {
@@ -177,6 +175,16 @@ const VIEWS = [
   ['side', 'Side', '<path d="M4 10a8 8 0 1 1 8 8H4"/><path d="m8 22-4-4 4-4"/>'],
   ['back', 'Behind', '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"/>'],
 ];
+// Butt & thighs has its own cameras. They all circle her butt, centred in the free space above the card.
+// [name, label, icon, yaw (180 = behind), height in thigh lengths that fits in the free space, camera height per metre of distance]
+const BVIEWS = [
+  ['b-back', 'Behind', VIEWS[4][2], 180, 2.1, .06],
+  ['b-close', 'Close-up', '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><circle cx="12" cy="12" r="3"/>', 180, 1.3, .03],
+  ['b-angle', 'Angle', VIEWS[2][2], 142, 1.65, .16],
+  ['b-low', 'Low', '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>', 198, 1.65, -.22],
+  ['b-side', 'Side', VIEWS[3][2], 92, 1.65, .04],
+];
+const partView = { chest: 'chest', body: 'b-back' };   // each half remembers the camera you left it on
 const D2R = Math.PI / 180;
 let studio = null, view = 'full';
 function bonesOf(a) {
@@ -186,22 +194,35 @@ function bonesOf(a) {
   const hips = at(n('hips')), chest = at(n('upperChest') || n('chest') || n('spine')), head = at(n('head'));
   return hips && chest && head ? { hips, chest, head, V } : null;
 }
+const LIFT = 0.14;   // how far the picture itself is moved up while the studio is open
+function buttView(a, v) {
+  const row = BVIEWS.find(b => b[0] === v), H = a.vrm?.humanoid; if (!row || !H) return null;
+  const V = a.camera.position.constructor, at = n => { const b = H.getRawBoneNode(n); return b ? b.getWorldPosition(new V()) : null; };
+  const l = at('leftUpperLeg'), r = at('rightUpperLeg'), k = at('leftLowerLeg'); if (!l || !r || !k) return null;
+  const L = body?.L || l.distanceTo(k), look = l.clone().add(r).multiplyScalar(.5), [, , , yaw, tall, rise] = row;
+  look.y += ((body?.apex ?? 0) - .06) * L; const back = 180 * D2R; look.x += Math.sin(back) * .12 * L; look.z += Math.cos(back) * .12 * L;
+  const card = document.querySelector('#jstudio .jsc')?.offsetHeight || 0, covered = Math.min(.65, (card + 10) / innerHeight), tan = Math.tan(a.camera.fov * D2R / 2);
+  const dist = tall * L / (1 - covered) / (2 * tan);
+  look.y -= Math.max(0, covered - 2 * LIFT) * tan * dist;   // up into the middle of what the card leaves free
+  return { yaw, dist, up: Math.max(rise * dist, .1 - look.y), look };
+}
 // where each view looks from: yaw (0 = in front of her), distance, height above the look point, look point
 function viewOf(a, v) {
+  if (v.startsWith('b-')) return buttView(a, v);
   const B = bonesOf(a); if (!B) return null;
   const fov = a.camera.fov * D2R, fit = h => h / (2 * Math.tan(fov / 2)), hy = B.head.y, full = fit(a.camera.aspect < 0.8 ? 2.3 : 1.9);
   const mid = (p, q, t) => new B.V().copy(p).lerp(q, t);
   switch (v) {
     case 'chest': return { yaw: 0, dist: fit(0.72), up: 0.06, look: mid(B.chest, B.head, 0.05).setX(0).setZ(0) };
     case 'angle': return { yaw: 38, dist: fit(1.15), up: 0.12, look: mid(B.hips, B.chest, 0.55).setX(0).setZ(0) };
-    case 'side': { const look = mid(B.hips, B.chest, 0.3).setX(0).setZ(0); look.y -= hy * 0.12; return { yaw: 90, dist: fit(1.35), up: 0.08, look }; }
-    case 'back': { const look = mid(B.hips, B.chest, 0).setX(0).setZ(0); look.y -= hy * 0.17; return { yaw: 180, dist: fit(1.15), up: 0.16, look }; }   // aimed low, so her hips sit above the card
+    case 'side': return { yaw: 90, dist: fit(1.2), up: 0.05, look: mid(B.hips, B.chest, 0.5).setX(0).setZ(0) };
+    case 'back': return { yaw: 180, dist: fit(0.85), up: 0.14, look: mid(B.hips, B.chest, 0.1).setX(0).setZ(0) };
     default: return { yaw: 0, dist: full, up: hy * 0.95 - hy * 0.52, look: new B.V(0, hy * 0.52, 0) };
   }
 }
 function goView(v) {
   const a = window.__av; if (!a?.vrm || v !== 'full' && !adult()) return;
-  view = v; const t = viewOf(a, v); if (!t) return;
+  const t = viewOf(a, v); if (!t) return; view = v; if (document.body.classList.contains('jstudio-on')) partView[part] = v;
   if (!cam) {   // start from wherever the camera is now
     const p = a.camera.position, l = a.camLook || t.look;
     cam = { yaw: Math.atan2(p.x - l.x, p.z - l.z) / D2R, dist: Math.hypot(p.x - l.x, p.z - l.z), up: p.y - l.y, look: l.clone(), t };
@@ -224,11 +245,12 @@ const seg = (cls, label, opts) => `<div class="jseg ${cls}" role="radiogroup" ar
 const CHEST_NOTES = { classic: 'The springs she came with.', smart: 'Weighted: soft going up, caught on the way down.', both: 'Smart moves the base, Classic swings the tips.' };
 const MASS_NOTE = 'Hips, butt and thighs move as one soft mass. Steps ripple through it.';
 let part = 'chest';
+const cams = (p, list) => `<div class="jcams jpane" data-p="${p}">${list.map(([v, l, d]) => `<button type="button" class="jcam" data-v="${v}" aria-pressed="false"><svg viewBox="0 0 24 24">${d}</svg><span>${l}</span></button>`).join('')}</div>`;
 function studioHTML() {
   const row = (cls, label) => `<div class="jrw ${cls}w"><span class="jrl">${label}</span><div class="jsl ${cls}" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div><span class="jrv"></span></div>`;
   return `<div class="jsc glass"><div class="jst"><b>Goon Ultra Vision</b><button type="button" class="jsdone">Done</button></div>
-<div class="jcams">${VIEWS.map(([v, l, d]) => `<button type="button" class="jcam" data-v="${v}" aria-pressed="false"><svg viewBox="0 0 24 24">${d}</svg><span>${l}</span></button>`).join('')}</div>
 <div class="jtabs" role="tablist"><button type="button" role="tab" data-p="chest">Chest</button><button type="button" role="tab" data-p="body">Butt &amp; thighs</button></div>
+${cams('chest', VIEWS)}${cams('body', BVIEWS)}
 <div class="jpane" data-p="chest"><div class="jeng">${seg('jsc1', 'Chest engine', [['classic', 'Classic'], ['smart', 'Smart'], ['both', 'Both']])}</div><p class="jnote"></p><div class="jrows">${row('jcl', 'Classic')}${row('jsf', 'Softness')}${row('jxl', 'Bounce')}</div></div>
 <div class="jpane" data-p="body"><div class="jeng">${seg('jsc2', 'Butt and thighs engine', [['old', 'Original'], ['mass', 'Body Mass']])}</div><p class="jnote"></p><div class="jrows">${row('jbs', 'Softness')}${row('jbx', 'Bounce')}</div></div>
 <button type="button" class="jbig">${SHAKE_SVG}<span>Bounce her</span></button></div>`;
@@ -251,7 +273,7 @@ function buildStudio() {
   st.querySelector('.jsdone').addEventListener('click', closeStudio);
   st.querySelectorAll('.jcam').forEach(b => b.addEventListener('click', () => { goView(b.dataset.v); buzz(8); }));
   st.querySelector('.jbig').addEventListener('click', () => { buzz(8); shake(); });
-  st.querySelectorAll('.jtabs button').forEach(b => b.addEventListener('click', () => { if (part === b.dataset.p) return; part = b.dataset.p; goView(part === 'chest' ? 'chest' : 'back'); syncStudio(); buzz(8); }));
+  st.querySelectorAll('.jtabs button').forEach(b => b.addEventListener('click', () => { if (part === b.dataset.p) return; part = b.dataset.p; syncStudio(); goView(partView[part]); buzz(8); }));
   const pick = (q, key, get) => st.querySelectorAll(q + ' button').forEach(b => b.addEventListener('click', () => { ensure(); const id = charId(); if (get(id) === b.dataset.e) return; store.set(key + id, b.dataset.e); apply(); buzz(8); shake(); }));
   pick('.jsc1', 'jigengine_', engineOf); pick('.jsc2', 'jigbody_', bodyOf);
   const sl = (cls, get, put) => wireSlider(st.querySelector('.' + cls), () => get(charId()), v => put(v, charId()));
@@ -270,14 +292,14 @@ export function openStudio() {
   setTimeout(() => {
     st.hidden = false; document.body.classList.add('jstudio-on'); syncStudio();
     requestAnimationFrame(() => st.classList.add('open'));
-    try { window.__av?.setLift(0.14, 1); } catch { }
-    goView(part === 'chest' ? 'chest' : 'back');
+    try { window.__av?.setLift(LIFT, 1); } catch { }
+    goView(partView[part]);
   }, sh && !sh.hidden ? 380 : 0);
 }
 export function closeStudio() {
   const st = document.getElementById('jstudio'); if (!st || st.hidden) return;
   st.classList.remove('open'); document.body.classList.remove('jstudio-on');
   try { window.__av?.setLift(0, 1); } catch { }
-  goView('full'); view = 'full'; if (cam) cam.release = true;
+  goView('full'); if (cam) cam.release = true;
   setTimeout(() => { if (!st.classList.contains('open')) st.hidden = true; }, 420);
 }

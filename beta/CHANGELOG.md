@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.11.1 · Clean Wardrobe
+- Fix: the physics card in V6.11.0 squeezed the clothes list to nothing. The wardrobe is back as it was, every piece in one scrolling list. Physics is its last section: a switch like the others and, when it's on, one line with a round Bounce button and a Studio button.
+- Goon Ultra Vision: Butt & thighs has its own five cameras (Behind, Close-up, Angle, Low, Side), all centred on her butt in the space above the card, with the same gliding moves. Each half remembers its camera.
+- Branch: beta-v6.11.1-clean-wardrobe. To go back: V6.11.0, or V6.10.19 for before Body Mass.
+
 ## V6.11.0 · Body Mass
 - New engine (src/bodymass.js): hips, butt and thighs move as one connected soft mass. 48 points placed by measuring each character's own shape, so no butt bones and no rigging. Cheeks softest, outer hips and front of the thighs firmer; neighbours pull on each other, each cheek and thigh keeps its volume, the sides push against each other, a squat firms it up. Skin and clothes follow in the vertex shader. About 0.05-0.2 ms a frame for the physics on a desktop processor.
 - Wardrobe: Jiggle physics is one card now: on/off, what's active, a big button to Goon Ultra Vision, and Bounce her.

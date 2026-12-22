@@ -49,7 +49,7 @@ body:not(.play) #score{transform:translateY(-20px)}body:not(.play) #side{transfo
 
 <style>
 #side{position:fixed;left:12px;top:50%;transform:translateY(-50%);display:grid;gap:10px;justify-items:center}
-#views{grid-template-columns:44px;grid-template-rows:repeat(3,44px)}#views .blob{width:44px;height:44px;bottom:auto;border-radius:50%;transform:translateY(calc(var(--i)*100%))}#views button{width:44px;height:44px}
+#views{grid-template-columns:44px;grid-template-rows:repeat(3,44px)}#views .blob{width:44px;height:44px;bottom:auto;border-radius:50%;transform:translateY(calc(var(--i)*100%))}#views button{width:44px;height:44px}#views button{position:relative}#views button::after{content:'';position:absolute;left:50%;bottom:5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor;opacity:0;transform:scale(0);transition:opacity .25s,transform .4s var(--spring)}#views button.two::after{opacity:.85;transform:none}
 body[data-tone=dark] #side .glass{background:rgba(22,22,27,.42);backdrop-filter:blur(20px) saturate(90%);-webkit-backdrop-filter:blur(20px) saturate(90%)}
 #gear{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}#gear svg{width:20px;height:20px;opacity:.85}
 #side.row{top:auto;bottom:calc(20px + var(--bot));transform:none!important;grid-auto-flow:row;justify-items:start}body:has(#side.row) #hint{bottom:calc(136px + var(--bot))}#side.row #views{grid-template-columns:repeat(3,44px);grid-template-rows:44px}#side.row #views .blob{transform:translateX(calc(var(--i)*100%))}
@@ -125,7 +125,7 @@ body:has(#talk.open) #spin{opacity:0;pointer-events:none}body:has(#talk.open) #h
   <div class="line"><span>Quality</span><div class="seg" id="tier" role="group" aria-label="Quality"></div></div>
   <div class="line"><span>Power</span><div class="seg" id="met" role="group" aria-label="Power meter style"></div></div>
   <div class="line"><span>Buttons</span><div class="seg" id="vw" role="group" aria-label="View buttons"></div></div>
-  <div class="line"><span>Backdrop</span><div class="seg" id="bgs" role="group" aria-label="Background"></div></div>
+  <div class="line" id="rbg"><span>Backdrop</span><div class="seg" id="bgs" role="group" aria-label="Background"></div></div>
   <div class="line"><span>Cloth</span><div class="seg" id="cloth" role="group" aria-label="Cloth colour"></div></div>
   <div class="line"><span>Sounds</span><button class="sw" id="snd" role="switch" aria-label="Ball sounds"></button></div>
   <div class="line" id="rvoice"><span>Her voice</span><button class="sw" id="voice" role="switch" aria-label="Her voice"></button></div>
@@ -137,9 +137,9 @@ body:has(#talk.open) #spin{opacity:0;pointer-events:none}body:has(#talk.open) #h
 <style>
 #black{position:fixed;inset:0;background:#000;color:#f4f1ea;opacity:0;pointer-events:none;transition:opacity .65s;display:grid;place-content:center;justify-items:center;gap:20px}#black.on{opacity:1;pointer-events:auto}
 #black>*{opacity:0;transition:opacity .5s}#black.card>*{opacity:1}
-#black p{margin:0;font:400 25px/1.2 PlayfairI,Georgia,serif;letter-spacing:.005em}
+#black p{margin:0;font:500 15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;color:rgba(255,255,255,.72)}
 #black span{position:relative;width:116px;height:1px;background:rgba(255,255,255,.16);overflow:hidden}#black span::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#f4f1ea,transparent);animation:sweep 1.5s cubic-bezier(.5,0,.5,1) infinite}@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 </style>
 <div id="black" class="on card"><p>Preparing the table</p><span aria-hidden="true"></span></div>
-<script type="module" src="beta/pool/pool.js?v=61010"></script>
+<script type="module" src="beta/pool/pool.js?v=61011"></script>
 </body></html>

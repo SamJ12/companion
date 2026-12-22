@@ -2,6 +2,16 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.11 · Smooth Moves
+- Pool Night cameras: every move is one calm arc that sets off gently and glides to a stop. It never rolls, and the view from above keeps the side you're standing on.
+- Tap a camera again for its second picture: closer behind the ball, or the whole screen as the table. Pinching does the same.
+- Free camera: swipe to go round, pinch to zoom towards your fingers, two fingers to move along. It keeps gliding a little and has soft limits. Tap the button again to go back to the start. Drag at the cue ball to aim.
+- First person: after your shot the camera stays, rises slowly and shows the whole table. You watch her turn from there or from any camera you pick, and the one you pick stays. No more jumping to other cameras.
+- Her head follows the game. When she talks or listens to you she turns to you, up to 45 degrees to the side and less up and down.
+- The background is black. If you have your own picture in the app, you can choose it in the settings. Grey and white are gone.
+- "Preparing the table" uses the app's own lettering.
+- She has her own soft light, like in the app, and her colours are no longer changed by the table's lighting. No extra memory.
+
 ## V6.10.10 · Easy Does It
 - Pool Night: every walk plays at the speed it was recorded and covers the distance it was recorded with. Nothing is sped up; you wait until she gets there.
 - Standing, she uses the calm default idle, faces the table and no longer swivels after the ball. When she has to turn, she turns slowly, with steps.

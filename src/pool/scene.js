@@ -232,6 +232,22 @@ scene.add(new THREE.HemisphereLight('#f4ecec', '#3a3440', .7));
 const face = new THREE.DirectionalLight('#fff0e4', 1.25); face.position.set(3, 2.6, 1.6); scene.add(face);
 const cool = new THREE.DirectionalLight('#a9b8ff', .9); cool.position.set(-2, 2.2, -3); scene.add(cool);
 
+// She has her own light, set the way the app lights her, so she looks like herself: a soft warm key from beside the camera, a
+// gentle fill, and a thin cool edge from behind. She is drawn right after the table, into the same picture and depth, with only
+// these lights; the table never sees them. No extra pictures or buffers, so it costs a phone next to nothing.
+const HER = 1, hers = new THREE.Group(), keyL = new THREE.DirectionalLight('#fff3e6', 1.95), fillL = new THREE.DirectionalLight('#dfe6ff', .5), rimL = new THREE.DirectionalLight('#cfdcff', 1.25), ambL = new THREE.AmbientLight('#fff6ee', .62);
+for (const l of [keyL, fillL, rimL, ambL]) { l.layers.set(HER); hers.add(l); if (l.target) hers.add(l.target); } scene.add(hers);
+const shadows = renderer.shadowMap, drawShadows = shadows.render; shadows.render = (l, s, c) => { const m = c.layers.mask; c.layers.enable(HER); drawShadows.call(shadows, l, s, c); c.layers.mask = m; };   // her shadow still falls on the table
+const vA = new THREE.Vector3(); let litYaw = null, litUp = .5;
+export const lightHer = root => root.traverse(o => { o.layers.set(HER); });
+export function render(root, c, dt = 0) {
+  const p = root.position; vA.copy(c.position).sub(p); const yaw = Math.atan2(vA.z, vA.x), up = Math.min(.85, Math.max(.42, Math.atan2(vA.y - 1.2, Math.hypot(vA.x, vA.z)) + .38)); let d = yaw - (litYaw ?? yaw); d = Math.atan2(Math.sin(d), Math.cos(d)); const k = litYaw === null ? 1 : 1 - Math.exp(-dt * 5); litYaw = (litYaw ?? yaw) + d * k; litUp += (up - litUp) * k;
+  const put = (l, a, e) => { l.target.position.set(p.x, 1.1, p.z); l.position.set(p.x + Math.cos(a) * Math.cos(e) * 3, 1.1 + Math.sin(e) * 3, p.z + Math.sin(a) * Math.cos(e) * 3); }; put(keyL, litYaw + .55, litUp); put(fillL, litYaw - .8, .15); put(rimL, litYaw + PI - .5, .6);
+  renderer.autoClear = true; c.layers.set(0); renderer.render(scene, c);
+  const env = scene.environmentIntensity, tm = renderer.toneMapping, ex = renderer.toneMappingExposure; scene.environmentIntensity = .62; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; renderer.autoClear = false; c.layers.set(HER);
+  renderer.render(scene, c); scene.environmentIntensity = env; renderer.toneMapping = tm; renderer.toneMappingExposure = ex; renderer.autoClear = true; c.layers.set(0);
+}
+
 export function paintCloth(hex) {
   const c = new THREE.Color(hex).multiplyScalar(.6); M.felt.color.copy(c); M.cush.color.copy(c).multiplyScalar(.95); M.cush.emissive.copy(c).multiplyScalar(.13);
   M.felt.sheenColor.copy(c).lerp(new THREE.Color('#fff'), .25); M.cush.sheenColor.copy(M.felt.sheenColor);

@@ -7,7 +7,7 @@ const id = () => { try { return window.__betaChar?.() || 'shibu'; } catch { retu
 const XP = [6, 10, 15];
 
 window.__poolHost = {
-  id, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=61010',
+  id, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=61011',
   name: () => (document.querySelector('#cname')?.textContent || '').trim() || 'Shibu',
   model: async () => { try { return (await records('readonly', s => s.get('m:' + id())))?.blob || null; } catch { return null; } },
   // which pieces of her are showing right now (wardrobe switches), in the order they appear in her model
@@ -44,9 +44,9 @@ window.__poolHost.bg = () => bg;
 
 // The way out, inside her world: the camera itself travels sideways past her, slowly and then faster and faster, so you see
 // her from the side as you leave. The light behind her stays where it is in the room. Then black, and a shot in the dark.
-const css = document.createElement('style'); css.textContent = `@font-face{font-family:PoolI;src:url(${new URL('./pool/titles.woff2', import.meta.url).href}) format("woff2")}
+const css = document.createElement('style'); css.textContent = `) format("woff2")}
 #poolblack{position:fixed;inset:0;z-index:89;background:#000;opacity:0;pointer-events:auto;display:grid;place-content:center;justify-items:center;gap:20px;color:#f4f1ea}
-#poolblack p{margin:0;font:400 25px/1.2 PoolI,Georgia,serif;letter-spacing:.005em}#poolblack span{position:relative;width:116px;height:1px;background:rgba(255,255,255,.16);overflow:hidden}
+#poolblack p{margin:0;font:500 15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;color:rgba(255,255,255,.72)}#poolblack span{position:relative;width:116px;height:1px;background:rgba(255,255,255,.16);overflow:hidden}
 #poolblack span::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#f4f1ea,transparent);animation:poolsweep 1.5s cubic-bezier(.5,0,.5,1) infinite}@keyframes poolsweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 #poolblack>*{opacity:0;transition:opacity .6s}#poolblack.poolsay>*{opacity:1}
 body.poolgo>:not(#scene,#stage,#stagedim,#poolblack,#poolframe){opacity:0!important;pointer-events:none!important;transition:opacity .4s!important}
@@ -57,7 +57,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function slide() {
   const av = window.__av, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, scene = document.querySelector('#scene');
   dark = document.createElement('div'); dark.id = 'poolblack'; dark.innerHTML = '<p>Preparing the table</p><span></span>'; document.body.append(dark); document.body.classList.add('poolgo');
-  const pic = backdrop(); let snd = null; import(new URL('../src/pool/sound.js?v=61010', import.meta.url).href).then(async m => { await m.unlock(window.__voice?.ctx); m.fadeIn(); snd = m; }).catch(e => console.warn('pool sound', e));
+  const pic = backdrop(); let snd = null; import(new URL('../src/pool/sound.js?v=61011', import.meta.url).href).then(async m => { await m.unlock(window.__voice?.ctx); m.fadeIn(); snd = m; }).catch(e => console.warn('pool sound', e));
   if (!calm && av?.camera && av.renderer) {
     const R = av.renderer, real = R.render, own = Object.hasOwn(R, 'render'), plain = scene?.dataset.s !== 'custom'; let d = 0;
     // each frame, just before it is drawn, the app's own camera is moved along its left; it keeps looking straight ahead
@@ -116,7 +116,7 @@ async function open() {
   bare = solo();
   was = !!window.__av?.paused; const wear = window.__poolHost.wear(); await slide();
   unhook?.(); lighten(); if (bare) { const w = window.__poolHost.wear; window.__poolHost.wear = () => wear || w(); empty(); } mark(true);
-  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=61010';
+  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=61011';
   frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:90;background:#000;transition:opacity .5s';
   document.body.append(frame); going = false;
 }

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { scene, makeCue, BED, OX, OZ, PHONE, SAFE, TIER } from './scene.js';
+import { scene, lightHer, makeCue, BED, OX, OZ, PHONE, SAFE, TIER } from './scene.js';
 import { R } from './physics.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), PI = Math.PI, clamp = THREE.MathUtils.clamp;
@@ -76,14 +76,14 @@ export class Her {
     else gltf = await L.parseAsync(await src.arrayBuffer(), '');
     let vrm = gltf.userData.vrm; if (!vrm?.humanoid) { if (!tools) throw Error('no skeleton'); vrm = tools.rig(gltf).vrm; }
     if (wear) dress(vrm.scene, wear);
-    VRMUtils.rotateVRM0(vrm); this.vrm = vrm; this.S = vrm.meta?.metaVersion === '0' ? -1 : 1; let mtoon = false;
+    VRMUtils.rotateVRM0(vrm); this.vrm = vrm; this.S = vrm.meta?.metaVersion === '0' ? -1 : 1;
     vrm.scene.traverse(o => {
       o.frustumCulled = false; if (o.isMesh) o.castShadow = true;
-      for (const m of [o.material].flat()) if (m?.isMToonMaterial) { mtoon = true; m.parametricRimColorFactor?.multiplyScalar(.12); m.matcapFactor?.multiplyScalar(.12); } else if (m?.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, .1); m.envMapIntensity = .9; }
+      for (const m of [o.material].flat()) if (m?.isMToonMaterial) { m.toneMapped = false; m.parametricRimColorFactor?.multiplyScalar(.3); m.matcapFactor?.multiplyScalar(.3); }   // painted colours stay as painted, as in the app
+       else if (m?.isMeshStandardMaterial) { m.metalness = Math.min(m.metalness, .1); m.envMapIntensity = .9; }
     });
-    if (!mtoon) vrm.scene.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
     if (lite) shrink(vrm.scene, big);
-    this.root.add(vrm.scene); vrm.scene.updateMatrixWorld(true);
+    this.root.add(vrm.scene); lightHer(vrm.scene); vrm.scene.updateMatrixWorld(true);
     const n = this.n = {}; for (const k of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot']) n[k] = vrm.humanoid.getNormalizedBoneNode(k);
     this.hips0 = n.hips.position.clone(); this.hipH = n.hips.getWorldPosition(V()).y; this.headH = n.head.getWorldPosition(V()).y; this.k = this.headH / 1.35;
     this.arm = {}; for (const s of ['left', 'right']) { const u = n[s + 'LowerArm'].position, l = n[s + 'Hand'].position; const sc = n[s + 'LowerArm'].getWorldPosition(V()).distanceTo(n[s + 'UpperArm'].getWorldPosition(V())) / u.length(); this.arm[s] = { u: u.length() * sc, l: l.length() * sc, ud: u.clone().normalize(), ld: l.clone().normalize() }; }
@@ -177,6 +177,10 @@ export class Her {
       for (const k of parts) this.e(k, b, 0, 0, L); this.e('neck', -.5, 0, 0, L); this.e('head', -.52, 0, 0, L);
       this.e('leftUpperLeg', -.52, 0, .06, L); this.e('leftLowerLeg', .32, 0, 0, L); this.e('rightUpperLeg', .02, 0, -.1, L); this.e('rightLowerLeg', .08, 0, 0, L); this.e('leftFoot', -.1, 0, 0, L); this.e('rightFoot', -.3, 0, 0, L);
     }
+    // Her head follows what she looks at, as far as a neck goes: 45 degrees to either side, less up and down. What is behind her she lets go.
+    { const G = this.gaze.position, dx = G.x - p.x, dz = G.z - p.z, a = gap(this.yaw, Math.atan2(dx, dz)), u = Math.atan2(G.y - this.headH, Math.max(.25, Math.hypot(dx, dz))), see = 1 - THREE.MathUtils.smoothstep(Math.abs(a), 1.9, 2.5), free = see * (1 - L * .92) * (1 - (A ? A.k : 0)), q = Math.min(1, dt * (this.toYou ? 4.5 : 3.2));
+      this.hy = (this.hy || 0) + (clamp(a, -.785, .785) * free - (this.hy || 0)) * q; this.hu = (this.hu || 0) + (clamp(u, -.42, .4) * free - (this.hu || 0)) * q;
+      for (const [b, k] of [['neck', .4], ['head', .6]]) if (n[b]) { tE.set(-this.hu * k * this.S, this.hy * k, 0, 'YXZ'); n[b].quaternion.premultiply(tQ.setFromEuler(tE)); } tE.order = 'XYZ'; }
     this.root.updateWorldMatrix(true, true); this.q0 = (this.nr ||= this.vrm.humanoid.normalizedHumanBonesRoot).getWorldQuaternion(this.q0 || Q());
     const f = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = V(-f.z, 0, f.x), k = this.k, hold = this.hold;
     // Not shooting: her arm hangs and swings as it was recorded, and the cue lies level in that hand, held where it balances, along

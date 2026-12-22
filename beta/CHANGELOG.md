@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.11.0 · Body Mass
+- New engine (src/bodymass.js): hips, butt and thighs move as one connected soft mass. 48 points placed by measuring each character's own shape, so no butt bones and no rigging. Cheeks softest, outer hips and front of the thighs firmer; neighbours pull on each other, each cheek and thigh keeps its volume, the sides push against each other, a squat firms it up. Skin and clothes follow in the vertex shader. About 0.05-0.2 ms a frame for the physics on a desktop processor.
+- Wardrobe: Jiggle physics is one card now: on/off, what's active, a big button to Goon Ultra Vision, and Bounce her.
+- Goon Ultra Vision has two halves, Chest (Classic, Smart, Both, unchanged) and Butt & thighs (Original or Body Mass, with its own Softness and Bounce).
+- Jiggle physics, its card and the studio only exist for characters marked 18+. Never for Shibu, also not when her file is imported under another name: her chest holds still, hair and clothes move as before.
+- Behind and Side views aim lower, so the card no longer covers her hips.
+- Test: tests/bodymass.mjs. Branch: beta-v6.11.0-body-physics. To go back: V6.10.19.
+
 ## V6.10.19 · Steady Hands
 All her shooting is rebuilt into one real stance: the bridge hand lies on the cloth or on the rail with the stick in the groove beside the thumb, the other hand closes around the stick, and the forearm hangs down like a player. No more twitching arms, trembling steps or stick through her body. She only takes shots she can reach. When she wins she says thank you first, then talks about the match.
 

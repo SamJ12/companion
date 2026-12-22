@@ -1,15 +1,13 @@
-// V6.8.5 Tap Fix (V6.8.4 Engine Picker): chest and glute physics, two engines, one picker.
-//
-// The physics itself lives in ../src/softjiggle.js (shared with the main app). Two engines:
-//   Classic: the spring bones she came with (the engine's own Firm/Soft knob tunes them).
-//   Smart:   each chest/glute bone carries a weighted point that lags behind her body, soft going up and firm
-//            going down, moving in every direction, hanging from a high pivot so the top stays firm and the
-//            bottom swings, with squash and stretch. Its own Firm/Soft and Exaggerate.
-//   Both:    Smart moves the base of each chain, Classic swings the tips on top (they never drive the same bone).
-// The wardrobe's Jiggle physics panel gets a Classic | Smart | Both picker; each engine keeps its own sliders,
-// per character, so you can tune one, flip to the other and compare. start.js calls window.__softJig.tick(avatar, dt)
-// each frame, after her pose is set and before the hair and cloth springs run.
+// V6.11.0 Body Mass: body physics for adult characters. The wardrobe has one card (on/off, Bounce, the studio);
+// everything to tune lives in the studio, in two halves that work on their own:
+//   Chest:         Classic (the spring bones she came with), Smart (../src/softjiggle.js) or Both, as before.
+//   Butt & thighs: Body Mass (../src/bodymass.js: hips, butt and thighs as one connected soft mass, no butt bones
+//                  needed) or Original (her own butt bones, moved by the engine picked for the chest, as before).
+// Only for characters marked 18+ in the Cast, never for the built-in Shibu: for everyone else the chest and butt hold
+// still and the card isn't shown (hair and clothes move as always). start.js gives __betaAdult() and calls
+// window.__softJig.tick(avatar, dt) each frame, after her pose is set and before the hair and cloth springs run.
 import { makeSoftJiggle } from '../src/softjiggle.js?v=688';
+import { makeBodyMass } from '../src/bodymass.js?v=6200';
 import { records } from './storage.js?v=535';
 
 // Settings live in memory first (shared with the engine's own settings), so a tap always takes effect, even when
@@ -34,6 +32,10 @@ records('readonly', s => s.get(DB_KEY)).then(all => {   // bring back what was s
 }).catch(() => { });
 const charId = () => { try { return window.__betaChar?.() || ''; } catch { return ''; } };
 const ENGINES = ['classic', 'smart', 'both'];
+const isShibu = () => { const m = window.__av?.vrm?.meta; return /shibu/i.test((m?.title || '') + (m?.name || '')); };   // also when her file is imported under another name
+const adult = () => { try { return window.__betaAdult?.() === true && !isShibu(); } catch { return false; } };
+const onOf = id => store.get('jigon_' + id, true) !== false;
+const bodyOf = id => store.get('jigbody_' + id, 'mass') === 'old' ? 'old' : 'mass';
 const engineOf = id => {
   const e = store.get('jigengine_' + id, null); if (ENGINES.includes(e)) return e;
   const sm = !!store.get('jigsmart_' + id, false), pl = store.get('jigplain_' + id, true) !== false;   // from V6.8.3's two switches
@@ -42,14 +44,16 @@ const engineOf = id => {
 const exOf = id => store.get('jigx_' + id, 0), smartSoftOf = id => store.get('jigsoft_' + id, 0.5);
 // the classic Firm/Soft knob belongs to the engine, which keeps it under its own name
 const classicOf = id => { const v = +store.get('jiggle_' + id, 0.5); return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5; };
+const bodySoftOf = id => store.get('jigbsoft_' + id, 0.5), bodyExOf = id => store.get('jigbx_' + id, 0.4);
 const EX_WORDS = ['Real', 'Lively', 'Bouncy', 'Bold', 'Max'];
 
+let BodyMass = null, body = null, bodyFor = null;
 let cam = null, SoftJiggle = null, soft = null, vrmFor = null, idFor = null, av = null, shakeAt = null, shk = null, why = '';
 
 function build(a) {
   if (soft && vrmFor !== a.vrm) { try { soft.setPlain(true); soft.enable(false); } catch { } }   // hand the old model back as it was
   vrmFor = a.vrm; soft = null; why = '';
-  const vrm = a.vrm; if (!vrm) return; if (!a.jig?.length) { why = 'no chest or glute bones'; return; }
+  const vrm = a.vrm; if (!vrm) return; av = a; if (!a.jig?.length) { why = 'no chest or glute bones'; idFor = null; apply(); return; }
   if (!SoftJiggle) { const c = a.camera; SoftJiggle = makeSoftJiggle({ Vector3: c.position.constructor, Quaternion: c.quaternion.constructor, Matrix4: c.matrixWorld.constructor }); }
   const raw = n => { try { return vrm.humanoid.getRawBoneNode(n); } catch { return null; } };
   try {
@@ -58,22 +62,48 @@ function build(a) {
   } catch (e) { console.warn('smart jiggle', e); soft = null; why = String(e?.message || e); }
   idFor = null; apply();
 }
+// Made the first time Body is picked for this model: measuring her takes a moment, and most frames don't need it
+function bodyOn(on) {
+  const vrm = av?.vrm || window.__av?.vrm; if (!vrm) return;
+  if (bodyFor !== vrm) { try { body?.dispose(); } catch { } body = null; bodyFor = null; }
+  if (on && !bodyFor) {
+    bodyFor = vrm;
+    try {
+      if (!BodyMass) {
+        const a = av || window.__av; let sk = null, geo = null; vrm.scene.traverse(o => { if (o.isSkinnedMesh) { sk ||= o.skeleton; if (o.geometry.index) geo ||= o.geometry; } });
+        if (!sk || !geo) throw Error('no skinned mesh'); if (!sk.boneTexture) sk.computeBoneTexture();
+        let BA = geo.index.constructor; while (Object.getPrototypeOf(BA).prototype?.isBufferAttribute) BA = Object.getPrototypeOf(BA);   // the plain BufferAttribute, not Uint16BufferAttribute
+        BodyMass = makeBodyMass({ Vector3: a.camera.position.constructor, Matrix4: a.camera.matrixWorld.constructor, BufferAttribute: BA, DataTexture: sk.boneTexture.constructor });
+      }
+      const t0 = performance.now(), b = new BodyMass(vrm); if (b.ok) body = b; else console.warn('body physics', b.why);
+      console.debug('body physics ms', Math.round(performance.now() - t0));
+    } catch (e) { console.warn('body physics', e); }
+  }
+  if (body) { const id = charId(); body.setSoft(bodySoftOf(id)); body.setExaggerate(bodyExOf(id)); body.enable(on); }
+}
+// which character and switch the settings were last applied for
+const keyNow = () => charId() + (adult() ? '+' : '');
 function apply() {
-  if (!soft) { sync(); return; } const id = charId(), e = engineOf(id); idFor = id;
-  soft.setSoft(smartSoftOf(id)); soft.setExaggerate(exOf(id));
-  soft.setPlain(e !== 'smart'); soft.enable(e !== 'classic');
+  const id = charId(), e = engineOf(id), on = adult() && onOf(id), mass = on && bodyOf(id) === 'mass'; idFor = keyNow();
+  bodyOn(mass);
+  if (soft) {
+    soft.setSoft(smartSoftOf(id)); soft.setExaggerate(exOf(id));
+    soft.setPart('chest', on); soft.setPart('glute', on && !(mass && body));   // her own butt bones rest while Body Mass moves her
+    soft.setPlain(on && e !== 'smart'); soft.enable(on && e !== 'classic');
+  }
+  if (!on) closeStudio();
   sync();
 }
 // The model on stage may have changed since the last frame: catch up
-function ensure() { const a = window.__av; if (a) { av = a; if (a.vrm !== vrmFor) build(a); else if (soft && charId() !== idFor) apply(); } }
-export function available() { ensure(); return !!soft; }
-export function shake() { shakeAt = performance.now(); }
+function ensure() { const a = window.__av; if (a) { av = a; if (a.vrm !== vrmFor) build(a); else if (keyNow() !== idFor) apply(); } }
+export function available() { ensure(); return adult() && (!!soft || !!body); }
+export function shake() { if (!adult()) return; shakeAt = performance.now(); }
 
 // Each frame, from the engine (after her pose, before the other springs)
 function tick(a, dt) {
   av = a;
   if (a.vrm !== vrmFor) build(a);
-  if (soft && charId() !== idFor) apply();
+  if (keyNow() !== idFor) apply();
   const vrm = a.vrm; if (!vrm) return;
   if (shakeAt != null || shk) {   // the Shake test: a hop, a sway and a twist, about 1.6 s
     const st = shakeAt != null ? (performance.now() - shakeAt) / 1000 : 9, on = st < 1.6, e = on ? Math.sin(Math.PI * Math.min(1, st / 1.6)) : 0;
@@ -84,24 +114,30 @@ function tick(a, dt) {
   }
   if (cam) camTick(a, dt);
   if (soft?.active) { try { soft.update(dt); } catch (e) { console.warn('smart jiggle', e); soft.enable(false); soft = null; } }
+  if (body?.on) { try { vrm.scene.updateMatrixWorld(true); body.update(dt); } catch (e) { console.warn('body physics', e); body.enable(false); } }
 }
 
 // ---------- Wardrobe: Classic | Smart | Both, a Shake button, and each engine's own sliders
 const SHAKE_SVG = '<svg viewBox="0 0 24 24"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/><rect x="8" y="5" width="8" height="14" rx="2"/></svg>';
 const STUDIO_SVG = '<svg viewBox="0 0 24 24"><path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/></svg>';
-const PICK = `<div class="jeng"><div class="jseg" role="radiogroup" aria-label="Physics engine"><i class="jhl"></i><button type="button" role="radio" data-e="classic">Classic</button><button type="button" role="radio" data-e="smart">Smart</button><button type="button" role="radio" data-e="both">Both</button></div><button type="button" class="jshake" aria-label="Shake her to see it">${SHAKE_SVG}</button><button type="button" class="jshake jgo" aria-label="Open Goon Ultra Vision">${STUDIO_SVG}</button></div><p class="jcap jcc">Classic springs</p>`;
-const slider = (cls, label) => `<div class="jin"><span class="jsp"></span><div class="jsl ${cls}" role="slider" aria-label="${label}" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div></div>`;
-const SMART = `<div class="jsm"><p class="jcap">Smart physics</p>${slider('jsf', 'Smart physics firmness')}<div class="jends"><span>Firm</span><span>Soft</span></div>${slider('jxl', 'Exaggerate')}<div class="jends"><span>Real</span><span>Max</span></div></div>`;
+const ARROW_SVG = '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
+const CARD = `<div class="jx"><div class="jxh"><span class="jt"><b>Jiggle physics</b><small></small></span><span class="wsw"><input type="checkbox" class="wsi jxon" aria-label="Jiggle physics"><i class="tr"></i><b class="kn"></b></span></div>
+<div class="jxb"><div class="jxbi"><div class="jxs"><div><span>Chest</span><b class="jxc"></b></div><div><span>Butt &amp; thighs</span><b class="jxd"></b></div></div>
+<button type="button" class="jxgo">${STUDIO_SVG}<span><b>Goon Ultra Vision</b><small>Tune her chest, butt and thighs up close</small></span>${ARROW_SVG}</button>
+<button type="button" class="jxt">${SHAKE_SVG}<span>Bounce her</span></button></div></div></div>`;
 const SOFT_WORDS = ['Still', 'Subtle', 'Natural', 'Soft', 'Bouncy'];
+const chestWords = id => { const e = engineOf(id); return e === 'smart' ? 'Smart · ' + EX_WORDS[Math.round(exOf(id) * 4)] : e === 'both' ? 'Both engines' : 'Classic · ' + SOFT_WORDS[Math.round(classicOf(id) * 4)]; };
+const hasChest = () => !!soft?.kinds.includes('chest'), hasButt = () => !!soft?.kinds.includes('glute');
+function bodyWords(id) { return bodyOf(id) === 'mass' ? (body ? 'Body Mass · ' + EX_WORDS[Math.round(bodyExOf(id) * 4)] : onOf(id) ? 'Not on this model' : 'Body Mass') : hasButt() ? 'Original' : 'No butt bones'; }
 function sync() {
   syncStudio();
-  const w = document.querySelector('#wardsheet .wjig'), box = w?.querySelector('.jsm'); if (!box) return;
-  const id = charId(), e = engineOf(id), x = exOf(id), sv = smartSoftOf(id), i = ENGINES.indexOf(e);
-  w.dataset.engine = e; w.style.setProperty('--x', x); w.style.setProperty('--s', sv); w.style.setProperty('--ei', i);
-  w.querySelectorAll('.jseg button').forEach(b => b.setAttribute('aria-checked', b.dataset.e === e));
-  const xl = box.querySelector('.jxl'); xl.setAttribute('aria-valuenow', Math.round(x * 100)); xl.setAttribute('aria-valuetext', EX_WORDS[Math.round(x * 4)]);
-  const sf = box.querySelector('.jsf'); sf.setAttribute('aria-valuenow', Math.round(sv * 100)); sf.setAttribute('aria-valuetext', SOFT_WORDS[Math.round(sv * 4)]);
-  w.querySelector('.jv').textContent = e === 'smart' ? 'Smart · ' + EX_WORDS[Math.round(x * 4)] : e === 'both' ? 'Both' : 'Classic · ' + SOFT_WORDS[Math.round(classicOf(id) * 4)];
+  const w = document.querySelector('#wardsheet .wjig'), box = w?.querySelector('.jx'); if (!box) return;
+  const ok = adult(); w.hidden = !ok; if (!ok) return;
+  const id = charId(), on = onOf(id);
+  box.classList.toggle('on', on); box.querySelector('.jxon').checked = on;
+  box.querySelector('.jxb').inert = !on;
+  box.querySelector('small').textContent = on ? 'Her body has weight: it follows, bounces and settles.' : 'Off. Her chest and butt hold still.';
+  box.querySelector('.jxc').textContent = hasChest() ? chestWords(id) : 'No chest bones'; box.querySelector('.jxd').textContent = bodyWords(id);
 }
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch { } };
 // a slider that follows the finger exactly (the knob stays 14 px inside each end)
@@ -116,22 +152,15 @@ function wireSlider(el, get, put) {
   el.addEventListener('keydown', ev => { const d = ev.key === 'ArrowRight' ? 0.05 : ev.key === 'ArrowLeft' ? -0.05 : 0; if (!d) return; ev.preventDefault(); set(get() + d); shake(); });
 }
 function mount() {
-  const jbi = document.querySelector('#wardsheet .wjig .jbi'); if (!jbi || jbi.querySelector('.jsm')) return;
-  jbi.insertAdjacentHTML('afterbegin', PICK); jbi.insertAdjacentHTML('beforeend', SMART);
-  jbi.querySelectorAll('.jseg button').forEach(b => b.addEventListener('click', () => {
-    ensure(); const id = charId(); if (engineOf(id) === b.dataset.e) return;
-    store.set('jigengine_' + id, b.dataset.e); apply(); buzz(8); shake();
-  }));
-  jbi.querySelector('.jshake').addEventListener('click', shake);
-  jbi.querySelector('.jgo').addEventListener('click', openStudio);
-  wireSlider(jbi.querySelector('.jxl'), () => exOf(charId()), v => { store.set('jigx_' + charId(), v); soft?.setExaggerate(v); });
-  wireSlider(jbi.querySelector('.jsf'), () => smartSoftOf(charId()), v => { store.set('jigsoft_' + charId(), v); soft?.setSoft(v); });
-  // releasing the engine's own (classic) Firm/Soft slider shows her moving too
-  const cl = jbi.querySelector(':scope > .jin .jsl'); cl?.addEventListener('pointerup', () => { sync(); shake(); }); cl?.addEventListener('pointermove', () => { if (cl.classList.contains('on')) sync(); });
+  const w = document.querySelector('#wardsheet .wjig'); if (!w || w.querySelector('.jx')) return;
+  w.insertAdjacentHTML('afterbegin', CARD);   // the engine's own folded panel stays in the page (it updates itself) but isn't shown
+  w.querySelector('.jxon').addEventListener('change', ev => { ev.stopPropagation(); ensure(); store.set('jigon_' + charId(), ev.target.checked); apply(); buzz(8); if (ev.target.checked) shake(); });
+  w.querySelector('.jxt').addEventListener('click', () => { buzz(8); shake(); });
+  w.querySelector('.jxgo').addEventListener('click', () => openStudio());
   sync();
 }
 if (typeof window !== 'undefined') {
-  window.__softJig = { tick, shake, available, save, openStudio, closeStudio, view: v => goView(v), get state() { return soft; }, get why() { return why; } };
+  window.__softJig = { tick, shake, available, save, openStudio, closeStudio, view: v => goView(v), get state() { return soft; }, get body() { return body; }, get why() { return why; } };
   // the wardrobe panel is made the first time it opens; add the controls then, and refresh them on every open
   new MutationObserver(() => { mount(); const sh = document.getElementById('wardsheet'); if (sh && !sh.hidden && sh.__sjSeen !== sh.className) { sh.__sjSeen = sh.className; ensure(); sync(); } })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
@@ -165,13 +194,13 @@ function viewOf(a, v) {
   switch (v) {
     case 'chest': return { yaw: 0, dist: fit(0.72), up: 0.06, look: mid(B.chest, B.head, 0.05).setX(0).setZ(0) };
     case 'angle': return { yaw: 38, dist: fit(1.15), up: 0.12, look: mid(B.hips, B.chest, 0.55).setX(0).setZ(0) };
-    case 'side': return { yaw: 90, dist: fit(1.2), up: 0.05, look: mid(B.hips, B.chest, 0.5).setX(0).setZ(0) };
-    case 'back': return { yaw: 180, dist: fit(0.85), up: 0.14, look: mid(B.hips, B.chest, 0.1).setX(0).setZ(0) };
+    case 'side': { const look = mid(B.hips, B.chest, 0.3).setX(0).setZ(0); look.y -= hy * 0.12; return { yaw: 90, dist: fit(1.35), up: 0.08, look }; }
+    case 'back': { const look = mid(B.hips, B.chest, 0).setX(0).setZ(0); look.y -= hy * 0.17; return { yaw: 180, dist: fit(1.15), up: 0.16, look }; }   // aimed low, so her hips sit above the card
     default: return { yaw: 0, dist: full, up: hy * 0.95 - hy * 0.52, look: new B.V(0, hy * 0.52, 0) };
   }
 }
 function goView(v) {
-  const a = window.__av; if (!a?.vrm) return;
+  const a = window.__av; if (!a?.vrm || v !== 'full' && !adult()) return;
   view = v; const t = viewOf(a, v); if (!t) return;
   if (!cam) {   // start from wherever the camera is now
     const p = a.camera.position, l = a.camLook || t.look;
@@ -191,39 +220,50 @@ function camTick(a, dt) {
   a.camTarget = { pos: pos.clone(), look: cam.look.clone() }; a.camBase = pos.clone(); a.camLook = cam.look.clone();
   if (cam.release && Math.abs(dy) < 0.5 && Math.abs(t.dist - cam.dist) < 0.01) { cam = null; try { a.frame(); } catch { } }   // back home: hand the camera back
 }
+const seg = (cls, label, opts) => `<div class="jseg ${cls}" role="radiogroup" aria-label="${label}" style="--n:${opts.length}"><i class="jhl"></i>${opts.map(([v, l]) => `<button type="button" role="radio" data-e="${v}">${l}</button>`).join('')}</div>`;
+const CHEST_NOTES = { classic: 'The springs she came with.', smart: 'Weighted: soft going up, caught on the way down.', both: 'Smart moves the base, Classic swings the tips.' };
+const MASS_NOTE = 'Hips, butt and thighs move as one soft mass. Steps ripple through it.';
+let part = 'chest';
 function studioHTML() {
-  const row = (cls, label, eng) => `<div class="jrw" data-eng="${eng}"><span class="jrl">${label}</span><div class="jsl ${cls}" role="slider" aria-label="${label}" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div><span class="jrv"></span></div>`;
+  const row = (cls, label) => `<div class="jrw ${cls}w"><span class="jrl">${label}</span><div class="jsl ${cls}" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div><span class="jrv"></span></div>`;
   return `<div class="jsc glass"><div class="jst"><b>Goon Ultra Vision</b><button type="button" class="jsdone">Done</button></div>
 <div class="jcams">${VIEWS.map(([v, l, d]) => `<button type="button" class="jcam" data-v="${v}" aria-pressed="false"><svg viewBox="0 0 24 24">${d}</svg><span>${l}</span></button>`).join('')}</div>
-<div class="jeng"><div class="jseg" role="radiogroup" aria-label="Physics engine"><i class="jhl"></i><button type="button" role="radio" data-e="classic">Classic</button><button type="button" role="radio" data-e="smart">Smart</button><button type="button" role="radio" data-e="both">Both</button></div><button type="button" class="jshake" aria-label="Shake her to see it">${SHAKE_SVG}</button></div>
-<div class="jrows">${row('jcl', 'Classic', 'classic')}${row('jsf', 'Softness', 'smart')}${row('jxl', 'Bounce', 'smart')}</div></div>`;
+<div class="jtabs" role="tablist"><button type="button" role="tab" data-p="chest">Chest</button><button type="button" role="tab" data-p="body">Butt &amp; thighs</button></div>
+<div class="jpane" data-p="chest"><div class="jeng">${seg('jsc1', 'Chest engine', [['classic', 'Classic'], ['smart', 'Smart'], ['both', 'Both']])}</div><p class="jnote"></p><div class="jrows">${row('jcl', 'Classic')}${row('jsf', 'Softness')}${row('jxl', 'Bounce')}</div></div>
+<div class="jpane" data-p="body"><div class="jeng">${seg('jsc2', 'Butt and thighs engine', [['old', 'Original'], ['mass', 'Body Mass']])}</div><p class="jnote"></p><div class="jrows">${row('jbs', 'Softness')}${row('jbx', 'Bounce')}</div></div>
+<button type="button" class="jbig">${SHAKE_SVG}<span>Bounce her</span></button></div>`;
 }
 function syncStudio() {
   const st = document.getElementById('jstudio'); if (!st || st.hidden) return;
-  const id = charId(), e = engineOf(id), x = exOf(id), sv = smartSoftOf(id), cv = classicOf(id), c = st.querySelector('.jsc');
-  c.dataset.engine = e; c.style.setProperty('--x', x); c.style.setProperty('--s', sv); c.style.setProperty('--v', cv); c.style.setProperty('--ei', ENGINES.indexOf(e));
-  c.querySelectorAll('.jseg button').forEach(b => b.setAttribute('aria-checked', b.dataset.e === e));
-  c.querySelector('.jcl').closest('.jrw').querySelector('.jrv').textContent = SOFT_WORDS[Math.round(cv * 4)];
-  c.querySelector('.jsf').closest('.jrw').querySelector('.jrv').textContent = SOFT_WORDS[Math.round(sv * 4)];
-  c.querySelector('.jxl').closest('.jrw').querySelector('.jrv').textContent = EX_WORDS[Math.round(x * 4)];
+  const id = charId(), e = engineOf(id), m = bodyOf(id), c = st.querySelector('.jsc'), $ = q => c.querySelector(q);
+  c.dataset.engine = e; c.dataset.body = m; c.dataset.part = part;
+  c.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.p === part));
+  const segTo = (q, v, i) => { $(q).style.setProperty('--ei', i); $(q).querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.e === v)); };
+  segTo('.jsc1', e, ENGINES.indexOf(e)); segTo('.jsc2', m, m === 'mass' ? 1 : 0);
+  const val = (cls, v, words) => { const s = $('.' + cls), w = words[Math.round(v * 4)]; s.style.setProperty('--p', v); s.setAttribute('aria-valuenow', Math.round(v * 100)); s.setAttribute('aria-valuetext', w); s.closest('.jrw').querySelector('.jrv').textContent = w; };
+  val('jcl', classicOf(id), SOFT_WORDS); val('jsf', smartSoftOf(id), SOFT_WORDS); val('jxl', exOf(id), EX_WORDS); val('jbs', bodySoftOf(id), SOFT_WORDS); val('jbx', bodyExOf(id), EX_WORDS);
+  $('.jpane[data-p=chest] .jnote').textContent = hasChest() ? CHEST_NOTES[e] : 'This model has no chest bones, so there is nothing to move here.';
+  $('.jpane[data-p=body] .jnote').textContent = m === 'mass' ? (body ? MASS_NOTE : 'This model could not be measured. Original still works if she has butt bones.') : hasButt() ? 'Her own butt bones, moved by the engine picked under Chest.' : 'This model has no butt bones, so Original does nothing here.';
 }
 function buildStudio() {
   let st = document.getElementById('jstudio'); if (st) return st;
   st = document.createElement('div'); st.id = 'jstudio'; st.hidden = true; st.innerHTML = studioHTML(); document.body.appendChild(st);
   st.querySelector('.jsdone').addEventListener('click', closeStudio);
   st.querySelectorAll('.jcam').forEach(b => b.addEventListener('click', () => { goView(b.dataset.v); buzz(8); }));
-  st.querySelector('.jshake').addEventListener('click', shake);
-  st.querySelectorAll('.jseg button').forEach(b => b.addEventListener('click', () => {
-    ensure(); const id = charId(); if (engineOf(id) === b.dataset.e) return;
-    store.set('jigengine_' + id, b.dataset.e); apply(); buzz(8); shake();
-  }));
-  wireSlider(st.querySelector('.jcl'), () => classicOf(charId()), v => { store.set('jiggle_' + charId(), v); try { window.__av?.setJiggle(v); } catch { } });
-  wireSlider(st.querySelector('.jsf'), () => smartSoftOf(charId()), v => { store.set('jigsoft_' + charId(), v); soft?.setSoft(v); });
-  wireSlider(st.querySelector('.jxl'), () => exOf(charId()), v => { store.set('jigx_' + charId(), v); soft?.setExaggerate(v); });
+  st.querySelector('.jbig').addEventListener('click', () => { buzz(8); shake(); });
+  st.querySelectorAll('.jtabs button').forEach(b => b.addEventListener('click', () => { if (part === b.dataset.p) return; part = b.dataset.p; goView(part === 'chest' ? 'chest' : 'back'); syncStudio(); buzz(8); }));
+  const pick = (q, key, get) => st.querySelectorAll(q + ' button').forEach(b => b.addEventListener('click', () => { ensure(); const id = charId(); if (get(id) === b.dataset.e) return; store.set(key + id, b.dataset.e); apply(); buzz(8); shake(); }));
+  pick('.jsc1', 'jigengine_', engineOf); pick('.jsc2', 'jigbody_', bodyOf);
+  const sl = (cls, get, put) => wireSlider(st.querySelector('.' + cls), () => get(charId()), v => put(v, charId()));
+  sl('jcl', classicOf, (v, id) => { store.set('jiggle_' + id, v); try { window.__av?.setJiggle(v); } catch { } });
+  sl('jsf', smartSoftOf, (v, id) => { store.set('jigsoft_' + id, v); soft?.setSoft(v); });
+  sl('jxl', exOf, (v, id) => { store.set('jigx_' + id, v); soft?.setExaggerate(v); });
+  sl('jbs', bodySoftOf, (v, id) => { store.set('jigbsoft_' + id, v); body?.setSoft(v); });
+  sl('jbx', bodyExOf, (v, id) => { store.set('jigbx_' + id, v); body?.setExaggerate(v); });
   return st;
 }
 export function openStudio() {
-  ensure();
+  ensure(); if (!adult() || !onOf(charId())) return;
   const sh = document.getElementById('wardsheet'), fc = sh ? getComputedStyle(sh).getPropertyValue('--fc') : '';
   if (sh && !sh.hidden) sh.click();   // the wardrobe steps aside (a tap on its backdrop closes it)
   const st = buildStudio(); if (fc) st.style.setProperty('--fc', fc.trim());
@@ -231,7 +271,7 @@ export function openStudio() {
     st.hidden = false; document.body.classList.add('jstudio-on'); syncStudio();
     requestAnimationFrame(() => st.classList.add('open'));
     try { window.__av?.setLift(0.14, 1); } catch { }
-    goView(view === 'full' ? 'chest' : view);
+    goView(part === 'chest' ? 'chest' : 'back');
   }, sh && !sh.hidden ? 380 : 0);
 }
 export function closeStudio() {

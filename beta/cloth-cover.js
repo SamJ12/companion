@@ -152,8 +152,10 @@ const VERT_CODE = `
 	    gl_Position.z = cc.z / cc.w * gl_Position.w;
 	  } }
 `;
+// still in place, also when another hook (body physics) has wrapped it
+const covered = m => { for (let f = m.onBeforeCompile, i = 0; m.__coverFn && f && i < 12; f = f.__prev, i++) if (f === m.__coverFn) return true; return false; };
 function hook(m, U) {
-  if (!m || (m.__coverFn && m.onBeforeCompile === m.__coverFn)) return;
+  if (!m || covered(m)) return;
   const prev = m.onBeforeCompile;
   const prevKey = m.customProgramCacheKey === m.__coverKeyFn ? m.__coverBaseKey : m.customProgramCacheKey;
   const fn = function (sh, r) {
@@ -163,7 +165,7 @@ function hook(m, U) {
     sh.vertexShader = VERT_DECL + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + VERT_CODE);
   };
   const key = function () { return (prevKey ? prevKey.call(this) : '') + '|cloth-cover'; };
-  m.onBeforeCompile = fn; m.customProgramCacheKey = key;
+  fn.__prev = prev; m.onBeforeCompile = fn; m.customProgramCacheKey = key;
   m.__coverFn = fn; m.__coverKeyFn = key; m.__coverBaseKey = prevKey; m.__cover = U;
   m.needsUpdate = true;
 }
@@ -179,7 +181,7 @@ function install(a) {
     for (const m of mats(o)) if (m && !m.isOutline && !m.userData?.isOutline && !never(o, m) && skinOf(o, m)) hook(m, U);
     const before = o.onBeforeRender;
     o.onBeforeRender = function (...args) {
-      for (const m of mats(o)) if (m && m.__cover && m.onBeforeCompile !== m.__coverFn) hook(m, U);   // something replaced the shader hook: chain again
+      for (const m of mats(o)) if (m && m.__cover && !covered(m)) hook(m, U);   // something replaced the shader hook: chain again
       before?.apply(this, args);
     };
   }

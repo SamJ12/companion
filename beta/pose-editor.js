@@ -17,7 +17,10 @@ export const mirrored = p => {   // her left becomes her right
 };
 export const TPOSE = { p: [0, 1, 0], q: Object.fromEntries(BONES.map(b => [b, [0, 0, 0, 1]])) };
 
-class Rig {
+// V6.10.14 Pool stances to start from
+const MEDIUM_HIT = {"p":[0.0769,0.895,-0.3957],"q":{"hips":[0.3929,-0.2364,0.1053,0.8824],"spine":[0.1442,0.0122,-0.0401,0.9887],"chest":[0.1442,0.0122,-0.0401,0.9887],"upperChest":[0.1442,0.0122,-0.0401,0.9887],"neck":[-0.3906,0.0343,-0.0509,0.9185],"head":[-0.3225,0.0283,-0.042,0.9452],"leftShoulder":[0,0,0,1],"leftUpperArm":[-0.5551,-0.1474,0.428,0.6978],"leftLowerArm":[0,-0.7246,0,0.6892],"leftHand":[-0.2191,0.5609,0.0974,0.7924],"leftUpperLeg":[-0.6507,-0.0267,0.1552,0.7429],"leftLowerLeg":[0.2801,0,0,0.96],"leftFoot":[0.0571,0.3177,-0.1399,0.9361],"leftToes":[0,0,0,1],"rightShoulder":[0,0,0,1],"rightUpperArm":[0.4505,-0.1812,0.5559,0.6747],"rightLowerArm":[0,0.8388,0,0.5445],"rightHand":[-0.0853,-0.2941,0.2967,-0.9046],"rightUpperLeg":[-0.5927,0.0444,-0.1513,0.7898],"rightLowerLeg":[0.3708,0,0,0.9287],"rightFoot":[-0.1272,-0.2023,0.1715,0.9558],"rightToes":[0,0,0,1]}};
+
+export class Rig {
   constructor(a) {
     this.a = a; this.vrm = a.vrm; this.V = a.camera.position.constructor; this.Q = a.camera.quaternion.constructor;
     this.flip = a.S === -1; this.H = a.hipsWorldH; this.n = {};
@@ -191,7 +194,7 @@ export function editPose(opts) {
     const $ = s => root.querySelector(s), cv = $('canvas'), g = cv.getContext('2d'), gg = grid.getContext('2d');
     $('b').textContent = opts.title; $('.go').textContent = opts.save;
     const HINT = 'Drag a dot. Drag the background to look around.';
-    let mode = 'move', lock = true, sel = null, undo = [], tween = null, view = 0, hintT = 0, W = 0, HH = 0, closed = false;
+    let cue = !!opts.cue, mode = 'move', lock = true, sel = null, undo = [], tween = null, view = 0, hintT = 0, W = 0, HH = 0, closed = false;
     const hint = (t, ms) => { clearTimeout(hintT); $('.hint').textContent = t; if (ms) hintT = setTimeout(() => $('.hint').textContent = HINT, ms); };
     const hidden = a.scene.children.filter(c => c !== rig.vrm.scene && !c.isLight && !c.isCamera && c.visible); for (const c of hidden) c.visible = false;
     const saved = { zoom: cam.zoom };
@@ -211,7 +214,7 @@ export function editPose(opts) {
     const standing = () => { const c = a.clips?.[a.idleClip]; return c ? rig.sample(c, 0) : TPOSE; };
     rig.measure();
     rig.write(opts.pose || opts.first || standing());
-    const froms = [['Standing', standing], ['T-pose', () => TPOSE], ...(opts.first ? [['First position', () => opts.first]] : [])];
+    const froms = [['Standing', standing], ['Medium hit', () => MEDIUM_HIT, true], ['T-pose', () => TPOSE], ...(opts.first ? [['First position', () => opts.first]] : [])];
     let clip = null, scrubbed = false;
     // ---- a pose from a picture
     { const b = document.createElement('button'); b.type = 'button'; b.className = 'pic'; b.innerHTML = PIC + 'From picture'; b.onclick = () => $('input[type=file]').click(); $('.from').append(b); }
@@ -223,14 +226,14 @@ export function editPose(opts) {
     let refAt = null; $('.ref').onpointerdown = e => { const b = $('.ref img').getBoundingClientRect(), k = Math.min(b.width / img.width, b.height / img.height); refAt = { k, x: e.clientX - b.left - (b.width - img.width * k) / 2 }; };
     $('input[type=file]').onchange = async e => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return; $('.wait').hidden = false;
-      try { img = await (await import('./picture-pose.js?v=693')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
+      try { img = await (await import('./picture-pose.js?v=61014')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
       $('.ref img').src = img.toDataURL('image/jpeg', 0.8); $('.ref').hidden = false; $('.ref').classList.remove('big'); read();
     };
     async function read(at) {
       $('.wait').hidden = false; $('.hint').textContent = '';
       let msg = 'Could not read the pose. Try again.';
       try {
-        const m = await import('./picture-pose.js?v=693'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
+        const m = await import('./picture-pose.js?v=61014'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
         const got = await m.detect(img, at); if (closed) return;
         if (!got) { msg = 'No person found. Try a picture with the whole body.'; throw 0; }
         const { pose, missing } = m.poseFrom(got.world, got.flat);
@@ -243,10 +246,10 @@ export function editPose(opts) {
     }
     const mark = el => { for (const b of $('.from').children) b.setAttribute('aria-pressed', String(b === el)); };
     const chip = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => fn(b); $('.from').append(b); };
-    for (const [label, p] of froms) chip(label, b => { settle(); snap(); clip = null; $('.scrub').hidden = true; mark(b); go(structuredClone(p())); });
+    for (const [label, p, stick] of froms) chip(label, b => { settle(); snap(); clip = null; cue = !!stick || (label === 'First position' && !!opts.cueFirst); if (stick) hint('The stick follows her two hands.', 5000); $('.scrub').hidden = true; mark(b); go(structuredClone(p())); });
     for (const m of opts.motions || []) chip(m.label, async b => {
       let c; try { c = await m.clip(); } catch { } if (!c || closed) return hint('That motion could not be opened.', 2500);
-      settle(); snap(); clip = c; mark(b); $('.scrub').hidden = false; const at = c.duration * 0.4; $('.scrub input').value = 0.4; go(rig.sample(c, at)); hint('Slide to the moment you want.', 4000);
+      settle(); snap(); clip = c; cue = false; mark(b); $('.scrub').hidden = false; const at = c.duration * 0.4; $('.scrub input').value = 0.4; go(rig.sample(c, at)); hint('Slide to the moment you want.', 4000);
     });
     $('.scrub input').oninput = e => { if (clip) { if (!scrubbed) { settle(); scrubbed = true; snap(); } go(rig.sample(clip, clip.duration * e.target.value), true); } };
     $('.scrub input').onchange = () => scrubbed = false;
@@ -329,6 +332,13 @@ export function editPose(opts) {
         const P = L.map(b => b === 'chest*' ? rig.chestB : b).filter(b => rig.n[b]).map(b => px(rig.pos(b))); if (L === SPINE) P.push(px(rig.handle('head')));
         for (const [w, c] of [[5, 'rgba(0,0,0,.45)'], [2, 'rgba(255,255,255,.9)']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x, p.y)); g.stroke(); }
       }
+      if (cue) {   // the pool cue: it lies in both hands, so moving a hand moves the stick
+        const A = rig.pos('rightHand'), B = rig.pos('leftHand'), palm = (s, k) => new V(s === 'left' ? 1 : -1, 0, 0).applyQuaternion(rig.rot(s + 'Hand').multiply(rig.base.clone().invert())).multiplyScalar(k);
+        A.add(palm('right', .07)); B.add(palm('left', .05)); B.y += .035; const d = B.clone().sub(A).normalize(), tip = B.clone().addScaledVector(d, .24), end = tip.clone().addScaledVector(d, -1.45), wrap = tip.clone().addScaledVector(d, -1.0), ball = tip.clone().addScaledVector(d, .045);
+        const line = (a, b, w, c) => { const p = px(a), q = px(b); g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); };
+        line(tip, end, 7, 'rgba(0,0,0,.5)'); line(tip, wrap, 4, '#ecd3a0'); line(wrap, end, 5, '#8d2338');
+        const c = px(ball), o = px(ball.clone().add(new V(0, .0286, 0).applyQuaternion(cam.quaternion))); g.beginPath(); g.arc(c.x, c.y, Math.max(2, Math.hypot(o.x - c.x, o.y - c.y)), 0, 7); g.fillStyle = '#f6f3ea'; g.fill();
+      }
       for (const [b] of HANDLES) {
         const p = px(rig.handle(b)), on = sel === b, held = on && drag?.b === b, mid = /LowerArm|LowerLeg/.test(b), r = (mid ? 7 : 10) + (on ? 2 : 0);
         if (held) { g.beginPath(); g.arc(p.x, p.y, 38, 0, 7); g.lineWidth = 2; g.strokeStyle = '#ffb454'; g.stroke(); }   // stays visible around the finger
@@ -367,7 +377,7 @@ export function editPose(opts) {
       root.remove(); grid.remove(); document.body.classList.remove('pe-on'); done(result);
     }
     $('.cancel').onclick = () => close(null);
-    $('.go').onclick = () => { settle(); rig.ground(); const pose = rig.read(); close({ pose, thumb: thumb() }); };
+    $('.go').onclick = () => { settle(); rig.ground(); const pose = rig.read(); close({ pose, thumb: thumb(), ...(cue ? { cue: true } : {}) }); };
     ed = { rig, orbit, px, handle: b => px(rig.handle(b)), get mode() { return mode; } };
     window.__poseEdit = { on: true, frame, ed };
   });

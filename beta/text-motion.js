@@ -8,7 +8,7 @@
 // make the movement between them; it starts and ends exactly in those positions. Text is optional there.
 // Finished motions, the key and anything still being made live in the beta's database on this device.
 import { records } from './storage.js?v=535';
-import { editPose } from './pose-editor.js?v=693';
+import { editPose } from './pose-editor.js?v=61014';
 
 const REPO = 'SamJ12/companion', API = 'https://api.github.com/repos/' + REPO;
 const FILE = 'text-to-motion.yml', DB = 'settings/motions', MAX = 24, LIMIT = 25 * 60e3;
@@ -193,7 +193,7 @@ async function pose(which) {
     .filter(([, k]) => a.clips?.[k]).map(([label, k]) => ({ label, clip: async () => a.clips[k] }));
   const isFirst = which === 'first';
   const got = await editPose({ title: isFirst ? 'First position' : 'Last position', save: isFirst ? 'Save first position' : 'Save last position',
-    pose: data[which]?.pose, first: isFirst ? null : data.first?.pose, motions: [...own, ...app] });
+    pose: data[which]?.pose, cue: data[which]?.cue ?? (!isFirst && data.first?.cue), cueFirst: data.first?.cue, first: isFirst ? null : data.first?.pose, motions: [...own, ...app] });
   if (!got) return draw();
   data[which] = got; save(); draw();
   if (isFirst && !data.last) return pose('last');

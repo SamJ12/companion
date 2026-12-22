@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.14 · Medium Hit
+- Pose editor: a new "Medium hit" tag, a pool stance to start from. It shows the stick lying in her two hands while you move them, and keeps it when you save.
+
 ## V6.10.13 · Real Talk
 - Pool Night: her mouth moves with every kind of face the app knows: mouth shapes, the nearest shape she has, or her jaw bone.
 - Talking at the table uses the app's own State 1: calm standing and one moving hand. The other hand keeps the cue.

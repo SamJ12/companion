@@ -1,5 +1,6 @@
 // V6.10.0 Pool Night: opens the 3D pool table (beta/pool/) over the app and hands it the character on stage:
 // her model, her name, what she's wearing and her voice. The app's own 3D rests while the table is open.
+import { record, keepRecord } from './keep.js?v=61205';
 import { records } from './storage.js?v=535';
 
 import * as gestures from './gesture-bank.js?v=631';   // the same one the app uses: nothing is loaded twice
@@ -8,7 +9,7 @@ const id = () => { try { return window.__betaChar?.() || 'shibu'; } catch { retu
 const XP = [6, 10, 15];
 
 window.__poolHost = {
-  id, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=61204',
+  id, sample: 'shibu.vrm', clips: 'anims/', moves: 'beta/pool/moves.json?v=61205',
   name: () => (document.querySelector('#cname')?.textContent || '').trim() || 'Shibu',
   model: async () => { try { return (await records('readonly', s => s.get('m:' + id())))?.blob || null; } catch { return null; } },
   // which pieces of her are showing right now (wardrobe switches), in the order they appear in her model
@@ -18,7 +19,7 @@ window.__poolHost = {
     return out;
   },
   // her voice, her brain, your conversation and your music all stay in the app; the table talks to them through here
-  app: () => window.__poolApp || null,
+  app: () => window.__poolApp || null, keep: { get: record, set: keepRecord },   // the table's scores, safe when the phone's small storage is full
   gestures, gesture: null, gestureEnd: null,
   mouth: () => { const a = window.__av; return a?.talkTarget ? a.mouthTarget : null; },
   live: f => { window.__poolLive = f; },
@@ -117,7 +118,7 @@ async function open() {
   bare = solo();
   was = !!window.__av?.paused; const wear = window.__poolHost.wear(); await slide();
   unhook?.(); lighten(); if (bare) { const w = window.__poolHost.wear; window.__poolHost.wear = () => wear || w(); empty(); } mark(true);
-  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=61204';
+  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=61205';
   frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:90;background:#000;transition:opacity .5s';
   document.body.append(frame); going = false;
 }

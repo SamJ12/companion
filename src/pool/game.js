@@ -20,8 +20,9 @@ const KEY = 'pool:v1:' + (host?.id?.() || 'shibu'), LEVELS = ['Easy', 'Medium', 
 const BLACK = { s: 'black' };
 const CLOTH = [['Classic green', '#0f7a4c'], ['Tournament blue', '#1f6fb5'], ['Wine', '#8e1f3f'], ['Violet', '#5a3aa8']];
 const O = { level: 1, cloth: 0, sound: true, frames: { you: 0, her: 0 }, game: null, view: 'first', meter: 'cue', row: false, bg: 'black', calm: 2, voice: true };
-try { Object.assign(O, JSON.parse(localStorage.getItem(KEY) || '{}'), { game: null }); } catch { }   // leaving the table ends the match
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(O)); } catch { } };
+const kept = host?.keep || { get: k => localStorage.getItem(k), set: (k, v) => localStorage.setItem(k, v) };   // V6.12.5: through the app, which has room when the phone's small storage is full
+try { Object.assign(O, JSON.parse(kept.get(KEY) || '{}'), { game: null }); } catch { }   // leaving the table ends the match
+const save = () => { try { kept.set(KEY, JSON.stringify(O)); } catch { } };
 
 // ---------- the frame being played
 let balls = P.rack(), S = { turn: 'you', brk: true, hand: true, groups: { you: null, her: null } };
@@ -41,7 +42,7 @@ const LINES = {
 // she speaks aloud, never in writing
 const unlock = () => open(host?.wake?.()); addEventListener("pagehide", unplug);
 if (host?.gestures) { host.gesture = (info, emotion) => her.gesture(host.gestures, info, emotion, cam); host.gestureEnd = () => her.gestureEnd(); host.gestures.preload(['calm', 'happy']); addEventListener('pagehide', () => { host.gesture = host.gestureEnd = null; }); }
-const talk = new Talk(host, () => phase !== 'menu' && phase !== 'intro' && !leaving, (() => { try { return JSON.parse(localStorage.getItem(KEY + ':talk') || '{}'); } catch { return {}; } })(), k => { try { localStorage.setItem(KEY + ':talk', JSON.stringify(k)); } catch { } }); talk.voice = O.voice; let leaving = false;
+const talk = new Talk(host, () => phase !== 'menu' && phase !== 'intro' && !leaving, (() => { try { return JSON.parse(kept.get(KEY + ':talk') || '{}'); } catch { return {}; } })(), k => { try { kept.set(KEY + ':talk', JSON.stringify(k)); } catch { } }); talk.voice = O.voice; let leaving = false;
 function say(k, mood = 'happy', chance = 1) { if (hush || Math.random() > chance || !her.vrm || !talk.app || !talk.voice || talk.busy || talk.quiet < 3) return false; const t = stock(k); her.setMood(mood, 2.4 + t.length * .05); talk.say(t, mood); return true; }
 // what she knows about the match while you two talk
 const ballsOf = w => { const g = S.groups[w]; return !g ? 'no group yet' : onEight(w) ? 'only the 8 ball left' : `${P.left(balls, g)} ${g === 'lo' ? 'solids' : 'stripes'} left`; };

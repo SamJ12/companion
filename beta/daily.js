@@ -7,6 +7,8 @@
 // The first talking task of the day is also "her challenge" on the relationship page (src/paths.js) and still brings its
 // 6 path points. Everything is kept per character on this phone. The window for it is the heart in beta/game-hub.js.
 
+import { read, write, record, ready } from './keep.js?v=61205';
+
 export const XP = { easy: 3, mid: 5, hard: 8, all: 10 };
 const R = 'DCBAS', atLeast = (g, min) => R.indexOf(g) >= R.indexOf(min), LV = { Easy: 0, Medium: 1, Hard: 2 }, DF = { easy: 0, normal: 1, hard: 2 };
 const pool = (id, t, x, test, o = {}) => ({ id, go: 'pool', slot: 'game', t, x, on: e => e.kind === 'pool' && e.winner && test(e), ...o });
@@ -184,24 +186,25 @@ export function judge(day, text, tags = [], rude = false) {
 const open = day => day.tasks.map(s => ({ s, t: BY.get(s.id) })).filter(x => x.t?.ai && !x.s.done);
 
 /* ---------- in the app ---------- */
-const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const who = () => { try { return window.__betaChar?.() || 'shibu'; } catch { return 'shibu'; } };
 const key = () => 'cmp_beta_daily_' + who();
 const dayName = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const save = s => { try { localStorage.setItem(key(), JSON.stringify(s)); } catch { } };
+const held = new Map();   // the day as it is now, also in memory
+const save = s => { held.set(key(), s); write(key(), s); };
+const awake = () => ready() && !!window.__betaChar && !!window.__poolApp;   // never before the app knows who is on stage and what is saved
 let romance = false;   // told by the app each time it asks for her challenge
 function facts() {
-  const id = who(), P = read('pool:v1:' + id, {}).frames || {}, B = read('cmp_rh_best', {}), mine = read('cmp_rh_mine', []), g = Object.values(B).map(b => R.indexOf(b?.g)), d = new Date(), t = read('cmp_beta_together_' + id, {});
+  const id = who(), P = JSON.parse(record('pool:v1:' + id) || '{}').frames || {}, B = read('cmp_rh_best', {}), mine = read('cmp_rh_mine', []), g = Object.values(B).map(b => R.indexOf(b?.g)), d = new Date(), t = read('cmp_beta_together_' + id, {});
   const done = new Set(Object.keys(B).map(k => k.split(':')[0]));
   return {
-    ai: (read('cmp_brain', {}).provider || 'demo') !== 'demo', adult: romance && id !== 'shibu', hour: d.getHours(), dow: d.getDay(),
+    ai: (window.__poolApp?.brain?.() || 'demo') !== 'demo', adult: romance && id !== 'shibu', hour: d.getHours(), dow: d.getDay(),
     poolWon: P.you || 0, poolLost: P.her || 0, cardsWon: t.cardsWon?.you || 0, ownSongs: mine.length, bestGrade: Math.max(-1, ...g), graded: g.length,
     undanced: ['glitter', 'velvet', 'starlight', ...mine.map(m => 'u_' + m.id)].filter(x => !done.has(x)).length,
     wardrobe: !!document.querySelector('#wardbtn') && !document.querySelector('#wardbtn').hidden
   };
 }
 function today() {
-  let s = read(key(), null); const d = dayName(); if (s?.day === d && s.tasks?.length) return s;
+  let s = held.get(key()) || read(key(), null); const d = dayName(); if (s?.day === d && s.tasks?.length) { held.set(key(), s); return s; }
   const full = s?.day === dayName(Date.now() - 864e5) && s.tasks?.every(t => t.done);
   s = { day: d, tasks: choose(facts(), s?.used || []), used: s?.used || [], streak: full ? s.streak || 0 : 0, owed: s?.owed || 0, seen: 0, first: 0, since: Date.now() };
   s.used = [...s.used, ...s.tasks.map(t => t.id)].slice(-44); save(s); return s;   // eleven days without a repeat
@@ -212,10 +215,10 @@ function finish(s, won) {
   for (const w of won) { const t = BY.get(w.id); s.owed += XP[t.x]; news.push({ t: t.t, xp: XP[t.x] }); }
   if (won.length && s.tasks.every(t => t.done) && !s.all) { s.all = true; s.streak = (s.streak || 0) + 1; const b = bonus(s); s.owed += b; news.push({ t: s.streak > 1 ? `Everything for today, ${s.streak} days in a row` : 'Everything for today', xp: b, all: true }); }
 }
-function event(e) { try { const s = today(), before = JSON.stringify(s.tasks); finish(s, tick(s, e)); if (JSON.stringify(s.tasks) !== before || e.keep) save(s); } catch (x) { console.warn('daily', x); } }
+function event(e) { if (!awake()) return; try { const s = today(), before = JSON.stringify(s.tasks); finish(s, tick(s, e)); if (JSON.stringify(s.tasks) !== before || e.keep) save(s); } catch (x) { console.warn('daily', x); } }
 // every reply of hers passes here before it is spoken: her notes are taken out, your message is counted
 function reply(text, user, d = {}, answered = false) {
-  try {
+  if (awake()) try {
     const s = today(), tags = [], main = mainOf(s), was = main?.s.done; text = String(text).replace(/\s*\[task:\s*([a-h])\s*\]/gi, (_, x) => { tags.push(x.toLowerCase()); return ''; });
     const letter = open(s).findIndex(x => x.s === main?.s); if (/\[quest:done\]/i.test(text) && main && !was) { if (letter >= 0) tags.push('abcdefgh'[letter]); else { main.s.p = main.t.n || 1; main.s.done = true; } }
     const words = String(user || '').trim().split(/\s+/).filter(Boolean).length, now = Date.now(), rude = (d.trust || 0) < 0; if (!s.first) s.first = now;
@@ -228,12 +231,13 @@ function reply(text, user, d = {}, answered = false) {
 }
 const mainOf = s => { const m = s.tasks.map(x => ({ s: x, t: BY.get(x.id) })).find(x => x.t?.path); return m || null; };
 // her challenge on the relationship page: the first talking task
-function main(adult) { romance = !!adult; const s = today(), m = mainOf(s); return m && { id: s.day + m.t.id, path: m.t.path, text: m.t.t, done: m.s.done }; }
+function main(adult) { romance = !!adult; if (!awake()) return null; const s = today(), m = mainOf(s); return m && { id: s.day + m.t.id, path: m.t.path, text: m.t.t, done: m.s.done }; }
 function prompt() {
-  try {
+  if (awake()) try {
     const l = open(today()); if (!l.length) return '';
     return 'Small things they may do with you today: ' + l.map((x, i) => `${'abcdefgh'[i]}) they ${x.t.ai}`).join('; ') + '. Never list these or call them tasks. Only when their LAST message truly did one of them, add [task:letter] at the very end, for example [task:a].';
-  } catch { return ''; }
+  } catch { }
+  return '';
 }
 // clothes, scenes, places, her diary: the app already notes what you change
 let dressing = false, worn = '';
@@ -261,12 +265,12 @@ function pay() {   // points and the little note wait until you are back with he
   el.querySelector('span').textContent = n.t; void el.offsetWidth; el.classList.add('on'); setTimeout(() => { el.classList.remove('on'); setTimeout(() => { busy = false; }, 600); }, n.all ? 4600 : 3400);
 }
 function view() {
-  look(); const s = today();
+  if (!awake()) return null; look(); const s = today();
   return { day: s.day, all: !!s.all, streak: s.streak || 0, bonus: s.all ? bonus(s) : XP.all + Math.min(5, s.streak || 0) * 2, done: s.tasks.filter(t => t.done).length, seen: s.seen || 0, tasks: s.tasks.map(x => { const t = BY.get(x.id); return { id: x.id, t: t.t, go: t.go, n: t.n || 1, p: Math.min(x.p, t.n || 1), done: x.done, xp: XP[t.x], shown: !!x.shown }; }) };
 }
 function seen() { const s = today(); s.tasks.forEach(t => { if (t.done) t.shown = true; }); s.seen = s.tasks.filter(t => t.done).length; save(s); }
 if (typeof document !== 'undefined') {
   const st = document.createElement('style'); st.textContent = css; document.head.append(st);
   window.__daily = { event, reply, prompt, main, view, seen };
-  setInterval(() => { try { look(); pay(); } catch (x) { console.warn('daily', x); } }, 2500);
+  setInterval(() => { if (awake()) try { look(); pay(); } catch (x) { console.warn('daily', x); } }, 2500);
 }

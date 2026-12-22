@@ -6,12 +6,12 @@
 // The game data comes from hooks in start.js (window.__together.dance / .cards); the prompt line is added by
 // smart-brain.js context(). Nothing here talks by itself.
 
+import { read, write } from './keep.js?v=61205';
 const DAY = 864e5, FRESH = 12 * 6e4;
 const T = () => window.__betaTranscript?.() || null;
 const charId = () => { try { return window.__betaChar?.() || 'x'; } catch { return 'x'; } };
 const key = () => 'cmp_beta_together_' + charId();
-function load() { try { return JSON.parse(localStorage.getItem(key()) || '{}'); } catch { return {}; } }
-function save(s) { try { localStorage.setItem(key(), JSON.stringify(s)); } catch { } }
+const load = () => read(key(), {}), save = s => write(key(), s);
 const raw = m => typeof m?.content === 'string' ? m.content : m?.content?.text || '';
 const clean = t => String(t || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
 const cut = (t, n) => { t = clean(t); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };

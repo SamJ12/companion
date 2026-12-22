@@ -5,12 +5,12 @@
 // the games themselves; here you see how the two of you are doing.
 // Games start the way they always did: the original games menu (#gmenu [data-g]) and window.__pool.
 
+import { read, record } from './keep.js?v=61205';
 const T_ = { Q: null, V: null, C: null };   // three's small math classes, once the objects are loaded
 const $ = (s, r = hub) => r.querySelector(s), $$ = (s, r = hub) => [...r.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') || { matches: false };
-const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let hub, btn;
 
 const css = `
@@ -136,7 +136,7 @@ const lead = (you, her, who) => you === her ? 'All even' : you > her ? `You're a
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 function games() {
-  const who = charName(), mem = read('cmp_beta_together_' + charId(), {}), f = { you: 0, her: 0, ...read('pool:v1:' + charId(), {}).frames }, n = f.you + f.her, p = poolLog(mem, n), B = read('cmp_rh_best', {}), c = cardsWon(mem), cl = cardsLog(mem), q = today();
+  const who = charName(), mem = read('cmp_beta_together_' + charId(), {}), f = { you: 0, her: 0, ...JSON.parse(record('pool:v1:' + charId()) || '{}').frames }, n = f.you + f.her, p = poolLog(mem, n), B = read('cmp_rh_best', {}), c = cardsWon(mem), cl = cardsLog(mem), q = today();
   const L = songs().map(s => ({ ...s, b: bestOf(s.id, B) })), did = L.filter(s => s.b).sort((x, y) => RANK.indexOf(y.b.g) - RANK.indexOf(x.b.g) || y.b.s - x.b.s), top = did[0];
   const won = w => (w === 'you' ? 'You' : who) + ' won';
   return [
@@ -239,7 +239,7 @@ function layout() {
 
 /* ---------- the 3D objects: loaded once, their graphics memory given back when a game starts ---------- */
 let lib = null, world = null, drop = 0;
-const load = () => lib ||= import('./hub/objects.js?v=61203').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
+const load = () => lib ||= import('./hub/objects.js?v=61205').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
 async function wake() {
   clearTimeout(drop); const m = await load(); if (!m) return;
   if (!T_.Q) { T_.Q = m.Quaternion; T_.V = m.Vector3; T_.C = m.Color; tools(); }

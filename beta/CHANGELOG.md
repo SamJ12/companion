@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.12.5 · Kept
+- Fix: daily tasks changed every time the heart was opened and nothing stayed ticked, on phones whose small storage is full. Tasks, scores, pool matches and bubbles now save through the app's own storage, which moves what doesn't fit to the database (beta/keep.js).
+- Fix: the games menu and the tasks read the brain, dance grades and her notes from the original app's copy. Now from the beta's: Mind Cards tasks appear, scene, place and diary tasks tick, dance grades are right.
+- New in Settings: Storage. How much this app uses, what takes it (models, music, pictures, voice, moves, chats), tap a kind for the single items, and how full the quick storage is. Only looks, never deletes (beta/storage-view.js).
+- Tests: beta/tests/storage-view.mjs, daily.mjs, game-hub.mjs. Branch: beta-v6.12.5-kept. To go back: V6.12.4.
+
 ## V6.12.4 · Your Kiss
 - Blown kiss: Sam's own animation (made with Text to Animation) replaces the old one everywhere she blows a kiss.
   Her hands are fitted once to each character's own face, with natural fingers. The "mwah", hearts and pucker follow the new moment, and she really waits at her lips when her voice is late.

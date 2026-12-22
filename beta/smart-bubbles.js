@@ -12,6 +12,7 @@
 // start.js hands over what this needs from the engine as window.__betaBub. Everything above "The director" is plain logic
 // without a page (tests: beta/tests/smart-bubbles.mjs).
 
+import { read, write } from './keep.js?v=61205';
 export const GAMES = {
   cards: { hit: /\bmind ?cards\b|\bcard game\b|\bplay (?:some |a round of )?cards\b|\bround of cards\b|\bguess (?:my|the|a) (?:secret )?card\b|\bkarten(?:spiel)?\b/i },
   dance: { hit: /\bdance ?floor\b|\bdance[- ]?off\b|\bdance (?:with|together|battle)\b|\b(?:rhythm|dance) game\b|\btanzfl[aä]che\b|\btanz(?:en|t|t du)? (?:mit mir|zusammen)\b/i },
@@ -145,8 +146,8 @@ const INVITES = {
 if (typeof document !== 'undefined') {
   const now = () => Date.now(), H = () => window.__betaBub, el = () => document.getElementById('chips');
   const LAUNCH_WAIT = 7000, ANSWER_STAY = 75e3, IDEA_STAY = 45e3, NO_REST = 3 * 36e5, PLAYED_REST = 25 * 6e4, HER_INVITE_REST = 45 * 6e4;
-  const mem = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem('cmp_beta_bubbles') || '{}'); } catch { } return { seen: [], liked: {}, no: {}, played: {}, invited: 0, ...s }; })();
-  const keep = () => { try { localStorage.setItem('cmp_beta_bubbles', JSON.stringify(mem)); } catch { } };
+  const mem = (() => { let s = {}; try { s = read('cmp_beta_bubbles', {}); } catch { } return { seen: [], liked: {}, no: {}, played: {}, invited: 0, ...s }; })();
+  const keep = () => { write('cmp_beta_bubbles', mem); };
   const raw = m => typeof m?.content === 'string' ? m.content : m?.content?.text || '';
   const away = () => document.hidden || document.body.matches('.ghub,.poolgo,.game,.dance,.dancepick,.tm-on,.pe-on,.wardopen,.jstudio-on,.gmenu,.paged,.carded,.typing,.editFace') || !!document.getElementById('poolframe');
   const can = g => { return g === 'cards' ? !!window.__game?.start : g === 'dance' ? !!window.__dance?.start : !!window.__pool?.open; };

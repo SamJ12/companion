@@ -168,27 +168,27 @@ export function geometry(balls, g, cx, cz) {
   }
   return out.sort((a, b) => b.q - a.q);
 }
-function worth(balls, ev, S, me) {
+function worth(balls, ev, S, me, like = () => 0) {
   const r = judge(balls.before, ev, S); let v = 0;
   if (r.win) return r.win === me ? 1000 : -1000;
   if (r.foul) return -120 - (r.foul === 'scratch' ? 20 : 0);
   const mine = r.groups[me]; for (const n of r.pots) v += !mine || group(n) === mine ? 70 : -25;
-  const c = balls[0]; if (r.next === me) { const nx = geometry(balls, mine, c.x, c.z)[0]; v += 30 + (nx ? 60 * nx.q : 0); }
+  const c = balls[0]; if (r.next === me) { const all = geometry(balls, mine, c.x, c.z), nx = all.find(s => like(c.x, c.z, s.aim) >= 0); v += 30 + (nx ? 60 * nx.q : all[0] ? 12 * all[0].q : 0); }
   else { const th = geometry(balls, r.groups[other(me)], c.x, c.z)[0]; v -= th ? 45 * th.q : 0; }
   return v;
 }
 // level: 0 easy, 1 medium, 2 hard. pause() lets the screen keep drawing while she thinks.
 export async function think(balls, S, level, pause = async () => {}, rnd = Math.random, like = () => 0) {
   const me = S.turn, cue = balls[0], out = { side: 0, top: 0 };
-  const tryShot = (aim, power, top) => { const c = cloneBalls(balls); strike(c[0], aim, power, 0, top); const ev = run(c, 12); c.before = balls; return worth(c, ev, S, me); };
+  const tryShot = (aim, power, top) => { const c = cloneBalls(balls); strike(c[0], aim, power, 0, top); const ev = run(c, 12); c.before = balls; return worth(c, ev, S, me, like); };
   if (S.brk) return { ...out, aim: Math.PI + (rnd() - .5) * .012, power: .93 + rnd() * .07, x: HEAD, z: (rnd() - .5) * .3, brk: true };
   if (S.hand) {                                            // ball in hand: look for the easiest spot
     let best = null;
-    for (const b of balls) if (b.n && !b.s) for (const p of POCKETS) for (const back of [.22, .38]) for (const off of [0, .3, -.3]) { const a = Math.atan2(b.z - p.az, b.x - p.ax) + off, x = b.x + Math.cos(a) * back, z = b.z + Math.sin(a) * back; if (!free(balls, x, z)) continue; const s = geometry(balls, S.groups[me], x, z)[0]; if (s && (!best || s.q > best.q)) best = { q: s.q, x, z }; }
+    for (const b of balls) if (b.n && !b.s) for (const p of POCKETS) for (const back of [.22, .38]) for (const off of [0, .3, -.3]) { const a = Math.atan2(b.z - p.az, b.x - p.ax) + off, x = b.x + Math.cos(a) * back, z = b.z + Math.sin(a) * back; if (!free(balls, x, z)) continue; const s = geometry(balls, S.groups[me], x, z)[0]; if (s && like(x, z, s.aim) >= 0 && (!best || s.q > best.q)) best = { q: s.q, x, z }; }
     if (best) { cue.x = best.x; cue.z = best.z; }
   }
   let best = null, tick = performance.now(); const consider = async (aim, power, top, info) => { const v = tryShot(aim, power, top) + rnd() * 2 + (info ? info.q * 25 : -8) + like(cue.x, cue.z, aim); if (!best || v > best.v) best = { v, aim, power, top, ...info }; if (performance.now() - tick > 9) { await pause(); tick = performance.now(); } };
-  const cand = geometry(balls, S.groups[me], cue.x, cue.z).slice(0, [4, 5, 7][level]);
+  const all = geometry(balls, S.groups[me], cue.x, cue.z), can = all.filter(s => like(cue.x, cue.z, s.aim) >= 0), cand = (can.length ? can : all).slice(0, [4, 6, 9][level]);
   for (const s of cand) {
     const need = Math.sqrt(2 * .16 * G * .06 * (s.d + s.pd / (s.cut * s.cut))) * .6 + .6, p0 = Math.min(.8, Math.pow(Math.max(.02, (need - .25) / 7.75), 1 / 1.65));
     for (const [k, top] of level ? [[1, 0], [1.35, 0], [1.2, .6], [1.35, -.6]] : [[1.15, 0]]) for (const da of level ? [0, .004, -.004] : [0]) await consider(s.aim + da, Math.min(.95, p0 * k), top, s);
@@ -196,8 +196,8 @@ export async function think(balls, S, level, pause = async () => {}, rnd = Math.
   if (!best || best.v < 20) {                              // nothing to pot: at least hit the right ball first
     const ok = legal(balls, S.groups[me]);
     for (const b of balls) if (b.n && !b.s && ok.includes(group(b.n))) { const a = Math.atan2(b.z - cue.z, b.x - cue.x); for (const o of [0, .03, -.03]) await consider(a + o, .3, 0); }
-    if (!best || best.v < -50) for (let i = 0; i < 90; i++) { await consider(i / 90 * Math.PI * 2, .42, 0); if (best.v > -40) break; }
+    if (!best || best.v < -50) for (let i = 0; i < 240; i++) { const a = (i * 97 % 120 + (i >= 120 ? .5 : 0)) / 120 * Math.PI * 2; if (like(cue.x, cue.z, a) < 0) continue; await consider(a, i < 120 ? .42 : .3, 0); if (best.v > (level ? -30 : -40)) break; }
   }
-  const g = () => (rnd() + rnd() + rnd() - 1.5) / .5, err = [.021, .0075, .0016][level];
+  const g = () => (rnd() + rnd() + rnd() - 1.5) / .5, err = [.017, .0052, .0011][level];
   return { ...out, ...best, aim: best.aim + g() * err, power: Math.max(.08, Math.min(1, best.power * (1 + g() * [.12, .06, .025][level]))), x: cue.x, z: cue.z };
 }

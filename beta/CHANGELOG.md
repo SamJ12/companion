@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.19 · Steady Hands
+All her shooting is rebuilt into one real stance: the bridge hand lies on the cloth or on the rail with the stick in the groove beside the thumb, the other hand closes around the stick, and the forearm hangs down like a player. No more twitching arms, trembling steps or stick through her body. She only takes shots she can reach. When she wins she says thank you first, then talks about the match.
+
 ## V6.10.18 · Table Company
 - Pool Night: she no longer asks the same thing over and over. She remembers everything she said at the table (also from last time), never repeats an idea, and has at most one open question. If you don't answer, she lets it go.
 - She never says anything about how long you take.

@@ -104,29 +104,24 @@ function begin(quiet) {
   } else { phase = 'her'; hint(''); setCine('over'); herTurn(); }
   hud();
 }
-const suits = (x, z, aim) => { if (!her.vrm) return null; const c = cueBall(), a = c.x, b = c.z; c.x = x; c.z = z; const keep = liftUp, r = stance.fits('medium', x, z, aim, her.k, wallBack(aim), tiltFor(aim), balls, OX, OZ); liftUp = keep; c.x = a; c.z = b; return r; };
+// How she would stand for a shot, or null when nobody could reach it from where the table lets you stand
+const suits = (x, z, aim) => { const c = cueBall(), a = c.x, b = c.z; c.x = x; c.z = z; const r = stance.fit(x, z, aim, her.k || 1, wallBack(aim), balls, OX, OZ); c.x = a; c.z = b; return r; };
 async function herTurn() {
-  const id = runId, t0 = performance.now(); let s = await P.think(balls, S, O.level, () => new Promise(r => setTimeout(r)), Math.random, (x, z, aim) => suits(x, z, aim) == null ? 0 : 24);   // of two equal shots she takes the one she can stand well for
+  const id = runId, t0 = performance.now(); let s = await P.think(balls, S, O.level, () => new Promise(r => setTimeout(r)), Math.random, her.vrm ? (x, z, aim) => suits(x, z, aim) ? 0 : -300 : undefined);   // like any player she takes a shot she can reach
   if (id !== runId) return; const c = cueBall(); if (S.hand) { c.x = s.brk && her.vrm ? .9 : s.x; c.z = s.z; }   // breaking, she puts the ball where she can stand properly behind it
-  const tilt = tiltFor(s.aim), up = liftUp, ext = suits(c.x, c.z, s.aim);
-  herShot = s; strut(); her.aimAt(c.x, c.z, s.aim, ext == null ? '' : 'medium', ext || 0); her.shot.tilt = tilt; her.shot.up = up; her.shot.pull = .03; herT = 0;
+  let fit = null; for (const slack of [0, .05, .1, .2, .4, 9]) if (fit ||= stance.fit(c.x, c.z, s.aim, her.k || 1, wallBack(s.aim), slack > .1 ? [] : balls, OX - slack, OZ - slack)) break;
+  if (her.lean > 0 || her.take) { follow = null; her.relax(); while (id === runId && (her.lean > 0 || her.take)) await new Promise(r => setTimeout(r, 30)); if (id !== runId) return; }   // first she comes all the way up from the last one
+  herShot = s; strut(); her.aimAt(c.x, c.z, s.aim, fit); const l = stance.lift(wallBack(s.aim), fit), over = tiltFor(s.aim); her.shot.tilt = over > .241 ? Math.max(over, l.tilt) : l.tilt; her.shot.up = l.up; her.shot.pull = .03; herT = 0;
 }
 let herShot = null, herT = 0, follow = null;               // follow: her cue after the hit, until she straightens up
 function herTick(dt) {
   if (follow) { if (her.shot !== follow.q) follow = null; else { follow.t += dt; follow.q.pull = stance.pull(follow.t, follow.p); if (follow.t > stance.HIT + .35) follow.q.focus = false; if (follow.t > stance.HIT + 1.05) { follow = null; her.relax(); } } }
   if (phase !== 'her' || !herShot || !her.shot) return;
   if (!her.vrm) { herT += dt; if (herT > 1.2) { const s = herShot; herShot = null; shoot(s.aim, s.power, s.side, s.top); } return; }
-  if (her.lean < .98) { if (!her.shot.far && cine && Math.hypot(her.root.position.x - her.shot.p.x, her.root.position.z - her.shot.p.z) < (her.shot.go ? 1.6 : 1.1)) setCine('her'); return; }
-  herT += dt; if (her.shot.style) {                       // the stance made for it: two calm practice strokes, a pause, the hit, and the cue runs on through
-    if (her.lean < 1) { herT = 0; return; } her.shot.pull = stance.pull(herT, herShot.power); her.shot.focus = herT > 2.6;
-    if (herT >= stance.HIT) { const s = herShot; herShot = null; shoot(s.aim, s.power, s.side, s.top); follow = { q: her.shot, t: herT, p: s.power }; }
-    return;
-  }
-  const pw = .06 + herShot.power * .2, t = herT;
-  her.shot.focus = t > 1.35;
-  // two feathering strokes, a pause at the back, then the hit
-  her.shot.pull = t < 1.3 ? .035 + (1 - Math.cos(t / .65 * 2 * PI)) / 2 * pw * .6 : t < 1.75 ? .035 + (t - 1.3) / .45 * pw : t < 1.9 ? .035 + pw : Math.max(-.0, (.035 + pw) * (1 - ((t - 1.9) / .09) ** 2));
-  if (t >= 1.99) { const s = herShot; herShot = null; her.shot.pull = 0; shoot(s.aim, s.power, s.side, s.top); after(.45, () => her.relax()); }
+  if (her.lean < .98) { if (cine && Math.hypot(her.root.position.x - her.shot.p.x, her.root.position.z - her.shot.p.z) < (her.shot.go ? 1.6 : 1.1)) setCine('her'); return; }
+  // two calm practice strokes, a pause, the hit, and the cue runs on through
+  if (her.lean < 1) { herT = 0; return; } herT += dt; her.shot.pull = stance.pull(herT, herShot.power); her.shot.focus = herT > 2.6;
+  if (herT >= stance.HIT) { const s = herShot; herShot = null; shoot(s.aim, s.power, s.side, s.top); follow = { q: her.shot, t: herT, p: s.power }; }
 }
 function shoot(aim, power, side, top) {
   if (S.turn === 'you') { const c = cueBall(); sit(c.x, c.z, aim); }
@@ -154,11 +149,11 @@ function finish(r) {
   const won = r.win === 'you'; phase = 'over'; O.frames[r.win]++; hud(); store(); play(won ? 'win' : 'lose'); her.relax();
   const blow = won && !raged && O.calm > 1 && (O.calm > 3 || Math.random() < .55) ? rage(true) : false; if (!blow) O.calm++; save();
   // No walking, no gliding: she straightens up, the picture cuts, and she celebrates (or not) right where she stands
-  const R = review(r), id = runId; let onstage = false, told = false;
-  talk.finale(`You (${NAME}) and they just finished a match of 8-ball pool against each other, level ${LEVELS[O.level].toLowerCase()}: ${won ? 'they beat you' : 'you beat them'}. ${R.facts} ${won ? `React to losing, in your own way: ${blow ? 'you are furious, you just slammed your cue on the floor' : 'a little hurt, or a good loser'}, and say how they played.` : 'You are celebrating your win right now: enjoy it, and say how they played or how good you were. Tease them a little, warmly.'}`, R.plan, blow ? 'angry' : won ? 'sad' : 'happy', () => onstage, () => id === runId && phase === 'over' && !leaving).finally(() => { told = true; });
+  const THANKS = ['Yes! Thank you, thank you!', 'I won! Thank you for playing with me!', 'Woohoo! Thank you, that was fun!', 'Yes, yes, yes! Thank you!'], R = review(r), id = runId; let onstage = false, told = false;
+  talk.finale(`You (${NAME}) and they just finished a match of 8-ball pool against each other, level ${LEVELS[O.level].toLowerCase()}: ${won ? 'they beat you' : 'you beat them'}. ${R.facts} ${won ? `React to losing, in your own way: ${blow ? 'you are furious, you just slammed your cue on the floor' : 'a little hurt, or a good loser'}, and say how they played.` : 'You are celebrating your win right now and just said thank you. Now comment on the match: how they played, or how good you were. Tease them a little, warmly.'}`, R.plan, blow ? 'angry' : won ? 'sad' : 'happy', () => onstage, () => id === runId && phase === 'over' && !leaving, won ? '' : `[happy] ${pick(THANKS)}`).finally(() => { told = true; });
   const show = () => { her.hold = 0; her.freeze(her.out); shotT = 0; shotWas = -1; shotN = Math.floor(Math.random() * SHOTS.length); her.play(won ? 'defeated' : 'hiphop', false, true); after(won ? 6.2 : 7.3, () => phase === 'over' && her.play('idle_default', true)); after(.5, () => { onstage = true; her.setMood(won ? 'sad' : 'happy', 6); }); setCine('end'); };
   if (!blow) { const up = () => her.lean > .02 || her.trip || her.take ? after(.05, up) : show(); after(.7, up); }
-  const stand = () => { if (blow) { her.freeze(her.out); her.play('idle_default', true, true); shotT = 0; shotWas = -1; shotN = 1; setCine('end'); her.setMood('angry', 5); onstage = true; } }, card = () => { $('#end b').textContent = won ? 'You win' : `${NAME} wins`; $('#end p').textContent = r.early ? (r.win === 'you' ? `${NAME} sank the 8 ball too soon.` : before && onEight('you') ? 'The 8 ball went down on a foul.' : 'The 8 ball went down too soon.') : `Frames: you ${O.frames.you}, ${NAME} ${O.frames.her}`; $('#end').hidden = false; }; let w8 = 0; const last = () => told || w8 > 10 ? card() : (w8 += .2, after(.2, last)); blow ? calmed(() => { stand(); after(1, last); }) : after(4.6, last);   // the question about another round waits until she has said her piece
+  const stand = () => { if (blow) { her.freeze(her.out); her.play('idle_default', true, true); shotT = 0; shotWas = -1; shotN = 1; setCine('end'); her.setMood('angry', 5); onstage = true; } }, card = () => { $('#end b').textContent = won ? 'You win' : `${NAME} wins`; $('#end p').textContent = r.early ? (r.win === 'you' ? `${NAME} sank the 8 ball too soon.` : before && onEight('you') ? 'The 8 ball went down on a foul.' : 'The 8 ball went down too soon.') : `Frames: you ${O.frames.you}, ${NAME} ${O.frames.her}`; $('#end').hidden = false; }; let w8 = 0; const last = () => told || w8 > 14 ? card() : (w8 += .2, after(.2, last)); blow ? calmed(() => { stand(); after(1, last); }) : after(4.6, last);   // the question about another round waits until she has said her piece
   host?.result?.({ winner: r.win, you: O.frames.you, her: O.frames.her, level: LEVELS[O.level], early: !!r.early }); if (won) host?.win?.(O.level); next = won ? 'her' : 'you';
 }
 let next = 'you';

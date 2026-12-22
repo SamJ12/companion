@@ -23,7 +23,9 @@ const angTo = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI
 export class Her {
   constructor() { this.root = new THREE.Group(); scene.add(this.root); this.cue = makeCue(); scene.add(this.cue); this.cue.visible = false; this.s = near(-PX, -.4); this.yaw = PI / 2; this.lean = 0; this.t = 0; this.walk = 0; this.gaze = new THREE.Object3D(); scene.add(this.gaze); this.gaze.position.set(1.6, 1.4, 0); this.gazeTo = V(1.6, 1.4, 0); this.mood = null; this.moodK = 0; this.talkT = 0; this.off = V(); this.hold = 1; this.moveK = 0; this.nb = {}; this.P1 = {}; this.P2 = {}; this.place(); }
   // ---------- walking on recorded steps (moves.json, made by tools/convert-pool-moves.mjs)
-  async loadMoves(url) { try { this.moves = await (await fetch(url)).json(); this.measure(); } catch (e) { console.warn('moves', e); } }
+  async loadMoves(url) { try { const d = await (await fetch(url)).json(); for (const c in d) for (const b of ['leftToes', 'rightToes']) {   // toes are recorded roughly: calmed down
+      const a = d[c].q[b], n = d[c].n; if (!a) continue; const loop = c === 'walk' || c === 'sexy' ? Math.round(d[c].dur * 30) : 0; for (let k = 0; k < 2; k++) { const s = a.slice(); for (let i = 0; i < n; i++) { const g = i ? (i < n - 1 ? 0 : 1) : -1, p = loop && g === -1 ? loop - 1 : Math.max(0, i - 1), q = loop && g === 1 ? 1 : Math.min(n - 1, i + 1); let l = 0; for (let x = 0; x < 4; x++) { a[i * 4 + x] = s[p * 4 + x] * .25 + s[i * 4 + x] * .5 + s[q * 4 + x] * .25; l += a[i * 4 + x] ** 2; } for (let x = 0; x < 4; x++) a[i * 4 + x] /= Math.sqrt(l); } }
+    } this.moves = d; this.measure(); } catch (e) { console.warn('moves', e); } }
   async loadTakes(url) { try { const d = await (await fetch(url)).json(); if (d.in?.length && d.up?.length) this.takes = d; } catch (e) { console.warn('takes', e); } }
   // One generated move, laid on the spot of the shot. 'in': from where she stands behind the shot down onto it. 'up': from the shot to standing.
   begins(kind) {
@@ -50,19 +52,19 @@ export class Her {
       add([st, ...steps.map(q => ({ ...q })), { c: 'stop', a: 0, b: M.stop.dur, m: odd }], 0); add([st, ...steps.map(q => ({ ...q })), { c: 'stop', a: .53, b: M.stop.dur, m: !odd }], .02); }
     const best = out.sort((a, b) => a.e - b.e)[0]; return { k: d / best.tot, rate: 1, seg: best.seg };
   }
-  zAt(c, t) { const m = this.moves[c], f = clamp(t * 30, 0, m.n - 1), i = Math.min(m.n - 2, Math.floor(f)); return m.z[i] + (m.z[i + 1] - m.z[i]) * (f - i); }
+  zAt(c, t) { const m = this.moves[c], W = takes.spline(t * 30, m.n, false); return m.z[W.i[0]] * W.w[0] + m.z[W.i[1]] * W.w[1] + m.z[W.i[2]] * W.w[2] + m.z[W.i[3]] * W.w[3]; }
   wrap(c, a, b) { const L = this.moves[c].dur, T = this.moves[c].z.at(-1); return (this.zAt(c, b % L) + (b >= L ? T : 0)) - (this.zAt(c, a % L) + (a >= L ? T : 0)); }
   // read a pose out of a move into this.P (standard bones), and her hip sway
   read(c, t, m, P) {
-    const M = this.moves[c], cyc = c === 'walk' || c === 'sexy', f = cyc ? (((t % M.dur) + M.dur) % M.dur) * 30 : clamp(t * 30, 0, M.n - 1.001), i = Math.min(M.n - 2, Math.floor(f)), k = f - i;
-    for (const b in M.q) { const a = M.q[b], j = i * 4; (P[m ? flip(b) : b] ||= Q()).set(a[j], a[j + 1], a[j + 2], a[j + 3]).slerp(tQ.set(a[j + 4], a[j + 5], a[j + 6], a[j + 7]), k); if (m) { const q = P[flip(b)]; q.set(q.x, -q.y, -q.z, q.w); } }
-    P.x = (M.x[i] + (M.x[i + 1] - M.x[i]) * k) * (m ? -1 : 1); P.y = M.y[i] + (M.y[i + 1] - M.y[i]) * k; return P;
+    const M = this.moves[c], cyc = c === 'walk' || c === 'sexy', W = takes.spline(t * 30, M.n, cyc && Math.round(M.dur * 30));
+    for (const b in M.q) { takes.curve(M.q[b], W, P[m ? flip(b) : b] ||= Q()); if (m) { const q = P[flip(b)]; q.set(q.x, -q.y, -q.z, q.w); } }
+    const at = a => a[W.i[0]] * W.w[0] + a[W.i[1]] * W.w[1] + a[W.i[2]] * W.w[2] + a[W.i[3]] * W.w[3]; P.x = at(M.x) * (m ? -1 : 1); P.y = at(M.y); return P;
   }
   // lay a pose over whatever the body is doing, w = how much
   wear(P, w) { const S = this.S; for (const b in P) { const n = b.length > 1 && (this.nb[b] ??= this.vrm.humanoid.getNormalizedBoneNode(b) || 0); if (n) n.quaternion.slerp(tQ.set(P[b].x * S, P[b].y, P[b].z * S, P[b].w), w); } this.n.hips.position.lerp(tV2.set(P.x * this.hips0.y * S, P.y * this.hips0.y, this.hips0.z), w); }
-  warp(x, z) { this.s = near(x, z); this.goal = null; this.trip = null; this.moveK = 0; this.mad = null; this.storm = null; this.near = null; this.take = this.tail = null; this.off.set(0, 0, 0); this.place(); }
+  warp(x, z) { this.lean = 0; this.s = near(x, z); this.goal = null; this.trip = null; this.moveK = 0; this.mad = null; this.storm = null; this.near = null; this.take = this.tail = null; this.soft = this.softP = this.push = this.pushV = null; this.off.set(0, 0, 0); this.place(); }
   // stop right here (a cut in the picture hides the rest) and face a way
-  freeze(yaw) { this.goal = null; this.trip = null; this.moveK = 0; this.mad = null; this.storm = null; this.near = null; this.take = this.tail = null; this.shot = null; this.was = null; this.lean = 0; const p = this.body; this.s = near(p.x, p.z); const a = at(this.s); this.off.set(p.x - a[0], 0, p.z - a[1]); this.yaw = yaw; this.yawV = 0; this.turning = false; this.stepK = 0; this.cutTo = true; }
+  freeze(yaw) { this.goal = null; this.trip = null; this.moveK = 0; this.mad = null; this.storm = null; this.near = null; this.take = this.tail = null; this.soft = this.softP = this.push = this.pushV = null; this.shot = null; this.was = null; this.lean = 0; const p = this.body; this.s = near(p.x, p.z); const a = at(this.s); this.off.set(p.x - a[0], 0, p.z - a[1]); this.yaw = yaw; this.yawV = 0; this.turning = false; this.stepK = 0; this.cutTo = true; }
   // the way from the table outwards where she stands
   get out() { const p = this.root.position, x = Math.abs(p.x) - OX, z = Math.abs(p.z) - OZ; return x > z ? Math.atan2(Math.sign(p.x), 0) : Math.atan2(0, Math.sign(p.z)); }
   // Every recording plays at its own speed and covers its own distance. With nowhere exact to be, she simply stops where her
@@ -131,17 +133,27 @@ export class Her {
   // ---------- where to be
   goTo(x, z) { this.goal = near(x, z); }
   get arrived() { return this.goal == null; }
-  // stand behind the cue ball for this aim, as close as the table lets her
-  shotSpot(bx, bz, aim) {
-    const f = V(Math.cos(aim), 0, Math.sin(aim)), r = V(-f.z, 0, f.x), grip = 1.02 * this.k, p = V(bx, 0, bz).addScaledVector(f, -grip - .1).addScaledVector(r, -.15 * this.k);
-    const ex = OX + .17, ez = OZ + .17; if (Math.abs(p.x) < ex && Math.abs(p.z) < ez) {
-      // straight back along the stick until she is clear of the table, as long as her arms still get there; that keeps the stick beside her
-      const t = Math.min(f.x ? (Math.sign(-f.x) * ex - p.x) / -f.x : 9, f.z ? (Math.sign(-f.z) * ez - p.z) / -f.z : 9); if (t < .42 * this.k) p.addScaledVector(f, -t); else { const cx = [[ex, p.z], [-ex, p.z], [p.x, ez], [p.x, -ez]].sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))[0]; p.x = cx[0]; p.z = cx[1]; } }
-    const ideal = V(bx, 0, bz).addScaledVector(f, -grip - .1).addScaledVector(r, -.15 * this.k); return { p, f, r, far: ideal.distanceTo(p) > .3 };
+  // get ready for a shot: S is how the stance fits it (stance.fit)
+  aimAt(bx, bz, aim, S) {
+    const f = V(Math.cos(aim), 0, Math.sin(aim)); this.shot = { bx, bz, aim, f, r: V(-f.z, 0, f.x), style: 'medium', b: S.b, rail: S.rail, deep: S.deep, p: S.p.clone(), pull: .03 };
+    if (this.takes) { const u = this.hipH / .91, c = this.takes.in[0].from; this.shot.go = V(c[0] * u, 0, c[1] * u).applyAxisAngle(up, Math.atan2(f.x, f.z)).add(this.shot.p); } const g = this.shot.go || this.shot.p; this.goTo(g.x, g.z);
   }
-  aimAt(bx, bz, aim, style, ext = 0) { this.shot = { bx, bz, aim, ...this.shotSpot(bx, bz, aim), pull: .05 }; if (style) { this.shot.style = style; this.shot.far = false; this.shot.ext = ext; this.shot.p = stance.spot(style, bx, bz, this.shot.f, this.k, ext); if (this.takes) { const u = this.hipH / .91, c = this.takes.in[0].from; this.shot.go = V(c[0] * u, 0, c[1] * u).applyAxisAngle(up, Math.atan2(this.shot.f.x, this.shot.f.z)).add(this.shot.p); } } const g = this.shot.go || this.shot.p; this.goTo(g.x, g.z); }
   relax() { this.shot = null; }
 
+  // One movement hands over to the next: a recording ends, a generated move begins, a loop starts again. Wherever that leaves a jump, however
+  // small, it is taken out of the picture at once and given back over a third of a second. So nothing she does can pop.
+  settle(names, dt, key) {
+    const M = (this.soft ??= {})[key] ??= new Map(), f = dt * 60, rate = q => { const w = Math.min(1, Math.abs(q.w)), s = Math.sqrt(1 - w * w), k = s < 1e-6 ? 2 : 2 * Math.acos(w) / s; return tV2.set(q.x, q.y, q.z).multiplyScalar((q.w < 0 ? -k : k) / f); }; if (!(dt > 1e-3)) return;
+    const back = (o, m) => { if (m.t >= 1) return; m.t = Math.min(1, m.t + dt / .34); o.quaternion.premultiply(tQ.identity().slerp(m.off, 1 - takes.ease(m.t))).normalize(); };
+    for (const b of names) {
+      const o = this.nb[b] ??= this.vrm.humanoid.getNormalizedBoneNode(b) || 0; if (!o) continue; let m = M.get(b); if (!m) { M.set(b, { q: o.quaternion.clone(), v: V(), off: Q(), t: 1 }); continue; }
+      const lim = (/Foot/.test(b) ? 6 : /Toes/.test(b) ? (this.lean > .9 ? 2 : 6) : /Leg/.test(b) ? (this.lean > .9 ? 1.2 : 3) : key === 'left' ? 2 : 1.6) * PI / 180, v = rate(tQ.copy(o.quaternion).multiply(tQ2.copy(m.q).invert())).clone();
+      if (v.distanceTo(m.v) > lim * Math.max(1, .7 + .3 * f)) {   // a jump: go on as before, and remember how far off that is
+        const was = Q().slerp(m.off, 1 - takes.ease(m.t)).multiply(m.q), a = m.v.length() * f; if (a > 1e-5) was.premultiply(tQ.setFromAxisAngle(tV.copy(m.v).normalize(), a)); m.off.copy(was).multiply(tQ.copy(o.quaternion).invert()); if (m.off.w < 0) m.off.set(-m.off.x, -m.off.y, -m.off.z, -m.off.w); m.t = 0; m.v.multiplyScalar(.6);
+      } else m.v.copy(v); m.q.copy(o.quaternion); back(o, m);
+    }
+    if (key === 'body') { const p = this.n.hips.position, m = this.softP ??= { p: p.clone(), v: V(), off: V(), t: 1 }, v = p.clone().sub(m.p).divideScalar(f); if (v.distanceTo(m.v) > .0045 * this.k) { m.off.multiplyScalar(1 - takes.ease(m.t)).add(m.p).addScaledVector(m.v, f).sub(p); m.t = 0; m.v.multiplyScalar(.6); } else m.v.copy(v); m.p.copy(p); if (m.t < 1) { m.t = Math.min(1, m.t + dt / .34); p.addScaledVector(m.off, 1 - takes.ease(m.t)); } }
+  }
   // Down on the shot she keeps still, but she's alive: her chest rises and falls, her shoulders a little with it, and her head stays
   // on the line. Breaths are never quite the same. As she draws back to hit she holds it, and lets it go after the ball is away.
   breathe(s, L, dt) {
@@ -153,19 +165,8 @@ export class Her {
 
   // ---------- body
   e(n, x, y, z, k = 1) { const b = this.n[n] || this.vrm.humanoid.getNormalizedBoneNode(n); if (!b) return; tE.set(x * this.S, y, z * this.S); tQ.setFromEuler(tE); k >= 1 ? b.quaternion.copy(tQ) : b.quaternion.slerp(tQ, k); }
-  dirTo(node, rest, dir) { tQ.setFromUnitVectors(tV.copy(rest).applyQuaternion(this.q0), dir).multiply(this.q0); node.parent.getWorldQuaternion(tQ2).invert(); node.quaternion.copy(tQ2.multiply(tQ)); node.updateWorldMatrix(false, true); }
-  // two-bone reach: puts the palm on a point, elbow toward `pole`; blends in with k
-  reach(side, goal, pole, k = 1) {
-    const u = this.n[side + 'UpperArm'], l = this.n[side + 'LowerArm'], h = this.n[side + 'Hand'], A = this.arm[side], palm = .075 * this.k, b = A.l + palm; if (k <= 0) return;
-    const q1 = u.quaternion.clone(), q2 = l.quaternion.clone(), q3 = h.quaternion.clone();
-    const o = u.getWorldPosition(V()), d = goal.clone().sub(o), L = clamp(d.length(), Math.abs(A.u - b) + .02, (A.u + b) * .995); d.normalize();
-    const ca = clamp((A.u * A.u + L * L - b * b) / (2 * A.u * L), -1, 1), pp = pole.clone().addScaledVector(d, -pole.dot(d)).normalize();
-    const elbow = o.clone().addScaledVector(d, ca * A.u).addScaledVector(pp, Math.sqrt(1 - ca * ca) * A.u);
-    this.dirTo(u, A.ud, elbow.clone().sub(o).normalize()); this.dirTo(l, A.ld, o.clone().addScaledVector(d, L).sub(elbow).normalize()); h.quaternion.identity();
-    if (k < 1) { u.quaternion.copy(q1.slerp(u.quaternion, k)); l.quaternion.copy(q2.slerp(l.quaternion, k)); h.quaternion.copy(q3.slerp(h.quaternion, k)); } u.updateWorldMatrix(false, true);
-  }
   palm(side) { const h = this.n[side + 'Hand'], e = h.getWorldPosition(V()), a = this.n[side + 'LowerArm'].getWorldPosition(V()); return e.addScaledVector(tV2.copy(e).sub(a).normalize(), .075 * this.k); }
-  shotFace(p) { const s = this.shot; if (s.style) return Math.atan2(s.f.x, s.f.z); const c = tV2.set(s.bx, 0, s.bz).addScaledVector(s.f, s.far ? -.8 * this.k : .35).sub(p); return Math.atan2(c.x, c.z); }
+  shotFace(p) { const s = this.shot; return Math.atan2(s.f.x, s.f.z); }
   shoulder(side) { return this.n[side + 'UpperArm'].getWorldPosition(V()); }
   update(dt) {
     if (!this.vrm) return; const n = this.n; this.t += dt; const t = this.t;
@@ -190,7 +191,7 @@ export class Her {
       if (!this.shot && this.was?.style && this.lean >= 1) this.begins('up'); else if (this.shot?.go && this.goal == null && !this.trip && this.lean === 0 && this.moveK < .3 && Math.abs(gap(this.yaw, this.shotFace(p))) < .22) this.begins('in');
     }
     const ready = this.shot && this.goal == null && !this.trip && !this.take, down = this.down = ready && !(this.shot.go && this.lean === 0) && (this.lean > 0 || Math.abs(gap(this.yaw, this.shotFace(p))) < .5) ? 1 : 0;   // she faces the shot first, then bends down
-     this.lean = clamp(this.lean + (down ? dt * (this.shot.style ? .52 : .85) : -dt * (this.was?.style ? .72 : 1.05)), 0, 1);
+     this.lean = clamp(this.lean + (down ? dt * .52 : -dt * .72), 0, 1);
     const K = this.take; if (K) {
       K.t = Math.min(K.dur, K.t + dt); const [a, b] = K.c.cue, x = clamp((K.t - a) / (b - a), 0, 1); this.lean = K.kind === 'in' ? Math.min(x, .9999) : Math.max(1 - x, 0);
     }
@@ -219,19 +220,14 @@ export class Her {
     if (this.stepK > 0 && this.moves && this.moveK < .5) this.wear(this.read('walk', this.stepT, false, this.P2), smooth(this.stepK) * .3 * (1 - this.moveK));
     if (K) {                                               // the generated move: her body, and the floor under her
       const e = takes.ease(K.t / K.dur), w = K.kind === 'in' ? takes.ease(K.t / .4) : 1, H = takes.wear(this, K.c, K.t, w, this.takeNodes ??= {}), q = K.a0.clone().lerp(K.a1, e), R = V(H.x - q.x, 0, H.z - q.z);
-      p.copy(R).applyAxisAngle(up, K.yaw).add(K.base).addScaledVector(K.off, 1 - takes.ease(K.t / 1.1)); n.hips.position.lerp(tV2.set(q.x * this.S, H.y, q.z * this.S), w); K.w = w; K.speed += (p.distanceTo(K.last) / Math.max(dt, 1e-4) - K.speed) * Math.min(1, dt * 6); K.last.copy(p);
-      this.root.updateWorldMatrix(true, true); const i = Math.min(K.c.n - 1.001, K.t * takes.FPS), j = Math.floor(i), m = i - j; for (const s of ['left', 'right']) { const F = K.c.track[s], x = F[j], y = F[j + 1], g = V(x[0] + (y[0] - x[0]) * m, x[1] + (y[1] - x[1]) * m, x[2] + (y[2] - x[2]) * m).applyAxisAngle(up, K.yaw).add(K.base).addScaledVector(K.off, 1 - takes.ease(K.t / 1.1)); takes.foot(this, s, g.lerp(n[s + 'Foot'].getWorldPosition(V()), 1 - w)); }
+      p.copy(R).applyAxisAngle(up, K.yaw).add(K.base).addScaledVector(K.off, 1 - takes.ease(K.t / 1.1)); n.hips.position.lerp(tV2.set(q.x * this.S, H.y, q.z * this.S), w); stance.settleIn(this, this.shot || this.was, K.kind === 'in' ? takes.ease((K.t - K.dur + .7) / .7) : 1 - takes.ease(K.t / .7)); K.w = w; K.speed += (p.distanceTo(K.last) / Math.max(dt, 1e-4) - K.speed) * Math.min(1, dt * 6); K.last.copy(p);
+      stance.deeper(this, this.shot || this.was, this.lean); this.root.updateWorldMatrix(true, true); const W = takes.spline(K.t * takes.FPS, K.c.n, false); for (const s of ['left', 'right']) { const F = K.c.track[s], m = x => F[W.i[0]][x] * W.w[0] + F[W.i[1]][x] * W.w[1] + F[W.i[2]][x] * W.w[2] + F[W.i[3]][x] * W.w[3], g = V(m(0), m(1), m(2)).applyAxisAngle(up, K.yaw).add(K.base).addScaledVector(K.off, 1 - takes.ease(K.t / 1.1)); takes.foot(this, s, g.lerp(n[s + 'Foot'].getWorldPosition(V()), 1 - w)); }
       if (K.t >= K.dur) { this.s = near(p.x, p.z); const a = at(this.s); this.off.set(p.x - a[0], 0, p.z - a[1]); this.take = null; if (K.kind === 'in') this.lean = 1; else { this.lean = 0; this.tail = { c: K.c, t: K.dur, k: 1, h: tV2.clone() }; } }
     } else if (this.tail) { const T = this.tail; T.k -= dt / .7; if (T.k <= 0 || this.lean > 0) this.tail = null; else { const w = smooth(T.k); takes.wear(this, T.c, T.t, w, this.takeNodes); n.hips.position.lerp(T.h, w); } }
     if (A && A.k > 0) this.wear(this.read('mad', Math.max(0, A.t), false, this.P2), smooth(A.k));
     if (this.shot) this.was = this.shot; const S0 = this.was;   // straightening up again, she is still coming from that shot
     const M = S0?.style && this.lean > 0; if (M) { if (!K) stance.body(this, S0, this.lean); }
-    else if (L > 0) {                                      // bent over the shot
-      const parts = ['spine', 'chest', 'upperChest'].filter(k => n[k]), b = (S0?.far ? 1.35 : 1.02) / parts.length;
-      this.e('hips', .3, 0, 0, L); n.hips.position.lerp(tV2.copy(this.hips0).add(V(0, -.02, -.05 * this.S)), L);
-      for (const k of parts) this.e(k, b, 0, 0, L); this.e('neck', -.5, 0, 0, L); this.e('head', -.52, 0, 0, L);
-      this.e('leftUpperLeg', -.52, 0, .06, L); this.e('leftLowerLeg', .32, 0, 0, L); this.e('rightUpperLeg', .02, 0, -.1, L); this.e('rightLowerLeg', .08, 0, 0, L); this.e('leftFoot', -.1, 0, 0, L); this.e('rightFoot', -.3, 0, 0, L);
-    }
+    this.settle(BODY, dt, 'body');
     if (L > 0) this.breathe(S0, L, dt);
     // Her head follows what she looks at, as far as a neck goes: 45 degrees to either side, less up and down. What is behind her she lets go.
     { const G = this.gaze.position, dx = G.x - p.x, dz = G.z - p.z, a = gap(this.yaw, Math.atan2(dx, dz)), u = Math.atan2(G.y - this.headH, Math.max(.25, Math.hypot(dx, dz))), see = 1 - THREE.MathUtils.smoothstep(Math.abs(a), 1.9, 2.5), free = see * (1 - L * .92) * (1 - (A ? A.k : 0)), q = Math.min(1, dt * (this.toYou ? 4.5 : 3.2));
@@ -242,34 +238,29 @@ export class Her {
     // Not shooting: she holds the cue upright beside her, like a spear, its thick end on the floor. Walking, she picks it up a
     // little and carries it by the middle; it leans and sways with her step. For a shot the tip simply tips forward onto the table.
     const go = smooth(Math.min(1, Math.max(this.moveK, this.stepK, K ? Math.min(1, K.speed / .8) : 0))), pr = this.palm('right').sub(p), sway = go * clamp(pr.dot(f) / k, -.3, .3), HELD = 1.475 - stance.CARRY.y * k;
-    const gR = p.clone().addScaledVector(f, (stance.CARRY.f + sway * .22) * k).addScaledVector(r, stance.CARRY.r * k).setY((stance.CARRY.y + go * .06) * k); let gL = null, len = HELD; const dir = V(0, 1, 0).addScaledVector(f, .03 + go * .07 - sway * .22).addScaledVector(r, .03).normalize();
-    { const X = Math.abs(gR.x) - OX - .05, Z = Math.abs(gR.z) - OZ - .05; if (X < 0 && Z < 0) { const c = Math.min(-X, -Z); gR.addScaledVector(f, Math.min(.15, c * 1.3) * Math.max(0, 1 - Math.abs(X > Z ? f.x : f.z) * 1.6)); if (X > Z) gR.x += Math.sign(gR.x) * c; else gR.z += Math.sign(gR.z) * c;
-      const ax = X > Z ? 'z' : 'x', nx = X > Z ? 'x' : 'z', q = p.clone().addScaledVector(r, .1 * k), u = gR[ax] - q[ax], w = gR[nx] - q[nx], need = Math.sqrt(Math.max(0, (.235 * k) ** 2 - w * w)); if (Math.abs(u) < need) gR[ax] = q[ax] + (Math.sign(Math.abs(u) > .03 ? u : f[ax] + r[ax]) || 1) * need; } }   // never through the table, and never into her leg: it slides along the edge instead
-    let O = null; if (M) { O = stance.hands(this, S0, this.lean, gR, { dir, len }); gR.copy(O.hand); len = O.len; dir.copy(O.dir); }
-    else if (S0 && L > 0) {
-      const s = S0, tilt = s.tilt || .1, back = R + s.pull, ax = V(-s.f.x * Math.cos(tilt), Math.sin(tilt), -s.f.z * Math.cos(tilt)), tip = V(s.bx, BED + R + (s.up || 0), s.bz).addScaledVector(ax, back);
-      const pt = (side, want, lo, hi, pref) => { const o = this.shoulder(side), len = (this.arm[side].u + this.arm[side].l + .075 * k) * .97; let best = null, bd = 1e9; for (let q = lo; q <= hi; q += .03) { const w = V(s.bx, BED + R + (s.up || 0), s.bz).addScaledVector(ax, q), d = w.distanceTo(o), c = (d > len ? (d - len) * 20 : 0) + Math.abs(q - want) * pref; if (c < bd) { bd = c; best = w; } } return best; };
-      const rest = R + .05, to = pt('right', 1.12 * k, .55, 1.4, 1).addScaledVector(ax, back - rest); gR.lerp(to, L); gL = pt('left', .24, .2, .95, 1).add(V(0, -.012, 0));
-      dir.copy(stance.tip(dir, ax.clone().negate(), smooth(clamp(L * 1.25, 0, 1)))); len += (tip.distanceTo(to) - HELD) * L;
+    const gR = p.clone().addScaledVector(f, (stance.CARRY.f + sway * .22) * k).addScaledVector(r, stance.CARRY.r * k).setY((stance.CARRY.y + go * .06) * k); let len = HELD; const dir = V(0, 1, 0).addScaledVector(f, .03 + go * .07 - sway * .22).addScaledVector(r, .03).normalize();
+    {                                                      // never through the table and never into her leg: it is held a little further out there, and gets there gently
+      const X = Math.abs(gR.x) - OX - .05, Z = Math.abs(gR.z) - OZ - .05, want = tV2.set(0, 0, 0); if (X < 0 && Z < 0) {
+        const c = Math.min(-X, -Z), ax = X > Z ? 'z' : 'x', nx = X > Z ? 'x' : 'z', at = gR.clone(), q = p.clone().addScaledVector(r, .1 * k); at[nx] += Math.sign(at[nx]) * c; const u = at[ax] - q[ax], w = at[nx] - q[nx], need = Math.sqrt(Math.max(0, (.235 * k) ** 2 - w * w)), way = f[ax] * .17 + r[ax] * .27;
+        this.side = this.side && Math.abs(way) < .12 ? this.side : Math.sign(way) || 1; if (u * this.side < need) at[ax] = q[ax] + this.side * need; want.copy(at).sub(gR).clampLength(0, .22 * k);
+      }
+      this.push ??= V(); this.pushV ??= V(); const n = Math.min(4, Math.ceil(dt * 120)), s = dt / n; for (let i = 0; i < n; i++) { this.pushV.addScaledVector(want.clone().sub(this.push), 190 * s).multiplyScalar(Math.exp(-27 * s)); this.push.addScaledVector(this.pushV, s); } gR.add(this.push);
     }
-    cueP.copy(gR).addScaledVector(dir, len); cueQ.setFromUnitVectors(tV.set(0, 0, 1), tV2.copy(dir).negate());
+    this.stillK = clamp((this.stillK || 0) + (this.lean >= 1 ? dt : -dt) / .35, 0, 1); let O = null; if (M) { O = stance.hands(this, S0, this.lean, gR, { dir, len }); gR.copy(O.hand); len = O.len; dir.copy(O.dir); }
+    cueP.copy(gR).addScaledVector(dir, len); { const q = this.cq ??= Q().setFromUnitVectors(tV.set(0, 0, 1), tV2.copy(dir).negate()); q.premultiply(tQ.setFromUnitVectors(tV.set(0, 0, 1).applyQuaternion(q), tV2.copy(dir).negate())).normalize(); cueQ.copy(q); }   // it turns the shortest way, never around itself
     const mk = A ? smooth(A.k) : 0; if (mk > 0) {          // swinging it: the cue is fixed in her right hand, and stops at the floor
       const m = this.palm('right'), ax = V(...this.moves.mad.axis); ax.x *= this.S; ax.z *= this.S; ax.applyQuaternion(n.rightHand.getWorldQuaternion(tQ)); const reach = 1.22, low = -(m.y - .012) / reach; if (ax.y < low) { const h = Math.sqrt(Math.max(1e-6, ax.x * ax.x + ax.z * ax.z)), w = Math.sqrt(Math.max(0, 1 - low * low)) / h; ax.set(ax.x * w, low, ax.z * w); if (!A.hit && A.t > 1.15) { A.hit = true; this.onSlam?.(m.clone().addScaledVector(ax, reach)); } }
       cueP.lerp(m.clone().addScaledVector(ax, reach), mk); cueQ.slerp(tQ.setFromUnitVectors(tV.set(0, 0, 1), ax.clone().negate()), mk);
     }
     this.cue.position.copy(cueP); this.cue.quaternion.copy(cueQ); this.cue.visible = hold > .5;
     const hk = hold * (1 - mk); if (hk > .01) stance.grip(this, gR, dir, f, r, O, O ? O.k : L, hk);
-    if (gL) {                                              // up and over the edge of the table, then down onto the cloth
-      const a = this.palm('left'), e = smooth(clamp((L - .12) / .88, 0, 1)), i = 1 - e, m = a.clone().lerp(gL, .35).setY(BED + .34 * k); { const X = Math.abs(a.x) - OX - .06, Z = Math.abs(a.z) - OZ - .06; if (X < 0 && Z < 0) { if (X > Z) a.x -= Math.sign(a.x) * X; else a.z -= Math.sign(a.z) * Z; } }
-      this.reach('left', a.multiplyScalar(i * i).addScaledVector(m, 2 * i * e).addScaledVector(gL, e * e), V(0, -.5, 0).addScaledVector(r, -1), smooth(Math.min(1, L * 7)));
+    if (K && (!O || O.left < 1)) {                         // on the way her free hand is lifted over the edge of the table, never through it
+      const w = n.leftHand.getWorldPosition(V()), e = n.leftLowerArm.getWorldPosition(V()), q = w.clone().addScaledVector(tV2.copy(w).sub(e).normalize(), .13 * k), over = Math.max(...[w, q].map(v => Math.min(OX + .06 - Math.abs(v.x), OZ + .06 - Math.abs(v.z)))), low = BED + .1 * k - Math.min(w.y, q.y);
+      if (over > 0 && low > 0) { const lift = low * smooth(clamp(over / .1, 0, 1)); w.y += lift; stance.limb(this, 'left', w, n.leftHand.getWorldQuaternion(Q()), e.sub(this.shoulder('left').add(w).multiplyScalar(.5)).normalize(), smooth(clamp(lift / .05, 0, 1))); }
     }
-    if (O) { stance.place(this, 'left', O.wrist, O.leftQ, V(0, -.25, 0).addScaledVector(r, -1), O.left); stance.fingers(this, smooth(Math.min(1, this.lean * 1.4))); }
-    if (K && (!O || O.left < 1)) {                         // her free hand never dips into the table on the way
-      const w = n.leftHand.getWorldPosition(V()), q = this.palm('left').lerp(w, -.6), over = Math.max(...[w, q].map(v => Math.min(OX + .05 - Math.abs(v.x), OZ + .05 - Math.abs(v.z)))), low = BED + .115 * k - Math.min(w.y, q.y), lift = low * smooth(clamp(over / .07, 0, 1)) * (1 - (O ? O.left : 0));
-      if (over > 0 && low > 0 && lift > .001) { w.y += lift; stance.place(this, 'left', w, n.leftHand.getWorldQuaternion(Q()), n.leftLowerArm.getWorldPosition(V()).sub(this.shoulder('left').add(w).multiplyScalar(.5)).normalize(), 1); }
-    }
-    const g = Math.max(L, mk); if (!O) for (const F of ['Index', 'Middle', 'Ring', 'Little']) for (const [j, q] of [['Proximal', 1.05], ['Intermediate', 1.3], ['Distal', .8]]) { if (g) this.e('left' + F + j, 0, 0, -q * (mk > .3 && A.t < 2.6 ? 1 : .25), g); }
-
+    if (O) { stance.limb(this, 'left', O.wrist, O.B.rot, V(0, -.18, 0).addScaledVector(r, -1).addScaledVector(f, -.25), O.left); stance.fingers(this, O.B, O.open); }
+    this.settle(LEFT, dt, 'left');
+    if (mk > 0) for (const F of ['Index', 'Middle', 'Ring', 'Little']) for (const [j, q] of [['Proximal', 1.05], ['Intermediate', 1.3], ['Distal', .8]]) this.e('left' + F + j, 0, 0, -q * (mk > .3 && A.t < 2.6 ? 1 : .25), mk);
     if (hold > 0) stance.curl(this, hold);
 
     // face
@@ -288,6 +279,7 @@ export class Her {
   }
 }
 const NEXT = { ih: ['ee', 'aa'], ee: ['ih', 'aa'], ou: ['oh', 'aa'], oh: ['ou', 'aa'], aa: ['oh', 'ih', 'ee', 'ou'] }, SOUND = { viseme_FF: ['ih', .17], viseme_TH: ['ih', .24], viseme_DD: ['ih', .28], viseme_kk: ['aa', .32], viseme_CH: ['ou', .45], viseme_SS: ['ih', .2], viseme_nn: ['ih', .29], viseme_RR: ['ou', .37] };
+const BODY = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', ...['left', 'right'].flatMap(s => ['Shoulder', 'UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot', 'Toes'].map(b => s + b))], LEFT = ['leftUpperArm', 'leftLowerArm', 'leftHand'];
 const tE = new THREE.Euler(), tQ = Q(), tQ2 = Q(), tV = V(), tV2 = V(), mat = new THREE.Matrix4(), up = V(0, 1, 0), cueP = V(), cueQ = Q();
 // phones: her pictures are unpacked one at a time and scaled down straight away, so they're never all in memory full size
 function onePicture(cap) {

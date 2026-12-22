@@ -8,9 +8,18 @@ export const FPS = 30;
 
 // the pose at a time (seconds) laid over the body with weight w; gives where her hips are, seen from the spot of the shot
 export function wear(h, c, t, w, nodes) {
-  const f = clamp(t * FPS, 0, c.n - 1.001), i = Math.floor(f), k = f - i, S = h.S;
-  for (const b in c.q) { const n = nodes[b] ??= h.vrm.humanoid.getNormalizedBoneNode(b) || 0; if (!n) continue; const a = c.q[b], j = i * 4; q1.set(a[j] * S, a[j + 1], a[j + 2] * S, a[j + 3]).normalize(); q2.set(a[j + 4] * S, a[j + 5], a[j + 6] * S, a[j + 7]).normalize(); q1.slerp(q2, k); w >= 1 ? n.quaternion.copy(q1) : n.quaternion.slerp(q1, w); }
-  const p = c.p, j = i * 3, m = x => (p[j + x] + (p[j + 3 + x] - p[j + x]) * k) * h.hipH; return V(m(0), m(1), m(2));
+  const S = h.S, W = spline(t * FPS, c.n, false);
+  for (const b in c.q) { const n = nodes[b] ??= h.vrm.humanoid.getNormalizedBoneNode(b) || 0; if (!n) continue; curve(c.q[b], W, q1); q1.set(q1.x * S, q1.y, q1.z * S, q1.w); w >= 1 ? n.quaternion.copy(q1) : n.quaternion.slerp(q1, w); }
+  const p = c.p, m = x => (p[W.i[0] * 3 + x] * W.w[0] + p[W.i[1] * 3 + x] * W.w[1] + p[W.i[2] * 3 + x] * W.w[2] + p[W.i[3] * 3 + x] * W.w[3]) * h.hipH; return V(m(0), m(1), m(2));
+}
+// Recordings hold 30 pictures a second with rounded numbers. Going straight from one to the next makes every joint tremble a little. A smooth
+// curve through the neighbours (a B-spline) has no corners and takes the rounding out.
+export function spline(f, n, loop) {
+  if (!loop) f = clamp(f, 0, n - 1); const a = Math.floor(f), x = f - a, y = 1 - x, at = loop ? k => ((k % loop) + loop) % loop : k => clamp(k, 0, n - 1);
+  return { i: [at(a - 1), at(a), at(a + 1), at(a + 2)], w: [y * y * y / 6, (3 * x * x * x - 6 * x * x + 4) / 6, (3 * y * y * y - 6 * y * y + 4) / 6, x * x * x / 6] };
+}
+export function curve(a, W, out) {
+  let x = 0, y = 0, z = 0, w = 0; const r = W.i[1] * 4; for (let k = 0; k < 4; k++) { const j = W.i[k] * 4, s = (a[j] * a[r] + a[j + 1] * a[r + 1] + a[j + 2] * a[r + 2] + a[j + 3] * a[r + 3] < 0 ? -1 : 1) * W.w[k]; x += a[j] * s; y += a[j + 1] * s; z += a[j + 2] * s; w += a[j + 3] * s; } return out.set(x, y, z, w).normalize();
 }
 // Once per character: play it through, see where her feet go, find when each stands, and keep it in one place for that long.
 // end: where the feet have to be at the end ({left:[x,z], right:[x,z]}), start: the same for the beginning.

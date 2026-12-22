@@ -55,11 +55,12 @@ export class Talk {
   }
   /* The match is over: here she always says something. Her words are thought up while she straightens up; ready() says when she may
      speak. Without her own brain, or when that takes too long, she uses the line that was made from the match (plan). */
-  async finale(what, plan, mood, ready, still) {
+  async finale(what, plan, mood, ready, still, first) {
     this.n++; const nap = ms => new Promise(r => setTimeout(r, ms)); if (!this.app || !this.voice) return false; this.ending = true;   // no stock lines or remarks from now on
     try {
       let line = null, over = false; const own = this.smart ? this.app.think(`(At the pool table. ${what}${this.mind.note()} Two short sentences out loud, at most 30 words together, one emotion tag, no other tags. Mention something that really happened in this match, never list numbers. Do not ask for a rematch. This note is not something they said.)`).then(r => { line = trim(r); }, e => console.warn('finale', e)).finally(() => { over = true; }) : (over = true);
       for (let i = 0; i < 120 && still() && (!ready() || this.talking || this.app.busy?.() && over); i++) await nap(100);
+      if (first && still()) { this.mind.spoke(first, false); this.h.remember(first); this.busy = this.talking = true; this.touch(); try { await this.app.say(first); } catch (e) { console.warn('finale', e); } finally { this.busy = this.talking = false; this.touch(); } await nap(350); }   // first the thanks, then what she thinks of the match
       for (let i = 0; i < 45 && still() && !over; i++) await nap(100);
       for (let i = 0; i < 80 && still() && this.h.mic(); i++) await nap(100);
       while (still() && this.talking) await nap(100);           // you wrote something: that is answered first

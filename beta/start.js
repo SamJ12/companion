@@ -17,7 +17,9 @@ import './kiss-sync.js?v=660';
 import './game-hub.js?v=6100';
 import './together.js?v=6108';
 import { consonants } from './articulation.js';
-import { settings, records, openBrainStore } from './storage.js?v=535';
+import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
+import { roomy } from './storage-room.js?v=61012';
+let settings = smallStorage;
 import { create as songRemove } from './song-remove.js?v=570';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6104';
@@ -308,6 +310,7 @@ async function launch() {
   replace('window.__dance=Tl;','window.__dance=Tl;window.__betaBub={id:()=>_e,home:()=>bn==="home"&&U("#loading").classList.contains("done")&&!Rr,busy:()=>Tn||fo()||!!we.performing||we.talkTarget>0||!!qn||!!Es,hands:()=>sn.on,playing:()=>_l(),typing:()=>document.activeElement===U("#msg")||!!U("#msg")?.value?.trim(),show:of,hide:na,history:()=>on,asked:()=>jr?.a,choices:()=>Ts,moves:()=>sh,suggest:()=>l6(dt,bt,{mode:cr()},betaWelcome.choiceContext(betaContext())),pool:()=>$R(),need:()=>oi.s&&!oi.s.done?oi.s.need:null,fit:(n,k)=>J3(_e,n,k),demo:()=>dt.provider==="demo",lang:()=>Wn(),level:()=>Le.stage,romance:()=>Yn(),tired:()=>!!we.tired,low:()=>/sad|down|tired|exhaust|sleep|drain|grump|angry|hurt|upset|lonely/i.test(un.s.day?.mood||""),speak:i=>Fn(i)};');
 
   window.__betaBootStage='Reading saved settings';
+  settings = await roomy(smallStorage, records);   // V6.10.12: what doesn't fit in the small storage goes to the database
   const profile = await openBrainStore();
   window.__betaBootStage='Starting app';
   const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile,betaSmart,betaCaption,betaExpress,betaScene){\n',code,'\n}'],{type:'text/javascript'}));
@@ -377,7 +380,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.10.11 · Smooth Moves';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.10.12 · Never Forget';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

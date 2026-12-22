@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.10.12 · Never Forget
+- Fix: she could get stuck on the same opening line at every launch. A line prepared in advance is thrown away once she has said it, but when the phone's small storage was full that never got saved, so it came back every time. New chats and memories were lost the same silent way.
+- What doesn't fit now goes to the beta's database (beta/storage-room.js) and is read back before the app starts.
+- Tested with storage forced full: before, 5 launches gave the same line 5 times. Tests in beta/tests/storage-room.mjs. Branch: beta-v6.10.12-never-forget.
+
 ## V6.10.11 · Smooth Moves
 - Pool Night cameras: every move is one calm arc that sets off gently and glides to a stop. It never rolls, and the view from above keeps the side you're standing on.
 - Tap a camera again for its second picture: closer behind the ball, or the whole screen as the table. Pinching does the same.

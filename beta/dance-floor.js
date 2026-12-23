@@ -42,7 +42,7 @@ function lettering(x, W, s) {
   let g = x.createLinearGradient(0, W * .42, 0, W); g.addColorStop(0, 'rgba(6,4,12,0)'); g.addColorStop(.62, 'rgba(6,4,12,.6)'); g.addColorStop(1, 'rgba(6,4,12,.86)'); x.fillStyle = g; x.fillRect(0, 0, W, W);
   g = x.createLinearGradient(0, 0, 0, W * .24); g.addColorStop(0, 'rgba(6,4,12,.6)'); g.addColorStop(1, 'rgba(6,4,12,0)'); x.fillStyle = g; x.fillRect(0, 0, W, W * .24);
   const m = W * .075, room = W - m * 2, sp = v => { try { x.letterSpacing = v + 'px'; } catch { } };
-  x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'; x.font = `500 ${W * .052}px ${UI}`; sp(0); x.globalAlpha = .62; x.textAlign = 'left'; x.fillText(s.top[0], m, W * .1); x.textAlign = 'right'; x.fillText(s.top[1], W - m, W * .1); x.globalAlpha = 1; x.textAlign = 'left';
+  x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'; x.font = `500 ${W * .045}px ${UI}`; sp(0); x.globalAlpha = .62; x.textAlign = 'left'; x.fillText(s.top[0], m, W * .1); x.textAlign = 'right'; x.fillText(s.top[1], W - m, W * .1); x.globalAlpha = 1; x.textAlign = 'left';
   const T = TYPE[s.face], F = fam(s.face), font = f => { x.font = `${T.i ? 'italic ' : ''}${T.w || 400} ${f}px ${F},${UI}`; sp(f * (T.sp || 0)); };
   const wide = l => { font(100); const b = x.measureText(l); return Math.max(1, b.actualBoundingBoxLeft + b.actualBoundingBoxRight) / 100; };
   let best = null;
@@ -254,7 +254,7 @@ export function create(ctx) {
   // the first time you land on a song of yours it hops a little: it can be lifted
   function nudge() { const c = C[X.cur]; if (L || P || X.drag || starting || build >= 0 || !c?.s.mine || c.busy || !E.root.classList.contains('on')) return; const me = grab(c); let t = 0; me.step = dt => { t += dt / .62; me.y = 20 * Math.sin(Math.PI * Math.min(1, t)) ** 1.4; me.rx = me.y * .35; if (t >= 1) L = null; }; }
   function layout() {
-    if (!E) return; W = innerWidth; H = E.root.clientHeight || innerHeight; dpr = devicePixelRatio || 1; const top = E.info.offsetTop || H - 250, gap = Math.min(62, H * .08), was = CS; CS = Math.round(.7 * clamp(Math.min(W * .58, top - gap - H * .385), 130, 260)); CY = Math.round(top - gap - CS);
+    if (!E) return; W = innerWidth; H = E.root.clientHeight || innerHeight; dpr = devicePixelRatio || 1; const top = E.info.offsetTop || H - 250, gap = Math.min(62, H * .08), was = CS; CS = Math.round(.9 * clamp(Math.min(W * .58, top - gap - H * .385), 130, 260)); CY = Math.round(top - gap - CS);
     for (const [k, v] of [['--cs', CS], ['--cy', CY]]) E.root.style.setProperty(k, v + 'px'); E.end.style.setProperty('--ph', Math.round(Math.min(H * .72, W * 1.36)) + 'px'); if (Math.abs(was - CS) > 24) C.forEach(c => { if (!c.busy) c.drawn = false; });
   }
 

@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.5 · Clear Table
+- Pool Night: in the close top view, where the table fills the screen, the score bar slides up and fades so it no longer covers the pockets. It comes back in every other view.
+- Dance Floor: the covers are 90% of their V6.13.3 size (70% was too small).
+- Branch: beta-v6.13.5-clear-table. To go back: V6.13.4.
+
 ## V6.13.4 · Small Sleeves
 - Dance Floor: the covers in the song picker are 30% smaller, so more of her and more of the shelf is in view.
 - After a dance: the light rays and the ring behind the cover are gone. Now the vinyl rises out of the sleeve, spins and slips back before the results.

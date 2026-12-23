@@ -211,7 +211,9 @@ const mat = new THREE.Matrix4(), UP = V(0, 1, 0), cR = V(0, 0, 0), cU = V(0, 0, 
 const fovFor = (h, lo, hi) => clamp(2 * Math.atan(Math.tan(h * PI / 360) / cam.aspect) * 180 / PI, lo, hi), aimCam = (t, yaw, lift, far) => { to[0] = t.x; to[1] = t.y; to[2] = t.z; to[3] = yaw; to[4] = lift; to[5] = Math.log(far); };
 const look = (p, t) => { p.x = clamp(p.x, -RX + .2, RX - .2); p.z = clamp(p.z, -RZ + .2, RZ - .2); const x = p.x - t.x, y = p.y - t.y, z = p.z - t.z, d = Math.hypot(x, y, z) || .01; aimCam(t, Math.atan2(z, x), Math.asin(clamp(y / d, -1, 1)), d); };
 let pace = 1; let hard = false; const cut = (k = 1) => { fresh = !still; pace = k; }, snap = () => { fresh = false; err.fill(0); vel.fill(0); };
+let bare = false;   // the close top view fills the screen with the table: the score bar would cover the pockets, so it slides away
 function moveCam(dt) {
+  const full = view === 'top' && !!O.near.top && !cine; if (full !== bare) document.body.classList.toggle('bare', bare = full);
   if (hard) { hard = fresh = false; target(); err.fill(0); vel.fill(0); }
   if (fresh) { fresh = false; camT = 0; if (view === 'top' && !cine) { const b = cam.aspect < 1 ? 0 : PI / 2; topSide = Math.abs(wrapA(cur[3] - b)) > PI / 2 + .2 ? 1 : 0; target(); } for (let i = 0; i < 7; i++) err[i] = i === 3 ? wrapA(cur[3] - to[3]) : cur[i] - to[i]; }
   // what is left of the way melts away: it sets off gently, is quickest in the middle and glides to a stop

@@ -35,7 +35,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 <style>
 #score,#side,#spin,#pow,#hint,#talk{transition:opacity .5s,transform .6s var(--out)}
 body:not(.play) :is(#score,#side,#spin,#pow,#hint,#talk){opacity:0;pointer-events:none}
-body:not(.play) #score{transform:translateY(-20px)}body:not(.play) #side{transform:translate(-24px,-50%)}
+body:not(.play) #score{transform:translateY(-20px)}#score{transition:opacity .34s ease-out,transform .5s var(--out)}body.bare #score{opacity:0;transform:translateY(calc(-100% - 14px - var(--top)));transition:opacity .22s ease-in,transform .32s cubic-bezier(.5,0,.8,.4)}body.bare .fly{display:none}body:not(.play) #side{transform:translate(-24px,-50%)}
 #score{position:fixed;top:calc(12px + var(--top));left:0;right:0;margin:auto;width:min(calc(100% - 28px),380px);height:52px;border-radius:26px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;padding:0 18px;pointer-events:none}
 #score::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 32px);border-radius:22px;background:var(--blob);box-shadow:inset 0 1px 0 rgba(255,255,255,.28);transition:left .6s var(--spring)}#score[data-turn=her]::before{left:calc(50% + 28px)}
 .p{position:relative;display:grid;gap:5px;opacity:.62;transition:opacity .4s}.p.on{opacity:1}#p-her{justify-items:end}

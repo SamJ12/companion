@@ -33,6 +33,7 @@ import './hero-keep.js?v=689';
 import './text-motion.js?v=61014';
 import './pool-host.js?v=61207';
 import './smart-bubbles.js?v=61205';
+import * as liveFace from './live-face.js?v=6130';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
 
@@ -309,6 +310,9 @@ async function launch() {
   replace('(async()=>{await wC();let i=Be.get("loadingModel",null);','(async()=>{window.__betaBootStage="Reading saved characters";await wC();window.__betaBootStage="Loading selected character";let i=Be.get("loadingModel",null);');
   // V6.7.22 Skin Rim Light: soft-skin shading keeps the key-art rim patch instead of replacing it (PBR skin catches the rim lights)
   replace("function wA(i){i.onBeforeCompile=e=>{e.fragmentShader=e.fragmentShader.replace(\"#include <lights_physical_pars_fragment>\",vA)},i.customProgramCacheKey=()=>\"softskin\",i.needsUpdate=!0}","function wA(i){let e=i.onBeforeCompile?i.onBeforeCompile.bind(i):null,t=i.customProgramCacheKey?i.customProgramCacheKey.bind(i):()=>\"\";i.onBeforeCompile=(n,r)=>{n.fragmentShader=n.fragmentShader.replace(\"#include <lights_physical_pars_fragment>\",vA),e&&e(n,r)},i.customProgramCacheKey=()=>t()+\"softskin\",i.needsUpdate=!0}");
+  // V6.13.0 Live Face: speech shapes fitted to her face once, while she loads (live-face.js); her frame waits while she is measured
+  replace('.y,betaContact.prepare(this),this.resize()','.y,await window.__liveFace.onLoad(this,n),betaContact.prepare(this),this.resize()');
+  replace('update(){if(window.__poseEdit?.on)','update(){if(window.__liveFace.busy)return;if(window.__poseEdit?.on)');
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
   code = smart.install(code);
   // V6.10.7 Smart Bubbles: one director decides which bubbles show and when (smart-bubbles.js). The old starters (right after
@@ -323,6 +327,7 @@ async function launch() {
 
   window.__betaBootStage='Reading saved settings';
   settings = await roomy(smallStorage, records);   // V6.10.12: what doesn't fit in the small storage goes to the database
+  liveFace.connect(settings);
   connect(settings);   // V6.12.5: the daily tasks, games menu, scores and bubbles save through it too (keep.js)
   const profile = await openBrainStore();
   window.__betaBootStage='Starting app';
@@ -337,6 +342,7 @@ async function launch() {
       avatar.idleGlances=glances.checked;
       try{settings.setItem('idleGlances',glances.checked?'on':'off');}catch{}
     };
+    liveFace.mount(avatar);
     const contactToggle=document.querySelector('#body-contact');
     contactToggle.checked=avatar.bodyContact=settings.getItem('bodyContact')!=='off';
     contactToggle.onchange=()=>{
@@ -393,7 +399,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.12.7 · Just Dance';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.0 · Live Face';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

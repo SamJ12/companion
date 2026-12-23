@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.0 · Live Face
+- New switch in Settings, Voice & display: **Live face animation**. Off by default. When on, each character's face is found once as she loads and gets the speech shapes she lacks: P/B/M, F/V, Th, D/T, K, Sh, S, N, R, and also vowels, a smile and a sad mouth when she has none. Works on uploaded characters, whatever their rig.
+- Her own shapes are always kept. Switching it off brings back exactly the old mouth. Nothing extra runs while she talks.
+- The first time a character is fitted, a face finder is downloaded (about 10 MB). It runs on the phone; no picture leaves it. The result is remembered per character.
+- A mouth that is only painted on can't open; Settings says so.
+- Code: src/liveface (build with `npm run build:face`), shapes made by tools/live-face from Google's GNM (Apache 2.0).
+- Branch: beta-v6.13.0-live-face. To go back: V6.12.7.
+
 ## V6.12.7 · Just Dance
 - Pool Night: her winning dance, her losing one and the rage are now only the recording. Her talking hands, turning steps and head turns used to play on top of it, which bent her arms through her body. The arm correction from V6.12.1 is gone. Her face still talks and her eyes still look at you.
 

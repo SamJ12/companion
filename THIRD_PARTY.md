@@ -1,5 +1,7 @@
 # Third-party notices
 
+Live face animation: speech shapes in `beta/face-ai/speech-pack.json` are derived from GNM Head v3.0 (https://github.com/google/GNM), Copyright 2026 Google LLC, Apache License 2.0; reduced and combined into speech sounds by `tools/live-face`. The face finder in `beta/face-ai/` is MediaPipe Face Mesh (https://www.npmjs.com/package/@mediapipe/face_mesh), Apache License 2.0 (`beta/face-ai/LICENSE`); its wasm loader was changed so it no longer builds code from text.
+
 Eve character model (not stored in this repository; you add the file on your phone): "eve stellar blade 4" by ilyakardailskiy, https://sketchfab.com/3d-models/eve-stellar-blade-4-9950d084a2e84b52974dfdfa0e1544d9, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: skeleton, skin weights, T-pose, facial blend shapes, eye bones, ponytail physics, cornea and mouth materials, converted to VRM.
 
 Settings icons: Lucide (https://lucide.dev), ISC License.

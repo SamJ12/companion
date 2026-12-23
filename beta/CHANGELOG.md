@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.3 · Curtain Call
+- Song picker: the covers sweep in from the right, fast then slowing, swinging open as they pass the middle. Choosing a song sends the others off to the sides.
+- Song picker: she stands at the app's whole-body zoom, whatever zoom you had; your own zoom comes back when you leave.
+- The score line under the covers is much smaller.
+- After a dance: the song's cover spins in, lights beat behind it in the song's tempo, then it bursts into the results. A tap skips it.
+- Branch: beta-v6.13.3-curtain-call. To go back: V6.13.2.
+
 ## V6.13.2 · Record Shelf
 - Dance Floor, song picker: the Cover Flow stays, everything around it is new. Every cover carries its name in lettering that fits the song, your best score and grade stand underneath for the chosen level, one Dance button.
 - The light follows the song: she stays in her own darkened room under her own spotlight; the stage lamps, her rim light and a thin wash behind her take the colours of the song in the middle.

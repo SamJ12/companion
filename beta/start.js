@@ -17,13 +17,13 @@ import './blow-kiss.js?v=61204';
 import './kiss-sync.js?v=61204';
 import { connect } from './keep.js?v=61205';
 import './daily.js?v=61205';
-import './game-hub.js?v=61302';
+import './game-hub.js?v=61303';
 import './together.js?v=61205';
 import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
-import { create as danceFloor } from './dance-floor.js?v=61302';
+import { create as danceFloor } from './dance-floor.js?v=61303';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6104';
 import './smart-circles.js?v=6104';
@@ -31,7 +31,7 @@ import './cloth-cover.js?v=6200';
 import './smart-jiggle.js?v=61204';
 import './hero-keep.js?v=689';
 import './text-motion.js?v=61014';
-import './pool-host.js?v=61302';
+import './pool-host.js?v=61303';
 import './smart-bubbles.js?v=61205';
 import * as liveFace from './live-face.js?v=6130';
 window.__betaWardrobe = wardTags.scan;
@@ -291,7 +291,7 @@ async function launch() {
     const cut=(from,to,after)=>{const i=code.indexOf(from),j=code.indexOf(to,i);if(i<0||j<0||code.indexOf(from,i+1)>=0)throw Error('Dance floor adapter: '+from.slice(0,40));code=code.slice(0,i)+after+code.slice(j)};
     cut('n.pick.addEventListener("click",G=>{let $=G.target.closest("[data-d]")','n.file.addEventListener("change"','');
     cut('function E(V,q){let C=V.id+(V.p||"");','let z={},de=["#ff5fae"',`let betaDF=window.__betaDanceFloor({flow:()=>x,ui:()=>n,avatar:t,pat:gR,rnd:mR,hash:Z6,mmss:f,toast:i.toast,songs:m,best:c,count:()=>l.length,
-cur:V=>V===undefined?a:(a=V),diff:V=>(V&&(o=V,i.store.set("rh_diff",V)),o),begin:V=>oe(V),leave:()=>{document.body.classList.contains("dance")?vt(!0):(K(),t.setStage(!1))},unlock:()=>{i.voice.unlock();Q6(i.voice.ctx)},
+cur:V=>V===undefined?a:(a=V),diff:V=>(V&&(o=V,i.store.set("rh_diff",V)),o),begin:V=>oe(V),leave:()=>{document.body.classList.contains("dance")?vt(!0):(K(),t.setStage(!1),t.setFraming(betaDF.view()))},unlock:()=>{i.voice.unlock();Q6(i.voice.ctx)},
 read:async(V,name,step)=>{const an=await W6(V,step);if(an.dur<20)throw new Error("short");an.clip=i2(an);const id=Date.now().toString(36);await i.db.put("rh:"+id,{name,blob:V,an});const song={id,name,bpm:an.bpm,dur:an.clip.len,feel:yR(an),at:Date.now()};l.push(song);i.store.set("rh_mine",l);return v(song)},
 erase:async song=>{await i.db.del("rh:"+song.uid);l=l.filter(item=>item.id!==song.uid);i.store.set("rh_mine",l);const scores=c();for(const key of Object.keys(scores))if(key.startsWith(song.id+":"))delete scores[key];i.store.set("rh_best",scores)}});
 function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){return betaDF.add(V)}`);
@@ -300,6 +300,10 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     cut('n.end.classList.add("on");let ct=performance.now(),nt=1100,','},600),(re==="S"','betaDF.show()');
     replace('jt=n.end.querySelector(".rsay");jt.textContent="",jt.classList.remove("on"),setTimeout(()=>{','jt=n.end;setTimeout(()=>{');
     replace('jt.textContent=Yt.replace(/\\[[a-z]+\\]\\s*/g,""),jt.classList.add("on"),i.say(Yt)','betaDF.line(Yt.replace(/\\[[a-z]+\\]\\s*/g,"")),i.say(Yt)');
+    // V6.13.3: the record's moment comes first, so her words and the confetti wait for it; your own zoom comes back afterwards
+    replace('betaDF.line(Yt.replace(/\\[[a-z]+\\]\\s*/g,"")),i.say(Yt)},1600)','betaDF.line(Yt.replace(/\\[[a-z]+\\]\\s*/g,"")),i.say(Yt)},3900)');
+    replace('i.confetti?.(3e3)},1300)','i.confetti?.(3e3)},3150)');
+    replace('t.setStage(!1),t.setFraming("upper"),t.setEmotion("neutral"),document.body.classList.remove("dance")','t.setStage(!1),t.setFraming(betaDF.view()),t.setEmotion("neutral"),document.body.classList.remove("dance")');
     // her photo twice as sharp, for the full-width results
     replace('at.drawImage(q,ht,dn,L,ln,0,0,ct,nt);','at.drawImage(q,ht,dn,L,ln,0,0,ct,nt);let betaHi=document.createElement("canvas");betaHi.width=Math.min(1080,Math.max(480,Math.round(L)));betaHi.height=Math.round(betaHi.width*1.25);betaHi.getContext("2d").drawImage(q,ht,dn,L,ln,0,0,betaHi.width,betaHi.height);r.photoHi=betaHi;');
   }
@@ -405,7 +409,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.2 · Record Shelf';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.3 · Curtain Call';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

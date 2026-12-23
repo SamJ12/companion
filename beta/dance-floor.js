@@ -1,4 +1,4 @@
-// V6.13.2 · Record Shelf: the Dance Floor's song picker and its results screen.
+// V6.13.3 · Curtain Call (first made as V6.13.2 · Record Shelf): the Dance Floor's song picker and its results screen.
 //
 // Picker: the engine's Cover Flow (same movement), redrawn as record sleeves. Every sleeve carries its name in a face that
 // fits how the song sounds. Your best score sits underneath. Your own songs can be pulled up: the cover leans with your
@@ -92,15 +92,15 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 #rhpick .df-fx{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
 #rhpick .df-dim{position:absolute;inset:0;background:#050409;opacity:0;pointer-events:none;z-index:1}#rhpick.asking .df-dim{pointer-events:auto}
 #rhpick :is(.df-info,.df-ask){position:absolute;left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);max-width:440px;margin:0 auto;text-align:center;z-index:3}
-#rhpick .df-info{transition:opacity .28s,transform .5s ${EASE}}#rhpick.lifting .df-info{opacity:0;transform:translateY(18px);pointer-events:none}#rhpick.lifting .df-bar{opacity:0;pointer-events:none}
-#rhpick .df-hero{height:52px;display:flex;justify-content:center;align-items:center;gap:13px;font-size:42px;line-height:52px;font-weight:600;letter-spacing:-.045em}
-#rhpick .df-gr{background:linear-gradient(170deg,#fff 25%,var(--g,#fff));-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:3px}
-#rhpick .df-num{display:flex;height:52px;overflow:hidden;font-variant-numeric:tabular-nums}#rhpick .df-num span{height:52px;overflow:hidden}#rhpick .df-num b{display:block;font-weight:600;transition:transform .75s cubic-bezier(.2,.95,.25,1)}#rhpick .df-num em{display:block;font-style:normal;height:52px}#rhpick .df-num i{font-style:normal}
-#rhpick .df-word{display:none;font-size:30px;letter-spacing:-.035em}#rhpick .df-info:not([data-m=score]) :is(.df-gr,.df-num){display:none}#rhpick .df-info:not([data-m=score]) .df-word{display:block}
-#rhpick .df-cap{margin:0 0 17px;font-size:13.5px;color:#b0adbc}
+#rhpick .df-info{transition:opacity .28s,transform .5s ${EASE}}#rhpick.lifting .df-info{opacity:0;transform:translateY(18px);pointer-events:none}#rhpick:is(.arriving,.going) .df-info{opacity:0;transform:translateY(18px);pointer-events:none}#rhpick.lifting .df-bar{opacity:0;pointer-events:none}
+#rhpick .df-hero{height:22px;display:flex;justify-content:center;align-items:center;gap:7px;font-size:16px;line-height:22px;font-weight:600;letter-spacing:-.015em}
+#rhpick .df-gr{background:linear-gradient(170deg,#fff 25%,var(--g,#fff));-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:1px}
+#rhpick .df-num{display:flex;height:22px;overflow:hidden;font-variant-numeric:tabular-nums}#rhpick .df-num span{height:22px;overflow:hidden}#rhpick .df-num b{display:block;font-weight:600;transition:transform .75s cubic-bezier(.2,.95,.25,1)}#rhpick .df-num em{display:block;font-style:normal;height:22px}#rhpick .df-num i{font-style:normal}
+#rhpick .df-word{display:none}#rhpick .df-info:not([data-m=score]) :is(.df-gr,.df-num){display:none}#rhpick .df-info:not([data-m=score]) .df-word{display:block}
+#rhpick .df-cap{margin:0 0 15px;font-size:12.5px;color:#b0adbc}
 #rhpick .df-seg{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:48px;border-radius:24px;background:rgba(255,255,255,.12);margin:0 0 12px;transition:opacity .3s}
 #rhpick .df-seg i{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/3);border-radius:20px;background:rgba(255,255,255,.18);transition:transform .5s cubic-bezier(.3,1.25,.4,1)}#rhpick .df-seg button{position:relative;font-size:15px;font-weight:500;color:#bfbcc9;transition:color .3s}#rhpick .df-seg [aria-pressed=true]{color:#fff}
-#rhpick :is(.df-hero,.df-cap){translate:0 0;transition:translate .5s ${EASE}}#rhpick .df-info:is([data-m=add],[data-m=busy]) :is(.df-hero,.df-cap){translate:0 26px}#rhpick .df-info:is([data-m=add],[data-m=busy]) .df-seg{opacity:0;pointer-events:none}
+#rhpick :is(.df-hero,.df-cap){translate:0 0;transition:translate .5s ${EASE}}#rhpick .df-info:is([data-m=add],[data-m=busy]) :is(.df-hero,.df-cap){translate:0 34px}#rhpick .df-info:is([data-m=add],[data-m=busy]) .df-seg{opacity:0;pointer-events:none}
 #rhpick .df-cta,#rhend .df-cta{display:block;width:100%;height:56px;border-radius:28px;background:#fff;color:#0c0a12;font-size:17px;font-weight:600;transition:scale .45s cubic-bezier(.3,1.4,.4,1),opacity .3s}:is(#rhpick,#rhend) .df-cta:active{scale:.97;transition-duration:.12s}#rhpick .df-cta:disabled{opacity:.3}
 #rhpick .df-ask{visibility:hidden;pointer-events:none;transition:visibility 0s .3s}#rhpick.asking .df-ask{visibility:visible;pointer-events:auto;transition:none}
 #rhpick .df-ask>*{opacity:0;transform:translateY(26px);transition:opacity .22s,transform .3s}#rhpick.asking .df-ask>*{opacity:1;transform:none;transition:opacity .4s,transform .6s cubic-bezier(.2,1.1,.3,1)}#rhpick.asking .df-ask p{transition-delay:.05s}#rhpick.asking .df-ask .df-two{transition-delay:.1s}
@@ -111,7 +111,12 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 #rhend .df-photo{position:absolute;left:0;right:0;top:0;height:var(--ph);width:100%;display:block;overflow:hidden;transition:transform .55s ${EASE}}
 #rhend .df-photo canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}#rhend .df-photo .df-styled{opacity:0;transition:opacity .4s}#rhend .df-photo .df-styled{object-fit:contain}#rhend.wide .df-photo .df-styled{opacity:1}#rhend .df-photo .df-plain{transition:opacity .4s}#rhend.wide .df-photo .df-plain{opacity:0}
 #rhend .df-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,6,12,.35),rgba(7,6,12,0) 22%,rgba(7,6,12,0) 40%,rgba(7,6,12,.82) 84%,#07060c);transition:opacity .4s}#rhend.wide .df-photo::after{opacity:0}
-#rhend .df-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#rhend .df-intro{position:absolute;inset:0;display:none;overflow:hidden;perspective:1000px;z-index:1}#rhend.intro .df-intro{display:block}#rhend.intro :is(.df-photo,.df-card){visibility:hidden}
+#rhend .df-intro>*{position:absolute;left:50%;top:46%}#rhend .df-wash{width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;background:radial-gradient(circle,var(--a) 0,var(--b) 17%,transparent 40%)}
+#rhend .df-beams{width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;background:repeating-conic-gradient(from 0deg,transparent 0 9deg,var(--l) 15deg,transparent 21deg 36deg);-webkit-mask:radial-gradient(circle,#000 8%,transparent 46%);mask:radial-gradient(circle,#000 8%,transparent 46%)}
+#rhend .df-halo{width:120vw;height:120vw;margin:-60vw 0 0 -60vw;background:radial-gradient(circle,var(--l) 0,transparent 62%)}#rhend .df-shock{width:60vw;height:60vw;margin:-30vw 0 0 -30vw;border-radius:50%;border:3px solid var(--l);opacity:0}
+#rhend .df-sleeve{--w:min(64vw,300px);width:var(--w);height:var(--w);margin:calc(var(--w)/-2) 0 0 calc(var(--w)/-2);border-radius:22px;box-shadow:0 30px 70px rgba(4,2,10,.55)}#rhend .df-sleeve canvas{width:100%;height:100%;display:block;border-radius:22px}
+#rhend .df-flash{z-index:2;position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 #rhend .df-card{position:absolute;left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);max-width:440px;margin:0 auto;transition:transform .5s ${EASE},opacity .35s}#rhend.wide .df-card{transform:translateY(105%);opacity:0;pointer-events:none}
 #rhend .df-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 #rhend .df-grade{font-size:min(23vh,170px);line-height:.74;font-weight:600;letter-spacing:-.07em;padding:0 14px 4px 0;margin-left:-6px;background:linear-gradient(170deg,#fff 30%,var(--g2,#fff));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -141,7 +146,7 @@ export function create(ctx) {
 <section class="df-info" data-m="none"><div class="df-hero"><span class="df-gr"></span><span class="df-num" role="img"></span><span class="df-word"></span></div><p class="df-cap" aria-live="polite"></p><div class="df-seg"><i></i>${LV.map(l => `<button data-lv="${l[0]}">${l[1]}</button>`).join('')}</div><button class="df-cta" data-go>Dance</button></section>
 <section class="df-ask" role="dialog" aria-label="Remove a song"><h2></h2><p></p><div class="df-two"><button data-keep>Keep it</button><button class="df-red" data-drop>Remove</button></div></section><canvas class="df-fx" aria-hidden="true"></canvas>`;
     r.append(file);
-    n.end.innerHTML = `<button class="df-photo" aria-label="See the whole photo"><canvas class="df-plain"></canvas><canvas class="df-styled"></canvas></button><div class="df-flash"></div><div class="df-card"><div class="df-head"><div class="df-grade"></div><div class="df-score"><span class="df-tag"></span><b>0</b><span class="df-of"></span></div></div><p class="rsay"></p><div class="df-hits"></div><div class="df-nums"></div><div class="df-bests"></div><button class="df-cta" data-a="again">Dance again</button><div class="df-two"><button data-a="songs">Songs</button><button data-a="done">Done</button></div></div>`;
+    n.end.innerHTML = `<div class="df-intro" aria-hidden="true"><div class="df-wash"></div><div class="df-beams"></div><div class="df-halo"></div><div class="df-shock"></div><div class="df-sleeve"><canvas></canvas></div></div><button class="df-photo" aria-label="See the whole photo"><canvas class="df-plain"></canvas><canvas class="df-styled"></canvas></button><div class="df-flash"></div><div class="df-card"><div class="df-head"><div class="df-grade"></div><div class="df-score"><span class="df-tag"></span><b>0</b><span class="df-of"></span></div></div><p class="rsay"></p><div class="df-hits"></div><div class="df-nums"></div><div class="df-bests"></div><button class="df-cta" data-a="again">Dance again</button><div class="df-two"><button data-a="songs">Songs</button><button data-a="done">Done</button></div></div>`;
     E = { root: r, end: n.end, file, glow: g, fl: $(r, '.df-flow'), info: $(r, '.df-info'), dim: $(r, '.df-dim'), pool: $(r, '.df-pool'), ring: $(r, '.df-ring'), bin: $(r, '.df-bin'), ask: $(r, '.df-ask'), fx: $(r, '.df-fx') };
     wire(); return E;
   }
@@ -151,8 +156,8 @@ export function create(ctx) {
     const f = FACE[m.p] || FACE.halftone; return { id: m.id, title: m.title, song: m, mine: !!m.user, c: m.cpal, base: m.base, p: m.p, bpm: +m.bpm || 0, top: [m.user ? `${m.bpm} BPM` : `${m.vibe}, ${m.bpm} BPM`, ctx.mmss(m.dur)], face: f[m.user ? ctx.hash(m.title) % 2 : 0] };
   }
   const ADD = { id: '+', title: 'Add your music', add: true, c: ['#6d6886', '#47435e', '#ffffff'], base: '#211e2c', p: 'record', top: ['', ''], face: 'add' };
-  function paint(cv, s, words = true) {
-    const Q = cv.width = cv.height = Math.round(Math.min(620, CS * Math.min(dpr, 2.6))), x = cv.getContext('2d'); if (!x) return cv; const r = ctx.rnd(ctx.hash(s.id) * 977 + 13);
+  function paint(cv, s, words = true, px = CS) {
+    const Q = cv.width = cv.height = Math.round(Math.min(760, px * Math.min(dpr, 2.6))), x = cv.getContext('2d'); if (!x) return cv; const r = ctx.rnd(ctx.hash(s.id) * 977 + 13);
     let g = x.createLinearGradient(0, 0, 0, Q); g.addColorStop(0, s.base); g.addColorStop(1, '#09060f'); x.fillStyle = g; x.fillRect(0, 0, Q, Q);
     g = x.createRadialGradient(Q * .7, Q * .1, 0, Q * .7, Q * .1, Q * .9); g.addColorStop(0, s.c[0] + '66'); g.addColorStop(1, s.c[0] + '00'); x.fillStyle = g; x.fillRect(0, 0, Q, Q);
     if (s.p === 'record') record(x, Q); else { x.save(); ctx.pat[s.p](x, Q, s.c, r); x.restore(); } if (words) lettering(x, Q, s); return cv;
@@ -185,16 +190,26 @@ export function create(ctx) {
   }
 
   /* ---------- where everything stands ---------- */
+  // The shelf builds itself: the covers sweep in from the right, fast and then slower, one just after the other. Those that
+  // belong on the left swing open as they pass the middle; the chosen one lands last with a small breath.
+  let build = 0, away = 0;   // build: seconds since the sweep began (0 = waiting for the pictures, -1 = standing); away: 0..1, a song was chosen
+  const LAG = .1, SWEEP = 1.35, order = i => { const from = Math.max(0, Math.round(X.pos) - 4), k = i - from, mid = Math.round(X.pos) - from; return k < mid ? k : k === mid ? mid + .8 : mid + .3 + (k - mid) * .8; };
+  const arrived = i => build < 0 ? 1 : build === 0 ? 0 : (u => u >= 1 ? 1 : (1 - 2 ** (-9 * u)) / (1 - 2 ** -9))(clamp((build - order(i) * LAG) / SWEEP));
+  function building(dt) {
+    if (build < 0) return; const near = C.filter((c, i) => Math.abs(i - X.pos) < 5); if (build === 0 && near.some(c => !c.drawn && !c.busy)) return;
+    const was = build, last = order(Math.round(X.pos)) * LAG; build += Math.max(dt, .001); if (was < last + .75 && build >= last + .75) { const c = C[Math.round(X.pos)]; if (c) c.scv = .75; buzz(6); }
+    if (build > last + .5) E.root.classList.remove('arriving'); if (build > (near.length + 1) * LAG + SWEEP) build = -1;
+  }
   function place() {
     const k = CS / 200;
     C.forEach((c, i) => {
-      const o = i - X.pos + c.off, far0 = Math.abs(o) > 4.6, m = L?.c === c ? L : null; if (far0 !== c.hid) { c.hid = far0; c.e.style.display = c.r.style.display = far0 ? 'none' : ''; } if (far0) return;
-      const a = clamp(o, -1, 1), far = o - a, dark = L && !m ? L.dim * .8 : 0, x = (a * 112 + far * 38) * k + (m?.x || 0), z = -Math.abs(a) * 150 - Math.abs(far) * 14, y = m?.y || 0, s = (m?.s ?? 1) * c.sc, ry = -a * 64 + (m?.rot || 0) + c.spin, zi = m ? 200 : 100 - Math.round(Math.abs(o) * 10);
+      const come = arrived(i), late = 1 - come, o = i - X.pos + c.off + late * 3.2, far0 = come === 0 || Math.abs(i - X.pos + c.off) > 4.6, m = L?.c === c ? L : null; if (far0 !== c.hid) { c.hid = far0; c.e.style.display = c.r.style.display = far0 ? 'none' : ''; } if (far0) return;
+      const a = clamp(o, -1, 1), far = o - a, dark = L && !m ? L.dim * .8 : 0, x = (a * 112 + far * 38) * k + (m?.x || 0) + late * W * .85 + (away && Math.abs(i - X.pos) > .5 ? Math.sign(i - X.pos) * away * away * W * .8 : 0), z = -Math.abs(a) * 150 - Math.abs(far) * 14 - late * 130, y = m?.y || 0, s = (m?.s ?? 1) * c.sc, ry = -a * 64 + (m?.rot || 0) + c.spin - late * 22, zi = m ? 200 : 100 - Math.round(Math.abs(o) * 10);
       c.e.style.transform = `translate3d(${x.toFixed(1)}px,${(-y).toFixed(1)}px,${(z + (m ? 70 * clamp(y / 60) : 0)).toFixed(1)}px) rotateX(${(m?.rx || 0).toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${(m?.tilt || 0).toFixed(1)}deg) scale(${s.toFixed(3)})`;
       c.e.style.zIndex = zi; c.e.style.opacity = m?.op ?? 1; c.u.style.opacity = (1 - (1 - Math.min(.5, Math.abs(o) * .32)) * (1 - dark)).toFixed(2);
       const back = Math.cos(ry * Math.PI / 180) < 0; if (back !== c.back) { c.back = back; if (back && $(c.e, '.df-bk').width < 2) paint($(c.e, '.df-bk'), c.s, false); c.e.classList.toggle('turned', back); }
       // the floor stays the floor: when a cover goes up, its mirror image sinks away underneath and fades
-      c.r.style.transform = `translate3d(${x.toFixed(1)}px,${(y * .9).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${ry.toFixed(1)}deg) rotateZ(${(-(m?.tilt || 0)).toFixed(1)}deg) scale(${s.toFixed(3)})`; c.r.style.zIndex = zi - 1; c.r.style.opacity = m ? (clamp(1 - y / (CS * .42)) * (m.op ?? 1)).toFixed(3) : (1 - dark).toFixed(3);
+      c.r.style.transform = `translate3d(${x.toFixed(1)}px,${(y * .9).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${ry.toFixed(1)}deg) rotateZ(${(-(m?.tilt || 0)).toFixed(1)}deg) scale(${s.toFixed(3)})`; c.r.style.zIndex = zi - 1; c.r.style.opacity = m ? (clamp(1 - y / (CS * .42)) * (m.op ?? 1)).toFixed(3) : ((1 - dark) * come * (1 - away)).toFixed(3);
       if (m) { c.sh.style.opacity = clamp(y / 90).toFixed(2); c.sh.style.backgroundPosition = `${(50 - m.rot * 1.6 - m.tilt * 5 - m.rx * 2).toFixed(1)}% 0`; }
     });
     E.dim.style.opacity = L ? (L.dim * .74).toFixed(3) : 0;
@@ -202,7 +217,7 @@ export function create(ctx) {
     const c = clamp(Math.round(X.pos), 0, C.length - 1); if (c !== X.cur) { X.cur = c; ctx.cur(c); info(); }
   }
   function tick(now) {
-    if (!E.root.classList.contains('on')) { raf = 0; return; } raf = requestAnimationFrame(tick); const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; tend();
+    if (!E.root.classList.contains('on')) { raf = 0; return; } raf = requestAnimationFrame(tick); const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; tend(); building(dt); if (starting) away = Math.min(1, away + dt / .3);
     if (!X.drag && !L) { X.vel += (-90 * (X.pos - X.target) - 18 * X.vel) * dt; X.pos += X.vel * dt; if (Math.abs(X.pos - X.target) < 1e-4 && Math.abs(X.vel) < 1e-3) { X.pos = X.target; X.vel = 0; } }
     for (const c of C) { for (let n = 0; n < 3; n++) { const h = dt / 3; if (c.hold > 0) c.hold -= h; else if (c.off || c.v) { c.v += (-150 * c.off - 14.5 * c.v) * h; c.off += c.v * h; if (Math.abs(c.off) < 5e-4 && Math.abs(c.v) < 5e-3) c.off = c.v = 0; } c.scv += (-420 * (c.sc - c.press) - 24 * c.scv) * h; c.sc += c.scv * h; } if (c.spin) { c.spin *= Math.exp(-7 * dt); if (Math.abs(c.spin) < .2) c.spin = 0; } }
     if (L) L.step?.(dt); place(); light(dt); sparks(dt);
@@ -236,9 +251,9 @@ export function create(ctx) {
     const on = !!s.mine && !c.busy; E.bin.classList.toggle('on', on); E.bin.tabIndex = on ? 0 : -1; if (on && !taught && !calm()) { taught = true; setTimeout(nudge, 520); }
   }
   // the first time you land on a song of yours it hops a little: it can be lifted
-  function nudge() { const c = C[X.cur]; if (L || P || X.drag || starting || !c?.s.mine || c.busy || !E.root.classList.contains('on')) return; const me = grab(c); let t = 0; me.step = dt => { t += dt / .62; me.y = 20 * Math.sin(Math.PI * Math.min(1, t)) ** 1.4; me.rx = me.y * .35; if (t >= 1) L = null; }; }
+  function nudge() { const c = C[X.cur]; if (L || P || X.drag || starting || build >= 0 || !c?.s.mine || c.busy || !E.root.classList.contains('on')) return; const me = grab(c); let t = 0; me.step = dt => { t += dt / .62; me.y = 20 * Math.sin(Math.PI * Math.min(1, t)) ** 1.4; me.rx = me.y * .35; if (t >= 1) L = null; }; }
   function layout() {
-    if (!E) return; W = innerWidth; H = E.root.clientHeight || innerHeight; dpr = devicePixelRatio || 1; const top = E.info.offsetTop || H - 250, gap = Math.min(46, H * .058), was = CS; CS = Math.round(clamp(Math.min(W * .58, top - gap - H * .385), 130, 260)); CY = Math.round(top - gap - CS);
+    if (!E) return; W = innerWidth; H = E.root.clientHeight || innerHeight; dpr = devicePixelRatio || 1; const top = E.info.offsetTop || H - 250, gap = Math.min(62, H * .08), was = CS; CS = Math.round(clamp(Math.min(W * .58, top - gap - H * .385), 130, 260)); CY = Math.round(top - gap - CS);
     for (const [k, v] of [['--cs', CS], ['--cy', CY]]) E.root.style.setProperty(k, v + 'px'); E.end.style.setProperty('--ph', Math.round(Math.min(H * .72, W * 1.36)) + 'px'); if (Math.abs(was - CS) > 24) C.forEach(c => { if (!c.busy) c.drawn = false; });
   }
 
@@ -274,7 +289,7 @@ export function create(ctx) {
     const c = C[Math.round(X.pos)]; if (!c || c.busy || L || starting || !E.root.classList.contains('on')) return;
     if (c.s.add) { if (ctx.count() >= 30) return ctx.toast('Your dance list is full (30 songs). Remove one first.'); if (pending) return ctx.toast('One moment, I\'m still listening to your last song.'); E.file.value = ''; E.file.click(); return; }
     ctx.unlock();   // inside your tap: lets your own song play on iPhone
-    starting = true; c.press = 1.1; setTimeout(() => { starting = false; c.press = 1; ctx.begin(c.s.song); }, 320);
+    starting = true; c.press = 1.12; build = -1; E.root.classList.add('going'); setTimeout(() => { starting = false; c.press = 1; ctx.begin(c.s.song); }, 320);
   }
 
   /* ---------- taking a song off the shelf ---------- */
@@ -320,11 +335,12 @@ export function create(ctx) {
   }
 
   /* ---------- in and out ---------- */
+  let mine = 'upper';   // the zoom you had before
   function open() {
-    mount(); E.end.classList.remove('on', 'wide'); L = P = null; starting = false; E.root.classList.remove('asking', 'lifting');
+    mount(); E.end.classList.remove('on', 'wide'); L = P = null; starting = false; away = 0; build = calm() ? -1 : 0; E.root.classList.remove('asking', 'lifting', 'going'); E.root.classList.toggle('arriving', build === 0);
     if (!pending) { C.forEach(c => { free(c); c.e.remove(); c.r.remove(); }); C = []; const all = ctx.songs().map(wrap); [...all, ADD].forEach((s, i) => put(make(s), i)); X.pos = X.target = clamp(ctx.cur(), 0, all.length); }
     X.vel = 0; X.cur = -1; X.drag = false; shown = ''; washed = ''; const near = C[Math.round(X.pos)].s;
-    A().setStage(true, near.c[0], 'spotlight'); A().setFraming('upper'); document.body.classList.add('dancepick'); E.root.classList.add('on'); E.glow.classList.add('on'); layout(); last = 0;
+    A().setStage(true, near.c[0], 'spotlight'); if (A().framing !== 'full' && !document.body.classList.contains('dance')) mine = A().framing; else if (!document.body.classList.contains('dance')) mine = 'full'; A().setFraming('full'); document.body.classList.add('dancepick'); E.root.classList.add('on'); E.glow.classList.add('on'); layout(); last = 0;
     // the sleeves are drawn as soon as their lettering is there (or without waiting longer than a moment)
     const faces = [...new Set(C.map(c => c.s.face))].map(loadFont), all = Promise.all(faces); let early = false; const go = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
     Promise.race([all.then(() => 1), new Promise(r => setTimeout(r, 900))]).then(ok => { early = !ok; layout(); go(); }); all.then(() => { if (early) C.forEach(c => { if (!c.busy) c.drawn = false; }); });
@@ -342,9 +358,10 @@ export function create(ctx) {
     const t = document.createElement('canvas'), dh = Math.round(w * src.height / src.width); t.width = w; t.height = dh; const y = t.getContext('2d'); y.drawImage(src, 0, 0, w, dh); if (drop) { y.globalCompositeOperation = 'destination-in'; const g = y.createLinearGradient(0, 0, 0, dh * .1); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); y.fillStyle = g; y.fillRect(0, 0, w, dh); }
     x.drawImage(t, 0, h * drop); t.width = t.height = 1;
   }
-  let res = null;
+  let res = null; const INTRO = 2300;
   function result(d) {   // everything is prepared while the song fades out
     mount(); layout(); res = d; const s = wrap(d.song), end = E.end, n = ['perfect', 'great', 'good', 'miss'].map(k => d.counts[k]), col = [s.c[2], s.c[0], s.c[1], '#6d6a78'], names = ['Perfect', 'Great', 'Good', 'Miss'];
+    end.classList.remove('intro'); const it = $(end, '.df-intro'), cover = $(it, 'canvas'), side = Math.min(W * .64, 300); for (const [k, v] of [['--a', s.c[0]], ['--b', s.c[1]], ['--l', s.c[2]]]) it.style.setProperty(k, v); paint(cover, s, true, side); loadFont(s.face).then(() => { if (res === d) paint(cover, s, true, side); });
     const pc = $(end, '.df-plain'), fc = $(end, '.df-styled'), src = d.photoHi || d.photo; end.classList.remove('wide'); $(end, '.df-photo').style.transform = '';
     if (src) backdrop(pc, src, s, Math.min(H * .72, W * 1.36) / W, .07), backdrop(fc, src, s, 1.25, 0, 480);
     else { pc.width = 8; pc.height = 10; const x = pc.getContext('2d'), g = x.createRadialGradient(4, 4, 0, 4, 4, 8); g.addColorStop(0, s.c[0]); g.addColorStop(.6, s.c[1]); g.addColorStop(1, s.base); x.fillStyle = g; x.fillRect(0, 0, 8, 10); fc.width = fc.height = 1; }
@@ -355,13 +372,29 @@ export function create(ctx) {
     $(end, '.df-hits').innerHTML = n.map((v, i) => v ? `<i style="background:${col[i]};flex-grow:${v}"></i>` : '').join(''); $(end, '.df-nums').innerHTML = n.map((v, i) => `<span><i style="background:${col[i]}"></i><b>${v}</b>${names[i]}</span>`).join('');
     $(end, '.df-bests').innerHTML = LV.map(([k, l]) => { const b = ctx.best()[d.song.id + ':' + k]; return `<div class="${b ? '' : 'no'}">${l}<b>${b ? nf(b.s) + `<em>${esc(b.g)}</em>` : 'Not yet'}</b></div>`; }).join('');
   }
-  function show() {   // the flash, the photo settles, the grade lands, the rest follows
-    const d = res, end = E.end; if (!d) return; end.classList.add('on'); layout(); const still = calm(), an = (e, k, o) => e && e.animate(k, { easing: EASE, fill: 'backwards', ...o, ...(still ? { duration: 1, delay: 0 } : {}) }), up = [{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }], b = $(end, '.df-score b');
-    if (!still) an($(end, '.df-flash'), [{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' }); an($(end, '.df-plain'), [{ transform: 'scale(1.13)' }, { transform: 'none' }], { duration: 1900, easing: 'cubic-bezier(.12,.8,.2,1)' }); an($(end, '.df-grade'), [{ opacity: 0, transform: 'translateY(46px) scale(1.25)' }, { opacity: 1, transform: 'none' }], { duration: 850, delay: 420 });
+  // First the record you danced to has its moment: it spins in, the lights behind it beat in the song's tempo, it draws
+  // breath, and it bursts into the results. A tap skips it.
+  function show() {
+    const d = res, end = E.end; if (!d) return; end.classList.add('on'); if (calm()) return reveal(); end.classList.add('intro');
+    const it = $(end, '.df-intro'), q = c => $(it, '.df-' + c), T = INTRO, beat = clamp(60 / (+d.song.bpm || 110), .4, .62) * 1000, n = Math.ceil(T / beat) + 1, all = [], an = (e, k, o) => { const a = e.animate(k, { fill: 'both', easing: EASE, ...o }); all.push(a); return a; };
+    an(it, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+    an(q('sleeve'), [{ transform: 'translateY(46vh) rotateY(-420deg) scale(.35)', easing: 'cubic-bezier(.12,.75,.2,1)' }, { transform: 'rotateY(0deg) scale(1)', offset: .42 }, { transform: 'rotateY(5deg) scale(1.02)', offset: .8, easing: 'cubic-bezier(.4,0,.6,1)' }, { transform: 'rotateY(0deg) scale(.86)', offset: .93, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: 'scale(1.15)' }], { duration: T, easing: 'linear' });
+    an(q('beams'), [{ transform: 'rotate(0deg) scale(.5)', opacity: 0 }, { transform: 'rotate(16deg) scale(1)', opacity: .5, offset: .4 }, { transform: 'rotate(40deg) scale(1)', opacity: .62 }], { duration: T, easing: 'linear' });
+    an(q('wash'), [{ opacity: .85, transform: 'scale(.95)' }, { opacity: .42, transform: 'scale(.8)' }], { duration: beat, iterations: n, easing: 'ease-out' }); an(q('halo'), [{ opacity: .7, transform: 'scale(1.06)' }, { opacity: .22, transform: 'scale(.9)' }], { duration: beat, iterations: n, easing: 'ease-out' }); an($(it, 'canvas'), [{ transform: 'scale(1.045)' }, { transform: 'none' }], { duration: beat, iterations: n, easing: 'ease-out' });
+    let done = false; const boom = () => {
+      if (done) return; done = true; clearTimeout(timer); it.removeEventListener('pointerdown', boom); if (res !== d || !end.classList.contains('on')) { end.classList.remove('intro'); all.forEach(a => a.cancel()); return; }
+      buzz([14, 40, 22]); reveal(); end.classList.remove('intro'); it.style.display = 'block'; it.style.pointerEvents = 'none';   // the burst plays over the results as they appear
+      ['wash', 'beams', 'halo'].forEach(c => q(c).getAnimations().forEach(a => a.pause())); an(q('sleeve'), [{ transform: 'scale(1.15)', opacity: 1 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.15,.8,.3,1)' }); an(q('shock'), [{ transform: 'scale(.6)', opacity: 1 }, { transform: 'scale(4.2)', opacity: 0 }], { duration: 720 });
+      an(it, [{ opacity: 1 }, { opacity: 0 }], { duration: 560, easing: 'ease-out' }).finished.catch(() => { }).then(() => { it.style.display = it.style.pointerEvents = ''; all.forEach(a => a.cancel()); });
+    }; const timer = setTimeout(boom, T); setTimeout(() => it.addEventListener('pointerdown', boom), 250);
+  }
+  function reveal() {   // the flash, the photo settles, the grade lands, the rest follows
+    const d = res, end = E.end; if (!d) return; layout(); const still = calm(), an = (e, k, o) => e && e.animate(k, { easing: EASE, fill: 'backwards', ...o, ...(still ? { duration: 1, delay: 0 } : {}) }), up = [{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }], b = $(end, '.df-score b');
+    if (!still) an($(end, '.df-flash'), [{ opacity: .8 }, { opacity: 0 }], { duration: 480, easing: 'ease-out' }); an($(end, '.df-plain'), [{ transform: 'scale(1.13)' }, { transform: 'none' }], { duration: 1900, easing: 'cubic-bezier(.12,.8,.2,1)' }); an($(end, '.df-grade'), [{ opacity: 0, transform: 'translateY(46px) scale(1.25)' }, { opacity: 1, transform: 'none' }], { duration: 850, delay: 420 });
     ['.df-score', '.df-hits', '.df-nums', '.df-bests', '.df-cta', '.df-two'].forEach((q, i) => an($(end, q), up, { duration: 650, delay: 560 + i * 85 })); end.querySelectorAll('.df-hits i').forEach((e, i) => an(e, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 700, delay: 850 + i * 90 })); an($(end, '.df-tag'), [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1.06)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 1900 });
     const t0 = performance.now(); (function count() { if (res !== d) return; const u = still ? 1 : clamp((performance.now() - t0 - 620) / 1250); b.textContent = nf(d.score * (1 - (1 - u) ** 3)); if (u < 1 && end.classList.contains('on')) requestAnimationFrame(count); })();
   }
   const line = t => { const e = $(E.end, '.rsay'); e.textContent = t; e.classList.add('on'); };
 
-  return { open, close, add, result, show, line, mount, _: { state: () => ({ C, L, X, CS, CY, pending: !!pending }) } };
+  return { view: () => mine, open, close, add, result, show, line, mount, _: { state: () => ({ C, L, X, CS, CY, pending: !!pending }) } };
 }

@@ -34,7 +34,6 @@ import './hero-keep.js?v=689';
 import './text-motion.js?v=61014';
 import './pool-host.js?v=61308';
 import './smart-bubbles.js?v=61205';
-import './touch-play.js?v=61400';
 import * as liveFace from './live-face.js?v=6130';
 window.__betaWardrobe = wardTags.scan;
 window.__betaDanceFloor = danceFloor;
@@ -413,7 +412,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.14.0 · Touch Play';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.8 · Double Classic';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

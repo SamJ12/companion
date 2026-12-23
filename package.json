@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node tools/ui-strings.mjs && esbuild src/main.js --bundle --minify --format=iife --target=es2020 --alias:module=./src/nodeshim.js --log-override:empty-import-meta=silent --outfile=app.js",
-    "build:pool": "esbuild src/pool/entry.js --bundle --minify --format=esm --target=es2022 --alias:module=./src/nodeshim.js --outfile=beta/pool/pool.js && node src/pool/page.mjs 61307",
+    "build:pool": "esbuild src/pool/entry.js --bundle --minify --format=esm --target=es2022 --alias:module=./src/nodeshim.js --outfile=beta/pool/pool.js && node src/pool/page.mjs 61308",
     "build:face": "esbuild src/liveface/entry.js --bundle --minify --format=esm --target=es2022 --alias:module=./src/nodeshim.js --outfile=beta/live-face.js",
     "build:hub": "esbuild src/hub/objects.js --bundle --minify --format=esm --target=es2022 --alias:module=./src/nodeshim.js --outfile=beta/hub/objects.js",
     "build:forge": "esbuild tools/character-forge/src/main.js --bundle --minify --format=iife --target=es2020 --alias:module=./src/nodeshim.js --log-override:empty-import-meta=silent --outfile=tools/character-forge/forge.js && esbuild tools/character-forge/src/seven-worker.js --bundle --minify --format=iife --target=es2020 --alias:module=./src/nodeshim.js --log-override:empty-import-meta=silent --outfile=tools/character-forge/seven.js && mkdir -p tools/character-forge/lib && cp lib/7zz.wasm lib/7zz-LICENSE.txt tools/character-forge/lib/"

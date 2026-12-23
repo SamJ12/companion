@@ -303,7 +303,7 @@ async function openMenu(byKey) {
   hub.classList.toggle('night', isDark); hub.classList.add('on'); hub.setAttribute('aria-hidden', 'false'); btn.setAttribute('aria-expanded', 'true');
   document.body.classList.toggle('ghlight', !isDark);
   dark.set(isDark ? 1 : 0); pos.set(0); open.set(0); show.set(0); show.to = 1; lookX.set(0); lookY.set(0);
-  O.forEach(o => { o.enter.set(0); o.up.set(0); o.z.set(0); o.press.set(0); o.tx.set(0); o.ty.set(0); o.hold = false; o.w?.set(0, 0, 0); if (o.it) o.q.copy(o.it.rest); });
+  O.forEach(o => { o.gone = false; o.enter.set(0); o.up.set(0); o.z.set(0); o.press.set(0); o.tx.set(0); o.ty.set(0); o.hold = false; o.w?.set(0, 0, 0); if (o.it) o.q.copy(o.it.rest); });
   backs.forEach(b => b.tabIndex = 0); P = null; busy = false; layout();
   paint(0); canvas.style.visibility = 'hidden';   // nothing of the menu shows before its first frame: no cards standing there while the objects load, no old picture of them
   const av = window.__av; wasPaused = !!av?.paused; last = 0; lostOnce = false; hub.classList.toggle('rich', power.rich); power.sum = power.n = 0; cancelAnimationFrame(raf);
@@ -359,7 +359,7 @@ let busy = false;
 function start(i) {
   if (busy) return; busy = true; const g = G[i], o = O[g.kind];
   try { window.__voice?.unlock?.(); } catch { }   // inside your tap: iPhones only let sound start from one
-  o.up.to = -H * 1.1; if (o.w) o.w.x -= o.i === 2 ? 2 : 9; o.free = 0; if (o.i === 1) glint.d += 8;
+  o.up.to = -H * 1.1; o.gone = true; if (o.w) o.w.x -= o.i === 2 ? 2 : 9; o.free = 0; if (o.i === 1) glint.d += 8;
   setTimeout(() => closeMenu(() => launch(g)), calm.matches ? 0 : 420);
 }
 // a task: straight to its game, or back to her with the words in the message field
@@ -476,12 +476,12 @@ function objects(t, p, p1, d, lx, ly, still, front) {
   const dg = G.findIndex(g => g.id === 'dance');
   O.forEach(o => {
     const i = G.findIndex(g => g.kind === o.i), sh = o.it.shadow; if (i < 0) { o.it.g.visible = sh.visible = false; return; }
-    const F = Fs[i], [gx, gy, gR] = slots[i].o, k = i - pos.v, ak = Math.abs(k), near = 1 - clamp(ak), me = i === front, en = o.enter.v;
+    const F = Fs[i], [gx, gy, gR] = slots[i].o, k = i - pos.v, ak = Math.abs(k), near = 1 - clamp(ak), me = i === front, en = o.gone ? 1 : o.enter.v;   // the one that flew off for its game stays away: closing must not pull it back down
     const fx = F.x + Math.sign(k) * (1 - Math.exp(-ak * 1.5)) * W * .66, fR = F.R * mix(.5, o.i === 2 ? 1.1 : 1, ease(near)), arc = me ? Math.sin(p1 * Math.PI) : 0, bob = Math.sin(t * .9 + i * 1.7) * still;
     const R = Math.max(1, mix(gR, fR, p) * (1 + o.press.v * .045) * o.pulse.v * mix(.6, 1, clamp(en, 0, 1.1)) * (me ? 1 : 1 - Math.sin(p1 * Math.PI) * .6));
     const x = mix(gx, fx, p) + lx * mix(5, 9, p1) + o.tx.v * 5, y = mix(gy, F.y + (1 - near) * F.R * .1, p) + ly * mix(5, 7, p1) + o.ty.v * 5 + bob * mix(1.3, 3.2, p1) - arc * 12 + (1 - en) * mix(150, H * .8, p1) + o.up.v;
     const z = R + o.press.v * 34 + arc * 70 + o.z.v - (1 - near) * 160 * p1; o.R = R;
-    world.put(o.it, x, y, z, R); o.it.g.visible = en > .02 && (p1 < .5 || ak < 1.7);
+    world.put(o.it, x, y, z, R); o.it.g.visible = !(o.gone && o.up.v < -H * .85) && en > .02 && (p1 < .5 || ak < 1.7);
     // rolls as it travels sideways, and makes one full turn on its way up
     const q = o.it.g.quaternion; q.copy(o.q); if (me && p1 > 0 && p1 < 1) q.premultiply(qa.setFromAxisAngle(Y, ease(p1) * 6.2832));
     if (p1 > .01) q.premultiply(o.i === 0 ? qa.setFromAxisAngle(Z, -k * p1 * 2.4) : qa.setFromAxisAngle(Y, k * p1 * 1.1));

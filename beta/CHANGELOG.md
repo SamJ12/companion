@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.8 · Double Classic
+- Classic jiggle, chest and butt, swings about twice as far, for the same tiny cost. How she looks standing still is unchanged.
+- Games menu: the disco ball (and every other object) that flies up when you start a game no longer drops back into the picture.
+- Pool Night, Easy: one line after the hit, for the ball you hit (yellow when it drops). The white ball's way afterwards is no longer drawn.
+
 ## V6.13.7 · Long Lines
 - Pool Night, aiming help by difficulty. Easy: the line shows the whole way of the ball you hit, off the cushions and into the pocket (gold when it goes in), and where the cue ball runs (red when it would go down). Medium: a longer line, straight on to the first cushion or ball, no bounces. Hard: the short line, as before. The break has the short line on every level.
 - The lines come from the game's own physics (`foresee` in src/pool/physics.js, tested in beta/tests/pool-lines.mjs).

@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.14.0 · Touch Play (test)
+- A small hand button on the right, under the wardrobe. On: tap one of 30 spots, hair to toes, and she answers with her own motion: a sneeze, a high five, a front kick, a sore foot. Tap again in the middle and she switches. The view goes to her whole body and back to yours.
+- Off (the default): nothing changes, every tap does what it did before. Taps that miss a spot, swipes and double taps work as always.
+- The motions are only loaded when you turn it on (beta/touch/reactions.json, made with Text to Animation).
+- Test: beta/tests/touch-play.mjs. Branch: beta-v6.14.0-touch-play. To go back: open beta/v6.13.8.html, or branch beta-v6.13.8-double-classic.
+
 ## V6.13.8 · Double Classic
 - Classic jiggle, chest and butt, swings about twice as far, for the same tiny cost. How she looks standing still is unchanged.
 - Games menu: the disco ball (and every other object) that flies up when you start a game no longer drops back into the picture.

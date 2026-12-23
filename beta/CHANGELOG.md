@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.4 · Small Sleeves
+- Dance Floor: the covers in the song picker are 30% smaller, so more of her and more of the shelf is in view.
+- After a dance: the light rays and the ring behind the cover are gone. Now the vinyl rises out of the sleeve, spins and slips back before the results.
+- Branch: beta-v6.13.4-small-sleeves. To go back: V6.13.3.
+
 ## V6.13.3 · Curtain Call
 - Song picker: the covers sweep in from the right, fast then slowing, swinging open as they pass the middle. Choosing a song sends the others off to the sides.
 - Song picker: she stands at the app's whole-body zoom, whatever zoom you had; your own zoom comes back when you leave.

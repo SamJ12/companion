@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.1 · Smooth Open
+- Games menu: opens smoothly. The cards of the white version no longer flash up for a moment before the menu starts, neither in black nor in white.
+
 ## V6.13.0 · Live Face
 - New switch in Settings, Voice & display: **Live face animation**. Off by default. When on, each character's face is found once as she loads and gets the speech shapes she lacks: P/B/M, F/V, Th, D/T, K, Sh, S, N, R, and also vowels, a smile and a sad mouth when she has none. Works on uploaded characters, whatever their rig.
 - Her own shapes are always kept. Switching it off brings back exactly the old mouth. Nothing extra runs while she talks.

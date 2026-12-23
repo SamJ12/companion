@@ -294,6 +294,7 @@ async function openMenu(byKey) {
   dark.set(isDark ? 1 : 0); pos.set(0); open.set(isDark ? 1 : 0); show.set(0); show.to = 1; lookX.set(0); lookY.set(0);
   O.forEach(o => { o.enter.set(0); o.up.set(0); o.z.set(0); o.press.set(0); o.tx.set(0); o.ty.set(0); o.hold = false; o.w?.set(0, 0, 0); if (o.it) o.q.copy(o.it.rest); });
   backs.forEach(b => b.tabIndex = isDark ? -1 : 0); P = null; busy = false; layout();
+  paint(0); canvas.style.visibility = 'hidden';   // nothing of the menu shows before its first frame: no cards standing there while the objects load, no old picture of them
   const av = window.__av; wasPaused = !!av?.paused; last = 0; lostOnce = false; hub.classList.toggle('rich', power.rich); power.sum = power.n = 0; cancelAnimationFrame(raf);
   // the picture first, then she holds still, then everything else: the fades below run on their own while the objects load
   await new Promise(ok => requestAnimationFrame(() => { shoot(); if (av) av.paused = true; ok(); })); if (!hub.classList.contains('on') || !show.to) return;
@@ -493,7 +494,7 @@ function frame(ms) {
   if (calmFor > 20 && ms - drawn < 30) { if (!still()) calmFor = 0; else return; }
   const gap = last ? t - last : .016; if (!calmFor && last) pace(gap * 1000); drawn = ms; last = t; calmFor = still() ? calmFor + 1 : 0;
   if (world?.lost()) { sleep(); if (!lostOnce) { lostOnce = true; wake(); } }   // once: a phone that is out of memory must not be asked again and again
-  step(Math.min(.05, gap), t);
+  step(Math.min(.05, gap), t); if (canvas.style.visibility) canvas.style.visibility = '';
 }
 
 function install() {

@@ -233,6 +233,9 @@ async function launch() {
   // the dance thank-you kiss comes first, then the level-up dance without a second blow kiss
   replace('function W4(){let i=mf;return mf=0,i?(setTimeout(async()=>{', 'function W4(){let i=mf;return mf=0,i?(window.__betaLeaveAt=Date.now(),setTimeout(async()=>{');
   replace('Fn("[happy] That was so much fun! You were great.");return}', 'Fn("[happy] That was so much fun! You were great.");return}window.__betaKissAt=Date.now();');
+  // V6.13.9: the dance's two big kisses no longer wait for romance or level, only the grade counts. Still only for characters
+  // marked as adult, never in family mode (W4 checks that first), and at most one big kiss every 10 minutes.
+  replace('i===3&&xf()?"grab":i===2&&Pv()?"close":0', 'i===3?"grab":i===2?"close":0');
   // V6.2: the yawn only after a minute without conversation
   replace('{clip:"idle_yawn",when:25,','{clip:"idle_yawn",when:60,');
   // V5.9: while she says one line, the next line's voice is already being fetched (no pause between lines).
@@ -412,7 +415,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.8 · Double Classic';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.9 · Open Kiss';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

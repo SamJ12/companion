@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.9 · Open Kiss
+- After a dance, the two big kisses no longer need romance or a level, only your grade. Normal A or S and Hard B: close kiss. Hard A or S: grab kiss. Other B or better: blow kiss, as before.
+- Unchanged: at most one big kiss every 10 minutes (a blow kiss in between), only with characters marked as adult, never in family mode. Kisses in conversation keep their own rules.
+- Branch: beta-v6.13.9-open-kiss. To go back: V6.13.8.
+
 ## V6.13.8 · Double Classic
 - Classic jiggle, chest and butt, swings about twice as far, for the same tiny cost. How she looks standing still is unchanged.
 - Games menu: the disco ball (and every other object) that flies up when you start a game no longer drops back into the picture.

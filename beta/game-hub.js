@@ -23,10 +23,12 @@ const css = `
 @keyframes ghglow{0%,100%{opacity:.55;transform:scale(.88)}50%{opacity:1;transform:scale(1.08)}}
 #gplay.ghb .gtx{display:grid;gap:1px;justify-items:end;line-height:1.1}#gplay.ghb .gtx .n{font-weight:600;font-size:15px;line-height:1.1}
 #gplay.ghb .gtx .m{display:block;font-size:12px;line-height:1.25;color:var(--dim)}
-body.ghub #stage{filter:blur(10px) brightness(.55) saturate(1.15);transform:scale(.94)}
-body.ghub.ghlight #stage{filter:blur(10px) saturate(1.2)}
-#stage{transition:filter .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
-body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){opacity:0!important;pointer-events:none!important}
+/* V6.12.6: behind the menu there is one blurred picture of her, taken as it opens; she herself holds still meanwhile, and nothing is blurred live */
+#stage{transition:opacity .45s ease,transform .6s cubic-bezier(.3,.7,.3,1)}body.ghub #stage{opacity:0}
+#ghsnap{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;visibility:hidden;transform:scale(1.03);transition:opacity .45s ease,visibility 0s .45s}
+body.ghub #ghsnap{opacity:1;visibility:visible;transition:opacity .45s ease}
+body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){opacity:0!important;pointer-events:none!important;visibility:hidden;transition:opacity .3s,visibility 0s .3s!important}
+body.ghub :is(header,nav,#chips,#caption,#gplay,#wardbtn) *{animation-play-state:paused!important}
 
 #ghub{position:fixed;inset:0;z-index:60;visibility:hidden;overflow:hidden;touch-action:none;font:400 15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;letter-spacing:-.011em;-webkit-user-select:none;user-select:none;color:var(--gi);--gi:#151517;--gs:#4e4e58;--gf:rgba(30,24,60,.07);--gt:#fff;--gc:#151517;--gci:#fff;--gr:rgba(255,255,255,.75);--gl:rgba(30,24,60,.13)}
 #ghub.on{visibility:visible}#ghub:not(.on){display:none}
@@ -36,25 +38,26 @@ body.ghub :is(header,nav,#chips,#composer,#caption,#gplay,#wardbtn,#face-tools){
 #ghub button{font:inherit;letter-spacing:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
 #ghub button:focus-visible{outline:2px solid #6d5df0;outline-offset:3px}
 #ghroom{position:fixed;inset:0;opacity:0;pointer-events:none;background:linear-gradient(180deg,#fdfdff 60%,#e2e2e9)}
-.gh-veil{position:absolute;inset:0;opacity:0;will-change:opacity}
-.gh-veil.l{background:rgba(246,246,250,var(--white,.42))}.gh-veil.d{background:rgba(12,9,18,.5)}
+.gh-veil{position:absolute;inset:0;opacity:0;transition:opacity .5s ease}#ghroom{transition:opacity .5s ease}
+.gh-veil.l{background:rgba(246,246,250,var(--white,.42))}.gh-veil.d{background:rgba(8,6,12,.725)}
 .gh-in{position:absolute;left:50%;top:50%;width:min(100vw,460px);height:min(100%,960px);transform:translate(-50%,-50%)}
 .gh-lay{position:absolute;inset:0}
 .gh-card,.gh-lip{position:absolute;will-change:transform,opacity;transform-origin:50% 50%}
-#ghub .gh-card{border-radius:30px;background:linear-gradient(150deg,rgba(255,255,255,.93),rgba(255,255,255,.52) 62%,rgba(255,255,255,.7));-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .75px rgba(255,255,255,.75),0 1px 2px rgba(50,40,90,.05),0 22px 44px -20px rgba(58,44,120,.28);overflow:hidden}
+#ghub .gh-card{border-radius:30px;background:linear-gradient(150deg,rgba(255,255,255,.93),rgba(255,255,255,.52) 62%,rgba(255,255,255,.7));box-shadow:inset 0 1px 0 #fff,inset 0 0 0 .75px rgba(255,255,255,.75),0 1px 2px rgba(50,40,90,.05),0 22px 44px -20px rgba(58,44,120,.28);overflow:hidden}
 .gh-card::after{content:"";position:absolute;inset:-40%;background:linear-gradient(112deg,transparent 42%,rgba(255,255,255,.85) 50%,transparent 58%);transform:translateX(var(--sheen,-60%));opacity:var(--shine,0)}
 .gh-card h3{position:absolute;left:20px;top:17px;font-size:17px;line-height:1.35;font-weight:600;letter-spacing:-.02em;z-index:1}
 .gh-lip{pointer-events:none}
-.gh-lip>div{position:absolute;left:8px;right:8px;bottom:8px;border-radius:23px;padding:11px 14px 12px;background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.72));-webkit-backdrop-filter:blur(11px) saturate(1.5);backdrop-filter:blur(11px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .75px rgba(255,255,255,.6),0 8px 20px -10px rgba(40,30,90,.25);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gh-lip>div{position:absolute;left:8px;right:8px;bottom:8px;border-radius:23px;padding:11px 14px 12px;background:linear-gradient(180deg,rgba(255,255,255,.74),rgba(255,255,255,.88));box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .75px rgba(255,255,255,.6),0 8px 20px -10px rgba(40,30,90,.25);display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ghub.rich .gh-lip>div{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.72));-webkit-backdrop-filter:blur(11px) saturate(1.5);backdrop-filter:blur(11px) saturate(1.5)}   /* real frosted glass only where the phone has power to spare */
 .gh-lip span{min-width:0}
 .gh-lip b{display:block;font-size:26px;line-height:1.1;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 .gh-lip p{font-size:13.5px;line-height:1.35;color:var(--gs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gh-lip .gh-go{width:44px;height:44px;border-radius:50%;background:#151517;display:grid;place-items:center;flex:none}
 .gh-row>span{position:absolute;left:94px;right:84px;top:50%;transform:translateY(-50%)}
 .gh-row b{font-size:16px;font-weight:600;letter-spacing:-.015em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.gh-pane{background:linear-gradient(170deg,rgba(255,255,255,.88),rgba(255,255,255,.5));will-change:clip-path,opacity;pointer-events:none}
+.gh-pane{background:linear-gradient(170deg,rgba(255,255,255,.88),rgba(255,255,255,.5));will-change:transform,opacity;transform-origin:0 0;border-radius:30px;pointer-events:none}
 #ghub canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.gh-edge{position:absolute;top:0;bottom:45%;width:96px;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);pointer-events:none;opacity:0}
+.gh-edge{position:absolute;top:0;bottom:45%;width:96px;pointer-events:none;opacity:0;display:none}#ghub.rich .gh-edge{display:block;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
 .gh-edge.l{left:0;-webkit-mask:linear-gradient(90deg,#000 25%,transparent);mask:linear-gradient(90deg,#000 25%,transparent)}
 .gh-edge.r{right:0;-webkit-mask:linear-gradient(270deg,#000 25%,transparent);mask:linear-gradient(270deg,#000 25%,transparent)}
 .gh-foc{pointer-events:none}
@@ -197,6 +200,7 @@ function build() {
   document.body.append(hub);
   room = document.createElement('div'); room.id = 'ghroom'; document.querySelector('#stage')?.before(room);   // a white room behind her for the light menu, whatever the scene
   pane = $('.gh-pane'); edges = $$('.gh-edge'); bar = $('.gh-bar'); veilL = $('.gh-veil.l'); veilD = $('.gh-veil.d'); dotBox = $('.gh-dots'); canvas = $('canvas'); inner = $('.gh-in');
+  snap = document.createElement('canvas'); snap.id = 'ghsnap'; snap.setAttribute('aria-hidden', 'true'); document.querySelector('#stage')?.after(snap);
   touch(); new ResizeObserver(() => { if (hub.classList.contains('on')) layout(); }).observe(hub);
 }
 function fill() {
@@ -239,22 +243,46 @@ function layout() {
 
 /* ---------- the 3D objects: loaded once, their graphics memory given back when a game starts ---------- */
 let lib = null, world = null, drop = 0;
-const load = () => lib ||= import('./hub/objects.js?v=61205').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
+const load = () => lib ||= import('./hub/objects.js?v=61206').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
 async function wake() {
   clearTimeout(drop); const m = await load(); if (!m) return;
   if (!T_.Q) { T_.Q = m.Quaternion; T_.V = m.Vector3; T_.C = m.Color; tools(); }
   if (world && world.lost()) sleep();
   if (!world) {
-    try { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); canvas.replaceWith(c); canvas = c; world = m.createWorld(c); } catch (e) { console.warn('game menu 3D', e); world = null; return; }
+    try { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); canvas.replaceWith(c); canvas = c; world = m.createWorld(c, [2, 1.5, 1][power.tier]); world.warm(); } catch (e) { console.warn('game menu 3D', e); world = null; return; }
     O.forEach((o, i) => { o.it = world.items[i]; o.q ||= o.it.rest.clone(); o.w ||= new T_.V(); }); flip.set(0); fan.set(1);
   }
   layout();
 }
 function sleep() { clearTimeout(drop); if (!world) return; try { world.dispose(); } catch { } world = null; O.forEach(o => { o.it = null; }); }
 
+/* ---------- one blurred picture of her instead of a live blur ---------- */
+let snap = null;
+function blur(d, w, h, r) {   // three quick box blurs over a tiny copy
+  const a = new Float32Array(d.length), b = new Float32Array(d.length); for (let i = 0; i < d.length; i += 4) { const k = d[i + 3] / 255; a[i] = d[i] * k; a[i + 1] = d[i + 1] * k; a[i + 2] = d[i + 2] * k; a[i + 3] = d[i + 3]; }
+  const pass = (s, t, n, m, step, line) => { const q = 1 / (2 * r + 1); for (let l = 0; l < m; l++) for (let c = 0; c < 4; c++) { const o = l * line + c; let v = 0; for (let x = -r; x <= r; x++) v += s[o + Math.min(n - 1, Math.max(0, x)) * step]; for (let x = 0; x < n; x++) { t[o + x * step] = v * q; v += s[o + Math.min(n - 1, x + r + 1) * step] - s[o + Math.max(0, x - r) * step]; } } };
+  for (let k = 0; k < 3; k++) { pass(a, b, w, h, 4, w * 4); pass(b, a, h, w, w * 4, 4); }
+  for (let i = 0; i < d.length; i += 4) { const k = a[i + 3] > 0 ? 255 / a[i + 3] : 0, R = a[i] * k, G = a[i + 1] * k, B = a[i + 2] * k, g = R * .3 + G * .59 + B * .11; d[i] = g + (R - g) * 1.18; d[i + 1] = g + (G - g) * 1.18; d[i + 2] = g + (B - g) * 1.18; d[i + 3] = a[i + 3]; }
+}
+// runs in the same moment the app has just drawn her: only then can her picture be read
+function shoot() {
+  const st = document.querySelector('#stage'); if (!st?.width) return false; const w = 120, h = Math.round(w * innerHeight / innerWidth), x = snap.getContext('2d', { willReadFrequently: true });
+  snap.width = w; snap.height = h; try { x.drawImage(st, 0, 0, w, h); const p = x.getImageData(0, 0, w, h); blur(p.data, w, h, Math.max(1, Math.round(w / innerWidth * 9))); x.putImageData(p, 0, 0); return true; } catch (e) { console.warn('game menu picture', e); return false; }
+}
+
+/* ---------- how much this phone can do: measured while the menu is open, remembered until the app restarts ---------- */
+const power = { rich: false, tier: 0, sum: 0, n: 0, slow: 0, tried: false };
+function pace(ms) {
+  if (ms > 1500) return; power.sum += ms; if (++power.n < 40) return; const avg = power.sum / power.n; power.sum = power.n = 0;
+  if (avg > 27 && power.rich) { power.rich = false; hub.classList.remove('rich'); }          // the real glass was too much
+  else if (avg > 40 && power.tier < 2) { if (++power.slow >= 2) { power.slow = 0; power.tier++; /* 33 ms is Low Power Mode's own limit, not a slow phone */ world?.sharp([2, 1.5, 1][power.tier]); layout(); } }
+  else if (avg < 18 && !power.rich && !power.tried && !power.tier) { power.rich = power.tried = true; hub.classList.add('rich'); }
+}
+
 /* ---------- opening and closing ---------- */
-let isDark = false, raf = 0, last = 0, after = null, tick = 0, wasPaused = false, was = null;
+let isDark = false, raf = 0, last = 0, after = null, lostOnce = false, drawn = 0, calmFor = 0, wasPaused = false, was = null;
 const sceneDark = () => document.documentElement.dataset.tone !== 'light';
+const veil = () => { const on = show.to > 0; veilL.style.opacity = room.style.opacity = on && !isDark ? 1 : 0; veilD.style.opacity = on && isDark ? 1 : 0; };   // the browser fades these by itself, however busy the page is
 const say = t => { $('.gh-sr').textContent = t; };
 async function openMenu(byKey) {
   if (hub.classList.contains('on') || document.body.matches('.game,.dance,.dancepick,.paged,.carded,.poolgo')) return;
@@ -262,13 +290,16 @@ async function openMenu(byKey) {
   isDark = sceneDark();
   hub.style.setProperty('--white', sceneDark() && document.querySelector('#scene')?.dataset.s === 'custom' ? .84 : .42);
   hub.classList.toggle('night', isDark); hub.classList.add('on'); hub.setAttribute('aria-hidden', 'false'); btn.setAttribute('aria-expanded', 'true');
-  document.body.classList.add('ghub'); document.body.classList.toggle('ghlight', !isDark);
+  document.body.classList.toggle('ghlight', !isDark);
   dark.set(isDark ? 1 : 0); pos.set(0); open.set(isDark ? 1 : 0); show.set(0); show.to = 1; lookX.set(0); lookY.set(0);
   O.forEach(o => { o.enter.set(0); o.up.set(0); o.z.set(0); o.press.set(0); o.tx.set(0); o.ty.set(0); o.hold = false; o.w?.set(0, 0, 0); if (o.it) o.q.copy(o.it.rest); });
   backs.forEach(b => b.tabIndex = isDark ? -1 : 0); P = null; busy = false; layout();
-  wasPaused = !!window.__av?.paused; last = 0; tick = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+  const av = window.__av; wasPaused = !!av?.paused; last = 0; lostOnce = false; hub.classList.toggle('rich', power.rich); power.sum = power.n = 0; cancelAnimationFrame(raf);
+  // the picture first, then she holds still, then everything else: the fades below run on their own while the objects load
+  await new Promise(ok => requestAnimationFrame(() => { shoot(); if (av) av.paused = true; ok(); })); if (!hub.classList.contains('on') || !show.to) return;
+  document.body.classList.add('ghub'); veil(); await new Promise(ok => setTimeout(ok, calm.matches ? 0 : 60));
   if (byKey) setTimeout(() => $('[data-x]').focus({ preventScroll: true }), 300);
-  await Promise.race([wake(), new Promise(r => setTimeout(r, 1200))]);   // the cards never wait long for the objects
+  await Promise.race([wake(), new Promise(r => setTimeout(r, 1200))]); if (hub.classList.contains('on') && show.to) { cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(frame); }   // the cards never wait long for the objects
   if (!hub.classList.contains('on') || !show.to) return;
   O.forEach((o, k) => setTimeout(() => { if (show.to) o.enter.to = 1; }, calm.matches ? 0 : k * 75));
   const q = G.find(g => g.today)?.today, qi = G.findIndex(g => g.today), full = n => q ? n / q.tasks.length : 0;
@@ -288,18 +319,18 @@ function closeMenu(then) {
   if (!hub.classList.contains('on')) { then?.(); return; }
   after = then || null; show.to = 0; hub.setAttribute('aria-hidden', 'true'); btn.setAttribute('aria-expanded', 'false');
   O.forEach((o, k) => setTimeout(() => { if (!show.to) o.enter.to = 0; }, calm.matches ? 0 : k * 40));
-  document.body.classList.remove('ghub', 'ghlight'); const av = window.__av; if (av) av.paused = wasPaused;
+  document.body.classList.remove('ghub', 'ghlight'); veil(); const av = window.__av; if (av) { av.paused = wasPaused; }
   setTimeout(closed, calm.matches ? 30 : 460);
 }
 function closed() {
   if (show.to || !hub.classList.contains('on')) return;
   hub.classList.remove('on'); room.style.opacity = 0; cancelAnimationFrame(raf); raf = 0; refreshDot(); const f = after; after = null;
-  if (f) { sleep(); f(); } else { if (hub.contains(document.activeElement)) btn.focus({ preventScroll: true }); clearTimeout(drop); drop = setTimeout(sleep, 45e3); }
+  if (f) { sleep(); f(); } else { if (hub.contains(document.activeElement)) btn.focus({ preventScroll: true }); clearTimeout(drop); drop = setTimeout(sleep, 120e3); }
 }
 function openGame(i) { pos.set(i); open.to = 1; O[G[i].kind].z.d += 260; backs.forEach(b => b.tabIndex = -1); say(G[i].name); }
 function closeGame() { open.to = 0; pos.to = Math.round(clamp(pos.to, 0, G.length - 1)); backs.forEach(b => b.tabIndex = 0); }
 function setDark(d) {
-  isDark = d; dark.to = d ? 1 : 0; hub.classList.toggle('night', d); document.body.classList.toggle('ghlight', !d);
+  isDark = d; veil(); dark.to = d ? 1 : 0; hub.classList.toggle('night', d); document.body.classList.toggle('ghlight', !d);
   if (d) { if (open.to < .5) openGame(Math.round(clamp(pos.v, 0, G.length - 1))); } else closeGame();
 }
 const level = f => f <= 0 ? 0 : f >= 1 ? 1 : .1 + .8 * f;   // a little up from the tip, a little below the top until it's full
@@ -407,7 +438,6 @@ const vis = (e, on) => { const v = on ? 'visible' : 'hidden'; if (e.style.visibi
 function paint(t) {
   const p = open.v, p1 = clamp(p), d = clamp(dark.v), still = calm.matches ? 0 : 1, lx = lookX.v + Math.sin(t * .31) * .16 * still, ly = lookY.v + Math.cos(t * .24) * .16 * still, front = Math.round(clamp(pos.v, 0, G.length - 1)), sv = clamp(show.v), first = O[G[0].kind];
   F = Fs[front] || F;
-  veilL.style.opacity = room.style.opacity = (sv * (1 - d)).toFixed(3); veilD.style.opacity = (sv * d).toFixed(3);
   // glass cards
   const away = clamp(p * 1.7);
   slots.forEach((s, i) => {
@@ -415,11 +445,11 @@ function paint(t) {
     vis(backs[i], on); vis(lips[i], on); if (!on) return;
     const tf = `perspective(900px) translate3d(${(lx * 2.5).toFixed(2)}px,${((1 - en) * 70 + ly * 2.5).toFixed(2)}px,0) rotateX(${(-o.ty.v * 5.5).toFixed(2)}deg) rotateY(${(o.tx.v * 6.5).toFixed(2)}deg) scale(${sc.toFixed(4)})`;
     for (const e of [backs[i], lips[i]]) { e.style.transform = tf; e.style.opacity = op.toFixed(3); }
-    backs[i].style.setProperty('--sheen', (o.tx.v * 34 + (1 - en) * 60).toFixed(1) + '%'); backs[i].style.setProperty('--shine', clamp(pr * .9 + (1 - en)).toFixed(2));
+    const shine = clamp(pr * .9 + (1 - en)).toFixed(2); if (shine !== '0.00' || backs[i].shone) { backs[i].style.setProperty('--sheen', (o.tx.v * 34 + (1 - en) * 60).toFixed(0) + '%'); backs[i].style.setProperty('--shine', shine); backs[i].shone = shine !== '0.00'; }
   });
   // the pressed card grows into the whole screen
   const s = slots[front], pv = clamp(p * 5) * (1 - clamp(d * 1.6)) * clamp(O[G[front].kind].enter.v); vis(pane, pv > .004);
-  if (pv > .004) { pane.style.clipPath = `inset(${mix(s.y, 0, p1).toFixed(1)}px ${mix(W - s.x - s.w, 0, p1).toFixed(1)}px ${mix(H - s.y - s.h, 0, p1).toFixed(1)}px ${mix(s.x, 0, p1).toFixed(1)}px round ${mix(30, 0, p1).toFixed(1)}px)`; pane.style.opacity = pv.toFixed(3); }
+  if (pv > .004) { const x0 = mix(s.x, -14, p1), y0 = mix(s.y, -14, p1), w = mix(s.w, W + 28, p1), h = mix(s.h, H + 28, p1); pane.style.transform = `translate3d(${x0.toFixed(1)}px,${y0.toFixed(1)}px,0) scale(${(w / W).toFixed(4)},${(h / H).toFixed(4)})`; pane.style.opacity = pv.toFixed(3); }
   const ev = clamp(p * 2 - 1) * sv; edges.forEach(e => { vis(e, ev > .01); e.style.opacity = ev.toFixed(3); });
   if (world) objects(t, p, p1, d, lx, ly, still, front);
   // words
@@ -456,12 +486,14 @@ function objects(t, p, p1, d, lx, ly, still, front) {
   world.draw();
 }
 function step(dt, t) { if (calm.matches) for (const s of springs) if (!s.held) s.set(s.to); const n = Math.max(1, Math.ceil(dt / .004)); for (let k = 0; k < n; k++) physics(dt / n); if (slots.length) paint(t); }
+const still = () => !P && springs.every(s => !s.held && Math.abs(s.to - s.v) < .002 && Math.abs(s.d) < .01) && O.every(o => !o.w || o.w.lengthSq() < .02);
 function frame(ms) {
-  raf = requestAnimationFrame(frame); const t = ms / 1000, dt = Math.min(.05, last ? t - last : .016); last = t;
-  // behind the glass she needs only a third of the pictures: the phone's power goes to what you touch
-  const av = window.__av; if (av && !wasPaused && show.to) av.paused = t && ++tick > 60 ? tick % 3 !== 0 : false;
-  if (world?.lost()) { sleep(); wake(); }
-  step(dt, t);
+  raf = requestAnimationFrame(frame); const t = ms / 1000;
+  // nothing is moving but the slow floating: 30 pictures a second are plenty, and the phone stays cool
+  if (calmFor > 20 && ms - drawn < 30) { if (!still()) calmFor = 0; else return; }
+  const gap = last ? t - last : .016; if (!calmFor && last) pace(gap * 1000); drawn = ms; last = t; calmFor = still() ? calmFor + 1 : 0;
+  if (world?.lost()) { sleep(); if (!lostOnce) { lostOnce = true; wake(); } }   // once: a phone that is out of memory must not be asked again and again
+  step(Math.min(.05, gap), t);
 }
 
 function install() {
@@ -480,6 +512,6 @@ function install() {
   try { localStorage.removeItem('cmp_beta_hub'); } catch { }   // V6.12.2 kept picks and a look of its own here
   // fetched ahead once the app has been quiet for a while, so the first opening is instant
   setTimeout(() => (window.requestIdleCallback || (f => setTimeout(f, 500)))(() => { load(); }), 15e3);
-  window.__hub = { open: openMenu, close: closeMenu, step, get state() { return { open: open.v, pos: pos.v, dark: dark.v, world: !!world, games: G }; }, stop() { cancelAnimationFrame(raf); } };
+  window.__hub = { open: openMenu, close: closeMenu, step, get power() { return power; }, get state() { return { open: open.v, pos: pos.v, dark: dark.v, world: !!world, games: G }; }, stop() { cancelAnimationFrame(raf); } };
 }
 if (typeof document !== 'undefined') document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', install) : install();

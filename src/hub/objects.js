@@ -4,7 +4,7 @@
 import * as T from 'three';
 export { Vector3, Quaternion, Color } from 'three';
 
-export function createWorld(canvas) {
+export function createWorld(canvas, most = 2) {
   const V = (x, y, z) => new T.Vector3(x, y, z);
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0, 0);
@@ -24,7 +24,7 @@ export function createWorld(canvas) {
       let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
       for (let i = 0; i < 70; i++) { const a = rnd() * 6.283, y = rnd() * 2 - 1, q = Math.sqrt(1 - y * y), w = .8 + rnd() * 2.6, v = 1.6 + rnd() * 6, t = rnd(); box(Math.cos(a) * q * 12, y * 12, Math.sin(a) * q * 12, w, w * (.6 + rnd()), v * (t < .55 ? .74 : 1), v * (t < .55 ? .58 : .94), v * (t < .8 ? 1.12 : .82)); }
     }
-    const rt = new T.WebGLCubeRenderTarget(512, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+    const rt = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
     const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; new T.CubeCamera(.1, 100, rt).update(renderer, s); renderer.toneMapping = tm;
     const pm = new T.PMREMGenerator(renderer), e = pm.fromCubemap(rt.texture); pm.dispose(); rt.dispose(); s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); keep.push(e); return e.texture;
   }
@@ -109,11 +109,14 @@ export function createWorld(canvas) {
   let W = 1, H = 1;
   return {
     items, throwLight, renderer,
-    size(w, h) { W = w; H = h; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.position.z = h / 2 / Math.tan(camera.fov * Math.PI / 360); camera.updateProjectionMatrix(); },
+    size(w, h) { W = w; H = h; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, most)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.position.z = h / 2 / Math.tan(camera.fov * Math.PI / 360); camera.updateProjectionMatrix(); },
     // x, y in screen pixels
     put(it, x, y, z, R) { it.g.position.set(x - W / 2, H / 2 - y, z); it.g.scale.setScalar(R); },
     dim(it, k) { if (it.k === k) return; it.k = k; for (const [m, b] of it.M) m.envMapIntensity = b * k; },
     draw() { renderer.render(scene, camera); },
+    sharp(n) { most = n; },
+    // everything drawn once, out of sight: the graphics chip prepares it before the first animation, not during it
+    warm() { renderer.setSize(8, 8, false); camera.position.z = 100; camera.updateProjectionMatrix(); for (const it of items) { it.g.visible = it.shadow.visible = true; it.g.position.set(0, 0, 0); } dots.visible = true; renderer.compile(scene, camera); renderer.render(scene, camera); },
     lost: () => renderer.getContext().isContextLost(),
     // give the graphics memory back (a game needs it)
     dispose() { scene.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const t of Object.values(m)) if (t?.isTexture) t.dispose(); m.dispose(); } o.isInstancedMesh && o.dispose(); }); keep.forEach(k => k.dispose()); renderer.dispose(); renderer.forceContextLoss(); }

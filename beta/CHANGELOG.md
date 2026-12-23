@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.12.6 · Light Touch
+- The games menu is much lighter. As it opens it takes one small blurred picture of her and pauses her 3D, instead of drawing her and blurring the whole screen live. The glass cards no longer blur anything live either; the frosted strips and soft edges come back by themselves only on phones that run it smoothly.
+- The objects are prepared before the first animation, with less graphics memory. When nothing moves the menu draws 30 pictures a second, and it lowers its own sharpness if a phone still struggles. If the phone runs out of graphics memory it tries again once instead of over and over.
+- The Storage card in Settings is gone again. The fix for full phones stays.
+- Branch: beta-v6.12.6-light-touch. To go back: V6.12.5.
+
 ## V6.12.5 · Kept
 - Fix: daily tasks changed every time the heart was opened and nothing stayed ticked, on phones whose small storage is full. Tasks, scores, pool matches and bubbles now save through the app's own storage, which moves what doesn't fit to the database (beta/keep.js).
 - Fix: the games menu and the tasks read the brain, dance grades and her notes from the original app's copy. Now from the beta's: Mind Cards tasks appear, scene, place and diary tasks tick, dance grades are right.

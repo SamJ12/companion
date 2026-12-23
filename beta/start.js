@@ -16,9 +16,8 @@ import * as motion from './performance.js?v=6720';
 import './blow-kiss.js?v=61204';
 import './kiss-sync.js?v=61204';
 import { connect } from './keep.js?v=61205';
-import { install as storageView } from './storage-view.js?v=61205';
 import './daily.js?v=61205';
-import './game-hub.js?v=61205';
+import './game-hub.js?v=61206';
 import './together.js?v=61205';
 import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
@@ -32,7 +31,7 @@ import './cloth-cover.js?v=6200';
 import './smart-jiggle.js?v=61204';
 import './hero-keep.js?v=689';
 import './text-motion.js?v=61014';
-import './pool-host.js?v=61205';
+import './pool-host.js?v=61206';
 import './smart-bubbles.js?v=61205';
 window.__betaWardrobe = wardTags.scan;
 window.__betaSongRemove = songRemove;
@@ -330,8 +329,6 @@ async function launch() {
   const url = URL.createObjectURL(new Blob(['export default function(localStorage,betaRecords,betaVoice,betaShapes,betaMotion,betaBody,betaStance,betaWelcome,betaContact,betaClaude,betaBrain,betaProfile,betaSmart,betaCaption,betaExpress,betaScene){\n',code,'\n}'],{type:'text/javascript'}));
   try { (await import(url)).default(settings,records,Voice,shapes,motion,body,stance,welcome,contact,claude,brainSettings,profile,smart,updateRollingCaption,express,sceneStyle); }
   finally { URL.revokeObjectURL(url); }
-  // V6.12.5: what takes the room on this device, in Settings. Names of the characters as you gave them.
-  try{storageView({names:()=>{const n={};try{for(const c of JSON.parse(settings.getItem('cmp_imports')||'[]'))n[c.id]=c.name;for(const k of Object.keys(settings))if(k.startsWith('cmp_charprof_')){const p=JSON.parse(settings.getItem(k)||'{}');if(p?.name)n[k.slice(13)]=p.name;}}catch{}return n;}});}catch(e){console.warn('storage view',e);}
   const avatar=window.__av, engine=document.querySelector('#anim-engine');
   if(avatar && engine){
     const glances=document.querySelector('#idle-glances');
@@ -396,7 +393,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.12.5 · Kept';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.12.6 · Light Touch';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

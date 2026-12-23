@@ -1,6 +1,7 @@
 // V6.12.2 Glass Games (was the Game Hub, V6.7.1): the games badge in the top corner opens this menu over her blurred room.
-// Light: white glass cards with your scores. Dark: one game at a time, up close. Both share the same 3D objects
-// (src/hub/objects.js, loaded the first time you open it) and glide into each other. V6.12.3: it always has the look
+// Glass cards with your scores; tap one and that game comes up close, swipe for the others, X or a pull down goes back.
+// V6.13.6: the dark menu works exactly like the light one, in smoked glass. Both share the same 3D objects
+// (src/hub/objects.js, loaded the first time you open it). V6.12.3: it always has the look
 // of the app's own menus, which comes from Settings › Scene (black: dark, white: light). Level, song and deck are picked in
 // the games themselves; here you see how the two of you are doing.
 // Games start the way they always did: the original games menu (#gmenu [data-g]) and window.__pool.
@@ -57,6 +58,14 @@ body.ghub :is(header,nav,#chips,#caption,#gplay,#wardbtn) *{animation-play-state
 .gh-row b{font-size:16px;font-weight:600;letter-spacing:-.015em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .gh-pane{background:linear-gradient(170deg,rgba(255,255,255,.88),rgba(255,255,255,.5));will-change:transform,opacity;transform-origin:0 0;border-radius:30px;pointer-events:none}
 #ghub canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* dark: the same cards in smoked glass, each with a soft light behind its object */
+#ghub.night .gh-card{background:radial-gradient(circle var(--or,160px) at var(--ox,50%) var(--oy,45%),rgba(190,184,222,.23),rgba(150,144,190,.08) 55%,transparent),linear-gradient(150deg,rgba(74,72,88,.62),rgba(32,31,40,.6) 58%,rgba(46,44,57,.62));box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 .75px rgba(255,255,255,.13),0 1px 2px rgba(0,0,0,.25),0 24px 44px -18px rgba(0,0,0,.7)}
+#ghub.night .gh-card::after{background:linear-gradient(112deg,transparent 42%,rgba(255,255,255,.2) 50%,transparent 58%)}
+#ghub.night .gh-lip>div{background:linear-gradient(180deg,rgba(58,56,69,.86),rgba(43,41,52,.93));box-shadow:inset 0 1px 0 rgba(255,255,255,.17),inset 0 0 0 .75px rgba(255,255,255,.1),0 10px 22px -10px rgba(0,0,0,.6)}
+#ghub.night.rich .gh-lip>div{background:linear-gradient(180deg,rgba(66,64,78,.5),rgba(40,38,49,.68))}
+#ghub.night .gh-lip .gh-go{background:#fff}#ghub.night .gh-go svg{fill:#0a0a0b}
+#ghub.night .gh-row em i:not(.on){box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.32)}
+#ghub.night .gh-pane{background:linear-gradient(170deg,rgba(66,64,79,.66),rgba(26,25,33,.5))}
 .gh-edge{position:absolute;top:0;bottom:45%;width:96px;pointer-events:none;opacity:0;display:none}#ghub.rich .gh-edge{display:block;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
 .gh-edge.l{left:0;-webkit-mask:linear-gradient(90deg,#000 25%,transparent);mask:linear-gradient(90deg,#000 25%,transparent)}
 .gh-edge.r{right:0;-webkit-mask:linear-gradient(270deg,#000 25%,transparent);mask:linear-gradient(270deg,#000 25%,transparent)}
@@ -233,10 +242,12 @@ function layout() {
   slots = [{ x: m, y: top, w: W - 2 * m, h: big }, { x: m, y: top + big + g, w: half, h: small }, { x: m + half + g, y: top + big + g, w: half, h: small }];
   if (q) slots.push({ x: m, y: top + rest + 2 * g, w: W - 2 * m, h: row });
   slots.forEach((s, i) => { for (const e of [backs[i], lips[i]]) Object.assign(e.style, { left: s.x + 'px', top: s.y + 'px', width: s.w + 'px', height: s.h + 'px' }); });
+  const glow = (i, o) => { backs[i].style.setProperty('--ox', (o[0] - slots[i].x).toFixed(0) + 'px'); backs[i].style.setProperty('--oy', (o[1] - slots[i].y).toFixed(0) + 'px'); backs[i].style.setProperty('--or', (o[2] * 2.1).toFixed(0) + 'px'); };
   const R0 = Math.min(big * .41, W * .27), R1 = Math.min(half * .36, (small - 118) * .5 + 16);
   slots[0].o = [W - m - R0 * 1.02 - 10, top + big * .43, R0];
   slots[1].o = [m + half / 2, top + big + g + 46 + R1, R1]; slots[2].o = [m + half * 1.5 + g, top + big + g + 46 + R1, R1 * 1.13];
   if (q) slots[3].o = [m + 48, slots[3].y + row / 2, row * .33];
+  slots.forEach((s, i) => glow(i, s.o));
   // each object gets the room its own words leave
   Fs = panels.map(p => { const a = H - p.offsetHeight - 46 - sb - 66 - st; return { x: W / 2, y: st + 62 + a * .5, R: Math.max(34, Math.min(a * .4, W * .345)) }; }); F = Fs[0];
 }
@@ -291,9 +302,9 @@ async function openMenu(byKey) {
   hub.style.setProperty('--white', sceneDark() && document.querySelector('#scene')?.dataset.s === 'custom' ? .84 : .42);
   hub.classList.toggle('night', isDark); hub.classList.add('on'); hub.setAttribute('aria-hidden', 'false'); btn.setAttribute('aria-expanded', 'true');
   document.body.classList.toggle('ghlight', !isDark);
-  dark.set(isDark ? 1 : 0); pos.set(0); open.set(isDark ? 1 : 0); show.set(0); show.to = 1; lookX.set(0); lookY.set(0);
+  dark.set(isDark ? 1 : 0); pos.set(0); open.set(0); show.set(0); show.to = 1; lookX.set(0); lookY.set(0);
   O.forEach(o => { o.enter.set(0); o.up.set(0); o.z.set(0); o.press.set(0); o.tx.set(0); o.ty.set(0); o.hold = false; o.w?.set(0, 0, 0); if (o.it) o.q.copy(o.it.rest); });
-  backs.forEach(b => b.tabIndex = isDark ? -1 : 0); P = null; busy = false; layout();
+  backs.forEach(b => b.tabIndex = 0); P = null; busy = false; layout();
   paint(0); canvas.style.visibility = 'hidden';   // nothing of the menu shows before its first frame: no cards standing there while the objects load, no old picture of them
   const av = window.__av; wasPaused = !!av?.paused; last = 0; lostOnce = false; hub.classList.toggle('rich', power.rich); power.sum = power.n = 0; cancelAnimationFrame(raf);
   // the picture first, then she holds still, then everything else: the fades below run on their own while the objects load
@@ -330,10 +341,7 @@ function closed() {
 }
 function openGame(i) { pos.set(i); open.to = 1; O[G[i].kind].z.d += 260; backs.forEach(b => b.tabIndex = -1); say(G[i].name); }
 function closeGame() { open.to = 0; pos.to = Math.round(clamp(pos.to, 0, G.length - 1)); backs.forEach(b => b.tabIndex = 0); }
-function setDark(d) {
-  isDark = d; veil(); dark.to = d ? 1 : 0; hub.classList.toggle('night', d); document.body.classList.toggle('ghlight', !d);
-  if (d) { if (open.to < .5) openGame(Math.round(clamp(pos.v, 0, G.length - 1))); } else closeGame();
-}
+function setDark(d) { isDark = d; veil(); dark.to = d ? 1 : 0; hub.classList.toggle('night', d); document.body.classList.toggle('ghlight', !d); }
 const level = f => f <= 0 ? 0 : f >= 1 ? 1 : .1 + .8 * f;   // a little up from the tip, a little below the top until it's full
 const go = i => { pos.to = clamp(i, 0, G.length - 1); say(G[pos.to].name); };
 
@@ -385,7 +393,7 @@ function touch() {
     if (!hub.classList.contains('on')) return; const [x, y] = at(e); if (!P) { if (e.pointerType === 'mouse') { lookX.to = clamp(x / W * 2 - 1, -1, 1); lookY.to = clamp(y / H * 2 - 1, -1, 1); } return; }
     if (e.pointerId !== P.id) return; const now = performance.now(), dt = Math.max(4, now - P.t), dx = x - P.lx, dy = y - P.ly;
     P.vx = mix(P.vx, dx / dt * 1000, .5); P.vy = mix(P.vy, dy / dt * 1000, .5); P.lx = x; P.ly = y; P.t = now; lookX.to = clamp(x / W * 2 - 1, -1, 1); lookY.to = clamp(y / H * 2 - 1, -1, 1);
-    const tx = x - P.x, ty = y - P.y; if (!P.moved && Math.hypot(tx, ty) > 7) { P.moved = true; if (P.mode === 'focus') { P.mode = Math.abs(tx) > Math.abs(ty) ? 'swipe' : isDark || ty < 0 ? 'spin' : 'pull'; P.p0 = pos.v; if (P.mode !== 'spin') O[G[P.i].kind].press.to = 0; } }
+    const tx = x - P.x, ty = y - P.y; if (!P.moved && Math.hypot(tx, ty) > 7) { P.moved = true; if (P.mode === 'focus') { P.mode = Math.abs(tx) > Math.abs(ty) ? 'swipe' : ty < 0 ? 'spin' : 'pull'; P.p0 = pos.v; if (P.mode !== 'spin') O[G[P.i].kind].press.to = 0; } }
     if (!P.moved) return; const end = G.length - 1;
     if (P.mode === 'card' || P.mode === 'spin') { const o = O[G[P.i].kind]; o.hold = true; o.free = 0; turn(o, dx / o.R, dy / o.R); if (P.mode === 'card') aim(P.i, x, y); }
     if (P.mode === 'swipe') { let v = P.p0 - tx / (W * .7); if (v < 0) v *= .32; if (v > end) v = end + (v - end) * .32; pos.held = true; pos.v = v; }
@@ -406,7 +414,7 @@ function touch() {
   addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
   hub.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || busy) return;
-    if ('x' in b.dataset) return open.to > .5 && !isDark ? closeGame() : closeMenu();
+    if ('x' in b.dataset) return open.to > .5 ? closeGame() : closeMenu();
     if (b.classList.contains('gh-card')) { if (e.detail === 0) openGame(+b.dataset.i); return; }
     if (b.closest('.gh-dots')) return go(+b.dataset.i);
     if (performance.now() - dragged < 120) return;   // that was a swipe
@@ -414,7 +422,7 @@ function touch() {
     const p = b.closest('.gh-panel'); if (!p) return; start(+p.dataset.i);
   });
   addEventListener('keydown', e => {
-    if (!hub.classList.contains('on') || !show.to) return; if (e.key === 'Escape') { e.stopPropagation(); return open.to > .5 && !isDark ? closeGame() : closeMenu(); }
+    if (!hub.classList.contains('on') || !show.to) return; if (e.key === 'Escape') { e.stopPropagation(); return open.to > .5 ? closeGame() : closeMenu(); }
     if (open.to < .5) return; if (e.key === 'ArrowRight') go(pos.to + 1); if (e.key === 'ArrowLeft') go(pos.to - 1);
   });
 }
@@ -442,14 +450,14 @@ function paint(t) {
   // glass cards
   const away = clamp(p * 1.7);
   slots.forEach((s, i) => {
-    const o = O[G[i].kind], en = o.enter.v, pr = o.press.v, me = i === front, op = clamp(en * 1.6) * (1 - away) * (1 - clamp(d * 1.8)), sc = (1 - pr * .018) * mix(1, me ? 1.03 : .93, p1) * mix(.94, 1, en), on = op > .004;
+    const o = O[G[i].kind], en = o.enter.v, pr = o.press.v, me = i === front, op = clamp(en * 1.6) * (1 - away), sc = (1 - pr * .018) * mix(1, me ? 1.03 : .93, p1) * mix(.94, 1, en), on = op > .004;
     vis(backs[i], on); vis(lips[i], on); if (!on) return;
     const tf = `perspective(900px) translate3d(${(lx * 2.5).toFixed(2)}px,${((1 - en) * 70 + ly * 2.5).toFixed(2)}px,0) rotateX(${(-o.ty.v * 5.5).toFixed(2)}deg) rotateY(${(o.tx.v * 6.5).toFixed(2)}deg) scale(${sc.toFixed(4)})`;
     for (const e of [backs[i], lips[i]]) { e.style.transform = tf; e.style.opacity = op.toFixed(3); }
     const shine = clamp(pr * .9 + (1 - en)).toFixed(2); if (shine !== '0.00' || backs[i].shone) { backs[i].style.setProperty('--sheen', (o.tx.v * 34 + (1 - en) * 60).toFixed(0) + '%'); backs[i].style.setProperty('--shine', shine); backs[i].shone = shine !== '0.00'; }
   });
   // the pressed card grows into the whole screen
-  const s = slots[front], pv = clamp(p * 5) * (1 - clamp(d * 1.6)) * clamp(O[G[front].kind].enter.v); vis(pane, pv > .004);
+  const s = slots[front], pv = clamp(p * 5) * (1 - d * ease(clamp(p1 * 1.6 - .6))) * clamp(O[G[front].kind].enter.v); vis(pane, pv > .004);
   if (pv > .004) { const x0 = mix(s.x, -14, p1), y0 = mix(s.y, -14, p1), w = mix(s.w, W + 28, p1), h = mix(s.h, H + 28, p1); pane.style.transform = `translate3d(${x0.toFixed(1)}px,${y0.toFixed(1)}px,0) scale(${(w / W).toFixed(4)},${(h / H).toFixed(4)})`; pane.style.opacity = pv.toFixed(3); }
   const ev = clamp(p * 2 - 1) * sv; edges.forEach(e => { vis(e, ev > .01); e.style.opacity = ev.toFixed(3); });
   if (world) objects(t, p, p1, d, lx, ly, still, front);
@@ -481,7 +489,7 @@ function objects(t, p, p1, d, lx, ly, still, front) {
     world.dim(o.it, +mix(1, mix(.16, .92, ease(near)), d * p1).toFixed(3));
     const high = clamp((z - R) / 120, -.4, 1), gone = clamp(1 - Math.abs(o.up.v) / (H * .4)); sh.visible = o.it.g.visible;
     sh.position.set(x - W / 2 + mix(R * .06, 0, p1), H / 2 - y - mix(R * (.34 + high * .3), R * 1.2 + bob * 3, p1), mix(-4, -40, p1)); sh.scale.set(R * mix(1.28 + high * .3, 1.05 - high * .2, p1), R * mix(1.22 + high * .3, .15, p1), 1);
-    sh.material.opacity = clamp(en) * gone * mix(.42 - high * .16, mix(.34, .95, d) * near, p1); sh.material.color.copy(shL).lerp(shD, d);
+    sh.material.opacity = clamp(en) * gone * mix(mix(.42, .8, d) - high * .16, mix(.34, .95, d) * near, p1); sh.material.color.copy(shL).lerp(shD, d);
   });
   glint.v = Math.min(glint.v, 2.2); world.throwLight(O[1].it, O[1].R, clamp(glint.v * .8 + (1 - clamp(Math.abs(dg - pos.v) * 1.6)) * p1 * .75) * clamp(O[1].enter.v), d > .5);
   world.draw();

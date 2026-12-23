@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.6 · Black Shelf
+- Games menu: in the black scene it now works like the white one. First all games as cards with your scores, in smoked black glass; tap one and it comes up close, swipe between them, X or a pull down brings you back to the cards.
+- The white menu (white and grey scenes, bright backgrounds) is unchanged. Which one you get still follows the app's own look, also for your own pictures.
+- Branch: beta-v6.13.6-black-shelf. To go back: V6.13.5.
+
 ## V6.13.5 · Clear Table
 - Pool Night: in the close top view, where the table fills the screen, the score bar slides up and fades so it no longer covers the pockets. It comes back in every other view.
 - Dance Floor: the covers are 90% of their V6.13.3 size (70% was too small).

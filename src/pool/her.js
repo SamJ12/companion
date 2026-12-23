@@ -7,7 +7,6 @@ import { scene, lightHer, makeCue, BED, OX, OZ, PHONE, SAFE, TIER } from './scen
 import { R } from './physics.js';
 import * as stance from './stance.js';
 import * as takes from './takes.js';
-import * as body from './body.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), PI = Math.PI, clamp = THREE.MathUtils.clamp;
 const PX = OX + .6, PZ = OZ + .6, RC = .55, SX = 2 * (PX - RC), SZ = 2 * (PZ - RC), Q4 = RC * PI / 2, LOOP = 2 * (SX + SZ) + 4 * Q4;
@@ -21,12 +20,18 @@ const smooth = k => k * k * (3 - 2 * k), flip = b => b.startsWith('left') ? 'rig
 const gap = (a, b) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return d; };
 const angTo = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * k; };
 
+// The recordings carry a constant slump of the shoulders that comes from their own skeleton. The app takes it out before she dances, so here too.
+function shoulders(track) {
+  const q = Q(), sum = [0, 0, 0, 0]; for (const s of ['left', 'right']) { const a = track(s + 'Shoulder'), u = track(s + 'UpperArm'); if (!a || !u) continue; const ref = Q().fromArray(a); sum.fill(0); for (let i = 0; i < a.length; i += 4) { q.fromArray(a, i); const k = q.dot(ref) < 0 ? -1 : 1; for (let j = 0; j < 4; j++) sum[j] += k * a[i + j]; }
+    const R = Q().slerp(Q().fromArray(sum).normalize(), .85), I = R.clone().invert(); for (let i = 0; i < a.length; i += 4) q.fromArray(a, i).multiply(I).toArray(a, i); for (let i = 0; i < u.length; i += 4) q.fromArray(u, i).premultiply(R).toArray(u, i); }
+}
+
 export class Her {
   constructor() { this.root = new THREE.Group(); scene.add(this.root); this.cue = makeCue(); scene.add(this.cue); this.cue.visible = false; this.s = near(-PX, -.4); this.yaw = PI / 2; this.lean = 0; this.t = 0; this.walk = 0; this.gaze = new THREE.Object3D(); scene.add(this.gaze); this.gaze.position.set(1.6, 1.4, 0); this.gazeTo = V(1.6, 1.4, 0); this.mood = null; this.moodK = 0; this.talkT = 0; this.off = V(); this.hold = 1; this.moveK = 0; this.nb = {}; this.P1 = {}; this.P2 = {}; this.place(); }
   // ---------- walking on recorded steps (moves.json, made by tools/convert-pool-moves.mjs)
   async loadMoves(url) { try { const d = await (await fetch(url)).json(); for (const c in d) for (const b of ['leftToes', 'rightToes']) {   // toes are recorded roughly: calmed down
       const a = d[c].q[b], n = d[c].n; if (!a) continue; const loop = c === 'walk' || c === 'sexy' ? Math.round(d[c].dur * 30) : 0; for (let k = 0; k < 2; k++) { const s = a.slice(); for (let i = 0; i < n; i++) { const g = i ? (i < n - 1 ? 0 : 1) : -1, p = loop && g === -1 ? loop - 1 : Math.max(0, i - 1), q = loop && g === 1 ? 1 : Math.min(n - 1, i + 1); let l = 0; for (let x = 0; x < 4; x++) { a[i * 4 + x] = s[p * 4 + x] * .25 + s[i * 4 + x] * .5 + s[q * 4 + x] * .25; l += a[i * 4 + x] ** 2; } for (let x = 0; x < 4; x++) a[i * 4 + x] /= Math.sqrt(l); } }
-    } this.moves = d; this.measure(); } catch (e) { console.warn('moves', e); } }
+    } shoulders(b => d.mad?.q[b]); this.moves = d; this.measure(); } catch (e) { console.warn('moves', e); } }
   async loadTakes(url) { try { const d = await (await fetch(url)).json(); if (d.in?.length && d.up?.length) this.takes = d; } catch (e) { console.warn('takes', e); } }
   // One generated move, laid on the spot of the shot. 'in': from where she stands behind the shot down onto it. 'up': from the shot to standing.
   begins(kind) {
@@ -109,30 +114,17 @@ export class Her {
     this.arm = {}; for (const s of ['left', 'right']) { const u = n[s + 'LowerArm'].position, l = n[s + 'Hand'].position; const sc = n[s + 'LowerArm'].getWorldPosition(V()).distanceTo(n[s + 'UpperArm'].getWorldPosition(V())) / u.length(); this.arm[s] = { u: u.length() * sc, l: l.length() * sc, ud: u.clone().normalize(), ld: l.clone().normalize() }; }
     if (vrm.lookAt) { vrm.lookAt.target = this.gaze; }
     this.names = new Set((vrm.expressionManager?.expressions || []).map(e => e.expressionName));
-    try { this.shape = body.measure(this); } catch (e) { console.warn('shape', e); this.shape = null; } this.mixer = new THREE.AnimationMixer(vrm.scene); this.clips = {}; this.cue.visible = true;
+    this.mixer = new THREE.AnimationMixer(vrm.scene); this.clips = {}; this.cue.visible = true;
     this.update(.016); vrm.springBoneManager?.reset(); for (let i = 0; i < 40; i++) vrm.update(1 / 60);
   }
   async loadClips(base, names) {
     for (const name of names) try {
       const d = await (await fetch(base + name + '.json')).json(), tracks = [], v0 = this.S === -1;
-      for (const tr of d.tracks) { const node = this.vrm.humanoid.getNormalizedBoneNode(tr.b); if (!node) continue;
+      if (name !== 'idle_default') shoulders(b => d.tracks.find(t => t.b === b && t.p === 'q')?.v); for (const tr of d.tracks) { const node = this.vrm.humanoid.getNormalizedBoneNode(tr.b); if (!node) continue;
         if (tr.p === 'q') tracks.push(new THREE.QuaternionKeyframeTrack(node.name + '.quaternion', tr.t, tr.v.map((x, i) => v0 && i % 2 === 0 ? -x : x)));
         else tracks.push(new THREE.VectorKeyframeTrack(node.name + '.position', tr.t, tr.v.map((x, i) => (v0 && i % 3 !== 1 ? -x : x) * this.hipH))); }
       const a = this.mixer.clipAction(new THREE.AnimationClip(name, d.duration, tracks)); this.clips[name] = a; if (!this.cur) this.play(name, true);
     } catch (e) { console.warn('clip', name, e); }
-  }
-  // The celebration, the losing one and the rage, fitted to her own body (body.js). Done while the title is up.
-  async fitMoves() {
-    if (!this.shape?.length || !this.vrm) return; const vrm = this.vrm, rest = () => new Promise(r => setTimeout(r, 8)); this.fitted ??= new Set();
-    for (const name of ['hiphop', 'defeated']) {
-      const clip = this.clips[name]?.getClip(); if (!clip || this.fitted.has(name)) continue; const all = clip.tracks.map(t => { const [o, p] = t.name.split('.'); return { t, p, node: vrm.scene.getObjectByName(o) || Object.values(vrm.humanoid.normalizedHumanBones).find(b => b.node.name === o)?.node, at: t.createInterpolant() }; }).filter(x => x.node), n = Math.round(clip.duration * 30) + 1, step = clip.duration / (n - 1), arm = {};
-      try {
-        await body.fitMove(this, this.shape, n, i => { for (const x of all) x.node[x.p].fromArray(x.at.evaluate(i * step)); }, (i, b, r) => { const a = arm[b] ??= new Float32Array(n * 4), o = i * 4; const s = i && a[o - 4] * r.x + a[o - 3] * r.y + a[o - 2] * r.z + a[o - 1] * r.w < 0 ? -1 : 1; a[o] = r.x * s; a[o + 1] = r.y * s; a[o + 2] = r.z * s; a[o + 3] = r.w * s; }, rest);
-        if (this.vrm !== vrm) return; const times = Float32Array.from({ length: n }, (_, i) => i * step), tracks = clip.tracks.filter(t => !Object.keys(arm).some(b => t.name === this.n[b].name + '.quaternion')).concat(Object.entries(arm).map(([b, a]) => new THREE.QuaternionKeyframeTrack(this.n[b].name + '.quaternion', times, a)));
-        if (this.cur === this.clips[name]) continue; this.mixer.uncacheClip(clip); this.clips[name] = this.mixer.clipAction(new THREE.AnimationClip(name, clip.duration, tracks)); this.fitted.add(name);
-      } catch (e) { console.warn('fit', name, e); }
-    }
-    const M = this.moves?.mad; if (M && !this.fitted.has('mad')) try { const S = this.S, put = {}; await body.fitMove(this, this.shape, M.n, i => { for (const b in M.q) { const o = this.nb[b] ??= vrm.humanoid.getNormalizedBoneNode(b) || 0, a = M.q[b], j = i * 4; if (o) o.quaternion.set(a[j] * S, a[j + 1], a[j + 2] * S, a[j + 3]).normalize(); } this.n.hips.position.set(M.x[i] * this.hips0.y * S, M.y[i] * this.hips0.y, this.hips0.z); }, (i, b, r) => { (put[b] ??= []).push(r.x * S, r.y, r.z * S, r.w); }, rest); if (this.vrm === vrm) { Object.assign(M.q, put); this.fitted.add('mad'); } } catch (e) { console.warn('fit mad', e); }
   }
   play(name, loop = false, hard = false) { const a = this.clips?.[name]; if (!a || a === this.cur) return; if (hard) { this.mixer.stopAllAction(); this.cur = null; } a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce); a.clampWhenFinished = true; (hard ? a : a.fadeIn(.45)).play(); this.cur?.fadeOut(.45); this.cur = a; }
   // While she talks: the app's own State 1, the recorded one-hand talking on top of her idle. Her right hand has the cue, so it's the left.
@@ -223,12 +215,12 @@ export class Her {
       A.k = clamp(A.k + (A.t >= -.12 && A.t < A.end ? dt / .3 : A.t >= A.end + 2 ? -dt / .45 : 0), 0, 1); if (A.t >= A.end && A.k <= 0) { this.s = near(p.x, p.z); const a = at(this.s); this.off.set(p.x - a[0], 0, p.z - a[1]); this.mad = null; } else if (A.t >= A.end) { const a = p; this.madP ||= a.clone(); }
     }
     // Standing, she stands. She only turns when she'd otherwise have her back or side to things, calmly and with small steps.
-    if (!T && !down && !A) { const w = Math.abs(gap(this.yaw, face)); if (w > .4) this.turning = true; if (w < .05) this.turning = false; if (!this.turning) face = this.yaw; } else this.turning = false;
+    if (!T && !down && !A && !(this.cur && this.cur !== this.clips.idle_default)) { const w = Math.abs(gap(this.yaw, face)); if (w > .4) this.turning = true; if (w < .05) this.turning = false; if (!this.turning) face = this.yaw; } else { this.turning = false; if (!T && !down && !A) { face = this.yaw; this.yawV = this.stepK = 0; } }
     const cap = A && A.t >= 0 ? 0 : T ? (T.small ? 1.5 : 3) : 1.5, want = gap(this.yaw, face) * Math.min(1, dt * rate), step = clamp(want, -cap * dt, cap * dt); this.yawV = (this.yawV || 0) + (step / Math.max(dt, 1e-4) - (this.yawV || 0)) * Math.min(1, dt * 9); if (!(A && A.t >= 0)) this.yaw += this.yawV * dt; else this.yawV = 0; if (K) { this.yaw = K.yaw + K.turn * (1 - takes.ease(K.t / .9)); this.yawV = 0; this.turning = false; } this.root.rotation.y = this.yaw;
     this.stepK = clamp((this.stepK || 0) + (this.turning && Math.abs(this.yawV) > .25 ? dt * 2.5 : -dt * 2.5), 0, 1); this.stepT = this.stepK > 0 ? (this.stepT || 0) + dt : 0;
 
     // base pose: motion-captured idle, or a simple standing pose until it has loaded
-    const ta = this.talker; if (ta) { ta.performing = moving > 0 || L > 0 || !!A || this.moveK > .25; }
+    const solo = !!this.cur && this.cur !== this.clips.idle_default, ta = this.talker; if (ta) { ta.performing = solo || moving > 0 || L > 0 || !!A || this.moveK > .25; }
     // The player only writes a bone when the recording moves it. What was laid over it last frame has to come off first, or a bone that
     // is held still for a moment gets bent twice (a foot that jumps up).
     if (this.clean) for (const [b, q, v] of this.clean) { b.quaternion.copy(q); if (v) b.position.copy(v); } if (ta) this.G.restore(ta);
@@ -249,12 +241,12 @@ export class Her {
     if (this.shot) this.was = this.shot; const S0 = this.was;   // straightening up again, she is still coming from that shot
     const M = S0?.style && this.lean > 0; if (M) { if (!K) stance.body(this, S0, this.lean); }
     // The celebration, the losing one and the rage are recordings: they play exactly as recorded, nothing is smoothed or corrected on top.
-    const show = !!A || !!this.cur && this.cur !== this.clips.idle_default; if (show) this.soft = this.softP = null; else this.settle(BODY, dt, 'body');
+    const show = !!A || solo; if (show) this.soft = this.softP = null; else this.settle(BODY, dt, 'body');
     if (L > 0) this.breathe(S0, L, dt);
     // Her head follows what she looks at, as far as a neck goes: 45 degrees to either side, less up and down. What is behind her she lets go.
     { const G = this.gaze.position, dx = G.x - p.x, dz = G.z - p.z, a = gap(this.yaw, Math.atan2(dx, dz)), u = Math.atan2(G.y - this.headH, Math.max(.25, Math.hypot(dx, dz))), see = 1 - THREE.MathUtils.smoothstep(Math.abs(a), 1.9, 2.5), free = see * (1 - L * .92) * (1 - (A ? A.k : 0)), q = Math.min(1, dt * (this.toYou ? 4.5 : 3.2));
       this.hy = (this.hy || 0) + (clamp(a, -.785, .785) * free - (this.hy || 0)) * q; this.hu = (this.hu || 0) + (clamp(u, -.42, .4) * free - (this.hu || 0)) * q;
-      for (const [b, k] of [['neck', .4], ['head', .6]]) if (n[b]) { tE.set(-this.hu * k * this.S, this.hy * k, 0, 'YXZ'); n[b].quaternion.premultiply(tQ.setFromEuler(tE)); } tE.order = 'XYZ'; }
+      const own = 1 - (A ? smooth(A.k) : 0); for (const [b, k] of [['neck', .4], ['head', .6]]) if (n[b]) { tE.set(-this.hu * k * this.S * own, this.hy * k * own, 0, 'YXZ'); n[b].quaternion.premultiply(tQ.setFromEuler(tE)); } tE.order = 'XYZ'; }
     this.root.updateWorldMatrix(true, true); this.q0 = (this.nr ||= this.vrm.humanoid.normalizedHumanBonesRoot).getWorldQuaternion(this.q0 || Q());
     const f = V(Math.sin(this.yaw), 0, Math.cos(this.yaw)), r = V(-f.z, 0, f.x), k = this.k, hold = this.hold;
     // Not shooting: she holds the cue upright beside her, like a spear, its thick end on the floor. Walking, she picks it up a
@@ -286,6 +278,10 @@ export class Her {
     { const y = n.leftHand.getWorldPosition(tV).y, v = this.handY == null || dt < 1e-3 ? 0 : clamp((y - this.handY) / dt, -1.2, 1.2); this.handY = y; this.flowA = (this.flowA || 0) + (v - (this.flowA || 0)) * Math.min(1, dt * 9); this.flow = (this.flow || 0) + (this.flowA - (this.flow || 0)) * Math.min(1, dt * 9); }
     if (mk > 0) for (const F of ['Index', 'Middle', 'Ring', 'Little']) for (const [j, q] of [['Proximal', 1.05], ['Intermediate', 1.3], ['Distal', .8]]) this.e('left' + F + j, 0, 0, -q * (mk > .3 && A.t < 2.6 ? 1 : .25), mk);
     if (hold > 0) stance.curl(this, hold);
+
+    // The dance and the lost one are recordings, and a recording is all there is: whatever the rest of the game laid on her body
+    // (talking hands, a turn, a glance) comes off again, every frame. Only her face and eyes are free.
+    if (solo) { const jaw = this.vrm.humanoid.getNormalizedBoneNode('jaw'); for (const [b, q, v] of this.clean) if (b !== jaw) { b.quaternion.copy(q); if (v) b.position.copy(v); } this.hy = this.hu = 0; }
 
     // face
     const em = this.vrm.expressionManager; if (em) {

@@ -2,6 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.12.7 · Just Dance
+- Pool Night: her winning dance, her losing one and the rage are now only the recording. Her talking hands, turning steps and head turns used to play on top of it, which bent her arms through her body. The arm correction from V6.12.1 is gone. Her face still talks and her eyes still look at you.
+
 ## V6.12.6 · Light Touch
 - The games menu is much lighter. As it opens it takes one small blurred picture of her and pauses her 3D, instead of drawing her and blurring the whole screen live. The glass cards no longer blur anything live either; the frosted strips and soft edges come back by themselves only on phones that run it smoothly.
 - The objects are prepared before the first animation, with less graphics memory. When nothing moves the menu draws 30 pictures a second, and it lowers its own sharpness if a phone still struggles. If the phone runs out of graphics memory it tries again once instead of over and over.

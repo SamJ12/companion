@@ -9,7 +9,7 @@ import { drawMeter, TRAVEL } from './meter.js';
 import { Talk } from './talk.js';
 import { bag } from './mind.js';
 
-const { scene, cam, renderer, cue, table, BED, OX, OZ, RX, RZ, gMain, gObj, gCue, ghost, setLine, floor, ballMesh, colOf } = S3;
+const { scene, cam, renderer, cue, table, BED, OX, OZ, RX, RZ, gMain, gObj, gCue, ghost, setLine, gWay, gAfter, gEnd, setWay, floor, ballMesh, colOf } = S3;
 const $ = s => document.querySelector(s), V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, { R, HX, HZ } = P, clamp = THREE.MathUtils.clamp;
 const pick = a => a[Math.floor(Math.random() * a.length)], esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let host = null; try { host = parent !== window && parent.__poolHost || window.__poolCarry || null; } catch { }
@@ -181,14 +181,28 @@ function tiltFor(aim) {                                    // lift the butt over
   const c = cueBall(), dx = -Math.cos(aim), dz = -Math.sin(aim), wall = Math.min(dx ? (Math.sign(dx) * HX - c.x) / dx : 9, dz ? (Math.sign(dz) * HZ - c.z) / dz : 9); let t = Math.max(.07, Math.min(.24, Math.atan2(.036, Math.max(.03, wall)))); liftUp = clamp(.056 - (R + Math.tan(t) * Math.max(.03, wall)), 0, R * .72);   // against a cushion: hit the ball higher, like real players do, rather than tipping the cue up
   for (const b of balls) { if (b.s || !b.n) continue; const ax = b.x - c.x, az = b.z - c.z, q = ax * dx + az * dz, o = Math.abs(ax * dz - az * dx); if (q > 0 && q < 1.2 && o < R + .012) t = Math.max(t, Math.atan2(R + .016, q - R * .6)); } return Math.min(t, .62);
 }
+// How much of the shot the lines give away. Easy: the whole way of the ball you hit, off the cushions and into the pocket, and
+// where the cue ball goes. Medium: straight on, up to the first cushion or ball. Hard: only the short line.
+const HELP = [{ obj: { len: 2.6, rails: 2 }, cue: { len: .75, rails: 1 }, bank: { len: 1.5, rails: 2 } }, { obj: { len: .62, rails: 0 }, cue: { len: .16, rails: 0 }, bank: { len: 0, rails: 0 } }, null];
+let known = '', ahead = null;
+function foresee() {
+  const c = cueBall(), p = Math.round(Math.max(.45, A.power) * 25) / 25, key = [O.level, A.aim.toFixed(5), p, A.side.toFixed(2), A.top.toFixed(2), c.x.toFixed(4), c.z.toFixed(4), S.brk, balls.reduce((a, b) => a + (b.s ? 0 : b.x * 3 + b.z * 7 + b.n), 0).toFixed(4)].join();
+  if (key !== known) { known = key; ahead = P.foresee(balls, A.aim, p, A.side, A.top, S.brk, HELP[O.level]); } return ahead;
+}
 function guide() {
-  const show = phase === 'aim'; for (const m of [gMain, gObj, gCue, ghost]) m.visible = show; if (!show) return;
+  const show = phase === 'aim'; for (const m of [gMain, gObj, gCue, ghost]) m.visible = show; gWay.visible = gAfter.visible = gEnd.visible = false; if (!show) return;
   const c = cueBall(), dx = Math.cos(A.aim), dz = Math.sin(A.aim); let best = 9, hit = null;
   for (const b of balls) { if (b.s || !b.n) continue; const ax = b.x - c.x, az = b.z - c.z, t = ax * dx + az * dz, k = 4 * R * R - (ax * ax + az * az - t * t); if (t > 0 && k > 0) { const h = t - Math.sqrt(k); if (h < best) { best = h; hit = b; } } }
   const wall = Math.min(dx ? (Math.sign(dx) * (HX - R) - c.x) / dx : 9, dz ? (Math.sign(dz) * (HZ - R) - c.z) / dz : 9); if (wall < best) { best = Math.max(0, wall); hit = null; }
   const gx = c.x + dx * best, gz = c.z + dz * best, w = view === 'top' && !cine ? .005 : .0032; setLine(gMain, c.x + dx * R, c.z + dz * R, dx, dz, Math.max(.001, best - R * 2), w); ghost.position.set(gx, .0022, gz);
   const bad = hit && !S.brk && !P.legal(balls, S.groups.you).includes(P.group(hit.n)); gMain.material.color.set(bad ? '#ff7a7a' : '#ffffff'); gObj.visible = gCue.visible = !!hit;
   if (hit) { const ox = (hit.x - gx) / (2 * R), oz = (hit.z - gz) / (2 * R), cut = clamp(dx * ox + dz * oz, 0, 1), len = [.34, .2, .1][O.level]; setLine(gObj, hit.x + ox * R, hit.z + oz * R, ox, oz, .03 + len * cut, w); let tx = dx - ox * cut, tz = dz - oz * cut; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl; setLine(gCue, gx + tx * R, gz + tz * R, tx, tz, Math.max(.001, len * .8 * tl), w); }
+  if (!HELP[O.level] || S.brk) return; const f = foresee(), easy = O.level === 0, far = w * (easy ? 1.6 : 1.25); if (hit ? f.n !== hit.n : f.obj) return;   // the break: too many balls to foresee
+  if (f.obj && f.obj.len > .05) {
+    const good = f.obj.end === 'pot' && !bad; gWay.material.color.set(easy && good ? '#ffd45e' : '#ffffff'); setWay(gWay, f.obj.pts, far, f.obj.end === 'far' ? 0 : easy ? .6 : .3); gObj.visible = false;
+    if (easy && f.obj.end !== 'far') { const [x, z] = f.obj.pts[f.obj.pts.length - 1]; gEnd.position.set(x, .0024, z); gEnd.material.color.copy(gWay.material.color); gEnd.material.opacity = .7; gEnd.visible = true; }
+  }
+  if (easy && f.cue && f.cue.len > .03) { setWay(gAfter, f.cue.pts, w, f.cue.end === 'pot' ? 1 : 0); gAfter.material.color.set(f.cue.end === 'pot' ? '#ff7a7a' : '#ffffff'); gCue.visible = false; }   // red: the cue ball would go down
 }
 function cuePose(dt) {
   const vis = phase === 'aim' || phase === 'stroke' || (phase === 'roll' && S.turn === 'you' && clock < .32); cueShow += ((vis ? 1 : 0) - cueShow) * Math.min(1, dt * 14); cue.visible = vis; if (!vis) return;

@@ -217,6 +217,14 @@ export const cue = makeCue(); scene.add(cue);
 // ---------- aim guide
 const line = o => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).translate(.5, 0, 0), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: o, depthWrite: false, toneMapped: false })); table.add(m); return m; };
 export const gMain = line(.75), gObj = line(.6), gCue = line(.35), ghost = new THREE.Mesh(new THREE.RingGeometry(R * .9, R, 40).rotateX(-PI / 2), gMain.material); table.add(ghost);
+// a line that may bend and bounce: a thin ribbon on the cloth that fades toward its end
+const ribbon = o => { const N = 320, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 12), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 16), 4)); const ix = []; for (let i = 0; i < N; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: o, vertexColors: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.visible = false; table.add(m); return m; };
+export const gWay = ribbon(.8), gAfter = ribbon(.42), gEnd = new THREE.Mesh(new THREE.RingGeometry(R * .86, R, 40).rotateX(-PI / 2), gWay.material.clone()); gEnd.material.vertexColors = false; gEnd.visible = false; table.add(gEnd);
+export const setWay = (m, pts, w, tail = .35) => {   // tail: how much is left of its strength at the end
+  const p = m.geometry.attributes.position, c = m.geometry.attributes.color, n = Math.min(pts.length - 1, 319); let L = 0, at = 0; for (let i = 0; i < n; i++) L += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  const fade = q => 1 + (tail - 1) * q * q; for (let i = 0; i < n; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l * w / 2, nz = (x1 - x0) / l * w / 2, a = fade(at / L), b = fade((at += l) / L), k = i * 4; p.setXYZ(k, x0 + nx, .0023, z0 + nz); p.setXYZ(k + 1, x0 - nx, .0023, z0 - nz); p.setXYZ(k + 2, x1 + nx, .0023, z1 + nz); p.setXYZ(k + 3, x1 - nx, .0023, z1 - nz); c.setXYZW(k, 1, 1, 1, a); c.setXYZW(k + 1, 1, 1, 1, a); c.setXYZW(k + 2, 1, 1, 1, b); c.setXYZW(k + 3, 1, 1, 1, b); }
+  p.needsUpdate = c.needsUpdate = true; m.geometry.setDrawRange(0, n * 6); m.visible = n > 0;
+};
 export const setLine = (m, x, z, dx, dz, len, w) => { m.position.set(x, .0022, z); m.rotation.y = -Math.atan2(dz, dx); m.scale.set(len, 1, w); };
 
 // ---------- no room: the table stands on whatever background the app has, with just a pool of light and its shadow

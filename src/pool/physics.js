@@ -110,6 +110,32 @@ export function strike(b, aim, power, side = 0, top = 0, brk = false) {
 export function advance(balls, ev, t) { let f = 0; for (const b of balls) { const v = b.vx * b.vx + b.vz * b.vz; if (v > f) f = v; } const dt = f > 9 ? DT / 4 : DT; return step(balls, ev, t, dt) ? dt : 0; }
 export function run(balls, max = 14) { const ev = []; let t = 0, d; while (t < max && (d = advance(balls, ev, t))) t += d; return ev; }
 
+// What will happen if you hit it like this: the way of the first ball you touch (obj) and of the cue ball afterwards (cue),
+// played out in the same physics as the real shot. max: how many metres and cushions each may be followed. Stops at the next ball.
+export function foresee(balls, aim, power, side, top, brk, max) {
+  const B = cloneBalls(balls), c = B[0], ev = []; strike(c, aim, power, side, top, brk);
+  const way = (b, m) => ({ b, m, len: 0, rails: 0, pts: [], end: '', put(end) { const p = this.pts, q = p[p.length - 1], d = q ? Math.hypot(b.x - q[0], b.z - q[1]) : 0; if (!q || d > .012 || (end && d > 1e-4)) { this.len += d; p.push([b.x, b.z]); } if (end) this.end = end; else if (this.len >= m.len) this.end = 'far'; } });
+  let t = 0, d, seen = 0, obj = null, cue = null, first = 0;
+  while (t < 7 && (d = advance(B, ev, t))) {
+    t += d;
+    for (; seen < ev.length; seen++) {
+      const e = ev[seen];
+      if (e.k === 'hit' && !first && (e.a === 0 || e.b === 0)) {
+        const was = cue; first = e.a || e.b; const o = B.find(b => b.n === first); if (was) { was.put('ball'); return { n: first, cue: was, obj: null }; }   // off a cushion first: followed up to the ball
+        obj = way(o, max.obj); cue = way(c, max.cue); obj.put(); cue.put(); continue;
+      }
+      if (!first && !cue && e.k === 'rail' && e.n === 0) { cue = way(c, max.bank); cue.put(); continue; }
+      for (const w of [obj, cue]) { if (!w || w.end) continue;
+        if (e.k === 'pot' && e.n === w.b.n) { w.put('pot'); w.pocket = e.p; }
+        else if (e.k === 'rail' && e.n === w.b.n) { if (w.rails++ >= w.m.rails) w.put('rail'); else { w.put(); w.turn = true; } }
+        else if (e.k === 'hit' && (e.a === w.b.n || e.b === w.b.n) && e.v > .02) w.put('ball'); }
+    }
+    for (const w of [obj, cue]) if (w && !w.end) w.put();
+    if (c.s && !cue) return { n: 0, obj: null, cue: null }; if (obj ? obj.end && cue.end : cue?.end) break;
+  }
+  return { n: first, obj, cue };
+}
+
 // ---------- setting up
 export function rack(rnd = Math.random) {
   const lo = [1, 2, 3, 4, 5, 6, 7], hi = [9, 10, 11, 12, 13, 14, 15], sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };

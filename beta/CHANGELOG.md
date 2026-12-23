@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.7 · Long Lines
+- Pool Night, aiming help by difficulty. Easy: the line shows the whole way of the ball you hit, off the cushions and into the pocket (gold when it goes in), and where the cue ball runs (red when it would go down). Medium: a longer line, straight on to the first cushion or ball, no bounces. Hard: the short line, as before. The break has the short line on every level.
+- The lines come from the game's own physics (`foresee` in src/pool/physics.js, tested in beta/tests/pool-lines.mjs).
+- Branch: beta-v6.13.7-long-lines. To go back: V6.13.6.
+
 ## V6.13.6 · Black Shelf
 - Games menu: in the black scene it now works like the white one. First all games as cards with your scores, in smoked black glass; tap one and it comes up close, swipe between them, X or a pull down brings you back to the cards.
 - The white menu (white and grey scenes, bright backgrounds) is unchanged. Which one you get still follows the app's own look, also for your own pictures.

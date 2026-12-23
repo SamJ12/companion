@@ -17,13 +17,13 @@ import './blow-kiss.js?v=61204';
 import './kiss-sync.js?v=61204';
 import { connect } from './keep.js?v=61205';
 import './daily.js?v=61205';
-import './game-hub.js?v=61301';
+import './game-hub.js?v=61302';
 import './together.js?v=61205';
 import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
-import { create as songRemove } from './song-remove.js?v=570';
+import { create as danceFloor } from './dance-floor.js?v=61302';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6104';
 import './smart-circles.js?v=6104';
@@ -31,11 +31,11 @@ import './cloth-cover.js?v=6200';
 import './smart-jiggle.js?v=61204';
 import './hero-keep.js?v=689';
 import './text-motion.js?v=61014';
-import './pool-host.js?v=61301';
+import './pool-host.js?v=61302';
 import './smart-bubbles.js?v=61205';
 import * as liveFace from './live-face.js?v=6130';
 window.__betaWardrobe = wardTags.scan;
-window.__betaSongRemove = songRemove;
+window.__betaDanceFloor = danceFloor;
 
 const Voice = motion.withReactions(BaseVoice);
 
@@ -285,18 +285,24 @@ async function launch() {
   replace('indexedDB.deleteDatabase("companion")','indexedDB.deleteDatabase("companion-beta")');
   replace('localStorage.clear(),sessionStorage.clear()','localStorage.clear()');
   replace('await caches.keys()','[]');
-  // V5.4.7: independent lifted cover, deterministic cancellation and cohesive results controls.
-  replace("<input type=\"file\" id=\"rhfile\" accept=\"audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac\" hidden>","<input type=\"file\" id=\"rhfile\" accept=\"audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac\" hidden>\n  <div class=\"rh-swipe-shade\" aria-hidden=\"true\"></div><div class=\"rh-drag-cover\" aria-hidden=\"true\" hidden></div>");
-  replace("let V=n.flow,q=null;V.addEventListener(\"pointerdown\",G=>{q={x:G.clientX,p:x.pos,t:performance.now(),v:0,lx:G.clientX,moved:0,el:G.target.closest(\".cv\")};try{V.setPointerCapture(G.pointerId)}catch{}}),V.addEventListener(\"pointermove\",G=>{if(!q)return;let $=performance.now(),J=G.clientX-q.x;q.moved=Math.max(q.moved,Math.abs(J)),x.drag=!0,x.pos=Math.max(-.4,Math.min(x.n-.6,q.p-J/90));let he=($-q.t)/1e3;he>0&&(q.v=.7*q.v+.3*(-(G.clientX-q.lx)/90/he)),q.lx=G.clientX,q.t=$});let C=G=>{if(!q)return;let $=q;if(q=null,x.drag=!1,$.moved<6){let J=$.el;J&&T(+J.dataset.i),x.target=Math.round(x.pos);return}x.vel=$.v,x.target=Math.max(0,Math.min(x.n-1,Math.round(x.pos+$.v*.22)))};V.addEventListener(\"pointerup\",C),V.addEventListener(\"pointercancel\",C),","let V=n.flow,q=null;\nV.addEventListener(\"pointerdown\",G=>{if(q||betaRM.busy())return;const el=G.target.closest(\".cv\"),song=el&&!el.classList.contains(\"busy\")?m()[+el.dataset.i]:null;q={id:G.pointerId,x:G.clientX,y:G.clientY,p:x.pos,t:performance.now(),v:0,lx:G.clientX,moved:0,el,song,axis:null};try{V.setPointerCapture(G.pointerId)}catch{}});\nV.addEventListener(\"pointermove\",G=>{if(!q||q.id!==G.pointerId)return;const dx=G.clientX-q.x,dy=G.clientY-q.y;q.moved=Math.max(q.moved,Math.hypot(dx,dy));if(!q.axis&&q.moved>=9){q.axis=Math.abs(dy)>Math.abs(dx)*1.15?(q.song?.user&&dy<0?\"delete\":\"vertical\"):\"horizontal\";x.drag=true;x.vel=0}if(q.axis===\"delete\"){betaRM.drag(q,dx,dy);return}if(q.axis!==\"horizontal\")return;let now=performance.now();x.pos=Math.max(-.4,Math.min(x.n-.6,q.p-dx/90));let dt=(now-q.t)/1e3;if(dt>0)q.v=.7*q.v+.3*(-(G.clientX-q.lx)/90/dt);q.lx=G.clientX;q.t=now});\nlet C=G=>{if(!q||q.id!==G.pointerId)return;const g=q;q=null;if(g.axis===\"delete\"){betaRM.release(g,G.type===\"pointerup\");return}x.drag=false;if(G.type===\"pointercancel\"||G.type===\"lostpointercapture\"||g.axis===\"vertical\"){betaThawFlow();return}if(g.moved<6){g.el&&T(+g.el.dataset.i);x.target=Math.round(x.pos);return}x.vel=g.v;x.target=Math.max(0,Math.min(x.n-1,Math.round(x.pos+g.v*.22)))};\nV.addEventListener(\"pointerup\",C),V.addEventListener(\"pointercancel\",C),V.addEventListener(\"lostpointercapture\",C),");
-  replace("async function le(V){if(!V.classList.contains(\"sure\")){V.classList.add(\"sure\"),V.textContent=\"Remove?\",clearTimeout(V._t),V._t=setTimeout(()=>{V.classList.remove(\"sure\"),V.textContent=\"Remove\"},2600);return}let q=m()[a];if(!q?.user)return;l=l.filter(re=>re.id!==q.uid),i.store.set(\"rh_mine\",l),i.db.del(\"rh:\"+q.uid).catch(()=>{});let C=c();for(let re of Object.keys(C))re.startsWith(q.id+\":\")&&delete C[re];i.store.set(\"rh_best\",C),a=Math.max(0,a-1),S()}","let betaRM=window.__betaSongRemove({n:()=>n,x:()=>x,place:()=>R(),coverEl:song=>{const idx=m().findIndex(item=>item.id===song.id);return idx<0?null:n.flow.children[idx]||null},erase:async song=>{await i.db.del(\"rh:\"+song.uid);l=l.filter(item=>item.id!==song.uid);i.store.set(\"rh_mine\",l);let scores=c();for(const key of Object.keys(scores))if(key.startsWith(song.id+\":\"))delete scores[key];i.store.set(\"rh_best\",scores);const key=song.id+(song.p||\"\"),cover=w.get(key);w.delete(key);if(cover)cover.width=cover.height=1},rebuild:()=>{const all=m();a=Math.max(0,Math.min(a,all.length-1));clearTimeout(n.infoT);S();clearTimeout(n.infoT);M(a,true)}});\nfunction le(V){const song=m()[a];if(song?.user)betaRM.ask(song)}\n");
-  // (V5.6.7: the old delete dialog is gone; song-remove.js has its own sheet)
-  replace("function K(){n?.pick.classList.remove(\"on\"),document.body.classList.remove(\"dancepick\")}","function K(){betaRM.cancel(true);n?.pick.classList.remove(\"on\"),document.body.classList.remove(\"dancepick\")}");
-  // V5.6.9 · Best scores: the results show your best for this song on Easy, Normal and Hard.
-  replace('<div class="rgr"></div>','<div class="rgr"></div>\n  <div class="rbest"></div>');
-  replace('.map(([ct,nt],Oe)=>`<span style="--i:${Oe}"><b>${V[ct]}</b>${nt}</span>`).join("");','.map(([ct,nt],Oe)=>`<span style="--i:${Oe}"><b>${V[ct]}</b>${nt}</span>`).join("");n.end.querySelector(".rbest").innerHTML=`<p>Your best</p>`+[["easy","Easy"],["normal","Normal"],["hard","Hard"]].map(([dk,dl],k)=>{const rec=B[r.song.id+":"+dk],cur=dk===o;return`<span class="${cur?"cur":""}${cur&&J&&$?" new":""}${rec?"":" none"}" style="--i:${k}"><small>${dl}</small><b>${rec?d(rec.s):"—"}</b><i>${rec?rec.g:""}</i></span>`}).join("");');
-
-  replace("J.textContent=\"Remove\"}n.info.classList.remove(\"chg\")","J.textContent=\"Remove\"}n.info.classList.remove(\"chg\")");
-  replace("<div class=\"rhbtns\"><button data-a=\"songs\">Songs</button><button data-a=\"again\" class=\"on\">Again!</button><button data-a=\"done\">Done</button></div>","<div class=\"rhbtns\"><button data-a=\"again\" class=\"on\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 1 0-2.4 6.4M20 4v7h-7\"/></svg><span>Play again</span></button><div class=\"rh-secondary\"><button data-a=\"songs\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"3\"/><path d=\"M8 9h8M8 13h6M8 17h4\"/></svg><span>Song library</span></button><button data-a=\"done\"><span>Done</span><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg></button></div></div>");
+  // V6.13.2 · Record Shelf: the song picker and the results are drawn by dance-floor.js. The engine's own picker code (from
+  // painting the covers to removing a song) is swapped for a thin adapter; the dance itself is untouched.
+  {
+    const cut=(from,to,after)=>{const i=code.indexOf(from),j=code.indexOf(to,i);if(i<0||j<0||code.indexOf(from,i+1)>=0)throw Error('Dance floor adapter: '+from.slice(0,40));code=code.slice(0,i)+after+code.slice(j)};
+    cut('n.pick.addEventListener("click",G=>{let $=G.target.closest("[data-d]")','n.file.addEventListener("change"','');
+    cut('function E(V,q){let C=V.id+(V.p||"");','let z={},de=["#ff5fae"',`let betaDF=window.__betaDanceFloor({flow:()=>x,ui:()=>n,avatar:t,pat:gR,rnd:mR,hash:Z6,mmss:f,toast:i.toast,songs:m,best:c,count:()=>l.length,
+cur:V=>V===undefined?a:(a=V),diff:V=>(V&&(o=V,i.store.set("rh_diff",V)),o),begin:V=>oe(V),leave:()=>{document.body.classList.contains("dance")?vt(!0):(K(),t.setStage(!1))},unlock:()=>{i.voice.unlock();Q6(i.voice.ctx)},
+read:async(V,name,step)=>{const an=await W6(V,step);if(an.dur<20)throw new Error("short");an.clip=i2(an);const id=Date.now().toString(36);await i.db.put("rh:"+id,{name,blob:V,an});const song={id,name,bpm:an.bpm,dur:an.clip.len,feel:yR(an),at:Date.now()};l.push(song);i.store.set("rh_mine",l);return v(song)},
+erase:async song=>{await i.db.del("rh:"+song.uid);l=l.filter(item=>item.id!==song.uid);i.store.set("rh_mine",l);const scores=c();for(const key of Object.keys(scores))if(key.startsWith(song.id+":"))delete scores[key];i.store.set("rh_best",scores)}});
+function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){return betaDF.add(V)}`);
+    cut('let he=n.end.querySelector(".ph"),','clearInterval(r.sched),r.run=!1','betaDF.result({song:r.song,diff:o,grade:re,score:r.score,counts:{...V},pct:Math.round(C*100),prev:$,isNew:J,photo:r.photo,photoHi:r.photoHi,fx:r.photoFx&&(meta=>cv=>Me(cv,meta))({...r.photoFx,score:r.score,perfect:V.perfect,miss:V.miss})});');
+    replace('clearInterval(r.sched),r.run=!1,cancelAnimationFrame(r.raf);let gt=r.score;','clearInterval(r.sched),r.run=!1,cancelAnimationFrame(r.raf);');
+    cut('n.end.classList.add("on");let ct=performance.now(),nt=1100,','},600),(re==="S"','betaDF.show()');
+    replace('jt=n.end.querySelector(".rsay");jt.textContent="",jt.classList.remove("on"),setTimeout(()=>{','jt=n.end;setTimeout(()=>{');
+    replace('jt.textContent=Yt.replace(/\\[[a-z]+\\]\\s*/g,""),jt.classList.add("on"),i.say(Yt)','betaDF.line(Yt.replace(/\\[[a-z]+\\]\\s*/g,"")),i.say(Yt)');
+    // her photo twice as sharp, for the full-width results
+    replace('at.drawImage(q,ht,dn,L,ln,0,0,ct,nt);','at.drawImage(q,ht,dn,L,ln,0,0,ct,nt);let betaHi=document.createElement("canvas");betaHi.width=Math.min(1080,Math.max(480,Math.round(L)));betaHi.height=Math.round(betaHi.width*1.25);betaHi.getContext("2d").drawImage(q,ht,dn,L,ln,0,0,betaHi.width,betaHi.height);r.photoHi=betaHi;');
+  }
   // Hook the original renderer directly; no MutationObserver is created.
   replace('kn=i=>{let e=U("#caption");if(!Ge.captions||!i){e.classList.add("off");return}e.innerHTML=i,e.classList.remove("off")}', 'kn=i=>{let e=U("#caption");if(!Ge.captions||!i){e.classList.add("off");betaCaption(e);return}e.innerHTML=i,e.classList.remove("off"),betaCaption(e)}');
   // Remove the old width/height animation altogether. One caption renderer owns layout.
@@ -399,7 +405,7 @@ async function launch() {
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.1 · Smooth Open';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.2 · Record Shelf';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

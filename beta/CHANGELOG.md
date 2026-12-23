@@ -2,6 +2,15 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.2 · Record Shelf
+- Dance Floor, song picker: the Cover Flow stays, everything around it is new. Every cover carries its name in lettering that fits the song, your best score and grade stand underneath for the chosen level, one Dance button.
+- The light follows the song: she stays in her own darkened room under her own spotlight; the stage lamps, her rim light and a thin wash behind her take the colours of the song in the middle.
+- Removing your own song: pull its cover up (or use the bin). The reflection stays on the floor, a ring fills and turns red. The cover spins into a point and bursts, the others close the gap.
+- Adding a song: the empty sleeve turns over, listens, and the new cover opens out of the record.
+- Results: her photo across the top in the song's light, big grade, score, all hits as one bar, your best on every level. Tap the photo for the styled one.
+- Code: beta/dance-floor.js (replaces song-remove.js); cover fonts in beta/fonts (open licences alongside).
+- Branch: beta-v6.13.2-record-shelf. To go back: V6.13.1.
+
 ## V6.13.1 · Smooth Open
 - Games menu: opens smoothly. The cards of the white version no longer flash up for a moment before the menu starts, neither in black nor in white.
 

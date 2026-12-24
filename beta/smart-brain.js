@@ -175,9 +175,11 @@ export function fixed(person,state,emotions,language,mode){
   if(state.secretOk)lines.push('For a real confidence or gossip append [talk:secret].');
   return lines.filter(Boolean).join('\n');
 }
+// which songs she can sing, and your duets (dance-floor.js)
+const songs=()=>{try{return globalThis.__betaSongs?.()||'';}catch{return '';}};
 export function context(state,person={},rows=[]){
   const physical=physicalQuestion(rows);
-  return [flowContext(rows),carry(),globalThis.__together?.prompt?.(rows)||'',globalThis.__daily?.prompt?.()||'',state.bond,background(person,rows),physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
+  return [flowContext(rows),carry(),globalThis.__together?.prompt?.(rows)||'',globalThis.__daily?.prompt?.()||'',songs(),state.bond,background(person,rows),physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',
     physical&&state.tired&&'Out of breath from dancing. You may need a break.',
     state.gestures?.some(g=>g.id==='kick')&&'Kick only for serious boundary violations, never jokes or friendly teasing.'
   ].filter(Boolean).join('\n');

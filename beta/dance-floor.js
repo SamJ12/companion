@@ -15,8 +15,8 @@
 //
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
-import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61324';
-import { create as karaoke } from './karaoke.js?v=61326';
+import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61327';
+import { create as karaoke, credit } from './karaoke.js?v=61327';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mm = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => mm.matches;
@@ -499,6 +499,14 @@ export function create(ctx) {
   const line = t => { const e = $(E.end, '.rsay'); e.textContent = t; e.classList.add('on'); };
 
   // the games menu's card for Karaoke (see the top of game-hub.js)
+  // What she knows about singing, for her brain (smart-brain.js): the songs she has learned, what she is practising, your duets
+  window.__betaSongs = () => {
+    const name = t => { const c = credit(t); return `"${c.name}"${c.by ? ' by ' + c.by : ''}`; }, mine = ctx.songs().filter(s => s.user).map(s => ({ s, q: S.state(s) })), can = mine.filter(x => ['ready', 'singing', 'opening'].includes(x.q.s)), now = mine.filter(x => x.q.s === 'learning'), rest = mine.filter(x => !can.includes(x) && !now.includes(x) && x.q.s !== 'silent'), list = l => l.slice(-25).map(x => name(x.s.title)).join(', '), d = K.sung(), out = [];
+    if (!mine.length) return ''; out.push(can.length ? `You really can sing, in your own voice, as a karaoke duet with them. Songs you have learned: ${list(can)}.` : 'You can learn to sing their songs, as a karaoke duet, but you have not learned one yet.');
+    if (now.length) out.push(`You are practising: ${list(now)}.`); if (rest.length) out.push(`Songs of theirs you do not know yet, and could learn: ${list(rest)}.`);
+    if (d.n) { const top = Object.values(d.songs).sort((a, b) => b.n - a.n).slice(0, 5), ago = d.at ? (Date.now() - d.at) / 6e4 : 1e9; out.push(`Duets you two have sung: ${top.map(x => `${name(x.t)} ${x.n === 1 ? 'once' : x.n + ' times'}`).join(', ')}.${ago < 180 && d.songs[d.last] ? ` You sang ${name(d.songs[d.last].t)} together ${ago < 3 ? 'just now' : Math.round(ago) + ' minutes ago'}.` : ''}`); }
+    out.push('Asked what you can sing, name these and no others. They start it in the games menu, under Karaoke; you cannot start it from here.'); return 'SINGING: ' + out.join(' ');
+  };
   window.__hubKaraoke = { card: () => K.card(), open() { if (E?.root.classList.contains('on') || K.on) return; kmode = true; window.__dance.start(); } };
   return { view: () => mine, open, close, add, result, show, line, mount, singing: S, karaoke: K, _: { state: () => ({ C, L, X, CS, CY, pending: !!pending }) } };
 }

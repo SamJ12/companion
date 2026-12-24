@@ -197,11 +197,12 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
       dur: m.duration, get on() { return !!M; }, get t() { return M ? Math.max(start, raw() - lag()) : held; }, level: t => lv[Math.max(0, Math.floor(t * 100))] || 0, words(w) { frames = mouth(w); },
       // lead / tail: seconds of music alone before and after the song, for songs that start or stop with the singer. The music has no
       // singer in it, so its own first and last bars are played once more; whole bars, so the beat runs through.
-      play(from = held, gain = g, ended, { lead = 0, tail = 0 } = {}) {
+      play(from = held, gain = g, ended, { lead = 0, tail = 0, fade = null } = {}) {
         me.hold(0); g = gain; start = Math.max(-lead, Math.min(from, m.duration - .05)); t0 = ctx.currentTime + .08; M = mk(m, 0); V = mk(v, 0); V.s.connect(an); const soft = start > .3 ? .5 : .02, z = t0 + Math.max(0, -start), last = t0 + m.duration - start;
         if (start < 0) { I = mk(m, 0); I.a.gain.setValueAtTime(0, t0); I.a.gain.linearRampToValueAtTime(vol.music, t0 + .4); I.a.gain.setValueAtTime(vol.music, z); I.a.gain.linearRampToValueAtTime(0, z + .03); I.s.start(t0, lead + start, .1 - start); }
         if (tail) { O = mk(m, 0); O.a.gain.setValueAtTime(vol.music, last - .02); O.s.start(last - .02, m.duration - tail - .02); }
-        M.a.gain.setValueAtTime(0, z); M.a.gain.linearRampToValueAtTime(vol.music, z + soft); let x = at(start); V.a.gain.setValueAtTime(x * vol.voice, t0);
+        M.a.gain.setValueAtTime(0, z); M.a.gain.linearRampToValueAtTime(vol.music, z + soft); if (fade) for (const s of [M, O]) if (s) { const [f, e] = fade, T = q => t0 + q - start; for (let i = 0; i <= 12; i++) { const q = f + (e - f) * i / 12, y = vol.music * (1 - i / 12) ** 1.7; if (T(q) > t0 + soft && !(s === O && q < m.duration) && !(s === M && q > m.duration)) i ? s.a.gain.linearRampToValueAtTime(y, T(q)) : s.a.gain.setValueAtTime(vol.music, T(q)); } }   // the goodbye: quieter and quieter
+        let x = at(start); V.a.gain.setValueAtTime(x * vol.voice, t0);
         for (const [t, y] of g) if (t > start) { const T = t0 + t - start; V.a.gain.setValueAtTime(x * vol.voice, Math.max(t0, T - .05)); V.a.gain.linearRampToValueAtTime(y * vol.voice, T + .05); x = y; }
         M.s.start(z, Math.max(0, start)); V.s.start(z, Math.max(0, start)); if (loud === undefined) { loud = avatar.loud; avatar.loud = .6; } const mine = M; M.s.onended = () => { if (M === mine && !tail) { held = m.duration; M = V = null; me.free(); ended?.(); } }; return me;
       },

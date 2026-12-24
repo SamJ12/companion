@@ -32,3 +32,7 @@ test('lyrics stay the way their own language is written', () => {
   assert.equal(text(['君', 'の', '名', 'は']), '君の名は'); assert.equal(text(['君', 'と', 'dance', 'tonight']), '君と dance tonight'); assert.equal(text(['Tu', 'me', 'manques']), 'Tu me manques');
   assert.ok(toLeft('يا حبيبي')); assert.ok(!toLeft('Hold me closer')); const l = reword(lines(say(['君', 'の', '名', 'は']))[0], '君の夢は'); assert.equal(l.words.length, 4); assert.equal(l.text, '君の夢は');
 });
+test('the song keeps room for its ending, and no crumbs are left', () => {
+  const line = (a, n) => Array.from({ length: n }, (_, i) => ['word', a + i * .5, a + i * .5 + .4]), words = Array.from({ length: 14 }, (_, i) => line(i * 4, 6)).flat();
+  const D = duet({ words: [...words, ...line(60, 2)], dur: 90 }); assert.ok(D.b < 58, 'two words after a pause are no verse'); const E = duet({ words, dur: 57 }); assert.ok(57 - E.b >= 8 && E.lines.length > 6);
+});

@@ -75,10 +75,19 @@ export function reword(line, text) {
   const sum = t.reduce((s, w) => s + wide(w) + 1, 0), d = line.b - line.a; let a = line.a; return { ...line, text: glue(t), words: t.map((w, i) => { const b = i === t.length - 1 ? line.b : a + d * (wide(w) + 1) / sum, r = { t: w, a, b }; a = b; return r; }) };
 }
 
+// Where the singing ends. Two words left over at the end are no verse, and the music needs room to say goodbye: the last lines
+// go until about `room` seconds of music are left, and no lonely line of a verse that was cut stays behind.
+export function finale(ls, dur, room = 8) {
+  let n = ls.length; const few = 6, count = (a, b) => ls.slice(a, b).reduce((s, l) => s + l.words.length, 0);
+  for (let i = n - 1; i > Math.max(few, n - 3); i--) if (ls[i].a - ls[i - 1].b > 1 && count(i, n) < 6) { n = i; break; }
+  if (dur) { const vs = verses(ls), last = ls[n - 1].b; while (n > few && dur - ls[n - 1].b < room && last - ls[n - 2].b < 18) n--; const v = vs.find(v => v.from < n && v.to > n); if (v && n - v.from < 2 && v.from >= few) n = v.from; }
+  return ls.slice(0, n);
+}
+
 // The whole duet. `own`: what the user changed, { lines: { [i]: text }, who: { [verse]: 'her' | 'you' | 'both' } }
 export function duet(rec, { first = 'her', own = {} } = {}) {
   const words = clean(rec.words, rec.phrases); if (words.length < LEAST) return null;
-  const ls = lines(words).map((l, i) => own.lines?.[i] ? reword(l, own.lines[i]) : l), vs = verses(ls), who = turns(vs, first);
+  const ls = finale(lines(words), rec.dur).map((l, i) => own.lines?.[i] ? reword(l, own.lines[i]) : l), vs = verses(ls), who = turns(vs, first);
   const parts = vs.map((v, i) => ({ ...v, who: own.who?.[i] || who[i] })); ls.forEach((l, i) => { l.v = parts.findIndex(p => i >= p.from && i < p.to); l.who = parts[l.v].who; });
   // her voice comes and goes in the breath between two verses, never inside a word
   parts.forEach((p, i) => { const q = parts[i - 1], g = q ? p.a - q.b : 9; p.on = q ? p.a - Math.min(.3, Math.max(.02, g / 2)) : 0; if (q) q.off = p.on; }); parts.at(-1).off = Math.max(rec.dur || 0, parts.at(-1).b + 1);

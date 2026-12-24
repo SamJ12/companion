@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.27 · Closing Credits
+- Karaoke, the end of a song: the last words come a little earlier, so the music has room. A verse of only a few words at the end is left out. The music gets quieter, the screen stays dark, and credits come up like in the cinema: the song, who it is by, performed by you and her, and which duet this was.
+- Her dance comes to rest by itself: she dances on to a calm moment, slows down and settles into the way she stands. It no longer brakes hard.
+- She speaks once, on the last screen.
+- A tap during the credits goes straight to the last screen.
+- She knows which songs she can sing, which ones she is practising, and the duets you two have sung. Ask her.
+- Branch: beta-v6.13.27-closing-credits. To go back: V6.13.26.
+
 ## V6.13.26 · Steady Hand
 - Fixed: her arm trembled while she stood with the microphone at the song covers.
 - Branch: beta-v6.13.26-steady-hand. To go back: V6.13.25.

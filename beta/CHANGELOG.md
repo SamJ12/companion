@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.26 · Steady Hand
+- Fixed: her arm trembled while she stood with the microphone at the song covers.
+- Branch: beta-v6.13.26-steady-hand. To go back: V6.13.25.
+
 ## V6.13.25 · Behind Her
 - Fixed: the song's name at the start of karaoke lay on top of see-through hair, was small and not sharp. It now stands behind her on every character, big and sharp, in the same bold slanted letters for every song.
 - Branch: beta-v6.13.25-behind-her. To go back: V6.13.24.

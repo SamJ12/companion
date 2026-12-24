@@ -6,7 +6,7 @@
 //
 // karaoke-score.js: words -> lines -> verses -> turns.  karaoke-mic.js: the microphone in her hand.  Here: screen and show.
 import { duet, partAt, lineAt, countIn, LEAST, space, toLeft } from './karaoke-score.js?v=61323';
-import { createMic } from './karaoke-mic.js?v=61324';
+import { createMic } from './karaoke-mic.js?v=61326';
 import { createSign } from './karaoke-sign.js?v=61325';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

@@ -58,6 +58,9 @@ void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float part
     rest(v = true) { downTo = v ? 1 : 0; },   // she keeps it in her hand and lets the arm hang, or do what her movement does
     get look() { return want ? look : .15; }, set look(v) { look = v; },   // how much her head turns to you while she moves
     color(c) { if (ring) ring.glow.value.set(c); }, pulse(v = 1) { beat = Math.max(beat, v); },
+    // Before the next picture is worked out her fingers go back to where her own movement had them. Otherwise the parts that
+    // keep her arms out of her body see a closed hand in one picture and an open one in the next, and the arm trembles.
+    undo() { if (!kept) return; for (const [b, q] of kept) b.quaternion.copy(q); kept = null; },
     // once per picture, inside the engine's frame
     frame(dt) {
       if (!avatar.vrm || !want && on < .002) { if (on && kept) { for (const [b, q] of kept) b.quaternion.copy(q); kept = null; } on = 0; if (mesh) mesh.visible = false; return; }

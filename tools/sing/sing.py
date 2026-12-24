@@ -126,7 +126,7 @@ def main():
     S = Singer(a.__dict__['seed_vc'], ref); f = S.pitch(S.to16(torch.from_numpy(mono.copy())[None])); f = f[f > 1]
     if not len(f): raise Known('no-singing')
     # whole octaves only, so she stays in tune with the music. People sing about a third above their speaking voice.
-    octave = int(np.clip(round(float(np.log2(S.home * 1.35 / float(f.median())))), -2, 2))
+    octave = int(np.clip(round(float(np.log2(S.home * 1.35 / float(f.median())))), -1, 1))
     log(f'she speaks at {S.home:.0f} Hz, the song is sung at {float(f.median()):.0f} Hz: {octave:+d} octaves')
     out, X = np.zeros(len(song), 'float32'), int(.03 * SR)
     goes, quiet = pack(parts, 21), np.zeros(int(.2 * SR), 'float32')

@@ -23,7 +23,7 @@ import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
-import { create as danceFloor } from './dance-floor.js?v=61307';
+import { create as danceFloor } from './dance-floor.js?v=61400';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6104';
 import './smart-circles.js?v=6104';
@@ -296,7 +296,7 @@ async function launch() {
   {
     const cut=(from,to,after)=>{const i=code.indexOf(from),j=code.indexOf(to,i);if(i<0||j<0||code.indexOf(from,i+1)>=0)throw Error('Dance floor adapter: '+from.slice(0,40));code=code.slice(0,i)+after+code.slice(j)};
     cut('n.pick.addEventListener("click",G=>{let $=G.target.closest("[data-d]")','n.file.addEventListener("change"','');
-    cut('function E(V,q){let C=V.id+(V.p||"");','let z={},de=["#ff5fae"',`let betaDF=window.__betaDanceFloor({flow:()=>x,ui:()=>n,avatar:t,pat:gR,rnd:mR,hash:Z6,mmss:f,toast:i.toast,songs:m,best:c,count:()=>l.length,
+    cut('function E(V,q){let C=V.id+(V.p||"");','let z={},de=["#ff5fae"',`let betaDF=window.__betaDanceFloor({voice:i.voice,db:i.db,quiet:()=>i.musicOff(),music:()=>{document.body.classList.contains("dance")||i.musicOn()},flow:()=>x,ui:()=>n,avatar:t,pat:gR,rnd:mR,hash:Z6,mmss:f,toast:i.toast,songs:m,best:c,count:()=>l.length,
 cur:V=>V===undefined?a:(a=V),diff:V=>(V&&(o=V,i.store.set("rh_diff",V)),o),begin:V=>oe(V),leave:()=>{document.body.classList.contains("dance")?vt(!0):(K(),t.setStage(!1),t.setFraming(betaDF.view()))},unlock:()=>{i.voice.unlock();Q6(i.voice.ctx)},
 read:async(V,name,step)=>{const an=await W6(V,step);if(an.dur<20)throw new Error("short");an.clip=i2(an);const id=Date.now().toString(36);await i.db.put("rh:"+id,{name,blob:V,an});const song={id,name,bpm:an.bpm,dur:an.clip.len,feel:yR(an),at:Date.now()};l.push(song);i.store.set("rh_mine",l);return v(song)},
 erase:async song=>{await i.db.del("rh:"+song.uid);l=l.filter(item=>item.id!==song.uid);i.store.set("rh_mine",l);const scores=c();for(const key of Object.keys(scores))if(key.startsWith(song.id+":"))delete scores[key];i.store.set("rh_best",scores)}});
@@ -415,7 +415,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.9 · Open Kiss';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.14.0 · Sing Along';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

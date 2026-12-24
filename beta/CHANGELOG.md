@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.14.0 · Sing Along
+- Dance Floor, song picker: a Sing button next to Dance, on your own songs. She learns the song once in the background (the button shows how far she is), then a tap lets her sing it in her own voice over its music, with her mouth on the words. Tap again, swipe away or press Dance to stop.
+- How: the singer is taken out of the music and the same melody is sung in her voice, so timing and tune stay the song's own. Two tracks are kept, music and voice, each with its own volume, ready for the dance itself later.
+- Works with any voice service that has a key. Each voice learns a song for itself. Songs without a singer say so. The three built-in songs have no singer, so no button there.
+- One-time setup: a private GitHub repository "companion-songs" and a key for it. Songs never go into this public repository, and the copies are deleted when the song is on the phone.
+- Code: beta/singing.js, tools/sing, .github/workflows/learn-song.yml.
+- Branch: beta-v6.14.0-sing-along. To go back: V6.13.9.
+
 ## V6.13.9 · Open Kiss
 - After a dance, the two big kisses no longer need romance or a level, only your grade. Normal A or S and Hard B: close kiss. Hard A or S: grab kiss. Other B or better: blow kiss, as before.
 - Unchanged: at most one big kiss every 10 minutes (a blow kiss in between), only with characters marked as adult, never in family mode. Kisses in conversation keep their own rules.

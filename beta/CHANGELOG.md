@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.20 · Many Hands
+- Fixed: on GitHub's free private machines learning a song always broke off after the hook, because one machine alone ran out of memory. Now the song is split up and every piece of about 12 seconds has a machine of its own, all at the same time. The whole song comes at once, much sooner; the separate hook is gone.
+- If a machine still gives up, only the missing piece is done again, by itself.
+- Karaoke shelf: songs she doesn't know say so, with "Teach her this song". Songs where only the hook had arrived can be taught completely.
+- Branch: beta-v6.13.20-many-hands. To go back: V6.13.19.
+
 ## V6.13.19 · Duet
 - Karaoke, on the same songs as the Dance Floor: open it from the games menu, or tap Sing in the Dance Floor on a song she has learned. In the menu it has its own shelf with only your songs, and shows how many duets you two have sung. She sings a verse in her own voice, then it is yours: the music runs on and she holds the microphone out to you. What comes back (the chorus) and the last verse you sing together.
 - The words fill as they are sung, her lines on the left in the song's colour, yours on the right in white, together in the middle. Three dots in the song's beat count you in. A bar on top shows the whole duet.

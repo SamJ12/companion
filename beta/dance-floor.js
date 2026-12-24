@@ -15,8 +15,8 @@
 //
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
-import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61319';
-import { create as karaoke } from './karaoke.js?v=61319';
+import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61320';
+import { create as karaoke } from './karaoke.js?v=61320';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mm = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => mm.matches;
@@ -277,7 +277,7 @@ export function create(ctx) {
     const d = str.replace(/\D/g, ''); box.querySelectorAll('b').forEach((b, i) => { b.style.transitionDelay = i * 35 + 'ms'; b.style.transform = `translateY(${-d[i] * 10}%)`; }); box.setAttribute('aria-label', str);
   }
   function info() {
-    const c = C[X.cur]; if (!c) return; const s = c.s, lv = level(), b = s.add || c.busy || kmode ? null : bests(s)[lv], own = ctx.count(), key = [kmode, s.id, c.busy, c.step, lv, b?.s, b?.g, own].join('|'); if (key === shown) return; const was = E.info.dataset.m, mode = s.add ? 'add' : c.busy ? 'busy' : b ? 'score' : 'none'; shown = key; E.info.dataset.m = mode;
+    const c = C[X.cur]; if (!c) return; const s = c.s, lv = level(), b = s.add || c.busy || kmode ? null : bests(s)[lv], own = ctx.count(), key = [kmode, S.state(s.song).s, s.id, c.busy, c.step, lv, b?.s, b?.g, own].join('|'); if (key === shown) return; const was = E.info.dataset.m, mode = s.add ? 'add' : c.busy ? 'busy' : b ? 'score' : 'none'; shown = key; E.info.dataset.m = mode;
     if (mode === 'score') { const g = $(E.info, '.df-gr'); g.textContent = b.g; g.style.setProperty('--g', s.c[0]); digits(b.s); } else $(E.info, '.df-word').textContent = mode === 'add' ? `${own} of 30` : mode === 'busy' ? 'Listening' : 'No score yet';
     const cap = $(E.info, '.df-cap'); cap.textContent = mode === 'add' ? 'Your songs stay on this phone' : mode === 'busy' ? (c.step && c.step !== 'Listening' ? c.step : 'Hearing your song once') : mode === 'score' ? `Your best on ${LV[lv][1]}` : `Set your first on ${LV[lv][1]}`;
     if (!calm()) (was === mode && mode === 'score' ? [cap] : [$(E.info, '.df-hero'), cap]).forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 45, fill: 'backwards', easing: EASE }));
@@ -289,7 +289,7 @@ export function create(ctx) {
   function kinfo(c, q, go, cap) {
     const s = c.s, word = $(E.info, '.df-word'), on = !!s.mine && !c.busy, live = q.p !== undefined && q.s !== 'singing' && q.s !== 'opening'; E.mic.hidden = true; E.bin.classList.toggle('on', on); E.bin.tabIndex = on ? 0 : -1;
     if (s.add) { if (C.length === 1) { word.textContent = 'Add your first song'; cap.textContent = 'She learns to sing it with you'; } else cap.textContent = 'The same songs as on the Dance Floor'; return; } if (c.busy) return;
-    const T = { new: ['She doesn\'t know it yet', 'She needs about half an hour to learn it', 'Teach her'], silent: ['Nobody sings in this one', 'Pick a song with a singer', 'Sing'], learning: [`${Math.round((q.p || 0) * 100)}% learned`, learning(q), 'See how far she is'], ready: ['Ready to sing', q.hook ? 'She only managed the hook of this one' : 'Take turns, then sing together', q.hook ? 'Hear the hook' : 'Sing'], singing: ['The hook', 'Tap to stop', 'Stop'], opening: ['The hook', 'One moment', 'Stop'] }[live ? 'learning' : q.s] || ['', '', 'Sing'];
+    const T = { new: q.hook ? ['She only knows the hook', 'Teach her the rest, then sing it together', 'Teach her the whole song'] : ['She doesn\'t know this song yet', 'She needs about 15 minutes to learn it', 'Teach her this song'], silent: ['Nobody sings in this one', 'Pick a song with a singer', 'Sing'], learning: [`${Math.round((q.p || 0) * 100)}% learned`, learning(q), 'See how far she is'], ready: ['Ready to sing', 'Take turns, then sing together', 'Sing'], singing: ['The hook', 'Tap to stop', 'Stop'], opening: ['The hook', 'One moment', 'Stop'] }[live ? 'learning' : q.s] || ['', '', 'Sing'];
     word.textContent = T[0]; cap.textContent = T[1]; go.textContent = T[2]; go.disabled = q.s === 'silent';
   }
   // the Sing button: Sing, how far she is with learning it, or Stop
@@ -307,14 +307,14 @@ export function create(ctx) {
   let told = null;
   function learnSheet(show) {
     const f = E.learn; if (show !== undefined) { told = show ? song() : null; f.classList.toggle('on', !!show); if (show) f.style.setProperty('--c', C[X.cur].s.c[2]); } if (!told) return; const q = S.state(told), n = (document.querySelector('#cname')?.textContent || '').trim() || 'She', done = q.s === 'ready' && q.p === undefined && !q.hook, live = q.p !== undefined; if (!live && !done) { if (q.s !== 'singing' && q.s !== 'opening') learnSheet(false); return; }
-    $(f, 'h2').textContent = done ? `${n} knows ${told.title}` : `${n} is learning ${told.title}`; $(f, 'p').textContent = done ? 'Your duet is ready.' : q.near ? 'The song is on its way to her practice room. Keep the app open until it is there.' : q.hook ? 'She already knows the hook. The rest takes a while longer, so close the app if you like and come back later.' : 'This takes about half an hour. You can close the app and come back later, she keeps practising.';
+    $(f, 'h2').textContent = done ? `${n} knows ${told.title}` : `${n} is learning ${told.title}`; $(f, 'p').textContent = done ? 'Your duet is ready.' : q.near ? 'The song is on its way to her practice room. Keep the app open until it is there.' : 'This takes about 15 minutes. You can close the app and come back later, she keeps practising.';
     $(f, '.df-lbar b').textContent = Math.round((done ? 1 : q.p) * 100) + '%'; $(f, '.df-lbar span').textContent = done ? 'Ready' : q.text; $(f, '.df-lway i').style.setProperty('--p', done ? 1 : q.p); $(f, '[data-hook]').hidden = !q.hook; $(f, '[data-hook]').style.display = q.hook ? '' : 'none'; $(f, '.df-two').classList.toggle('one', !q.hook); $(f, '[data-later]').textContent = done ? 'Sing it now' : 'Okay'; f.dataset.done = done ? 1 : '';
   }
   function sing() {   // the duet: this shelf steps aside and comes back afterwards
     const c = C[X.cur], zoom = mine; if (!c || c.busy || c.s.add) return; learnSheet(false); S.stop(); E.root.classList.remove('on'); E.glow.classList.remove('on'); document.body.classList.add('dancepick');
     K.open(c.s.song, c.s.c, () => { A().setFraming('full'); open(); mine = zoom; });
   }
-  function singIt() { const s = song(); if (!s || L || P || starting || E.root.classList.contains('arriving')) return; if (S.state(s).hook && S.state(s).p !== undefined && S.state(s).s === 'ready') return learnSheet(true); const say = S.tap({ ...s, groove: { name: 'arms_hiphop', speed: tempo(s.bpm) } }); if (say === 'connect') keySheet(true); else if (say === 'learning') learnSheet(true); else if (say === 'karaoke') sing(); else if (say) ctx.toast(say, 5000); }
+  function singIt() { const s = song(); if (!s || L || P || starting || E.root.classList.contains('arriving')) return; const say = S.tap({ ...s, groove: { name: 'arms_hiphop', speed: tempo(s.bpm) } }); if (say === 'connect') keySheet(true); else if (say === 'learning') learnSheet(true); else if (say === 'karaoke') sing(); else if (say) ctx.toast(say, 5000); }
   const tempo = bpm => { let v = bpm / 86; while (v > 1.45) v /= 2; while (v < .7) v *= 2; return clamp(v, .85, 1.2); };
   // the first time you land on a song of yours it hops a little: it can be lifted
   function nudge() { const c = C[X.cur]; if (L || P || X.drag || starting || build >= 0 || !c?.s.mine || c.busy || !E.root.classList.contains('on')) return; const me = grab(c); let t = 0; me.step = dt => { t += dt / .62; me.y = 20 * Math.sin(Math.PI * Math.min(1, t)) ** 1.4; me.rx = me.y * .35; if (t >= 1) L = null; }; }

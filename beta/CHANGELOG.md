@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.21 · Fly Home
+- Games menu, closing: the cards fade and the objects glide in a gentle curve into the games badge, getting smaller on the way. The badge takes them in with one soft pulse. Under a second, and the app can be used meanwhile. Starting a game is unchanged.
+- With Reduce Motion, and on wide screens where the badge is outside the menu, it closes as before.
+- Branch: beta-v6.13.21-fly-home. To go back: V6.13.20.
+
 ## V6.13.20 · Many Hands
 - Fixed: on GitHub's free private machines learning a song always broke off after the hook, because one machine alone ran out of memory. Now the song is split up and every piece of about 12 seconds has a machine of its own, all at the same time. The whole song comes at once, much sooner; the separate hook is gone.
 - If a machine still gives up, only the missing piece is done again, by itself.

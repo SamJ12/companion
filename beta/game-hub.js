@@ -371,7 +371,26 @@ async function openMenu(byKey) {
     if (g.lip && o.lip[0] !== g.lip[0]) { const b = lips[i].querySelector('b'); b.textContent = o.lip[0]; setTimeout(() => roll(b, g.lip[0]), 1100); }
   });
 }
+/* ---------- closing: the objects glide home into the games badge ---------- */
+const fly = { on: false, t: 0, x: 0, y: 0, n: 0, end: 0 };
+function flyHome() {
+  const b = btn.querySelector('.gring')?.getBoundingClientRect(), c = inner.getBoundingClientRect(); if (!b?.width || b.right > c.right + 12) return false;   // on a wide screen the badge is outside the menu: close the plain way
+  fly.x = b.left + b.width / 2 - c.left; fly.y = b.top + b.height / 2 - c.top; fly.t = fly.n = 0; fly.on = true;
+  // the nearest leaves first, the others right behind it
+  const L = G.map((g, i) => { const s = slots[i].o; return { o: O[g.kind], r: Math.hypot(s[0] + offX(i) - fly.x, s[1] - fly.y) }; }).sort((a, b) => a.r - b.r);
+  L.forEach(({ o, r }, k) => { o.wait = k * .055; o.dur = .56 + Math.min(.14, r / 4000); o.hit = false; });
+  fly.end = Math.max(...L.map(({ o }) => o.wait + o.dur)) + .06; return true;
+}
+// the badge takes them in with one soft breath
+function gulp() { btn.querySelector('.gring')?.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', offset: .4 }, { transform: 'scale(1)' }], { duration: 460, easing: 'ease-in-out' }); }
 function closeMenu(then) {
+  if (fly.on) return;
+  if (!then && show.to && world && !calm.matches && open.v < .3 && hub.classList.contains('on') && O[G[0].kind].enter.v > .6 && flyHome()) {
+    after = null; show.to = 0; P = null; calmFor = 0; hub.setAttribute('aria-hidden', 'true'); btn.setAttribute('aria-expanded', 'false'); hub.style.pointerEvents = 'none';   // the app is yours again at once
+    document.body.classList.remove('ghub', 'ghlight'); veil(); const av = window.__av; if (av) av.paused = wasPaused;
+    setTimeout(() => { if (fly.on) closed(); }, 2500);   // should the pictures ever stop coming
+    return;
+  }
   if (!hub.classList.contains('on')) { then?.(); return; }
   after = then || null; show.to = 0; hub.setAttribute('aria-hidden', 'true'); btn.setAttribute('aria-expanded', 'false');
   O.forEach((o, k) => setTimeout(() => { if (!show.to) o.enter.to = 0; }, calm.matches ? 0 : k * 40));
@@ -380,6 +399,7 @@ function closeMenu(then) {
 }
 function closed() {
   if (show.to || !hub.classList.contains('on')) return;
+  fly.on = false; hub.style.pointerEvents = '';
   hub.classList.remove('on'); room.style.opacity = 0; cancelAnimationFrame(raf); raf = 0; refreshDot(); const f = after; after = null;
   if (f) { sleep(); f(); } else { if (hub.contains(document.activeElement)) btn.focus({ preventScroll: true }); clearTimeout(drop); drop = setTimeout(sleep, 120e3); }
 }
@@ -504,9 +524,9 @@ function paint(t) {
   // glass cards
   const away = clamp(p * 1.7);
   slots.forEach((s, i) => {
-    const o = O[G[i].kind], en = o.enter.v, pr = o.press.v, me = i === front, dx = offX(i), op = clamp(en * 1.6) * (1 - away), sc = (1 - pr * .018) * mix(1, me ? 1.03 : .93, p1) * mix(.94, 1, en), on = op > .004;
+    const o = O[G[i].kind], en = o.enter.v, pr = o.press.v, me = i === front, gl = fly.on ? ease(clamp((fly.t - i * .025) / .3)) : 0, dx = offX(i) + (fly.x - s.x - s.w / 2) * gl * .1, op = clamp(en * 1.6) * (1 - away) * (1 - gl), sc = (1 - gl * .16) * (1 - pr * .018) * mix(1, me ? 1.03 : .93, p1) * mix(.94, 1, en), on = op > .004;
     vis(backs[i], on); vis(lips[i], on); if (!on) return;
-    const tf = `perspective(900px) translate3d(${(dx + lx * 2.5).toFixed(2)}px,${((1 - en) * 70 + ly * 2.5).toFixed(2)}px,0) rotateX(${(-o.ty.v * 5.5).toFixed(2)}deg) rotateY(${(o.tx.v * 6.5).toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+    const tf = `perspective(900px) translate3d(${(dx + lx * 2.5).toFixed(2)}px,${((1 - en) * 70 + ly * 2.5 + (fly.y - s.y - s.h / 2) * gl * .1).toFixed(2)}px,0) rotateX(${(-o.ty.v * 5.5).toFixed(2)}deg) rotateY(${(o.tx.v * 6.5).toFixed(2)}deg) scale(${sc.toFixed(4)})`;
     for (const e of [backs[i], lips[i]]) { e.style.transform = tf; e.style.opacity = op.toFixed(3); }
     const shine = clamp(pr * .9 + (1 - en)).toFixed(2); if (shine !== '0.00' || backs[i].shone) { backs[i].style.setProperty('--sheen', (o.tx.v * 34 + (1 - en) * 60).toFixed(0) + '%'); backs[i].style.setProperty('--shine', shine); backs[i].shone = shine !== '0.00'; }
   });
@@ -532,26 +552,35 @@ function objects(t, p, p1, d, lx, ly, still, front) {
     const i = G.findIndex(g => g.kind === o.i), sh = o.it.shadow; if (i < 0) { o.it.g.visible = sh.visible = false; return; }
     const F = Fs[i], [sx, gy, gR] = slots[i].o, gx = sx + offX(i), k = i - pos.v, ak = Math.abs(k), near = 1 - clamp(ak), me = i === front, en = o.gone ? 1 : o.enter.v;   // the one that flew off for its game stays away: closing must not pull it back down
     const fx = F.x + Math.sign(k) * (1 - Math.exp(-ak * 1.5)) * W * .66, fR = F.R * mix(.5, o.i === 2 ? 1.1 : o.i === 4 ? 1.2 : 1, ease(near)), arc = me ? Math.sin(p1 * Math.PI) : 0, bob = Math.sin(t * .9 + i * 1.7) * still;
-    const R = Math.max(1, mix(gR, fR, p) * (1 + o.press.v * .045) * o.pulse.v * mix(.6, 1, clamp(en, 0, 1.1)) * (me ? 1 : 1 - Math.sin(p1 * Math.PI) * .6));
-    const x = mix(gx, fx, p) + lx * mix(5, 9, p1) + o.tx.v * 5, y = mix(gy, F.y + (1 - near) * F.R * .1, p) + ly * mix(5, 7, p1) + o.ty.v * 5 + bob * mix(1.3, 3.2, p1) - arc * 12 + (1 - en) * mix(150, H * .8, p1) + o.up.v;
+    let R = Math.max(1, mix(gR, fR, p) * (1 + o.press.v * .045) * o.pulse.v * mix(.6, 1, clamp(en, 0, 1.1)) * (me ? 1 : 1 - Math.sin(p1 * Math.PI) * .6));
+    let x = mix(gx, fx, p) + lx * mix(5, 9, p1) + o.tx.v * 5, y = mix(gy, F.y + (1 - near) * F.R * .1, p) + ly * mix(5, 7, p1) + o.ty.v * 5 + bob * mix(1.3, 3.2, p1) - arc * 12 + (1 - en) * mix(150, H * .8, p1) + o.up.v;
+    let f = 0;
+    if (fly.on) {   // a gentle curve to the badge; the object keeps its shape and only gets smaller, as if it moved away from you
+      f = clamp((fly.t - o.wait) / o.dur); const vx = x - fly.x, vy = y - fly.y, r = Math.hypot(vx, vy), a = Math.atan2(vy, vx), e = ease(f), left = 1 - e, turn = Math.max(0, Math.min(.5, 3.2 - a)) * e;
+      x = fly.x + Math.cos(a + turn) * r * left; y = fly.y + Math.sin(a + turn) * r * left; R = Math.max(.5, R * left ** .85);
+      if (f >= .9 && !o.hit) { o.hit = true; if (++fly.n === G.length) gulp(); }
+    }
     const z = R + o.press.v * 34 + arc * 70 + o.z.v - (1 - near) * 160 * p1; o.R = R;
     world.put(o.it, x, y, z, R); o.it.g.visible = !(o.gone && o.up.v < -H * .85) && en > .02 && (p1 < .5 || ak < 1.7);
     // rolls as it travels sideways, and makes one full turn on its way up
     const q = o.it.g.quaternion; q.copy(o.q); if (me && p1 > 0 && p1 < 1) q.premultiply(qa.setFromAxisAngle(Y, ease(p1) * 6.2832));
     if (p1 > .01) q.premultiply(o.i === 0 ? qa.setFromAxisAngle(Z, -k * p1 * 2.4) : qa.setFromAxisAngle(Y, k * p1 * 1.1));
     q.premultiply(qa.setFromAxisAngle(X, ly * .07)).premultiply(qa.setFromAxisAngle(Y, lx * .1));
+    if (f > 0) q.premultiply(qa.setFromAxisAngle(Y, ease(f) * 1.5)); if (fly.on && o.hit) o.it.g.visible = false;   // a slow turn on the way
     world.dim(o.it, +mix(1, mix(.16, .92, ease(near)), d * p1).toFixed(3));
     const high = clamp((z - R) / 120, -.4, 1), gone = clamp(1 - Math.abs(o.up.v) / (H * .4)); sh.visible = o.it.g.visible;
     sh.position.set(x - W / 2 + mix(R * .06, 0, p1), H / 2 - y - mix(R * (.34 + high * .3), R * 1.2 + bob * 3, p1), mix(-4, -40, p1)); sh.scale.set(R * mix(1.28 + high * .3, 1.05 - high * .2, p1), R * mix(1.22 + high * .3, .15, p1), 1);
-    sh.material.opacity = clamp(en) * gone * mix(mix(.42, .8, d) - high * .16, mix(.34, .95, d) * near, p1); sh.material.color.copy(shL).lerp(shD, d);
+    sh.material.opacity = clamp(en) * gone * (1 - clamp(f * 3)) * mix(mix(.42, .8, d) - high * .16, mix(.34, .95, d) * near, p1); sh.material.color.copy(shL).lerp(shD, d);
   });
-  glint.v = Math.min(glint.v, 2.2); world.throwLight(O[1].it, O[1].R, clamp(glint.v * .8 + (1 - clamp(Math.abs(dg - pos.v) * 1.6)) * p1 * .75) * clamp(O[1].enter.v), d > .5);
+  glint.v = Math.min(glint.v, 2.2); world.throwLight(O[1].it, O[1].R, clamp(glint.v * .8 + (1 - clamp(Math.abs(dg - pos.v) * 1.6)) * p1 * .75) * clamp(O[1].enter.v) * (fly.on ? 1 - clamp(fly.t * 3) : 1), d > .5);
   const kg = G.findIndex(g => g.id === 'karaoke'), vo = clamp(voice.v * .9 + (1 - clamp(Math.abs(kg - pos.v) * 1.6)) * p1 * (.42 + .16 * Math.sin(t * 5.2) * still)); voice.v = Math.min(voice.v, 1.6);
-  O[4].it.loud(clamp(vo + .08)); world.hum(O[4].it, O[4].R, vo * clamp(O[4].enter.v), t * (still || .0001) + .4, d > .5);
+  O[4].it.loud(clamp(vo + .08)); world.hum(O[4].it, O[4].R, vo * clamp(O[4].enter.v) * (fly.on ? 1 - clamp(fly.t * 3) : 1), t * (still || .0001) + .4, d > .5);
   world.draw();
 }
-function step(dt, t) { if (calm.matches) for (const s of springs) if (!s.held) s.set(s.to); const n = Math.max(1, Math.ceil(dt / .004)); for (let k = 0; k < n; k++) physics(dt / n); if (slots.length) paint(t); }
-const still = () => !P && springs.every(s => !s.held && Math.abs(s.to - s.v) < .002 && Math.abs(s.d) < .01) && O.every(o => !o.w || o.w.lengthSq() < .02);
+function step(dt, t) {
+  if (fly.on && (fly.t += dt) > fly.end) return closed();
+  if (calm.matches) for (const s of springs) if (!s.held) s.set(s.to); const n = Math.max(1, Math.ceil(dt / .004)); for (let k = 0; k < n; k++) physics(dt / n); if (slots.length) paint(t); }
+const still = () => !P && !fly.on && springs.every(s => !s.held && Math.abs(s.to - s.v) < .002 && Math.abs(s.d) < .01) && O.every(o => !o.w || o.w.lengthSq() < .02);
 function frame(ms) {
   raf = requestAnimationFrame(frame); const t = ms / 1000;
   // nothing is moving but the slow floating: 30 pictures a second are plenty, and the phone stays cool
@@ -575,6 +604,7 @@ function install() {
   document.addEventListener('click', e => {
     if (!e.target.closest?.('#gplay')) return;
     e.stopImmediatePropagation(); e.preventDefault();
+    if (fly.on) closed();   // tapped again while they were still on their way: straight back in
     hub.classList.contains('on') ? closeMenu() : openMenu(e.detail === 0);
   }, true);
   btn.addEventListener('pointerdown', () => { load(); }, { passive: true });

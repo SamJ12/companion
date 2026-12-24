@@ -25,7 +25,11 @@ jobs:
           mkdir /tmp/t; X=/tmp/seed-vc/examples
           /tmp/v/bin/python tools/sing/testsong.py "$X/source/Wiz Khalifa,Charlie Puth - See You Again [vocals]_[cut_28sec].wav" /tmp/t/a.wav
           /tmp/v/bin/python tools/sing/testsong.py none /tmp/t/b.wav
-      - name: Male singer, her voice
-        run: taskset -c 0,1 /tmp/v/bin/python tools/sing/sing.py --song /tmp/t/a.wav --voice /tmp/seed-vc/examples/reference/s1p1.wav --out /tmp/t/a --seed-vc /tmp/seed-vc && /tmp/v/bin/python tools/sing/check.py /tmp/t/a /tmp/t/a_true.wav /tmp/seed-vc/examples/reference/s1p1.wav
+      - name: Settings compared (4 processors)
+        env: { OMP_NUM_THREADS: 4 }
+        run: |
+          lscpu | grep -E 'Model name|Flags' | grep -oE 'Model name.*|avx512[a-z_0-9]*|amx[a-z_0-9]*|avx2' | tr '\n' ' '
+          V=/tmp/seed-vc/examples/reference/s1p1.wav
+          for s in "8 .7" "14 .7" "14 0" "25 .7"; do set -- $s; echo "=== steps $1 cfg $2"; /tmp/v/bin/python tools/sing/sing.py --song /tmp/t/a.wav --voice $V --out /tmp/t/a --seed-vc /tmp/seed-vc --steps $1 --cfg $2 2>&1 | grep -E '^\[|Error'; /tmp/v/bin/python tools/sing/check.py /tmp/t/a /tmp/t/a_true.wav $V 2>&1 | grep -vE 'Warn|warn'; done
       - name: Music without a singer
         run: taskset -c 0,1 /tmp/v/bin/python tools/sing/sing.py --song /tmp/t/b.wav --voice /tmp/seed-vc/examples/reference/s1p1.wav --out /tmp/t/b --seed-vc /tmp/seed-vc && /tmp/v/bin/python tools/sing/check.py /tmp/t/b /tmp/t/b_true.wav x no-singing

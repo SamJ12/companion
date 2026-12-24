@@ -11,6 +11,9 @@ p, q = f(v), f(t); ok = np.isfinite(p) & np.isfinite(q); cents = 1200 * np.log2(
 gap = np.ones(len(v), bool)
 for s, e in j['phrases']: gap[int(s * sr) - 2000:int(e * sr) + 2000] = False
 print('noise between phrases: %.5f' % (np.sqrt(np.mean(v[gap] ** 2)) if gap.any() else 0), 'peaks', np.abs(v).max(), np.abs(m).max(), 'first word', j['words'][:1])
+import difflib, sing
+try: mine = ' '.join(w[0] for w in sing.words(v.astype('float32'))).lower(); print('words kept: %.0f%%' % (100 * difflib.SequenceMatcher(None, mine.split(), ' '.join(w[0] for w in j['words']).lower().split()).ratio()))
+except Exception as e: print('words check failed', repr(e))
 from resemblyzer import VoiceEncoder, preprocess_wav
 E_ = VoiceEncoder('cpu'); emb = lambda x, r: E_.embed_utterance(preprocess_wav(x.astype('float32'), source_sr=r)); r, rs = librosa.load(ref, sr=None); R = emb(r, rs)
 print('voice: like her %.2f (the original singer is %.2f)' % (emb(v, sr) @ R, emb(t, sr) @ R))

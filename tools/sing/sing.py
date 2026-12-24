@@ -43,6 +43,15 @@ def phrases(x, longest):
     return [(a * 441, min(len(x), b * 441)) for a, b in out]
 
 
+def pack(parts, most):
+    """Several phrases are sung in one go: every go costs the time of hearing her sample again."""
+    out = []
+    for s, e in parts:
+        if out and sum(b - a for a, b in out[-1]) + e - s <= most * SR: out[-1].append((s, e))
+        else: out.append([(s, e)])
+    return out
+
+
 def split(song):
     import torch
     from demucs.apply import apply_model
@@ -73,13 +82,13 @@ class Singer:
 
     def pitch(self, x16): return self.torch.from_numpy(self.f0(x16[0], thred=.03)).float()[None]
 
-    def sing(self, x, octave, steps, seed):
+    def sing(self, x, octave, steps, cfg, seed):
         torch = self.torch; s = torch.from_numpy(x.copy()).float()[None]; s16 = self.to16(s)
         with torch.no_grad():
             f = self.pitch(s16); f = torch.where(f > 1, f * 2. ** octave, f); mel = self.mel(s)
             cond = self.model.length_regulator(self.sem(s16), ylens=torch.LongTensor([mel.size(2)]), n_quantizers=3, f0=f)[0]
             both = torch.cat([self.prompt, cond], 1); torch.manual_seed(seed)
-            y = self.model.cfm.inference(both, torch.LongTensor([both.size(1)]), self.rmel, self.style, None, steps, inference_cfg_rate=.7)
+            y = self.model.cfm.inference(both, torch.LongTensor([both.size(1)]), self.rmel, self.style, None, steps, inference_cfg_rate=cfg)
             y = self.voc(y[:, :, self.rmel.size(-1):].float()).squeeze().numpy()
         return np.pad(y, (0, max(0, len(x) - len(y))))[:len(x)]
 
@@ -103,10 +112,10 @@ def words(voice):
 def main():
     import librosa, soundfile as sf, torch
     p = argparse.ArgumentParser(); [p.add_argument('--' + k, required=True) for k in ('song', 'voice', 'out', 'seed-vc')]
-    p.add_argument('--steps', type=int, default=25); a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
+    p.add_argument('--steps', type=int, default=12); p.add_argument('--cfg', type=float, default=.7); a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
     song, sr = sf.read(a.song, always_2d=True, dtype='float32'); song = song[:, :2] if song.shape[1] > 1 else np.repeat(song, 2, 1)
     if sr != SR: raise Known('bad-audio')
-    ref = librosa.load(a.voice, sr=SR)[0]; ref = librosa.effects.trim(ref, top_db=35)[0][:SR * 12]
+    ref = librosa.load(a.voice, sr=SR)[0]; ref = librosa.effects.trim(ref, top_db=35)[0][:SR * 8]
     if not 10 * SR <= len(song) <= 100 * SR or not np.isfinite(song).all(): raise Known('bad-audio')
     if len(ref) < 3 * SR: raise Known('bad-voice')
     log(f'song {len(song) / SR:.1f}s, her voice {len(ref) / SR:.1f}s, {torch.get_num_threads()} threads')
@@ -120,11 +129,14 @@ def main():
     octave = int(np.clip(round(float(np.log2(S.home * 1.35 / float(f.median())))), -2, 2))
     log(f'she speaks at {S.home:.0f} Hz, the song is sung at {float(f.median()):.0f} Hz: {octave:+d} octaves')
     out, X = np.zeros(len(song), 'float32'), int(.03 * SR)
-    for i, (s, e) in enumerate(parts):
-        s1, e1 = max(0, s - X // 2), min(len(mono), e + X // 2); src = mono[s1:e1]; y = S.sing(src, octave, a.steps, 7 + i)
-        y = y * np.clip(np.sqrt((src ** 2).mean()) / (np.sqrt((y ** 2).mean()) + 1e-6), 0, 4)
-        r = np.linspace(0, 1, X, dtype='float32'); y[:X] *= r; y[-X:] *= r[::-1]; out[s1:e1] += y
-        log(f'phrase {i + 1}/{len(parts)}: {(e - s) / SR:.1f}s')
+    goes, quiet = pack(parts, 21), np.zeros(int(.2 * SR), 'float32')
+    for i, go in enumerate(goes):
+        at = [(max(0, s - X // 2), min(len(mono), e + X // 2)) for s, e in go]
+        y = S.sing(np.concatenate([q for s, e in at for q in (mono[s:e], quiet)]), octave, a.steps, a.cfg, 7 + i); o = 0
+        for s, e in at:
+            z, src = y[o:o + e - s].copy(), mono[s:e]; o += e - s + len(quiet); r = np.linspace(0, 1, X, dtype='float32')
+            z *= np.clip(np.sqrt((src ** 2).mean()) / (np.sqrt((z ** 2).mean()) + 1e-6), 0, 4); z[:X] *= r; z[-X:] *= r[::-1]; out[s:e] += z
+        log(f'sung {i + 1}/{len(goes)}: {len(y) / SR:.1f}s')
     out *= min(1, .97 / (np.abs(out).max() + 1e-6)); peak = max(1, np.abs(music).max() / .99)   # both turned down together, or the balance changes
     sf.write(f'{a.out}/music.flac', music / peak, SR, subtype='PCM_16'); sf.write(f'{a.out}/voice.flac', out / peak, SR, subtype='PCM_16')
     try: w = words(mono)

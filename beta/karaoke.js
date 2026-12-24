@@ -28,7 +28,7 @@ body.karaoke :is(#caption,#chips){opacity:0!important;pointer-events:none!import
 #kara:not([data-m=play]) .k-hold{opacity:0;pointer-events:none}
 /* the words */
 #kara .k-ly{position:absolute;left:0;right:0;bottom:0;height:47%;overflow:hidden;opacity:0;transition:opacity .4s;pointer-events:none;-webkit-mask:linear-gradient(180deg,transparent 0,#000 15%,#000 72%,transparent 97%);mask:linear-gradient(180deg,transparent 0,#000 15%,#000 72%,transparent 97%)}#kara[data-m=play] .k-ly{opacity:1}
-#kara .k-in{position:absolute;left:24px;right:24px;top:0;will-change:transform}
+#kara .k-in{position:absolute;left:24px;right:24px;top:0;max-width:600px;margin:0 auto;will-change:transform}
 #kara .k-l{font-size:var(--fs,29px);line-height:1.16;font-weight:700;letter-spacing:-.028em;padding:7px 0;text-wrap:balance;overflow-wrap:anywhere;color:#fff;opacity:.36;transform:scale(.86);transition:opacity .45s ease,transform .6s ${EASE}}
 #kara .her{text-align:left;transform-origin:0 50%}#kara .you{text-align:right;transform-origin:100% 50%}#kara .both{text-align:center;transform-origin:50% 50%}
 #kara .k-l.her{padding-right:12%}#kara .k-l.you{padding-left:12%}#kara .k-l.was{opacity:.16}#kara .k-l.now{opacity:1;transform:none}
@@ -98,7 +98,7 @@ export function create(ctx) {
   async function open(song, look, back) {
     mount(); const me = ++seq; ctx.unlock(); G = { song, look, back, D: null, o: null, beat: 60 / (song.bpm || 100), off: 0 }; E.r.style.setProperty('--her', tint(look[2])); E.r.style.setProperty('--deep', look[0]); go('load'); E.r.dataset.w = ''; E.r.classList.remove('book'); E.r.classList.add('on'); document.body.classList.add('karaoke'); E.turn.className = 'k-turn';
     A.setFraming('upper'); A.setLift?.(0, 1); try { mic ||= createMic(A); window.__karaoke = mic; mic.show(look[0]); } catch (e) { console.warn('Karaoke microphone', e); }
-    let o; try { const [a, rec] = await Promise.all([S.open(song), ctx.db.get('rh:' + song.uid).catch(() => null)]); o = a; const an = rec?.an, c = an?.clip; if (an?.bpm) { const bar = 240 / an.bpm; G.beat = 60 / an.bpm; G.off = c?.s > 0 ? ((an.off - c.s) % bar + bar) % bar : an.off || 0; } }
+    let o; try { const [a, rec] = await Promise.all([S.open(song), ctx.db.get('rh:' + song.uid).catch(() => null)]); if (seq !== me) return; o = a; const an = rec?.an, c = an?.clip; if (an?.bpm) { const bar = 240 / an.bpm; G.beat = 60 / an.bpm; G.off = c?.s > 0 ? ((an.off - c.s) % bar + bar) % bar : an.off || 0; } }
     catch (e) { console.warn('Karaoke', e); if (seq === me) { S.lost(song); close(); } return; }
     if (seq !== me) return; G.o = o; if (!build()) { ctx.toast('I can\'t make out the words of this song, so there is nothing to sing along to.', 5000); return close(); }
     G.P = S.player(o); idle(); go('lobby');

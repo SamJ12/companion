@@ -1,4 +1,4 @@
-// V6.13.3 · Curtain Call (first made as V6.13.2 · Record Shelf): the Dance Floor's song picker and its results screen.
+// V6.13.10 · Never Flat (V6.13.3 · Curtain Call, first made as V6.13.2 · Record Shelf): the Dance Floor's song picker and its results screen.
 //
 // Picker: the engine's Cover Flow (same movement), redrawn as record sleeves. Every sleeve carries its name in a face that
 // fits how the song sounds. Your best score sits underneath. Your own songs can be pulled up: the cover leans with your
@@ -172,9 +172,11 @@ export function create(ctx) {
     e.innerHTML = `<canvas class="a" width="1" height="1"></canvas>${s.add ? '<svg class="df-plus" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9v22M9 20h22"/></svg>' : ''}<canvas class="df-bk" width="1" height="1"></canvas><div class="df-sh"></div><u></u>`; r.innerHTML = '<canvas width="1" height="1"></canvas>';
     return { s, e, r, a: $(e, '.a'), sh: $(e, '.df-sh'), u: $(e, 'u'), off: 0, v: 0, hold: 0, sc: 1, scv: 0, press: 1, spin: 0, back: false, drawn: false };
   }
+  // V6.13.10: a sleeve is out of the picture until place() has given it its spot in 3D; nothing else may show one
+  const tuck = c => { c.hid = true; c.e.style.display = c.r.style.display = 'none'; };
   const draw = c => { paint(c.a, c.s); mirror(c.r.firstChild, c.a); c.drawn = true; };
   const free = c => { for (const q of [c.a, c.r.firstChild, $(c.e, '.df-bk')]) q.width = q.height = 1; c.drawn = false; };
-  const put = (c, i) => { C.splice(i, 0, c); E.fl.append(c.r, c.e); X.n = C.length; };
+  const put = (c, i) => { tuck(c); C.splice(i, 0, c); E.fl.append(c.r, c.e); X.n = C.length; };
   // only the covers near the middle are kept painted (a phone has little memory for pictures); a new one at most every frame
   function tend() { let got = null, d = 9; C.forEach((c, i) => { const o = Math.abs(i - X.pos); if (!c.drawn && o < 8 && o < d) { d = o; got = c; } else if (c.drawn && o > 11 && !c.busy) free(c); }); if (got) draw(got); }
 
@@ -193,18 +195,20 @@ export function create(ctx) {
   /* ---------- where everything stands ---------- */
   // The shelf builds itself: the covers sweep in from the right, fast and then slower, one just after the other. Those that
   // belong on the left swing open as they pass the middle; the chosen one lands last with a small breath.
-  let build = 0, away = 0;   // build: seconds since the sweep began (0 = waiting for the pictures, -1 = standing); away: 0..1, a song was chosen
-  const LAG = .1, SWEEP = 1.35, order = i => { const from = Math.max(0, Math.round(X.pos) - 6), k = i - from, mid = Math.round(X.pos) - from; return k < mid ? k : k === mid ? mid + .8 : mid + .3 + (k - mid) * .8; };
+  // It only starts once she is on stage and moving smoothly (or after CALMEST seconds on a phone that stays slow).
+  let build = 0, away = 0, held = 0, even = 0;   // held: seconds waited so far; even: smooth pictures in a row; build: seconds since the sweep began (0 = waiting for the pictures, -1 = standing); away: 0..1, a song was chosen
+  const CALMEST = 1.5, LAG = .1, SWEEP = 1.35, order = i => { const from = Math.max(0, Math.round(X.pos) - 6), k = i - from, mid = Math.round(X.pos) - from; return k < mid ? k : k === mid ? mid + .8 : mid + .3 + (k - mid) * .8; };
   const arrived = i => build < 0 ? 1 : build === 0 ? 0 : (u => u >= 1 ? 1 : (1 - 2 ** (-9 * u)) / (1 - 2 ** -9))(clamp((build - order(i) * LAG) / SWEEP));
-  function building(dt) {
+  function building(dt, real) {
     if (build < 0) return; const near = C.filter((c, i) => Math.abs(i - X.pos) < 7); if (build === 0 && near.some(c => !c.drawn && !c.busy)) return;
+    if (build === 0) { held += real; even = real > 0 && real < .045 ? even + 1 : 0; if (even < 4 && held < CALMEST) return; if (calm()) { build = -1; E.root.classList.remove('arriving'); return; } }
     const was = build, last = order(Math.round(X.pos)) * LAG; build += Math.max(dt, .001); if (was < last + .75 && build >= last + .75) { const c = C[Math.round(X.pos)]; if (c) c.scv = .75; buzz(6); }
     if (build > last + .5) E.root.classList.remove('arriving'); if (build > (near.length + 1) * LAG + SWEEP) build = -1;
   }
   function place() {
     const k = CS / 200;
     C.forEach((c, i) => {
-      const come = arrived(i), late = 1 - come, o = i - X.pos + c.off + late * 3.2, far0 = come === 0 || Math.abs(i - X.pos + c.off) > 6.6, m = L?.c === c ? L : null; if (far0 !== c.hid) { c.hid = far0; c.e.style.display = c.r.style.display = far0 ? 'none' : ''; } if (far0) return;
+      const come = arrived(i), late = 1 - come, o = i - X.pos + c.off + late * 3.2, far0 = come === 0 || c.a.width < 2 || Math.abs(i - X.pos + c.off) > 6.6, m = L?.c === c ? L : null; if (far0 !== c.hid) { c.hid = far0; c.e.style.display = c.r.style.display = far0 ? 'none' : ''; } if (far0) return;
       const a = clamp(o, -1, 1), far = o - a, dark = L && !m ? L.dim * .8 : 0, x = (a * 112 + far * 38) * k + (m?.x || 0) + late * W * .85 + (away && Math.abs(i - X.pos) > .5 ? Math.sign(i - X.pos) * away * away * W * .8 : 0), z = -Math.abs(a) * 150 - Math.abs(far) * 14 - late * 130, y = m?.y || 0, s = (m?.s ?? 1) * c.sc, ry = -a * 64 + (m?.rot || 0) + c.spin - late * 22, zi = m ? 200 : 100 - Math.round(Math.abs(o) * 10);
       c.e.style.transform = `translate3d(${x.toFixed(1)}px,${(-y).toFixed(1)}px,${(z + (m ? 70 * clamp(y / 60) : 0)).toFixed(1)}px) rotateX(${(m?.rx || 0).toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${(m?.tilt || 0).toFixed(1)}deg) scale(${s.toFixed(3)})`;
       c.e.style.zIndex = zi; c.e.style.opacity = m?.op ?? 1; c.u.style.opacity = (1 - (1 - Math.min(.5, Math.abs(o) * .32)) * (1 - dark)).toFixed(2);
@@ -218,7 +222,7 @@ export function create(ctx) {
     const c = clamp(Math.round(X.pos), 0, C.length - 1); if (c !== X.cur) { X.cur = c; ctx.cur(c); info(); }
   }
   function tick(now) {
-    if (!E.root.classList.contains('on')) { raf = 0; return; } raf = requestAnimationFrame(tick); const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; tend(); building(dt); if (starting) away = Math.min(1, away + dt / .3);
+    if (!E.root.classList.contains('on')) { raf = 0; return; } raf = requestAnimationFrame(tick); const real = (now - (last || now)) / 1000, dt = Math.min(.05, real); last = now; tend(); building(dt, real); if (starting) away = Math.min(1, away + dt / .3);
     if (!X.drag && !L) { X.vel += (-90 * (X.pos - X.target) - 18 * X.vel) * dt; X.pos += X.vel * dt; if (Math.abs(X.pos - X.target) < 1e-4 && Math.abs(X.vel) < 1e-3) { X.pos = X.target; X.vel = 0; } }
     for (const c of C) { for (let n = 0; n < 3; n++) { const h = dt / 3; if (c.hold > 0) c.hold -= h; else if (c.off || c.v) { c.v += (-150 * c.off - 14.5 * c.v) * h; c.off += c.v * h; if (Math.abs(c.off) < 5e-4 && Math.abs(c.v) < 5e-3) c.off = c.v = 0; } c.scv += (-420 * (c.sc - c.press) - 24 * c.scv) * h; c.sc += c.scv * h; } if (c.spin) { c.spin *= Math.exp(-7 * dt); if (Math.abs(c.spin) < .2) c.spin = 0; } }
     if (L) L.step?.(dt); place(); light(dt); sparks(dt);
@@ -287,7 +291,7 @@ export function create(ctx) {
     $(E.end, '.df-photo').addEventListener('click', () => { const w = E.end.classList.toggle('wide'), p = $(E.end, '.df-photo'); p.style.transform = w ? `translateY(${Math.round((innerHeight - p.offsetHeight) / 2)}px)` : ''; });
   }
   function press() {
-    const c = C[Math.round(X.pos)]; if (!c || c.busy || L || starting || !E.root.classList.contains('on')) return;
+    const c = C[Math.round(X.pos)]; if (!c || c.busy || L || starting || build === 0 || !E.root.classList.contains('on')) return;
     if (c.s.add) { if (ctx.count() >= 30) return ctx.toast('Your dance list is full (30 songs). Remove one first.'); if (pending) return ctx.toast('One moment, I\'m still listening to your last song.'); E.file.value = ''; E.file.click(); return; }
     ctx.unlock();   // inside your tap: lets your own song play on iPhone
     starting = true; c.press = 1.12; build = -1; E.root.classList.add('going'); setTimeout(() => { starting = false; c.press = 1; ctx.begin(c.s.song); }, 320);
@@ -338,7 +342,7 @@ export function create(ctx) {
   /* ---------- in and out ---------- */
   let mine = 'upper';   // the zoom you had before
   function open() {
-    mount(); E.end.classList.remove('on', 'wide'); L = P = null; starting = false; away = 0; build = calm() ? -1 : 0; E.root.classList.remove('asking', 'lifting', 'going'); E.root.classList.toggle('arriving', build === 0);
+    mount(); E.end.classList.remove('on', 'wide'); L = P = null; starting = false; away = 0; build = held = even = 0; E.root.classList.remove('asking', 'lifting', 'going'); E.root.classList.add('arriving'); C.forEach(tuck);
     if (!pending) { C.forEach(c => { free(c); c.e.remove(); c.r.remove(); }); C = []; const all = ctx.songs().map(wrap); [...all, ADD].forEach((s, i) => put(make(s), i)); X.pos = X.target = clamp(ctx.cur(), 0, all.length); }
     X.vel = 0; X.cur = -1; X.drag = false; shown = ''; washed = ''; const near = C[Math.round(X.pos)].s;
     A().setStage(true, near.c[0], 'spotlight'); if (A().framing !== 'full' && !document.body.classList.contains('dance')) mine = A().framing; else if (!document.body.classList.contains('dance')) mine = 'full'; A().setFraming('full'); document.body.classList.add('dancepick'); E.root.classList.add('on'); E.glow.classList.add('on'); layout(); last = 0;

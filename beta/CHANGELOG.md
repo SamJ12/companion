@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.10 · Never Flat
+- Song picker: the covers no longer show flat for a moment when the phone is slow. Before, they were already on screen while their lettering was still loading, before they had their place in 3D.
+- Now she comes first. The covers stay out of the picture until they are painted and she moves smoothly (at most 1.5 seconds after the lettering is there), then they sweep in from the right, in 3D from the first moment. A cover that isn't painted yet is never shown.
+- Branch: beta-v6.13.10-never-flat. To go back: V6.13.9.
+
 ## V6.13.9 · Open Kiss
 - After a dance, the two big kisses no longer need romance or a level, only your grade. Normal A or S and Hard B: close kiss. Hard A or S: grab kiss. Other B or better: blow kiss, as before.
 - Unchanged: at most one big kiss every 10 minutes (a blow kiss in between), only with characters marked as adult, never in family mode. Kisses in conversation keep their own rules.

@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## Next version · Curtain Call for two (not released, number follows)
+- Karaoke, the end of a song: the last note rings out while she comes to a stop, the microphone goes down, the camera opens up and she takes a bow with confetti. As she rises it comes close again, she looks at you and says her line. Tap to skip it.
+- She no longer dances without music: before the song, while paused and afterwards she stands relaxed, the microphone at her side.
+- Branch: karaoke-ending.
+
 ## V6.13.20 · Many Hands
 - Fixed: on GitHub's free private machines learning a song always broke off after the hook, because one machine alone ran out of memory. Now the song is split up and every piece of about 12 seconds has a machine of its own, all at the same time. The whole song comes at once, much sooner; the separate hook is gone.
 - If a machine still gives up, only the missing piece is done again, by itself.

@@ -16,7 +16,7 @@
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
 import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61320';
-import { create as karaoke } from './karaoke.js?v=61320';
+import { create as karaoke } from './karaoke.js?v=61321';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mm = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => mm.matches;

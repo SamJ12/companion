@@ -23,7 +23,7 @@ import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
-import { create as danceFloor } from './dance-floor.js?v=61320';
+import { create as danceFloor } from './dance-floor.js?v=61321';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6104';
 import './smart-circles.js?v=6104';
@@ -31,7 +31,7 @@ import './cloth-cover.js?v=6200';
 import './classic-boost.js?v=61308';
 import './smart-jiggle.js?v=61204';
 import './hero-keep.js?v=689';
-import './text-motion.js?v=61014';
+import './text-motion.js?v=61321';
 import './pool-host.js?v=61314';
 import './smart-bubbles.js?v=61205';
 import * as liveFace from './live-face.js?v=6130';
@@ -274,7 +274,7 @@ async function launch() {
   replace(',x=Math.abs(p),w=x<.9?1:x>1.3?0:1-(x-.9)/.4,E=(T,I)=>Math.max(-I,Math.min(I,T)),S=(E(p,.52)-m)*d*w,R=(E(v,.3)-b)*d*w,k=1-Math.exp(-e*3.2);if(s.y+=(E(S,.7)-s.y)*k,s.p+=(E(R,.4)-s.p)*k,Math.abs(s.y)<1e-4&&Math.abs(s.p)<1e-4)return;',
     ';a.set(0,1,0).applyQuaternion(f);betaBody.track(this,e,s,p,v,m,b,d,Math.atan2(-a.x,a.y));if(Math.abs(s.y)+Math.abs(s.p)+Math.abs(s.r)<1e-6)return;');
   replace('new gn(-s.p*I,s.y*I,0,"YXZ")','new gn(-s.p*I,s.y*I,s.r*I,"YXZ")');
-  replace('this.performing&&(d=.15),(this.kickCam','this.flow&&!this.studioDraft&&(d*=.68),this.performing&&(d=window.__karaoke?.65:.15),(this.kickCam');
+  replace('this.performing&&(d=.15),(this.kickCam','this.flow&&!this.studioDraft&&(d*=.68),this.performing&&(d=window.__karaoke?.look??.15),(this.kickCam');
   replace('s=t?.5:r?n?2.3:1.9:n?1.3:1.15','s=t?.5:r?n?2.3:1.9:n?(this.flow?Math.min(1.86,Math.max(1.53,e*1.12)):1.3):1.15');
   replace('queueTalk(e){this.nextTalk=e', 'queueTalk(e){if(this.flow)return;this.nextTalk=e');
   replace('this.emotion=e,this.intensity=t,!this.clips','this.emotion=e,this.intensity=t,this.flow||!this.clips');

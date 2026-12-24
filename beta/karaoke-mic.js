@@ -8,7 +8,7 @@ const FINGERS = ['Index', 'Middle', 'Ring', 'Little'], JOINTS = ['Proximal', 'In
 export function createMic(avatar) {
   const V3 = avatar.camera.position.constructor, Q4 = avatar.camera.quaternion.constructor, M4 = avatar.camera.matrix.constructor, V = () => new V3(), Q = () => new Q4();
   const t = { S: V(), E: V(), W: V(), head: V(), hq: Q(), root: Q(), up: V(), fwd: V(), right: V(), mouth: V(), cam: V(), grip: V(), to: V(), axis: V(), fing: V(), palm: V(), pole: V(), d: V(), u: V(), l: V(), zu: V(), zl: V(), x: V(), y: V(), z: V(), m: new M4(), q: Q(), p: Q(), n: V() };
-  let mesh = null, on = 0, want = 0, give = 0, giveTo = 0, ring = null, kept = null, vrm = null, time = 0, beat = 0, bend = 0;
+  let mesh = null, on = 0, want = 0, give = 0, giveTo = 0, ring = null, kept = null, vrm = null, time = 0, beat = 0, bend = 0, down = 1, downTo = 1, look = .65;
 
   /* ---------- the microphone itself: turned on a lathe, lit by its own small studio ---------- */
   function build() {
@@ -49,11 +49,14 @@ void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float part
 
   return {
     get out() { return on < .01; }, get hand() { return mesh?.visible ? mesh : null; },
-    show(c) { mesh ||= build(); if (c && ring) ring.glow.value.set(c); want = 1; }, hide() { want = 0; }, offer(v) { giveTo = v ? 1 : 0; }, color(c) { if (ring) ring.glow.value.set(c); }, pulse(v = 1) { beat = Math.max(beat, v); },
+    show(c) { mesh ||= build(); if (c && ring) ring.glow.value.set(c); want = 1; }, hide() { want = 0; }, offer(v) { giveTo = v ? 1 : 0; },
+    rest(v = true) { downTo = v ? 1 : 0; },   // she keeps it in her hand and lets the arm hang, or do what her movement does
+    get look() { return look; }, set look(v) { look = v; },   // how much her head turns to you while she moves
+    color(c) { if (ring) ring.glow.value.set(c); }, pulse(v = 1) { beat = Math.max(beat, v); },
     // once per picture, inside the engine's frame
     frame(dt) {
       if (!avatar.vrm || !want && on < .002) { if (on && kept) { for (const [b, q] of kept) b.quaternion.copy(q); kept = null; } on = 0; if (mesh) mesh.visible = false; return; }
-      if (vrm !== avatar.vrm) { vrm = avatar.vrm; kept = null; } mesh ||= build(); time += dt; beat *= Math.exp(-dt * 7); on += (want - on) * (1 - Math.exp(-dt * (want ? 5 : 7))); give += (giveTo - give) * (1 - Math.exp(-dt * 4.2)); const w = ease(clamp(on * 1.02)), g = ease(clamp(give));
+      if (vrm !== avatar.vrm) { vrm = avatar.vrm; kept = null; } mesh ||= build(); time += dt; beat *= Math.exp(-dt * 7); on += (want - on) * (1 - Math.exp(-dt * (want ? 5 : 7))); give += (giveTo - give) * (1 - Math.exp(-dt * 4.2)); down += (downTo - down) * (1 - Math.exp(-dt * (downTo ? 3 : 4.5))); const hold = ease(clamp(on * 1.02)), w = hold * (1 - ease(clamp(down * 1.01))), g = ease(clamp(give));
       const U = bone('rightUpperArm'), L = bone('rightLowerArm'), H = bone('rightHand'), head = bone('head'), other = bone('leftUpperArm'); if (!U || !L || !H || !head) return;
       vrm.scene.updateWorldMatrix(true, false); U.updateWorldMatrix(true, true); head.updateWorldMatrix(true, false); other?.updateWorldMatrix(true, false);
       const S = vrm.meta?.metaVersion === '0' ? -1 : 1; U.getWorldPosition(t.S); L.getWorldPosition(t.E); H.getWorldPosition(t.W); const a = t.S.distanceTo(t.E), b = t.E.distanceTo(t.W), arm = a + b, k = arm / .47;
@@ -78,12 +81,12 @@ void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float part
       }
       t.zu.copy(t.l).addScaledVector(t.u, -t.l.dot(t.u)); if (t.zu.lengthSq() < 1e-6) t.zu.copy(t.fwd); t.zu.normalize(); const cs = t.l.dot(t.u); t.zl.copy(t.zu).multiplyScalar(cs).addScaledVector(t.u, -Math.sqrt(Math.max(0, 1 - cs * cs))).normalize();
       t.fing.addScaledVector(t.axis, -t.fing.dot(t.axis)).normalize();
-      face(U, S, t.u, t.zu, w); t.zl.lerp(t.axis, .5).normalize(); face(L, S, t.l, t.zl, w); face(H, S, t.fing, t.axis, w); fingers(w, S);
+      face(U, S, t.u, t.zu, w); t.zl.lerp(t.axis, .5).normalize(); face(L, S, t.l, t.zl, w); face(H, S, t.fing, t.axis, w); fingers(hold, S);
       // the microphone sits where the hand really is, so it never floats
       if (!mesh) return; H.updateWorldMatrix(true, false); H.getWorldPosition(t.W); H.getWorldQuaternion(t.q); t.fing.set(-S, 0, 0).applyQuaternion(t.q); t.palm.set(0, -1, 0).applyQuaternion(t.q); t.axis.set(0, 0, S).applyQuaternion(t.q);
       mesh.visible = on > .03; mesh.position.copy(t.W).addScaledVector(t.fing, reach).addScaledVector(t.palm, deep).addScaledVector(t.axis, -.055 * k); t.n.set(0, 1, 0); mesh.quaternion.setFromUnitVectors(t.n, t.axis); mesh.scale.setScalar(Math.max(.001, ease(clamp(on * 1.6)) * k)); ring.hot.value = beat;
     },
-    dispose() { if (mesh) { avatar.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); mesh = null; } if (kept) { for (const [b, q] of kept) b.quaternion.copy(q); kept = null; } on = want = give = giveTo = 0; delete avatar.micAt; },
+    dispose() { if (mesh) { avatar.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); mesh = null; } if (kept) { for (const [b, q] of kept) b.quaternion.copy(q); kept = null; } on = want = give = giveTo = 0; down = downTo = 1; look = .65; delete avatar.micAt; },
   };
 }
 // Where her lips are, in the head bone's own space: between the eyes and the chin, in front. Measured from the eye bones when she has them.

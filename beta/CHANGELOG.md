@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.24 · Opening Act
+- Karaoke starts with the music alone: she dances with the microphone in her hand, the camera a little further away, and the song's name stands big behind her with "Duet with" and her name on top. Then the camera comes close and it counts 3, 2, 1 to the first word.
+- After the last word the music plays on for a few seconds while she dances.
+- When nobody sings for a while in the middle of a song, she just dances with the microphone in her hand.
+- Songs that start or stop right with the singer get a few bars of their own music added, in time.
+- Choosing a song in Karaoke: she already has the microphone in her hand.
+- Branch: beta-v6.13.24-opening-act. To go back: V6.13.23.
+
 ## V6.13.23 · Own Words
 - Lyrics are written the way they are sung, never translated. Every part of a song gets its own language, so a French song with an English or Arabic guest switches with the singer. Arabic and Hebrew run from the right, Japanese and Chinese have no spaces.
 - Songs she already knows get new lyrics on their own, one at a time, while the app is open. You can sing them meanwhile. Songs whose lyrics you corrected yourself stay as they are.

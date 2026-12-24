@@ -15,8 +15,8 @@
 //
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
-import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61323';
-import { create as karaoke } from './karaoke.js?v=61323';
+import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61324';
+import { create as karaoke } from './karaoke.js?v=61324';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mm = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => mm.matches;
@@ -67,6 +67,14 @@ function lettering(x, W, s) {
   g = x.createLinearGradient(0, W * .45, W * .3, W); g.addColorStop(0, '#fff'); g.addColorStop(.45, '#fff'); g.addColorStop(1, s.c[2]); x.fillStyle = g; x.shadowColor = 'rgba(4,2,10,.45)'; x.shadowBlur = W * .03; x.shadowOffsetY = W * .006;
   let y = W - m; for (let i = lines.length - 1; i >= 0; i--) { font(fs[i]); const b = x.measureText(lines[i]); if (i === lines.length - 1) y -= Math.min(b.actualBoundingBoxDescent, fs[i] * .16); x.fillText(lines[i], m + b.actualBoundingBoxLeft, y); y -= T.each ? b.actualBoundingBoxAscent + W * .035 : fs[i] * T.lh; }
   x.restore(); x.shadowBlur = 0; x.shadowOffsetY = 0; sp(0);
+}
+// The name on its own, for the start of a karaoke song: the cover's lettering in the middle, a small line above it
+function plate(s, sub) {
+  const W = 1500, c = document.createElement('canvas'), x = c.getContext('2d'), T = TYPE[s.face], F = fam(s.face), sp = v => { try { x.letterSpacing = v + 'px'; } catch { } }, font = f => { x.font = `${T.i ? 'italic ' : ''}${T.w || 400} ${f}px ${F},${UI}`; sp(f * (T.sp || 0)); }, room = W * .97, top = W * .1;
+  const size = l => { font(100); const b = x.measureText(l); return Math.max(1, b.actualBoundingBoxLeft + b.actualBoundingBoxRight) / 100; }; let best = null;
+  for (const ls of breaks(T.up ? s.title.toUpperCase() : s.title)) { const lh = Math.max(.84, T.lh || .84); let f = Math.min(W * .36, ...ls.map(l => room / size(l))); if (f * lh * ls.length > W * .5) f = W * .5 / lh / ls.length; const score = f * .8 ** Math.max(0, ls.length - 2); if (!best || score > best.score * 1.02) best = { ls, f, lh, score }; }
+  const { ls, f, lh } = best; c.width = W; c.height = Math.ceil(top + f * (.8 + lh * (ls.length - 1)) + f * .27); x.textBaseline = 'alphabetic'; x.fillStyle = 'rgba(255,255,255,.88)'; x.font = `500 ${W * .05}px ${UI}`; sp(0); x.textAlign = 'center'; x.fillText(sub, W / 2, W * .056);
+  const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(.2, '#fff'); g.addColorStop(1, s.c[2]); x.fillStyle = g; font(f); x.textAlign = 'left'; ls.forEach((l, i) => { const b = x.measureText(l); x.fillText(l, W / 2 + (b.actualBoundingBoxLeft - b.actualBoundingBoxRight) / 2, top + f * (.8 + lh * i)); }); return c;
 }
 function record(x, W) {   // the empty sleeve: a quiet, unprinted record
   const cx = W / 2, cy = W * .395, R = W * .245; x.save(); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fillStyle = 'rgba(8,6,16,.55)'; x.fill(); x.clip();
@@ -162,7 +170,7 @@ export function create(ctx) {
   let E = null, C = [], L = null, P = null, W = 390, H = 750, CS = 200, CY = 280, raf = 0, last = 0, pending = null, starting = false, shown = '', taught = false, dpr = 2;
   let kmode = false, kcur = 0;   // opened as Karaoke from the games menu: only your own songs, and the big button sings
   const level = () => Math.max(0, LV.findIndex(l => l[0] === ctx.diff())), A = () => ctx.avatar;
-  const song = () => C[X.cur]?.s.song, S = singer({ db: ctx.db, voice: ctx.voice, avatar: ctx.avatar, unlock: ctx.unlock, quiet: ctx.quiet, music: ctx.music }), K = karaoke({ ...ctx, singer: S }), bests = s => LV.map(l => ctx.best()[s.id + ':' + l[0]] || null);
+  const song = () => C[X.cur]?.s.song, S = singer({ db: ctx.db, voice: ctx.voice, avatar: ctx.avatar, unlock: ctx.unlock, quiet: ctx.quiet, music: ctx.music }), K = karaoke({ ...ctx, singer: S, plate: async (m, sub) => { const s = wrap(m); await loadFont(s.face); return plate(s, sub); } }), bests = s => LV.map(l => ctx.best()[s.id + ':' + l[0]] || null);
 
   function mount() {
     if (E) return E; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
@@ -252,7 +260,7 @@ export function create(ctx) {
     });
     E.dim.style.opacity = L ? (L.dim * .74).toFixed(3) : 0;
     if (L) { const y = L.y, q = L.asked ? 0 : clamp((y - 34) / 34); E.pool.style.opacity = (clamp(y / 50) * .9 * (L.op ?? 1) * (L.gone ? clamp(L.s) : 1)).toFixed(3); E.pool.style.transform = `translateX(${L.x.toFixed(1)}px) scaleX(${(1.05 - clamp(y / 260) * .4).toFixed(3)})`; E.ring.style.opacity = q; E.ring.style.transform = `translateY(${(-y / 2).toFixed(1)}px) scale(${(.6 + .4 * q).toFixed(3)})`; E.ring.style.setProperty('--k', L.k); } else E.pool.style.opacity = E.ring.style.opacity = 0;
-    const c = clamp(Math.round(X.pos), 0, C.length - 1); if (c !== X.cur) { X.cur = c; if (kmode) kcur = c; else ctx.cur(c); S.stop(); info(); }
+    const c = clamp(Math.round(X.pos), 0, C.length - 1); if (c !== X.cur) { X.cur = c; if (kmode) { kcur = c; K.carry(true, C[c].s.c[0]); } else ctx.cur(c); S.stop(); info(); }
   }
   function tick(now) {
     if (!E.root.classList.contains('on')) { raf = 0; return; } raf = requestAnimationFrame(tick); const real = (now - (last || now)) / 1000, dt = Math.min(.05, real); last = now; tend(); building(dt, real); if (starting) away = Math.min(1, away + dt / .3);
@@ -432,7 +440,7 @@ export function create(ctx) {
     Promise.race([all.then(() => 1), new Promise(r => setTimeout(r, 900))]).then(ok => { early = !ok; layout(); go(); }); all.then(() => { if (early) C.forEach(c => { if (!c.busy) c.drawn = false; }); });
   }
   function close() {
-    if (!E) return; S.stop(); keySheet(false); learnSheet(false); if (K.on) return; kmode = false; if (L?.end && L.gone) L.end(); else if (L) { L.c.e.style.opacity = ''; L = null; } P = null; starting = false; X.drag = false; bits = []; E.root.classList.remove('on', 'asking', 'lifting'); E.glow.classList.remove('on'); document.body.classList.remove('dancepick');
+    if (!E) return; S.stop(); keySheet(false); learnSheet(false); if (K.on) return; K.carry(false); kmode = false; if (L?.end && L.gone) L.end(); else if (L) { L.c.e.style.opacity = ''; L = null; } P = null; starting = false; X.drag = false; bits = []; E.root.classList.remove('on', 'asking', 'lifting'); E.glow.classList.remove('on'); document.body.classList.remove('dancepick');
     setTimeout(() => { if (!E.root.classList.contains('on')) C.forEach(c => { if (!c.busy) free(c); }); }, 600);
   }
 

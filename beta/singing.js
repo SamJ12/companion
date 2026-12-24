@@ -190,19 +190,23 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
   }
   // Two tracks on one clock. `gain` is a list of [time, how loud she is]; the music runs on underneath, whatever she does.
   function player({ rec, m, v }, words = rec.words) {
-    const ctx = voice.ctx, an = ctx.createAnalyser(), lv = levels(v.getChannelData(0), v.sampleRate), spec = new Uint8Array(512); let frames = mouth(words), M = null, V = null, t0 = 0, start = 0, held = 0, g = [[0, 1]], loud; an.fftSize = 1024;
+    const ctx = voice.ctx, an = ctx.createAnalyser(), lv = levels(v.getChannelData(0), v.sampleRate), spec = new Uint8Array(512); let frames = mouth(words), M = null, V = null, I = null, O = null, t0 = 0, start = 0, held = 0, g = [[0, 1]], loud; an.fftSize = 1024;
     const mk = (b, x) => { const s = ctx.createBufferSource(), a = ctx.createGain(); s.buffer = b; a.gain.value = x; s.connect(a).connect(ctx.destination); return { s, a }; };
     const lag = () => Math.min(.25, ctx.outputLatency || ctx.baseLatency || 0), raw = () => M ? Math.max(start, ctx.currentTime - t0 + start) : held, at = t => { let x = g[0][1]; for (const [a, b] of g) if (a <= t) x = b; return x; };
     const me = {
       dur: m.duration, get on() { return !!M; }, get t() { return M ? Math.max(start, raw() - lag()) : held; }, level: t => lv[Math.max(0, Math.floor(t * 100))] || 0, words(w) { frames = mouth(w); },
-      play(from = held, gain = g, ended) {
-        me.hold(0); g = gain; start = Math.max(0, Math.min(from, m.duration - .05)); t0 = ctx.currentTime + .08; M = mk(m, 0); V = mk(v, 0); V.s.connect(an); const soft = start > .3 ? .5 : .02;
-        M.a.gain.setValueAtTime(0, t0); M.a.gain.linearRampToValueAtTime(vol.music, t0 + soft); let x = at(start); V.a.gain.setValueAtTime(x * vol.voice, t0);
+      // lead / tail: seconds of music alone before and after the song, for songs that start or stop with the singer. The music has no
+      // singer in it, so its own first and last bars are played once more; whole bars, so the beat runs through.
+      play(from = held, gain = g, ended, { lead = 0, tail = 0 } = {}) {
+        me.hold(0); g = gain; start = Math.max(-lead, Math.min(from, m.duration - .05)); t0 = ctx.currentTime + .08; M = mk(m, 0); V = mk(v, 0); V.s.connect(an); const soft = start > .3 ? .5 : .02, z = t0 + Math.max(0, -start), last = t0 + m.duration - start;
+        if (start < 0) { I = mk(m, 0); I.a.gain.setValueAtTime(0, t0); I.a.gain.linearRampToValueAtTime(vol.music, t0 + .4); I.a.gain.setValueAtTime(vol.music, z); I.a.gain.linearRampToValueAtTime(0, z + .03); I.s.start(t0, lead + start, .1 - start); }
+        if (tail) { O = mk(m, 0); O.a.gain.setValueAtTime(vol.music, last - .02); O.s.start(last - .02, m.duration - tail - .02); }
+        M.a.gain.setValueAtTime(0, z); M.a.gain.linearRampToValueAtTime(vol.music, z + soft); let x = at(start); V.a.gain.setValueAtTime(x * vol.voice, t0);
         for (const [t, y] of g) if (t > start) { const T = t0 + t - start; V.a.gain.setValueAtTime(x * vol.voice, Math.max(t0, T - .05)); V.a.gain.linearRampToValueAtTime(y * vol.voice, T + .05); x = y; }
-        M.s.start(t0, start); V.s.start(t0, start); if (loud === undefined) { loud = avatar.loud; avatar.loud = .6; } const mine = M; M.s.onended = () => { if (M === mine) { held = m.duration; M = V = null; me.free(); ended?.(); } }; return me;
+        M.s.start(z, Math.max(0, start)); V.s.start(z, Math.max(0, start)); if (loud === undefined) { loud = avatar.loud; avatar.loud = .6; } const mine = M; M.s.onended = () => { if (M === mine && !tail) { held = m.duration; M = V = null; me.free(); ended?.(); } }; return me;
       },
       gain(list) { g = list; if (!V) return; const e = ctx.currentTime, t = raw(); let x = at(t); V.a.gain.cancelScheduledValues(e); V.a.gain.setTargetAtTime(x * vol.voice, e, .04); for (const [a, y] of g) if (a > t + .2) { const T = t0 + a - start; V.a.gain.setValueAtTime(x * vol.voice, T - .05); V.a.gain.linearRampToValueAtTime(y * vol.voice, T + .05); x = y; } },
-      hold(fade = .18) { if (!M) return held; held = raw(); const e = ctx.currentTime; for (const x of [M, V]) try { const y = x.a.gain.value; x.a.gain.cancelScheduledValues(e); x.a.gain.setValueAtTime(y, e); x.a.gain.linearRampToValueAtTime(0, e + fade); x.s.stop(e + fade + .02); } catch { } M = V = null; avatar.setMouth({}); return held; },
+      hold(fade = .18) { if (!M) return held; held = raw(); const e = ctx.currentTime; for (const x of [M, V, I, O]) if (x) try { const y = x.a.gain.value; x.a.gain.cancelScheduledValues(e); x.a.gain.setValueAtTime(y, e); x.a.gain.linearRampToValueAtTime(0, e + fade); x.s.stop(e + fade + .02); } catch { } M = V = I = O = null; avatar.setMouth({}); return held; },
       free() { if (loud !== undefined) { avatar.loud = loud; loud = undefined; } avatar.setMouth({}); },
       lips(on = true) {   // once per picture
         const t = me.t, l = me.level(t + .03); let w = {}; if (on && M && l > .03) { w = pose(frames, t + .03, avatar.has);

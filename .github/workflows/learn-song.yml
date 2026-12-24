@@ -1,40 +1,108 @@
 name: Learn a song
 # Companion: takes the singer out of a song and sings the same part in her voice (tools/sing/sing.py).
 # Called from the owner's own PRIVATE repository "companion-songs" (the app sets that up), so no song is ever in this public one.
-# In: branch in-<id> with song.wav and voice.wav. Out: first hook-<id> (only the hook is sung), later out-<id>, both with music.flac, voice.flac and song.json.
+# In: branch in-<id> with song.wav and voice.wav. Out: branch out-<id> with music.flac, voice.flac and song.json.
+# V6.13.20: one machine per piece of the song, all at once. One small machine alone ran out of memory halfway.
+# In between, tmp-<id>-... branches; the last job removes them. A failed job can be run again on its own.
 on:
   workflow_call:
     inputs:
       id: { type: string, required: true }
+      tools: { type: string, default: main }
+env: { ID: "${{ inputs.id }}", MALLOC_ARENA_MAX: 2 }
 jobs:
-  sing:
+  prep:
+    name: Split
     if: github.event.repository.private
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
-    permissions:
-      contents: write
-    env: { ID: "${{ inputs.id }}" }
+    timeout-minutes: 25
+    permissions: { contents: write }
+    outputs: { parts: "${{ steps.go.outputs.parts }}" }
     steps:
       - name: Check the request
         run: '[[ "$ID" =~ ^s[a-z0-9]{6,24}$ ]]'
       - uses: actions/checkout@v7
-        with: { repository: SamJ12/companion, ref: main, path: app, sparse-checkout: tools/sing, persist-credentials: false }
+        with: { repository: SamJ12/companion, ref: "${{ inputs.tools }}", path: app, sparse-checkout: tools/sing, persist-credentials: false }
       - uses: actions/checkout@v7
         with: { ref: "in-${{ inputs.id }}", path: song }
       - uses: astral-sh/setup-uv@v6
         with: { enable-cache: false }
       - uses: actions/cache@v6
-        with: { path: "~/.cache/huggingface\n/tmp/seed-vc/checkpoints", key: sing-models-2 }
+        with: { path: "~/.cache/huggingface\n/tmp/seed-vc/checkpoints", key: sing-voice-3 }
       - name: Install
+        run: bash app/tools/sing/setup.sh
+      - name: Split
+        id: go
         run: |
-          uv venv -q -p 3.11 /tmp/v && uv pip install -q -p /tmp/v/bin/python --torch-backend cpu -r app/tools/sing/requirements.txt
-          mkdir -p /tmp/seed-vc && cd /tmp/seed-vc && git init -q && git fetch -q --depth 1 https://github.com/Plachtaa/seed-vc 51383efd921027683c89e5348211d93ff12ac2a8 && git checkout -q -f FETCH_HEAD
+          /tmp/v/bin/python app/tools/sing/sing.py prep --song song/song.wav --voice song/voice.wav --seed-vc /tmp/seed-vc --work /tmp/w --out /tmp/out
+          if [ -s /tmp/out/song.json ]; then SONG=$PWD/song bash app/tools/sing/hand.sh /tmp/out "out-$ID"; else SONG=$PWD/song bash app/tools/sing/hand.sh /tmp/w "tmp-$ID-work"; fi
+  part:
+    name: Piece ${{ matrix.n }}
+    needs: prep
+    if: needs.prep.outputs.parts
+    strategy: { fail-fast: false, matrix: { n: "${{ fromJson(needs.prep.outputs.parts) }}" } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { repository: SamJ12/companion, ref: "${{ inputs.tools }}", path: app, sparse-checkout: tools/sing, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { ref: "tmp-${{ inputs.id }}-work", path: song }
+      - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: false }
+      - uses: actions/cache/restore@v6
+        with: { path: "~/.cache/huggingface\n/tmp/seed-vc/checkpoints", key: sing-voice-3 }
+      - name: Install
+        run: bash app/tools/sing/setup.sh
       - name: Sing
-        id: sing
-        run: SONG=$PWD/song /tmp/v/bin/python app/tools/sing/sing.py --song song/song.wav --voice song/voice.wav --out /tmp/out --seed-vc /tmp/seed-vc --hand "$PWD/app/tools/sing/hand.sh"
-      - name: Hand it to the app
-        if: always()
         run: |
-          mkdir -p /tmp/out; if [ "$DONE" != success ] || [ ! -s /tmp/out/song.json ]; then rm -f /tmp/out/*; echo '{"v":1,"error":"failed"}' > /tmp/out/song.json; fi
-          SONG=$PWD/song bash app/tools/sing/hand.sh /tmp/out out
-        env: { DONE: "${{ steps.sing.outcome }}" }
+          /tmp/v/bin/python app/tools/sing/sing.py part --n ${{ matrix.n }} --work song --seed-vc /tmp/seed-vc --out /tmp/out
+          SONG=$PWD/song bash app/tools/sing/hand.sh /tmp/out "tmp-$ID-p${{ matrix.n }}"
+  lyrics:
+    name: Lyrics
+    needs: prep
+    if: needs.prep.outputs.parts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { repository: SamJ12/companion, ref: "${{ inputs.tools }}", path: app, sparse-checkout: tools/sing, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { ref: "tmp-${{ inputs.id }}-work", path: song }
+      - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: false }
+      - uses: actions/cache@v6
+        with: { path: "~/.cache/huggingface\n/tmp/seed-vc/checkpoints", key: sing-lyrics-3 }
+      - name: Install
+        run: bash app/tools/sing/setup.sh
+      - name: Listen
+        run: |
+          /tmp/v/bin/python app/tools/sing/sing.py lyrics --work song --out /tmp/out
+          SONG=$PWD/song bash app/tools/sing/hand.sh /tmp/out "tmp-$ID-words"
+  finish:
+    name: Finish
+    needs: [prep, part, lyrics]
+    if: always() && needs.prep.outputs.parts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+        with: { repository: SamJ12/companion, ref: "${{ inputs.tools }}", path: app, sparse-checkout: tools/sing, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { ref: "tmp-${{ inputs.id }}-work", path: song }
+      - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: false }
+      - uses: actions/cache/restore@v6
+        with: { path: "~/.cache/huggingface\n/tmp/seed-vc/checkpoints", key: sing-voice-3 }
+      - name: Install
+        run: bash app/tools/sing/setup.sh
+      - name: Put it together
+        run: |
+          mkdir -p /tmp/got; cd song
+          for b in $(git ls-remote --heads origin "tmp-$ID-*" | sed 's#.*refs/heads/##' | grep -v -- '-work$'); do git fetch -q --depth 1 origin "$b" && git archive FETCH_HEAD | tar x -C /tmp/got; done; cd ..; ls /tmp/got
+          /tmp/v/bin/python app/tools/sing/sing.py finish --work song --got /tmp/got --out /tmp/out --seed-vc /tmp/seed-vc
+          SONG=$PWD/song bash app/tools/sing/hand.sh /tmp/out "out-$ID"
+          cd song; for b in $(git ls-remote --heads origin "tmp-$ID-*" "in-$ID" | sed 's#.*refs/heads/##'); do git push -q origin --delete "$b" || true; done

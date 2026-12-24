@@ -15,32 +15,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
       - uses: actions/cache@v6
-        with: { path: "~/.cache/huggingface\n/tmp/seed-vc/checkpoints", key: sing-models-2 }
+        with: { path: "~/.cache/huggingface\n/tmp/seed-vc/checkpoints", key: sing-test-3 }
       - name: Install
-        run: |
-          uv venv -q -p 3.11 /tmp/v && uv pip install -q -p /tmp/v/bin/python --torch-backend cpu -r tools/sing/requirements.txt resemblyzer 'setuptools<81'
-          mkdir -p /tmp/seed-vc && cd /tmp/seed-vc && git init -q && git fetch -q --depth 1 https://github.com/Plachtaa/seed-vc 51383efd921027683c89e5348211d93ff12ac2a8 && git checkout -q -f FETCH_HEAD
-      - name: Test songs
+        run: bash tools/sing/setup.sh
+        env: { EXTRA: "resemblyzer setuptools<81" }
+      - name: Songs
         run: |
           mkdir /tmp/t; X=/tmp/seed-vc/examples
-          /tmp/v/bin/python tools/sing/testsong.py "$X/source/Wiz Khalifa,Charlie Puth - See You Again [vocals]_[cut_28sec].wav" /tmp/t/a.wav 2
-          /tmp/v/bin/python tools/sing/testsong.py "$X/source/jay_0.wav" /tmp/t/c.wav 2
+          /tmp/v/bin/python tools/sing/testsong.py "$X/source/Wiz Khalifa,Charlie Puth - See You Again [vocals]_[cut_28sec].wav" /tmp/t/a.wav
           /tmp/v/bin/python tools/sing/testsong.py none /tmp/t/b.wav
-      - name: The hook first, then the rest, handed over like in the real job
-        env: { ID: stest0001, SONG: /tmp/song }
+      - name: A song from beginning to end
         run: |
-          R=/tmp/seed-vc/examples/reference/s2p1.wav; git init -q --bare /tmp/r.git; git init -q /tmp/song; git -C /tmp/song remote add origin /tmp/r.git
-          taskset -c 0,1 /tmp/v/bin/python tools/sing/sing.py --song /tmp/t/a.wav --voice $R --out /tmp/t/a --seed-vc /tmp/seed-vc --steps 4 --hand tools/sing/hand.sh; bash tools/sing/hand.sh /tmp/t/a out
-          git clone -q -b step-$ID /tmp/r.git /tmp/step; cat /tmp/step/progress.json; git -C /tmp/r.git branch
-          for b in hook out; do git clone -q -b $b-$ID /tmp/r.git /tmp/$b; ls -l /tmp/$b; done
-          /tmp/v/bin/python -c "import json; h=json.load(open('/tmp/hook/song.json')); print('HOOK', h['part'], h['hook'], h['phrases'], len(h['words']), 'words')"
-          cd tools/sing; taskset -c 0,1 /tmp/v/bin/python - <<'P'
-          import difflib, json, time, numpy as np, soundfile as sf, sing
-          full = [w[0].lower().strip('.,!?') for w in json.load(open('/tmp/out/song.json'))['words']]; v, sr = sf.read('/tmp/t/a_true.wav'); t = time.time()
-          small = [w[0].lower().strip('.,!?') for w in sing.words(v.astype('float32'))]; big = [w[0].lower().strip('.,!?') for w in sing.words(v.astype('float32'), model='openai/whisper-large-v3-turbo')]
-          same = lambda a, b: round(difflib.SequenceMatcher(None, a, b).ratio(), 3)
-          half = len(big) // 2; print('LYRICS from the mix', len(full), 'clean small', len(small), 'clean big', len(big), 'mix=big', same(full, big), 'small=big', same(small, big), 'the same verse twice agrees: big', same(big[:half], big[half:]), 'small', same(small[:len(small)//2], small[len(small)//2:]), 'mix', same(full[:len(full)//2], full[len(full)//2:]), round(time.time() - t), 's')
-          P
-          cd ../..; /tmp/v/bin/python tools/sing/check.py /tmp/hook /tmp/t/a_true.wav $R; /tmp/v/bin/python tools/sing/check.py /tmp/out /tmp/t/a_true.wav $R
+          R=/tmp/seed-vc/examples/reference/s2p1.wav
+          taskset -c 0,1 /tmp/v/bin/python tools/sing/sing.py all --song /tmp/t/a.wav --voice $R --work /tmp/w --got /tmp/g --out /tmp/t/a --seed-vc /tmp/seed-vc && /tmp/v/bin/python tools/sing/check.py /tmp/t/a /tmp/t/a_true.wav $R
       - name: Music without a singer
-        run: taskset -c 0,1 /tmp/v/bin/python tools/sing/sing.py --song /tmp/t/b.wav --voice /tmp/seed-vc/examples/reference/s1p1.wav --out /tmp/t/b --seed-vc /tmp/seed-vc && /tmp/v/bin/python tools/sing/check.py /tmp/t/b /tmp/t/b_true.wav x no-singing
+        run: /tmp/v/bin/python tools/sing/sing.py prep --song /tmp/t/b.wav --voice /tmp/seed-vc/examples/reference/s1p1.wav --work /tmp/w2 --out /tmp/t/b --seed-vc /tmp/seed-vc && /tmp/v/bin/python tools/sing/check.py /tmp/t/b /tmp/t/b_true.wav x no-singing

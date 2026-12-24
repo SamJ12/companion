@@ -1,10 +1,9 @@
-"""Teaches her a song (V6.13.15). In: the part of the song the dance uses, and a few seconds of her voice.
-Out: the music without the singer, the same singing in her voice, and when every word is sung (for her mouth).
+"""Teaches her a song (V6.13.20). In: the part of the song the dance uses, and a few seconds of her voice.
+Out: the music without the singer, the same singing in her voice, and when every word is sung.
 
-  python sing.py --song song.wav --voice voice.wav --out DIR --seed-vc PATH
-
-1. Demucs splits singer and music.  2. Seed-VC sings the singer's part in her voice: same melody, same timing.
-3. Whisper writes down the words with their times.  The hook is sung and handed over first, the rest follows. Everything keeps the exact length of the song that came in."""
+1. Demucs splits singer and music.  2. Seed-VC sings the singer's part in her voice: same melody, same timing, one machine
+per piece of about 12 s.  3. Whisper writes down the words with their times.  Everything keeps the exact length of the song
+that came in. `sing.py all` does it on one machine (test); .github/workflows/learn-song.yml spreads it."""
 import argparse, gc, json, os, subprocess, sys, time
 import numpy as np
 
@@ -50,17 +49,6 @@ def pack(parts, most):
         if out and sum(b - a for a, b in out[-1]) + e - s <= most * SR: out[-1].append((s, e))
         else: out.append([(s, e)])
     return out
-
-
-def hook(parts, song, most=20):
-    """The part to sing first: phrases that follow each other, about 20 s of singing, where the song is at its fullest."""
-    e = level(song.mean(1)); best, pick = -1, (0, 1)
-    for i in range(len(parts)):
-        j, sung = i, 0
-        while j < len(parts) and (j == i or sung + parts[j][1] - parts[j][0] <= most * SR and parts[j][0] - parts[j - 1][1] < 4 * SR): sung += parts[j][1] - parts[j][0]; j += 1
-        loud = np.concatenate([e[s // 441:t // 441] for s, t in parts[i:j]]).mean() * min(1, sung / (12 * SR))   # too short is no hook
-        if loud > best * 1.02: best, pick = loud, (i, j)
-    return pick
 
 
 def split(song):
@@ -139,72 +127,91 @@ def words(voice, parts=None, model='openai/whisper-small'):
     return out
 
 
-def listen(mono, out):
-    """The careful listener, in a process of its own: if it runs out of memory the song is still there."""
-    f = out + '-voice.npy'; np.save(f, mono)
-    try: subprocess.run([sys.executable, os.path.abspath(__file__), '--listen', f], check=True, timeout=1500); return json.load(open(f + '.json'))
-    except Exception as err: log('the careful listener failed:', repr(err)); return []
+def lean():
+    """Give memory back to the machine: a free private one has 7 GB, and is shut down when that runs out."""
+    gc.collect()
+    try: import ctypes; ctypes.CDLL('libc.so.6').malloc_trim(0)
+    except Exception: pass
 
 
-def tell(a, done, soon, secs):
-    """How far she is: done now, and where she will be in about `secs` seconds. The app shows it."""
-    if not a.hand: return
-    d = a.out + '-step'; os.makedirs(d, exist_ok=True); json.dump({'v': 1, 'p': round(done, 3), 'to': round(soon, 3), 'secs': round(secs), 'at': int(time.time())}, open(d + '/progress.json', 'w'))
-    subprocess.run(['bash', a.hand, d, 'step'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def memory():
+    try: return ', '.join(f"{k} {int(v.split()[0]) / 1e6:.1f} GB" for k, v in (l.split(':') for l in open('/proc/self/status')) if k in ('VmRSS', 'VmHWM'))
+    except Exception: return ''
 
 
-def main():
+# The song goes through several machines. 1 prep: split it, plan the pieces. 2 part: one machine per piece, all at once.
+# 3 lyrics, at the same time. 4 finish: put the pieces together. Folder W is what prep made.
+def prep(song_file, voice_file, seed_vc, W, piece=12):
     import librosa, soundfile as sf, torch
-    p = argparse.ArgumentParser(); [p.add_argument('--' + k, required=True) for k in ('song', 'voice', 'out', 'seed-vc')]
-    p.add_argument('--steps', type=int, default=14); p.add_argument('--hand', help='run with the folder as soon as the hook can be heard'); p.add_argument('--cfg', type=float, default=.7); a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
-    song, sr = sf.read(a.song, always_2d=True, dtype='float32'); song = song[:, :2] if song.shape[1] > 1 else np.repeat(song, 2, 1)
+    song, sr = sf.read(song_file, always_2d=True, dtype='float32'); song = song[:, :2] if song.shape[1] > 1 else np.repeat(song, 2, 1)
     if sr != SR: raise Known('bad-audio')
-    ref = librosa.load(a.voice, sr=SR)[0]; ref = librosa.effects.trim(ref, top_db=35)[0][:SR * 8]
+    ref = librosa.load(voice_file, sr=SR)[0]; ref = librosa.effects.trim(ref, top_db=35)[0][:SR * 8]
     if not 10 * SR <= len(song) <= 100 * SR or not np.isfinite(song).all(): raise Known('bad-audio')
     if len(ref) < 3 * SR: raise Known('bad-voice')
     log(f'song {len(song) / SR:.1f}s, her voice {len(ref) / SR:.1f}s, {torch.get_num_threads()} threads')
-    tell(a, .06, .12, 100); music, v = split(song); mono = v.mean(1); parts = phrases(mono, 17); sung = sum(b - a for a, b in parts) / SR
-    log(f'split; {len(parts)} phrases, {sung:.1f}s of singing')
+    music, v = split(song); mono = v.mean(1); parts = phrases(mono, piece); sung = sum(b - a for a, b in parts) / SR; lean()
+    log(f'split; {len(parts)} phrases, {sung:.1f}s of singing;', memory())
     loud = np.sqrt((song ** 2).mean()); heard = np.sqrt(np.mean(np.concatenate([mono[a:b] for a, b in parts]) ** 2)) if parts else 0
     if sung < 3 or heard < loud * .06: raise Known('no-singing')
-    S = Singer(a.__dict__['seed_vc'], ref); f = S.pitch(S.to16(torch.from_numpy(mono.copy())[None])); f = f[f > 1]
+    S = Singer(seed_vc, ref); f = S.pitch(S.to16(torch.from_numpy(mono.copy())[None])); f = f[f > 1]
     if not len(f): raise Known('no-singing')
     # whole octaves only, so she stays in tune with the music. People sing about a third above their speaking voice.
     octave = int(np.clip(round(float(np.log2(S.home * 1.35 / float(f.median())))), -1, 1))
-    log(f'she speaks at {S.home:.0f} Hz, the song is sung at {float(f.median()):.0f} Hz: {octave:+d} octaves')
-    out, X = np.zeros(len(song), 'float32'), int(.03 * SR)
-    i, j = hook(parts, song); quiet = np.zeros(int(.2 * SR), 'float32'); first = parts[i:j]; span = [round(first[0][0] / SR, 2), round(first[-1][1] / SR, 2)]
-    goes = [first] + pack(parts[:i], 21) + pack(parts[j:], 21); goes = [g for g in goes if g]; peak = max(1, np.abs(music).max() / .99)
-    sf.write(f'{a.out}/music.flac', music / peak, SR, subtype='PCM_16')
+    log(f'she speaks at {S.home:.0f} Hz, the song is sung at {float(f.median()):.0f} Hz: {octave:+d} octaves;', memory())
+    goes = pack(parts, piece); peak = max(1, np.abs(music).max() / .99); os.makedirs(W, exist_ok=True)
+    sf.write(f'{W}/music.flac', music / peak, SR, subtype='PCM_16'); sf.write(f'{W}/singer.flac', np.clip(mono, -1, 1), SR, subtype='PCM_24'); sf.write(f'{W}/ref.flac', ref, SR, subtype='PCM_24')
+    json.dump({'n': len(song), 'octave': octave, 'peak': float(peak), 'goes': [[[int(a), int(b)] for a, b in g] for g in goes]}, open(f'{W}/plan.json', 'w')); return len(goes)
 
-    def keep(part, w):   # music and voice are turned down together, or the balance changes
-        done = [p for g in goes[:1] for p in g] if part == 'hook' else parts
-        sf.write(f'{a.out}/voice.flac', out * min(1, .97 / (np.abs(out).max() + 1e-6)) / peak, SR, subtype='PCM_16')
-        json.dump({'v': 1, 'part': part, 'hook': span, 'dur': len(song) / SR, 'octave': octave, 'words': w, 'phrases': [[round(s / SR, 2), round(e / SR, 2)] for s, e in done]}, open(f'{a.out}/song.json', 'w'))
 
-    def said(where=None):
-        try: return words(mono, where)
-        except Exception as err: log('no words:', repr(err)); return []
-    size = [sum(e - s for s, e in g) / SR for g in goes]; total, pace, t1 = sum(size), 22., time.time(); at_ = lambda k: .12 + .78 * sum(size[:k]) / total   # pace: seconds of work for one second of singing
-    for i, go in enumerate(goes):
-        tell(a, at_(i), at_(i + 1), size[i] * pace)
-        at = [(max(0, s - X // 2), min(len(mono), e + X // 2)) for s, e in go]
-        y = S.sing(np.concatenate([q for s, e in at for q in (mono[s:e], quiet)]), octave, a.steps, a.cfg, 7 + i); o = 0
-        for s, e in at:
-            z, src = y[o:o + e - s].copy(), mono[s:e]; o += e - s + len(quiet); r = np.linspace(0, 1, X, dtype='float32')
-            z *= np.clip(np.sqrt((src ** 2).mean()) / (np.sqrt((z ** 2).mean()) + 1e-6), 0, 4); z[:X] *= r; z[-X:] *= r[::-1]; out[s:e] += z
-        pace = (time.time() - t1) / sum(size[:i + 1]); log(f'sung {i + 1}/{len(goes)}: {len(y) / SR:.1f}s')
-        if i == 0 and len(goes) > 1 and a.hand:
-            keep('hook', said(first)); log(f'the hook, {span[0]} to {span[1]} s'); r = subprocess.run(['bash', a.hand, a.out, 'hook']); log('handed over' if r.returncode == 0 else 'handing over failed, the whole song still follows')
-    tell(a, .9, .99, 110); keep('full', []); del S; gc.collect()   # the big listener needs the memory
-    w = listen(mono, a.out)
-    if len(w) < 5: w = said()
-    keep('full', w)
-    log(f'done, {len(w)} words')
+X = int(.03 * SR)
+def part(W, ks, seed_vc, out, steps=14, cfg=.7):
+    import soundfile as sf
+    P = json.load(open(f'{W}/plan.json')); mono = sf.read(f'{W}/singer.flac', dtype='float32')[0]; S = Singer(seed_vc, sf.read(f'{W}/ref.flac', dtype='float32')[0]); quiet = np.zeros(int(.2 * SR), 'float32'); os.makedirs(out, exist_ok=True); lean(); log('ready;', memory())
+    for k in ks:
+        at = [(max(0, s - X // 2), min(len(mono), e + X // 2)) for s, e in P['goes'][k]]; y = S.sing(np.concatenate([q for s, e in at for q in (mono[s:e], quiet)]), P['octave'], steps, cfg, 7 + k)
+        if not np.isfinite(y).all(): raise RuntimeError('silence came out')
+        sf.write(f'{out}/p{k}.flac', np.clip(y, -1, 1), SR, subtype='PCM_24'); lean(); log(f'piece {k + 1} of {len(P["goes"])}: {len(y) / SR:.1f}s;', memory())
+
+
+def lyrics(W, out):
+    """The careful listener, and the quick one if that fails."""
+    import soundfile as sf
+    mono = sf.read(f'{W}/singer.flac', dtype='float32')[0]; w = []
+    for m in ('openai/whisper-large-v3-turbo', 'openai/whisper-small'):
+        try: w = words(mono, model=m)
+        except Exception as err: log('no words from', m, repr(err))
+        lean(); log(m, len(w), 'words;', memory())
+        if len(w) >= 5: break
+    os.makedirs(out, exist_ok=True); json.dump(w, open(f'{out}/words.json', 'w'))
+
+
+def finish(W, got, out, seed_vc):
+    import soundfile as sf
+    P = json.load(open(f'{W}/plan.json')); mono = sf.read(f'{W}/singer.flac', dtype='float32')[0]; os.makedirs(got, exist_ok=True); lost = [k for k in range(len(P['goes'])) if not os.path.exists(f'{got}/p{k}.flac')]
+    if len(lost) > 3: raise RuntimeError(f'{len(lost)} pieces are missing')
+    if lost: log('singing the missing pieces', lost); part(W, lost, seed_vc, got)
+    if not os.path.exists(f'{got}/words.json'): lyrics(W, got)
+    v = np.zeros(P['n'], 'float32'); r = np.linspace(0, 1, X, dtype='float32'); gap = int(.2 * SR)
+    for k, go in enumerate(P['goes']):
+        y = sf.read(f'{got}/p{k}.flac', dtype='float32')[0]; o = 0
+        for s, e in go:
+            s, e = max(0, s - X // 2), min(len(mono), e + X // 2); z, src = y[o:o + e - s].copy(), mono[s:e]; o += e - s + gap
+            z *= np.clip(np.sqrt((src ** 2).mean()) / (np.sqrt((z ** 2).mean()) + 1e-6), 0, 4); z[:X] *= r; z[-X:] *= r[::-1]; v[s:e] += z
+    os.makedirs(out, exist_ok=True); w = json.load(open(f'{got}/words.json'))   # music and voice are turned down together, or the balance changes
+    sf.write(f'{out}/voice.flac', v * min(1, .97 / (np.abs(v).max() + 1e-6)) / P['peak'], SR, subtype='PCM_16'); import shutil; shutil.copy(f'{W}/music.flac', f'{out}/music.flac')
+    json.dump({'v': 2, 'part': 'full', 'dur': P['n'] / SR, 'octave': P['octave'], 'words': w, 'phrases': sorted([round(a / SR, 2), round(b / SR, 2)] for g in P['goes'] for a, b in g)}, open(f'{out}/song.json', 'w')); log(f'done, {len(w)} words')
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--listen']: json.dump(words(np.load(sys.argv[2]), model='openai/whisper-large-v3-turbo'), open(sys.argv[2] + '.json', 'w')); sys.exit()
-    out = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else '.'
-    try: main()
-    except Known as e: log(e); os.makedirs(out, exist_ok=True); json.dump({'v': 1, 'error': str(e)}, open(f'{out}/song.json', 'w'))
+    p = argparse.ArgumentParser(); p.add_argument('what', choices=['prep', 'part', 'lyrics', 'finish', 'all'])
+    for k in ('song', 'voice', 'seed-vc', 'work', 'got', 'out'): p.add_argument('--' + k)
+    p.add_argument('--n', type=int); p.add_argument('--steps', type=int, default=14); a = p.parse_args(); sv = a.__dict__['seed_vc']
+    try:
+        if a.what in ('prep', 'all'):
+            n = prep(a.song, a.voice, sv, a.work); log(n, 'pieces')
+            if os.environ.get('GITHUB_OUTPUT') and a.what == 'prep': open(os.environ['GITHUB_OUTPUT'], 'a').write(f'parts={json.dumps(list(range(n)))}\n')
+        if a.what == 'part': part(a.work, [a.n], sv, a.out, a.steps)
+        if a.what == 'lyrics': lyrics(a.work, a.out)
+        if a.what == 'all': part(a.work, range(n), sv, a.got, a.steps); lyrics(a.work, a.got)
+        if a.what in ('finish', 'all'): finish(a.work, a.got, a.out, sv)
+    except Known as e: log(e); os.makedirs(a.out, exist_ok=True); json.dump({'v': 2, 'error': str(e)}, open(f'{a.out}/song.json', 'w'))

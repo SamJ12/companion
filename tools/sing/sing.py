@@ -1,0 +1,139 @@
+"""Teaches her a song (V6.14). In: the part of the song the dance uses, and a few seconds of her voice.
+Out: the music without the singer, the same singing in her voice, and when every word is sung (for her mouth).
+
+  python sing.py --song song.wav --voice voice.wav --out DIR --seed-vc PATH
+
+1. Demucs splits singer and music.  2. Seed-VC sings the singer's part in her voice: same melody, same timing.
+3. Whisper writes down the words with their times.  Everything keeps the exact length of the song that came in."""
+import argparse, json, os, sys, time
+import numpy as np
+
+SR = 44100
+T0 = time.time()
+def log(*a): print(f'[{time.time() - T0:6.0f}s]', *a, flush=True)
+
+
+class Known(Exception):
+    """Something the app explains to the user; the text is the code it knows."""
+
+
+def level(x, hop=441):
+    n = len(x) // hop
+    return np.sqrt((x[:n * hop].reshape(n, hop) ** 2).mean(1) + 1e-12)   # one value every 10 ms
+
+
+def phrases(x, longest):
+    """Where somebody sings: [start, end) in samples, no piece longer than `longest` seconds, cut at the quietest spot."""
+    e = np.convolve(level(x), np.ones(5) / 5, 'same'); top = np.percentile(e, 98); on = e > max(top * .045, 10 ** (-52 / 20))
+    runs, i = [], 0
+    while i < len(on):
+        if not on[i]: i += 1; continue
+        j = i
+        while j < len(on) and on[j]: j += 1
+        if runs and i - runs[-1][1] < 45: runs[-1][1] = j   # breaths belong to the phrase
+        else: runs.append([i, j])
+        i = j
+    out, cap = [], int(longest * 100)
+    for a, b in runs:
+        if b - a < 12: continue   # a click, not a voice
+        a, b = max(0, a - 12), min(len(e), b + 25)
+        while b - a > cap:
+            lo = a + cap // 2; c = lo + int(np.argmin(e[lo:a + cap])); out.append([a, c]); a = c
+        out.append([a, b])
+    return [(a * 441, min(len(x), b * 441)) for a, b in out]
+
+
+def split(song):
+    import torch
+    from demucs.apply import apply_model
+    from demucs.pretrained import get_model
+    m = get_model('htdemucs'); x = torch.from_numpy(song.T.copy()).float(); ref = x.mean(0); mean, std = ref.mean(), ref.std() + 1e-8
+    with torch.no_grad(): y = apply_model(m, ((x - mean) / std)[None], shifts=1, overlap=.25, split=True)[0]
+    v = (y[m.sources.index('vocals')] * std).numpy().T
+    return song - v, v   # together they are exactly the song
+
+
+class Singer:
+    def __init__(self, seed_vc, ref):
+        import torch, torchaudio, transformers
+        cwd = os.getcwd(); os.chdir(seed_vc); sys.path.insert(0, os.getcwd())
+        load = transformers.WhisperModel.from_pretrained   # half precision only helps on a graphics card
+        transformers.WhisperModel.from_pretrained = lambda name, **k: load(name)
+        import inference
+        try: self.model, self.sem, self.f0, self.voc, camp, self.mel, args = inference.load_models(argparse.Namespace(fp16=False, f0_condition=True, checkpoint=None, config=None))
+        finally: os.chdir(cwd); transformers.WhisperModel.from_pretrained = load
+        self.torch, self.to16 = torch, lambda x: torchaudio.functional.resample(x, SR, 16000)
+        assert args['sampling_rate'] == SR
+        r = torch.from_numpy(ref.copy()).float()[None]; r16 = self.to16(r); self.rmel = self.mel(r)
+        feat = torchaudio.compliance.kaldi.fbank(r16, num_mel_bins=80, dither=0, sample_frequency=16000)
+        with torch.no_grad():
+            self.style = camp((feat - feat.mean(0, keepdim=True))[None]); f = self.pitch(r16)
+            self.prompt = self.model.length_regulator(self.sem(r16), ylens=torch.LongTensor([self.rmel.size(2)]), n_quantizers=3, f0=f)[0]
+        self.home = float(f[f > 1].median()) if (f > 1).any() else 210.
+
+    def pitch(self, x16): return self.torch.from_numpy(self.f0(x16[0], thred=.03)).float()[None]
+
+    def sing(self, x, octave, steps, seed):
+        torch = self.torch; s = torch.from_numpy(x.copy()).float()[None]; s16 = self.to16(s)
+        with torch.no_grad():
+            f = self.pitch(s16); f = torch.where(f > 1, f * 2. ** octave, f); mel = self.mel(s)
+            cond = self.model.length_regulator(self.sem(s16), ylens=torch.LongTensor([mel.size(2)]), n_quantizers=3, f0=f)[0]
+            both = torch.cat([self.prompt, cond], 1); torch.manual_seed(seed)
+            y = self.model.cfm.inference(both, torch.LongTensor([both.size(1)]), self.rmel, self.style, None, steps, inference_cfg_rate=.7)
+            y = self.voc(y[:, :, self.rmel.size(-1):].float()).squeeze().numpy()
+        return np.pad(y, (0, max(0, len(x) - len(y))))[:len(x)]
+
+
+def words(voice):
+    """Every word with its time. Without it her mouth follows the sound alone, so a failure here is not fatal."""
+    import librosa, torch
+    from transformers import pipeline
+    asr = pipeline('automatic-speech-recognition', 'openai/whisper-small', torch_dtype=torch.float32)
+    x16 = librosa.resample(voice, orig_sr=SR, target_sr=16000); out = []
+    for a, b in phrases(voice, 26):
+        r = asr({'raw': x16[int(a * 16000 / SR):int(b * 16000 / SR)], 'sampling_rate': 16000}, return_timestamps='word', generate_kwargs={'task': 'transcribe'})
+        for c in r.get('chunks', []):
+            s, e = c['timestamp']; w = c['text'].strip()
+            if s is None or not w: continue
+            e = min(e if e is not None else s + .4, (b - a) / SR); s = min(s, e)
+            out.append([w[:40], round(a / SR + s, 3), round(a / SR + max(e, s + .04), 3)])
+    return out
+
+
+def main():
+    import librosa, soundfile as sf, torch
+    p = argparse.ArgumentParser(); [p.add_argument('--' + k, required=True) for k in ('song', 'voice', 'out', 'seed-vc')]
+    p.add_argument('--steps', type=int, default=25); a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
+    song, sr = sf.read(a.song, always_2d=True, dtype='float32'); song = song[:, :2] if song.shape[1] > 1 else np.repeat(song, 2, 1)
+    if sr != SR: raise Known('bad-audio')
+    ref = librosa.load(a.voice, sr=SR)[0]; ref = librosa.effects.trim(ref, top_db=35)[0][:SR * 12]
+    if not 10 * SR <= len(song) <= 100 * SR or not np.isfinite(song).all(): raise Known('bad-audio')
+    if len(ref) < 3 * SR: raise Known('bad-voice')
+    log(f'song {len(song) / SR:.1f}s, her voice {len(ref) / SR:.1f}s, {torch.get_num_threads()} threads')
+    music, v = split(song); mono = v.mean(1); parts = phrases(mono, 17); sung = sum(b - a for a, b in parts) / SR
+    log(f'split; {len(parts)} phrases, {sung:.1f}s of singing')
+    loud = np.sqrt((song ** 2).mean()); heard = np.sqrt(np.mean(np.concatenate([mono[a:b] for a, b in parts]) ** 2)) if parts else 0
+    if sung < 3 or heard < loud * .06: raise Known('no-singing')
+    S = Singer(a.__dict__['seed_vc'], ref); f = S.pitch(S.to16(torch.from_numpy(mono.copy())[None])); f = f[f > 1]
+    if not len(f): raise Known('no-singing')
+    # whole octaves only, so she stays in tune with the music. People sing about a third above their speaking voice.
+    octave = int(np.clip(round(float(np.log2(S.home * 1.35 / float(f.median())))), -2, 2))
+    log(f'she speaks at {S.home:.0f} Hz, the song is sung at {float(f.median()):.0f} Hz: {octave:+d} octaves')
+    out, X = np.zeros(len(song), 'float32'), int(.03 * SR)
+    for i, (s, e) in enumerate(parts):
+        s1, e1 = max(0, s - X // 2), min(len(mono), e + X // 2); src = mono[s1:e1]; y = S.sing(src, octave, a.steps, 7 + i)
+        y = y * np.clip(np.sqrt((src ** 2).mean()) / (np.sqrt((y ** 2).mean()) + 1e-6), 0, 4)
+        r = np.linspace(0, 1, X, dtype='float32'); y[:X] *= r; y[-X:] *= r[::-1]; out[s1:e1] += y
+        log(f'phrase {i + 1}/{len(parts)}: {(e - s) / SR:.1f}s')
+    out *= min(1, .97 / (np.abs(out).max() + 1e-6)); peak = max(1, np.abs(music).max() / .99)   # both turned down together, or the balance changes
+    sf.write(f'{a.out}/music.flac', music / peak, SR, subtype='PCM_16'); sf.write(f'{a.out}/voice.flac', out / peak, SR, subtype='PCM_16')
+    try: w = words(mono)
+    except Exception as err: log('no words:', repr(err)); w = []
+    json.dump({'v': 1, 'dur': len(song) / SR, 'octave': octave, 'words': w, 'phrases': [[round(s / SR, 2), round(e / SR, 2)] for s, e in parts]}, open(f'{a.out}/song.json', 'w'))
+    log(f'done, {len(w)} words')
+
+
+if __name__ == '__main__':
+    out = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else '.'
+    try: main()
+    except Known as e: log(e); os.makedirs(out, exist_ok=True); json.dump({'v': 1, 'error': str(e)}, open(f'{out}/song.json', 'w'))

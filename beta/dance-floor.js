@@ -8,12 +8,12 @@
 // thin wash in front of the darkened room follows the song in the middle.
 // Results: her photo, the grade, the score, your hits as one bar and your best on every level.
 //
-// V6.14.0: the Sing button next to Dance. She learns a song of yours in the background and sings it here, over its music
+// V6.13.15: the Sing button next to Dance. She learns a song of yours in the background and sings it here, over its music
 // (singing.js does the work, this file only shows it).
 //
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
-import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61400';
+import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61315';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mm = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => mm.matches;

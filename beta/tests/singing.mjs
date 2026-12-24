@@ -1,4 +1,4 @@
-// V6.14.0 Singing: the pieces that must be exact. The song job itself is tested by .github/workflows/learn-song-test.yml.
+// V6.13.15 Singing: the pieces that must be exact. The song job itself is tested by .github/workflows/learn-song-test.yml.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pose } from '../articulation.js';

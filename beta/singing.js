@@ -1,4 +1,4 @@
-// V6.14.0 Singing: she learns a song of yours and sings it in her own voice.
+// V6.13.15 Singing: she learns a song of yours and sings it in her own voice.
 //
 // The part of the song the dance uses goes to a private GitHub repository of yours, together with a few seconds of her own
 // voice. A free machine there (tools/sing/sing.py) takes the singer out of the music and sings the same melody, with the same

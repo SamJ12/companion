@@ -1,4 +1,4 @@
-"""Teaches her a song (V6.14). In: the part of the song the dance uses, and a few seconds of her voice.
+"""Teaches her a song (V6.13.15). In: the part of the song the dance uses, and a few seconds of her voice.
 Out: the music without the singer, the same singing in her voice, and when every word is sung (for her mouth).
 
   python sing.py --song song.wav --voice voice.wav --out DIR --seed-vc PATH

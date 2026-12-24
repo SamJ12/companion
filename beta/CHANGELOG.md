@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.18 · Mic Stand
+- Games menu: Karaoke's card with the 3D microphone is now always there. Until the game is connected it says Soon, and its button only makes the microphone answer. It turns into the real game by itself once `window.__hubKaraoke` exists.
+- Every start or refresh of the app shows all games on one screen, whatever you played before. Once you play, and until the next refresh, your two latest games share the big place. (V6.13.17 went by the day.)
+- Branch: beta-v6.13.18-mic-stand. To go back: V6.13.17.
+
 ## V6.13.17 · Last Two
 - Games menu: before you play anything that day, all games are on one screen. The big one is a game you never tried, or else your last one.
 - Once you played, your two latest games share the big place, the latest in front. Swipe it sideways for the other one. The rest are the small cards. The next day it starts over.

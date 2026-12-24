@@ -105,16 +105,12 @@ body:has(#talk.open) #spin{opacity:0;pointer-events:none}body:has(#talk.open) #h
 .ghost{height:44px;padding:0 22px;color:rgba(255,255,255,.66);font-weight:500;font-size:14.5px}
 @media(max-height:560px){#title{padding-top:12px;padding-bottom:70px}#title h1{font-size:52px}#title h1 span{display:inline}#title .with{margin-top:4px}.deck{gap:10px}}
 </style>
-<style>
-#poseui{position:fixed;inset:auto 0 0;padding:90px 20px calc(26px + var(--bot));display:flex;justify-content:center;gap:12px;background:linear-gradient(transparent,rgba(0,0,0,.82) 62%,#000);opacity:0;pointer-events:none;transition:opacity .8s}.posing #poseui{opacity:1}.posing #poseui button{pointer-events:auto}
-body.posing.noirpose #c{filter:grayscale(1) contrast(1.15) brightness(1.02)}
-</style>
-<div id="noir"></div><div id="poseui"><button class="cta" id="poseback">Back</button><button class="cta" id="poselook">Black and white</button></div>
+<div id="noir"></div>
 <section id="title" aria-label="Pool Night">
   <div><h1><span>Pool</span> <span>Night</span></h1><p class="with">with <span class="hername"></span></p></div>
   <div class="deck">
     <div id="lv" role="group" aria-label="Difficulty"><button><i data-n="1" style="--c:#f2b705;--g:#f2b705"></i>Easy</button><button><i data-n="3" style="--c:#d8242f;--g:#ff4d57"></i>Medium</button><button><i data-n="8" style="--c:#2b2930;--g:#fff"></i>Hard</button></div>
-    <div class="go"><button class="cta" id="start">Start</button><button class="ghost" id="exit" hidden>Exit</button><button class="ghost" id="pose" hidden>Pose test</button></div>
+    <div class="go"><button class="cta" id="start">Start</button><button class="ghost" id="exit" hidden>Exit</button></div>
   </div>
 </section>
 
@@ -149,5 +145,5 @@ body.posing.noirpose #c{filter:grayscale(1) contrast(1.15) brightness(1.02)}
 #black span{position:relative;width:116px;height:1px;background:rgba(255,255,255,.16);overflow:hidden}#black span::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#f4f1ea,transparent);animation:sweep 1.5s cubic-bezier(.5,0,.5,1) infinite}@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 </style>
 <div id="black" class="on card"><p>Preparing the table</p><span aria-hidden="true"></span></div>
-<script type="module" src="beta/pool/pool.js?v=61313"></script>
+<script type="module" src="beta/pool/pool.js?v=61314"></script>
 </body></html>

@@ -2,17 +2,9 @@
 
 Newest first. Every release gets a line here, and its branch.
 
-## V6.13.13 · Pose For All
-- Pose test works with other characters too: she is measured first, then her seat, hands, cue and the camera are fitted to her size.
-- The button shows for characters marked "This character is an adult (18+)", and for Lucia. Never for the sample character.
-- Branch: beta-v6.13.13-pose-for-all. To go back: V6.13.12.
-
-## V6.13.12 · Pose Test
-- Pool Night, only to look at: a "Pose test" button on the title screen. She sits on the edge of the table, legs crossed, leaning on one hand, the cue held lightly in the other. The camera drifts slowly round her, comes closer and goes back. One button switches between colour and black and white, Back returns to the title.
-- She breathes, blinks, looks at you, and her upper foot swings a little.
-- Hips and thighs bend without the usual collapse, clothes keep the skin underneath hidden (src/pool/perch.js).
-- The pose is made for Lucia's body. With any other character the button does not show.
-- Branch: beta-v6.13.12-pose-test. To go back: V6.13.11.
+## V6.13.14 · Clean Table
+- Pool Night: the pose test from V6.13.12 and V6.13.13 is removed completely. Everything is as in V6.13.11.
+- Branch: beta-v6.13.14-clean-table.
 
 ## V6.13.11 · True Depth
 - Song picker, the real cause of the flat covers: Safari could apply the shelf's depth late, so the covers swept in flat and then snapped into 3D. V6.13.10 did not fix that. Every cover and reflection now carries its own depth, so it cannot be drawn without it.

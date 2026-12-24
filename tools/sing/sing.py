@@ -140,7 +140,7 @@ def words(voice, parts=None, model='openai/whisper-small'):
     never translated. Without it her mouth follows the sound alone, so a failure here is not fatal."""
     import librosa, torch
     from transformers import pipeline
-    asr = pipeline('automatic-speech-recognition', model, torch_dtype=torch.float32, model_kwargs={'low_cpu_mem_usage': True})
+    asr = pipeline('automatic-speech-recognition', model, torch_dtype=torch.float32)
     x16 = librosa.resample(voice, orig_sr=SR, target_sr=16000); out = []; to = lambda n: int(n * 16000 / SR); spots = windows(parts or phrases(voice, 10), 10)
     if not spots: return out
     try:

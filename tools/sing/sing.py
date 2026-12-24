@@ -8,6 +8,7 @@ import argparse, gc, json, os, subprocess, sys, time
 import numpy as np
 
 SR = 44100
+LYRICS = 2   # 2: every part in the language it is sung in
 T0 = time.time()
 def log(*a): print(f'[{time.time() - T0:6.0f}s]', *a, flush=True)
 
@@ -101,24 +102,64 @@ def windows(parts, longest=28):
     return out
 
 
-def language(asr, x16):
+def tongues(asr, x16, spots):
+    """Which language every stretch is sung in. Songs change language: a guest, a chorus, half a verse. Heard in the wrong one,
+    the listener writes a translation instead of what is sung, so every stretch gets its own.
+    Returns one language per spot, and what each stretch sounded like."""
     import torch
-    try:
-        n = 30 * 16000; loud = max(range(0, max(1, len(x16) - n + 1), 5 * 16000), key=lambda i: float(np.abs(x16[i:i + n]).sum()))
-        f = asr.feature_extractor(x16[loud:loud + n], sampling_rate=16000, return_tensors='pt').input_features
-        with torch.no_grad(): t = asr.model.detect_language(f)[0].item()
-        return asr.tokenizer.decode([t]).strip('<|>') or None
-    except Exception as err: log('language not found:', repr(err)); return None
+    m, tk = asr.model, asr.tokenizer; ids = m.generation_config.lang_to_id; names = [k.strip('<|>') for k in ids]; at = list(ids.values()); P = []
+    start = torch.tensor([[m.config.decoder_start_token_id]])
+    for a, b in spots:   # a short stretch is heard together with a little of what is around it
+        f = asr.feature_extractor(x16[a:b], sampling_rate=16000, return_tensors='pt').input_features
+        with torch.no_grad(): l = m(input_features=f, decoder_input_ids=start).logits[0, -1, at]
+        P.append(torch.log_softmax(l.float(), 0).numpy())
+    P = np.array(P); secs = np.array([(b - a) / 16000 for a, b in spots]); share = (np.exp(P) * secs[:, None]).sum(0) / secs.sum()
+    able = [i for i in np.argsort(-share) if share[i] >= .04 or (np.exp(P[:, i]) * secs > 3).any()][:6]   # a language that shows up once for a moment is a mistake
+    E = np.maximum(P[:, able], np.log(1e-3)) * np.clip(secs / 5, .3, 1.6)[:, None] + .35 * np.log(share[able] + 1e-3); best = E[0].copy(); back = []
+    for e in E[1:]:   # the likeliest way through the song: changing the language has to be worth it
+        stay = best[:, None] - 1.6 * (1 - np.eye(len(able))); back.append(stay.argmax(0)); best = stay.max(0) + e
+    k = int(best.argmax()); way = [k]
+    for b in reversed(back): way.append(int(b[way[-1]]))
+    way = [names[able[k]] for k in way[::-1]]; main = max(set(way), key=lambda n: sum(s for s, w in zip(secs, way) if w == n))
+    return way, main, [names[int(p.argmax())] + f' {np.exp(p.max()):.2f}' for p in P]
+
+
+def certain(asr, x, lang):
+    """What it hears in this language, and how sure it is of it (0 is certain)."""
+    import torch
+    f = asr.feature_extractor(x, sampling_rate=16000, return_tensors='pt').input_features; m = asr.model
+    with torch.no_grad():
+        y = m.generate(f, language=lang, task='transcribe', max_new_tokens=180); y = y if torch.is_tensor(y) else y['sequences']; txt = asr.tokenizer.decode(y[0], skip_special_tokens=True).strip()
+        head = [m.config.decoder_start_token_id, m.generation_config.lang_to_id[f'<|{lang}|>'], m.generation_config.task_to_id['transcribe'], m.generation_config.no_timestamps_token_id]; ids = asr.tokenizer(txt, add_special_tokens=False).input_ids[:180]
+        if not ids: return -9.
+        l = torch.log_softmax(m(input_features=f, decoder_input_ids=torch.tensor([head + ids])).logits[0, len(head) - 1:-1].float(), -1); return float(l[torch.arange(len(ids)), ids].mean())
 
 
 def words(voice, parts=None, model='openai/whisper-small'):
-    """Every word with its time, for her mouth and for the karaoke. Without it her mouth follows the sound alone, so a failure here is not fatal."""
+    """Every word with its time, for her mouth and for the karaoke, written the way it is sung: in the language of each part,
+    never translated. Without it her mouth follows the sound alone, so a failure here is not fatal."""
     import librosa, torch
     from transformers import pipeline
     asr = pipeline('automatic-speech-recognition', model, torch_dtype=torch.float32)
-    x16 = librosa.resample(voice, orig_sr=SR, target_sr=16000); out = []; lang = language(asr, x16)   # one language for the whole song, or a short line comes out in another one
-    for a, b in windows(parts or phrases(voice, 26)):
-        r = asr({'raw': x16[int(a * 16000 / SR):int(b * 16000 / SR)], 'sampling_rate': 16000}, return_timestamps='word', generate_kwargs={'task': 'transcribe', **({'language': lang} if lang else {})})
+    x16 = librosa.resample(voice, orig_sr=SR, target_sr=16000); out = []; to = lambda n: int(n * 16000 / SR); spots = windows(parts or phrases(voice, 10), 10)
+    if not spots: return out
+    try:
+        way, main, heard = tongues(asr, x16, [(max(0, to(a) - 4000), to(b) + 4000) for a, b in spots]); log('languages:', ' | '.join(f'{a / SR:.0f}s {w} ({h})' for (a, b), w, h in zip(spots, way, heard)))
+        i = 0
+        while i < len(way):   # a part in another language than most of the song: it has to read better that way too
+            j = i
+            while j < len(way) and way[j] == way[i]: j += 1
+            if way[i] != main:
+                bit = x16[to(spots[i][0]):min(to(spots[j - 1][1]), to(spots[i][0]) + 28 * 16000)]; own, usual = certain(asr, bit, way[i]), certain(asr, bit, main); log(f'{spots[i][0] / SR:.0f}s: {way[i]} {own:.2f}, {main} {usual:.2f}')
+                if usual > own + .12: way[i:j] = [main] * (j - i)
+            i = j
+    except Exception as err: log('language not found:', repr(err)); way = [None] * len(spots)
+    goes = []
+    for (a, b), l in zip(spots, way):   # as much as possible in one go, but only one language at a time
+        if goes and goes[-1][2] == l and b - goes[-1][0] <= 28 * SR: goes[-1][1] = b
+        else: goes.append([a, b, l])
+    for a, b, lang in goes:
+        r = asr({'raw': x16[to(a):to(b)], 'sampling_rate': 16000}, return_timestamps='word', generate_kwargs={'task': 'transcribe', **({'language': lang} if lang else {})})
         for c in r.get('chunks', []):
             s, e = c['timestamp']; w = c['text'].strip()
             if s is None or not w: continue
@@ -163,6 +204,17 @@ def prep(song_file, voice_file, seed_vc, W, piece=12):
     json.dump({'n': len(song), 'octave': octave, 'peak': float(peak), 'goes': [[[int(a), int(b)] for a, b in g] for g in goes]}, open(f'{W}/plan.json', 'w')); return len(goes)
 
 
+def again(song_file, W, out):
+    """A song she already sings, but whose words have to be heard again: only the singer is taken out and listened to."""
+    import soundfile as sf
+    song, sr = sf.read(song_file, always_2d=True, dtype='float32'); song = song[:, :2] if song.shape[1] > 1 else np.repeat(song, 2, 1)
+    if sr != SR or not np.isfinite(song).all(): raise Known('bad-audio')
+    mono = split(song)[1].mean(1); lean(); os.makedirs(W, exist_ok=True); sf.write(f'{W}/singer.flac', np.clip(mono, -1, 1), SR, subtype='PCM_24'); n = len(song) / SR; del song, mono; lean(); lyrics(W, W)
+    os.makedirs(out, exist_ok=True); w = json.load(open(f'{W}/words.json'))
+    if not w: raise RuntimeError('no words')
+    json.dump({'v': 2, 'part': 'words', 'lyrics': LYRICS, 'dur': n, 'words': w}, open(f'{out}/song.json', 'w')); log(f'done, {len(w)} words')
+
+
 X = int(.03 * SR)
 def part(W, ks, seed_vc, out, steps=14, cfg=.7):
     import soundfile as sf
@@ -199,17 +251,18 @@ def finish(W, got, out, seed_vc):
             z *= np.clip(np.sqrt((src ** 2).mean()) / (np.sqrt((z ** 2).mean()) + 1e-6), 0, 4); z[:X] *= r; z[-X:] *= r[::-1]; v[s:e] += z
     os.makedirs(out, exist_ok=True); w = json.load(open(f'{got}/words.json'))   # music and voice are turned down together, or the balance changes
     sf.write(f'{out}/voice.flac', v * min(1, .97 / (np.abs(v).max() + 1e-6)) / P['peak'], SR, subtype='PCM_16'); import shutil; shutil.copy(f'{W}/music.flac', f'{out}/music.flac')
-    json.dump({'v': 2, 'part': 'full', 'dur': P['n'] / SR, 'octave': P['octave'], 'words': w, 'phrases': sorted([round(a / SR, 2), round(b / SR, 2)] for g in P['goes'] for a, b in g)}, open(f'{out}/song.json', 'w')); log(f'done, {len(w)} words')
+    json.dump({'v': 2, 'part': 'full', 'lyrics': LYRICS, 'dur': P['n'] / SR, 'octave': P['octave'], 'words': w, 'phrases': sorted([round(a / SR, 2), round(b / SR, 2)] for g in P['goes'] for a, b in g)}, open(f'{out}/song.json', 'w')); log(f'done, {len(w)} words')
 
 
 if __name__ == '__main__':
-    p = argparse.ArgumentParser(); p.add_argument('what', choices=['prep', 'part', 'lyrics', 'finish', 'all'])
+    p = argparse.ArgumentParser(); p.add_argument('what', choices=['prep', 'part', 'lyrics', 'finish', 'all', 'again'])
     for k in ('song', 'voice', 'seed-vc', 'work', 'got', 'out'): p.add_argument('--' + k)
     p.add_argument('--n', type=int); p.add_argument('--steps', type=int, default=14); a = p.parse_args(); sv = a.__dict__['seed_vc']
     try:
         if a.what in ('prep', 'all'):
             n = prep(a.song, a.voice, sv, a.work); log(n, 'pieces')
             if os.environ.get('GITHUB_OUTPUT') and a.what == 'prep': open(os.environ['GITHUB_OUTPUT'], 'a').write(f'parts={json.dumps(list(range(n)))}\n')
+        if a.what == 'again': again(a.song, a.work, a.out)
         if a.what == 'part': part(a.work, [a.n], sv, a.out, a.steps)
         if a.what == 'lyrics': lyrics(a.work, a.out)
         if a.what == 'all': part(a.work, range(n), sv, a.got, a.steps); lyrics(a.work, a.got)

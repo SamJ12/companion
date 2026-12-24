@@ -3,6 +3,7 @@ name: Learn a song
 # Called from the owner's own PRIVATE repository "companion-songs" (the app sets that up), so no song is ever in this public one.
 # In: branch in-<id> with song.wav and voice.wav. Out: branch out-<id> with music.flac, voice.flac and song.json.
 # V6.13.20: one machine per piece of the song, all at once. One small machine alone ran out of memory halfway.
+# A song she sings already can have only its lyrics heard again: in-<id> then also has a file only-words, and song.json is all that comes back.
 # In between, tmp-<id>-... branches; the last job removes them. A failed job can be run again on its own.
 on:
   workflow_call:
@@ -34,6 +35,7 @@ jobs:
       - name: Split
         id: go
         run: |
+          if [ -e song/only-words ]; then /tmp/v/bin/python app/tools/sing/sing.py again --song song/song.wav --work /tmp/w --out /tmp/out; SONG=$PWD/song bash app/tools/sing/hand.sh /tmp/out "out-$ID"; exit; fi
           /tmp/v/bin/python app/tools/sing/sing.py prep --song song/song.wav --voice song/voice.wav --seed-vc /tmp/seed-vc --work /tmp/w --out /tmp/out
           if [ -s /tmp/out/song.json ]; then SONG=$PWD/song bash app/tools/sing/hand.sh /tmp/out "out-$ID"; else SONG=$PWD/song bash app/tools/sing/hand.sh /tmp/w "tmp-$ID-work"; fi
   part:

@@ -58,11 +58,6 @@ async function clipOf(m) {
   if (!validClip(c)) throw Error('Motion missing');
   cache.set(m.id, c); return c;
 }
-// Another part of the app wants one of these movements: made ready for whoever is on stage, its name comes back
-export async function ready(id) {
-  const a = window.__av; if (!a?.vrm || !a.mixer) return null; const name = 'tm_' + id;
-  if (!a.clips[name]) { const k = build(a, await clipOf({ id, starter: true })); if (!k) return null; a.clips[name] = k; } return name;
-}
 export async function play(m, line) {
   const a = window.__av; if (!a?.vrm || !a.mixer) { say('She is still loading. Try again in a moment.'); return false; }
   if (document.body.matches('.dance,.dancepick')) return false;

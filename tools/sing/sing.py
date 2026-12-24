@@ -5,7 +5,7 @@ Out: the music without the singer, the same singing in her voice, and when every
 
 1. Demucs splits singer and music.  2. Seed-VC sings the singer's part in her voice: same melody, same timing.
 3. Whisper writes down the words with their times.  The hook is sung and handed over first, the rest follows. Everything keeps the exact length of the song that came in."""
-import argparse, json, os, subprocess, sys, time
+import argparse, gc, json, os, subprocess, sys, time
 import numpy as np
 
 SR = 44100
@@ -104,20 +104,44 @@ class Singer:
         return np.pad(y, (0, max(0, len(x) - len(y))))[:len(x)]
 
 
-def words(voice, parts=None):
-    """Every word with its time. Without it her mouth follows the sound alone, so a failure here is not fatal."""
+def language(asr, x16):
+    import torch
+    try:
+        n = 30 * 16000; loud = max(range(0, max(1, len(x16) - n + 1), 5 * 16000), key=lambda i: float(np.abs(x16[i:i + n]).sum()))
+        f = asr.feature_extractor(x16[loud:loud + n], sampling_rate=16000, return_tensors='pt').input_features
+        with torch.no_grad(): t = asr.model.detect_language(f)[0].item()
+        return asr.tokenizer.decode([t]).strip('<|>') or None
+    except Exception as err: log('language not found:', repr(err)); return None
+
+
+def words(voice, parts=None, model='openai/whisper-small'):
+    """Every word with its time, for her mouth and for the karaoke. Without it her mouth follows the sound alone, so a failure here is not fatal."""
     import librosa, torch
     from transformers import pipeline
-    asr = pipeline('automatic-speech-recognition', 'openai/whisper-small', torch_dtype=torch.float32)
-    x16 = librosa.resample(voice, orig_sr=SR, target_sr=16000); out = []
+    asr = pipeline('automatic-speech-recognition', model, torch_dtype=torch.float32)
+    x16 = librosa.resample(voice, orig_sr=SR, target_sr=16000); out = []; lang = language(asr, x16)   # one language for the whole song, or a short line comes out in another one
     for a, b in parts or phrases(voice, 26):
-        r = asr({'raw': x16[int(a * 16000 / SR):int(b * 16000 / SR)], 'sampling_rate': 16000}, return_timestamps='word', generate_kwargs={'task': 'transcribe'})
+        r = asr({'raw': x16[int(a * 16000 / SR):int(b * 16000 / SR)], 'sampling_rate': 16000}, return_timestamps='word', generate_kwargs={'task': 'transcribe', **({'language': lang} if lang else {})})
         for c in r.get('chunks', []):
             s, e = c['timestamp']; w = c['text'].strip()
             if s is None or not w: continue
             e = min(e if e is not None else s + .4, (b - a) / SR); s = min(s, e)
             out.append([w[:40], round(a / SR + s, 3), round(a / SR + max(e, s + .04), 3)])
     return out
+
+
+def listen(mono, out):
+    """The careful listener, in a process of its own: if it runs out of memory the song is still there."""
+    f = out + '-voice.npy'; np.save(f, mono)
+    try: subprocess.run([sys.executable, os.path.abspath(__file__), '--listen', f], check=True, timeout=1500); return json.load(open(f + '.json'))
+    except Exception as err: log('the careful listener failed:', repr(err)); return []
+
+
+def tell(a, done, soon, secs):
+    """How far she is: done now, and where she will be in about `secs` seconds. The app shows it."""
+    if not a.hand: return
+    d = a.out + '-step'; os.makedirs(d, exist_ok=True); json.dump({'v': 1, 'p': round(done, 3), 'to': round(soon, 3), 'secs': round(secs), 'at': int(time.time())}, open(d + '/progress.json', 'w'))
+    subprocess.run(['bash', a.hand, d, 'step'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def main():
@@ -130,7 +154,7 @@ def main():
     if not 10 * SR <= len(song) <= 100 * SR or not np.isfinite(song).all(): raise Known('bad-audio')
     if len(ref) < 3 * SR: raise Known('bad-voice')
     log(f'song {len(song) / SR:.1f}s, her voice {len(ref) / SR:.1f}s, {torch.get_num_threads()} threads')
-    music, v = split(song); mono = v.mean(1); parts = phrases(mono, 17); sung = sum(b - a for a, b in parts) / SR
+    tell(a, .06, .12, 100); music, v = split(song); mono = v.mean(1); parts = phrases(mono, 17); sung = sum(b - a for a, b in parts) / SR
     log(f'split; {len(parts)} phrases, {sung:.1f}s of singing')
     loud = np.sqrt((song ** 2).mean()); heard = np.sqrt(np.mean(np.concatenate([mono[a:b] for a, b in parts]) ** 2)) if parts else 0
     if sung < 3 or heard < loud * .06: raise Known('no-singing')
@@ -152,20 +176,26 @@ def main():
     def said(where=None):
         try: return words(mono, where)
         except Exception as err: log('no words:', repr(err)); return []
+    size = [sum(e - s for s, e in g) / SR for g in goes]; total, pace, t1 = sum(size), 22., time.time(); at_ = lambda k: .12 + .76 * sum(size[:k]) / total   # pace: seconds of work for one second of singing
     for i, go in enumerate(goes):
+        tell(a, at_(i), at_(i + 1), size[i] * pace)
         at = [(max(0, s - X // 2), min(len(mono), e + X // 2)) for s, e in go]
         y = S.sing(np.concatenate([q for s, e in at for q in (mono[s:e], quiet)]), octave, a.steps, a.cfg, 7 + i); o = 0
         for s, e in at:
             z, src = y[o:o + e - s].copy(), mono[s:e]; o += e - s + len(quiet); r = np.linspace(0, 1, X, dtype='float32')
             z *= np.clip(np.sqrt((src ** 2).mean()) / (np.sqrt((z ** 2).mean()) + 1e-6), 0, 4); z[:X] *= r; z[-X:] *= r[::-1]; out[s:e] += z
-        log(f'sung {i + 1}/{len(goes)}: {len(y) / SR:.1f}s')
+        pace = (time.time() - t1) / sum(size[:i + 1]); log(f'sung {i + 1}/{len(goes)}: {len(y) / SR:.1f}s')
         if i == 0 and len(goes) > 1 and a.hand:
             keep('hook', said(first)); log(f'the hook, {span[0]} to {span[1]} s'); r = subprocess.run(['bash', a.hand, a.out, 'hook']); log('handed over' if r.returncode == 0 else 'handing over failed, the whole song still follows')
-    w = said(); keep('full', w)
+    tell(a, .88, .99, 200); keep('full', []); del S; gc.collect()   # the big listener needs the memory
+    w = listen(mono, a.out)
+    if len(w) < 5: w = said()
+    keep('full', w)
     log(f'done, {len(w)} words')
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--listen']: json.dump(words(np.load(sys.argv[2]), model='openai/whisper-large-v3-turbo'), open(sys.argv[2] + '.json', 'w')); sys.exit()
     out = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else '.'
     try: main()
     except Known as e: log(e); os.makedirs(out, exist_ok=True); json.dump({'v': 1, 'error': str(e)}, open(f'{out}/song.json', 'w'))

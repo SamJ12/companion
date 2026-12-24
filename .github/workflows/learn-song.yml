@@ -24,7 +24,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with: { enable-cache: false }
       - uses: actions/cache@v6
-        with: { path: "~/.cache/huggingface\n/tmp/seed-vc/checkpoints", key: sing-models-1 }
+        with: { path: "~/.cache/huggingface\n/tmp/seed-vc/checkpoints", key: sing-models-2 }
       - name: Install
         run: |
           uv venv -q -p 3.11 /tmp/v && uv pip install -q -p /tmp/v/bin/python --torch-backend cpu -r app/tools/sing/requirements.txt

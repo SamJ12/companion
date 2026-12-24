@@ -1,5 +1,5 @@
 #!/bin/bash
-# Puts a folder on its own branch without history, where the app picks it up: hand.sh FOLDER hook|out   (ID: the song)
+# Puts a folder on its own branch without history, where the app picks it up: hand.sh FOLDER step|hook|out   (ID: the song)
 set -e
 rm -rf "/tmp/hand-$2"; mkdir "/tmp/hand-$2"; cp "$1"/* "/tmp/hand-$2/"
 cd "/tmp/hand-$2"; export GIT_INDEX_FILE="/tmp/hand-$2.index" GIT_WORK_TREE="/tmp/hand-$2" GIT_DIR="$SONG/.git"

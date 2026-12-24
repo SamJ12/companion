@@ -5,6 +5,7 @@ Newest first. Every release gets a line here, and its branch.
 ## V6.13.22 · Take a Bow
 - Karaoke, the end of a song: the last note rings out while she comes to a stop, the microphone goes down, the camera opens up and she takes a bow with confetti. As she rises it comes close again, she looks at you and says her line. Tap to skip it.
 - She no longer dances without music: before the song, while paused and afterwards she stands relaxed, the microphone at her side.
+- Fixed: after "Sing it again" or "Swap parts" the microphone was missing from her hand.
 - Song covers, in Karaoke and on the Dance Floor: a song she can sing has a lit edge in its own colour and a small glowing microphone that glides across the cover as you scroll, so you see it on the covers at the sides too. A song she is learning shows a ring that fills up.
 - Branch: beta-v6.13.22-take-a-bow. To go back: V6.13.21.
 

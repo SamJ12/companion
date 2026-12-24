@@ -11,9 +11,12 @@
 // V6.13.15: the Sing button next to Dance. She learns a song of yours in the background and sings it here, over its music
 // (singing.js does the work, this file only shows it).
 //
+// V6.13.16: a song she has learned opens as karaoke (karaoke.js); while she learns, a sheet shows how far she is.
+//
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
-import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61315';
+import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61316';
+import { create as karaoke } from './karaoke.js?v=61316';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mm = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => mm.matches;
@@ -110,15 +113,17 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 #rhpick .df-go{display:flex;gap:10px}#rhpick .df-go .df-cta{flex:1;min-width:0}
 #rhpick .df-mic{--p:0;position:relative;flex:none;width:118px;height:56px;border-radius:28px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;gap:7px;font-size:17px;font-weight:600;overflow:hidden;transition:scale .45s cubic-bezier(.3,1.4,.4,1),background .35s,color .35s}#rhpick .df-mic[hidden]{display:none}#rhpick .df-mic:active{scale:.95}
 #rhpick .df-mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#rhpick .df-mic>*{position:relative}
-#rhpick .df-mic::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.2);transform:scaleX(var(--p));transform-origin:0 50%;transition:transform .8s linear;opacity:0}#rhpick .df-mic[data-s=learning]::before{opacity:1}
+#rhpick .df-mic::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.2);transform:scaleX(var(--p));transform-origin:0 50%;transition:transform .8s linear;opacity:0}#rhpick .df-mic:is([data-s=learning],.more)::before{opacity:1}
 #rhpick .df-mic[data-s=learning]{font-size:15px}#rhpick .df-mic[data-s=learning] svg{animation:dfmic 1.6s ease-in-out infinite}@keyframes dfmic{50%{opacity:.35}}
-#rhpick .df-mic[data-s=ready]{background:var(--c,#fff);color:#0c0a12}#rhpick .df-mic:is([data-s=singing],[data-s=opening]){background:#fff;color:#0c0a12}#rhpick .df-mic[data-s=silent]{opacity:.45}
+#rhpick .df-mic.more{font-size:15px}#rhpick .df-mic[data-s=ready]:not(.more){background:var(--c,#fff);color:#0c0a12}#rhpick .df-mic:is([data-s=singing],[data-s=opening]){background:#fff;color:#0c0a12}#rhpick .df-mic[data-s=silent]{opacity:.45}
 @media(max-height:660px){#rhpick .df-mic{height:50px}}@media(prefers-reduced-motion:reduce){#rhpick .df-mic svg{animation:none!important}}
 #rhpick .df-key{position:absolute;inset:0;z-index:8;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,4,9,.72);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}#rhpick .df-key.on{opacity:1;visibility:visible;transition:opacity .3s}
 #rhpick .df-key form{width:100%;max-width:460px;max-height:86dvh;overflow-y:auto;box-sizing:border-box;padding:24px 20px calc(env(safe-area-inset-bottom,0px) + 18px);border-radius:28px 28px 0 0;background:#1a1722;transform:translateY(40px);transition:transform .5s ${EASE}}#rhpick .df-key.on form{transform:none}
 #rhpick .df-key h2{margin:0 0 6px;font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.03em}#rhpick .df-key p{margin:0 0 16px;font-size:15px;line-height:1.4;color:#c4c1cf}#rhpick .df-key ol{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:8px}
 #rhpick .df-key li a{display:block;padding:13px 16px;border-radius:18px;background:rgba(255,255,255,.1);color:#fff;text-decoration:none;font-weight:600}#rhpick .df-key li small{display:block;margin-top:3px;font-size:13.5px;line-height:1.35;font-weight:400;color:#b9b6c4}
 #rhpick .df-key input{width:100%;box-sizing:border-box;height:52px;padding:0 16px;border:0;border-radius:18px;background:rgba(255,255,255,.1);color:#fff;font:400 16px ${UI};outline-offset:-2px}#rhpick .df-key output{display:block;min-height:20px;margin:8px 2px 12px;font-size:14px;line-height:1.4;color:#ffb3bd}#rhpick .df-key .df-two .df-ok{background:#fff;color:#0c0a12}#rhpick .df-key button:disabled{opacity:.5}
+#rhpick .df-learn h2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;padding-bottom:2px}#rhpick .df-lbar{display:flex;align-items:baseline;justify-content:space-between;font-size:15px;color:#c4c1cf;margin:2px 0 9px}#rhpick .df-lbar b{font-size:34px;line-height:1;font-weight:600;letter-spacing:-.045em;color:#fff;font-variant-numeric:tabular-nums}
+#rhpick .df-lway{height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden;margin-bottom:16px}#rhpick .df-lway i{display:block;height:100%;border-radius:4px;background:var(--c,#fff);transform:scaleX(var(--p,0));transform-origin:0 50%;transition:transform 1s linear}#rhpick .df-learn .df-two.one{grid-template-columns:1fr}
 #rhpick .df-ask{visibility:hidden;pointer-events:none;transition:visibility 0s .3s}#rhpick.asking .df-ask{visibility:visible;pointer-events:auto;transition:none}
 #rhpick .df-ask>*{opacity:0;transform:translateY(26px);transition:opacity .22s,transform .3s}#rhpick.asking .df-ask>*{opacity:1;transform:none;transition:opacity .4s,transform .6s cubic-bezier(.2,1.1,.3,1)}#rhpick.asking .df-ask p{transition-delay:.05s}#rhpick.asking .df-ask .df-two{transition-delay:.1s}
 #rhpick .df-ask h2{margin:0;font-size:27px;line-height:1.15;font-weight:600;letter-spacing:-.035em;text-wrap:balance;overflow-wrap:anywhere}#rhpick .df-ask p{margin:9px auto 24px;font-size:15px;line-height:1.4;color:#c4c1cf;max-width:300px;text-wrap:balance}
@@ -152,7 +157,7 @@ export function create(ctx) {
   const X = ctx.flow();   // the engine's own Cover Flow numbers: pos, vel, target, n, drag, cur
   let E = null, C = [], L = null, P = null, W = 390, H = 750, CS = 200, CY = 280, raf = 0, last = 0, pending = null, starting = false, shown = '', taught = false, dpr = 2;
   const level = () => Math.max(0, LV.findIndex(l => l[0] === ctx.diff())), A = () => ctx.avatar;
-  const song = () => C[X.cur]?.s.song, S = singer({ db: ctx.db, voice: ctx.voice, avatar: ctx.avatar, unlock: ctx.unlock, quiet: ctx.quiet, music: ctx.music }), bests = s => LV.map(l => ctx.best()[s.id + ':' + l[0]] || null);
+  const song = () => C[X.cur]?.s.song, S = singer({ db: ctx.db, voice: ctx.voice, avatar: ctx.avatar, unlock: ctx.unlock, quiet: ctx.quiet, music: ctx.music }), K = karaoke({ ...ctx, singer: S }), bests = s => LV.map(l => ctx.best()[s.id + ':' + l[0]] || null);
 
   function mount() {
     if (E) return E; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
@@ -163,10 +168,11 @@ export function create(ctx) {
 <div class="df-flow" tabindex="0" role="listbox" aria-label="Songs"></div>
 <section class="df-info" data-m="none"><div class="df-hero"><span class="df-gr"></span><span class="df-num" role="img"></span><span class="df-word"></span></div><p class="df-cap" aria-live="polite"></p><div class="df-seg"><i></i>${LV.map(l => `<button data-lv="${l[0]}">${l[1]}</button>`).join('')}</div><div class="df-go"><button class="df-cta" data-go>Dance</button><button class="df-mic" data-sing hidden><svg viewBox="0 0 24 24" aria-hidden="true"><g class="m"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></g></svg><span>Sing</span></button></div></section>
 <section class="df-ask" role="dialog" aria-label="Remove a song"><h2></h2><p></p><div class="df-two"><button data-keep>Keep it</button><button class="df-red" data-drop>Remove</button></div></section><canvas class="df-fx" aria-hidden="true"></canvas>
-<div class="df-key" role="dialog" aria-label="Teach her your songs"><form novalidate><h2>Teach her your songs</h2><p>She practises on a free GitHub machine, in a private place only you can open. You set this up once.</p><ol><li><a href="${REPO_URL}" target="_blank" rel="noopener">1. Make the private place<small>Everything is filled in. Tap Create repository.</small></a></li><li><a href="${KEY_URL}" target="_blank" rel="noopener">2. Make the key<small>Choose Only select repositories, then companion-songs. Generate it and copy it.</small></a></li></ol><input type="password" placeholder="3. Paste the key here" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"><output role="status"></output><div class="df-two"><button type="button" data-nokey>Not now</button><button class="df-ok">Save</button></div></form></div>`;
+<div class="df-key" role="dialog" aria-label="Teach her your songs"><form novalidate><h2>Teach her your songs</h2><p>She practises on a free GitHub machine, in a private place only you can open. You set this up once.</p><ol><li><a href="${REPO_URL}" target="_blank" rel="noopener">1. Make the private place<small>Everything is filled in. Tap Create repository.</small></a></li><li><a href="${KEY_URL}" target="_blank" rel="noopener">2. Make the key<small>Choose Only select repositories, then companion-songs. Generate it and copy it.</small></a></li></ol><input type="password" placeholder="3. Paste the key here" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"><output role="status"></output><div class="df-two"><button type="button" data-nokey>Not now</button><button class="df-ok">Save</button></div></form></div>
+<div class="df-key df-learn" role="dialog" aria-label="She is learning this song"><form novalidate><h2></h2><p></p><div class="df-lbar"><b></b><span></span></div><div class="df-lway"><i></i></div><div class="df-two"><button type="button" data-hook>Hear the hook</button><button type="button" class="df-ok" data-later>Okay</button></div></form></div>`;
     r.append(file);
     n.end.innerHTML = `<div class="df-intro" aria-hidden="true"><div class="df-wash"></div><div class="df-halo"></div><div class="df-sleeve"><canvas class="df-under"></canvas><div class="df-disc"><canvas></canvas><i></i></div><div class="df-front"><canvas></canvas><b></b></div></div></div><button class="df-photo" aria-label="See the whole photo"><canvas class="df-plain"></canvas><canvas class="df-styled"></canvas></button><div class="df-flash"></div><div class="df-card"><div class="df-head"><div class="df-grade"></div><div class="df-score"><span class="df-tag"></span><b>0</b><span class="df-of"></span></div></div><p class="rsay"></p><div class="df-hits"></div><div class="df-nums"></div><div class="df-bests"></div><button class="df-cta" data-a="again">Dance again</button><div class="df-two"><button data-a="songs">Songs</button><button data-a="done">Done</button></div></div>`;
-    E = { root: r, end: n.end, file, glow: g, fl: $(r, '.df-flow'), info: $(r, '.df-info'), dim: $(r, '.df-dim'), pool: $(r, '.df-pool'), ring: $(r, '.df-ring'), bin: $(r, '.df-bin'), ask: $(r, '.df-ask'), fx: $(r, '.df-fx'), mic: $(r, '.df-mic'), key: $(r, '.df-key') };
+    E = { root: r, end: n.end, file, glow: g, fl: $(r, '.df-flow'), info: $(r, '.df-info'), dim: $(r, '.df-dim'), pool: $(r, '.df-pool'), ring: $(r, '.df-ring'), bin: $(r, '.df-bin'), ask: $(r, '.df-ask'), fx: $(r, '.df-fx'), mic: $(r, '.df-mic'), key: $(r, '.df-key'), learn: $(r, '.df-learn') };
     wire(); S.on(() => { shown = ''; info(); }, (uid, why) => ctx.toast(why, 5000)); return E;
   }
 
@@ -283,13 +289,24 @@ export function create(ctx) {
   let sung = '';
   function mic(c) {
     const q = c.busy || c.s.add ? { s: 'none' } : S.state(c.s.song), b = E.mic, on = q.s === 'singing' || q.s === 'opening'; b.hidden = q.s === 'none'; b.dataset.s = q.s; b.style.setProperty('--c', c.s.c[2]); b.style.setProperty('--p', q.p || 0);
-    const word = on ? 'Stop' : q.s === 'learning' ? 'Learning' : 'Sing'; if ($(b, 'span').textContent !== word) $(b, 'span').textContent = word; const pic = on ? 'halt' : 'mic'; if (b.dataset.i !== pic) { b.dataset.i = pic; $(b, 'g').innerHTML = on ? HALT : MIC; }
+    const word = on ? 'Stop' : q.s === 'learning' || q.hook && q.p !== undefined ? 'Learning' : 'Sing'; b.classList.toggle('more', !!q.hook && q.p !== undefined && !on); if ($(b, 'span').textContent !== word) $(b, 'span').textContent = word; const pic = on ? 'halt' : 'mic'; if (b.dataset.i !== pic) { b.dataset.i = pic; $(b, 'g').innerHTML = on ? HALT : MIC; }
     b.setAttribute('aria-label', on ? 'Stop singing' : q.s === 'learning' ? `She is learning this song. ${q.text}` : `Let her sing ${c.s.title}`); sung = q.s; return q;
   }
-  const micTick = () => { const c = C[X.cur]; if (E?.root.classList.contains('on') && c && (sung === 'learning' || sung === 'singing')) { const q = mic(c); if (q.s === 'learning') $(E.info, '.df-cap').textContent = learning(q); } };
+  const micTick = () => { const c = C[X.cur]; if (E?.root.classList.contains('on') && c && (sung === 'learning' || sung === 'singing' || E.mic.classList.contains('more'))) { const q = mic(c); if (q.s === 'learning' || q.note) $(E.info, '.df-cap').textContent = q.note || learning(q); } if (E?.learn.classList.contains('on')) learnSheet(); };
   const learning = q => q.near ? `${q.text}. Keep the app open` : q.text;
   function keySheet(on) { E.key.classList.toggle('on', on); if (!on) { $(E.key, 'input').value = ''; $(E.key, 'output').textContent = ''; document.activeElement?.blur?.(); } }
-  function singIt() { const s = song(); if (!s || L || P || starting) return; const say = S.tap({ ...s, groove: { name: 'arms_hiphop', speed: tempo(s.bpm) } }); if (say === 'connect') keySheet(true); else if (say) ctx.toast(say, 5000); }
+  // while she learns: how far she is, and that you don't have to wait here
+  let told = null;
+  function learnSheet(show) {
+    const f = E.learn; if (show !== undefined) { told = show ? song() : null; f.classList.toggle('on', !!show); if (show) f.style.setProperty('--c', C[X.cur].s.c[2]); } if (!told) return; const q = S.state(told), n = (document.querySelector('#cname')?.textContent || '').trim() || 'She', done = q.s === 'ready' && q.p === undefined && !q.hook, live = q.p !== undefined; if (!live && !done) { if (q.s !== 'singing' && q.s !== 'opening') learnSheet(false); return; }
+    $(f, 'h2').textContent = done ? `${n} knows ${told.title}` : `${n} is learning ${told.title}`; $(f, 'p').textContent = done ? 'Your duet is ready.' : q.near ? 'The song is on its way to her practice room. Keep the app open until it is there.' : q.hook ? 'She already knows the hook. The rest takes a while longer, so close the app if you like and come back later.' : 'This takes about half an hour. You can close the app and come back later, she keeps practising.';
+    $(f, '.df-lbar b').textContent = Math.round((done ? 1 : q.p) * 100) + '%'; $(f, '.df-lbar span').textContent = done ? 'Ready' : q.text; $(f, '.df-lway i').style.setProperty('--p', done ? 1 : q.p); $(f, '[data-hook]').hidden = !q.hook; $(f, '[data-hook]').style.display = q.hook ? '' : 'none'; $(f, '.df-two').classList.toggle('one', !q.hook); $(f, '[data-later]').textContent = done ? 'Sing it now' : 'Okay'; f.dataset.done = done ? 1 : '';
+  }
+  function sing() {   // the duet: this shelf steps aside and comes back afterwards
+    const c = C[X.cur], zoom = mine; if (!c || c.busy || c.s.add) return; learnSheet(false); S.stop(); E.root.classList.remove('on'); E.glow.classList.remove('on'); document.body.classList.add('dancepick');
+    K.open(c.s.song, c.s.c, () => { A().setFraming('full'); open(); mine = zoom; });
+  }
+  function singIt() { const s = song(); if (!s || L || P || starting || E.root.classList.contains('arriving')) return; if (S.state(s).hook && S.state(s).p !== undefined && S.state(s).s === 'ready') return learnSheet(true); const say = S.tap({ ...s, groove: { name: 'arms_hiphop', speed: tempo(s.bpm) } }); if (say === 'connect') keySheet(true); else if (say === 'learning') learnSheet(true); else if (say === 'karaoke') sing(); else if (say) ctx.toast(say, 5000); }
   const tempo = bpm => { let v = bpm / 86; while (v > 1.45) v /= 2; while (v < .7) v *= 2; return clamp(v, .85, 1.2); };
   // the first time you land on a song of yours it hops a little: it can be lifted
   function nudge() { const c = C[X.cur]; if (L || P || X.drag || starting || build >= 0 || !c?.s.mine || c.busy || !E.root.classList.contains('on')) return; const me = grab(c); let t = 0; me.step = dt => { t += dt / .62; me.y = 20 * Math.sin(Math.PI * Math.min(1, t)) ** 1.4; me.rx = me.y * .35; if (t >= 1) L = null; }; }
@@ -321,13 +338,13 @@ export function create(ctx) {
     fl.addEventListener('keydown', e => { if (L) return; if (e.key === 'ArrowRight') X.target = Math.min(C.length - 1, X.target + 1); if (e.key === 'ArrowLeft') X.target = Math.max(0, X.target - 1); if (e.key === 'Enter') press(); });
     E.root.addEventListener('click', e => {
       const b = e.target.closest('button'); if (e.target === E.dim) { if (L?.asked && !L.gone) back(); return; } if (!b) return; if (b.dataset.lv) { ctx.diff(b.dataset.lv); info(); }
-      if ('x' in b.dataset && !starting) ctx.leave(); if ('go' in b.dataset) press(); if ('sing' in b.dataset) singIt(); if ('nokey' in b.dataset) keySheet(false); if (b === E.bin && !L && !P) ask(); if ('keep' in b.dataset && L && !L.gone) back(); if ('drop' in b.dataset) drop();
+      if ('x' in b.dataset && !starting) ctx.leave(); if ('go' in b.dataset) press(); if ('sing' in b.dataset) singIt(); if ('nokey' in b.dataset) keySheet(false); if ('later' in b.dataset) { if (E.learn.dataset.done) sing(); else learnSheet(false); } if ('hook' in b.dataset) { learnSheet(false); S.sing(song(), { dance: { name: 'arms_hiphop', speed: tempo(song().bpm) } }); } if (b === E.bin && !L && !P) ask(); if ('keep' in b.dataset && L && !L.gone) back(); if ('drop' in b.dataset) drop();
     });
     $(E.key, 'form').addEventListener('submit', async e => {
       e.preventDefault(); const f = E.key, ok = $(f, '.df-ok'), out = $(f, 'output'); ok.disabled = true; out.textContent = ''; ok.textContent = 'Checking';
       try { await S.connect($(f, 'input').value); keySheet(false); singIt(); } catch (x) { out.textContent = x.message; } ok.disabled = false; ok.textContent = 'Save';
     });
-    E.key.addEventListener('click', e => { if (e.target === E.key) keySheet(false); }); setInterval(micTick, 1000);
+    E.key.addEventListener('click', e => { if (e.target === E.key) keySheet(false); }); E.learn.addEventListener('click', e => { if (e.target === E.learn) learnSheet(false); }); setInterval(micTick, 1000);
     addEventListener('keydown', e => { if (e.key === 'Escape' && L?.asked && !L.gone) back(); }); addEventListener('resize', () => { if (E.root.classList.contains('on') || E.end.classList.contains('on')) layout(); });
     $(E.end, '.df-photo').addEventListener('click', () => { const w = E.end.classList.toggle('wide'), p = $(E.end, '.df-photo'); p.style.transform = w ? `translateY(${Math.round((innerHeight - p.offsetHeight) / 2)}px)` : ''; });
   }
@@ -364,9 +381,12 @@ export function create(ctx) {
     };
   }
 
+  // how long a file is, without unpacking it (a three-hour mix would not fit in the phone's memory)
+  const lasts = file => new Promise(ok => { const a = document.createElement('audio'), u = URL.createObjectURL(file), end = v => { clearTimeout(t); URL.revokeObjectURL(u); a.removeAttribute('src'); ok(v); }, t = setTimeout(() => end(0), 4000); a.preload = 'metadata'; a.onloadedmetadata = () => end(isFinite(a.duration) ? a.duration : 0); a.onerror = () => end(0); a.src = u; });
   /* ---------- your own music: the plus sleeve turns over into your song, listens, and its art opens out of the record ---------- */
   async function add(file) {
     mount(); if (ctx.count() >= 30) return ctx.toast('Your dance list is full (30 songs). Remove one first.'); if (pending) return;
+    const secs = await lasts(file); if (pending) return; if (secs > 720) return ctx.toast(`That one is ${Math.round(secs / 60)} minutes long. One song of up to 12 minutes works.`, 5000); if (file.size > 150e6) return ctx.toast('That file is too big for one song. Try an MP3 or M4A.', 5000);
     const name = (file.name || 'My song').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'My song', i = C.length - 1, plus = C[i];
     const c = pending = make({ ...ADD, id: 'tmp', add: false, title: name, face: 'add', top: ['Your music', ''] }); c.busy = true; c.step = ''; c.a.insertAdjacentHTML('afterend', '<svg class="df-load" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="39.500" r="8.600"/></svg>');
     put(c, i); c.spin = calm() ? 0 : -180; plus.off = -1; plus.hold = .12; X.pos = X.target = i; X.vel = 0; X.cur = -1; shown = ''; requestAnimationFrame(() => requestAnimationFrame(() => c.e.classList.add('hearing')));
@@ -393,7 +413,7 @@ export function create(ctx) {
     Promise.race([all.then(() => 1), new Promise(r => setTimeout(r, 900))]).then(ok => { early = !ok; layout(); go(); }); all.then(() => { if (early) C.forEach(c => { if (!c.busy) c.drawn = false; }); });
   }
   function close() {
-    if (!E) return; S.stop(); keySheet(false); if (L?.end && L.gone) L.end(); else if (L) { L.c.e.style.opacity = ''; L = null; } P = null; starting = false; X.drag = false; bits = []; E.root.classList.remove('on', 'asking', 'lifting'); E.glow.classList.remove('on'); document.body.classList.remove('dancepick');
+    if (!E) return; S.stop(); keySheet(false); learnSheet(false); if (K.on) return; if (L?.end && L.gone) L.end(); else if (L) { L.c.e.style.opacity = ''; L = null; } P = null; starting = false; X.drag = false; bits = []; E.root.classList.remove('on', 'asking', 'lifting'); E.glow.classList.remove('on'); document.body.classList.remove('dancepick');
     setTimeout(() => { if (!E.root.classList.contains('on')) C.forEach(c => { if (!c.busy) free(c); }); }, 600);
   }
 
@@ -451,5 +471,5 @@ export function create(ctx) {
   }
   const line = t => { const e = $(E.end, '.rsay'); e.textContent = t; e.classList.add('on'); };
 
-  return { view: () => mine, open, close, add, result, show, line, mount, singing: S, _: { state: () => ({ C, L, X, CS, CY, pending: !!pending }) } };
+  return { view: () => mine, open, close, add, result, show, line, mount, singing: S, karaoke: K, _: { state: () => ({ C, L, X, CS, CY, pending: !!pending }) } };
 }

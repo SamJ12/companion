@@ -104,6 +104,15 @@ class Singer:
         return np.pad(y, (0, max(0, len(x) - len(y))))[:len(x)]
 
 
+def windows(parts, longest=28):
+    """Phrases that follow each other, heard in one go: the listener always takes 30 s of work, and more context means better words."""
+    out = []
+    for a, b in parts:
+        if out and b - out[-1][0] <= longest * SR: out[-1][1] = b
+        else: out.append([a, b])
+    return out
+
+
 def language(asr, x16):
     import torch
     try:
@@ -120,7 +129,7 @@ def words(voice, parts=None, model='openai/whisper-small'):
     from transformers import pipeline
     asr = pipeline('automatic-speech-recognition', model, torch_dtype=torch.float32)
     x16 = librosa.resample(voice, orig_sr=SR, target_sr=16000); out = []; lang = language(asr, x16)   # one language for the whole song, or a short line comes out in another one
-    for a, b in parts or phrases(voice, 26):
+    for a, b in windows(parts or phrases(voice, 26)):
         r = asr({'raw': x16[int(a * 16000 / SR):int(b * 16000 / SR)], 'sampling_rate': 16000}, return_timestamps='word', generate_kwargs={'task': 'transcribe', **({'language': lang} if lang else {})})
         for c in r.get('chunks', []):
             s, e = c['timestamp']; w = c['text'].strip()
@@ -176,7 +185,7 @@ def main():
     def said(where=None):
         try: return words(mono, where)
         except Exception as err: log('no words:', repr(err)); return []
-    size = [sum(e - s for s, e in g) / SR for g in goes]; total, pace, t1 = sum(size), 22., time.time(); at_ = lambda k: .12 + .76 * sum(size[:k]) / total   # pace: seconds of work for one second of singing
+    size = [sum(e - s for s, e in g) / SR for g in goes]; total, pace, t1 = sum(size), 22., time.time(); at_ = lambda k: .12 + .78 * sum(size[:k]) / total   # pace: seconds of work for one second of singing
     for i, go in enumerate(goes):
         tell(a, at_(i), at_(i + 1), size[i] * pace)
         at = [(max(0, s - X // 2), min(len(mono), e + X // 2)) for s, e in go]
@@ -187,7 +196,7 @@ def main():
         pace = (time.time() - t1) / sum(size[:i + 1]); log(f'sung {i + 1}/{len(goes)}: {len(y) / SR:.1f}s')
         if i == 0 and len(goes) > 1 and a.hand:
             keep('hook', said(first)); log(f'the hook, {span[0]} to {span[1]} s'); r = subprocess.run(['bash', a.hand, a.out, 'hook']); log('handed over' if r.returncode == 0 else 'handing over failed, the whole song still follows')
-    tell(a, .88, .99, 200); keep('full', []); del S; gc.collect()   # the big listener needs the memory
+    tell(a, .9, .99, 110); keep('full', []); del S; gc.collect()   # the big listener needs the memory
     w = listen(mono, a.out)
     if len(w) < 5: w = said()
     keep('full', w)

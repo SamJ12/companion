@@ -2,6 +2,18 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.16 · Duet
+- Karaoke, on the same songs as the Dance Floor: tap Sing on a song she has learned. She sings a verse in her own voice, then it is yours: the music runs on and she holds the microphone out to you. What comes back (the chorus) and the last verse you sing together.
+- The words fill as they are sung, her lines on the left in the song's colour, yours on the right in white, together in the middle. Three dots in the song's beat count you in. A bar on top shows the whole duet.
+- She holds a real 3D microphone, on any character: her dance runs on underneath, only her right arm and hand are led to it (karaoke-mic.js).
+- Before you start: who begins, her voice quietly on your parts, and the lyrics. Wrong words can be corrected and every verse given to her, to you or to both; it is kept with the song.
+- Pause goes back to the start of the line. Leaving the app pauses. Afterwards: again, swap parts, or another song. No score yet, and the microphone stays off.
+- Learning a song now shows how far she really is, in percent and minutes, and says that you can close the app. The hook can be heard as soon as it is there.
+- A more careful listener writes down the lyrics (Whisper large v3 turbo). Songs learned before keep the words they have.
+- Files longer than 12 minutes are refused with a clear message before they are opened (they could use up the phone's memory).
+- Code: beta/karaoke.js, karaoke-score.js, karaoke-mic.js. Tests: beta/tests/karaoke.mjs.
+- Branch: beta-v6.13.16-duet. To go back: V6.13.15.
+
 ## V6.13.15 · Sing Along
 - Dance Floor, song picker: a Sing button next to Dance, on your own songs. She learns the song once in the background (the button shows how far she is), then a tap lets her sing it in her own voice over its music, with her mouth on the words. Tap again, swipe away or press Dance to stop.
 - The hook comes first, after about ten minutes, and can be heard with its music right away. The whole song (up to half an hour) replaces it by itself; the app may be closed meanwhile.

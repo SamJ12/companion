@@ -1,0 +1,177 @@
+// Karaoke: a duet with her, on any song she has learned (singing.js). She sings a verse in her own voice, then it's yours:
+// the music runs on, she holds the microphone out to you and the words fill as they should be sung. The chorus is for both.
+//
+// Two tracks play on one clock, so "your part" is simply her track turned down. Nothing listens yet: the phone's microphone
+// stays off. When it is switched on one day, `turn` events (see `hooks`) say exactly when you sing and which line it is.
+//
+// karaoke-score.js: words -> lines -> verses -> turns.  karaoke-mic.js: the microphone in her hand.  Here: screen and show.
+import { duet, partAt, lineAt, countIn, LEAST } from './karaoke-score.js?v=61316';
+import { createMic } from './karaoke-mic.js?v=61316';
+
+const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') || { matches: false }, EASE = 'cubic-bezier(.2,.9,.25,1)', UI = '-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif';
+const buzz = n => { try { navigator.vibrate?.(n); } catch { } }, mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const X_ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>', BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg>';
+const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>';
+
+const CSS = `
+body.karaoke :is(#caption,#chips){opacity:0!important;pointer-events:none!important}
+#kara{position:fixed;inset:0;z-index:7;overflow:hidden;visibility:hidden;opacity:0;pointer-events:none;color:#fff;font:400 15px/1.35 ${UI};letter-spacing:-.011em;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:opacity .45s ease,visibility 0s .45s;--her:#ffd7e6;--deep:#c2407a}
+#kara.on{visibility:visible;opacity:1;pointer-events:auto;transition:opacity .45s ease}
+#kara button{font:inherit;letter-spacing:inherit;color:inherit;border:0;background:none;padding:0;margin:0;touch-action:manipulation;cursor:pointer}#kara button:focus-visible,#kara input:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#kara .k-floor{position:absolute;inset:auto 0 0;height:66%;pointer-events:none;background:linear-gradient(180deg,rgba(7,6,12,0),rgba(7,6,12,.5) 26%,rgba(7,6,12,.88) 52%,rgba(7,6,12,.97))}
+#kara .k-light{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .9s ease}#kara[data-w=her] .k-light.h,#kara[data-w=you] .k-light.y,#kara[data-w=both] .k-light{opacity:1}
+#kara .k-light.h{background:radial-gradient(80% 46% at 24% 24%,color-mix(in srgb,var(--deep) 20%,transparent),transparent 74%)}#kara .k-light.y{background:radial-gradient(90% 34% at 78% 100%,rgba(255,255,255,.2),transparent 72%)}
+#kara .k-bar{position:absolute;left:16px;right:16px;top:calc(var(--st,0px) + 10px);height:44px;display:grid;grid-template-columns:44px 1fr 44px;gap:14px;align-items:center;z-index:4}
+#kara .k-c{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.13);display:grid;place-items:center;transition:scale .4s cubic-bezier(.3,1.4,.4,1),opacity .3s}#kara .k-c:active{scale:.9}#kara .k-c svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#kara .k-way{display:flex;gap:4px;height:6px;opacity:0;transition:opacity .4s}#kara[data-m=play] .k-way{opacity:1}#kara .k-way i{position:relative;flex:1 1 0;min-width:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}#kara .k-way b{position:absolute;inset:0;border-radius:3px;transform:scaleX(var(--p,0));transform-origin:0 50%;background:#fff}#kara .k-way .her b{background:var(--her)}#kara .k-way .both b{background:linear-gradient(90deg,var(--her),#fff)}
+#kara:not([data-m=play]) .k-hold{opacity:0;pointer-events:none}
+/* the words */
+#kara .k-ly{position:absolute;left:0;right:0;bottom:0;height:47%;overflow:hidden;opacity:0;transition:opacity .4s;pointer-events:none;-webkit-mask:linear-gradient(180deg,transparent 0,#000 15%,#000 72%,transparent 97%);mask:linear-gradient(180deg,transparent 0,#000 15%,#000 72%,transparent 97%)}#kara[data-m=play] .k-ly{opacity:1}
+#kara .k-in{position:absolute;left:24px;right:24px;top:0;will-change:transform}
+#kara .k-l{font-size:var(--fs,29px);line-height:1.16;font-weight:700;letter-spacing:-.028em;padding:7px 0;text-wrap:balance;overflow-wrap:anywhere;color:#fff;opacity:.36;transform:scale(.86);transition:opacity .45s ease,transform .6s ${EASE}}
+#kara .her{text-align:left;transform-origin:0 50%}#kara .you{text-align:right;transform-origin:100% 50%}#kara .both{text-align:center;transform-origin:50% 50%}
+#kara .k-l.her{padding-right:12%}#kara .k-l.you{padding-left:12%}#kara .k-l.was{opacity:.16}#kara .k-l.now{opacity:1;transform:none}
+#kara .k-l span{display:inline-block;transition:transform .35s ${EASE}}#kara .k-l.her{color:var(--her)}
+#kara .k-l.now span{--a:#fff;color:transparent;background:linear-gradient(90deg,var(--a) calc(var(--p,0)*112% - 12%),color-mix(in srgb,var(--a) 38%,transparent) calc(var(--p,0)*112%));-webkit-background-clip:text;background-clip:text;padding:.08em .02em .12em;margin:-.08em -.02em -.12em}#kara .k-l.now.her span{--a:var(--her)}
+#kara .k-l.now span.up{transform:translateY(-2.5px) scale(1.035)}
+#kara .k-who{display:block;margin:20px 0 1px;font-size:13.5px;line-height:18px;font-weight:600;letter-spacing:-.01em;color:#b9b6c4;transition:opacity .4s}#kara .k-in>.k-who:first-child{margin-top:0}#kara .k-who.was{opacity:.25}
+/* whose turn it is */
+#kara .k-turn{position:absolute;left:50%;bottom:calc(47% + 2px);transform:translateX(-50%);height:40px;padding:0 17px 0 13px;border-radius:20px;display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:16px;font-weight:600;letter-spacing:-.015em;background:rgba(20,17,28,.78);box-shadow:inset 0 0 0 .75px rgba(255,255,255,.16);opacity:0;transition:opacity .35s,background .3s;z-index:3}#kara[data-m=play] .k-turn.on{opacity:1}
+#kara .k-turn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}#kara .k-turn.you{background:#fff;color:#0c0a12;box-shadow:none}#kara .k-turn.both{background:linear-gradient(90deg,var(--her),#fff);color:#0c0a12;box-shadow:none}
+#kara .k-turn span{display:block}#kara .k-dots{display:none;gap:6px;margin-left:3px}#kara .k-turn.soon .k-dots{display:flex}#kara .k-dots i{width:9px;height:9px;border-radius:50%;background:currentColor;opacity:.25;transition:opacity .12s,scale .3s cubic-bezier(.3,1.8,.4,1)}#kara .k-dots i.on{opacity:1;scale:1.18}
+/* panels: before, paused, after */
+#kara .k-pan{position:absolute;left:20px;right:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);max-width:440px;margin:0 auto;opacity:0;visibility:hidden;transform:translateY(22px);transition:opacity .3s,transform .55s ${EASE},visibility 0s .3s;z-index:3}
+#kara[data-m=lobby] .k-lobby,#kara[data-m=pause] .k-paused,#kara[data-m=end] .k-end{opacity:1;visibility:visible;transform:none;transition:opacity .4s .08s,transform .65s ${EASE} .08s}
+#kara .k-pan h2{margin:0;font-size:31px;line-height:1.1;font-weight:600;letter-spacing:-.035em;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:2px}#kara .k-pan>p{margin:7px 0 18px;font-size:15px;line-height:1.4;color:#c4c1cf;text-wrap:pretty}
+#kara .k-set{border-radius:24px;background:rgba(255,255,255,.1);padding:2px 16px;margin-bottom:14px}#kara .k-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;font-size:15.5px;width:100%;text-align:left}#kara .k-row+.k-row{box-shadow:0 -.5px rgba(255,255,255,.18)}#kara .k-row em{font-style:normal;color:#c4c1cf}
+#kara .k-seg{position:relative;display:grid;grid-template-columns:1fr 1fr;height:38px;border-radius:19px;background:rgba(255,255,255,.12);flex:none;width:178px}#kara .k-seg::before{content:"";position:absolute;left:3px;top:3px;bottom:3px;width:calc(50% - 3px);border-radius:16px;background:rgba(255,255,255,.2);transition:transform .45s cubic-bezier(.3,1.25,.4,1)}#kara .k-seg[data-v="1"]::before{transform:translateX(100%)}#kara .k-seg button{position:relative;font-size:14.5px;font-weight:500;color:#bfbcc9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 8px}#kara .k-seg [aria-pressed=true]{color:#fff}
+#kara .k-cta{display:block;width:100%;height:56px;border-radius:28px;background:#fff;color:#0c0a12;font-size:17px;font-weight:600;transition:scale .45s cubic-bezier(.3,1.4,.4,1),opacity .3s}#kara .k-cta:active{scale:.97}#kara .k-cta:disabled{opacity:.35}
+#kara .k-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}#kara .k-two button{height:52px;border-radius:26px;background:rgba(255,255,255,.14);font-size:16px;font-weight:600;transition:scale .4s cubic-bezier(.3,1.4,.4,1)}#kara .k-two button:active{scale:.96}
+#kara .k-say{min-height:22px;font-size:16.5px!important;color:#fff!important}
+#kara .k-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:20px;background:rgba(255,255,255,.1);padding:11px 0 12px;margin:0 0 14px;text-align:center;font-size:13.5px;color:#b9b6c4}#kara .k-sum div+div{box-shadow:-.5px 0 rgba(255,255,255,.18)}#kara .k-sum b{display:block;font-size:22px;line-height:1.2;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+/* the words, to look at and to correct */
+#kara .k-book{position:absolute;inset:0;background:#0f0d16;opacity:0;visibility:hidden;transform:translateY(30px);transition:opacity .25s,transform .5s ${EASE},visibility 0s .3s;z-index:6;display:flex;flex-direction:column}#kara.book .k-book{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .5s ${EASE}}
+#kara .k-book .k-top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding:calc(var(--st,0px) + 10px) 16px 10px;font-size:17px;font-weight:600}#kara .k-page{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 20px calc(env(safe-area-inset-bottom,0px) + 28px);max-width:480px;width:100%;box-sizing:border-box;margin:0 auto}#kara .k-page>p{margin:0 0 6px;font-size:14.5px;line-height:1.45;color:#b9b6c4}
+#kara .k-vs{margin-top:18px}#kara .k-vs>button{height:44px;padding:0 15px;border-radius:22px;background:rgba(255,255,255,.12);font-size:14.5px;font-weight:600;transition:background .3s,color .3s}#kara .k-vs[data-w=you]>button{background:#fff;color:#0c0a12}#kara .k-vs[data-w=her]>button{background:var(--her);color:#0c0a12}#kara .k-vs[data-w=both]>button{background:linear-gradient(90deg,var(--her),#fff);color:#0c0a12}
+#kara .k-vs input{display:block;width:100%;box-sizing:border-box;height:46px;margin-top:6px;padding:0 14px;border:0;border-radius:14px;background:rgba(255,255,255,.07);color:#fff;font:500 16.5px ${UI};letter-spacing:-.015em;-webkit-user-select:text;user-select:text;outline-offset:-2px!important}
+#kara .k-load{position:absolute;left:50%;bottom:24%;width:34px;height:34px;margin-left:-17px;border-radius:50%;border:2.5px solid rgba(255,255,255,.22);border-top-color:#fff;opacity:0;pointer-events:none;animation:kspin .9s linear infinite}#kara[data-m=load] .k-load{opacity:1}@keyframes kspin{to{rotate:1turn}}
+@media(max-height:660px){#kara .k-ly{height:45%}#kara .k-turn{bottom:calc(45% + 1px);height:36px;font-size:15px}#kara .k-pan h2{font-size:26px}#kara .k-pan>p{margin:5px 0 12px}#kara .k-row{min-height:50px}#kara .k-cta{height:50px}#kara .k-two button{height:46px}}
+@media(prefers-reduced-motion:reduce){#kara *{transition-duration:.01s!important}#kara .k-load{animation-duration:2.4s}}
+`;
+const AFTER = {
+  first: ['[happy] Wow, we sound good together. One more?', '[excited] That was so much fun! Again, again!', '[playful] Okay, you were made for this. Another one?'],
+  more: ['[happy] Even better this time.', '[playful] I could do this all night with you.', '[excited] That chorus! I got goosebumps.'],
+};
+const nameOf = () => (document.querySelector('#cname')?.textContent || '').trim() || 'Her';
+const pace = (name, bpm) => { let v = (bpm || 100) / ({ rumba: 104, hiphop: 97, arms_hiphop: 86 }[name]); while (v > 1.4) v /= 2; while (v < .7) v *= 2; return clamp(v, .82, 1.18); };
+
+// ctx: avatar, voice, db, singer, toast, say, confetti, unlock, quiet, music
+export function create(ctx) {
+  const A = ctx.avatar, S = ctx.singer, hooks = new Set(); let E = null, mic = null, G = null, seq = 0, rounds = 0, prefs = { first: 'her', help: 0 };
+  const tellAll = (type, d) => hooks.forEach(f => { try { f({ type, ...d }); } catch (e) { console.warn('Karaoke', e); } });
+
+  function mount() {
+    if (E) return; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const r = document.createElement('section'); r.id = 'kara'; r.setAttribute('role', 'dialog'); r.setAttribute('aria-label', 'Karaoke'); r.dataset.m = 'load';
+    r.innerHTML = `<div class="k-light h"></div><div class="k-light y"></div><div class="k-floor"></div><div class="k-bar"><button class="k-c k-x" aria-label="Back to the songs">${X_}</button><div class="k-way" aria-hidden="true"></div><button class="k-c k-hold" aria-label="Pause">${PAUSE}</button></div>
+<div class="k-load" role="status" aria-label="Loading"></div><div class="k-turn"></div><div class="k-ly" aria-hidden="true"><div class="k-in"></div></div><p class="k-live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0"></p>
+<section class="k-pan k-lobby"><h2></h2><p></p><div class="k-set"><div class="k-row"><span>First verse</span><div class="k-seg" data-k="first"><button data-v="0"></button><button data-v="1">You</button></div></div><div class="k-row"><span>Voice on your parts</span><div class="k-seg" data-k="help" style="width:132px"><button data-v="0">Off</button><button data-v="1">Quiet</button></div></div><button class="k-row" data-a="book"><span>Lyrics and parts</span><em></em></button></div><button class="k-cta" data-a="go">Start singing</button></section>
+<section class="k-pan k-paused"><h2>Paused</h2><p></p><button class="k-cta" data-a="on">Keep singing</button><div class="k-two"><button data-a="again">Start over</button><button data-a="songs">Songs</button></div></section>
+<section class="k-pan k-end"><h2></h2><p class="k-say"></p><div class="k-sum"></div><button class="k-cta" data-a="again">Sing it again</button><div class="k-two"><button data-a="swap">Swap parts</button><button data-a="songs">Songs</button></div></section>
+<section class="k-book" aria-label="Lyrics and parts"><div class="k-top"><button class="k-c" data-a="shut" aria-label="Done">${BACK}</button><span>Lyrics and parts</span><i></i></div><div class="k-page"></div></section>`;
+    document.body.append(r); E = { r, way: $(r, '.k-way'), box: $(r, '.k-ly'), inn: $(r, '.k-in'), turn: $(r, '.k-turn'), live: $(r, '.k-live'), page: $(r, '.k-page') };
+    r.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || !G) return; if (b.classList.contains('k-x')) return void close(); if (b.classList.contains('k-hold')) return pause();
+      const seg = b.closest('.k-seg'); if (seg) { const v = +b.dataset.v; if (seg.dataset.k === 'first') prefs.first = v ? 'you' : 'her'; else prefs.help = v; keepPrefs(); build(); return; }
+      const v = b.closest('.k-vs'); if (v) { const i = +v.dataset.i, now = G.D.parts[i].who, next = { her: 'you', you: 'both', both: 'her' }[now]; (G.o.own.who ||= {})[i] = next; S.change(G.o.k, G.o.own); build(); v.dataset.w = next; b.textContent = label(next); return; }
+      ({ go: () => begin(), on: () => resume(), again: () => begin(), swap: () => { prefs.first = prefs.first === 'her' ? 'you' : 'her'; keepPrefs(); if (G.o.own.who) for (const i in G.o.own.who) G.o.own.who[i] = { her: 'you', you: 'her', both: 'both' }[G.o.own.who[i]]; S.change(G.o.k, G.o.own); build(); begin(); }, songs: close, book, shut })[b.dataset.a]?.();
+    });
+    E.page.addEventListener('change', e => { const i = e.target.dataset?.l; if (i === undefined || !G) return; const text = e.target.value.trim(), was = G.D.lines[i].text; if (!text) { e.target.value = was; return; } if (text === was) return; (G.o.own.lines ||= {})[i] = text; S.change(G.o.k, G.o.own); build(); });
+    addEventListener('keydown', e => { if (!G || !E.r.classList.contains('on')) return; if (e.key === 'Escape') { if (E.r.classList.contains('book')) shut(); else if (mode() === 'play') pause(); } if (e.key === ' ' && !/INPUT|BUTTON/.test(document.activeElement?.tagName)) { e.preventDefault(); mode() === 'play' ? pause() : mode() === 'pause' && resume(); } });
+    addEventListener('resize', () => { if (G?.D) measure(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode() === 'play') pause(); });
+    try { prefs = { ...prefs, ...JSON.parse(ctx.store?.get('kara_prefs') || '{}') }; } catch { }
+  }
+  const keepPrefs = () => { try { ctx.store?.set('kara_prefs', JSON.stringify(prefs)); } catch { } };
+  const mode = () => E?.r.dataset.m, go = m => { E.r.dataset.m = m; }, label = w => w === 'her' ? `${nameOf()} sings` : w === 'you' ? 'You sing' : 'Together';
+
+  /* ---------- opening a song ---------- */
+  async function open(song, look, back) {
+    mount(); const me = ++seq; ctx.unlock(); G = { song, look, back, D: null, o: null, beat: 60 / (song.bpm || 100), off: 0 }; E.r.style.setProperty('--her', tint(look[2])); E.r.style.setProperty('--deep', look[0]); go('load'); E.r.dataset.w = ''; E.r.classList.remove('book'); E.r.classList.add('on'); document.body.classList.add('karaoke'); E.turn.className = 'k-turn';
+    A.setFraming('upper'); A.setLift?.(0, 1); try { mic ||= createMic(A); window.__karaoke = mic; mic.show(look[0]); } catch (e) { console.warn('Karaoke microphone', e); }
+    let o; try { const [a, rec] = await Promise.all([S.open(song), ctx.db.get('rh:' + song.uid).catch(() => null)]); o = a; const an = rec?.an, c = an?.clip; if (an?.bpm) { const bar = 240 / an.bpm; G.beat = 60 / an.bpm; G.off = c?.s > 0 ? ((an.off - c.s) % bar + bar) % bar : an.off || 0; } }
+    catch (e) { console.warn('Karaoke', e); if (seq === me) { S.lost(song); close(); } return; }
+    if (seq !== me) return; G.o = o; if (!build()) { ctx.toast('I can\'t make out the words of this song, so there is nothing to sing along to.', 5000); return close(); }
+    G.P = S.player(o); idle(); go('lobby');
+  }
+  function tint(c) { return c || '#ffd7e6'; }
+  function build() {   // the duet as it is now: who starts, corrected words, changed parts
+    const D = duet({ ...G.o.rec, dur: G.o.m.duration }, { first: prefs.first, own: G.o.own }); if (!D) return false; G.D = D; const n = nameOf();
+    $(E.r, '.k-lobby h2').textContent = G.song.title; const yours = D.parts.filter(p => p.who !== 'her').length; $(E.r, '.k-lobby>p').textContent = `${D.parts.length} verses in ${mmss(D.b - D.a + 6)}, ${yours} with you. Your mic stays off, just sing.`;
+    for (const [k, v] of [['first', prefs.first === 'you' ? 1 : 0], ['help', prefs.help ? 1 : 0]]) { const s = $(E.r, `[data-k=${k}]`); s.dataset.v = v; [...s.children].forEach((b, i) => b.setAttribute('aria-pressed', i === v)); } $(E.r, '[data-k=first] button').textContent = n; $(E.r, '[data-a=book] em').textContent = `${D.lines.length} lines`;
+    E.way.innerHTML = D.parts.map(p => `<i class="${p.who}" style="flex-grow:${(p.b - p.a).toFixed(1)}"><b></b></i>`).join(''); G.bars = [...E.way.querySelectorAll('b')]; draw(); G.P?.words(D.lines.flatMap(l => l.words.map(w => [w.t, w.a, w.b]))); G.gain = gains(D); return true;
+  }
+  const gains = D => D.parts.map((p, i) => [i ? p.on : 0, p.who === 'you' ? (prefs.help ? .2 : 0) : 1]);
+
+  /* ---------- the words on screen ---------- */
+  function draw() {
+    let h = '', was = -1; G.D.lines.forEach((l, i) => { if (l.v !== was) { was = l.v; h += `<span class="k-who ${l.who}" data-v="${l.v}">${esc(l.who === 'her' ? nameOf() : l.who === 'you' ? 'You' : 'Together')}</span>`; } h += `<div class="k-l ${l.who}">${l.words.map(w => `<span>${esc(w.t)}</span>`).join(' ')}</div>`; });
+    E.inn.innerHTML = h; G.ls = [...E.inn.querySelectorAll('.k-l')]; G.hs = [...E.inn.querySelectorAll('.k-who')]; G.at = -1; G.part = -1; measure();
+  }
+  function measure() {
+    const W = E.box.clientWidth, H = E.box.clientHeight; if (!W) return; E.box.style.setProperty('--fs', clamp(W * .076, 25, 36).toFixed(1) + 'px'); G.tops = G.ls.map(e => e.offsetTop); G.half = G.ls.map(e => e.offsetHeight / 2); G.mid = H * .33; if (G.y === undefined || mode() !== 'play') { G.y = goal(Math.max(0, G.at)); G.v = 0; place(); }
+  }
+  const goal = i => G.mid - G.tops[i] - G.half[i], place = () => { E.inn.style.transform = `translate3d(0,${G.y.toFixed(1)}px,0)`; };
+  function lineTo(i) {
+    G.at = i; G.ls.forEach((e, k) => { e.classList.toggle('now', k === i); e.classList.toggle('was', k < i); if (k !== i) for (const s of e.children) { s.style.removeProperty('--p'); s.classList.remove('up'); } }); const v = G.D.lines[i].v; G.hs.forEach((e, k) => e.classList.toggle('was', k < v)); G.now = [...G.ls[i].children]; E.live.textContent = G.D.lines[i].text;
+  }
+
+  /* ---------- the show ---------- */
+  function idle() { G.dance = ''; A.setEmotion('happy', .7); groove('rumba'); mic?.offer(false); }
+  function groove(name) { if (G.dance === name) return; G.dance = name; A.danceTo?.(name, pace(name, 60 / G.beat), 1); }
+  function turnTo(i) {
+    const p = G.D.parts[i], was = G.part < 0 ? null : G.D.parts[G.part].who; G.part = i; E.r.dataset.w = p.who; pill(p.who); mic?.offer(p.who === 'you'); mic?.color(p.who === 'you' ? '#ffffff' : G.look[0]);
+    groove(p.who === 'you' ? 'rumba' : p.who === 'both' ? 'hiphop' : 'arms_hiphop'); A.setEmotion('happy', p.who === 'you' ? .8 : .7); A.setParty?.(p.who === 'both', [G.look[0], G.look[1], '#ffffff']); if (was && was !== p.who && p.who !== 'her') buzz(12); tellAll('turn', { part: i, who: p.who, from: p.a, to: p.b });
+  }
+  function pill(who, soon = false) {
+    const key = who + soon; if (G.pill === key) return; const first = !G.pill; G.pill = key; const t = who === 'her' ? `${nameOf()} sings` : soon ? (who === 'you' ? 'Your turn' : 'Together') : who === 'you' ? 'You sing' : 'Together'; E.turn.className = `k-turn on ${who}${soon ? ' soon' : ''}`; E.turn.innerHTML = `${MIC}<span>${esc(t)}</span><div class="k-dots"><i></i><i></i><i></i></div>`;
+    if (!mm.matches && !first) $(E.turn, 'span').animate([{ transform: 'translateY(9px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: EASE });
+  }
+  let raf = 0, last = 0, lock = null;
+  async function awake(on) { try { if (on) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch { } }
+  async function start(from) {
+    const me = seq, P = G.P; ctx.voice.stop(); ctx.quiet(); ctx.unlock(); await ctx.voice.ctx.resume?.(); if (seq !== me || !G) return; go('play'); G.pill = ''; G.part = -1; G.gain = gains(G.D); G.b = -1; awake(true);
+    P.play(from, G.gain, () => { if (seq === me && mode() === 'play') finish(); }); if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+  }
+  function begin() { G.at = -1; G.y = undefined; G.bars.forEach(b => b.style.setProperty('--p', 0)); lineTo(0); G.at = -1; measure(); E.r.classList.remove('book'); start(Math.max(0, G.D.a - Math.max(4.5, 8 * G.beat))); }
+  function pause() { if (mode() !== 'play') return; G.held = G.P.hold(); go('pause'); awake(false); $(E.r, '.k-paused>p').textContent = G.song.title; A.setParty?.(false); mic?.offer(false); groove('rumba'); ctx.music(); }
+  function resume() { const l = G.D.lines[lineAt(G.D, G.held)]; start(Math.max(0, Math.min(G.held, l.a) - 2 * G.beat)); }   // back to the start of the line, with a breath before it
+  function finish() {
+    G.P.hold(1.2); G.P.free(); awake(false); go('end'); E.r.dataset.w = 'both'; mic?.offer(false); groove('rumba'); A.setEmotion('happy', 1); A.setParty?.(false); ctx.confetti?.(2600); const n = w => G.D.lines.filter(l => l.who === w).length, say = AFTER[rounds++ ? 'more' : 'first'], line = say[Math.floor(Math.random() * say.length)], me = seq;
+    $(E.r, '.k-end h2').textContent = G.song.title; $(E.r, '.k-sum').innerHTML = [[n('you'), 'You'], [n('both'), 'Together'], [n('her'), nameOf()]].map(([v, l]) => `<div><b>${v}</b>${esc(l)}</div>`).join(''); $(E.r, '.k-say').textContent = line.replace(/\[[a-z]+\]\s*/g, ''); tellAll('end', { song: G.song.id });
+    setTimeout(() => { if (seq === me && mode() === 'end') { mic?.hide(); ctx.music(); ctx.say?.(line); } }, 1300);
+  }
+  function tick(ts) {
+    raf = 0; if (!G || !E.r.classList.contains('on')) return; const dt = Math.min(.05, (ts - last) / 1000); last = ts; if (mode() === 'play') { const t = G.P.t, D = G.D, i = partAt(D, t), l = lineAt(D, t); if (i !== G.part) turnTo(i); if (l !== G.at) lineTo(l); const p = D.parts[i], L = D.lines[l];
+      G.P.lips(p.who !== 'you');
+      // the words fill as they are sung; a long note lifts its word
+      L.words.forEach((w, k) => { const e = G.now[k], v = clamp((t - w.a) / Math.max(.08, w.b - w.a)); if (e.v !== v) { e.v = v; e.style.setProperty('--p', v.toFixed(3)); } e.classList.toggle('up', v > 0 && v < 1 && w.b - w.a > .34); });
+      G.v += (-88 * (G.y - goal(l)) - 18.500 * G.v) * dt; G.y += G.v * dt; if (mm.matches) G.y = goal(l); place();
+      G.bars.forEach((b, k) => { const q = D.parts[k], v = clamp((t - q.a) / (q.b - q.a)); if (b.v !== v) { b.v = v; b.style.setProperty('--p', v.toFixed(3)); } });
+      // your turn is coming: three dots in the song's beat, and the microphone comes over
+      const c = i + 1 < D.parts.length || i === 0 ? (t < D.a ? countIn(D, 0, 60 / G.beat) : countIn(D, i + 1, 60 / G.beat)) : null, nxt = t < D.a ? D.parts[0] : D.parts[i + 1];
+      if (c && t >= c.at[0] - .25 && t < c.end) { pill(nxt.who, true); const n = c.at.filter(x => t >= x).length; [...E.turn.querySelectorAll('.k-dots i')].forEach((d, k) => d.classList.toggle('on', k < n)); if (nxt.who === 'you' && t > c.at[1]) mic?.offer(true); } else if (t >= D.parts[0].a - .1 || p.who === 'her') pill(p.who);
+      const b = Math.floor((t - G.off) / G.beat); if (b !== G.b) { G.b = b; mic?.pulse(b % 4 === 0 ? 1 : .5); if (p.who === 'both') A.partyBeat?.(b % 4 === 0, b % 4); }
+      if (t > D.b + 1.6) finish(); }
+    if (['play'].includes(mode())) raf = requestAnimationFrame(tick);
+  }
+
+  /* ---------- the book: read the words, correct them, share out the verses ---------- */
+  function book() { const D = G.D; E.page.innerHTML = `<p>Tap a line to correct it. Tap a name to change who sings that verse.</p>` + D.parts.map((p, i) => `<div class="k-vs" data-i="${i}" data-w="${p.who}"><button aria-label="Change who sings this verse">${esc(label(p.who))}</button>${D.lines.slice(p.from, p.to).map((l, k) => `<input data-l="${p.from + k}" value="${esc(l.text)}" aria-label="Line ${p.from + k + 1}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">`).join('')}</div>`).join(''); E.page.scrollTop = 0; E.r.classList.add('book'); }
+  function shut() { document.activeElement?.blur?.(); E.r.classList.remove('book'); }
+
+  function close() {
+    if (!G) return; const g = G; seq++; g.P?.hold(); g.P?.free(); G = null; if (raf) cancelAnimationFrame(raf); raf = 0; awake(false); document.activeElement?.blur?.(); E.r.classList.remove('on', 'book'); document.body.classList.remove('karaoke'); mic?.offer(false); mic?.hide(); A.setParty?.(false); A.stopPerform?.(); A.setEmotion('neutral'); ctx.music(); g.back?.();
+    setTimeout(() => { if (!G && mic) { mic.dispose(); mic = null; window.__karaoke = null; } }, 900);
+  }
+  return window.__kara = { open, close, hooks, LEAST, get on() { return !!G; }, _: { get G() { return G; }, mode, pause, resume, finish, get mic() { return mic; } } };
+}

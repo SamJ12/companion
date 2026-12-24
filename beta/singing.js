@@ -128,7 +128,7 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
     const k = id(song); if (data.jobs[k]) return; const j = data.jobs[k] = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0'), title: song.title, step: 'Waiting', p: 0 }; listen();
     line = line.then(() => data.jobs[k] === j && send(j, song)).catch(e => { console.warn('Singing', e); if (data.jobs[k] === j) delete data.jobs[k]; tidy(j.id); if (e.status === 401) data.key = ''; save(); fail(song.uid, e instanceof Say ? e.message : 'She could not learn this song. Try again.'); });
   }
-  const tidy = (...ids) => ids.forEach(i => ['in-', 'hook-', 'out-'].forEach(p => api(at('/git/refs/heads/' + p + i), { method: 'DELETE' }).catch(() => { })));
+  const tidy = (...ids) => ids.forEach(i => ['in-', 'step-', 'hook-', 'out-'].forEach(p => api(at('/git/refs/heads/' + p + i), { method: 'DELETE' }).catch(() => { })));
   let fail = () => { };
   function later(ms) { clearTimeout(timer); timer = setTimeout(look, ms); }
   async function look() {
@@ -143,6 +143,7 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
       const read = async () => { try { return await (await file('song.json')).json(); } catch (e) { if (e.status !== 404) throw e; } };
       info = await read(); if (!info && !j.hook) { from = 'hook'; info = await read(); }   // the hook is ready long before the whole song
       if (!info) {
+        try { const g = await (await api(at(`/contents/progress.json?ref=step-${j.id}`), { raw: true })).json(); if (g?.at !== j.far?.at && g.p >= 0 && g.to <= 1) { j.far = { ...g, seen: Date.now(), old: Math.max(0, Math.min(g.secs, Date.now() / 1000 - g.at)) }; save(); } } catch (e) { if (e.status !== 404) throw e; }
         const runs = (await api(at('/actions/workflows/sing.yml/runs?per_page=20'))).workflow_runs || [], r = runs.find(x => x.display_title === 'Song ' + j.id);
         if (r?.status === 'completed' && r.conclusion !== 'success') return over(WHY.failed); if (r?.status === 'in_progress' && !j.began) { j.began = Date.parse(r.run_started_at) || Date.now(); save(); }
         if (Date.now() - j.sent > LIMIT) over('This took too long. Try again.'); return;
@@ -160,41 +161,69 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
   /* ---------- singing ---------- */
   let now = null, turn = 0;
   const vol = { music: .8, voice: 1 };
-  async function sing(song, { from = null, dance = null } = {}) {
-    stop(); unlock(); const me = ++turn, k = id(song), ctx = voice.ctx; now = { k, wait: true }; listen();
-    let rec, m, v; try { rec = await records('readonly', s => s.get('sing/' + k)); if (!rec) throw 0; [m, v] = await Promise.all([rec.music, rec.voice].map(async b => voice.decode(await b.arrayBuffer()))); }
-    catch { if (turn === me) { now = null; delete data.have[k]; save(); fail(song.uid, 'Her song could not be opened. She needs to learn it again.'); } return; }
-    if (turn !== me) return; voice.stop(); quiet(); await ctx.resume?.(); if (turn !== me) return;
-    const mk = (b, g) => { const s = ctx.createBufferSource(), a = ctx.createGain(); s.buffer = b; a.gain.value = g; s.connect(a).connect(ctx.destination); return { s, a }; }, M = mk(m, 0), V = mk(v, vol.voice), an = ctx.createAnalyser(); an.fftSize = 1024; V.s.connect(an);
-    const end = rec.hook ? rec.hook[1] + .7 : 1e9, start = from ?? Math.max(0, (rec.hook?.[0] ?? rec.phrases[0]?.[0] ?? 0) - 1.6), t0 = ctx.currentTime + .08, lag = Math.min(.2, ctx.outputLatency || ctx.baseLatency || 0), frames = mouth(rec.words), lv = levels(v.getChannelData(0), v.sampleRate), spec = new Uint8Array(an.frequencyBinCount), hz = ctx.sampleRate / an.fftSize;
-    M.a.gain.setValueAtTime(0, t0); M.a.gain.linearRampToValueAtTime(vol.music, t0 + (start > .3 ? .5 : .02)); M.s.start(t0, start); V.s.start(t0, start);
-    const loud = avatar.loud; avatar.loud = .6; now = { k, M, V, t: 0, dur: m.duration, stop() { avatar.loud = loud; avatar.setMouth({}); const e = ctx.currentTime; for (const x of [M, V]) { try { x.a.gain.cancelScheduledValues(e); x.a.gain.setValueAtTime(x.a.gain.value, e); x.a.gain.linearRampToValueAtTime(0, e + .18); x.s.stop(e + .2); } catch { } } if (dance) avatar.stopPerform?.(); music(); } };
-    if (dance) avatar.danceTo?.(dance.name, dance.speed, .9); avatar.setEmotion('happy', .8); M.s.onended = () => { if (turn === me) stop(); }; listen();
-    const step = () => {
-      if (turn !== me) return; if (ctx.currentTime - t0 + start > end) return stop(); const t = now.t = ctx.currentTime - t0 + start - lag, l = lv[Math.max(0, Math.floor((t + .03) * 100))] || 0; let w = {};
-      if (l > .03) { w = pose(frames, t + .03, avatar.has);
-        if (!Object.keys(w).length) {   // a word the machine didn't catch: the shape comes from the sound itself
-          an.getByteFrequencyData(spec); let lo = 0, mid = 0, hi = 0; for (let i = 0; i < spec.length; i++) { const f = i * hz, x = spec[i] / 255; if (f < 600) lo += x; else if (f < 1800) mid += x; else if (f < 4000) hi += x; } lo /= 600; mid /= 1200; hi /= 2200; w = { [hi > mid * 1.1 ? 'ee' : lo > mid * 1.7 ? 'ou' : mid > lo ? 'aa' : 'oh']: .8 };
-        }
-        const g = Math.min(1.35, .5 + Math.sqrt(l)); for (const q in w) w[q] *= g; }
-      avatar.setMouth(w); requestAnimationFrame(step);
-    }; step();
+  async function open(song) {   // both tracks and the words, ready to play
+    const k = id(song), rec = await records('readonly', s => s.get('sing/' + k)); if (!rec) throw Error('no song');
+    const [m, v] = await Promise.all([rec.music, rec.voice].map(async b => voice.decode(await b.arrayBuffer()))); return { k, rec, m, v, own: await records('readonly', s => s.get('kara/' + k)).catch(() => null) || {} };
   }
+  // Two tracks on one clock. `gain` is a list of [time, how loud she is]; the music runs on underneath, whatever she does.
+  function player({ rec, m, v }, words = rec.words) {
+    const ctx = voice.ctx, an = ctx.createAnalyser(), lv = levels(v.getChannelData(0), v.sampleRate), spec = new Uint8Array(512); let frames = mouth(words), M = null, V = null, t0 = 0, start = 0, held = 0, g = [[0, 1]], loud; an.fftSize = 1024;
+    const mk = (b, x) => { const s = ctx.createBufferSource(), a = ctx.createGain(); s.buffer = b; a.gain.value = x; s.connect(a).connect(ctx.destination); return { s, a }; };
+    const lag = () => Math.min(.25, ctx.outputLatency || ctx.baseLatency || 0), raw = () => M ? Math.max(start, ctx.currentTime - t0 + start) : held, at = t => { let x = g[0][1]; for (const [a, b] of g) if (a <= t) x = b; return x; };
+    const me = {
+      dur: m.duration, get on() { return !!M; }, get t() { return M ? Math.max(start, raw() - lag()) : held; }, level: t => lv[Math.max(0, Math.floor(t * 100))] || 0, words(w) { frames = mouth(w); },
+      play(from = held, gain = g, ended) {
+        me.hold(0); g = gain; start = Math.max(0, Math.min(from, m.duration - .05)); t0 = ctx.currentTime + .08; M = mk(m, 0); V = mk(v, 0); V.s.connect(an); const soft = start > .3 ? .5 : .02;
+        M.a.gain.setValueAtTime(0, t0); M.a.gain.linearRampToValueAtTime(vol.music, t0 + soft); let x = at(start); V.a.gain.setValueAtTime(x * vol.voice, t0);
+        for (const [t, y] of g) if (t > start) { const T = t0 + t - start; V.a.gain.setValueAtTime(x * vol.voice, Math.max(t0, T - .05)); V.a.gain.linearRampToValueAtTime(y * vol.voice, T + .05); x = y; }
+        M.s.start(t0, start); V.s.start(t0, start); if (loud === undefined) { loud = avatar.loud; avatar.loud = .6; } const mine = M; M.s.onended = () => { if (M === mine) { held = m.duration; M = V = null; me.free(); ended?.(); } }; return me;
+      },
+      gain(list) { g = list; if (!V) return; const e = ctx.currentTime, t = raw(); let x = at(t); V.a.gain.cancelScheduledValues(e); V.a.gain.setTargetAtTime(x * vol.voice, e, .04); for (const [a, y] of g) if (a > t + .2) { const T = t0 + a - start; V.a.gain.setValueAtTime(x * vol.voice, T - .05); V.a.gain.linearRampToValueAtTime(y * vol.voice, T + .05); x = y; } },
+      hold(fade = .18) { if (!M) return held; held = raw(); const e = ctx.currentTime; for (const x of [M, V]) try { const y = x.a.gain.value; x.a.gain.cancelScheduledValues(e); x.a.gain.setValueAtTime(y, e); x.a.gain.linearRampToValueAtTime(0, e + fade); x.s.stop(e + fade + .02); } catch { } M = V = null; avatar.setMouth({}); return held; },
+      free() { if (loud !== undefined) { avatar.loud = loud; loud = undefined; } avatar.setMouth({}); },
+      lips(on = true) {   // once per picture
+        const t = me.t, l = me.level(t + .03); let w = {}; if (on && M && l > .03) { w = pose(frames, t + .03, avatar.has);
+          if (!Object.keys(w).length) {   // a word the machine didn't catch: the shape comes from the sound itself
+            an.getByteFrequencyData(spec); const f0 = ctx.sampleRate / an.fftSize; let lo = 0, mid = 0, hi = 0; for (let i = 0; i < spec.length; i++) { const f = i * f0, x = spec[i] / 255; if (f < 600) lo += x; else if (f < 1800) mid += x; else if (f < 4000) hi += x; } lo /= 600; mid /= 1200; hi /= 2200; w = { [hi > mid * 1.1 ? 'ee' : lo > mid * 1.7 ? 'ou' : mid > lo ? 'aa' : 'oh']: .8 };
+          }
+          const q = Math.min(1.35, .5 + Math.sqrt(l)); for (const k in w) w[k] *= q; }
+        avatar.setMouth(w); return l;
+      },
+    }; return me;
+  }
+  async function sing(song, { from = null, dance = null } = {}) {   // the short version in the picker
+    stop(); unlock(); const me = ++turn, k = id(song), ctx = voice.ctx; now = { k, wait: true }; listen();
+    let o; try { o = await open(song); } catch { if (turn === me) { now = null; lost(song); } return; }
+    if (turn !== me) return; voice.stop(); quiet(); await ctx.resume?.(); if (turn !== me) return;
+    const { rec } = o, end = rec.hook ? rec.hook[1] + .7 : 1e9, P = player(o); now = { k, P, stop() { P.hold(); P.free(); if (dance) avatar.stopPerform?.(); music(); } };
+    P.play(from ?? Math.max(0, (rec.hook?.[0] ?? rec.phrases[0]?.[0] ?? 0) - 1.6), [[0, 1]], () => { if (turn === me) stop(); }); if (dance) avatar.danceTo?.(dance.name, dance.speed, .9); avatar.setEmotion('happy', .8); listen();
+    const step = () => { if (turn !== me) return; if (P.t > end) return stop(); P.lips(); requestAnimationFrame(step); }; step();
+  }
+  function lost(song) { delete data.have[id(song)]; save(); fail(song.uid, 'Her song could not be opened. She needs to learn it again.'); }
   function stop() { if (!now) return; const n = now; now = null; turn++; n.stop?.(); listen(); }
 
   /* ---------- for the picker ---------- */
-  const NEED = j => 180 + Math.min(20, (j.sec || 90) * .7) * 22;   // seconds, measured on GitHub's private machines
+  const NEED = j => 200 + (j.sec || 90) * 17;   // seconds, measured on GitHub's private machines
+  function far(j) {   // how far she is, 0..1, and the minutes left: from what the machine last said, or from the clock before it says anything
+    const s = (Date.now() - j.sent) / 1000, need = NEED(j), g = j.far; let p = Math.min(.05, s / 100 * .05);
+    if (g) { const u = Math.max(0, (Date.now() - g.seen) / 1000 + (g.old || 0)) / Math.max(20, g.secs); p = g.p + (g.to - g.p) * (1 - Math.exp(-1.6 * u)) / (1 - Math.exp(-1.6)) * .96; p = Math.min(p, g.to); }
+    p = j.top = Math.max(j.top || 0, p); const left = p > .1 ? s / p * (1 - p) : need - s; return { p, min: Math.max(1, Math.ceil(Math.min(left, need * 1.3) / 60)) };
+  }
   function state(song) {
     if (!song?.user) return { s: 'none' }; const k = id(song), j = data.jobs[k];
-    if (now?.k === k) return { s: now.wait ? 'opening' : 'singing', p: now.t / now.dur };
-    if (data.have[k] === 'hook') return { s: 'ready', note: j ? 'She knows the hook, the whole song is coming' : 'She knows the hook' };
-    if (j) { if (!j.sent || j.step) return { s: 'learning', text: j.step, p: j.sent ? .97 : j.p, near: !j.sent }; const s = (Date.now() - j.sent) / 1000, need = NEED(j); return { s: 'learning', p: Math.min(.95, .12 + s / need * .83), text: s < need ? `Practising, about ${Math.max(1, Math.ceil((need - s) / 60))} min` : 'Almost ready' }; }
+    if (now?.k === k) return { s: now.wait ? 'opening' : 'singing', p: now.P ? now.P.t / now.P.dur : 0 };
+    if (j) {
+      const hook = data.have[k] === 'hook'; if (!j.sent) return { s: 'learning', text: j.step, p: j.p, near: true, hook };
+      const f = far(j), text = j.step || (f.p > .93 ? 'Almost ready' : `About ${f.min} min left`); return hook ? { s: 'ready', hook, p: f.p, text, note: `She knows the hook. ${text}` } : { s: 'learning', p: j.step ? .97 : f.p, text, hook };
+    }
+    if (data.have[k] === 'hook') return { s: 'ready', hook: true, note: 'She knows the hook' };
     return data.have[k] === 'yes' ? { s: 'ready' } : data.have[k] === 'none' ? { s: 'silent' } : { s: 'new' };
   }
   function tap(song) {   // returns what the picker has to show: 'connect', a sentence, or nothing
-    const s = state(song).s; if (s === 'singing' || s === 'opening') return void stop(); if (s === 'ready') return void sing(song, { dance: song.groove });
-    if (s === 'silent') return WHY['no-singing']; if (s === 'learning' || s === 'none') return; if (!who()) return 'She needs her own voice first. Choose one in Settings, for example Fish Audio.'; if (!data.key) return 'connect'; learn(song);
+    const s = state(song).s; if (s === 'singing' || s === 'opening') return void stop(); if (s === 'ready') { if (data.have[id(song)] === 'yes') return 'karaoke'; return void sing(song, { dance: song.groove }); }
+    if (s === 'silent') return WHY['no-singing']; if (s === 'learning') return 'learning'; if (s === 'none') return; if (!who()) return 'She needs her own voice first. Choose one in Settings, for example Fish Audio.'; if (!data.key) return 'connect'; learn(song); return 'learning';
   }
-  async function forget(uid) { for (const k of Object.keys(data.jobs)) if (k.startsWith(uid + '/')) { tidy(data.jobs[k].id); delete data.jobs[k]; } if (now?.k.startsWith(uid + '/')) stop(); for (const k of Object.keys(data.have)) if (k.startsWith(uid + '/')) { delete data.have[k]; del('sing/' + k); } save(); listen(); }
-  return { loaded, state, tap, stop, forget, connect, sing, vol, get busy() { return Object.keys(data.jobs).length > 0; }, on(f, g) { listen = f; fail = (uid, t) => { g(uid, t); f(); }; } };
+  const change = (k, own) => put('kara/' + k, own).catch(() => { });   // lyrics and turns the user changed
+  async function forget(uid) { for (const k of Object.keys(data.jobs)) if (k.startsWith(uid + '/')) { tidy(data.jobs[k].id); delete data.jobs[k]; } if (now?.k.startsWith(uid + '/')) stop(); for (const k of Object.keys(data.have)) if (k.startsWith(uid + '/')) { delete data.have[k]; del('sing/' + k); del('kara/' + k); } save(); listen(); }
+  return { loaded, state, tap, stop, forget, connect, sing, open, player, lost, change, vol, get busy() { return Object.keys(data.jobs).length > 0; }, on(f, g) { listen = f; fail = (uid, t) => { g(uid, t); f(); }; } };
 }

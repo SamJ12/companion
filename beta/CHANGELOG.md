@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.11 · True Depth
+- Song picker, the real cause of the flat covers: Safari could apply the shelf's depth late, so the covers swept in flat and then snapped into 3D. V6.13.10 did not fix that. Every cover and reflection now carries its own depth, so it cannot be drawn without it.
+- The cover that spins in after a dance works the same way now.
+- Layout, speed and movement are unchanged.
+- Branch: beta-v6.13.11-true-depth. To go back: V6.13.10.
+
 ## V6.13.10 · Never Flat
 - Song picker: the covers no longer show flat for a moment when the phone is slow. Before, they were already on screen while their lettering was still loading, before they had their place in 3D.
 - Now she comes first. The covers stay out of the picture until they are painted and she moves smoothly (at most 1.5 seconds after the lettering is there), then they sweep in from the right, in 3D from the first moment. A cover that isn't painted yet is never shown.

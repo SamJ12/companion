@@ -1,4 +1,4 @@
-// V6.13.10 · Never Flat (V6.13.3 · Curtain Call, first made as V6.13.2 · Record Shelf): the Dance Floor's song picker and its results screen.
+// V6.13.11 · True Depth (V6.13.3 · Curtain Call, first made as V6.13.2 · Record Shelf): the Dance Floor's song picker and its results screen.
 //
 // Picker: the engine's Cover Flow (same movement), redrawn as record sleeves. Every sleeve carries its name in a face that
 // fits how the song sounds. Your best score sits underneath. Your own songs can be pulled up: the cover leans with your
@@ -75,7 +75,7 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 #rhpick .df-bar{position:absolute;left:16px;right:16px;top:calc(var(--st) + 10px);height:44px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;z-index:4;transition:opacity .35s}#rhpick .df-bar p{margin:0;font-size:17px;font-weight:600}
 #rhpick .df-c{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.13);display:grid;place-items:center;transition:scale .4s cubic-bezier(.3,1.4,.4,1),opacity .25s}#rhpick .df-c:active{scale:.9}#rhpick .df-c svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 #rhpick .df-bin{opacity:0;scale:.5;pointer-events:none;transition:opacity .25s,scale .5s cubic-bezier(.3,1.6,.4,1)}#rhpick .df-bin.on{opacity:1;scale:1;pointer-events:auto}
-#rhpick .df-flow{position:absolute;left:0;right:0;top:var(--cy);height:var(--cs);perspective:900px;z-index:2;touch-action:none;cursor:grab;outline:none}
+#rhpick .df-flow{position:absolute;left:0;right:0;top:var(--cy);height:var(--cs);z-index:2;touch-action:none;cursor:grab;outline:none}
 #rhpick .df-cv{position:absolute;left:50%;top:0;width:var(--cs);height:var(--cs);margin-left:calc(var(--cs)/-2);border-radius:17px;will-change:transform;background:#14111c}
 #rhpick .df-cv canvas,#rhpick .df-cv .df-sh,#rhpick .df-cv u{position:absolute;inset:0;width:100%;height:100%;border-radius:17px}
 #rhpick .df-cv::after{content:"";position:absolute;inset:0;border-radius:17px;box-shadow:inset 0 0 0 .75px rgba(255,255,255,.26),inset 0 1px 0 rgba(255,255,255,.35)}#rhpick .df-flow:focus-visible .df-cv::after{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}
@@ -111,7 +111,7 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 #rhend .df-photo{position:absolute;left:0;right:0;top:0;height:var(--ph);width:100%;display:block;overflow:hidden;transition:transform .55s ${EASE}}
 #rhend .df-photo canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}#rhend .df-photo .df-styled{opacity:0;transition:opacity .4s}#rhend .df-photo .df-styled{object-fit:contain}#rhend.wide .df-photo .df-styled{opacity:1}#rhend .df-photo .df-plain{transition:opacity .4s}#rhend.wide .df-photo .df-plain{opacity:0}
 #rhend .df-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,6,12,.35),rgba(7,6,12,0) 22%,rgba(7,6,12,0) 40%,rgba(7,6,12,.82) 84%,#07060c);transition:opacity .4s}#rhend.wide .df-photo::after{opacity:0}
-#rhend .df-intro{position:absolute;inset:0;display:none;overflow:hidden;perspective:1000px;z-index:1}#rhend.intro .df-intro{display:block}#rhend.intro :is(.df-photo,.df-card){visibility:hidden}
+#rhend .df-intro{position:absolute;inset:0;display:none;overflow:hidden;z-index:1}#rhend.intro .df-intro{display:block}#rhend.intro :is(.df-photo,.df-card){visibility:hidden}
 #rhend .df-intro>*{position:absolute;left:50%;top:46%}#rhend .df-wash{width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;background:radial-gradient(circle,var(--a) 0,var(--b) 17%,transparent 40%)}
 #rhend .df-halo{width:120vw;height:120vw;margin:-60vw 0 0 -60vw;background:radial-gradient(circle,var(--l) 0,transparent 62%)}
 #rhend .df-sleeve{--w:min(58vw,270px);width:var(--w);height:var(--w);margin:calc(var(--w)*-.4) 0 0 calc(var(--w)/-2)}#rhend .df-sleeve :is(canvas,i,b){position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -205,16 +205,20 @@ export function create(ctx) {
     const was = build, last = order(Math.round(X.pos)) * LAG; build += Math.max(dt, .001); if (was < last + .75 && build >= last + .75) { const c = C[Math.round(X.pos)]; if (c) c.scv = .75; buzz(6); }
     if (build > last + .5) E.root.classList.remove('arriving'); if (build > (near.length + 1) * LAG + SWEEP) build = -1;
   }
+  // V6.13.11: the depth is part of every sleeve's own transform. As `perspective` on the shelf around them, Safari could put it
+  // in late: the whole sweep ran flat and then snapped into 3D. Same picture: a sleeve's middle is the shelf's middle, and
+  // the reflections (`fall` lower) look from that same point.
+  const DEEP = 'perspective(900px)';
   function place() {
-    const k = CS / 200;
+    const k = CS / 200, fall = 6 + CS * .72725, look = `translateY(${(-fall).toFixed(2)}px) ${DEEP} translateY(${fall.toFixed(2)}px)`;
     C.forEach((c, i) => {
       const come = arrived(i), late = 1 - come, o = i - X.pos + c.off + late * 3.2, far0 = come === 0 || c.a.width < 2 || Math.abs(i - X.pos + c.off) > 6.6, m = L?.c === c ? L : null; if (far0 !== c.hid) { c.hid = far0; c.e.style.display = c.r.style.display = far0 ? 'none' : ''; } if (far0) return;
       const a = clamp(o, -1, 1), far = o - a, dark = L && !m ? L.dim * .8 : 0, x = (a * 112 + far * 38) * k + (m?.x || 0) + late * W * .85 + (away && Math.abs(i - X.pos) > .5 ? Math.sign(i - X.pos) * away * away * W * .8 : 0), z = -Math.abs(a) * 150 - Math.abs(far) * 14 - late * 130, y = m?.y || 0, s = (m?.s ?? 1) * c.sc, ry = -a * 64 + (m?.rot || 0) + c.spin - late * 22, zi = m ? 200 : 100 - Math.round(Math.abs(o) * 10);
-      c.e.style.transform = `translate3d(${x.toFixed(1)}px,${(-y).toFixed(1)}px,${(z + (m ? 70 * clamp(y / 60) : 0)).toFixed(1)}px) rotateX(${(m?.rx || 0).toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${(m?.tilt || 0).toFixed(1)}deg) scale(${s.toFixed(3)})`;
+      c.e.style.transform = `${DEEP} translate3d(${x.toFixed(1)}px,${(-y).toFixed(1)}px,${(z + (m ? 70 * clamp(y / 60) : 0)).toFixed(1)}px) rotateX(${(m?.rx || 0).toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${(m?.tilt || 0).toFixed(1)}deg) scale(${s.toFixed(3)})`;
       c.e.style.zIndex = zi; c.e.style.opacity = m?.op ?? 1; c.u.style.opacity = (1 - (1 - Math.min(.5, Math.abs(o) * .32)) * (1 - dark)).toFixed(2);
       const back = Math.cos(ry * Math.PI / 180) < 0; if (back !== c.back) { c.back = back; if (back && $(c.e, '.df-bk').width < 2) paint($(c.e, '.df-bk'), c.s, false); c.e.classList.toggle('turned', back); }
       // the floor stays the floor: when a cover goes up, its mirror image sinks away underneath and fades
-      c.r.style.transform = `translate3d(${x.toFixed(1)}px,${(y * .9).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${ry.toFixed(1)}deg) rotateZ(${(-(m?.tilt || 0)).toFixed(1)}deg) scale(${s.toFixed(3)})`; c.r.style.zIndex = zi - 1; c.r.style.opacity = m ? (clamp(1 - y / (CS * .42)) * (m.op ?? 1)).toFixed(3) : ((1 - dark) * come * (1 - away)).toFixed(3);
+      c.r.style.transform = `${look} translate3d(${x.toFixed(1)}px,${(y * .9).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${ry.toFixed(1)}deg) rotateZ(${(-(m?.tilt || 0)).toFixed(1)}deg) scale(${s.toFixed(3)})`; c.r.style.zIndex = zi - 1; c.r.style.opacity = m ? (clamp(1 - y / (CS * .42)) * (m.op ?? 1)).toFixed(3) : ((1 - dark) * come * (1 - away)).toFixed(3);
       if (m) { c.sh.style.opacity = clamp(y / 90).toFixed(2); c.sh.style.backgroundPosition = `${(50 - m.rot * 1.6 - m.tilt * 5 - m.rx * 2).toFixed(1)}% 0`; }
     });
     E.dim.style.opacity = L ? (L.dim * .74).toFixed(3) : 0;
@@ -389,7 +393,7 @@ export function create(ctx) {
     const d = res, end = E.end; if (!d) return; end.classList.add('on'); if (calm()) return reveal(); end.classList.add('intro');
     const it = $(end, '.df-intro'), q = c => $(it, '.df-' + c), T = INTRO, beat = clamp(60 / (+d.song.bpm || 110), .4, .62) * 1000, n = Math.ceil(T / beat) + 1, all = [], an = (e, k, o) => { const a = e.animate(k, { fill: 'both', easing: EASE, ...o }); all.push(a); return a; };
     an(it, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
-    an(q('sleeve'), [{ transform: 'translateY(50vh) rotateY(-200deg) scale(.5)', easing: 'cubic-bezier(.12,.75,.2,1)' }, { transform: 'rotateY(0deg) scale(1)', offset: .38 }, { transform: 'scale(1.02)', offset: .84, easing: 'cubic-bezier(.4,0,.6,1)' }, { transform: 'scale(.9)', offset: .94, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: 'scale(1.12)' }], { duration: T, easing: 'linear' });
+    an(q('sleeve'), [{ transform: 'perspective(1000px) translateY(50vh) rotateY(-200deg) scale(.5)', easing: 'cubic-bezier(.12,.75,.2,1)' }, { transform: 'perspective(1000px) rotateY(0deg) scale(1)', offset: .38 }, { transform: 'scale(1.02)', offset: .84, easing: 'cubic-bezier(.4,0,.6,1)' }, { transform: 'scale(.9)', offset: .94, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: 'scale(1.12)' }], { duration: T, easing: 'linear' });
     an(q('disc'), [{ transform: 'none' }, { transform: 'none', offset: .32, easing: 'cubic-bezier(.2,1.25,.35,1)' }, { transform: 'translateY(-52%)', offset: .56 }, { transform: 'translateY(-52%)', offset: .76, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: 'none', offset: .88 }, { transform: 'none' }], { duration: T, easing: 'linear' });
     an($(it, '.df-disc canvas'), [{ transform: 'rotate(0deg)' }, { transform: 'rotate(760deg)' }], { duration: T, easing: 'linear' });
     an($(it, '.df-front b'), [{ transform: 'translateX(-100%)' }, { transform: 'translateX(100%)' }], { duration: 850, delay: T * .4, easing: 'cubic-bezier(.4,0,.3,1)' }); an(q('under'), [{ opacity: 0 }, { opacity: 0, offset: .28 }, { opacity: .9, offset: .46 }, { opacity: .9 }], { duration: T, easing: 'linear' });

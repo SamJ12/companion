@@ -4,11 +4,11 @@
 // (src/hub/objects.js, loaded the first time you open it). V6.12.3: it always has the look
 // of the app's own menus, which comes from Settings › Scene (black: dark, white: light). Level, song and deck are picked in
 // the games themselves; here you see how the two of you are doing.
-// V6.13.17 Last Two: before you play anything that day, all games are on one screen, with a game you never tried (or your
-// last one) big. Once you played, your two latest games share the big place, the latest in front: swipe it for the other.
+// V6.13.18: every time the app starts (or is refreshed), all games are on one screen, with a game you never tried (or your
+// last one) big. Once you played in this session, your two latest games share the big place, the latest in front: swipe it for the other.
 // Games start the way they always did: the original games menu (#gmenu [data-g]) and window.__pool.
 //
-// KARAOKE plugs in here. Its card (with the 3D microphone) appears as soon as this exists, in any loading order:
+// KARAOKE plugs in here. Its card (with the 3D microphone) is always in the menu and says Soon. It starts for real as soon as this exists, in any loading order:
 //   window.__hubKaraoke = { open(), card() }
 //     open()  starts it. It runs after the menu has closed.
 //     card()  optional, what the card says: { lip: ['12', 'Last sung: My song'], stats: [['12', 'Duets with Shibu']], facts: [['My song', '3 times']], note, cta }
@@ -108,6 +108,7 @@ body.ghub :is(header,nav,#chips,#caption,#gplay,#wardbtn) *{animation-play-state
 .gh-all{display:flex;align-items:center;justify-content:space-between;padding:13px 16px 0;font-size:15px;color:var(--gs);text-align:left}.gh-all b{font-weight:600;color:var(--gi)}.gh-all small{font-size:15px;margin-left:8px;color:var(--gi)}
 .gh-note{min-height:44px;margin-bottom:12px!important;display:grid;place-items:center;font-size:16px;line-height:1.35;color:var(--gs);text-wrap:balance}
 #ghub .gh-cta{display:block;width:100%;height:56px;border-radius:28px;background:var(--gc);color:var(--gci);text-align:center;font-size:17px;font-weight:600;transition:background .5s,color .5s,scale .45s cubic-bezier(.3,1.4,.4,1)}
+#ghub .gh-cta[data-soon]{background:var(--gf);color:var(--gi)}
 #ghub .gh-cta:active{scale:.97;transition-duration:.5s,.5s,.12s}
 .gh-dots{position:absolute;left:50%;bottom:calc(var(--sb,0px) + 6px);transform:translateX(-50%);display:flex;height:36px}
 #ghub .gh-dots button{width:26px;height:36px;display:grid;place-items:center;pointer-events:auto}
@@ -159,17 +160,19 @@ const lead = (you, her, who) => you === her ? 'All even' : you > her ? `You're a
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 function karaoke(K, who) {
+  if (!K?.open) return { id: 'karaoke', kind: 4, name: 'Karaoke', soon: true, cta: 'Coming soon', lip: ['Soon', 'Duets with ' + who], stats: [['Soon', 'Duets with ' + who]], facts: null, note: `Take turns with ${who}, then sing together.` };
   let c = {}; try { c = K.card?.() || {}; } catch (e) { console.warn('game menu karaoke', e); }
   return { id: 'karaoke', kind: 4, name: 'Karaoke', cta: c.cta || 'Sing', lip: c.lip || ['New', 'Your first duet'], stats: c.stats || [['New', 'Not sung yet']], facts: c.facts || null, note: c.note || `Take turns with ${who}, then sing together.` };
 }
 // Which games you played, the latest first: [{ id, t }]. Until this list exists, what the two of you did today fills in (together.js).
 const plays = (events = []) => { const log = read('cmp_hub_plays', null); return Array.isArray(log) && log.length ? log : [...events].reverse().map(e => ({ id: e.kind, t: e.t })); };
 export function addPlay(log, id, t = Date.now()) { return [{ id, t }, ...log.filter(p => p.id !== id)].slice(0, 8); }
-// The order of the games, and whether two share the big place
-export function arrange(ids, log, never = [], now = Date.now()) {
-  const past = [...new Set(log.map(p => p.id))].filter(id => ids.includes(id)), latest = log.find(p => ids.includes(p.id)), two = ids.length > 1 && !!latest && new Date(latest.t).toDateString() === new Date(now).toDateString();
+let session = false;   // have you played since the app started? Kept nowhere on purpose: a refresh brings everything back on one screen
+// The order of the games. two: your two latest share the big place
+export function arrange(ids, log, never = [], two = false) {
+  const past = [...new Set(log.map(p => p.id))].filter(id => ids.includes(id));
   const fresh = never.filter(id => !past.includes(id)), big = two ? [...new Set([...past, ...fresh, ...ids])].slice(0, 2) : [fresh[0] || past[0] || ids[0]];
-  return { two, ids: [...big, ...ids.filter(id => !big.includes(id))] };
+  return [...big, ...ids.filter(id => !big.includes(id))];
 }
 
 function games() {
@@ -183,13 +186,13 @@ function games() {
       facts: top ? [...did, ...L.filter(s => !s.b)].slice(0, 3).map(s => s.b ? [s.n, s.b.g, s.b.d] : [s.n, 'Not yet']) : null, note: 'Hit the beat with her. An S is the best you can get.' },
     { id: 'cards', kind: 2, name: 'Mind Cards', cta: 'Play', stats: [[c.you, 'You'], [c.her, who]], lip: c.you + c.her ? [`${c.you} to ${c.her}`, c.you === c.her ? 'All even' : c.you > c.her ? "You're ahead" : `${who} is ahead`] : ['New', 'Your first game'],
       facts: cl.last ? [['Last game', cl.last.winner === 'you' || cl.last.winner === 'her' ? won(cl.last.winner) : 'A draw', `${cl.last.you} to ${cl.last.her}`], cl.best ? ['Your best score', plural(cl.best, 'point')] : ['Games played', mem.cardsEver || 1]] : mem.cardsEver ? [['Games played', mem.cardsEver]] : null, note: 'Guess her card with yes-or-no questions.' },
-    K?.open && karaoke(K, who),
+    karaoke(K, who),
     q && { id: 'quest', kind: 3, name: 'Today', today: q, stats: [], lip: [`${q.done} of ${q.tasks.length}`, 'Tasks done'], row: ["Today's tasks", q.all ? 'All done. See you tomorrow' : `${q.done} of ${q.tasks.length} done`] }
   ].filter(Boolean), by = id => all.find(g => g.id === id), ids = all.filter(g => g.id !== 'quest').map(g => g.id), log = plays(mem.events);
-  const S = arrange(ids, log, ids.filter(id => by(id).lip[0] === 'New')); swipes = S.two;
-  const out = [...S.ids.map(by), by('quest')].filter(Boolean), small = out.length - (S.two ? 2 : 1), t = by('quest'), p2 = by('pool');
+  swipes = session; const order = arrange(ids, log, ids.filter(id => by(id).lip[0] === 'New'), swipes);
+  const out = [...order.map(by), by('quest')].filter(Boolean), small = out.length - bigs(), t = by('quest'), p2 = by('pool');
   if (t && small % 2 === 0) t.row = null;   // an even number of small cards: today is one of them. Otherwise it is the row at the bottom
-  if (S.ids.indexOf('pool') >= (S.two ? 2 : 1) && n && f.you > f.her) p2.lip[1] = "You're ahead";   // a small card has no room for her name
+  if (order.indexOf('pool') >= bigs() && n && f.you > f.her) p2.lip[1] = "You're ahead";   // a small card has no room for her name
   return out;
 }
 
@@ -205,7 +208,7 @@ function upgradeButton() {
 function refreshDot() {
   const q = today(), dot = btn?.querySelector('.gdot');
   if (dot) dot.hidden = !(q && !q.all);
-  const m = btn?.querySelector('.gtx .m'), t = 3 + !!q + !!window.__hubKaraoke?.open + ' to choose'; if (m && m.textContent !== t) m.textContent = t;
+  const m = btn?.querySelector('.gtx .m'), t = 4 + !!q + ' to choose'; if (m && m.textContent !== t) m.textContent = t;
 }
 
 /* ---------- springs: everything that moves, moves on one of these ---------- */
@@ -250,7 +253,7 @@ function fill() {
   G = games();
   $('#ghbacks').innerHTML = G.map((g, i) => `<button class="gh-card" data-i="${i}" aria-label="${esc(g.name)}">${g.row ? '' : `<h3>${esc(g.name)}</h3>`}${swipes && i < 2 ? `<span class="gh-two"><i${i ? '' : ' class="on"'}></i><i${i ? ' class="on"' : ''}></i></span>` : ''}</button>`).join('');
   $('#ghlips').innerHTML = G.map((g, i) => g.row ? `<div class="gh-lip gh-row"><span><b>${esc(g.row[0])}</b><p>${esc(g.row[1])}</p></span><em>${g.today.tasks.map(t => `<i${t.done ? ' class="on"' : ''}></i>`).join('')}</em></div>` : `<div class="gh-lip"><div><span><b>${esc(g.lip[0])}</b><p>${esc(g.lip[1])}</p></span>${g.today ? `<em>${g.today.tasks.map(t => `<i${t.done ? ' class="on"' : ''}></i>`).join('')}</em>` : i < bigs() ? PLAY : ''}</div></div>`).join('');
-  $('#ghpanels').innerHTML = G.map((g, i) => g.today ? tasks(g, i) : `<section class="gh-panel" data-i="${i}" aria-label="${esc(g.name)}"><h2>${esc(g.name)}</h2><div class="gh-stats">${stats(g)}</div>${g.facts ? `<ul class="gh-facts">${g.facts.map(([a, b, small]) => `<li><span>${esc(a)}</span><em>${small ? `<small>${esc(small)}</small>` : ''}${esc(b)}</em></li>`).join('')}</ul>` : `<p class="gh-note">${esc(g.note)}</p>`}<button class="gh-cta">${esc(g.cta)}</button></section>`).join('');
+  $('#ghpanels').innerHTML = G.map((g, i) => g.today ? tasks(g, i) : `<section class="gh-panel" data-i="${i}" aria-label="${esc(g.name)}"><h2>${esc(g.name)}</h2><div class="gh-stats">${stats(g)}</div>${g.facts ? `<ul class="gh-facts">${g.facts.map(([a, b, small]) => `<li><span>${esc(a)}</span><em>${small ? `<small>${esc(small)}</small>` : ''}${esc(b)}</em></li>`).join('')}</ul>` : `<p class="gh-note">${esc(g.note)}</p>`}<button class="gh-cta"${g.soon ? ' data-soon' : ''}>${esc(g.cta)}</button></section>`).join('');
   dotBox.innerHTML = G.map((g, i) => `<button data-i="${i}" aria-label="${esc(g.name)}"><i></i></button>`).join('');
   backs = $$('.gh-card'); lips = $$('.gh-lip'); panels = $$('.gh-panel'); dots = $$('.gh-dots i');
   const lv = (document.querySelector('#lv')?.textContent || '').trim(); $('.gh-lv').textContent = lv ? 'Level ' + lv : charName();
@@ -401,7 +404,8 @@ function poke(i, hx = .3, hy = .1, f = 1) {
 /* ---------- starting a game: its object takes off, the menu clears, and you're in ---------- */
 let busy = false;
 function start(i) {
-  if (busy) return; busy = true; const g = G[i], o = O[g.kind];
+  if (busy) return; if (G[i].soon) { poke(i, .2, .1, 1); say('Karaoke is coming soon'); return; }   // the microphone answers, nothing opens
+  busy = true; const g = G[i], o = O[g.kind];
   try { window.__voice?.unlock?.(); } catch { }   // inside your tap: iPhones only let sound start from one
   o.up.to = -H * 1.1; o.gone = true; if (o.w) o.w.x -= o.i === 2 ? 2 : 9; o.free = 0; if (o.i === 1) glint.d += 8; if (o.i === 4) voice.d += 12;
   setTimeout(() => closeMenu(() => launch(g)), calm.matches ? 0 : 420);
@@ -560,7 +564,7 @@ function frame(ms) {
 // a game counts as played after 10 seconds in it, however it was started, so a wrong tap doesn't move your cards
 const IN = [['karaoke', 'karaoke'], ['dance', 'dance'], ['game', 'cards'], ['poolgo', 'pool']];
 function watch() {
-  let id = null, from = 0, t = 0; const count = () => write('cmp_hub_plays', addPlay(plays(read('cmp_beta_together_' + charId(), {}).events), id));
+  let id = null, from = 0, t = 0; const count = () => { session = true; write('cmp_hub_plays', addPlay(plays(read('cmp_beta_together_' + charId(), {}).events), id)); };
   new MutationObserver(() => { const now = IN.find(([c]) => document.body.classList.contains(c))?.[1] || null; if (now === id) return; clearTimeout(t); if (id && Date.now() - from > 1e4) count(); id = now; from = Date.now(); if (id) t = setTimeout(count, 1e4); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 

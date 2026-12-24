@@ -2,7 +2,7 @@
 
 Newest first. Every release gets a line here, and its branch.
 
-## V6.13.18 · Duet
+## V6.13.19 · Duet
 - Karaoke, on the same songs as the Dance Floor: open it from the games menu, or tap Sing in the Dance Floor on a song she has learned. In the menu it has its own shelf with only your songs, and shows how many duets you two have sung. She sings a verse in her own voice, then it is yours: the music runs on and she holds the microphone out to you. What comes back (the chorus) and the last verse you sing together.
 - The words fill as they are sung, her lines on the left in the song's colour, yours on the right in white, together in the middle. Three dots in the song's beat count you in. A bar on top shows the whole duet.
 - She holds a real 3D microphone, on any character: her dance runs on underneath, only her right arm and hand are led to it (karaoke-mic.js).
@@ -12,7 +12,12 @@ Newest first. Every release gets a line here, and its branch.
 - A more careful listener writes down the lyrics (Whisper large v3 turbo). Songs learned before keep the words they have.
 - Files longer than 12 minutes are refused with a clear message before they are opened (they could use up the phone's memory).
 - Code: beta/karaoke.js, karaoke-score.js, karaoke-mic.js. Tests: beta/tests/karaoke.mjs.
-- Branch: beta-v6.13.18-duet. To go back: V6.13.17.
+- Branch: beta-v6.13.19-duet. To go back: V6.13.18.
+
+## V6.13.18 · Mic Stand
+- Games menu: Karaoke's card with the 3D microphone is now always there. Until the game is connected it says Soon, and its button only makes the microphone answer. It turns into the real game by itself once `window.__hubKaraoke` exists.
+- Every start or refresh of the app shows all games on one screen, whatever you played before. Once you play, and until the next refresh, your two latest games share the big place. (V6.13.17 went by the day.)
+- Branch: beta-v6.13.18-mic-stand. To go back: V6.13.17.
 
 ## V6.13.17 · Last Two
 - Games menu: before you play anything that day, all games are on one screen. The big one is a game you never tried, or else your last one.

@@ -5,8 +5,8 @@
 // stays off. When it is switched on one day, `turn` events (see `hooks`) say exactly when you sing and which line it is.
 //
 // karaoke-score.js: words -> lines -> verses -> turns.  karaoke-mic.js: the microphone in her hand.  Here: screen and show.
-import { duet, partAt, lineAt, countIn, LEAST } from './karaoke-score.js?v=61316';
-import { createMic } from './karaoke-mic.js?v=61316';
+import { duet, partAt, lineAt, countIn, LEAST } from './karaoke-score.js?v=61318';
+import { createMic } from './karaoke-mic.js?v=61318';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') || { matches: false }, EASE = 'cubic-bezier(.2,.9,.25,1)', UI = '-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif';
@@ -15,7 +15,7 @@ const X_ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6
 const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>';
 
 const CSS = `
-body.karaoke :is(#caption,#chips){opacity:0!important;pointer-events:none!important}
+body.kara-on :is(#caption,#chips){opacity:0!important;pointer-events:none!important}
 #kara{position:fixed;inset:0;z-index:7;overflow:hidden;visibility:hidden;opacity:0;pointer-events:none;color:#fff;font:400 15px/1.35 ${UI};letter-spacing:-.011em;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;transition:opacity .45s ease,visibility 0s .45s;--her:#ffd7e6;--deep:#c2407a}
 #kara.on{visibility:visible;opacity:1;pointer-events:auto;transition:opacity .45s ease}
 #kara button{font:inherit;letter-spacing:inherit;color:inherit;border:0;background:none;padding:0;margin:0;touch-action:manipulation;cursor:pointer}#kara button:focus-visible,#kara input:focus-visible{outline:2px solid #fff;outline-offset:3px}
@@ -96,7 +96,7 @@ export function create(ctx) {
 
   /* ---------- opening a song ---------- */
   async function open(song, look, back) {
-    mount(); const me = ++seq; ctx.unlock(); G = { song, look, back, D: null, o: null, beat: 60 / (song.bpm || 100), off: 0 }; E.r.style.setProperty('--her', tint(look[2])); E.r.style.setProperty('--deep', look[0]); go('load'); E.r.dataset.w = ''; E.r.classList.remove('book'); E.r.classList.add('on'); document.body.classList.add('karaoke'); E.turn.className = 'k-turn';
+    mount(); const me = ++seq; ctx.unlock(); G = { song, look, back, D: null, o: null, beat: 60 / (song.bpm || 100), off: 0 }; E.r.style.setProperty('--her', tint(look[2])); E.r.style.setProperty('--deep', look[0]); go('load'); E.r.dataset.w = ''; E.r.classList.remove('book'); E.r.classList.add('on'); document.body.classList.add('kara-on'); E.turn.className = 'k-turn';
     A.setFraming('upper'); A.setLift?.(0, 1); try { mic ||= createMic(A); window.__karaoke = mic; mic.show(look[0]); } catch (e) { console.warn('Karaoke microphone', e); }
     let o; try { const [a, rec] = await Promise.all([S.open(song), ctx.db.get('rh:' + song.uid).catch(() => null)]); if (seq !== me) return; o = a; const an = rec?.an, c = an?.clip; if (an?.bpm) { const bar = 240 / an.bpm; G.beat = 60 / an.bpm; G.off = c?.s > 0 ? ((an.off - c.s) % bar + bar) % bar : an.off || 0; } }
     catch (e) { console.warn('Karaoke', e); if (seq === me) { S.lost(song); close(); } return; }
@@ -139,17 +139,21 @@ export function create(ctx) {
   let raf = 0, last = 0, lock = null;
   async function awake(on) { try { if (on) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch { } }
   async function start(from) {
-    const me = seq, P = G.P; ctx.voice.stop(); ctx.quiet(); ctx.unlock(); await ctx.voice.ctx.resume?.(); if (seq !== me || !G) return; go('play'); G.pill = ''; G.part = -1; G.gain = gains(G.D); G.b = -1; awake(true);
+    const me = seq, P = G.P; ctx.voice.stop(); ctx.quiet(); ctx.unlock(); await ctx.voice.ctx.resume?.(); if (seq !== me || !G) return; go('play'); document.body.classList.add('karaoke'); G.pill = ''; G.part = -1; G.gain = gains(G.D); G.b = -1; awake(true);
     P.play(from, G.gain, () => { if (seq === me && mode() === 'play') finish(); }); if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
   }
   function begin() { G.at = -1; G.y = undefined; G.bars.forEach(b => b.style.setProperty('--p', 0)); lineTo(0); G.at = -1; measure(); E.r.classList.remove('book'); start(Math.max(0, G.D.a - Math.max(4.5, 8 * G.beat))); }
-  function pause() { if (mode() !== 'play') return; G.held = G.P.hold(); go('pause'); awake(false); $(E.r, '.k-paused>p').textContent = G.song.title; A.setParty?.(false); mic?.offer(false); groove('rumba'); ctx.music(); }
+  function pause() { if (mode() !== 'play') return; G.held = G.P.hold(); go('pause'); document.body.classList.remove('karaoke'); awake(false); $(E.r, '.k-paused>p').textContent = G.song.title; A.setParty?.(false); mic?.offer(false); groove('rumba'); ctx.music(); }
   function resume() { const l = G.D.lines[lineAt(G.D, G.held)]; start(Math.max(0, Math.min(G.held, l.a) - 2 * G.beat)); }   // back to the start of the line, with a breath before it
   function finish() {
-    G.P.hold(1.2); G.P.free(); awake(false); go('end'); E.r.dataset.w = 'both'; mic?.offer(false); groove('rumba'); A.setEmotion('happy', 1); A.setParty?.(false); ctx.confetti?.(2600); const n = w => G.D.lines.filter(l => l.who === w).length, say = AFTER[rounds++ ? 'more' : 'first'], line = say[Math.floor(Math.random() * say.length)], me = seq;
+    G.P.hold(1.2); G.P.free(); awake(false); go('end'); document.body.classList.remove('karaoke'); count(); E.r.dataset.w = 'both'; mic?.offer(false); groove('rumba'); A.setEmotion('happy', 1); A.setParty?.(false); ctx.confetti?.(2600); const n = w => G.D.lines.filter(l => l.who === w).length, say = AFTER[rounds++ ? 'more' : 'first'], line = say[Math.floor(Math.random() * say.length)], me = seq;
     $(E.r, '.k-end h2').textContent = G.song.title; $(E.r, '.k-sum').innerHTML = [[n('you'), 'You'], [n('both'), 'Together'], [n('her'), nameOf()]].map(([v, l]) => `<div><b>${v}</b>${esc(l)}</div>`).join(''); $(E.r, '.k-say').textContent = line.replace(/\[[a-z]+\]\s*/g, ''); tellAll('end', { song: G.song.id });
     setTimeout(() => { if (seq === me && mode() === 'end') { mic?.hide(); ctx.music(); ctx.say?.(line); } }, 1300);
   }
+  // the duets you two have sung, for the card in the games menu
+  const LOG = () => 'kara_log_' + (window.__betaChar?.() || 'shibu'), log = () => { try { return { n: 0, songs: {}, last: '', ...JSON.parse(ctx.store?.get(LOG()) || '{}') }; } catch { return { n: 0, songs: {}, last: '' }; } };
+  function count() { const l = log(), k = G.song.uid; l.n++; l.last = k; l.songs[k] = { t: G.song.title, n: (l.songs[k]?.n || 0) + 1 }; try { ctx.store?.set(LOG(), JSON.stringify(l)); } catch { } }
+  function card() { const l = log(); if (!l.n) return {}; const top = Object.values(l.songs).sort((a, b) => b.n - a.n).slice(0, 3); return { cta: 'Sing', lip: [String(l.n), 'Last sung: ' + (l.songs[l.last]?.t || '')], stats: [[l.n, 'Duets with ' + nameOf()]], facts: top.map(s => [s.t, s.n === 1 ? 'Once' : s.n + ' times']) }; }
   function tick(ts) {
     raf = 0; if (!G || !E.r.classList.contains('on')) return; const dt = Math.min(.05, (ts - last) / 1000); last = ts; if (mode() === 'play') { const t = G.P.t, D = G.D, i = partAt(D, t), l = lineAt(D, t); if (i !== G.part) turnTo(i); if (l !== G.at) lineTo(l); const p = D.parts[i], L = D.lines[l];
       G.P.lips(p.who !== 'you');
@@ -170,8 +174,8 @@ export function create(ctx) {
   function shut() { document.activeElement?.blur?.(); E.r.classList.remove('book'); }
 
   function close() {
-    if (!G) return; const g = G; seq++; g.P?.hold(); g.P?.free(); G = null; if (raf) cancelAnimationFrame(raf); raf = 0; awake(false); document.activeElement?.blur?.(); E.r.classList.remove('on', 'book'); document.body.classList.remove('karaoke'); mic?.offer(false); mic?.hide(); A.setParty?.(false); A.stopPerform?.(); A.setEmotion('neutral'); ctx.music(); g.back?.();
+    if (!G) return; const g = G; seq++; g.P?.hold(); g.P?.free(); G = null; if (raf) cancelAnimationFrame(raf); raf = 0; awake(false); document.activeElement?.blur?.(); E.r.classList.remove('on', 'book'); document.body.classList.remove('kara-on', 'karaoke'); mic?.offer(false); mic?.hide(); A.setParty?.(false); A.stopPerform?.(); A.setEmotion('neutral'); ctx.music(); g.back?.();
     setTimeout(() => { if (!G && mic) { mic.dispose(); mic = null; window.__karaoke = null; } }, 900);
   }
-  return window.__kara = { open, close, hooks, LEAST, get on() { return !!G; }, _: { get G() { return G; }, mode, pause, resume, finish, get mic() { return mic; } } };
+  return window.__kara = { open, close, card, hooks, LEAST, get on() { return !!G; }, _: { get G() { return G; }, mode, pause, resume, finish, get mic() { return mic; } } };
 }

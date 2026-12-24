@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 const box = {}; globalThis.localStorage = { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } };
-const { bestOf, cardsWon, songs, poolLog, cardsLog } = await import('../game-hub.js');
+const { bestOf, cardsWon, songs, poolLog, cardsLog, arrange, addPlay } = await import('../game-hub.js');
 // best grade per song: the better grade wins, and at the same grade the harder level
 assert.equal(bestOf('glitter', {}), null);
 assert.deepEqual(bestOf('glitter', { 'glitter:easy': { s: 10, g: 'S' }, 'glitter:hard': { s: 9, g: 'A' }, 'velvet:hard': { s: 9, g: 'S' } }), { g: 'S', d: 'Easy', s: 10 });
@@ -17,4 +17,12 @@ assert.deepEqual(poolLog({ poolLog: [win('you', 1), win('you', 2), win('her', 3)
 assert.equal(poolLog({ poolLog: [win('you', 1)] }, 5).last, null); assert.equal(poolLog({ poolLog: [win('you', 9)], poolRun: 6 }, 9).best, 6);
 assert.deepEqual(poolLog({ events: [{ kind: 'pool', winner: 'you', level: 'Hard', you: 2, her: 1 }, { kind: 'pool', winner: null, you: 2, her: 1 }] }, 3), { last: { w: 'you', l: 'Hard', n: 3 }, best: 1 }); assert.deepEqual(poolLog({}, 0), { last: null, best: 0 });
 assert.deepEqual(cardsLog({}), { last: null, best: 0 }); assert.equal(cardsLog({ cardsBest: 12, events: [{ kind: 'cards', you: 9, her: 3 }] }).best, 12);
+// The order: nothing played today is one big game (a new one first), then the two latest share the big place
+const now = new Date(2026, 11, 24, 14).getTime(), H = 36e5, all = ['pool', 'dance', 'cards', 'karaoke'], L = (...x) => x.map(([id, h]) => ({ id, t: now - h * H }));
+assert.deepEqual(arrange(all, [], ['karaoke'], now), { two: false, ids: ['karaoke', 'pool', 'dance', 'cards'] });
+assert.deepEqual(arrange(all, L(['dance', 20], ['pool', 30]), [], now), { two: false, ids: ['dance', 'pool', 'cards', 'karaoke'] });
+assert.deepEqual(arrange(all, L(['cards', 1], ['dance', 20]), [], now), { two: true, ids: ['cards', 'dance', 'pool', 'karaoke'] });
+assert.deepEqual(arrange(all, L(['cards', 1]), ['karaoke'], now), { two: true, ids: ['cards', 'karaoke', 'pool', 'dance'] });
+assert.deepEqual(arrange(['pool', 'dance', 'cards'], L(['karaoke', 1], ['pool', 40]), [], now), { two: false, ids: ['pool', 'dance', 'cards'] });   // a game that isn't there doesn't count
+assert.deepEqual(addPlay(L(['pool', 1], ['dance', 2]), 'dance', now).map(p => p.id), ['dance', 'pool']);
 console.log('Game menu checks passed');

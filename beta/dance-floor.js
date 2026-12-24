@@ -11,12 +11,12 @@
 // V6.13.15: the Sing button next to Dance. She learns a song of yours in the background and sings it here, over its music
 // (singing.js does the work, this file only shows it).
 //
-// V6.13.16: a song she has learned opens as karaoke (karaoke.js); while she learns, a sheet shows how far she is.
+// V6.13.18: a song she has learned opens as karaoke (karaoke.js); while she learns, a sheet shows how far she is.
 //
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
-import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61316';
-import { create as karaoke } from './karaoke.js?v=61316';
+import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61318';
+import { create as karaoke } from './karaoke.js?v=61318';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mm = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => mm.matches;
@@ -115,7 +115,7 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 #rhpick .df-mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#rhpick .df-mic>*{position:relative}
 #rhpick .df-mic::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.2);transform:scaleX(var(--p));transform-origin:0 50%;transition:transform .8s linear;opacity:0}#rhpick .df-mic:is([data-s=learning],.more)::before{opacity:1}
 #rhpick .df-mic[data-s=learning]{font-size:15px}#rhpick .df-mic[data-s=learning] svg{animation:dfmic 1.6s ease-in-out infinite}@keyframes dfmic{50%{opacity:.35}}
-#rhpick .df-mic.more{font-size:15px}#rhpick .df-mic[data-s=ready]:not(.more){background:var(--c,#fff);color:#0c0a12}#rhpick .df-mic:is([data-s=singing],[data-s=opening]){background:#fff;color:#0c0a12}#rhpick .df-mic[data-s=silent]{opacity:.45}
+#rhpick.kara .df-seg{opacity:0;pointer-events:none}#rhpick.kara .df-info :is(.df-hero,.df-cap){translate:0 34px!important}#rhpick .df-mic.more{font-size:15px}#rhpick .df-mic[data-s=ready]:not(.more){background:var(--c,#fff);color:#0c0a12}#rhpick .df-mic:is([data-s=singing],[data-s=opening]){background:#fff;color:#0c0a12}#rhpick .df-mic[data-s=silent]{opacity:.45}
 @media(max-height:660px){#rhpick .df-mic{height:50px}}@media(prefers-reduced-motion:reduce){#rhpick .df-mic svg{animation:none!important}}
 #rhpick .df-key{position:absolute;inset:0;z-index:8;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,4,9,.72);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}#rhpick .df-key.on{opacity:1;visibility:visible;transition:opacity .3s}
 #rhpick .df-key form{width:100%;max-width:460px;max-height:86dvh;overflow-y:auto;box-sizing:border-box;padding:24px 20px calc(env(safe-area-inset-bottom,0px) + 18px);border-radius:28px 28px 0 0;background:#1a1722;transform:translateY(40px);transition:transform .5s ${EASE}}#rhpick .df-key.on form{transform:none}
@@ -156,6 +156,7 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 export function create(ctx) {
   const X = ctx.flow();   // the engine's own Cover Flow numbers: pos, vel, target, n, drag, cur
   let E = null, C = [], L = null, P = null, W = 390, H = 750, CS = 200, CY = 280, raf = 0, last = 0, pending = null, starting = false, shown = '', taught = false, dpr = 2;
+  let kmode = false, kcur = 0;   // opened as Karaoke from the games menu: only your own songs, and the big button sings
   const level = () => Math.max(0, LV.findIndex(l => l[0] === ctx.diff())), A = () => ctx.avatar;
   const song = () => C[X.cur]?.s.song, S = singer({ db: ctx.db, voice: ctx.voice, avatar: ctx.avatar, unlock: ctx.unlock, quiet: ctx.quiet, music: ctx.music }), K = karaoke({ ...ctx, singer: S }), bests = s => LV.map(l => ctx.best()[s.id + ':' + l[0]] || null);
 
@@ -247,7 +248,7 @@ export function create(ctx) {
     });
     E.dim.style.opacity = L ? (L.dim * .74).toFixed(3) : 0;
     if (L) { const y = L.y, q = L.asked ? 0 : clamp((y - 34) / 34); E.pool.style.opacity = (clamp(y / 50) * .9 * (L.op ?? 1) * (L.gone ? clamp(L.s) : 1)).toFixed(3); E.pool.style.transform = `translateX(${L.x.toFixed(1)}px) scaleX(${(1.05 - clamp(y / 260) * .4).toFixed(3)})`; E.ring.style.opacity = q; E.ring.style.transform = `translateY(${(-y / 2).toFixed(1)}px) scale(${(.6 + .4 * q).toFixed(3)})`; E.ring.style.setProperty('--k', L.k); } else E.pool.style.opacity = E.ring.style.opacity = 0;
-    const c = clamp(Math.round(X.pos), 0, C.length - 1); if (c !== X.cur) { X.cur = c; ctx.cur(c); S.stop(); info(); }
+    const c = clamp(Math.round(X.pos), 0, C.length - 1); if (c !== X.cur) { X.cur = c; if (kmode) kcur = c; else ctx.cur(c); S.stop(); info(); }
   }
   function tick(now) {
     if (!E.root.classList.contains('on')) { raf = 0; return; } raf = requestAnimationFrame(tick); const real = (now - (last || now)) / 1000, dt = Math.min(.05, real); last = now; tend(); building(dt, real); if (starting) away = Math.min(1, away + dt / .3);
@@ -276,13 +277,20 @@ export function create(ctx) {
     const d = str.replace(/\D/g, ''); box.querySelectorAll('b').forEach((b, i) => { b.style.transitionDelay = i * 35 + 'ms'; b.style.transform = `translateY(${-d[i] * 10}%)`; }); box.setAttribute('aria-label', str);
   }
   function info() {
-    const c = C[X.cur]; if (!c) return; const s = c.s, lv = level(), b = s.add || c.busy ? null : bests(s)[lv], own = ctx.count(), key = [s.id, c.busy, c.step, lv, b?.s, b?.g, own].join('|'); if (key === shown) return; const was = E.info.dataset.m, mode = s.add ? 'add' : c.busy ? 'busy' : b ? 'score' : 'none'; shown = key; E.info.dataset.m = mode;
+    const c = C[X.cur]; if (!c) return; const s = c.s, lv = level(), b = s.add || c.busy || kmode ? null : bests(s)[lv], own = ctx.count(), key = [kmode, s.id, c.busy, c.step, lv, b?.s, b?.g, own].join('|'); if (key === shown) return; const was = E.info.dataset.m, mode = s.add ? 'add' : c.busy ? 'busy' : b ? 'score' : 'none'; shown = key; E.info.dataset.m = mode;
     if (mode === 'score') { const g = $(E.info, '.df-gr'); g.textContent = b.g; g.style.setProperty('--g', s.c[0]); digits(b.s); } else $(E.info, '.df-word').textContent = mode === 'add' ? `${own} of 30` : mode === 'busy' ? 'Listening' : 'No score yet';
     const cap = $(E.info, '.df-cap'); cap.textContent = mode === 'add' ? 'Your songs stay on this phone' : mode === 'busy' ? (c.step && c.step !== 'Listening' ? c.step : 'Hearing your song once') : mode === 'score' ? `Your best on ${LV[lv][1]}` : `Set your first on ${LV[lv][1]}`;
     if (!calm()) (was === mode && mode === 'score' ? [cap] : [$(E.info, '.df-hero'), cap]).forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 45, fill: 'backwards', easing: EASE }));
     E.info.querySelectorAll('.df-seg button').forEach((q, i) => q.setAttribute('aria-pressed', i === lv)); $(E.info, '.df-seg i').style.transform = `translateX(${lv * 100}%)`; const go = $(E.info, '[data-go]'); go.textContent = s.add ? 'Choose a song' : 'Dance'; go.disabled = !!c.busy;
-    const q = mic(c); if (q.s === 'learning') cap.textContent = learning(q); else if (q.note) cap.textContent = q.note;
+    const q = mic(c); if (kmode) return kinfo(c, q, go, cap); if (q.s === 'learning') cap.textContent = learning(q); else if (q.note) cap.textContent = q.note;
     const on = !!s.mine && !c.busy; E.bin.classList.toggle('on', on); E.bin.tabIndex = on ? 0 : -1; if (on && !taught && !calm()) { taught = true; setTimeout(nudge, 520); }
+  }
+  // the same shelf as Karaoke: what she knows, and one button
+  function kinfo(c, q, go, cap) {
+    const s = c.s, word = $(E.info, '.df-word'), on = !!s.mine && !c.busy, live = q.p !== undefined && q.s !== 'singing' && q.s !== 'opening'; E.mic.hidden = true; E.bin.classList.toggle('on', on); E.bin.tabIndex = on ? 0 : -1;
+    if (s.add) { if (C.length === 1) { word.textContent = 'Add your first song'; cap.textContent = 'She learns to sing it with you'; } else cap.textContent = 'The same songs as on the Dance Floor'; return; } if (c.busy) return;
+    const T = { new: ['She doesn\'t know it yet', 'She needs about half an hour to learn it', 'Teach her'], silent: ['Nobody sings in this one', 'Pick a song with a singer', 'Sing'], learning: [`${Math.round((q.p || 0) * 100)}% learned`, learning(q), 'See how far she is'], ready: ['Ready to sing', q.hook ? 'She only managed the hook of this one' : 'Take turns, then sing together', q.hook ? 'Hear the hook' : 'Sing'], singing: ['The hook', 'Tap to stop', 'Stop'], opening: ['The hook', 'One moment', 'Stop'] }[live ? 'learning' : q.s] || ['', '', 'Sing'];
+    word.textContent = T[0]; cap.textContent = T[1]; go.textContent = T[2]; go.disabled = q.s === 'silent';
   }
   // the Sing button: Sing, how far she is with learning it, or Stop
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', HALT = '<rect x="7" y="7" width="10" height="10" rx="2"/>';
@@ -292,7 +300,7 @@ export function create(ctx) {
     const word = on ? 'Stop' : q.s === 'learning' || q.hook && q.p !== undefined ? 'Learning' : 'Sing'; b.classList.toggle('more', !!q.hook && q.p !== undefined && !on); if ($(b, 'span').textContent !== word) $(b, 'span').textContent = word; const pic = on ? 'halt' : 'mic'; if (b.dataset.i !== pic) { b.dataset.i = pic; $(b, 'g').innerHTML = on ? HALT : MIC; }
     b.setAttribute('aria-label', on ? 'Stop singing' : q.s === 'learning' ? `She is learning this song. ${q.text}` : `Let her sing ${c.s.title}`); sung = q.s; return q;
   }
-  const micTick = () => { const c = C[X.cur]; if (E?.root.classList.contains('on') && c && (sung === 'learning' || sung === 'singing' || E.mic.classList.contains('more'))) { const q = mic(c); if (q.s === 'learning' || q.note) $(E.info, '.df-cap').textContent = q.note || learning(q); } if (E?.learn.classList.contains('on')) learnSheet(); };
+  const micTick = () => { const c = C[X.cur]; if (E?.root.classList.contains('on') && c && (sung === 'learning' || sung === 'singing' || E.mic.classList.contains('more'))) { const q = mic(c); if (q.s === 'learning' || q.note) $(E.info, '.df-cap').textContent = q.note || learning(q); if (kmode) kinfo(c, q, $(E.info, '[data-go]'), $(E.info, '.df-cap')); } if (E?.learn.classList.contains('on')) learnSheet(); };
   const learning = q => q.near ? `${q.text}. Keep the app open` : q.text;
   function keySheet(on) { E.key.classList.toggle('on', on); if (!on) { $(E.key, 'input').value = ''; $(E.key, 'output').textContent = ''; document.activeElement?.blur?.(); } }
   // while she learns: how far she is, and that you don't have to wait here
@@ -349,6 +357,7 @@ export function create(ctx) {
     $(E.end, '.df-photo').addEventListener('click', () => { const w = E.end.classList.toggle('wide'), p = $(E.end, '.df-photo'); p.style.transform = w ? `translateY(${Math.round((innerHeight - p.offsetHeight) / 2)}px)` : ''; });
   }
   function press() {
+    if (kmode && !C[Math.round(X.pos)]?.s.add) { if (!C[Math.round(X.pos)]?.busy) singIt(); return; }
     S.stop();
     const c = C[Math.round(X.pos)]; if (!c || c.busy || L || starting || build === 0 || !E.root.classList.contains('on')) return;
     if (c.s.add) { if (ctx.count() >= 30) return ctx.toast('Your dance list is full (30 songs). Remove one first.'); if (pending) return ctx.toast('One moment, I\'m still listening to your last song.'); E.file.value = ''; E.file.click(); return; }
@@ -404,8 +413,8 @@ export function create(ctx) {
   /* ---------- in and out ---------- */
   let mine = 'upper';   // the zoom you had before
   function open() {
-    mount(); E.end.classList.remove('on', 'wide'); L = P = null; starting = false; away = 0; build = held = even = 0; E.root.classList.remove('asking', 'lifting', 'going'); E.root.classList.add('arriving'); C.forEach(tuck);
-    if (!pending) { C.forEach(c => { free(c); c.e.remove(); c.r.remove(); }); C = []; const all = ctx.songs().map(wrap); [...all, ADD].forEach((s, i) => put(make(s), i)); X.pos = X.target = clamp(ctx.cur(), 0, all.length); }
+    mount(); E.root.classList.toggle('kara', kmode); $(E.root, '.df-bar p').textContent = kmode ? 'Karaoke' : 'Dance Floor'; E.end.classList.remove('on', 'wide'); L = P = null; starting = false; away = 0; build = held = even = 0; E.root.classList.remove('asking', 'lifting', 'going'); E.root.classList.add('arriving'); C.forEach(tuck);
+    if (!pending) { C.forEach(c => { free(c); c.e.remove(); c.r.remove(); }); C = []; const all = ctx.songs().filter(s => !kmode || s.user).map(wrap); [...all, ADD].forEach((s, i) => put(make(s), i)); X.pos = X.target = clamp(kmode ? kcur : ctx.cur(), 0, all.length); }
     X.vel = 0; X.cur = -1; X.drag = false; shown = ''; washed = ''; const near = C[Math.round(X.pos)].s;
     A().setStage(true, near.c[0], 'spotlight'); if (A().framing !== 'full' && !document.body.classList.contains('dance')) mine = A().framing; else if (!document.body.classList.contains('dance')) mine = 'full'; A().setFraming('full'); document.body.classList.add('dancepick'); E.root.classList.add('on'); E.glow.classList.add('on'); layout(); last = 0;
     // the sleeves are drawn as soon as their lettering is there (or without waiting longer than a moment)
@@ -413,7 +422,7 @@ export function create(ctx) {
     Promise.race([all.then(() => 1), new Promise(r => setTimeout(r, 900))]).then(ok => { early = !ok; layout(); go(); }); all.then(() => { if (early) C.forEach(c => { if (!c.busy) c.drawn = false; }); });
   }
   function close() {
-    if (!E) return; S.stop(); keySheet(false); learnSheet(false); if (K.on) return; if (L?.end && L.gone) L.end(); else if (L) { L.c.e.style.opacity = ''; L = null; } P = null; starting = false; X.drag = false; bits = []; E.root.classList.remove('on', 'asking', 'lifting'); E.glow.classList.remove('on'); document.body.classList.remove('dancepick');
+    if (!E) return; S.stop(); keySheet(false); learnSheet(false); if (K.on) return; kmode = false; if (L?.end && L.gone) L.end(); else if (L) { L.c.e.style.opacity = ''; L = null; } P = null; starting = false; X.drag = false; bits = []; E.root.classList.remove('on', 'asking', 'lifting'); E.glow.classList.remove('on'); document.body.classList.remove('dancepick');
     setTimeout(() => { if (!E.root.classList.contains('on')) C.forEach(c => { if (!c.busy) free(c); }); }, 600);
   }
 
@@ -471,5 +480,7 @@ export function create(ctx) {
   }
   const line = t => { const e = $(E.end, '.rsay'); e.textContent = t; e.classList.add('on'); };
 
+  // the games menu's card for Karaoke (see the top of game-hub.js)
+  window.__hubKaraoke = { card: () => K.card(), open() { if (E?.root.classList.contains('on') || K.on) return; kmode = true; window.__dance.start(); } };
   return { view: () => mine, open, close, add, result, show, line, mount, singing: S, karaoke: K, _: { state: () => ({ C, L, X, CS, CY, pending: !!pending }) } };
 }

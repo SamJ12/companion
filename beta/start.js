@@ -16,14 +16,14 @@ import * as motion from './performance.js?v=6720';
 import './blow-kiss.js?v=61204';
 import './kiss-sync.js?v=61204';
 import { connect } from './keep.js?v=61205';
-import './daily.js?v=61328';
+import './daily.js?v=61331';
 import './game-hub.js?v=61328';
-import './together.js?v=61328';
+import './together.js?v=61331';
 import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
-import { create as danceFloor } from './dance-floor.js?v=61328';
+import { create as danceFloor } from './dance-floor.js?v=61331';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6104';
 import './smart-circles.js?v=6104';
@@ -416,7 +416,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.30 · Easy Yawn';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.31 · Too Shy';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

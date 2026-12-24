@@ -8,6 +8,8 @@ export function add(log, uid, title, now = Date.now()) {
   const l = { ...log, songs: { ...log.songs } }; l.n = (l.n || 0) + 1; l.last = uid; l.at = now;
   l.songs[uid] = { t: title, n: (l.songs[uid]?.n || 0) + 1 }; l.r = [...(l.r || []), [uid, now]].slice(-60); return l;
 }
+// "Too shy": she sang the whole song alone and you listened. Kept apart from the duets.   h: { uid: { t, n, at } }
+export function listen(log, uid, title, now = Date.now()) { return { ...log, h: { ...log.h, [uid]: { t: title, n: (log.h?.[uid]?.n || 0) + 1, at: now } } }; }
 // every song with how often, how often today, and when last
 export function tally(log = {}, now = Date.now()) {
   const r = log.r?.length ? log.r : log.at ? [[log.last, log.at]] : [], songs = {};
@@ -15,7 +17,7 @@ export function tally(log = {}, now = Date.now()) {
   const l = Object.values(songs).sort((a, b) => b.n - a.n), top = l[0] && l[0].n >= 2 && l[0].n > (l[1]?.n || 0) ? l[0] : null, late = r.slice(-6);
   // too often: three times in one day, or most of your last six duets
   const worn = l.find(s => s.today >= 3) || (late.length === 6 ? l.find(s => s.n >= 5 && late.filter(x => x[0] === s.uid).length >= 5) : null) || null;
-  return { n: log.n || 0, today: l.reduce((n, s) => n + s.today, 0), songs, list: l, favourite: top, worn, last: songs[log.last] || null, at: log.at || 0 };
+  return { n: log.n || 0, today: l.reduce((n, s) => n + s.today, 0), songs, list: l, favourite: top, worn, heard: Object.values(log.h || {}).sort((a, b) => b.at - a.at), last: songs[log.last] || null, at: log.at || 0 };
 }
 // Songs worth singing next, from the ones she can sing: something new first, then your favourite, then what you haven't sung for longest.
 export function suggest(ready, T, n = 3, now = Date.now()) {
@@ -42,7 +44,7 @@ export function find(text, songs, how = '') {
 const name = s => `"${s.name}"${s.by ? ' by ' + s.by : ''}`, times = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times', ago = m => m < 3 ? 'just now' : m < 90 ? Math.round(m) + ' minutes ago' : m < 36 * 60 ? Math.round(m / 60) + ' hours ago' : Math.round(m / 1440) + ' days ago';
 // ready / learning / rest: [{ uid, name, by, p, learned }]; credit: title -> { name, by }
 export function brief({ ready, learning, rest, T, credit, now = Date.now() }) {
-  if (!ready.length && !learning.length && !rest.length && !T.n) return ''; const out = [], list = l => l.slice(-25).map(name).join(', '), of = s => name(credit(s.t));
+  if (!ready.length && !learning.length && !rest.length && !T.n && !T.heard.length) return ''; const out = [], list = l => l.slice(-25).map(name).join(', '), of = s => name(credit(s.t));
   out.push(ready.length ? `You really can sing, in your own voice, as a karaoke duet with them. Songs you have learned: ${list(ready)}.` : 'You can learn to sing their songs, as a karaoke duet, but you have not learned one yet.');
   if (learning.length) out.push(`You are practising right now: ${learning.map(s => name(s) + (s.p ? ` (about ${Math.round(s.p * 100)}% there)` : '')).join(', ')}.`); if (rest.length) out.push(`Songs of theirs you do not know yet, and could learn: ${list(rest)}.`);
   const fresh = news(ready, T, now); if (fresh) out.push(`You finished learning ${name(fresh)} only lately and you two have not sung it yet. You are proud of it.`);
@@ -52,5 +54,6 @@ export function brief({ ready, learning, rest, T, credit, now = Date.now() }) {
     if (T.favourite) out.push(`${of(T.favourite)} is your favourite together.`); if (T.worn) out.push(`You two have sung ${of(T.worn)} very often lately: you may joke about it or wish for another one.`);
     const never = ready.filter(s => !T.songs[s.uid]); if (never.length && never.length < ready.length) out.push(`Learned, but never sung together: ${list(never.slice(0, 5))}.`);
   }
+  if (T.heard.length) out.push(`Songs you sang alone for them, the whole song, while they were too shy to sing and just listened: ${T.heard.slice(0, 5).map(s => `${of(s)} ${times(s.n)}`).join(', ')}. The last time was ${ago((now - T.heard[0].at) / 6e4)}. Those were no duets.`);
   out.push('Asked what you can sing, name these songs and no others.' + (ready.length ? ' To sing with them, invite them with [invite:karaoke: song name], or [invite:karaoke] to let them choose; their tap starts it. You do not sing in the chat itself.' : ' They teach you a song in the games menu, under Karaoke.')); return 'SINGING: ' + out.join(' ');
 }

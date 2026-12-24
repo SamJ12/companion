@@ -14,9 +14,9 @@ const R = 'DCBAS', atLeast = (g, min) => R.indexOf(g) >= R.indexOf(min), LV = { 
 const pool = (id, t, x, test, o = {}) => ({ id, go: 'pool', slot: 'game', t, x, on: e => e.kind === 'pool' && e.winner && test(e), ...o });
 const dance = (id, t, x, test, o = {}) => ({ id, go: 'dance', slot: 'game', t, x, on: e => e.kind === 'dance' && test(e), ...o });
 const cards = (id, t, x, test, o = {}) => ({ id, go: 'cards', slot: 'game', t, x, on: e => e.kind === 'cards' && test(e), when: c => c.ai && (!o.if || o.if(c)), n: o.n });
-const played = e => ['pool', 'dance', 'cards', 'karaoke'].includes(e.kind) && (e.kind !== 'pool' || !!e.winner) && (e.kind !== 'karaoke' || e.done);   // a finished game of any kind
+const played = e => ['pool', 'dance', 'cards', 'karaoke'].includes(e.kind) && (e.kind !== 'pool' || !!e.winner) && (e.kind !== 'karaoke' || e.done && !e.shy);   // a finished game of any kind
 // V6.13.28 karaoke: only while she knows a song. `pick`: the task is about one song ({ u, n }), `name` puts it into words, and a tap goes straight to it
-const sing = (id, t, x, test, o = {}) => ({ id, go: 'karaoke', slot: 'game', t, x, on: (e, s) => e.kind === 'karaoke' && e.done && test(e, s), when: c => c.songs > 0 && (!o.if || o.if(c)), n: o.n, each: o.each, pick: o.pick, name: o.name });
+const sing = (id, t, x, test, o = {}) => ({ id, go: 'karaoke', slot: 'game', t, x, on: (e, s) => e.kind === 'karaoke' && e.done && !e.shy && test(e, s), when: c => c.songs > 0 && (!o.if || o.if(c)), n: o.n, each: o.each, pick: o.pick, name: o.name });
 // talking: what you see, how she recognises it, words that give it away, how long a message has to be
 const talk = (id, path, t, ai, re, w = 8, x = 'easy', o = {}) => ({ id, go: 'talk', slot: 'talk', path, t, ai, re, w, x, ...o });
 const chat = (id, t, x, on, o = {}) => ({ id, go: 'talk', slot: 'chat', t, x, on, ...o });

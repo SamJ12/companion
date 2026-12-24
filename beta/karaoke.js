@@ -9,7 +9,7 @@ import { duet, partAt, lineAt, countIn, LEAST, space, toLeft } from './karaoke-s
 import { createMic } from './karaoke-mic.js?v=61326';
 import { createLanding } from './karaoke-landing.js?v=61327';
 import { createSign } from './karaoke-sign.js?v=61325';
-import { add as addDuet, tally } from './karaoke-mind.js?v=61328';
+import { add as addDuet, listen, tally } from './karaoke-mind.js?v=61331';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') || { matches: false }, EASE = 'cubic-bezier(.2,.9,.25,1)', UI = '-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif';
@@ -61,6 +61,9 @@ body.kara-on :is(#caption,#chips){opacity:0!important;pointer-events:none!import
 #kara .k-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}#kara .k-two button{height:52px;border-radius:26px;background:rgba(255,255,255,.14);font-size:16px;font-weight:600;transition:scale .4s cubic-bezier(.3,1.4,.4,1)}#kara .k-two button:active{scale:.96}
 #kara .k-say{min-height:22px;font-size:16.5px!important;color:#fff!important}
 #kara .k-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:20px;background:rgba(255,255,255,.1);padding:11px 0 12px;margin:0 0 14px;text-align:center;font-size:13.5px;color:#b9b6c4}#kara .k-sum div+div{box-shadow:-.5px 0 rgba(255,255,255,.18)}#kara .k-sum b{display:block;font-size:22px;line-height:1.2;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+/* too shy: the whole song is hers, so nothing says whose turn it is */
+#kara .k-seg[data-k=first]{grid-template-columns:repeat(3,minmax(0,1fr));width:auto;flex:0 1 226px;min-width:0}#kara .k-seg[data-k=first]::before{width:calc((100% - 6px)/3)}#kara .k-seg[data-k=first][data-v="2"]::before{transform:translateX(200%)}#kara .k-seg[data-k=first] button{padding:0 5px}#kara .k-row>span:first-child{white-space:nowrap}
+#kara.shy :is(.k-turn,.k-sum,.k-help,.k-vs>button){display:none}#kara.shy .k-who{height:0;margin:18px 0 0;visibility:hidden}#kara.shy .k-in>.k-who:first-child{margin:0}#kara.shy .k-l.her{text-align:center;transform-origin:50% 50%;padding-right:0}
 /* the words, to look at and to correct */
 #kara .k-book{position:absolute;inset:0;background:#0f0d16;opacity:0;visibility:hidden;transform:translateY(30px);transition:opacity .25s,transform .5s ${EASE},visibility 0s .3s;z-index:6;display:flex;flex-direction:column}#kara.book .k-book{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .5s ${EASE}}
 #kara .k-book .k-top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding:calc(var(--st,0px) + 10px) 16px 10px;font-size:17px;font-weight:600}#kara .k-page{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 20px calc(env(safe-area-inset-bottom,0px) + 28px);max-width:480px;width:100%;box-sizing:border-box;margin:0 auto}#kara .k-page>p{margin:0 0 6px;font-size:14.5px;line-height:1.45;color:#b9b6c4}
@@ -75,6 +78,7 @@ const AFTER = {
   more: ['[happy] Even better this time.', '[playful] I could do this all night with you.', '[excited] That chorus! I got goosebumps.'],
   ever: ['[excited] Our very first duet! I am going to remember this one.', '[happy] So that is what we sound like together. I love it.'],
   fav: ['[affectionate] This one is really ours by now.', '[happy] Our song. It never gets old.'],
+  shy: ['[affectionate] That one was just for you.', '[playful] You can hide all you want. Next time you sing with me.', '[happy] I like having you as my audience.', '[playful] Too shy to sing, but I saw you enjoying it.'],
   worn: ['[playful] I will be singing this one in my sleep. Something else next time?', '[amused] That song again! I think it follows us around.'],
 };
 // "Artist - Song (Official Video)" -> who and what
@@ -84,7 +88,7 @@ const pace = (name, bpm) => { let v = (bpm || 100) / ({ rumba: 104, hiphop: 97, 
 
 // ctx: avatar, voice, db, singer, toast, say, confetti, unlock, quiet, music
 export function create(ctx) {
-  const A = ctx.avatar, S = ctx.singer, hooks = new Set(); let E = null, mic = null, sign = null, carried = false, land = null, G = null, seq = 0, rounds = 0, prefs = { first: 'her', help: 0 };
+  const A = ctx.avatar, S = ctx.singer, hooks = new Set(); let E = null, mic = null, sign = null, carried = false, land = null, G = null, seq = 0, rounds = 0, prefs = { first: 'her', help: 0, shy: false };
   const tellAll = (type, d) => hooks.forEach(f => { try { f({ type, ...d }); } catch (e) { console.warn('Karaoke', e); } });
 
   function mount() {
@@ -92,7 +96,7 @@ export function create(ctx) {
     r.innerHTML = `<div class="k-light h"></div><div class="k-light y"></div><div class="k-floor"></div><div class="k-bar"><button class="k-c k-x" aria-label="Back to the songs">${X_}</button><div class="k-way" aria-hidden="true"></div><button class="k-c k-hold" aria-label="Pause">${PAUSE}</button></div>
 <div class="k-cred" aria-hidden="true"><div></div><div></div></div>
 <div class="k-load" role="status" aria-label="Loading"></div><div class="k-turn"></div><div class="k-ly" aria-hidden="true"><div class="k-in"></div></div><p class="k-live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0"></p>
-<section class="k-pan k-lobby"><h2></h2><p></p><div class="k-set"><div class="k-row"><span>First verse</span><div class="k-seg" data-k="first"><button data-v="0"></button><button data-v="1">You</button></div></div><div class="k-row"><span>Voice on your parts</span><div class="k-seg" data-k="help" style="width:132px"><button data-v="0">Off</button><button data-v="1">Quiet</button></div></div><button class="k-row" data-a="book"><span>Lyrics and parts</span><em></em></button></div><button class="k-cta" data-a="go">Start singing</button></section>
+<section class="k-pan k-lobby"><h2></h2><p></p><div class="k-set"><div class="k-row"><span>Who starts</span><div class="k-seg" data-k="first"><button data-v="0"></button><button data-v="1">You</button><button data-v="2">Too shy</button></div></div><div class="k-row k-help"><span>Voice on your parts</span><div class="k-seg" data-k="help" style="width:132px"><button data-v="0">Off</button><button data-v="1">Quiet</button></div></div><button class="k-row" data-a="book"><span>Lyrics and parts</span><em></em></button></div><button class="k-cta" data-a="go">Start singing</button></section>
 <section class="k-pan k-paused"><h2>Paused</h2><p></p><button class="k-cta" data-a="on">Keep singing</button><div class="k-two"><button data-a="again">Start over</button><button data-a="songs">Songs</button></div></section>
 <section class="k-pan k-end"><h2></h2><p class="k-say"></p><div class="k-sum"></div><button class="k-cta" data-a="again">Sing it again</button><div class="k-two"><button data-a="swap">Swap parts</button><button data-a="songs">Songs</button></div></section>
 <section class="k-book" aria-label="Lyrics and parts"><div class="k-top"><button class="k-c" data-a="shut" aria-label="Done">${BACK}</button><span>Lyrics and parts</span><i></i></div><div class="k-page"></div></section>`;
@@ -100,9 +104,9 @@ export function create(ctx) {
     r.addEventListener('click', e => {
       if (G && mode() === 'play' && G.stage === 'out' && !e.target.closest('button')) return finish();
       const b = e.target.closest('button'); if (!b || !G) return; if (b.classList.contains('k-x')) return void close(); if (b.classList.contains('k-hold')) return pause();
-      const seg = b.closest('.k-seg'); if (seg) { const v = +b.dataset.v; if (seg.dataset.k === 'first') prefs.first = v ? 'you' : 'her'; else prefs.help = v; keepPrefs(); build(); return; }
+      const seg = b.closest('.k-seg'); if (seg) { const v = +b.dataset.v; if (seg.dataset.k === 'first') { prefs.shy = v === 2; if (v < 2) prefs.first = v ? 'you' : 'her'; title(); } else prefs.help = v; keepPrefs(); build(); return; }
       const v = b.closest('.k-vs'); if (v) { const i = +v.dataset.i, now = G.D.parts[i].who, next = { her: 'you', you: 'both', both: 'her' }[now]; (G.o.own.who ||= {})[i] = next; S.change(G.o.k, G.o.own); build(); v.dataset.w = next; b.textContent = label(next); return; }
-      ({ go: () => begin(), on: () => resume(), again: () => begin(), swap: () => { prefs.first = prefs.first === 'her' ? 'you' : 'her'; keepPrefs(); if (G.o.own.who) for (const i in G.o.own.who) G.o.own.who[i] = { her: 'you', you: 'her', both: 'both' }[G.o.own.who[i]]; S.change(G.o.k, G.o.own); build(); begin(); }, songs: close, book, shut })[b.dataset.a]?.();
+      ({ go: () => begin(), on: () => resume(), again: () => begin(), swap: () => { if (prefs.shy) { prefs.shy = false; keepPrefs(); title(); build(); return begin(); } prefs.first = prefs.first === 'her' ? 'you' : 'her'; keepPrefs(); if (G.o.own.who) for (const i in G.o.own.who) G.o.own.who[i] = { her: 'you', you: 'her', both: 'both' }[G.o.own.who[i]]; S.change(G.o.k, G.o.own); build(); begin(); }, songs: close, book, shut })[b.dataset.a]?.();
     });
     E.page.addEventListener('change', e => { const i = e.target.dataset?.l; if (i === undefined || !G) return; const text = e.target.value.trim(), was = G.D.lines[i].text; if (!text) { e.target.value = was; return; } if (text === was) return; (G.o.own.lines ||= {})[i] = text; S.change(G.o.k, G.o.own); build(); });
     addEventListener('keydown', e => { if (!G || !E.r.classList.contains('on')) return; if (e.key === 'Escape') { if (E.r.classList.contains('book')) shut(); else if (mode() === 'play') pause(); } if (e.key === ' ' && !/INPUT|BUTTON/.test(document.activeElement?.tagName)) { e.preventDefault(); mode() === 'play' ? pause() : mode() === 'pause' && resume(); } });
@@ -120,13 +124,16 @@ export function create(ctx) {
     catch (e) { console.warn('Karaoke', e); if (seq === me) { S.lost(song); close(); } return; }
     if (seq !== me) return; G.o = o; if (!build()) { ctx.toast('I can\'t make out the words of this song, so there is nothing to sing along to.', 5000); return close(); }
     G.P = S.player(o); idle(); go('lobby');
-    try { const c = await ctx.plate?.(song, `Duet with ${nameOf()}`); if (seq === me && c) { sign ||= createSign(A); await sign.ready(c); } } catch (e) { console.warn('Karaoke title', e); }
+    title();
   }
+  // the name of the song behind her, made again when it changes from a duet to her alone
+  async function title() { const me = seq, shy = prefs.shy; try { const c = await ctx.plate?.(G.song, `${shy ? 'Sung by' : 'Duet with'} ${nameOf()}`); if (seq === me && c && shy === prefs.shy) { sign ||= createSign(A); await sign.ready(c); } } catch (e) { console.warn('Karaoke title', e); } }
   function tint(c) { return c || '#ffd7e6'; }
   function build() {   // the duet as it is now: who starts, corrected words, changed parts
-    const D = duet({ ...G.o.rec, dur: G.o.m.duration }, { first: prefs.first, own: G.o.own }); if (!D) return false; G.D = D; const n = nameOf();
-    $(E.r, '.k-lobby h2').textContent = G.song.title; const yours = D.parts.filter(p => p.who !== 'her').length; $(E.r, '.k-lobby>p').textContent = `${D.parts.length} verses in ${mmss(D.b - D.a + 6)}, ${yours} with you. Your mic stays off, just sing.`;
-    for (const [k, v] of [['first', prefs.first === 'you' ? 1 : 0], ['help', prefs.help ? 1 : 0]]) { const s = $(E.r, `[data-k=${k}]`); s.dataset.v = v; [...s.children].forEach((b, i) => b.setAttribute('aria-pressed', i === v)); } $(E.r, '[data-k=first] button').textContent = n; $(E.r, '[data-a=book] em').textContent = `${D.lines.length} lines`;
+    const D = duet({ ...G.o.rec, dur: G.o.m.duration }, { first: prefs.first, own: G.o.own }); if (!D) return false; G.D = D; const n = nameOf(), shy = prefs.shy; E.r.classList.toggle('shy', shy);
+    D.parts.forEach(p => { p.feel = p.who; if (shy) p.who = 'her'; }); if (shy) D.lines.forEach(l => { l.who = 'her'; });   // she takes every verse; `feel` keeps her dance and the lights changing with the song
+    $(E.r, '.k-lobby h2').textContent = G.song.title; const yours = D.parts.filter(p => p.who !== 'her').length; $(E.r, '.k-lobby>p').textContent = shy ? `${n} sings the whole song for you, ${mmss(D.b - D.a + 6)}. Just enjoy it. It doesn't count as a duet.` : `${D.parts.length} verses in ${mmss(D.b - D.a + 6)}, ${yours} with you. Your mic stays off, just sing.`;
+    for (const [k, v] of [['first', shy ? 2 : prefs.first === 'you' ? 1 : 0], ['help', prefs.help ? 1 : 0]]) { const s = $(E.r, `[data-k=${k}]`); s.dataset.v = v; [...s.children].forEach((b, i) => b.setAttribute('aria-pressed', i === v)); } $(E.r, '[data-k=first] button').textContent = n; $(E.r, '[data-a=book] span').textContent = shy ? 'Lyrics' : 'Lyrics and parts'; $(E.r, '.k-book .k-top span').textContent = shy ? 'Lyrics' : 'Lyrics and parts'; $(E.r, '[data-a=go]').textContent = shy ? 'Start the song' : 'Start singing'; $(E.r, '.k-end [data-a=again]').textContent = shy ? 'Hear it again' : 'Sing it again'; $(E.r, '[data-a=swap]').textContent = shy ? 'Sing together' : 'Swap parts'; $(E.r, '[data-a=book] em').textContent = `${D.lines.length} lines`;
     E.way.innerHTML = D.parts.map(p => `<i class="${p.who}" style="flex-grow:${(p.b - p.a).toFixed(1)}"><b></b></i>`).join(''); G.bars = [...E.way.querySelectorAll('b')]; draw(); G.P?.words(D.lines.flatMap(l => l.words.map(w => [w.t, w.a, w.b]))); G.gain = gains(D); return true;
   }
   const gains = D => [...D.parts.map((p, i) => [i ? p.on : 0, p.who === 'you' ? (prefs.help ? .2 : 0) : 1]), [D.b + .4, 0]];
@@ -149,7 +156,7 @@ export function create(ctx) {
   function groove(name) { if (G.dance === name) return; G.dance = name; A.danceTo?.(name, pace(name, 60 / G.beat), 1); }
   function turnTo(i) {
     mic?.rest(false); const p = G.D.parts[i], was = G.part < 0 ? null : G.D.parts[G.part].who; G.part = i; E.r.dataset.w = p.who; pill(p.who); mic?.offer(p.who === 'you'); mic?.color(p.who === 'you' ? '#ffffff' : G.look[0]);
-    groove(p.who === 'you' ? 'rumba' : p.who === 'both' ? 'hiphop' : 'arms_hiphop'); A.setEmotion('happy', p.who === 'you' ? .8 : .7); A.setParty?.(p.who === 'both', [G.look[0], G.look[1], '#ffffff']); if (was && was !== p.who && p.who !== 'her') buzz(12); tellAll('turn', { part: i, who: p.who, from: p.a, to: p.b });
+    groove(p.feel === 'you' ? 'rumba' : p.feel === 'both' ? 'hiphop' : 'arms_hiphop'); A.setEmotion('happy', p.who === 'you' ? .8 : .7); A.setParty?.(p.feel === 'both', [G.look[0], G.look[1], '#ffffff']); if (was && was !== p.who && p.who !== 'her') buzz(12); tellAll('turn', { part: i, who: p.who, from: p.a, to: p.b });
   }
   function pill(who, soon = false) {
     const key = who + soon; if (G.pill === key) return; const first = !G.pill; G.pill = key; const t = who === 'her' ? `${nameOf()} sings` : soon ? (who === 'you' ? 'Your turn' : 'Together') : who === 'you' ? 'You sing' : 'Together'; E.turn.className = `k-turn on ${who}${soon ? ' soon' : ''}`; E.turn.innerHTML = `${MIC}<span>${esc(t)}</span><div class="k-dots"><i></i><i></i><i></i></div>`;
@@ -182,8 +189,8 @@ export function create(ctx) {
   const TH = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'), FIRST = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
   function credits() {
     const { name, by } = credit(G.song.title), n = log().n + 1, card = (e, l) => { e.className = ''; e.innerHTML = l.filter(Boolean).map((x, i) => x.replace(/^<(\w)/, `<$1 style="--i:${i}"`)).join(''); }, big = t => `<b${t.length > 20 ? ' class="long"' : ''}>${esc(t)}</b>`, [a, b] = E.r.querySelectorAll('.k-cred>div');
-    card(a, [big(name), by && `<p>by ${esc(by)}</p>`]); card(b, ['<p>Performed by</p>', big(`You and ${nameOf()}`), `<p>Your ${FIRST[n] || TH(n)} duet together</p>`]); G.card = -1;
-    const T = tally(addDuet(log(), G.song.uid, G.song.title)), k = G.song.uid, say = AFTER[T.n === 1 ? 'ever' : T.worn?.uid === k ? 'worn' : T.favourite?.uid === k && T.favourite.n > 3 ? 'fav' : rounds ? 'more' : 'first']; rounds++; G.line = say[Math.floor(Math.random() * say.length)];
+    card(a, [big(name), by && `<p>by ${esc(by)}</p>`]); card(b, prefs.shy ? ['<p>Performed by</p>', big(nameOf()), '<p>Just for you</p>'] : ['<p>Performed by</p>', big(`You and ${nameOf()}`), `<p>Your ${FIRST[n] || TH(n)} duet together</p>`]); G.card = -1;
+    const T = tally(addDuet(log(), G.song.uid, G.song.title)), k = G.song.uid, say = AFTER[prefs.shy ? 'shy' : T.n === 1 ? 'ever' : T.worn?.uid === k ? 'worn' : T.favourite?.uid === k && T.favourite.n > 3 ? 'fav' : rounds ? 'more' : 'first']; if (!prefs.shy) rounds++; G.line = say[Math.floor(Math.random() * say.length)];
   }
   function outro(t, w) {
     const k = t > w.out - .55 ? 2 : t >= w.cards[1] ? 1 : t >= w.cards[0] ? 0 : -1; if (k !== G.card) { G.card = k; E.r.querySelectorAll('.k-cred>div').forEach((e, i) => { e.className = i === k ? 'on' : i < k ? 'off' : ''; }); }
@@ -199,11 +206,12 @@ export function create(ctx) {
   // the duets you two have sung, for the card in the games menu
   const LOG = () => 'kara_log_' + (window.__betaChar?.() || 'shibu'), log = () => { try { return { n: 0, songs: {}, last: '', ...JSON.parse(ctx.store?.get(LOG()) || '{}') }; } catch { return { n: 0, songs: {}, last: '' }; } };
   function done() {   // a whole duet: counted, and everyone who wants to know hears what happened
+    if (prefs.shy) { const l = listen(log(), G.song.uid, G.song.title); try { ctx.store?.set(LOG(), JSON.stringify(l)); } catch { } G.over = true; return tellAll('end', { song: G.song, shy: true, n: l.h[G.song.uid].n }); }
     const was = tally(log()), l = addDuet(log(), G.song.uid, G.song.title), n = w => G.D.lines.filter(x => x.who === w).length; try { ctx.store?.set(LOG(), JSON.stringify(l)); } catch { }
     G.over = true; tellAll('end', { song: G.song, n: l.songs[G.song.uid].n, total: l.n, lead: prefs.first, you: n('you'), both: n('both'), her: n('her'), favourite: was.favourite?.uid || null });
   }
   function left() {   // you went away in the middle of it
-    if (!G?.D || G.over || !['play', 'pause'].includes(mode())) return; const t = mode() === 'pause' ? G.held : G.P.t, p = (t - G.D.a) / (G.D.b - G.D.a); if (t >= G.D.b) done(); else if (p > .08) tellAll('left', { song: G.song, part: p });
+    if (!G?.D || G.over || !['play', 'pause'].includes(mode())) return; const t = mode() === 'pause' ? G.held : G.P.t, p = (t - G.D.a) / (G.D.b - G.D.a); if (t >= G.D.b) done(); else if (p > .08) tellAll('left', { song: G.song, part: p, shy: prefs.shy });
   }
   const sung = () => log();
   function card() { const l = log(); if (!l.n) return {}; const top = Object.values(l.songs).sort((a, b) => b.n - a.n).slice(0, 3); return { cta: 'Sing', lip: [String(l.n), 'Last sung: ' + credit(l.songs[l.last]?.t || '').name], stats: [[l.n, 'Duets with ' + nameOf()]], facts: top.map(s => [credit(s.t).name, s.n === 1 ? 'Once' : s.n + ' times']) }; }
@@ -222,13 +230,13 @@ export function create(ctx) {
       // your turn is coming: three dots in the song's beat, and the microphone comes over
       const c = on && t >= D.a && i + 1 < D.parts.length ? countIn(D, i + 1, 60 / G.beat) : null, nxt = D.parts[i + 1];
       if (c && t >= c.at[0] - .25 && t < c.end) { pill(nxt.who, true); const n = c.at.filter(x => t >= x).length; [...E.turn.querySelectorAll('.k-dots i')].forEach((d, k) => d.classList.toggle('on', k < n)); if (nxt.who === 'you' && t > c.at[1]) mic?.offer(true); } else if (on) pill(p.who);
-      const b = Math.floor((t - G.off) / G.beat); if (b !== G.b) { G.b = b; mic?.pulse(b % 4 === 0 ? 1 : .5); if (on && p.who === 'both') A.partyBeat?.(b % 4 === 0, b % 4); }
+      const b = Math.floor((t - G.off) / G.beat); if (b !== G.b) { G.b = b; mic?.pulse(b % 4 === 0 ? 1 : .5); if (on && p.feel === 'both') A.partyBeat?.(b % 4 === 0, b % 4); }
       if (t > w.out) finish(); }
     if (['play'].includes(mode())) raf = requestAnimationFrame(tick);
   }
 
   /* ---------- the book: read the words, correct them, share out the verses ---------- */
-  function book() { const D = G.D; E.page.innerHTML = `<p>Tap a line to correct it. Tap a name to change who sings that verse.</p>` + D.parts.map((p, i) => `<div class="k-vs" data-i="${i}" data-w="${p.who}"><button aria-label="Change who sings this verse">${esc(label(p.who))}</button>${D.lines.slice(p.from, p.to).map((l, k) => `<input dir="auto" data-l="${p.from + k}" value="${esc(l.text)}" aria-label="Line ${p.from + k + 1}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">`).join('')}</div>`).join(''); E.page.scrollTop = 0; E.r.classList.add('book'); }
+  function book() { const D = G.D; E.page.innerHTML = `<p>Tap a line to correct it.${prefs.shy ? '' : ' Tap a name to change who sings that verse.'}</p>` + D.parts.map((p, i) => `<div class="k-vs" data-i="${i}" data-w="${p.who}"><button aria-label="Change who sings this verse">${esc(label(p.who))}</button>${D.lines.slice(p.from, p.to).map((l, k) => `<input dir="auto" data-l="${p.from + k}" value="${esc(l.text)}" aria-label="Line ${p.from + k + 1}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">`).join('')}</div>`).join(''); E.page.scrollTop = 0; E.r.classList.add('book'); }
   function shut() { document.activeElement?.blur?.(); E.r.classList.remove('book'); }
 
   function close() {

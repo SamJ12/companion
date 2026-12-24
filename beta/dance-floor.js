@@ -16,8 +16,8 @@
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
 import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61328';
-import { create as karaoke, credit } from './karaoke.js?v=61328';
-import { tally, suggest, news, find, brief } from './karaoke-mind.js?v=61328';
+import { create as karaoke, credit } from './karaoke.js?v=61331';
+import { tally, suggest, news, find, brief } from './karaoke-mind.js?v=61331';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mm = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => mm.matches;
@@ -511,7 +511,7 @@ export function create(ctx) {
   };
   S.loaded.then(() => { window.__betaKaraoke.loaded = true; });
   S.onLearned(uid => window.__daily?.event({ kind: 'learned', uid }));
-  K.hooks.add(e => { if (e.type !== 'end' && e.type !== 'left') return; const c = credit(e.song.title); window.__together?.karaoke?.({ done: e.type === 'end', uid: e.song.uid, title: c.name, by: c.by, n: e.n, total: e.total, lead: e.lead, you: e.you, both: e.both, her: e.her, fav: !!e.favourite && e.favourite === e.song.uid, part: e.part }); });
+  K.hooks.add(e => { if (e.type !== 'end' && e.type !== 'left') return; const c = credit(e.song.title); window.__together?.karaoke?.({ done: e.type === 'end', shy: !!e.shy, uid: e.song.uid, title: c.name, by: c.by, n: e.n, total: e.total, lead: e.lead, you: e.you, both: e.both, her: e.her, fav: !!e.favourite && e.favourite === e.song.uid, part: e.part }); });
   // Karaoke's shelf. With a song she knows: straight to its duet, the shelf waits behind it.
   function openSong(uid) {
     if (E?.root.classList.contains('on') || K.on) return; kmode = true; const list = ctx.songs().filter(s => s.user), at = uid ? list.findIndex(s => s.uid === uid) : -1; if (at >= 0) kcur = at; window.__dance.start();

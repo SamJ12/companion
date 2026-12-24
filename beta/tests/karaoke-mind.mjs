@@ -1,7 +1,7 @@
 // What the two of you know about singing. Run with node --test beta/tests/karaoke-mind.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { add, tally, suggest, news, find, brief } from '../karaoke-mind.js';
+import { add, listen, tally, suggest, news, find, brief } from '../karaoke-mind.js';
 import { TASKS, tick, choose, addSong, heal, label } from '../daily.js';
 import { reply, invitation, starters } from '../smart-bubbles.js';
 const H = 36e5, now = new Date(2026, 11, 24, 20).getTime(), S = (uid, name, by = '', learned = 0) => ({ uid, name, by, learned }), songs = [S('a', 'Golden Harbor', 'The Lanterns'), S('b', 'Stay'), S('c', 'Paper Moons', 'Ida Vale', now - H)];
@@ -44,4 +44,9 @@ test("today's tasks: singing, only when she can", () => {
   d = { tasks: [{ id: 'sing_this', p: 0, done: false, song: c.song }] }; assert.equal(tick(d, E('b')).length, 0); assert.ok(!heal(d, ['a'])); assert.ok(heal(d, ['b'])); assert.equal(label(d.tasks[0]), 'Sing a duet with her'); assert.equal(tick(d, E('b')).length, 1);
   d = day('pool_one', 't_proud', 'h_ten', 'dance_one'); d.tasks[3].p = 1; assert.ok(addSong(d, c)); assert.deepEqual(d.tasks.map(t => t.id), ['sing_this', 't_proud', 'h_ten', 'dance_one'], 'nothing you started is lost'); assert.ok(!addSong(d, c)); d = day('pool_one', 't_proud'); d.tasks.forEach(t => { t.done = true; }); assert.ok(!addSong(d, c));
   assert.equal(tick(day('sing_teach'), { kind: 'learned', uid: 'x' }).length, 1);
+});
+test('too shy: she sings alone, and it is no duet', () => {
+  const l = listen(listen(sing(['a']), 'b', 'B', now - H), 'b', 'B', now), T = tally(l, now); assert.equal(T.n, 1); assert.equal(T.heard[0].n, 2); assert.equal(T.songs.b, undefined); assert.equal(tally(add(l, 'b', 'B', now), now).heard[0].n, 2, 'a later duet keeps it');
+  const t = brief({ ready: songs, learning: [], rest: [], T, credit, now }); assert.ok(t.includes('"B" twice') && t.includes('no duets'), t);
+  const d = { tasks: ['sing_one', 'mix_two'].map(id => ({ id, p: 0, done: false })) }; tick(d, { kind: 'karaoke', done: true, shy: true, uid: 'a' }); assert.ok(d.tasks.every(t => !t.p));
 });

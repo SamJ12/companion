@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.31 · Too Shy
+- Karaoke: a third choice next to who starts, "Too shy". She sings the whole song by herself in her own voice, with the lyrics in the middle. Nothing says whose turn it is, and she keeps the microphone. Her dance and the lights still change with the song.
+- The title says "Sung by", the credits name only her, and afterwards "Sing together" turns the same song into a duet.
+- She remembers that she sang it for you. It doesn't count as a duet: no XP, and it ticks off no singing tasks.
+- Branch: beta-v6.13.31-too-shy. To go back: V6.13.30.
+
 ## V6.13.30 · Easy Yawn
 - Fixed: at the start of the yawn her shoulders dropped, squeezed together and her arms went behind her back. The shoulders keep their width now and the arms hang loosely until she lifts them. The yawn itself is the same. Every yawn, on every character.
 - Code: beta/yawn.js (new).

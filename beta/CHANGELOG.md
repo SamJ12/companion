@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.25 · Behind Her
+- Fixed: the song's name at the start of karaoke lay on top of see-through hair, was small and not sharp. It now stands behind her on every character, big and sharp, in the same bold slanted letters for every song.
+- Branch: beta-v6.13.25-behind-her. To go back: V6.13.24.
+
 ## V6.13.24 · Opening Act
 - Karaoke starts with the music alone: she dances with the microphone in her hand, the camera a little further away, and the song's name stands big behind her with "Duet with" and her name on top. Then the camera comes close and it counts 3, 2, 1 to the first word.
 - After the last word the music plays on for a few seconds while she dances.

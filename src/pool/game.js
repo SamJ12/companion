@@ -4,6 +4,7 @@ import * as P from './physics.js';
 import * as S3 from './scene.js';
 import { Her } from './her.js';
 import * as stance from './stance.js';
+import * as perch from './perch.js';
 import { play, unlock as open, sound, cut as unplug } from './sound.js';
 import { drawMeter, TRAVEL } from './meter.js';
 import { Talk } from './talk.js';
@@ -260,6 +261,7 @@ function target() {
   if (cine === 'intro') {                                   // you're with her; the camera slides away to the left, slowly, then faster and faster
     const p = her.root.position, k = introK, d = 4.6 * k * k * k, h = tall ? .98 : 1.05; look(V(p.x + 2.55, h, p.z + d), V(p.x, h, p.z + d)); to[6] = fovFor(24, 34, 50); return;
   }
+  if (cine === 'menu' && perch.on) { const [e, a, f] = perch.camera(still ? 0 : T, cam.aspect); look(e, a); to[6] = f; return; }
   if (cine === 'menu') {                                    // opening titles: drifting round the table, low over the cloth
     const a = -.55 + T * .085, low = .5 + .5 * Math.sin(T * .11 + 1); look(V(Math.cos(a) * 2.75, BED + .34 + low * .42, Math.sin(a) * 2.35), V(-.3 * Math.cos(a * .5), BED - (tall ? .02 : .08), 0)); to[6] = fovFor(40, 40, 60); return;
   }
@@ -368,7 +370,11 @@ $('#start').onclick = () => { host?.music?.start?.(); unlock(); play('cue', 4); 
 $('#again').onclick = () => { unlock(); $('#end').hidden = true; newFrame(next); };
 document.querySelectorAll('.hername').forEach(e => e.textContent = NAME);
 function startMatch(go) { document.body.classList.remove('title'); setTimeout(go, still ? 0 : 420); }   // colour floods in, then the first shot
-function title() { runId++; wait = []; phase = 'menu'; herShot = null; sheet(false); balls = P.rack(); her.relax(); her.hold = 1; her.play('idle_default', true); her.warp(-OX - .36, .32); her.yaw = PI / 2; $('#end').hidden = true; cine = 'menu'; target(); snap(); for (const m of [gMain, gObj, gCue, ghost]) m.visible = false; document.body.classList.add('title'); T = 0; hud(); }
+function title() { unpose(); runId++; wait = []; phase = 'menu'; herShot = null; sheet(false); balls = P.rack(); her.relax(); her.hold = 1; her.play('idle_default', true); her.warp(-OX - .36, .32); her.yaw = PI / 2; $('#end').hidden = true; cine = 'menu'; target(); snap(); for (const m of [gMain, gObj, gCue, ghost]) m.visible = false; document.body.classList.add('title'); T = 0; hud(); $('#pose').hidden = !perch.fits(her); }
+// Pose test: a button on the title screen shows her sitting on the table, with a slow camera. Only to look at; the way back is the title.
+const unpose = () => { document.body.classList.remove('posing', 'noirpose'); if (perch.on) { perch.leave(her); her.play('idle_default', true, true); } };
+$('#pose').onclick = () => { $('#pose').blur(); fade(() => { try { perch.enter(her); } catch { return; } perch.lay(balls); $('#poselook').textContent = 'Black and white'; document.body.classList.remove('title'); document.body.classList.add('posing'); T = 0; target(); snap(); }); };
+$('#poseback').onclick = () => fade(title); $('#poselook').onclick = () => { $('#poselook').textContent = document.body.classList.toggle('noirpose') ? 'Colour' : 'Black and white'; };
 const black = $('#black'), fade = fn => { black.classList.add('on'); setTimeout(() => { fn(); black.classList.remove('on'); }, still ? 0 : 650); };
 // the app's background, kept behind the table
 function backdrop(b) { $('#bg').dataset.s = b.s; $('#bg').style.backgroundImage = b.img ? `linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.18) 40%,rgba(0,0,0,.42)),url(${b.img})` : ''; document.body.dataset.tone = b.light ? 'light' : 'dark'; S3.setTone(b.light); meter(); }
@@ -406,7 +412,7 @@ function frame(dt) {
   toYou = her.lips || talk.reading || host?.mic?.() ? .8 : toYou - dt; her.toYou = toYou > 0;
   if (her.toYou || phase === 'over' || phase === 'menu' || (phase === 'aim' && T % 9 < 1.7)) her.gazeTo.copy(cam.position); else if (c.s === 2) her.gazeTo.set(0, BED, 0); else her.gazeTo.set(c.x, BED, c.z);
   her.look = phase === 'intro' ? tmp.set(her.root.position.x + 9, 0, her.root.position.z) : phase === 'over' ? tmp.set(her.root.position.x + Math.sin(her.yaw), 0, her.root.position.z + Math.cos(her.yaw)) : phase === 'menu' ? cam.position : tmp.set(0, 0, clamp(her.root.position.z, -.3, .3));
-  glide(dt); markT += dt; mark.visible = markT < .55; if (mark.visible) { const k = markT / .55; mark.scale.setScalar(R * (1.2 + 1.5 * (1 - (1 - k) ** 3))); mark.material.opacity = .85 * (1 - k); } try { her.update(dt || 1e-4); } catch (e) { if (!herBad) console.warn('her', e); herBad = true; } guide(); cuePose(dt); draw(dt); dock();
+  glide(dt); markT += dt; mark.visible = markT < .55; if (mark.visible) { const k = markT / .55; mark.scale.setScalar(R * (1.2 + 1.5 * (1 - (1 - k) ** 3))); mark.material.opacity = .85 * (1 - k); } try { perch.on ? perch.update(her, dt || 1e-4, cam.position) : her.update(dt || 1e-4); } catch (e) { if (!herBad) console.warn('her', e); herBad = true; } guide(); cuePose(dt); draw(dt); dock();
   free(dt); if (!placing) target(); moveCam(dt); if (shake > .01) { shake *= Math.exp(-dt * 9); cam.position.y += Math.sin(T * 70) * .012 * shake; cam.rotateZ(Math.sin(T * 53) * .004 * shake); }
   scene.environmentIntensity = .5 - .38 * clamp((cam.position.y - 1.9) / 1.5, 0, 1);
   if ((noteT -= dt) <= 0) $('#note').classList.remove('on');

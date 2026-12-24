@@ -70,7 +70,7 @@ export function steps(jobs) {
 }
 /* ---------- everything else needs the app ---------- */
 export function create({ db, voice, avatar, unlock, quiet, music }) {
-  let data = { key: '', owner: '', branch: '', jobs: {}, have: {}, heard: {} }, listen = () => { }, line = Promise.resolve(), timer = 0, checking = false;
+  let data = { key: '', owner: '', branch: '', jobs: {}, have: {}, heard: {}, at: {} }, listen = () => { }, line = Promise.resolve(), timer = 0, checking = false;
   const loaded = records('readonly', s => s.get(DB)).then(d => { if (d && typeof d === 'object') data = { ...data, ...d }; for (const [k, j] of Object.entries(data.jobs)) if (!j.sent) delete data.jobs[k]; if (Object.keys(data.jobs).length) later(2000); listen(); setTimeout(relisten, 9000); }).catch(() => { });
   const save = () => records('readwrite', s => s.put(data, DB)).catch(() => { });
   const put = (k, v) => records('readwrite', s => s.put(v, k)), del = k => records('readwrite', s => s.delete(k)).catch(() => { });
@@ -149,7 +149,7 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
   }
   const drop = b => api(at('/git/refs/heads/' + b), { method: 'DELETE' }).catch(() => { });
   const tidy = i => { ['in-', 'hook-', 'step-', 'out-'].forEach(p => drop(p + i)); api(at(`/git/matching-refs/heads/tmp-${i}-`)).then(l => (l || []).forEach(x => drop(x.ref.replace('refs/heads/', '')))).catch(() => { }); };
-  let fail = () => { };
+  let fail = () => { }, learnt = () => { };
   function later(ms) { clearTimeout(timer); timer = setTimeout(look, ms); }
   async function look() {
     if (checking || document.hidden || !data.key) return; checking = true;
@@ -176,7 +176,7 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
       j.step = 'Bringing it home'; listen(); const get = async n => new Blob([await (await file(n)).arrayBuffer()], { type: 'audio/flac' }), [m, v] = await Promise.all([get('music.flac'), get('voice.flac')]);
       if (!data.jobs[k]) return;   // the song was removed meanwhile
       try { await put('sing/' + k, { music: m, voice: v, words: info.words || [], lyrics: info.lyrics || 1, phrases: info.phrases || [], dur: info.dur, hook: null }); } catch { return over('No space left on this phone for her song.'); }
-      delete data.jobs[k]; data.have[k] = 'yes'; data.heard[k] = info.lyrics || 0; await save(); tidy(j.id); listen();
+      delete data.jobs[k]; data.have[k] = 'yes'; data.heard[k] = info.lyrics || 0; data.at[k] = Date.now(); await save(); tidy(j.id); listen(); if (k.endsWith('/' + who())) try { learnt(k.split('/')[0]); } catch (e) { console.warn('Singing', e); }
     } catch (e) { j.step = ''; if (e.status === 401) { data.key = ''; save(); } if (!e.offline) console.warn('Singing', e); }   // tried again shortly
   }
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else if (Object.keys(data.jobs).length) later(1200); else relisten(); });
@@ -251,6 +251,7 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
     if (s === 'silent') return WHY['no-singing']; if (s === 'learning') return 'learning'; if (s === 'none') return; if (!who()) return 'She needs her own voice first. Choose one in Settings, for example Fish Audio.'; if (!data.key) return 'connect'; learn(song); return 'learning';
   }
   const change = (k, own) => put('kara/' + k, own).catch(() => { });   // lyrics and turns the user changed
-  async function forget(uid) { for (const k of Object.keys(data.jobs)) if (k.startsWith(uid + '/')) { tidy(data.jobs[k].id); delete data.jobs[k]; } if (now?.k.startsWith(uid + '/')) stop(); for (const k of Object.keys(data.have)) if (k.startsWith(uid + '/')) { delete data.have[k]; delete data.heard[k]; del('sing/' + k); del('kara/' + k); } save(); listen(); }
-  return { loaded, state, tap, stop, forget, connect, sing, open, player, lost, change, vol, get busy() { return Object.values(data.jobs).some(j => !j.words); }, on(f, g) { listen = f; fail = (uid, t) => { g(uid, t); f(); }; } };
+  async function forget(uid) { for (const k of Object.keys(data.jobs)) if (k.startsWith(uid + '/')) { tidy(data.jobs[k].id); delete data.jobs[k]; } if (now?.k.startsWith(uid + '/')) stop(); for (const k of Object.keys(data.have)) if (k.startsWith(uid + '/')) { delete data.have[k]; delete data.heard[k]; delete data.at[k]; del('sing/' + k); del('kara/' + k); } save(); listen(); }
+  const learned = song => data.at[id(song)] || 0, able = () => !!data.key && !!who();   // when she learned it; whether she can learn at all
+  return { loaded, learned, able, onLearned(f) { learnt = f; }, state, tap, stop, forget, connect, sing, open, player, lost, change, vol, get busy() { return Object.values(data.jobs).some(j => !j.words); }, on(f, g) { listen = f; fail = (uid, t) => { g(uid, t); f(); }; } };
 }

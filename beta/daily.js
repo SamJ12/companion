@@ -14,6 +14,9 @@ const R = 'DCBAS', atLeast = (g, min) => R.indexOf(g) >= R.indexOf(min), LV = { 
 const pool = (id, t, x, test, o = {}) => ({ id, go: 'pool', slot: 'game', t, x, on: e => e.kind === 'pool' && e.winner && test(e), ...o });
 const dance = (id, t, x, test, o = {}) => ({ id, go: 'dance', slot: 'game', t, x, on: e => e.kind === 'dance' && test(e), ...o });
 const cards = (id, t, x, test, o = {}) => ({ id, go: 'cards', slot: 'game', t, x, on: e => e.kind === 'cards' && test(e), when: c => c.ai && (!o.if || o.if(c)), n: o.n });
+const played = e => ['pool', 'dance', 'cards', 'karaoke'].includes(e.kind) && (e.kind !== 'pool' || !!e.winner) && (e.kind !== 'karaoke' || e.done);   // a finished game of any kind
+// V6.13.28 karaoke: only while she knows a song. `pick`: the task is about one song ({ u, n }), `name` puts it into words, and a tap goes straight to it
+const sing = (id, t, x, test, o = {}) => ({ id, go: 'karaoke', slot: 'game', t, x, on: (e, s) => e.kind === 'karaoke' && e.done && test(e, s), when: c => c.songs > 0 && (!o.if || o.if(c)), n: o.n, each: o.each, pick: o.pick, name: o.name });
 // talking: what you see, how she recognises it, words that give it away, how long a message has to be
 const talk = (id, path, t, ai, re, w = 8, x = 'easy', o = {}) => ({ id, go: 'talk', slot: 'talk', path, t, ai, re, w, x, ...o });
 const chat = (id, t, x, on, o = {}) => ({ id, go: 'talk', slot: 'chat', t, x, on, ...o });
@@ -55,9 +58,19 @@ export const TASKS = [
   cards('cards_far', 'Win Mind Cards by five points or more', 'hard', e => e.winner === 'you' && e.you - e.her >= 5, { if: c => c.cardsWon >= 1 }),
   cards('cards_two', 'Play Mind Cards twice', 'mid', () => true, { n: 2 }),
   cards('cards_win_two', 'Win Mind Cards twice', 'hard', e => e.winner === 'you', { n: 2, if: c => c.cardsWon >= 2 }),
+  /* ---------- karaoke ---------- */
+  sing('sing_one', 'Sing a duet with her', 'easy', () => true),
+  sing('sing_this', 'Sing the song she picked for you', 'easy', (e, s) => e.uid === s?.song?.u, { if: c => !!c.song, pick: c => c.song, name: n => `Sing ${n} with her` }),
+  sing('sing_fav', 'Sing your favourite together again', 'easy', (e, s) => e.uid === s?.song?.u, { if: c => !!c.fav, pick: c => c.fav, name: n => `Sing your favourite: ${n}` }),
+  sing('sing_two', 'Sing two duets with her', 'mid', () => true, { n: 2 }),
+  sing('sing_diff', 'Sing two different songs with her', 'mid', () => true, { n: 2, each: e => e.uid, if: c => c.songs >= 2 }),
+  sing('sing_lead', 'Take the first verse in a duet', 'mid', e => e.lead === 'you'),
+  sing('sing_new', "Sing a song you two haven't sung yet", 'mid', e => e.first, { if: c => c.unsung > 0 }),
+  sing('sing_three', 'Sing three duets today', 'hard', () => true, { n: 3, if: c => c.duets >= 3 }),
+  { id: 'sing_teach', go: 'karaoke', slot: 'game', t: 'Teach her a new song to sing', x: 'mid', on: e => e.kind === 'learned', when: c => c.teach > 0 && c.hour < 21 },
   /* ---------- any game ---------- */
-  { id: 'mix_two', go: 'any', slot: 'game', t: 'Play two different games with her', x: 'mid', n: 2, each: e => e.kind, on: e => ['pool', 'dance', 'cards'].includes(e.kind) && (e.kind !== 'pool' || e.winner) },
-  { id: 'mix_three', go: 'any', slot: 'game', t: 'Play all three games today', x: 'hard', n: 3, each: e => e.kind, on: e => ['pool', 'dance', 'cards'].includes(e.kind) && (e.kind !== 'pool' || e.winner), when: c => c.ai },
+  { id: 'mix_two', go: 'any', slot: 'game', t: 'Play two different games with her', x: 'mid', n: 2, each: e => e.kind, on: played },
+  { id: 'mix_three', go: 'any', slot: 'game', t: 'Play three different games today', x: 'hard', n: 3, each: e => e.kind, on: played, when: c => c.ai },
   { id: 'mix_win', go: 'any', slot: 'game', t: 'Beat her at any game', x: 'mid', on: e => (e.kind === 'pool' || e.kind === 'cards') && e.winner === 'you' },
   /* ---------- talking: friends ---------- */
   talk('t_funny', 'friend', 'Tell her a funny story about you', 'told you a funny story about themselves', /\b(funny|hilarious|laughed|laughing|embarrass\w*|once|one time|lol|haha)\b/i, 18, 'mid'),
@@ -66,6 +79,7 @@ export const TASKS = [
   talk('t_child', 'friend', 'Share a childhood memory', 'shared a childhood memory', /\b(when i was (a |little|young|small|\w+ years)|as a (kid|child)|childhood|growing up|my (mom|mum|dad|grand\w+))\b/i, 12, 'mid'),
   talk('t_few', 'friend', 'Tell her something few people know about you', 'told you something few people know about them', /\b(nobody|no one|never told|secret|few people|don'?t tell|honestly)\b/i, 10, 'mid'),
   talk('t_song', 'friend', 'Tell her the song you have on repeat', 'told you which song they have on repeat', /\b(song|album|track|listening to|on repeat|playlist|band|singer)\b/i, 6),
+  talk('t_duet', 'friend', 'Ask her which song she loves singing most', 'asked which song you like singing', /\b(song|sing|singing|karaoke|duet)\b.*\?/i, 4, 'easy', { when: c => c.songs > 0 }),
   talk('t_film', 'friend', 'Recommend her a film or a show, and say why', 'recommended you a film or a show', /\b(film|movie|show|series|watch|season|episode|anime)\b/i),
   talk('t_ate', 'friend', 'Describe the best thing you ate this week', 'described something good they ate', /\b(ate|eat|eating|food|dinner|lunch|breakfast|pizza|delicious|tasty|cooked|restaurant)\b/i),
   talk('t_dream', 'friend', 'Tell her about a dream you had', 'told you about a dream they had', /\b(dream(ed|t|s|ing)?|nightmare)\b/i),
@@ -165,13 +179,25 @@ export function choose(c, used = [], rnd = Math.random) {
   take(rnd() < .5 ? t => t.slot === 'game' && t.go !== used1() && used1() !== 'any' && t.go !== 'any' && (!hard() || t.x !== 'hard') : t => t.slot === 'talk' && t.path !== out[1]?.path, true);
   if (out.length < 4) take(t => t.slot === 'talk');
   while (out.length < 4) { const n = out.length; take(t => t.x !== 'hard'); if (out.length === n) break; }
-  return out.map(t => ({ id: t.id, p: 0, done: false }));
+  return out.map(t => put(t, c));
+}
+const put = (t, c) => ({ id: t.id, p: 0, done: false, ...(t.pick ? { song: t.pick(c) } : {}) });
+export const label = s => { const t = BY.get(s.id); return t.name && s.song ? t.name(s.song.n) : t.t; };
+// The day she can sing for the first time, singing joins the list at once: it takes the place of a task you haven't started.
+export function addSong(day, c) {
+  const can = TASKS.filter(t => t.id === 'sing_this' && fits(t, c))[0]; if (!can || day.sung) return false; if (day.tasks.some(s => s.id.startsWith('sing_'))) { day.sung = true; return true; }
+  const l = day.tasks.map((s, i) => ({ s, i, t: BY.get(s.id) })).filter(x => x.t && !x.s.done && !x.s.p), main = day.tasks.findIndex(s => BY.get(s.id)?.path), at = (l.filter(x => x.t.slot === 'game').at(-1) || l.filter(x => x.i !== main).at(-1))?.i;
+  if (at === undefined) return false; day.tasks[at] = put(can, c); day.sung = true; return true;
+}
+// A task about a song she can't sing any more (removed, or she has another voice now) becomes any duet
+export function heal(day, uids) {
+  let did = false; for (const s of day.tasks) if (s.song && !s.done && !uids.includes(s.song.u)) { s.id = day.tasks.some(x => x.id === 'sing_one') ? 'sing_two' : 'sing_one'; s.p = 0; delete s.song; did = true; } return did;
 }
 // something happened: which tasks did it move? Returns the ones it finished.
 export function tick(day, e) {
   const won = [];
   for (const s of day.tasks) {
-    const t = BY.get(s.id); if (!t || s.done || !t.on?.(e)) continue;
+    const t = BY.get(s.id); if (!t || s.done || !t.on?.(e, s)) continue;
     if (t.each) { const k = String(t.each(e)); s.seen ||= []; if (s.seen.includes(k)) continue; s.seen.push(k); }
     s.p++; if (s.p >= (t.n || 1)) { s.done = true; won.push(s); }
   }
@@ -191,31 +217,39 @@ const key = () => 'cmp_beta_daily_' + who();
 const dayName = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const held = new Map();   // the day as it is now, also in memory
 const save = s => { held.set(key(), s); write(key(), s); };
-const awake = () => ready() && !!window.__betaChar && !!window.__poolApp;   // never before the app knows who is on stage and what is saved
+const awake = () => ready() && !!window.__betaChar && !!window.__poolApp && window.__betaKaraoke?.loaded !== false;   // never before the app knows who is on stage and what is saved
 let romance = false;   // told by the app each time it asks for her challenge
 function facts() {
   const id = who(), P = JSON.parse(record('pool:v1:' + id) || '{}').frames || {}, B = read('cmp_rh_best', {}), mine = read('cmp_rh_mine', []), g = Object.values(B).map(b => R.indexOf(b?.g)), d = new Date(), t = read('cmp_beta_together_' + id, {});
+  const K = window.__betaKaraoke, can = K?.songs() || [], T = K?.stats(), short = s => ({ u: s.uid, n: s.name.length > 34 ? s.name.slice(0, 33).trim() + '…' : s.name }), next = K?.suggest(1)[0], fav = T?.favourite && can.find(s => s.uid === T.favourite.uid);
   const done = new Set(Object.keys(B).map(k => k.split(':')[0]));
   return {
     ai: (window.__poolApp?.brain?.() || 'demo') !== 'demo', adult: romance && id !== 'shibu', hour: d.getHours(), dow: d.getDay(),
     poolWon: P.you || 0, poolLost: P.her || 0, cardsWon: t.cardsWon?.you || 0, ownSongs: mine.length, bestGrade: Math.max(-1, ...g), graded: g.length,
+    songs: can.length, song: next && short(next), fav: fav && short(fav), unsung: can.filter(s => !T.songs[s.uid]).length, duets: T?.n || 0, teach: K?.teach() || 0,
     undanced: ['glitter', 'velvet', 'starlight', ...mine.map(m => 'u_' + m.id)].filter(x => !done.has(x)).length,
     wardrobe: !!document.querySelector('#wardbtn') && !document.querySelector('#wardbtn').hidden
   };
 }
 function today() {
-  let s = held.get(key()) || read(key(), null); const d = dayName(); if (s?.day === d && s.tasks?.length) { held.set(key(), s); return s; }
+  let s = held.get(key()) || read(key(), null); const d = dayName(); if (s?.day === d && s.tasks?.length) { held.set(key(), s); refresh(s); return s; }
   const full = s?.day === dayName(Date.now() - 864e5) && s.tasks?.every(t => t.done);
-  s = { day: d, tasks: choose(facts(), s?.used || []), used: s?.used || [], streak: full ? s.streak || 0 : 0, owed: s?.owed || 0, seen: 0, first: 0, since: Date.now() };
-  s.used = [...s.used, ...s.tasks.map(t => t.id)].slice(-44); save(s); return s;   // eleven days without a repeat
+  s = { day: d, tasks: choose(facts(), s?.used || []), used: s?.used || [], streak: full ? s.streak || 0 : 0, owed: s?.owed || 0, glad: s?.glad || 0, sung: !!s?.sung, seen: 0, first: 0, since: Date.now() };
+  s.used = [...s.used, ...s.tasks.map(t => t.id)].slice(-44); refresh(s); save(s); return s;   // eleven days without a repeat
+}
+let lost = null;   // since when a task's song can't be sung: her voice may still be loading, so it only counts after a while
+function refresh(s) {   // what she can sing may have changed since this morning
+  const can = window.__betaKaraoke?.songs() || [], uids = can.map(x => x.uid), gone = s.tasks.some(t => t.song && !t.done && !uids.includes(t.song.u)), k = key();
+  if (!gone) lost = null; else if (lost?.k !== k) lost = { k, t: Date.now() };
+  const a = gone && Date.now() - lost.t > 3e4 && heal(s, uids), b = !s.sung && can.length > 0 && addSong(s, facts()); if (a || b) save(s);
 }
 const bonus = s => XP.all + Math.min(5, Math.max(0, (s.streak || 1) - 1)) * 2;   // all four: 10, and 2 more for each day in a row, up to 20
 const news = [];
 function finish(s, won) {
-  for (const w of won) { const t = BY.get(w.id); s.owed += XP[t.x]; news.push({ t: t.t, xp: XP[t.x] }); }
+  for (const w of won) { const t = BY.get(w.id); s.owed += XP[t.x]; news.push({ t: label(w), xp: XP[t.x] }); }
   if (won.length && s.tasks.every(t => t.done) && !s.all) { s.all = true; s.streak = (s.streak || 0) + 1; const b = bonus(s); s.owed += b; news.push({ t: s.streak > 1 ? `Everything for today, ${s.streak} days in a row` : 'Everything for today', xp: b, all: true }); }
 }
-function event(e) { if (!awake()) return; try { const s = today(), before = JSON.stringify(s.tasks); finish(s, tick(s, e)); if (JSON.stringify(s.tasks) !== before || e.keep) save(s); } catch (x) { console.warn('daily', x); } }
+function event(e) { if (!awake()) return; try { const s = today(), before = JSON.stringify(s.tasks); if (e.xp) { s.owed += e.xp; s.glad = (s.glad || 0) + (e.glad || 0); } finish(s, tick(s, e)); if (JSON.stringify(s.tasks) !== before || e.keep || e.xp) save(s); } catch (x) { console.warn('daily', x); } }
 // every reply of hers passes here before it is spoken: her notes are taken out, your message is counted
 function reply(text, user, d = {}, answered = false) {
   if (awake()) try {
@@ -234,8 +268,8 @@ const mainOf = s => { const m = s.tasks.map(x => ({ s: x, t: BY.get(x.id) })).fi
 function main(adult) { romance = !!adult; if (!awake()) return null; const s = today(), m = mainOf(s); return m && { id: s.day + m.t.id, path: m.t.path, text: m.t.t, done: m.s.done }; }
 function prompt() {
   if (awake()) try {
-    const l = open(today()); if (!l.length) return '';
-    return 'Small things they may do with you today: ' + l.map((x, i) => `${'abcdefgh'[i]}) they ${x.t.ai}`).join('; ') + '. Never list these or call them tasks. Only when their LAST message truly did one of them, add [task:letter] at the very end, for example [task:a].';
+    const s = today(), l = open(s), k = s.tasks.find(x => !x.done && BY.get(x.id)?.go === 'karaoke' && x.id !== 'sing_teach'), sing = k ? `You would love to sing ${k.song ? `"${k.song.n}"` : 'a karaoke duet'} with them today: suggest it once if a light moment fits, never twice. ` : ''; if (!l.length) return sing.trim();
+    return sing + 'Small things they may do with you today: ' + l.map((x, i) => `${'abcdefgh'[i]}) they ${x.t.ai}`).join('; ') + '. Never list these or call them tasks. Only when their LAST message truly did one of them, add [task:letter] at the very end, for example [task:a].';
   } catch { }
   return '';
 }
@@ -260,13 +294,14 @@ let busy = false;
 const away = () => document.hidden || document.body.matches('.game,.dance,.dancepick,.poolgo,.ghub') || !!document.getElementById('poolframe') || !document.querySelector('#loading')?.classList.contains('done');
 function pay() {   // points and the little note wait until you are back with her
   if (away()) return; const s = today(); if (s.owed && window.__betaXP) { const n = s.owed; s.owed = 0; save(s); try { window.__betaXP(n); } catch (x) { console.warn('daily xp', x); } }
+  if (s.glad && window.__betaGlad) { const n = s.glad; s.glad = 0; save(s); try { window.__betaGlad(n); } catch (x) { console.warn('daily mood', x); } }
   if (busy || !news.length) return; busy = true; const n = news.shift(); let el = document.querySelector('#dailynote'); if (!el) { el = document.createElement('div'); el.id = 'dailynote'; el.setAttribute('role', 'status'); document.body.append(el); }
   el.innerHTML = `<svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true"><path fill="#e0203f" d="M15 26.2S3.6 19.7 3.6 11.6A6.4 6.4 0 0 1 15 7.7a6.4 6.4 0 0 1 11.4 3.9c0 8.1-11.4 14.6-11.4 14.6z"/><path class="k" d="M10.2 14.6l3.4 3.4 6.4-7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span><b>+${n.xp} XP</b>`;
   el.querySelector('span').textContent = n.t; void el.offsetWidth; el.classList.add('on'); setTimeout(() => { el.classList.remove('on'); setTimeout(() => { busy = false; }, 600); }, n.all ? 4600 : 3400);
 }
 function view() {
   if (!awake()) return null; look(); const s = today();
-  return { day: s.day, all: !!s.all, streak: s.streak || 0, bonus: s.all ? bonus(s) : XP.all + Math.min(5, s.streak || 0) * 2, done: s.tasks.filter(t => t.done).length, seen: s.seen || 0, tasks: s.tasks.map(x => { const t = BY.get(x.id); return { id: x.id, t: t.t, go: t.go, n: t.n || 1, p: Math.min(x.p, t.n || 1), done: x.done, xp: XP[t.x], shown: !!x.shown }; }) };
+  return { day: s.day, all: !!s.all, streak: s.streak || 0, bonus: s.all ? bonus(s) : XP.all + Math.min(5, s.streak || 0) * 2, done: s.tasks.filter(t => t.done).length, seen: s.seen || 0, tasks: s.tasks.map(x => { const t = BY.get(x.id); return { id: x.id, t: label(x), go: t.go, song: x.song?.u, n: t.n || 1, p: Math.min(x.p, t.n || 1), done: x.done, xp: XP[t.x], shown: !!x.shown }; }) };
 }
 function seen() { const s = today(); s.tasks.forEach(t => { if (t.done) t.shown = true; }); s.seen = s.tasks.filter(t => t.done).length; save(s); }
 if (typeof document !== 'undefined') {

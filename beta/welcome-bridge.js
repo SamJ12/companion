@@ -39,7 +39,7 @@ export function install(source){
         intro:p.hello?.[0],custom:!!Be.get("charprof_"+id,{})?.hello,
         stage:bond.stage,nickname:bond.rel.nickname,history:transcript,mem:bond.mem,
         lastTalk:Be.get("lastTalk_"+id,0),weather:Ge.locate?ho?.weather:null,
-        demo:cfg.provider==="demo",cards:!!wl?.start,floor:!!Tl?.start,pool:!!window.__pool?.open,tired:we.tired,
+        demo:cfg.provider==="demo",cards:!!wl?.start,floor:!!Tl?.start,pool:!!window.__pool?.open,karaoke:(k=>k?.songs().length?{news:k.news()?.name||'',song:k.suggest(1)[0]?.name||''}:null)(window.__betaKaraoke),tired:we.tired,
         dances:la().dances.map(d=>d.name),valid,translate:m6,
         ask:async({system,input})=>a6(await ui(cfg,system,[{role:"user",content:input}],125),person.name),
         show:(line,speak,save=true,prepared=false,onStarted)=>{

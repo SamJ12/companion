@@ -15,8 +15,9 @@
 //
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
-import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61327';
-import { create as karaoke, credit } from './karaoke.js?v=61327';
+import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61328';
+import { create as karaoke, credit } from './karaoke.js?v=61328';
+import { tally, suggest, news, find, brief } from './karaoke-mind.js?v=61328';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mm = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => mm.matches;
@@ -499,14 +500,23 @@ export function create(ctx) {
   const line = t => { const e = $(E.end, '.rsay'); e.textContent = t; e.classList.add('on'); };
 
   // the games menu's card for Karaoke (see the top of game-hub.js)
-  // What she knows about singing, for her brain (smart-brain.js): the songs she has learned, what she is practising, your duets
-  window.__betaSongs = () => {
-    const name = t => { const c = credit(t); return `"${c.name}"${c.by ? ' by ' + c.by : ''}`; }, mine = ctx.songs().filter(s => s.user).map(s => ({ s, q: S.state(s) })), can = mine.filter(x => ['ready', 'singing', 'opening'].includes(x.q.s)), now = mine.filter(x => x.q.s === 'learning'), rest = mine.filter(x => !can.includes(x) && !now.includes(x) && x.q.s !== 'silent'), list = l => l.slice(-25).map(x => name(x.s.title)).join(', '), d = K.sung(), out = [];
-    if (!mine.length) return ''; out.push(can.length ? `You really can sing, in your own voice, as a karaoke duet with them. Songs you have learned: ${list(can)}.` : 'You can learn to sing their songs, as a karaoke duet, but you have not learned one yet.');
-    if (now.length) out.push(`You are practising: ${list(now)}.`); if (rest.length) out.push(`Songs of theirs you do not know yet, and could learn: ${list(rest)}.`);
-    if (d.n) { const top = Object.values(d.songs).sort((a, b) => b.n - a.n).slice(0, 5), ago = d.at ? (Date.now() - d.at) / 6e4 : 1e9; out.push(`Duets you two have sung: ${top.map(x => `${name(x.t)} ${x.n === 1 ? 'once' : x.n + ' times'}`).join(', ')}.${ago < 180 && d.songs[d.last] ? ` You sang ${name(d.songs[d.last].t)} together ${ago < 3 ? 'just now' : Math.round(ago) + ' minutes ago'}.` : ''}`); }
-    out.push('Asked what you can sing, name these and no others. They start it in the games menu, under Karaoke; you cannot start it from here.'); return 'SINGING: ' + out.join(' ');
+  // Singing, for the rest of the app: her brain (smart-brain.js), the bubbles, today's tasks, her hello and the games menu.
+  const info4 = s => { const c = credit(s.title); return { uid: s.uid, name: c.name, by: c.by, learned: S.learned(s) }; }, own = () => ctx.songs().filter(s => s.user).map(s => ({ s, q: S.state(s) })), known = q => ['ready', 'singing', 'opening'].includes(q.s);
+  const ready = () => own().filter(x => known(x.q)).map(x => info4(x.s));
+  window.__betaKaraoke = {
+    loaded: false, songs: ready, stats: () => tally(K.sung()), suggest: (n = 3) => suggest(ready(), tally(K.sung()), n), news: () => news(ready(), tally(K.sung())), find: (text, loose) => find(text, ready(), loose),
+    teach: () => S.able() ? own().filter(x => x.q.s === 'new').length : 0,   // songs she could learn next
+    brief() { const l = own(), rest = l.filter(x => x.q.s === 'new'); return brief({ ready: ready(), learning: l.filter(x => x.q.s === 'learning').map(x => ({ ...info4(x.s), p: x.q.p })), rest: rest.map(x => info4(x.s)), T: tally(K.sung()), credit }); },
+    open: openSong
   };
-  window.__hubKaraoke = { card: () => K.card(), open() { if (E?.root.classList.contains('on') || K.on) return; kmode = true; window.__dance.start(); } };
+  S.loaded.then(() => { window.__betaKaraoke.loaded = true; });
+  S.onLearned(uid => window.__daily?.event({ kind: 'learned', uid }));
+  K.hooks.add(e => { if (e.type !== 'end' && e.type !== 'left') return; const c = credit(e.song.title); window.__together?.karaoke?.({ done: e.type === 'end', uid: e.song.uid, title: c.name, by: c.by, n: e.n, total: e.total, lead: e.lead, you: e.you, both: e.both, her: e.her, fav: !!e.favourite && e.favourite === e.song.uid, part: e.part }); });
+  // Karaoke's shelf. With a song she knows: straight to its duet, the shelf waits behind it.
+  function openSong(uid) {
+    if (E?.root.classList.contains('on') || K.on) return; kmode = true; const list = ctx.songs().filter(s => s.user), at = uid ? list.findIndex(s => s.uid === uid) : -1; if (at >= 0) kcur = at; window.__dance.start();
+    const i = at < 0 ? -1 : C.findIndex(c => c.s.song?.uid === uid); if (i < 0) return; X.pos = X.target = X.cur = i; if (known(S.state(C[i].s.song))) sing(); else X.cur = -1;
+  }
+  window.__hubKaraoke = { card: () => K.card(), open: openSong };
   return { view: () => mine, open, close, add, result, show, line, mount, singing: S, karaoke: K, _: { state: () => ({ C, L, X, CS, CY, pending: !!pending }) } };
 }

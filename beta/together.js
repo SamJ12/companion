@@ -45,6 +45,7 @@ function record(ev) {
   const s = load();
   s.events = (s.events || []).filter(e => Date.now() - e.t < DAY).concat({ ...ev, t: Date.now() }).slice(-30);
   if (ev.kind === 'dance') s.danceEver = (s.danceEver || 0) + 1;
+  if (ev.kind === 'karaoke' && ev.done) s.karaokeEver = (s.karaokeEver || 0) + 1;
   if (ev.kind === 'pool') s.poolEver = (s.poolEver || 0) + 1;
   // V6.12.3: finished matches (the last 20) and your longest run of wins, for the games menu
   if (ev.kind === 'pool' && ev.winner) {
@@ -66,8 +67,9 @@ function record(ev) {
 
 // games start and end: the body gets the "dance" or "game" class while you are in one
 new MutationObserver(() => {
-  const inDance = document.body.classList.contains('dance'), inCards = document.body.classList.contains('game'), inPool = document.body.classList.contains('poolgo');
-  const kind = inDance ? 'dance' : inCards ? 'cards' : inPool ? 'pool' : null;
+  const singing = document.body.classList.contains('kara-on'), inDance = document.body.classList.contains('dance'), inCards = document.body.classList.contains('game'), inPool = document.body.classList.contains('poolgo');
+  const kind = inDance ? 'dance' : inCards ? 'cards' : inPool ? 'pool' : singing ? 'karaoke' : null;
+  if (!kind && session?.kind === 'karaoke' && document.body.classList.contains('dancepick')) return;   // choosing the next song: still the same evening of singing
   if (kind && !session) { session = snapshot(kind); lastGameLine = ''; }
   if (!kind && session) {
     const s = load(); s.lastReturn = { ...session, back: Date.now(), rounds: session.rounds || [], idx: (T() || []).length }; save(s);
@@ -117,7 +119,20 @@ function pool(p) {
   if (session) (session.rounds = session.rounds || []).push(ev);
 }
 
+// V6.13.28 a duet, or one you left in the middle. A whole one brings points and lifts her mood, half after three a day;
+// they wait until you are back with her (daily.js).
+function karaoke(k) {
+  const ev = { kind: 'karaoke', done: !!k.done, uid: k.uid, title: k.title, by: k.by, n: k.n, lead: k.lead, you: k.you, both: k.both, her: k.her, fav: !!k.fav, first: k.n === 1, part: k.part };
+  if (ev.done) { const n = (load().events || []).filter(e => e.kind === 'karaoke' && e.done && new Date(e.t).toDateString() === today()).length; ev.xp = Math.round((ev.first ? 12 : 8) * (n >= 3 ? .5 : 1)); ev.glad = n >= 3 ? 5 : 10; }
+  record(ev);
+  if (session) (session.rounds = session.rounds || []).push(ev);
+}
+
 function describe(e) {
+  if (e.kind === 'karaoke') {
+    const song = `"${cut(e.title, 40)}"${e.by ? ' by ' + cut(e.by, 30) : ''}`; if (!e.done) return `started singing ${song} together but stopped about ${Math.round((e.part || 0) * 100)}% of the way through`;
+    return `sang ${song} together as a karaoke duet, the whole song${e.first ? ', the first time you two sang this one' : `, duet number ${e.n} on this song`}${e.lead === 'you' ? '; they took the first verse' : '; you took the first verse'}${e.fav ? '; it is your favourite together' : ''}`;
+  }
   if (e.kind === 'pool' && !e.winner) return `were in the middle of a game of 8-ball pool (${e.level}) when they stopped`;
   if (e.kind === 'pool') return `played 8-ball pool (${e.level}): ${e.winner === 'you' ? 'they won' : 'you won'} the match${e.early ? ' because the 8 ball went down too soon' : ''}, matches so far ${e.you}-${e.her} for them`;
   if (e.kind === 'dance') {
@@ -137,24 +152,26 @@ function prompt(rows) {
   const fresh = r && now - r.back < FRESH && (rows?.length ?? 0) - r.idx <= 4;
   if (fresh && r.rounds?.length) {
     const what = r.rounds.slice(-3).map(describe).join('; ');
-    const game = r.kind === 'pool' ? 'the pool table' : r.kind === 'dance' ? 'the dance floor' : 'a round of Mind Cards';
+    const game = r.kind === 'pool' ? 'the pool table' : r.kind === 'dance' ? 'the dance floor' : r.kind === 'karaoke' ? 'singing karaoke' : 'a round of Mind Cards';
     const mins = Math.max(1, Math.round((now - r.back) / 6e4));
-    const ever = r.kind === 'pool' ? s.poolEver : r.kind === 'dance' ? s.danceEver : s.cardsEver;
-    const count = events.filter(e => e.kind === r.kind).length;
+    const ever = r.kind === 'pool' ? s.poolEver : r.kind === 'dance' ? s.danceEver : r.kind === 'karaoke' ? s.karaokeEver : s.cardsEver;
+    const count = events.filter(e => e.kind === r.kind && (r.kind !== 'karaoke' || e.done)).length;
     let line = `You two just came back from ${game} together (${mins < 2 ? 'just now' : mins + ' min ago'}): ${what}.`;
-    if (ever && ever <= r.rounds.length) line += ' It was the very first time you did this together.';
+    if (ever && ever <= r.rounds.filter(e => e.kind === r.kind && e.done !== false).length) line += ' It was the very first time you did this together.';
     else if (count >= 3) line += ` That makes ${count} times today.`;
     if (r.abrupt) line += ' They jumped into it in the middle of your conversation' + (r.topicUser ? `, right after saying: "${r.topicUser}"` : '') + '.';
     else if (r.topicHer) line += ` Before that you had said: "${r.topicHer}".`;
     line += ' You were there, it is fresh in your mind: let it color this reply the way a person would (a quick reaction, pride, teasing, being out of breath, wanting a rematch, or picking the conversation back up), but answer what they say now. Never recite numbers like a scoreboard.';
+    if (r.rounds.some(e => e.kind === 'karaoke')) line += ' There is no score, and the app did not record their voice: talk about the song and the fun you had, never about notes they hit or missed.';
     out.push(line);
   } else if (events.length) {
-    const d = events.filter(e => e.kind === 'dance'), p = events.filter(e => e.kind === 'pool'), c = events.filter(e => e.kind === 'cards');
+    const d = events.filter(e => e.kind === 'dance'), p = events.filter(e => e.kind === 'pool'), k = events.filter(e => e.kind === 'karaoke' && e.done), c = events.filter(e => e.kind === 'cards');
     const parts = [];
     if (d.length) { const best = d.reduce((a, b) => (b.pct > a.pct ? b : a)); parts.push(`danced ${d.length}x (best ${best.pct}% on "${cut(best.title, 30)}")`); }
+    if (k.length) parts.push(`sang ${k.length === 1 ? 'a duet' : k.length + ' duets'} (${[...new Set(k.map(e => `"${cut(e.title, 30)}"`))].slice(0, 4).join(', ')})`);
     if (c.length) parts.push(`Mind Cards ${c.length}x (they won ${c.filter(e => e.winner === 'you').length})`);
     if (p.length) parts.push(`pool ${p.length}x (they won ${p.filter(e => e.winner === 'you').length})`);
-    out.push(`Earlier today together: ${parts.join(', ')}. Part of your shared day; bring it up only if it fits.`);
+    if (parts.length) out.push(`Earlier today together: ${parts.join(', ')}. Part of your shared day; bring it up only if it fits.`);
   }
   const dancesToday = events.filter(e => e.kind === 'dance').length;
   if (dancesToday >= 5) out.push(`You have danced ${dancesToday} times today. Depending on your mood you may be tired of it or want something else.`);
@@ -166,6 +183,7 @@ function prompt(rows) {
 window.__together = {
   dance: d => { try { dance(d); } catch (e) { console.warn('together', e); } },
   pool: p => { try { pool(p); } catch (e) { console.warn('together', e); } },
+  karaoke: k => { try { karaoke(k); } catch (e) { console.warn('together', e); } },
   cards: c => { try { cards(c); } catch (e) { console.warn('together', e); } },
   prompt: rows => { try { return prompt(rows); } catch (e) { console.warn('together', e); return ''; } }
 };

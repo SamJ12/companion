@@ -9,6 +9,7 @@ import { duet, partAt, lineAt, countIn, LEAST, space, toLeft } from './karaoke-s
 import { createMic } from './karaoke-mic.js?v=61326';
 import { createLanding } from './karaoke-landing.js?v=61327';
 import { createSign } from './karaoke-sign.js?v=61325';
+import { add as addDuet, tally } from './karaoke-mind.js?v=61328';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') || { matches: false }, EASE = 'cubic-bezier(.2,.9,.25,1)', UI = '-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif';
@@ -72,6 +73,9 @@ body.kara-on :is(#caption,#chips){opacity:0!important;pointer-events:none!import
 const AFTER = {
   first: ['[happy] Wow, we sound good together. One more?', '[excited] That was so much fun! Again, again!', '[playful] Okay, you were made for this. Another one?'],
   more: ['[happy] Even better this time.', '[playful] I could do this all night with you.', '[excited] That chorus! I got goosebumps.'],
+  ever: ['[excited] Our very first duet! I am going to remember this one.', '[happy] So that is what we sound like together. I love it.'],
+  fav: ['[affectionate] This one is really ours by now.', '[happy] Our song. It never gets old.'],
+  worn: ['[playful] I will be singing this one in my sleep. Something else next time?', '[amused] That song again! I think it follows us around.'],
 };
 // "Artist - Song (Official Video)" -> who and what
 export const credit = t => { const c = String(t).replace(/\.(mp3|m4a|wav|flac|aac|ogg)$/i, '').replace(/\s*[([][^)\]]*\b(official|lyrics?|video|audio|visuali[sz]er|remaster(ed)?|hd|hq|4k|mv)\b[^)\]]*[)\]]/gi, '').replace(/\s+/g, ' ').trim() || String(t), m = c.match(/^(.{2,60}?)\s[-–—]\s(.{2,})$/); return m ? { by: m[1], name: m[2] } : { by: '', name: c }; };
@@ -169,7 +173,7 @@ export function create(ctx) {
     mic?.offer(false); mic?.rest(); mic?.color(G.look[0]); E.turn.className = 'k-turn'; G.pill = ''; E.r.dataset.w = ''; A.setParty?.(false); A.setEmotion('happy', .75); if (s === 'in') return groove('rumba');
     credits(); land ||= createLanding(A); G.landed = false; land.aim(1.3, Math.max(1.4, Math.min(5.2, G.when.out - G.P.t - 2.8))); G.t = G.P.t;   // her dance runs on to a place where she can stop
   }
-  function begin() { clearTimeout(ending); G.at = -1; G.y = undefined; G.bars.forEach(b => b.style.setProperty('--p', 0)); lineTo(0); G.at = -1; measure(); E.r.classList.remove('book'); plan(); G.cam = null; start(G.when.start); }
+  function begin() { clearTimeout(ending); G.at = -1; G.y = undefined; G.bars.forEach(b => b.style.setProperty('--p', 0)); lineTo(0); G.at = -1; measure(); E.r.classList.remove('book'); plan(); G.cam = null; G.over = false; start(G.when.start); }
   const near = () => { land?.end(); G.cam = null; sign?.clear(); A.setFraming('upper'); };
   function pause() { if (mode() !== 'play') return; G.held = G.P.hold(); near(); go('pause'); document.body.classList.remove('karaoke'); awake(false); $(E.r, '.k-paused>p').textContent = G.song.title; A.setParty?.(false); mic?.offer(false); mic?.rest(); still(false); ctx.music(); }
   function resume() { if (G.held < G.D.a) return begin(); if (G.held > G.D.b) { go('play'); return finish(); } const l = G.D.lines[lineAt(G.D, G.held)]; start(Math.max(0, Math.min(G.held, l.a) - 2 * G.beat)); }   // back to the start of the line, with a breath before it
@@ -179,7 +183,7 @@ export function create(ctx) {
   function credits() {
     const { name, by } = credit(G.song.title), n = log().n + 1, card = (e, l) => { e.className = ''; e.innerHTML = l.filter(Boolean).map((x, i) => x.replace(/^<(\w)/, `<$1 style="--i:${i}"`)).join(''); }, big = t => `<b${t.length > 20 ? ' class="long"' : ''}>${esc(t)}</b>`, [a, b] = E.r.querySelectorAll('.k-cred>div');
     card(a, [big(name), by && `<p>by ${esc(by)}</p>`]); card(b, ['<p>Performed by</p>', big(`You and ${nameOf()}`), `<p>Your ${FIRST[n] || TH(n)} duet together</p>`]); G.card = -1;
-    const say = AFTER[rounds++ ? 'more' : 'first']; G.line = say[Math.floor(Math.random() * say.length)];
+    const T = tally(addDuet(log(), G.song.uid, G.song.title)), k = G.song.uid, say = AFTER[T.n === 1 ? 'ever' : T.worn?.uid === k ? 'worn' : T.favourite?.uid === k && T.favourite.n > 3 ? 'fav' : rounds ? 'more' : 'first']; rounds++; G.line = say[Math.floor(Math.random() * say.length)];
   }
   function outro(t, w) {
     const k = t > w.out - .55 ? 2 : t >= w.cards[1] ? 1 : t >= w.cards[0] ? 0 : -1; if (k !== G.card) { G.card = k; E.r.querySelectorAll('.k-cred>div').forEach((e, i) => { e.className = i === k ? 'on' : i < k ? 'off' : ''; }); }
@@ -188,15 +192,21 @@ export function create(ctx) {
   let ending = 0;
   function still(fade = true) { G.dance = ''; const a = A.action; if (fade && a?.setEffectiveTimeScale && A.performing) a.setEffectiveTimeScale(.45); A.perfStay = true; A.stopPerform?.(); }
   function finish() {
-    if (!G.line) credits(); G.P.hold(1.4); G.P.free(); awake(false); const me = seq, n = w => G.D.lines.filter(l => l.who === w).length; count(); near(); if (A.performing) still(false); G.dance = ''; document.body.classList.remove('karaoke'); mic?.offer(false); mic?.rest(); A.setParty?.(false);
-    $(E.r, '.k-end h2').textContent = credit(G.song.title).name; $(E.r, '.k-sum').innerHTML = [[n('you'), 'You'], [n('both'), 'Together'], [n('her'), nameOf()]].map(([v, l]) => `<div><b>${v}</b>${esc(l)}</div>`).join(''); $(E.r, '.k-say').textContent = G.line.replace(/\[[a-z]+\]\s*/g, ''); tellAll('end', { song: G.song.id });
+    if (!G.line) credits(); G.P.hold(1.4); G.P.free(); awake(false); const me = seq, n = w => G.D.lines.filter(l => l.who === w).length; done(); near(); if (A.performing) still(false); G.dance = ''; document.body.classList.remove('karaoke'); mic?.offer(false); mic?.rest(); A.setParty?.(false);
+    $(E.r, '.k-end h2').textContent = credit(G.song.title).name; $(E.r, '.k-sum').innerHTML = [[n('you'), 'You'], [n('both'), 'Together'], [n('her'), nameOf()]].map(([v, l]) => `<div><b>${v}</b>${esc(l)}</div>`).join(''); $(E.r, '.k-say').textContent = G.line.replace(/\[[a-z]+\]\s*/g, '');
     const line = G.line; G.line = ''; go('end'); clearTimeout(ending); ending = setTimeout(() => { if (seq === me && mode() === 'end') { ctx.music(); ctx.say?.(line); } }, 700);
   }
   // the duets you two have sung, for the card in the games menu
   const LOG = () => 'kara_log_' + (window.__betaChar?.() || 'shibu'), log = () => { try { return { n: 0, songs: {}, last: '', ...JSON.parse(ctx.store?.get(LOG()) || '{}') }; } catch { return { n: 0, songs: {}, last: '' }; } };
-  function count() { const l = log(), k = G.song.uid; l.n++; l.last = k; l.at = Date.now(); l.songs[k] = { t: G.song.title, n: (l.songs[k]?.n || 0) + 1 }; try { ctx.store?.set(LOG(), JSON.stringify(l)); } catch { } }
+  function done() {   // a whole duet: counted, and everyone who wants to know hears what happened
+    const was = tally(log()), l = addDuet(log(), G.song.uid, G.song.title), n = w => G.D.lines.filter(x => x.who === w).length; try { ctx.store?.set(LOG(), JSON.stringify(l)); } catch { }
+    G.over = true; tellAll('end', { song: G.song, n: l.songs[G.song.uid].n, total: l.n, lead: prefs.first, you: n('you'), both: n('both'), her: n('her'), favourite: was.favourite?.uid || null });
+  }
+  function left() {   // you went away in the middle of it
+    if (!G?.D || G.over || !['play', 'pause'].includes(mode())) return; const t = mode() === 'pause' ? G.held : G.P.t, p = (t - G.D.a) / (G.D.b - G.D.a); if (t >= G.D.b) done(); else if (p > .08) tellAll('left', { song: G.song, part: p });
+  }
   const sung = () => log();
-  function card() { const l = log(); if (!l.n) return {}; const top = Object.values(l.songs).sort((a, b) => b.n - a.n).slice(0, 3); return { cta: 'Sing', lip: [String(l.n), 'Last sung: ' + (l.songs[l.last]?.t || '')], stats: [[l.n, 'Duets with ' + nameOf()]], facts: top.map(s => [s.t, s.n === 1 ? 'Once' : s.n + ' times']) }; }
+  function card() { const l = log(); if (!l.n) return {}; const top = Object.values(l.songs).sort((a, b) => b.n - a.n).slice(0, 3); return { cta: 'Sing', lip: [String(l.n), 'Last sung: ' + credit(l.songs[l.last]?.t || '').name], stats: [[l.n, 'Duets with ' + nameOf()]], facts: top.map(s => [credit(s.t).name, s.n === 1 ? 'Once' : s.n + ' times']) }; }
   function tick(ts) {
     raf = 0; if (!G || !E.r.classList.contains('on')) return; const dt = Math.min(.05, (ts - last) / 1000); last = ts; if (mode() === 'play') { const t = G.P.t, D = G.D, i = partAt(D, t), l = lineAt(D, t), w = G.when, on = t >= w.sing && t < w.done; if (!on) stage(t < D.a ? 'in' : 'out');
       if (t < w.count + 3 * w.step) { sign?.show(t, w); if (sign && t < w.near) { if (!G.cam || A.camTarget !== G.cam) A.camTarget = G.cam ||= sign.wide(); } else if (G.cam) { G.cam = null; A.setFraming('upper'); } } else if (G.stage === 'sing' && !G.clear) { G.clear = true; sign?.clear(); }
@@ -222,7 +232,7 @@ export function create(ctx) {
   function shut() { document.activeElement?.blur?.(); E.r.classList.remove('book'); }
 
   function close() {
-    if (!G) return; const g = G; seq++; clearTimeout(ending); g.P?.hold(); g.P?.free(); near(); G = null; if (raf) cancelAnimationFrame(raf); raf = 0; awake(false); document.activeElement?.blur?.(); E.r.classList.remove('on', 'book'); document.body.classList.remove('kara-on', 'karaoke'); mic?.offer(false); mic?.hide(); A.setParty?.(false); A.stopPerform?.(); A.setEmotion('neutral'); ctx.music(); g.back?.();
+    if (!G) return; left(); const g = G; seq++; clearTimeout(ending); g.P?.hold(); g.P?.free(); near(); G = null; if (raf) cancelAnimationFrame(raf); raf = 0; awake(false); document.activeElement?.blur?.(); E.r.classList.remove('on', 'book'); document.body.classList.remove('kara-on', 'karaoke'); mic?.offer(false); mic?.hide(); A.setParty?.(false); A.stopPerform?.(); A.setEmotion('neutral'); ctx.music(); g.back?.();
     drop();
   }
   const drop = () => setTimeout(() => { if (G) return; sign?.dispose(); sign = null; if (mic && !carried) { mic.dispose(); mic = null; window.__karaoke = null; } }, 900);

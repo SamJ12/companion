@@ -2,6 +2,16 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.28 · Our Songs
+- Karaoke is part of everything now. She knows the duets you two have sung, how often, your favourite, the one you sing too often, what she is still learning, and whether you stopped in the middle of a song.
+- Bubbles: when she invites you to sing, there is a bubble for each song. A tap goes straight to that duet. Typing "yes" or the song's name works too. She only suggests songs she can sing.
+- When she has learned a song she tells you, in her hello or in a quiet moment, and asks if you want to sing it.
+- Today's tasks: nine about singing and one about talking of it. Some name a song and open it directly. Only while she knows a song; the first time, one joins the list the same day. "Play three different games" counts karaoke.
+- A whole duet brings XP and lifts her mood, half after three a day. It waits until you are back with her.
+- Her line at the end of a song fits: your first duet ever, your favourite, or a song you sing too often. Nothing talks over a duet.
+- Code: beta/karaoke-mind.js (new). Tests: beta/tests/karaoke-mind.mjs.
+- Branch: beta-v6.13.28-our-songs. To go back: V6.13.27.
+
 ## V6.13.27 · Closing Credits
 - Karaoke, the end of a song: the last words come a little earlier, so the music has room. A verse of only a few words at the end is left out. The music gets quieter, the screen stays dark, and credits come up like in the cinema: the song, who it is by, performed by you and her, and which duet this was.
 - Her dance comes to rest by itself: she dances on to a calm moment, slows down and settles into the way she stands. It no longer brakes hard.

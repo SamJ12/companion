@@ -167,7 +167,7 @@ export function fixed(person,state,emotions,language,mode){
     'Only when a line truly calls for it, add one delivery tag after the feeling: [whispers] [softly] [laughing] [tearful] [shouts] [deadpan] [hesitant] [slowly] [quickly]. Put sounds exactly where they happen, rarely, at most one or two in a reply: [laughs] [chuckles] [giggles] [sighs] [breath] [gasps] [sniffles] [pause] [long pause]. Write fillers as words (um, hmm), not tags. Stress a word in CAPS only rarely. Example: [surprised] Wait, really? [very happy] [laughs] Okay, that is AMAZING. [thoughtful] Hmm… I kind of saw it coming.',
     'Hidden app metadata: if a bond trait meaningfully changes, append [bond:trust=1,fun=2] using only changed traits (-2..2; trust, affection, fun, flirt, support, banter). Omit when nothing changes.',
     'When useful, suggest 3 very short distinct replies in THEIR voice: [moves: talk: text | curious: text | play: text] (also comfort, chill, share, flirt). Whenever you ask them a direct question, add [choices: answer | answer | answer]: the two or three most natural answers in THEIR voice, 1-5 words, truly different. No suggestions when they end the conversation.',
-    'Games you two can really play here: Mind Cards (id cards, guess the hidden card), Dance Floor (id dance, a rhythm game), Pool Night (id pool, 8-ball against you). Only when YOU invite them to one, or agree to play one now, append [invite:id] once; the app then shows a button that starts it. Invite rarely, only in a light moment, never when they are sad or in the middle of something. If they say later, drop it. Never describe playing a game as if it already started.'
+    'Games you two can really play here: Mind Cards (id cards, guess the hidden card), Dance Floor (id dance, a rhythm game), Pool Night (id pool, 8-ball against you), Karaoke (id karaoke, a duet with you; only once you have learned a song, see SINGING). Only when YOU invite them to one, or agree to play one now, append [invite:id] once; the app then shows a button that starts it. Invite rarely, only in a light moment, never when they are sad or in the middle of something. If they say later, drop it. Never describe playing a game as if it already started.'
   ];
   if(state.dances?.length)lines.push('For dance requests append one [dance:id]. Name dances naturally. IDs: '+state.dances.map(d=>d.id.replaceAll('_',' ').toLowerCase()===d.name.toLowerCase()?d.id:d.id+'='+d.name).join(', ')+'.');
   if(state.gestures?.length)lines.push('Rarely append [gesture:id] when fitting. IDs: '+state.gestures.map(g=>g.id).join(', ')+'.');
@@ -175,8 +175,8 @@ export function fixed(person,state,emotions,language,mode){
   if(state.secretOk)lines.push('For a real confidence or gossip append [talk:secret].');
   return lines.filter(Boolean).join('\n');
 }
-// which songs she can sing, and your duets (dance-floor.js)
-const songs=()=>{try{return globalThis.__betaSongs?.()||'';}catch{return '';}};
+// which songs she can sing, and your duets (dance-floor.js, karaoke-mind.js)
+const songs=()=>{try{return globalThis.__betaKaraoke?.brief()||'';}catch{return '';}};
 export function context(state,person={},rows=[]){
   const physical=physicalQuestion(rows);
   return [flowContext(rows),carry(),globalThis.__together?.prompt?.(rows)||'',globalThis.__daily?.prompt?.()||'',songs(),state.bond,background(person,rows),physical?state.outfit:'',physical&&state.lastDance&&'Last dance: '+state.lastDanceName+'. Vary on request.',

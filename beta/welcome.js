@@ -194,6 +194,11 @@ export function plan(c,now=Date.now()){
   if(c.cards)add('cards',63,48,'Offer one round of Mind Cards, as a choice. No invented previous game.','Up for a round of Mind Cards?','Lust auf eine Runde Mind Cards?','','activity');
   if(c.floor&&!c.tired)add('floor',60,48,'Suggest one song together in Dance Floor, just for fun.','One song on Dance Floor, just for fun?','Ein Song auf dem Dance Floor, einfach zum Spaß?','','activity');
   if(c.pool)add('pool',62,48,'Offer one game of pool together, as a choice. No invented previous game.','Fancy a game of pool?','Lust auf eine Runde Billard?','','activity');
+  // a song she has just learned, or one you two could sing (c.karaoke, from karaoke-mind.js)
+  if(c.karaoke?.news)context('newSong',112,72,'Tell them proudly that you have learned to sing this song, and ask if they want to sing it with you, naming it. Do not say you already sang it together.',
+    'I learned to sing '+c.karaoke.news+'! Want to sing it with me?','Ich kann jetzt '+c.karaoke.news+' singen! Lust auf Karaoke mit mir?',c.karaoke.news,'activity');
+  else if(c.karaoke?.song)context('sing',64,48,'Ask if they want to sing this song with you as a karaoke duet, naming the song. An invitation, no pressure.',
+    'Want to sing '+c.karaoke.song+' with me?','Lust auf Karaoke mit mir? Vielleicht '+c.karaoke.song+'?',c.karaoke.song,'activity');
   add('pick',58,36,'Offer two contrasting moods for this conversation, casually.','Something silly or something real?','Lieber etwas Albernes oder etwas Echtes?');
   add('tinyJoy',56,36,'Ask for one tiny pleasant thing from their day.','What made you smile today, even a little?','Was hat dich heute zum Schmunzeln gebracht?');
   add('opinion',55,48,'Start a silly, low-stakes debate with a specific opinion of your own.','I say breakfast for dinner counts. Back me up?','Frühstück zum Abendessen ist völlig okay. Oder?');

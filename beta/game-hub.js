@@ -10,7 +10,7 @@
 //
 // KARAOKE plugs in here. Its card (with the 3D microphone) is always in the menu and says Soon. It starts for real as soon as this exists, in any loading order:
 //   window.__hubKaraoke = { open(), card() }
-//     open()  starts it. It runs after the menu has closed.
+//     open(uid)  starts it. It runs after the menu has closed. With a song's uid it goes straight to that song.
 //     card()  optional, what the card says: { lip: ['12', 'Last sung: My song'], stats: [['12', 'Duets with Shibu']], facts: [['My song', '3 times']], note, cta }
 //             Every part is optional. Before the first duet leave `lip` out, then it says New.
 // While you sing, keep the class "karaoke" on <body>: that is how the menu knows you played (10 seconds count).
@@ -434,10 +434,10 @@ function start(i) {
 function doTask(i, k) {
   const t = G[i].today.tasks[k]; if (!t || busy) return; if (t.done) { poke(i, 0, 0, .8); return; }
   if (t.go === 'any') { const n = G.findIndex(g => g.id !== 'quest' && (g.id !== 'cards' || !t.id.startsWith('mix_win'))); go(n < 0 ? 0 : n); return; }
-  busy = true; try { window.__voice?.unlock?.(); } catch { } poke(i, 0, 0, .6); setTimeout(() => closeMenu(() => launch({ id: t.go, hint: t.t })), calm.matches ? 0 : 260);
+  busy = true; try { window.__voice?.unlock?.(); } catch { } poke(i, 0, 0, .6); setTimeout(() => closeMenu(() => launch({ id: t.go, hint: t.t, song: t.song })), calm.matches ? 0 : 260);
 }
 function launch(g) {
-  if (g.id === 'karaoke') { window.__hubKaraoke?.open?.(); return; }
+  if (g.id === 'karaoke') { window.__hubKaraoke?.open?.(g.song); return; }
   if (g.id === 'talk') { const m = document.querySelector('#msg'); if (!m) return; const was = m.placeholder; if (g.hint) { m.placeholder = g.hint; m.addEventListener('blur', () => { if (m.placeholder === g.hint) m.placeholder = was; }, { once: true }); } m.focus(); return; }
   if (g.id === 'wardrobe') { document.querySelector('#wardbtn')?.click(); return; }
   if (g.id === 'pool') { window.__pool?.open(); return; }

@@ -13,15 +13,22 @@
 // without a page (tests: beta/tests/smart-bubbles.mjs).
 
 import { read, write } from './keep.js?v=61205';
+// V6.13.28 Karaoke: she names songs she can really sing. One bubble per song, and a tap goes straight to that duet.
 export const GAMES = {
   cards: { hit: /\bmind ?cards\b|\bcard game\b|\bplay (?:some |a round of )?cards\b|\bround of cards\b|\bguess (?:my|the|a) (?:secret )?card\b|\bkarten(?:spiel)?\b/i },
   dance: { hit: /\bdance ?floor\b|\bdance[- ]?off\b|\bdance (?:with|together|battle)\b|\b(?:rhythm|dance) game\b|\btanzfl[aä]che\b|\btanz(?:en|t|t du)? (?:mit mir|zusammen)\b/i },
-  pool: { hit: /\b(?:8|eight)[- ]?ball\b|\bbilliards?\b|\bbillard\b|\bpool (?:night|game|table|match)\b|\b(?:game|round|match|bit) of pool\b|\b(?:play|shoot|playing|some) pool\b|\brack (?:'em|’em|them|em)\b/i }
+  pool: { hit: /\b(?:8|eight)[- ]?ball\b|\bbilliards?\b|\bbillard\b|\bpool (?:night|game|table|match)\b|\b(?:game|round|match|bit) of pool\b|\b(?:play|shoot|playing|some) pool\b|\brack (?:'em|’em|them|em)\b/i },
+  karaoke: { hit: /\bkaraoke\b|\b(?:a|another|one more|next|quick|little) duet\b|\bduett\b|\bsing(?:ing)?\b.{0,60}\b(?:with me|together|with you)\b|\bsing(?:en|st du)?\b.{0,60}\b(?:mit mir|zusammen)\b/i }
 };
 const T = {   // en, de, es, fr, it, pt. Other languages use the AI's own [choices]
   cards: ['Deal me in', 'Ich bin dabei', 'Reparte', 'Distribue', 'Dai le carte', 'Dá as cartas'],
   dance: ["Let's dance", 'Lass uns tanzen', 'A bailar', 'On danse', 'Balliamo', 'Vamos dançar'],
   pool: ["Rack 'em up", 'Bau auf', 'Coloca las bolas', 'Place les billes', 'Prepara il tavolo', 'Arruma as bolas'],
+  karaoke: ["Let's sing", 'Lass uns singen', 'A cantar', 'On chante', 'Cantiamo', 'Vamos cantar'],
+  sing: ['Sing {}', '{} singen', 'Cantar {}', 'Chanter {}', 'Cantare {}', 'Cantar {}'],
+  other: ['Another song', 'Ein anderes Lied', 'Otra canción', 'Une autre chanson', "Un'altra canzone", 'Outra música'],
+  Pkaraoke: ['Sing with me', 'Sing mit mir', 'Canta conmigo', 'Chante avec moi', 'Canta con me', 'Canta comigo'],
+  Psong: ['Sing {} with me', 'Sing {} mit mir', 'Canta {} conmigo', 'Chante {} avec moi', 'Canta {} con me', 'Canta {} comigo'],
   Pcards: ['Play Mind Cards with me', 'Spiel Mind Cards mit mir', 'Juguemos a Mind Cards', 'On joue à Mind Cards', 'Giochiamo a Mind Cards', 'Vamos jogar Mind Cards'],
   Pdance: ['Hit the Dance Floor', 'Ab auf den Dance Floor', 'Vamos al Dance Floor', 'On va au Dance Floor', 'Andiamo al Dance Floor', 'Vamos ao Dance Floor'],
   Ppool: ['Play pool with me', 'Spiel Billard mit mir', 'Juguemos al billar', 'On joue au billard', 'Giochiamo a biliardo', 'Vamos jogar sinuca'],
@@ -33,6 +40,8 @@ const T = {   // en, de, es, fr, it, pt. Other languages use the AI's own [choic
 const LANGS = [/^en/i, /^(de|ger)/i, /^(es|spa)/i, /^(fr)/i, /^(it)/i, /^(pt|por|bra)/i];
 export const langIndex = l => LANGS.findIndex(r => r.test(String(l || 'English').trim()));
 export const say = (key, li) => T[key][li < 0 ? 0 : li];
+export const short = (n, max = 26) => n.length > max ? n.slice(0, max - 1).trim() + '…' : n;
+const fill = (key, li, n) => say(key, li).replace('{}', () => n);
 export const clean = t => String(t || '').replace(/\[[^\]]*\]/g, ' ').replace(/[’‘]/g, "'").replace(/[“”"]/g, '').replace(/\s+/g, ' ').trim();
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
@@ -52,6 +61,7 @@ export function question(text) {
 export function invitation(text, last = null) {
   const t = clean(text); if (!t) return null; const q = question(t), tail = q || (t.match(/[^.!?…]+[.!?…]*/g) || []).slice(-2).join(' ');
   if (/\b(?:did|do) you (?:like|enjoy|remember|know|often|usually|ever)\b|\bhave you (?:ever|played)\b|\bhow (?:was|did|do you like)\b|\bswimming pool\b|\bwe (?:played|danced)\b/i.test(tail)) return null;
+  if (/\b(?:want|like|need) me to sing\b|\b(?:should|shall|can|may) i sing\b|\bdo you sing\b|\bwe sang\b|\bi(?:'ll| will) sing (?:for|to) you\b/i.test(tail)) return null;   // singing for you, or about it: no duet
   if (/\bme (?:to )?dance\b|\bi(?:'ll| will|'m going to)? dance\b/i.test(tail) && !GAMES.dance.hit.test(tail)) return null;   // she'd dance for you: that's no game
   const asks = !!q || /\b(?:let's|let us|come on|join me|play with me|i challenge you|i dare you|wanna|want to|lass uns|komm)\b/i.test(tail); if (!asks) return null;
   for (const id in GAMES) if (GAMES[id].hit.test(tail)) return id;
@@ -109,9 +119,14 @@ export const yes = t => /^(?:(?:oh |ok(?:ay)?,? |hell |well,? )?(?:yes+|yeah+|ye
 export const no = t => /^(?:no|nope|nah|not (?:now|today|really|right now)|maybe later|later|nein|jetzt nicht|vielleicht später)\b/i.test(clean(t));
 
 // Which bubbles her line calls for. Order: a game, her app question, her own choices, the question itself.
-export function reply({ line, invite, last, asked, choices, li = 0, can = {}, romance, calm }) {
+// song / songs: for karaoke, the one she named and the ones worth suggesting, [{ uid, name }]
+export function reply({ line, invite, last, asked, choices, li = 0, can = {}, romance, calm, song = null, songs = [] }) {
   const game = invite || invitation(line, last), open = Object.keys(GAMES).filter(g => can[g]);
-  if (game === 'any' && open.length) return { kind: 'game', game, list: [...open.map(g => ({ t: g === 'cards' ? 'Mind Cards' : g === 'dance' ? 'Dance Floor' : li === 1 ? 'Billard' : 'Pool', act: 'bb:' + g })), { t: say('talk', li), act: 'bb:no' }] };
+  if (game === 'any' && open.length) return { kind: 'game', game, list: [...open.map(g => ({ t: g === 'cards' ? 'Mind Cards' : g === 'dance' ? 'Dance Floor' : g === 'karaoke' ? 'Karaoke' : li === 1 ? 'Billard' : 'Pool', act: 'bb:' + g })), { t: say('talk', li), act: 'bb:no' }] };
+  if (game === 'karaoke' && can.karaoke) {
+    const l = song ? [song] : songs.slice(0, 3), one = s => ({ t: fill('sing', li, short(s.name)), say: li > 0 ? fill('sing', li, s.name) : `Let's sing ${s.name}`, act: 'bb:karaoke/' + s.uid });
+    return { kind: 'game', game, song, songs: l, list: [...l.map(one), { t: say(l.length ? 'other' : 'karaoke', li), act: 'bb:karaoke' }, { t: say('later', li), act: 'bb:no' }] };
+  }
   if (can[game]) {
     const again = last === game && /\b(?:one more|again|another|rematch|revanche|noch)\b/i.test(clean(line));
     return { kind: 'game', game, list: [{ t: say(again ? 'again' : game, li), act: 'bb:' + game }, { t: say('later', li), act: 'bb:no' }, ...(again ? [] : [{ t: say('how', li) }])] };
@@ -124,7 +139,7 @@ export function reply({ line, invite, last, asked, choices, li = 0, can = {}, ro
 
 // Ways to carry on when you've gone quiet: what the conversation suggests first, then the classic ones that fit the
 // moment, never two of a kind, nothing you saw lately, and at most one game.
-export function starters({ moves = [], pool = [], need = null, fit = () => 0, seen = [], liked = {}, tired = false, game = null, li = 0, n = 4, rnd = Math.random }) {
+export function starters({ moves = [], pool = [], need = null, fit = () => 0, seen = [], liked = {}, tired = false, game = null, song = null, li = 0, n = 4, rnd = Math.random }) {
   const w = k => { const s = liked[k]; return s ? (s[0] + 1) / (s[1] + 2) * 2 : 1; };
   const stale = new Set(seen), out = [], kinds = new Set();
   const add = m => { const key = m.t.toLowerCase(); if (kinds.has(m.k) || out.some(o => o.t.toLowerCase() === key)) return false; kinds.add(m.k); out.push(m); return true; };
@@ -132,28 +147,35 @@ export function starters({ moves = [], pool = [], need = null, fit = () => 0, se
   const rest = pool.filter(m => !(tired && /dance|push-up/i.test(m.t)) && !(need !== 'share' && /so happy/i.test(m.t)))
     .map(m => ({ m, s: w(m.k) + (need && fit(need, m.k) === 2 ? 1.2 : 0) - (stale.has(m.t) ? 3 : 0) + rnd() * 0.9 })).sort((a, b) => b.s - a.s);
   for (const { m } of rest) { if (out.length >= n - (game ? 1 : 0)) break; add(m); }
-  if (game) out.splice(Math.min(1 + Math.floor(rnd() * 2), out.length), 0, { k: 'game', ic: 'star', t: say('P' + game, li), act: 'bb:' + game });
+  if (game) out.splice(Math.min(1 + Math.floor(rnd() * 2), out.length), 0, { k: 'game', ic: 'star', t: song ? fill('Psong', li, short(song.name)) : say('P' + game, li), act: 'bb:' + game + (song ? '/' + song.uid : '') });
   return out;
 }
 
 const INVITES = {
   cards: ['[playful] Hey, want to play a round of Mind Cards with me?', "[curious] I bet you can't guess my card. [playful] Up for a round of Mind Cards?", '[happy] We could play something. [playful] Fancy some Mind Cards?'],
   dance: ["[playful] There's a song stuck in my head. [happy] Want to hit the Dance Floor with me?", '[excited] I feel like moving. [playful] Dance Floor, you and me?'],
+  karaoke: ['[playful] I have {} stuck in my head. Want to sing it with me?', '[happy] You know what I feel like? [playful] Singing {} together with you. Are you in?', '[excited] Karaoke, you and me? [playful] I was thinking of {}.'],
   pool: ['[playful] I kind of feel like a game of pool. You in?', "[amused] I've been practicing, just so you know. [playful] Want to play some pool?", '[relaxed] How about a game of pool?']
 };
+
+const LEARNED = ['[excited] Guess what, I learned a new song! I can sing {} now. [playful] Want to sing it with me?', '[happy] I have been practising. I finally know {}! [playful] Will you sing it together with me?'];
 
 // ---------- The director (needs the page)
 if (typeof document !== 'undefined') {
   const now = () => Date.now(), H = () => window.__betaBub, el = () => document.getElementById('chips');
   const LAUNCH_WAIT = 7000, ANSWER_STAY = 75e3, IDEA_STAY = 45e3, NO_REST = 3 * 36e5, PLAYED_REST = 25 * 6e4, HER_INVITE_REST = 45 * 6e4;
-  const mem = (() => { let s = {}; try { s = read('cmp_beta_bubbles', {}); } catch { } return { seen: [], liked: {}, no: {}, played: {}, invited: 0, ...s }; })();
+  const mem = (() => { let s = {}; try { s = read('cmp_beta_bubbles', {}); } catch { } return { seen: [], liked: {}, no: {}, played: {}, invited: 0, told: [], ...s }; })();
   const keep = () => { write('cmp_beta_bubbles', mem); };
   const raw = m => typeof m?.content === 'string' ? m.content : m?.content?.text || '';
   const away = () => document.hidden || document.body.matches('.ghub,.poolgo,.game,.dance,.dancepick,.tm-on,.pe-on,.wardopen,.jstudio-on,.gmenu,.paged,.carded,.typing,.editFace') || !!document.getElementById('poolframe');
-  const can = g => { return g === 'cards' ? !!window.__game?.start : g === 'dance' ? !!window.__dance?.start : !!window.__pool?.open; };
+  const can = g => { return g === 'cards' ? !!window.__game?.start : g === 'dance' ? !!window.__dance?.start : g === 'karaoke' ? !!window.__betaKaraoke?.songs().length : !!window.__pool?.open; };
   const cans = () => Object.fromEntries(Object.keys(GAMES).map(g => [g, can(g)]));
   let who = null, key = '', lineAt = 0, calmAt = 0, talkAt = now(), touchAt = 0, spoke = false, tagged = null, set = null, shown = null, ideas = 0, wait = 0, lastGame = null, starting = false, said = -1;
   const pause = () => { wait = ideas ? 240e3 + Math.random() * 60e3 : 80e3 + Math.random() * 30e3; }; pause();
+  const K = () => window.__betaKaraoke, ideasFor = () => K()?.suggest(3) || [];
+  // a song she has just learned: told once, by her hello or by herself in a quiet moment
+  const knows = uid => { const k = who + '/' + uid; if (mem.told.includes(k)) return; mem.told = [k, ...mem.told].slice(0, 40); keep(); };
+  const news = () => { const s = K()?.news(); return s && !mem.told.includes(who + '/' + s.uid) ? s : null; };
   const lastOf = g => mem.played[g] || 0;
   const recent = () => { const g = Object.keys(GAMES).sort((a, b) => lastOf(b) - lastOf(a))[0]; return now() - lastOf(g) < 15 * 6e4 ? g : null; };
   // a game worth bringing up now: the one you haven't played for longest, not right after a "later" or a round
@@ -173,11 +195,11 @@ if (typeof document !== 'undefined') {
     e.classList.add('leaving'); setTimeout(() => { e.classList.remove('leaving'); H()?.hide(); }, 450);
   }
   function told(text) { const t = H()?.history(); if (!t) return; t.push({ role: 'user', content: text }); try { window.__betaSaveHistory?.(); } catch { } }
-  function start(g, text) {   // yes: what you said joins the conversation, and the game opens
+  function start(g, text, uid) {   // yes: what you said joins the conversation, and the game opens
     if (starting) return; starting = true; mem.played[g] = now(); delete mem.no[g + '!']; keep(); if (text) told(text);
     set = null; tagged = null; spoke = true; talkAt = now(); ideas = 0; pause();
     try { window.__voice?.unlock?.(); window.__av?.activity?.(); } catch { }
-    setTimeout(() => { H()?.hide(); shown = null; starting = false; if (away() && !document.body.matches('.typing')) return; try { g === 'cards' ? window.__game.start() : g === 'dance' ? window.__dance.start() : window.__pool.open(); } catch (e) { console.warn('bubble game', e); } }, 420);
+    setTimeout(() => { H()?.hide(); shown = null; starting = false; if (away() && !document.body.matches('.typing')) return; try { g === 'cards' ? window.__game.start() : g === 'dance' ? window.__dance.start() : g === 'karaoke' ? K().open(uid) : window.__pool.open(); } catch (e) { console.warn('bubble game', e); } }, 420);
   }
   function tick() {
     const h = H(), e = el(); if (!h || !e) return; const t = now();
@@ -191,8 +213,9 @@ if (typeof document !== 'undefined') {
       if (last?.role === 'user') { spoke = true; ideas = 0; talkAt = t; pause(); return; }
       if (last?.role === 'assistant') {
         const line = raw(last), li = langIndex(h.lang()), c = cans();
-        set = reply({ line, invite: tagged, last: recent(), asked: h.asked(), choices: h.choices(), li, can: c, romance: h.romance(), calm: /\b(?:sorry|worried|hurt|sad|scared|lonely|rough|hard (?:day|time)|died|passed away|crying)\b/i.test(clean(line)) });
-        tagged = null; if (set) { set.at = t; set.key = id; }
+        const song = K()?.songs().length ? tagged?.song || K().find(line) : null;
+        set = reply({ line, invite: tagged?.g, song, songs: ideasFor(), last: recent(), asked: h.asked(), choices: h.choices(), li, can: c, romance: h.romance(), calm: /\b(?:sorry|worried|hurt|sad|scared|lonely|rough|hard (?:day|time)|died|passed away|crying)\b/i.test(clean(line)) });
+        tagged = null; if (set?.song) knows(set.song.uid); if (set) { set.at = t; set.key = id; }
       }
     }
     if (last?.role !== 'assistant' && rows.length) return;
@@ -200,37 +223,45 @@ if (typeof document !== 'undefined') {
     // answers: a beat after her line; at launch you first get a moment with her
     if (set && !on && !set.done && t - calmAt > (spoke ? 500 : LAUNCH_WAIT)) { if (t - set.at > ANSWER_STAY) set = null; else if (show(set.list, set.kind)) { set.shownAt ||= t; return; } }
     if (shown && t - shown.at > (shown.kind === 'idea' ? IDEA_STAY : ANSWER_STAY)) { if (set) set.done = true; leave(); talkAt = Math.max(talkAt, t - 25e3); return; }
+    // she has learned a song: she can hardly wait to tell you
+    if (!on && !set && t - talkAt > 25e3 && t - touchAt > 3000 && langIndex(h.lang()) === 0 && !h.low()) { const s = news(); if (s) { knows(s.uid); invite('karaoke', LEARNED, s); return; } }
     // quiet: ways to carry on
     if (!on && ideas < 2 && t - talkAt > wait && t - touchAt > 3000) idea();
+  }
+  function invite(g, lines, song) {
+    mem.invited = now(); talkAt = now(); pause(); keep(); tagged = { g, song }; H().speak(lines[Math.floor(Math.random() * lines.length)].replace('{}', () => song?.name || ''));
   }
   async function idea() {
     const h = H(), li = langIndex(h.lang()), first = ideas === 0, g = nextGame(); ideas++; talkAt = now(); pause();
     if (first && g && li === 0 && h.level() >= 1 && !h.low() && now() - mem.invited > HER_INVITE_REST && Math.random() < .4) {   // she brings it up herself
-      mem.invited = now(); keep(); const l = INVITES[g]; tagged = g; h.speak(l[Math.floor(Math.random() * l.length)]); return;
+      invite(g, INVITES[g], g === 'karaoke' ? ideasFor()[0] : null); return;
     }
     let moves = (h.moves() || []).map(m => ({ k: m.k, t: m.t, ic: ICON[m.k] }));
     if (li !== 0 && !moves.length && !h.demo()) { try { moves = ((await h.suggest()) || []).map(m => ({ k: m.k, t: m.t, ic: ICON[m.k] })); } catch { } if (h.busy() || away() || h.typing()) return; }
-    const list = starters({ moves, pool: li === 0 ? h.pool() : [], need: h.need(), fit: h.fit, seen: mem.seen, liked: mem.liked, tired: h.tired(), game: g && li >= 0 && Math.random() < .75 ? g : null, li });
+    const play = g && li >= 0 && Math.random() < .75 ? g : null, list = starters({ moves, pool: li === 0 ? h.pool() : [], need: h.need(), fit: h.fit, seen: mem.seen, liked: mem.liked, tired: h.tired(), game: play, song: play === 'karaoke' ? ideasFor()[0] : null, li });
     if (list.length >= 2) show(list, 'idea');
   }
   const ICON = { play: 'star', comfort: 'cloud', chill: 'moon', talk: 'chat', curious: 'bulb', share: 'sun', flirt: 'heart' };
 
   // games you start any other way count as played too
-  new MutationObserver(() => { const g = document.body.matches('.poolgo') ? 'pool' : document.body.matches('.dance') ? 'dance' : document.body.matches('.game') ? 'cards' : null; if (g && g !== lastGame) { mem.played[g] = now(); keep(); } lastGame = g; }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { const g = document.body.matches('.poolgo') ? 'pool' : document.body.matches('.kara-on') ? 'karaoke' : document.body.matches('.dance') ? 'dance' : document.body.matches('.game') ? 'cards' : null; if (g && g !== lastGame) { mem.played[g] = now(); keep(); } lastGame = g; }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   addEventListener('pointerdown', () => { touchAt = now(); }, { passive: true, capture: true });
   document.head.insertAdjacentHTML('beforeend', `<style>#chips .chip.bbgo{background:#fff;color:#111;border-color:#fff;font-weight:600}#chips .chip.bbgo svg{fill:#111}[data-tone=light] #chips .chip.bbgo{background:#111;color:#fff;border-color:#111}[data-tone=light] #chips .chip.bbgo svg{fill:#fff}</style>`);
   setInterval(tick, 400);
   window.__bubbles = {
     // her raw reply: takes out the hidden [invite:game] and remembers it for the line she's about to say
-    read(text) { const m = String(text || '').match(/\[invite:\s*(cards|dance|pool)\s*\]/i); tagged = m ? m[1].toLowerCase() : null; return m ? text.replace(/\s*\[invite:[^\]]*\]/gi, '') : text; },
+    // [invite:karaoke: a song] also names the song
+    read(text) { const m = String(text || '').match(/\[invite:\s*(cards|dance|pool|karaoke)\s*(?:[:=|,]\s*([^\]]*))?\]/i), g = m?.[1].toLowerCase(); tagged = g ? { g, song: g === 'karaoke' && m[2] ? K()?.find(m[2], 'note') || null : null } : null; return m ? text.replace(/\s*\[invite:[^\]]*\]/gi, '') : text; },
     // what you say or type: a plain yes to a game invitation starts it
-    said(text) { const g = set?.kind === 'game' ? set.game : null; if (!g || now() - set.at > 3 * 6e4) return false; if (no(text)) { mem.no[g + '!'] = now(); keep(); return false; } if (g === 'any' || !yes(text) || !can(g)) return false; start(g, text); return true; },
+    said(text) { const g = set?.kind === 'game' ? set.game : null; if (!g || now() - set.at > 3 * 6e4) return false; if (no(text)) { mem.no[g + '!'] = now(); keep(); return false; } 
+      if (g === 'karaoke' && can(g) && !yes(text) && !/\?/.test(text) && !/\b(?:not|don'?t|no|nicht|kein\w*)\b/i.test(text)) { const s = K().find(text, 'answer'); if (s) { start(g, text, s.uid); return true; } }   // "let's do California"
+      if (g === 'any' || !yes(text) || !can(g)) return false; start(g, text, set.song?.uid || (set.songs?.length === 1 ? set.songs[0].uid : undefined)); return true; },
     // a tapped bubble. true = handled here
     tap(act, text, kind) {
       talkAt = now(); spoke = true; if (kind) { (mem.liked[kind] ||= [0, 0])[0]++; keep(); }
-      const g = String(act || '').match(/^bb:(\w+)$/)?.[1]; const inv = set?.game; if (set) set.done = true; shown = null;
+      const [, g, uid] = String(act || '').match(/^bb:(\w+)(?:\/(\w+))?$/) || []; const inv = set?.game; if (set) set.done = true; shown = null;
       if (g === 'no') { for (const x of inv === 'any' ? Object.keys(GAMES) : inv ? [inv] : []) mem.no[x + '!'] = now(); keep(); return false; }   // she hears it like any answer
-      if (g && GAMES[g]) { start(g, text); return true; } return false;
+      if (g && GAMES[g]) { start(g, text, uid); return true; } return false;
     },
     wake() { calmAt = now(); },
     get state() { return { set, shown, ideas, wait, spoke, quiet: now() - talkAt, tagged }; }, _hurry(ms) { wait = ms; talkAt = now(); }

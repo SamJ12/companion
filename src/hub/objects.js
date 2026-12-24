@@ -1,4 +1,4 @@
-// V6.12.2 Glass Games: the four 3D objects in the games menu (8-ball, mirror ball, cards, heart) and their studio light.
+// V6.12.2 Glass Games: the 3D objects in the games menu (8-ball, mirror ball, cards, heart, and since V6.13.17 a microphone) and their studio light.
 // Everything is made in code: no model files. Every object is about 1 unit in radius and faces +z.
 // Built by `npm run build:hub` into beta/hub/objects.js; the menu itself is beta/game-hub.js.
 import * as T from 'three';
@@ -92,7 +92,30 @@ export function createWorld(canvas, most = 2) {
     return { g, M, fill, wave, rest: new T.Quaternion().setFromEuler(new T.Euler(.06, -.36, 0)) };
   }
 
-  const items = [ball(), disco(), cards(), heart()];
+  // Karaoke: a stage microphone. Real woven wire over a warm core that lights up when it is sung into
+  function mic() {
+    const g = new T.Group(), M = [], hr = .43, hy = .57, add = (geo, m, y = 0) => { const o = new T.Mesh(geo, m); o.position.y = y; g.add(o); return o; };
+    const steel = phys({ color: 0xf6eee6, metalness: 1, roughness: .16 }, M, env, 1.25), wire = phys({ color: 0xfff4ea, metalness: 1, roughness: .2 }, M, env, 1.5), core = phys({ color: 0x1b0d0a, emissive: 0xff4a12, emissiveIntensity: .1, roughness: .85 }, M, env, .5);
+    const paint = phys({ color: 0xf23c06, roughness: .3, clearcoat: 1, clearcoatRoughness: .04, emissive: 0xc42a00, emissiveIntensity: .16 }, M, env, 1);
+    add(new T.SphereGeometry(hr * .945, 48, 32), core, hy);
+    // two families of wires wound against each other
+    const N = 34, from = .13, to = 2.32;
+    for (const s of [-1, 1]) {
+      const pts = []; for (let i = 0; i <= 36; i++) { const a = from + (to - from) * i / 36, b = s * a * .62, q = hr + s * .0035; pts.push(V(Math.sin(a) * Math.cos(b) * q, Math.cos(a) * q, Math.sin(a) * Math.sin(b) * q)); }
+      const m = new T.InstancedMesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 44, .0082, 5), wire, N), o = new T.Object3D(); for (let i = 0; i < N; i++) { o.rotation.y = i / N * 6.28318; o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.position.y = hy; g.add(m);
+    }
+    const cap = add(new T.SphereGeometry(.062, 24, 12, 0, 6.2832, 0, 1.4), steel, hy + hr - .047); cap.scale.y = .8;
+    const band = add(new T.TorusGeometry(hr + .004, .026, 14, 72), steel, hy - .03); band.rotation.x = Math.PI / 2; band.scale.z = 1.5;
+    const lathe = (list, m) => add(new T.LatheGeometry(new T.SplineCurve(list.map(([x, y]) => new T.Vector2(x, y))).getPoints(90), 72), m);
+    lathe([[.30, .30], [.335, .275], [.34, .235], [.325, .2], [.3, .185]], steel);
+    lathe([[.29, .2], [.302, .15], [.292, .02], [.262, -.35], [.228, -.72], [.212, -.93], [.19, -1.005], [.13, -1.035], [0, -1.04]].reverse(), paint);
+    const low = add(new T.TorusGeometry(.222, .013, 10, 64), steel, -.8); low.rotation.x = Math.PI / 2;
+    const sw = new T.Mesh(new T.CapsuleGeometry(.036, .1, 8, 20), steel); sw.position.set(0, -.12, .272); sw.rotation.x = .085; sw.scale.z = .55; g.add(sw);
+    // turned about its own length, so the head comes a little toward you
+    return { g, M, head: V(0, hy, 0), loud: v => { core.emissiveIntensity = .1 + v * 3.2; }, rest: new T.Quaternion().setFromEuler(new T.Euler(.5, -.12, -.62)) };
+  }
+
+  const items = [ball(), disco(), cards(), heart(), mic()];
   // soft shadow under each object
   const blob = tex(board(128, 128, c => { const r = c.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.62)'); r.addColorStop(.7, 'rgba(255,255,255,.14)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); }));
   for (const it of items) { it.shadow = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: blob, color: 0x1d1640, transparent: true, depthWrite: false, toneMapped: false })); it.shadow.renderOrder = -2; scene.add(it.shadow, it.g); }
@@ -106,9 +129,16 @@ export function createWorld(canvas, most = 2) {
     for (let i = 0; i < N; i++) { v.copy(dirs[i]).applyQuaternion(it.g.quaternion); if (v.z > -.2) { mtx.makeScale(0, 0, 0); } else { const k = -1 / v.z, D = R * 1.15, s = Math.min(1, (-v.z - .2) * 5) * (7 + k * 5.5); mtx.makeScale(s * k ** .4, s, 1); mtx.setPosition(it.g.position.x + v.x * k * D, it.g.position.y + v.y * k * D, it.g.position.z - R * 1.1); } dots.setMatrixAt(i, mtx); }
     dots.instanceMatrix.needsUpdate = true;
   }
+  // rings of sound around the microphone's head
+  const ringTex = tex(board(256, 256, c => { const q = c.createRadialGradient(128, 128, 84, 128, 128, 126); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(.72, 'rgba(255,255,255,.55)'); q.addColorStop(.86, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(0, 0, 256, 256); }));
+  const rings = [0, 1, 2, 3].map(() => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = -1; scene.add(m); return m; });
+  function hum(it, R, power, t, dark) {
+    v.copy(it.head).applyQuaternion(it.g.quaternion).multiplyScalar(R).add(it.g.position);
+    rings.forEach((m, i) => { const k = (t * .42 + i / 4) % 1, on = m.visible = power > .01 && it.g.visible; if (!on) return; m.position.set(v.x, v.y, it.g.position.z - R * .9); m.scale.setScalar(R * (.5 + k * 1.75)); m.material.opacity = power * (1 - k) ** 1.5 * Math.min(1, k * 6) * (dark ? .6 : .5); m.material.color.set(dark ? 0xff7a45 : 0xff6a33); });
+  }
   let W = 1, H = 1;
   return {
-    items, throwLight, renderer,
+    items, throwLight, hum, renderer,
     size(w, h) { W = w; H = h; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, most)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.position.z = h / 2 / Math.tan(camera.fov * Math.PI / 360); camera.updateProjectionMatrix(); },
     // x, y in screen pixels
     put(it, x, y, z, R) { it.g.position.set(x - W / 2, H / 2 - y, z); it.g.scale.setScalar(R); },
@@ -116,7 +146,7 @@ export function createWorld(canvas, most = 2) {
     draw() { renderer.render(scene, camera); },
     sharp(n) { most = n; },
     // everything drawn once, out of sight: the graphics chip prepares it before the first animation, not during it
-    warm() { renderer.setSize(8, 8, false); camera.position.z = 100; camera.updateProjectionMatrix(); for (const it of items) { it.g.visible = it.shadow.visible = true; it.g.position.set(0, 0, 0); } dots.visible = true; renderer.compile(scene, camera); renderer.render(scene, camera); },
+    warm() { renderer.setSize(8, 8, false); camera.position.z = 100; camera.updateProjectionMatrix(); for (const it of items) { it.g.visible = it.shadow.visible = true; it.g.position.set(0, 0, 0); } dots.visible = true; rings.forEach(m => { m.visible = true; }); renderer.compile(scene, camera); renderer.render(scene, camera); },
     lost: () => renderer.getContext().isContextLost(),
     // give the graphics memory back (a game needs it)
     dispose() { scene.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const t of Object.values(m)) if (t?.isTexture) t.dispose(); m.dispose(); } o.isInstancedMesh && o.dispose(); }); keep.forEach(k => k.dispose()); renderer.dispose(); renderer.forceContextLoss(); }

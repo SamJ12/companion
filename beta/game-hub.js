@@ -4,9 +4,18 @@
 // (src/hub/objects.js, loaded the first time you open it). V6.12.3: it always has the look
 // of the app's own menus, which comes from Settings › Scene (black: dark, white: light). Level, song and deck are picked in
 // the games themselves; here you see how the two of you are doing.
+// V6.13.17 Last Two: before you play anything that day, all games are on one screen, with a game you never tried (or your
+// last one) big. Once you played, your two latest games share the big place, the latest in front: swipe it for the other.
 // Games start the way they always did: the original games menu (#gmenu [data-g]) and window.__pool.
+//
+// KARAOKE plugs in here. Its card (with the 3D microphone) appears as soon as this exists, in any loading order:
+//   window.__hubKaraoke = { open(), card() }
+//     open()  starts it. It runs after the menu has closed.
+//     card()  optional, what the card says: { lip: ['12', 'Last sung: My song'], stats: [['12', 'Duets with Shibu']], facts: [['My song', '3 times']], note, cta }
+//             Every part is optional. Before the first duet leave `lip` out, then it says New.
+// While you sing, keep the class "karaoke" on <body>: that is how the menu knows you played (10 seconds count).
 
-import { read, record } from './keep.js?v=61205';
+import { read, record, write } from './keep.js?v=61205';
 const T_ = { Q: null, V: null, C: null };   // three's small math classes, once the objects are loaded
 const $ = (s, r = hub) => r.querySelector(s), $$ = (s, r = hub) => [...r.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
@@ -50,7 +59,7 @@ body.ghub :is(header,nav,#chips,#caption,#gplay,#wardbtn) *{animation-play-state
 .gh-lip{pointer-events:none}
 .gh-lip>div{position:absolute;left:8px;right:8px;bottom:8px;border-radius:23px;padding:11px 14px 12px;background:linear-gradient(180deg,rgba(255,255,255,.74),rgba(255,255,255,.88));box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .75px rgba(255,255,255,.6),0 8px 20px -10px rgba(40,30,90,.25);display:flex;align-items:center;justify-content:space-between;gap:8px}
 #ghub.rich .gh-lip>div{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.72));-webkit-backdrop-filter:blur(11px) saturate(1.5);backdrop-filter:blur(11px) saturate(1.5)}   /* real frosted glass only where the phone has power to spare */
-.gh-lip span{min-width:0}
+.gh-lip span{min-width:0}.gh-lip>div b{white-space:nowrap}
 .gh-lip b{display:block;font-size:26px;line-height:1.1;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 .gh-lip p{font-size:13.5px;line-height:1.35;color:var(--gs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gh-lip .gh-go{width:44px;height:44px;border-radius:50%;background:#151517;display:grid;place-items:center;flex:none}
@@ -110,6 +119,8 @@ body.ghub :is(header,nav,#chips,#caption,#gplay,#wardbtn) *{animation-play-state
 #ghub .gh-c:active{scale:.9}
 .gh-c svg{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .gh-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.gh-lip em{display:flex;gap:4px;flex:none;align-self:flex-end;padding-bottom:7px}.gh-lip em i{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(30,24,60,.28)}.gh-lip em i.on{background:#d80f2c;box-shadow:none}#ghub.night .gh-lip em i:not(.on){box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.32)}
+.gh-two{position:absolute;left:20px;top:48px;display:flex;gap:5px}.gh-two i{width:6px;height:6px;border-radius:3px;background:var(--gi);opacity:.22;transition:width .45s cubic-bezier(.3,1.3,.4,1),opacity .3s}.gh-two i.on{width:18px;opacity:.85}
 @media (prefers-reduced-motion:reduce){#ghub *,#gplay.ghb *,#gplay.ghb .gring::before{animation:none!important;transition:none!important}#stage{transition:none}}
 `;
 
@@ -147,19 +158,39 @@ export function cardsLog(s) {
 const lead = (you, her, who) => you === her ? 'All even' : you > her ? `You're ahead of ${who}` : `${who} is ahead`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
+function karaoke(K, who) {
+  let c = {}; try { c = K.card?.() || {}; } catch (e) { console.warn('game menu karaoke', e); }
+  return { id: 'karaoke', kind: 4, name: 'Karaoke', cta: c.cta || 'Sing', lip: c.lip || ['New', 'Your first duet'], stats: c.stats || [['New', 'Not sung yet']], facts: c.facts || null, note: c.note || `Take turns with ${who}, then sing together.` };
+}
+// Which games you played, the latest first: [{ id, t }]. Until this list exists, what the two of you did today fills in (together.js).
+const plays = (events = []) => { const log = read('cmp_hub_plays', null); return Array.isArray(log) && log.length ? log : [...events].reverse().map(e => ({ id: e.kind, t: e.t })); };
+export function addPlay(log, id, t = Date.now()) { return [{ id, t }, ...log.filter(p => p.id !== id)].slice(0, 8); }
+// The order of the games, and whether two share the big place
+export function arrange(ids, log, never = [], now = Date.now()) {
+  const past = [...new Set(log.map(p => p.id))].filter(id => ids.includes(id)), latest = log.find(p => ids.includes(p.id)), two = ids.length > 1 && !!latest && new Date(latest.t).toDateString() === new Date(now).toDateString();
+  const fresh = never.filter(id => !past.includes(id)), big = two ? [...new Set([...past, ...fresh, ...ids])].slice(0, 2) : [fresh[0] || past[0] || ids[0]];
+  return { two, ids: [...big, ...ids.filter(id => !big.includes(id))] };
+}
+
 function games() {
   const who = charName(), mem = read('cmp_beta_together_' + charId(), {}), f = { you: 0, her: 0, ...JSON.parse(record('pool:v1:' + charId()) || '{}').frames }, n = f.you + f.her, p = poolLog(mem, n), B = read('cmp_rh_best', {}), c = cardsWon(mem), cl = cardsLog(mem), q = today();
   const L = songs().map(s => ({ ...s, b: bestOf(s.id, B) })), did = L.filter(s => s.b).sort((x, y) => RANK.indexOf(y.b.g) - RANK.indexOf(x.b.g) || y.b.s - x.b.s), top = did[0];
   const won = w => (w === 'you' ? 'You' : who) + ' won';
-  return [
+  const K = window.__hubKaraoke, all = [
     { id: 'pool', kind: 0, name: 'Pool Night', cta: n ? 'Rematch' : 'Play', stats: [[f.you, 'You'], [f.her, who]], lip: n ? [`${f.you} to ${f.her}`, lead(f.you, f.her, who)] : ['New', 'Your first match'],
       facts: n ? [p.last ? ['Last match', won(p.last.w), p.last.l && 'on ' + p.last.l] : ['Matches played', n], p.best > 1 ? ['Your longest run', plural(p.best, 'win')] : ['You win', Math.round(f.you / n * 100) + '% of the time']] : null, note: `Sink the 8 ball before ${who} does.` },
     { id: 'dance', kind: 1, name: 'Dance Floor', cta: 'Dance', stats: top ? [[top.b.g, 'Best grade'], [mem.danceEver || 0, 'Dances with ' + who]] : [['New', 'Not danced yet']], lip: top ? [top.b.g, top.n] : ['New', 'Your first dance'],
       facts: top ? [...did, ...L.filter(s => !s.b)].slice(0, 3).map(s => s.b ? [s.n, s.b.g, s.b.d] : [s.n, 'Not yet']) : null, note: 'Hit the beat with her. An S is the best you can get.' },
     { id: 'cards', kind: 2, name: 'Mind Cards', cta: 'Play', stats: [[c.you, 'You'], [c.her, who]], lip: c.you + c.her ? [`${c.you} to ${c.her}`, c.you === c.her ? 'All even' : c.you > c.her ? "You're ahead" : `${who} is ahead`] : ['New', 'Your first game'],
       facts: cl.last ? [['Last game', cl.last.winner === 'you' || cl.last.winner === 'her' ? won(cl.last.winner) : 'A draw', `${cl.last.you} to ${cl.last.her}`], cl.best ? ['Your best score', plural(cl.best, 'point')] : ['Games played', mem.cardsEver || 1]] : mem.cardsEver ? [['Games played', mem.cardsEver]] : null, note: 'Guess her card with yes-or-no questions.' },
-    q && { id: 'quest', kind: 3, name: 'Today', today: q, stats: [], row: ["Today's tasks", q.all ? 'All done. See you tomorrow' : `${q.done} of ${q.tasks.length} done`] }
-  ].filter(Boolean);
+    K?.open && karaoke(K, who),
+    q && { id: 'quest', kind: 3, name: 'Today', today: q, stats: [], lip: [`${q.done} of ${q.tasks.length}`, 'Tasks done'], row: ["Today's tasks", q.all ? 'All done. See you tomorrow' : `${q.done} of ${q.tasks.length} done`] }
+  ].filter(Boolean), by = id => all.find(g => g.id === id), ids = all.filter(g => g.id !== 'quest').map(g => g.id), log = plays(mem.events);
+  const S = arrange(ids, log, ids.filter(id => by(id).lip[0] === 'New')); swipes = S.two;
+  const out = [...S.ids.map(by), by('quest')].filter(Boolean), small = out.length - (S.two ? 2 : 1), t = by('quest'), p2 = by('pool');
+  if (t && small % 2 === 0) t.row = null;   // an even number of small cards: today is one of them. Otherwise it is the row at the bottom
+  if (S.ids.indexOf('pool') >= (S.two ? 2 : 1) && n && f.you > f.her) p2.lip[1] = "You're ahead";   // a small card has no room for her name
+  return out;
 }
 
 /* ---------- the badge ---------- */
@@ -174,7 +205,7 @@ function upgradeButton() {
 function refreshDot() {
   const q = today(), dot = btn?.querySelector('.gdot');
   if (dot) dot.hidden = !(q && !q.all);
-  const m = btn?.querySelector('.gtx .m'), t = (q ? 4 : 3) + ' to choose'; if (m && m.textContent !== t) m.textContent = t;
+  const m = btn?.querySelector('.gtx .m'), t = 3 + !!q + !!window.__hubKaraoke?.open + ' to choose'; if (m && m.textContent !== t) m.textContent = t;
 }
 
 /* ---------- springs: everything that moves, moves on one of these ---------- */
@@ -191,7 +222,8 @@ const show = new Spring(0, 62, 1);      // 0 closed, 1 open
 const lookX = new Spring(0, 40, 1), lookY = new Spring(0, 40, 1); // the whole menu leans a little toward your finger
 const heart = new Spring(0, 26, .8);   // how full it is
 const fan = new Spring(1, 120, .55), flip = new Spring(0, 62, .82), glint = new Spring(0, 14, 1);
-const O = [0, 1, 2, 3].map(i => ({
+const hero = new Spring(0, 130, .9), voice = new Spring(0, 30, 1);   // the big place's page, how loud the microphone is
+const O = [0, 1, 2, 3, 4].map(i => ({
   i, enter: new Spring(0, 62 - i * 4, .88), press: new Spring(0, 260, .8), tx: new Spring(0, 170, .72), ty: new Spring(0, 170, .72), up: new Spring(0, 80, .86), z: new Spring(0, 150, .55), pulse: new Spring(1, 210, .38),
   it: null, q: null, w: null, free: 9, hold: false, R: 60
 }));
@@ -212,10 +244,12 @@ function build() {
   snap = document.createElement('canvas'); snap.id = 'ghsnap'; snap.setAttribute('aria-hidden', 'true'); document.querySelector('#stage')?.after(snap);
   touch(); new ResizeObserver(() => { if (hub.classList.contains('on')) layout(); }).observe(hub);
 }
+let swipes = false;   // two games share the big place. Decided as the menu opens, it never changes while you look at it
+const bigs = () => swipes ? 2 : 1;
 function fill() {
   G = games();
-  $('#ghbacks').innerHTML = G.map((g, i) => `<button class="gh-card" data-i="${i}" aria-label="${esc(g.name)}">${g.row ? '' : `<h3>${esc(g.name)}</h3>`}</button>`).join('');
-  $('#ghlips').innerHTML = G.map((g, i) => g.row ? `<div class="gh-lip gh-row"><span><b>${esc(g.row[0])}</b><p>${esc(g.row[1])}</p></span><em>${g.today.tasks.map(t => `<i${t.done ? ' class="on"' : ''}></i>`).join('')}</em></div>` : `<div class="gh-lip"><div><span><b>${esc(g.lip[0])}</b><p>${esc(g.lip[1])}</p></span>${i ? '' : PLAY}</div></div>`).join('');
+  $('#ghbacks').innerHTML = G.map((g, i) => `<button class="gh-card" data-i="${i}" aria-label="${esc(g.name)}">${g.row ? '' : `<h3>${esc(g.name)}</h3>`}${swipes && i < 2 ? `<span class="gh-two"><i${i ? '' : ' class="on"'}></i><i${i ? ' class="on"' : ''}></i></span>` : ''}</button>`).join('');
+  $('#ghlips').innerHTML = G.map((g, i) => g.row ? `<div class="gh-lip gh-row"><span><b>${esc(g.row[0])}</b><p>${esc(g.row[1])}</p></span><em>${g.today.tasks.map(t => `<i${t.done ? ' class="on"' : ''}></i>`).join('')}</em></div>` : `<div class="gh-lip"><div><span><b>${esc(g.lip[0])}</b><p>${esc(g.lip[1])}</p></span>${g.today ? `<em>${g.today.tasks.map(t => `<i${t.done ? ' class="on"' : ''}></i>`).join('')}</em>` : i < bigs() ? PLAY : ''}</div></div>`).join('');
   $('#ghpanels').innerHTML = G.map((g, i) => g.today ? tasks(g, i) : `<section class="gh-panel" data-i="${i}" aria-label="${esc(g.name)}"><h2>${esc(g.name)}</h2><div class="gh-stats">${stats(g)}</div>${g.facts ? `<ul class="gh-facts">${g.facts.map(([a, b, small]) => `<li><span>${esc(a)}</span><em>${small ? `<small>${esc(small)}</small>` : ''}${esc(b)}</em></li>`).join('')}</ul>` : `<p class="gh-note">${esc(g.note)}</p>`}<button class="gh-cta">${esc(g.cta)}</button></section>`).join('');
   dotBox.innerHTML = G.map((g, i) => `<button data-i="${i}" aria-label="${esc(g.name)}"><i></i></button>`).join('');
   backs = $$('.gh-card'); lips = $$('.gh-lip'); panels = $$('.gh-panel'); dots = $$('.gh-dots i');
@@ -234,19 +268,26 @@ function roll(el, v) {
 }
 
 /* ---------- layout ---------- */
+let near = 0;   // how far the big place travels to its second page
+const offX = i => near && i < 2 ? -hero.v * near : 0;
 let W = 1, H = 1, slots = [], Fs = [], F = { x: 0, y: 0, R: 1 };
 function layout() {
   W = inner.clientWidth; H = inner.clientHeight; if (!W || !H || !G.length) return; world?.size(W, H);
   const cs = getComputedStyle(bar), st = parseFloat(cs.top) - 12 || 0, sb = parseFloat(getComputedStyle(dotBox).bottom) - 6 || 0;
-  const m = 14, g = 10, q = G.length > 3, top = st + 72, bottom = Math.max(14, sb + 6, Math.min(26, H * .03)), row = q ? clamp(H * .115, 74, 92) : 0, rest = H - top - bottom - (q ? row + g : 0) - g, big = rest * .53, small = rest - big, half = (W - 2 * m - g) / 2;
-  slots = [{ x: m, y: top, w: W - 2 * m, h: big }, { x: m, y: top + big + g, w: half, h: small }, { x: m + half + g, y: top + big + g, w: half, h: small }];
-  if (q) slots.push({ x: m, y: top + rest + 2 * g, w: W - 2 * m, h: row });
+  const m = 14, g = 10, top = st + 72, bottom = Math.max(14, sb + 6, Math.min(26, H * .03)), full = W - 2 * m, half = (full - g) / 2, n = bigs(), rest = G.length - n, pairs = rest >> 1, odd = rest % 2;
+  const row = clamp(H * .115, 74, 92), all = H - top - bottom - (odd ? row + g : 0) - pairs * g, big = pairs ? all * (pairs > 1 ? .345 : .53) : all, small = pairs ? (all - big) / pairs : 0;
+  const w = n > 1 ? full - 16 : full; near = n > 1 ? w + g - 16 : 0;   // the second page rests against the right edge, so the first one still peeks in
+  slots = Array.from({ length: n }, (_, i) => ({ x: m + i * (w + g), y: top, w, h: big }));
+  for (let i = 0; i < pairs * 2; i++) slots.push({ x: m + (i % 2) * (half + g), y: top + big + g + (i >> 1) * (small + g), w: half, h: small });
+  if (odd) slots.push({ x: m, y: H - bottom - row, w: full, h: row });
   slots.forEach((s, i) => { for (const e of [backs[i], lips[i]]) Object.assign(e.style, { left: s.x + 'px', top: s.y + 'px', width: s.w + 'px', height: s.h + 'px' }); });
   const glow = (i, o) => { backs[i].style.setProperty('--ox', (o[0] - slots[i].x).toFixed(0) + 'px'); backs[i].style.setProperty('--oy', (o[1] - slots[i].y).toFixed(0) + 'px'); backs[i].style.setProperty('--or', (o[2] * 2.1).toFixed(0) + 'px'); };
   const R0 = Math.min(big * .41, W * .27), R1 = Math.min(half * .36, (small - 118) * .5 + 16);
-  slots[0].o = [W - m - R0 * 1.02 - 10, top + big * .43, R0];
-  slots[1].o = [m + half / 2, top + big + g + 46 + R1, R1]; slots[2].o = [m + half * 1.5 + g, top + big + g + 46 + R1, R1 * 1.13];
-  if (q) slots[3].o = [m + 48, slots[3].y + row / 2, row * .33];
+  slots.forEach((s, i) => {
+    const k = G[i].kind;
+    s.o = i >= n + pairs * 2 ? [s.x + 48, s.y + s.h / 2, row * .33] : i < n ? k === 4 ? [s.x + s.w - Math.min(s.w * .34, R0 * 1.3), s.y + big * .48, Math.min(big * .52, W * .33)] : [s.x + s.w - R0 * 1.02 - 10, s.y + big * .43, R0]
+      : [s.x + half / 2, s.y + (pairs > 1 ? 42 : 46) + R1, R1 * [1, 1, 1.13, .92, 1.16][k]];
+  });
   slots.forEach((s, i) => glow(i, s.o));
   // each object gets the room its own words leave
   Fs = panels.map(p => { const a = H - p.offsetHeight - 46 - sb - 66 - st; return { x: W / 2, y: st + 62 + a * .5, R: Math.max(34, Math.min(a * .4, W * .345)) }; }); F = Fs[0];
@@ -254,7 +295,7 @@ function layout() {
 
 /* ---------- the 3D objects: loaded once, their graphics memory given back when a game starts ---------- */
 let lib = null, world = null, drop = 0;
-const load = () => lib ||= import('./hub/objects.js?v=61206').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
+const load = () => lib ||= import('./hub/objects.js?v=61317').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
 async function wake() {
   clearTimeout(drop); const m = await load(); if (!m) return;
   if (!T_.Q) { T_.Q = m.Quaternion; T_.V = m.Vector3; T_.C = m.Color; tools(); }
@@ -296,13 +337,13 @@ const sceneDark = () => document.documentElement.dataset.tone !== 'light';
 const veil = () => { const on = show.to > 0; veilL.style.opacity = room.style.opacity = on && !isDark ? 1 : 0; veilD.style.opacity = on && isDark ? 1 : 0; };   // the browser fades these by itself, however busy the page is
 const say = t => { $('.gh-sr').textContent = t; };
 async function openMenu(byKey) {
-  if (hub.classList.contains('on') || document.body.matches('.game,.dance,.dancepick,.paged,.carded,.poolgo')) return;
+  if (hub.classList.contains('on') || document.body.matches('.game,.dance,.dancepick,.karaoke,.paged,.carded,.poolgo')) return;
   after = null; const prev = was; fill(); was = G;
   isDark = sceneDark();
   hub.style.setProperty('--white', sceneDark() && document.querySelector('#scene')?.dataset.s === 'custom' ? .84 : .42);
   hub.classList.toggle('night', isDark); hub.classList.add('on'); hub.setAttribute('aria-hidden', 'false'); btn.setAttribute('aria-expanded', 'true');
   document.body.classList.toggle('ghlight', !isDark);
-  dark.set(isDark ? 1 : 0); pos.set(0); open.set(0); show.set(0); show.to = 1; lookX.set(0); lookY.set(0);
+  dark.set(isDark ? 1 : 0); hero.set(0); voice.set(0); pos.set(0); open.set(0); show.set(0); show.to = 1; lookX.set(0); lookY.set(0);
   O.forEach(o => { o.gone = false; o.enter.set(0); o.up.set(0); o.z.set(0); o.press.set(0); o.tx.set(0); o.ty.set(0); o.hold = false; o.w?.set(0, 0, 0); if (o.it) o.q.copy(o.it.rest); });
   backs.forEach(b => b.tabIndex = 0); P = null; busy = false; layout();
   paint(0); canvas.style.visibility = 'hidden';   // nothing of the menu shows before its first frame: no cards standing there while the objects load, no old picture of them
@@ -321,8 +362,8 @@ async function openMenu(byKey) {
     if (fresh.length) { heart.wait = setInterval(() => { if (!hub.classList.contains('on')) return clearInterval(heart.wait); if (told || !show.to) return clearInterval(heart.wait); if (open.v > .8 && Math.abs(pos.v - qi) < .1) { clearInterval(heart.wait); tell(); } }, 120); setTimeout(() => { if (open.to < .5 && !told) heart.to = level(full(q.done)); }, 1300); }
   }
   // what changed since you last looked rolls to its new value in front of you
-  if (prev && prev.map(g => g.id).join() === G.map(g => g.id).join()) G.forEach((g, i) => {
-    const o = prev[i]; if (o.name !== g.name || o.stats.length !== g.stats.length || g.today || o.stats.some((x, k) => x[1] !== g.stats[k][1])) return;
+  if (prev) G.forEach((g, i) => {
+    const o = prev.find(x => x.id === g.id); if (!o || o.name !== g.name || o.stats.length !== g.stats.length || g.today || o.stats.some((x, k) => x[1] !== g.stats[k][1])) return;
     const els = [...panels[i].querySelectorAll('.gh-stats span')]; g.stats.forEach(([v], k) => { if (o.stats[k][0] !== v) { els[k].textContent = o.stats[k][0]; setTimeout(() => roll(els[k], v), 1100); } });
     if (g.lip && o.lip[0] !== g.lip[0]) { const b = lips[i].querySelector('b'); b.textContent = o.lip[0]; setTimeout(() => roll(b, g.lip[0]), 1100); }
   });
@@ -340,7 +381,9 @@ function closed() {
   if (f) { sleep(); f(); } else { if (hub.contains(document.activeElement)) btn.focus({ preventScroll: true }); clearTimeout(drop); drop = setTimeout(sleep, 120e3); }
 }
 function openGame(i) { pos.set(i); open.to = 1; O[G[i].kind].z.d += 260; backs.forEach(b => b.tabIndex = -1); say(G[i].name); }
-function closeGame() { open.to = 0; pos.to = Math.round(clamp(pos.to, 0, G.length - 1)); backs.forEach(b => b.tabIndex = 0); }
+// which of the two games in the big place is in front
+function page(i) { hero.to = i; backs.slice(0, 2).forEach(b => b.querySelectorAll('.gh-two i').forEach((d, k) => d.classList.toggle('on', k === i))); }
+function closeGame() { open.to = 0; pos.to = Math.round(clamp(pos.to, 0, G.length - 1)); if (near && pos.to < 2) page(pos.to); backs.forEach(b => b.tabIndex = 0); }
 function setDark(d) { isDark = d; veil(); dark.to = d ? 1 : 0; hub.classList.toggle('night', d); document.body.classList.toggle('ghlight', !d); }
 const level = f => f <= 0 ? 0 : f >= 1 ? 1 : .1 + .8 * f;   // a little up from the tip, a little below the top until it's full
 const go = i => { pos.to = clamp(i, 0, G.length - 1); say(G[pos.to].name); };
@@ -352,6 +395,7 @@ function poke(i, hx = .3, hy = .1, f = 1) {
   if (o.i === 0) { o.z.d -= 900 * f; o.w.x += -hy * 9 * f; o.w.y += hx * 9 * f + 2.4; }
   if (o.i === 1) { o.w.y += 9 * f; o.z.d -= 260 * f; glint.d += 6; }
   if (o.i === 2) { if (o.it) flip.to = o.it.show(deck = (deck + 1) % 4); fan.d += 9 * f; o.w.y += hx * 5; o.w.x += -hy * 5; o.z.d += 300 * f; }
+  if (o.i === 4) { voice.d += 9 * f; o.pulse.d += 1.6 * f; o.w.x += -hy * 6 * f; o.w.y += hx * 7 * f; o.w.z += (hx > 0 ? -2.4 : 2.4) * f; }
   if (o.i === 3) { o.pulse.d += 4.2 * f; setTimeout(() => o.pulse.d += 3 * f, 170); o.w.y += hx * 3; }
 }
 /* ---------- starting a game: its object takes off, the menu clears, and you're in ---------- */
@@ -359,7 +403,7 @@ let busy = false;
 function start(i) {
   if (busy) return; busy = true; const g = G[i], o = O[g.kind];
   try { window.__voice?.unlock?.(); } catch { }   // inside your tap: iPhones only let sound start from one
-  o.up.to = -H * 1.1; o.gone = true; if (o.w) o.w.x -= o.i === 2 ? 2 : 9; o.free = 0; if (o.i === 1) glint.d += 8;
+  o.up.to = -H * 1.1; o.gone = true; if (o.w) o.w.x -= o.i === 2 ? 2 : 9; o.free = 0; if (o.i === 1) glint.d += 8; if (o.i === 4) voice.d += 12;
   setTimeout(() => closeMenu(() => launch(g)), calm.matches ? 0 : 420);
 }
 // a task: straight to its game, or back to her with the words in the message field
@@ -369,6 +413,7 @@ function doTask(i, k) {
   busy = true; try { window.__voice?.unlock?.(); } catch { } poke(i, 0, 0, .6); setTimeout(() => closeMenu(() => launch({ id: t.go, hint: t.t })), calm.matches ? 0 : 260);
 }
 function launch(g) {
+  if (g.id === 'karaoke') { window.__hubKaraoke?.open?.(); return; }
   if (g.id === 'talk') { const m = document.querySelector('#msg'); if (!m) return; const was = m.placeholder; if (g.hint) { m.placeholder = g.hint; m.addEventListener('blur', () => { if (m.placeholder === g.hint) m.placeholder = was; }, { once: true }); } m.focus(); return; }
   if (g.id === 'wardrobe') { document.querySelector('#wardbtn')?.click(); return; }
   if (g.id === 'pool') { window.__pool?.open(); return; }
@@ -378,14 +423,14 @@ function launch(g) {
 /* ---------- touch ---------- */
 let P = null, dragged = 0;
 const at = e => { const r = inner.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-function aim(i, x, y) { const s = slots[i], o = O[G[i].kind]; o.tx.to = clamp((x - s.x) / s.w * 2 - 1, -1, 1); o.ty.to = clamp((y - s.y) / s.h * 2 - 1, -1, 1); }
+function aim(i, x, y) { const s = slots[i], o = O[G[i].kind]; o.tx.to = clamp((x - s.x - offX(i)) / s.w * 2 - 1, -1, 1); o.ty.to = clamp((y - s.y) / s.h * 2 - 1, -1, 1); }
 let qd, ax;
 function turn(o, dx, dy) { if (!o.q) return; ax.set(dy, dx, 0); const a = ax.length(); if (a > 1e-5) o.q.premultiply(qd.setFromAxisAngle(ax.divideScalar(a), a)); }
 function touch() {
   hub.addEventListener('pointerdown', e => {
     if (P || busy || !show.to || e.button > 0) return; const [x, y] = at(e); lookX.to = clamp(x / W * 2 - 1, -1, 1); lookY.to = clamp(y / H * 2 - 1, -1, 1);
     if (e.target.closest('.gh-bar button,.gh-cta,.gh-dots')) return;
-    P = { id: e.pointerId, x, y, lx: x, ly: y, t: performance.now(), vx: 0, vy: 0, moved: false, mode: '', p0: pos.v };
+    P = { id: e.pointerId, x, y, lx: x, ly: y, t: performance.now(), vx: 0, vy: 0, moved: false, mode: '', p0: pos.v, h0: hero.v };
     if (open.to < .5) { const c = e.target.closest('.gh-card'); if (!c) { P.mode = 'none'; return; } P.i = +c.dataset.i; P.mode = 'card'; O[G[P.i].kind].press.to = 1; aim(P.i, x, y); }
     else { P.mode = 'focus'; P.i = Math.round(clamp(pos.v, 0, G.length - 1)); if (Math.hypot(x - F.x, y - F.y) < F.R * 1.1) { P.hit = [(x - F.x) / F.R, (F.y - y) / F.R]; O[G[P.i].kind].press.to = .5; } }
   });
@@ -395,6 +440,9 @@ function touch() {
     P.vx = mix(P.vx, dx / dt * 1000, .5); P.vy = mix(P.vy, dy / dt * 1000, .5); P.lx = x; P.ly = y; P.t = now; lookX.to = clamp(x / W * 2 - 1, -1, 1); lookY.to = clamp(y / H * 2 - 1, -1, 1);
     const tx = x - P.x, ty = y - P.y; if (!P.moved && Math.hypot(tx, ty) > 7) { P.moved = true; if (P.mode === 'focus') { P.mode = Math.abs(tx) > Math.abs(ty) ? 'swipe' : ty < 0 ? 'spin' : 'pull'; P.p0 = pos.v; if (P.mode !== 'spin') O[G[P.i].kind].press.to = 0; } }
     if (!P.moved) return; const end = G.length - 1;
+    // sideways on the big place turns its page; any other way you spin what's under your finger
+    if (P.mode === 'card' && !P.way) { P.way = Math.abs(tx) > Math.abs(ty) ? 'x' : 'y'; if (near && P.i < 2 && P.way === 'x') { const o = O[G[P.i].kind]; o.press.to = 0; o.tx.to = o.ty.to = 0; P.mode = 'page'; } }
+    if (P.mode === 'page') { let v = P.h0 - tx / near; if (v < 0) v *= .3; if (v > 1) v = 1 + (v - 1) * .3; hero.held = true; hero.v = v; }
     if (P.mode === 'card' || P.mode === 'spin') { const o = O[G[P.i].kind]; o.hold = true; o.free = 0; turn(o, dx / o.R, dy / o.R); if (P.mode === 'card') aim(P.i, x, y); }
     if (P.mode === 'swipe') { let v = P.p0 - tx / (W * .7); if (v < 0) v *= .32; if (v > end) v = end + (v - end) * .32; pos.held = true; pos.v = v; }
     if (P.mode === 'pull') { open.held = true; open.v = clamp(1 - ty / (H * .62), 0, 1.04); }
@@ -402,10 +450,11 @@ function touch() {
   const lift = e => {
     if (!P || e.pointerId !== P.id) return; const p = P; P = null; if (p.moved) dragged = performance.now(); if (performance.now() - p.t > 90) p.vx = p.vy = 0;
     if (e.pointerType !== 'mouse') { lookX.to = 0; lookY.to = 0; }
+    if (p.mode === 'page') { hero.held = false; hero.d = clamp(-p.vx / near, -7, 7); page(Math.round(clamp(hero.v + hero.d * .16, 0, 1))); return; }
     if (p.mode === 'none' || !G[p.i]) return; const o = O[G[p.i].kind]; o.press.to = 0; o.tx.to = o.ty.to = 0;
     if (o.hold) { o.hold = false; o.free = 0; o.w?.set(clamp(p.vy / o.R, -22, 22), clamp(p.vx / o.R, -22, 22), 0); if (o.i === 1) glint.d += Math.min(7, Math.abs(p.vx) / 160); if (o.i === 2) fan.d += Math.min(7, Math.abs(p.vx) / 200); }
     if (e.type === 'pointercancel') { pos.held = open.held = false; return; }
-    if (p.mode === 'card' && !p.moved) { openGame(p.i); if (o.i === 2) fan.d += 5; if (o.i === 1) glint.d += 5; }
+    if (p.mode === 'card' && !p.moved) { openGame(p.i); if (o.i === 4) voice.d += 7; if (o.i === 2) fan.d += 5; if (o.i === 1) glint.d += 5; }
     if (p.mode === 'focus' && p.hit) poke(p.i, ...p.hit);
     if (p.mode === 'focus' && !p.hit && p.y < F.y + F.R) go(p.i + (p.x < W * .2 ? -1 : p.x > W * .8 ? 1 : 0));
     if (p.mode === 'swipe') { pos.held = false; pos.d = clamp(-p.vx / (W * .7), -7, 7); go(Math.round(clamp(pos.v + pos.d * .16, p.i - 1, p.i + 1))); }
@@ -421,6 +470,7 @@ function touch() {
     if (b.dataset.t != null) return doTask(+b.closest('.gh-panel').dataset.i, +b.dataset.t);
     const p = b.closest('.gh-panel'); if (!p) return; start(+p.dataset.i);
   });
+  hub.addEventListener('focusin', e => { const c = e.target.closest('.gh-card'); if (c && c.matches(':focus-visible') && near && open.to < .5 && +c.dataset.i < 2) page(+c.dataset.i); });
   addEventListener('keydown', e => {
     if (!hub.classList.contains('on') || !show.to) return; if (e.key === 'Escape') { e.stopPropagation(); return open.to > .5 ? closeGame() : closeMenu(); }
     if (open.to < .5) return; if (e.key === 'ArrowRight') go(pos.to + 1); if (e.key === 'ArrowLeft') go(pos.to - 1);
@@ -450,15 +500,15 @@ function paint(t) {
   // glass cards
   const away = clamp(p * 1.7);
   slots.forEach((s, i) => {
-    const o = O[G[i].kind], en = o.enter.v, pr = o.press.v, me = i === front, op = clamp(en * 1.6) * (1 - away), sc = (1 - pr * .018) * mix(1, me ? 1.03 : .93, p1) * mix(.94, 1, en), on = op > .004;
+    const o = O[G[i].kind], en = o.enter.v, pr = o.press.v, me = i === front, dx = offX(i), op = clamp(en * 1.6) * (1 - away), sc = (1 - pr * .018) * mix(1, me ? 1.03 : .93, p1) * mix(.94, 1, en), on = op > .004;
     vis(backs[i], on); vis(lips[i], on); if (!on) return;
-    const tf = `perspective(900px) translate3d(${(lx * 2.5).toFixed(2)}px,${((1 - en) * 70 + ly * 2.5).toFixed(2)}px,0) rotateX(${(-o.ty.v * 5.5).toFixed(2)}deg) rotateY(${(o.tx.v * 6.5).toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+    const tf = `perspective(900px) translate3d(${(dx + lx * 2.5).toFixed(2)}px,${((1 - en) * 70 + ly * 2.5).toFixed(2)}px,0) rotateX(${(-o.ty.v * 5.5).toFixed(2)}deg) rotateY(${(o.tx.v * 6.5).toFixed(2)}deg) scale(${sc.toFixed(4)})`;
     for (const e of [backs[i], lips[i]]) { e.style.transform = tf; e.style.opacity = op.toFixed(3); }
     const shine = clamp(pr * .9 + (1 - en)).toFixed(2); if (shine !== '0.00' || backs[i].shone) { backs[i].style.setProperty('--sheen', (o.tx.v * 34 + (1 - en) * 60).toFixed(0) + '%'); backs[i].style.setProperty('--shine', shine); backs[i].shone = shine !== '0.00'; }
   });
   // the pressed card grows into the whole screen
   const s = slots[front], pv = clamp(p * 5) * (1 - d * ease(clamp(p1 * 1.6 - .6))) * clamp(O[G[front].kind].enter.v); vis(pane, pv > .004);
-  if (pv > .004) { const x0 = mix(s.x, -14, p1), y0 = mix(s.y, -14, p1), w = mix(s.w, W + 28, p1), h = mix(s.h, H + 28, p1); pane.style.transform = `translate3d(${x0.toFixed(1)}px,${y0.toFixed(1)}px,0) scale(${(w / W).toFixed(4)},${(h / H).toFixed(4)})`; pane.style.opacity = pv.toFixed(3); }
+  if (pv > .004) { const x0 = mix(s.x + offX(front), -14, p1), y0 = mix(s.y, -14, p1), w = mix(s.w, W + 28, p1), h = mix(s.h, H + 28, p1); pane.style.transform = `translate3d(${x0.toFixed(1)}px,${y0.toFixed(1)}px,0) scale(${(w / W).toFixed(4)},${(h / H).toFixed(4)})`; pane.style.opacity = pv.toFixed(3); }
   const ev = clamp(p * 2 - 1) * sv; edges.forEach(e => { vis(e, ev > .01); e.style.opacity = ev.toFixed(3); });
   if (world) objects(t, p, p1, d, lx, ly, still, front);
   // words
@@ -476,8 +526,8 @@ function objects(t, p, p1, d, lx, ly, still, front) {
   const dg = G.findIndex(g => g.id === 'dance');
   O.forEach(o => {
     const i = G.findIndex(g => g.kind === o.i), sh = o.it.shadow; if (i < 0) { o.it.g.visible = sh.visible = false; return; }
-    const F = Fs[i], [gx, gy, gR] = slots[i].o, k = i - pos.v, ak = Math.abs(k), near = 1 - clamp(ak), me = i === front, en = o.gone ? 1 : o.enter.v;   // the one that flew off for its game stays away: closing must not pull it back down
-    const fx = F.x + Math.sign(k) * (1 - Math.exp(-ak * 1.5)) * W * .66, fR = F.R * mix(.5, o.i === 2 ? 1.1 : 1, ease(near)), arc = me ? Math.sin(p1 * Math.PI) : 0, bob = Math.sin(t * .9 + i * 1.7) * still;
+    const F = Fs[i], [sx, gy, gR] = slots[i].o, gx = sx + offX(i), k = i - pos.v, ak = Math.abs(k), near = 1 - clamp(ak), me = i === front, en = o.gone ? 1 : o.enter.v;   // the one that flew off for its game stays away: closing must not pull it back down
+    const fx = F.x + Math.sign(k) * (1 - Math.exp(-ak * 1.5)) * W * .66, fR = F.R * mix(.5, o.i === 2 ? 1.1 : o.i === 4 ? 1.2 : 1, ease(near)), arc = me ? Math.sin(p1 * Math.PI) : 0, bob = Math.sin(t * .9 + i * 1.7) * still;
     const R = Math.max(1, mix(gR, fR, p) * (1 + o.press.v * .045) * o.pulse.v * mix(.6, 1, clamp(en, 0, 1.1)) * (me ? 1 : 1 - Math.sin(p1 * Math.PI) * .6));
     const x = mix(gx, fx, p) + lx * mix(5, 9, p1) + o.tx.v * 5, y = mix(gy, F.y + (1 - near) * F.R * .1, p) + ly * mix(5, 7, p1) + o.ty.v * 5 + bob * mix(1.3, 3.2, p1) - arc * 12 + (1 - en) * mix(150, H * .8, p1) + o.up.v;
     const z = R + o.press.v * 34 + arc * 70 + o.z.v - (1 - near) * 160 * p1; o.R = R;
@@ -492,6 +542,8 @@ function objects(t, p, p1, d, lx, ly, still, front) {
     sh.material.opacity = clamp(en) * gone * mix(mix(.42, .8, d) - high * .16, mix(.34, .95, d) * near, p1); sh.material.color.copy(shL).lerp(shD, d);
   });
   glint.v = Math.min(glint.v, 2.2); world.throwLight(O[1].it, O[1].R, clamp(glint.v * .8 + (1 - clamp(Math.abs(dg - pos.v) * 1.6)) * p1 * .75) * clamp(O[1].enter.v), d > .5);
+  const kg = G.findIndex(g => g.id === 'karaoke'), vo = clamp(voice.v * .9 + (1 - clamp(Math.abs(kg - pos.v) * 1.6)) * p1 * (.42 + .16 * Math.sin(t * 5.2) * still)); voice.v = Math.min(voice.v, 1.6);
+  O[4].it.loud(clamp(vo + .08)); world.hum(O[4].it, O[4].R, vo * clamp(O[4].enter.v), t * (still || .0001) + .4, d > .5);
   world.draw();
 }
 function step(dt, t) { if (calm.matches) for (const s of springs) if (!s.held) s.set(s.to); const n = Math.max(1, Math.ceil(dt / .004)); for (let k = 0; k < n; k++) physics(dt / n); if (slots.length) paint(t); }
@@ -505,9 +557,16 @@ function frame(ms) {
   step(Math.min(.05, gap), t); if (canvas.style.visibility) canvas.style.visibility = '';
 }
 
+// a game counts as played after 10 seconds in it, however it was started, so a wrong tap doesn't move your cards
+const IN = [['karaoke', 'karaoke'], ['dance', 'dance'], ['game', 'cards'], ['poolgo', 'pool']];
+function watch() {
+  let id = null, from = 0, t = 0; const count = () => write('cmp_hub_plays', addPlay(plays(read('cmp_beta_together_' + charId(), {}).events), id));
+  new MutationObserver(() => { const now = IN.find(([c]) => document.body.classList.contains(c))?.[1] || null; if (now === id) return; clearTimeout(t); if (id && Date.now() - from > 1e4) count(); id = now; from = Date.now(); if (id) t = setTimeout(count, 1e4); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+}
+
 function install() {
   if (!document.querySelector('#gplay')) return setTimeout(install, 300);
-  build(); upgradeButton();
+  build(); upgradeButton(); watch();
   // The badge opens this menu instead of the small one; the small one stays as the way games are started.
   document.addEventListener('click', e => {
     if (!e.target.closest?.('#gplay')) return;

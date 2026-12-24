@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.17 · Last Two
+- Games menu: before you play anything that day, all games are on one screen. The big one is a game you never tried, or else your last one.
+- Once you played, your two latest games share the big place, the latest in front. Swipe it sideways for the other one. The rest are the small cards. The next day it starts over.
+- A game counts after 10 seconds in it, however it was started, so a wrong tap doesn't move your cards. On the first day the menu already knows what you played today. The order never changes while the menu is open.
+- Karaoke has its place and its own 3D microphone, but stays hidden until the game is there. It plugs in with `window.__hubKaraoke = { open(), card() }`, described at the top of beta/game-hub.js. V6.13.16 (the karaoke branch) is not part of this version.
+- Branch: beta-v6.13.17-last-two. To go back: V6.13.15.
+
 ## V6.13.15 · Sing Along
 - Dance Floor, song picker: a Sing button next to Dance, on your own songs. She learns the song once in the background (the button shows how far she is), then a tap lets her sing it in her own voice over its music, with her mouth on the words. Tap again, swipe away or press Dance to stop.
 - The hook comes first, after about ten minutes, and can be heard with its music right away. The whole song (up to half an hour) replaces it by itself; the app may be closed meanwhile.

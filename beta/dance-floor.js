@@ -16,7 +16,7 @@
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
 import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61320';
-import { create as karaoke } from './karaoke.js?v=61321';
+import { create as karaoke } from './karaoke.js?v=61322';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mm = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => mm.matches;
@@ -88,6 +88,11 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 #rhpick .df-cv canvas,#rhpick .df-cv .df-sh,#rhpick .df-cv u{position:absolute;inset:0;width:100%;height:100%;border-radius:17px}
 #rhpick .df-cv::after{content:"";position:absolute;inset:0;border-radius:17px;box-shadow:inset 0 0 0 .75px rgba(255,255,255,.26),inset 0 1px 0 rgba(255,255,255,.35)}#rhpick .df-flow:focus-visible .df-cv::after{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}
 #rhpick .df-cv u{background:#07060c;opacity:0}#rhpick .df-cv .df-bk{display:none}#rhpick .df-cv.turned .df-bk{display:block}#rhpick .df-cv.turned :is(.df-plus,.df-load){visibility:hidden}
+#rhpick .df-cv :is(.df-lit,.df-knows){position:absolute;pointer-events:none;opacity:0;transition:opacity .6s}#rhpick .df-cv.turned :is(.df-lit,.df-knows){visibility:hidden}
+#rhpick .df-lit{inset:0;border-radius:17px;box-shadow:inset 0 0 0 1.5px var(--l),inset 0 0 14px -2px var(--l),0 0 20px -3px var(--l);background:radial-gradient(56% 40% at var(--lx,50%) 20%,color-mix(in srgb,var(--l) 26%,transparent),transparent)}#rhpick .knows .df-lit{opacity:.85}
+#rhpick .df-knows{left:var(--lx,50%);top:20.5%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%}#rhpick :is(.knows,.learns) .df-knows{opacity:1}#rhpick .knows .df-knows{background:var(--l);box-shadow:0 0 0 3px color-mix(in srgb,var(--l) 24%,transparent),0 0 20px 3px var(--l)}#rhpick .learns .df-knows{background:rgba(10,8,18,.72)}
+#rhpick .df-knows svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round}#rhpick .df-knows g{stroke:#0c0a12;stroke-width:1.9}#rhpick .df-knows rect{fill:#0c0a12;stroke:none}#rhpick .learns .df-knows g{stroke:#fff;opacity:.75}#rhpick .learns .df-knows rect{fill:#fff}
+#rhpick .df-knows circle{stroke-width:2.2;opacity:0}#rhpick .learns .df-knows .t{stroke:rgba(255,255,255,.22);opacity:1}#rhpick .learns .df-knows .p{stroke:var(--l);opacity:1;stroke-dasharray:var(--lp,4) 100;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dasharray 1s linear}
 #rhpick .df-cv .df-sh{opacity:0;background:linear-gradient(112deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.32) 50%,rgba(255,255,255,0) 62%) 50% 0/300% 100% no-repeat}
 #rhpick .df-cv .df-plus{position:absolute;left:45%;top:34.5%;width:10%;height:10%;stroke:#fff;stroke-width:3;stroke-linecap:round;fill:none}
 #rhpick .df-cv .df-load{position:absolute;inset:0;transform:rotate(-90deg);transform-origin:50% 39.5%;fill:none;stroke:#fff;stroke-width:1.1;stroke-linecap:round;transition:opacity .3s}#rhpick .df-load circle{stroke-dasharray:54.1;stroke-dashoffset:54.1;transition:stroke-dashoffset 11s cubic-bezier(.1,.7,.3,1)}#rhpick .hearing .df-load circle{stroke-dashoffset:5}#rhpick .heard .df-load circle{stroke-dashoffset:0;transition:stroke-dashoffset .3s ease-out}#rhpick .open .df-load{opacity:0}
@@ -174,7 +179,7 @@ export function create(ctx) {
     r.append(file);
     n.end.innerHTML = `<div class="df-intro" aria-hidden="true"><div class="df-wash"></div><div class="df-halo"></div><div class="df-sleeve"><canvas class="df-under"></canvas><div class="df-disc"><canvas></canvas><i></i></div><div class="df-front"><canvas></canvas><b></b></div></div></div><button class="df-photo" aria-label="See the whole photo"><canvas class="df-plain"></canvas><canvas class="df-styled"></canvas></button><div class="df-flash"></div><div class="df-card"><div class="df-head"><div class="df-grade"></div><div class="df-score"><span class="df-tag"></span><b>0</b><span class="df-of"></span></div></div><p class="rsay"></p><div class="df-hits"></div><div class="df-nums"></div><div class="df-bests"></div><button class="df-cta" data-a="again">Dance again</button><div class="df-two"><button data-a="songs">Songs</button><button data-a="done">Done</button></div></div>`;
     E = { root: r, end: n.end, file, glow: g, fl: $(r, '.df-flow'), info: $(r, '.df-info'), dim: $(r, '.df-dim'), pool: $(r, '.df-pool'), ring: $(r, '.df-ring'), bin: $(r, '.df-bin'), ask: $(r, '.df-ask'), fx: $(r, '.df-fx'), mic: $(r, '.df-mic'), key: $(r, '.df-key'), learn: $(r, '.df-learn') };
-    wire(); S.on(() => { shown = ''; info(); }, (uid, why) => ctx.toast(why, 5000)); return E;
+    wire(); S.on(() => { shown = ''; lamps(); info(); }, (uid, why) => ctx.toast(why, 5000)); return E;
   }
 
   /* ---------- one cover ---------- */
@@ -194,7 +199,7 @@ export function create(ctx) {
   }
   function make(s) {
     const e = document.createElement('div'), r = document.createElement('div'); e.className = 'df-cv'; r.className = 'df-rf'; e.setAttribute('role', 'option'); e.setAttribute('aria-label', s.title);
-    e.innerHTML = `<canvas class="a" width="1" height="1"></canvas>${s.add ? '<svg class="df-plus" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9v22M9 20h22"/></svg>' : ''}<canvas class="df-bk" width="1" height="1"></canvas><div class="df-sh"></div><u></u>`; r.innerHTML = '<canvas width="1" height="1"></canvas>';
+    e.innerHTML = `<canvas class="a" width="1" height="1"></canvas>${s.add ? '<svg class="df-plus" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9v22M9 20h22"/></svg>' : ''}<canvas class="df-bk" width="1" height="1"></canvas><div class="df-sh"></div><u></u><i class="df-lit" aria-hidden="true"></i><i class="df-knows" aria-hidden="true"><svg viewBox="0 0 32 32"><circle class="t" cx="16" cy="16" r="14"/><circle class="p" cx="16" cy="16" r="14" pathLength="100"/><g><rect x="13.200" y="8.500" width="5.600" height="9.400" rx="2.800"/><path d="M10.300 15.600a5.700 5.700 0 0 0 11.400 0M16 21.300v2.300"/></g></svg></i>`; r.innerHTML = '<canvas width="1" height="1"></canvas>';
     return { s, e, r, a: $(e, '.a'), sh: $(e, '.df-sh'), u: $(e, 'u'), off: 0, v: 0, hold: 0, sc: 1, scv: 0, press: 1, spin: 0, back: false, drawn: false };
   }
   // V6.13.10: a sleeve is out of the picture until place() has given it its spot in 3D; nothing else may show one
@@ -241,6 +246,7 @@ export function create(ctx) {
       const a = clamp(o, -1, 1), far = o - a, dark = L && !m ? L.dim * .8 : 0, x = (a * 112 + far * 38) * k + (m?.x || 0) + late * W * .85 + (away && Math.abs(i - X.pos) > .5 ? Math.sign(i - X.pos) * away * away * W * .8 : 0), z = -Math.abs(a) * 150 - Math.abs(far) * 14 - late * 130, y = m?.y || 0, s = (m?.s ?? 1) * c.sc, ry = -a * 64 + (m?.rot || 0) + c.spin - late * 22, zi = m ? 200 : 100 - Math.round(Math.abs(o) * 10);
       c.e.style.transform = `${DEEP} translate3d(${x.toFixed(1)}px,${(-y).toFixed(1)}px,${(z + (m ? 70 * clamp(y / 60) : 0)).toFixed(1)}px) rotateX(${(m?.rx || 0).toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${(m?.tilt || 0).toFixed(1)}deg) scale(${s.toFixed(3)})`;
       c.e.style.zIndex = zi; c.e.style.opacity = m?.op ?? 1; c.u.style.opacity = (1 - (1 - Math.min(.5, Math.abs(o) * .32)) * (1 - dark)).toFixed(2);
+      if (c.lamp) { const g = (50 + clamp(o, -1, 1) * 36).toFixed(1); if (g !== c.lampX) { c.lampX = g; c.e.style.setProperty('--lx', g + '%'); } }
       const back = Math.cos(ry * Math.PI / 180) < 0; if (back !== c.back) { c.back = back; if (back && $(c.e, '.df-bk').width < 2) paint($(c.e, '.df-bk'), c.s, false); c.e.classList.toggle('turned', back); }
       // the floor stays the floor: when a cover goes up, its mirror image sinks away underneath and fades
       c.r.style.transform = `${look} translate3d(${x.toFixed(1)}px,${(y * .9).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${ry.toFixed(1)}deg) rotateZ(${(-(m?.tilt || 0)).toFixed(1)}deg) scale(${s.toFixed(3)})`; c.r.style.zIndex = zi - 1; c.r.style.opacity = m ? (clamp(1 - y / (CS * .42)) * (m.op ?? 1)).toFixed(3) : ((1 - dark) * come * (1 - away)).toFixed(3);
@@ -292,6 +298,13 @@ export function create(ctx) {
     const T = { new: q.hook ? ['She only knows the hook', 'Teach her the rest, then sing it together', 'Teach her the whole song'] : ['She doesn\'t know this song yet', 'She needs about 15 minutes to learn it', 'Teach her this song'], silent: ['Nobody sings in this one', 'Pick a song with a singer', 'Sing'], learning: [`${Math.round((q.p || 0) * 100)}% learned`, learning(q), 'See how far she is'], ready: ['Ready to sing', 'Take turns, then sing together', 'Sing'], singing: ['The hook', 'Tap to stop', 'Stop'], opening: ['The hook', 'One moment', 'Stop'] }[live ? 'learning' : q.s] || ['', '', 'Sing'];
     word.textContent = T[0]; cap.textContent = T[1]; go.textContent = T[2]; go.disabled = q.s === 'silent';
   }
+  // Which songs she can sing, to see while you scroll: a lit edge and a small glowing microphone. Still learning: a ring that fills.
+  function lamp(c, now = false) {
+    const q = c.s.add || c.busy || !c.s.mine ? null : S.state(c.s.song), on = !q ? '' : ['ready', 'singing', 'opening'].includes(q.s) && !q.hook ? 'knows' : q.s === 'learning' ? 'learns' : '', p = on === 'learns' ? Math.round((q.p || 0) * 100) : 0;
+    if (c.lamp !== on) { const news = on === 'knows' && c.lamp === 'learns'; c.lamp = on; c.e.classList.toggle('knows', on === 'knows'); c.e.classList.toggle('learns', on === 'learns'); c.e.style.setProperty('--l', c.s.c[2]); c.e.setAttribute('aria-label', c.s.title + (on === 'knows' ? ', she can sing it' : on === 'learns' ? ', she is learning it' : '')); if (news && !calm()) { c.scv = 1.2; $(c.e, '.df-knows').animate([{ scale: .4 }, { scale: 1.35 }, { scale: 1 }], { duration: 900, easing: 'cubic-bezier(.3,1.4,.4,1)' }); } }
+    if (on === 'learns' && c.lampP !== p) { c.lampP = p; c.e.style.setProperty('--lp', Math.max(4, p)); }
+  }
+  const lamps = () => C.forEach(c => lamp(c));
   // the Sing button: Sing, how far she is with learning it, or Stop
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>', HALT = '<rect x="7" y="7" width="10" height="10" rx="2"/>';
   let sung = '';
@@ -300,7 +313,7 @@ export function create(ctx) {
     const word = on ? 'Stop' : q.s === 'learning' || q.hook && q.p !== undefined ? 'Learning' : 'Sing'; b.classList.toggle('more', !!q.hook && q.p !== undefined && !on); if ($(b, 'span').textContent !== word) $(b, 'span').textContent = word; const pic = on ? 'halt' : 'mic'; if (b.dataset.i !== pic) { b.dataset.i = pic; $(b, 'g').innerHTML = on ? HALT : MIC; }
     b.setAttribute('aria-label', on ? 'Stop singing' : q.s === 'learning' ? `She is learning this song. ${q.text}` : `Let her sing ${c.s.title}`); sung = q.s; return q;
   }
-  const micTick = () => { const c = C[X.cur]; if (E?.root.classList.contains('on') && c && (sung === 'learning' || sung === 'singing' || E.mic.classList.contains('more'))) { const q = mic(c); if (q.s === 'learning' || q.note) $(E.info, '.df-cap').textContent = q.note || learning(q); if (kmode) kinfo(c, q, $(E.info, '[data-go]'), $(E.info, '.df-cap')); } if (E?.learn.classList.contains('on')) learnSheet(); };
+  const micTick = () => { if (E?.root.classList.contains('on')) lamps(); const c = C[X.cur]; if (E?.root.classList.contains('on') && c && (sung === 'learning' || sung === 'singing' || E.mic.classList.contains('more'))) { const q = mic(c); if (q.s === 'learning' || q.note) $(E.info, '.df-cap').textContent = q.note || learning(q); if (kmode) kinfo(c, q, $(E.info, '[data-go]'), $(E.info, '.df-cap')); } if (E?.learn.classList.contains('on')) learnSheet(); };
   const learning = q => q.near ? `${q.text}. Keep the app open` : q.text;
   function keySheet(on) { E.key.classList.toggle('on', on); if (!on) { $(E.key, 'input').value = ''; $(E.key, 'output').textContent = ''; document.activeElement?.blur?.(); } }
   // while she learns: how far she is, and that you don't have to wait here
@@ -402,7 +415,7 @@ export function create(ctx) {
     const t0 = performance.now();
     try {
       const m = await ctx.read(file, name, s => { c.step = s; if (C[X.cur] === c) info(); }), s = wrap(m); await Promise.all([loadFont(s.face), new Promise(r => setTimeout(r, Math.max(0, 1300 - (performance.now() - t0))))]);
-      c.e.classList.add('heard'); await new Promise(r => setTimeout(r, 300)); const fresh = document.createElement('canvas'); fresh.className = 'df-fresh'; c.s = s; paint(fresh, s); $(c.e, '.df-load').after(fresh); mirror(c.r.firstChild, fresh); $(c.e, '.df-bk').width = 1; c.e.setAttribute('aria-label', s.title); fresh.offsetWidth; c.e.classList.add('open'); c.scv = 1.4; c.busy = false; c.drawn = true; pending = null; washed = ''; shown = ''; if (C[X.cur] === c) info();
+      c.e.classList.add('heard'); await new Promise(r => setTimeout(r, 300)); const fresh = document.createElement('canvas'); fresh.className = 'df-fresh'; c.s = s; paint(fresh, s); $(c.e, '.df-load').after(fresh); mirror(c.r.firstChild, fresh); $(c.e, '.df-bk').width = 1; c.e.setAttribute('aria-label', s.title); fresh.offsetWidth; c.e.classList.add('open'); c.scv = 1.4; c.busy = false; c.drawn = true; pending = null; lamp(c); washed = ''; shown = ''; if (C[X.cur] === c) info();
       setTimeout(() => { c.a.remove(); $(c.e, '.df-load')?.remove(); fresh.className = 'a'; c.a = fresh; c.e.classList.remove('open', 'hearing', 'heard'); }, 950);
     } catch (e) {
       console.warn(e); pending = null; const at = C.indexOf(c); if (at >= 0) { C.splice(at, 1); c.e.remove(); c.r.remove(); X.n = C.length; plus.off = 1; X.pos = X.target = Math.min(X.target, C.length - 1); X.cur = -1; shown = ''; }
@@ -415,7 +428,7 @@ export function create(ctx) {
   function open() {
     mount(); E.root.classList.toggle('kara', kmode); $(E.root, '.df-bar p').textContent = kmode ? 'Karaoke' : 'Dance Floor'; E.end.classList.remove('on', 'wide'); L = P = null; starting = false; away = 0; build = held = even = 0; E.root.classList.remove('asking', 'lifting', 'going'); E.root.classList.add('arriving'); C.forEach(tuck);
     if (!pending) { C.forEach(c => { free(c); c.e.remove(); c.r.remove(); }); C = []; const all = ctx.songs().filter(s => !kmode || s.user).map(wrap); [...all, ADD].forEach((s, i) => put(make(s), i)); X.pos = X.target = clamp(kmode ? kcur : ctx.cur(), 0, all.length); }
-    X.vel = 0; X.cur = -1; X.drag = false; shown = ''; washed = ''; const near = C[Math.round(X.pos)].s;
+    lamps(); X.vel = 0; X.cur = -1; X.drag = false; shown = ''; washed = ''; const near = C[Math.round(X.pos)].s;
     A().setStage(true, near.c[0], 'spotlight'); if (A().framing !== 'full' && !document.body.classList.contains('dance')) mine = A().framing; else if (!document.body.classList.contains('dance')) mine = 'full'; A().setFraming('full'); document.body.classList.add('dancepick'); E.root.classList.add('on'); E.glow.classList.add('on'); layout(); last = 0;
     // the sleeves are drawn as soon as their lettering is there (or without waiting longer than a moment)
     const faces = [...new Set(C.map(c => c.s.face))].map(loadFont), all = Promise.all(faces); let early = false; const go = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };

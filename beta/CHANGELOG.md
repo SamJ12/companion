@@ -2,10 +2,17 @@
 
 Newest first. Every release gets a line here, and its branch.
 
-## Next version · Curtain Call for two (not released, number follows)
+## V6.13.22 · Take a Bow
 - Karaoke, the end of a song: the last note rings out while she comes to a stop, the microphone goes down, the camera opens up and she takes a bow with confetti. As she rises it comes close again, she looks at you and says her line. Tap to skip it.
 - She no longer dances without music: before the song, while paused and afterwards she stands relaxed, the microphone at her side.
-- Branch: karaoke-ending.
+- Song covers, in Karaoke and on the Dance Floor: a song she can sing has a lit edge in its own colour and a small glowing microphone that glides across the cover as you scroll, so you see it on the covers at the sides too. A song she is learning shows a ring that fills up.
+- Branch: beta-v6.13.22-take-a-bow. To go back: V6.13.21.
+
+## V6.13.21 · Fly Home
+- Games menu, closing: the cards fade and the objects glide in a gentle curve into the games badge, getting smaller on the way. The badge takes them in with one soft pulse. Under a second, and the app can be used meanwhile. Starting a game is unchanged.
+- With Reduce Motion, and on wide screens where the badge is outside the menu, it closes as before.
+- Branch: beta-v6.13.21-fly-home. To go back: V6.13.20.
+
 
 ## V6.13.20 · Many Hands
 - Fixed: on GitHub's free private machines learning a song always broke off after the hook, because one machine alone ran out of memory. Now the song is split up and every piece of about 12 seconds has a machine of its own, all at the same time. The whole song comes at once, much sooner; the separate hook is gone.

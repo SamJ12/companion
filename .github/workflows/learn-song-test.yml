@@ -40,9 +40,9 @@ jobs:
       - name: Install
         run: bash tools/sing/setup.sh
         env: { EXTRA: gtts }
-      - name: Every part in its own language
-        run: taskset -c 0,1 /tmp/v/bin/python tools/sing/testwords.py
       - name: Only the lyrics of a song she knows
         run: |
           mkdir -p /tmp/t; /tmp/v/bin/python tools/sing/testsong.py "/tmp/seed-vc/examples/source/Wiz Khalifa,Charlie Puth - See You Again [vocals]_[cut_28sec].wav" /tmp/t/a.wav 3
           sudo systemd-run --scope -q -p MemoryMax=6800M -p MemorySwapMax=2G --uid=$(id -u) --setenv=HF_HOME=$HF_HOME --setenv=HOME=$HOME --setenv=MALLOC_ARENA_MAX=2 taskset -c 0,1 /tmp/v/bin/python tools/sing/sing.py again --song /tmp/t/a.wav --work /tmp/w --out /tmp/t/a && /tmp/v/bin/python -c "import json; j = json.load(open('/tmp/t/a/song.json')); print(j['part'], j['lyrics'], j['dur'], len(j['words']), 'words'); assert len(j['words']) > 20"
+      - name: Every part in its own language
+        run: taskset -c 0,1 /tmp/v/bin/python tools/sing/testwords.py

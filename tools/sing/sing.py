@@ -141,6 +141,7 @@ def words(voice, parts=None, model='openai/whisper-small'):
     import librosa, torch
     from transformers import pipeline
     asr = pipeline('automatic-speech-recognition', model, torch_dtype=torch.float32)
+    ear = asr.model.get_encoder(); hear = ear.forward; ear.forward = lambda *x, **k: hear(*x, **{**k, 'output_attentions': False})   # word times need the notes of the writing half only; those of the listening half fill 6 GB
     x16 = librosa.resample(voice, orig_sr=SR, target_sr=16000); out = []; to = lambda n: int(n * 16000 / SR); spots = windows(parts or phrases(voice, 10), 10)
     if not spots: return out
     try:

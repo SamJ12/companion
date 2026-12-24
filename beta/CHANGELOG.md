@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.13 · Pose For All
+- Pose test works with other characters too: she is measured first, then her seat, hands, cue and the camera are fitted to her size.
+- The button shows for characters marked "This character is an adult (18+)", and for Lucia. Never for the sample character.
+- Branch: beta-v6.13.13-pose-for-all. To go back: V6.13.12.
+
 ## V6.13.12 · Pose Test
 - Pool Night, only to look at: a "Pose test" button on the title screen. She sits on the edge of the table, legs crossed, leaning on one hand, the cue held lightly in the other. The camera drifts slowly round her, comes closer and goes back. One button switches between colour and black and white, Back returns to the title.
 - She breathes, blinks, looks at you, and her upper foot swings a little.

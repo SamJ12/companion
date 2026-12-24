@@ -370,7 +370,7 @@ $('#start').onclick = () => { host?.music?.start?.(); unlock(); play('cue', 4); 
 $('#again').onclick = () => { unlock(); $('#end').hidden = true; newFrame(next); };
 document.querySelectorAll('.hername').forEach(e => e.textContent = NAME);
 function startMatch(go) { document.body.classList.remove('title'); setTimeout(go, still ? 0 : 420); }   // colour floods in, then the first shot
-function title() { unpose(); runId++; wait = []; phase = 'menu'; herShot = null; sheet(false); balls = P.rack(); her.relax(); her.hold = 1; her.play('idle_default', true); her.warp(-OX - .36, .32); her.yaw = PI / 2; $('#end').hidden = true; cine = 'menu'; target(); snap(); for (const m of [gMain, gObj, gCue, ghost]) m.visible = false; document.body.classList.add('title'); T = 0; hud(); $('#pose').hidden = !perch.fits(her); }
+function title() { unpose(); runId++; wait = []; phase = 'menu'; herShot = null; sheet(false); balls = P.rack(); her.relax(); her.hold = 1; her.play('idle_default', true); her.warp(-OX - .36, .32); her.yaw = PI / 2; $('#end').hidden = true; cine = 'menu'; target(); snap(); for (const m of [gMain, gObj, gCue, ghost]) m.visible = false; document.body.classList.add('title'); T = 0; hud(); $('#pose').hidden = !perch.fits(her, host?.adult?.()); }
 // Pose test: a button on the title screen shows her sitting on the table, with a slow camera. Only to look at; the way back is the title.
 const unpose = () => { document.body.classList.remove('posing', 'noirpose'); if (perch.on) { perch.leave(her); her.play('idle_default', true, true); } };
 $('#pose').onclick = () => { $('#pose').blur(); fade(() => { try { perch.enter(her); } catch { return; } perch.lay(balls); $('#poselook').textContent = 'Black and white'; document.body.classList.remove('title'); document.body.classList.add('posing'); T = 0; target(); snap(); }); };
@@ -426,7 +426,7 @@ Object.assign(orbit, home()); Object.assign(seenO, orbit); target(); snap(); hud
 const ready = (async () => {
   try {
     const src = S3.TRIES > 1 ? null : await host?.model?.(), tools = window.__poolTools || null, sample = host?.sample || 'shibu.glb';
-    try { await her.load(src || sample, tools, host?.wear?.()); } catch (e) { if (!src) throw e; console.warn('her model did not load, using the sample', e); await her.load(sample, tools); }
+    try { her.sample = !src; await her.load(src || sample, tools, host?.wear?.()); } catch (e) { if (!src) throw e; her.sample = true; console.warn('her model did not load, using the sample', e); await her.load(sample, tools); }
     await her.loadMoves(host?.moves || 'clips/moves.json'); await her.loadTakes((host?.moves || 'clips/moves.json').replace('moves.json', 'takes.json')); await her.loadClips(host?.clips || 'clips/', ['idle_default']); her.loadClips(host?.clips || 'clips/', ['hiphop', 'defeated']);
   } catch (e) { console.warn('character did not load', e); }
   setTimeout(S3.settled, 12000);

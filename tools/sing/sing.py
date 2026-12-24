@@ -121,7 +121,7 @@ def tongues(asr, x16, spots):
     k = int(best.argmax()); way = [k]
     for b in reversed(back): way.append(int(b[way[-1]]))
     way = [names[able[k]] for k in way[::-1]]; main = max(set(way), key=lambda n: sum(s for s, w in zip(secs, way) if w == n))
-    return way, main, [names[int(p.argmax())] + f' {np.exp(p.max()):.2f}' for p in P]
+    return way, main, [(names[int(p.argmax())], float(np.exp(p.max()))) for p in P]
 
 
 def certain(asr, x, lang):
@@ -140,16 +140,16 @@ def words(voice, parts=None, model='openai/whisper-small'):
     never translated. Without it her mouth follows the sound alone, so a failure here is not fatal."""
     import librosa, torch
     from transformers import pipeline
-    asr = pipeline('automatic-speech-recognition', model, torch_dtype=torch.float32)
+    asr = pipeline('automatic-speech-recognition', model, torch_dtype=torch.float32, model_kwargs={'low_cpu_mem_usage': True})
     x16 = librosa.resample(voice, orig_sr=SR, target_sr=16000); out = []; to = lambda n: int(n * 16000 / SR); spots = windows(parts or phrases(voice, 10), 10)
     if not spots: return out
     try:
-        way, main, heard = tongues(asr, x16, [(max(0, to(a) - 4000), to(b) + 4000) for a, b in spots]); log('languages:', ' | '.join(f'{a / SR:.0f}s {w} ({h})' for (a, b), w, h in zip(spots, way, heard)))
+        way, main, heard = tongues(asr, x16, [(max(0, to(a) - 4000), to(b) + 4000) for a, b in spots]); log('languages:', ' | '.join(f'{a / SR:.0f}s {w} ({h[0]} {h[1]:.2f})' for (a, b), w, h in zip(spots, way, heard)))
         i = 0
-        while i < len(way):   # a part in another language than most of the song: it has to read better that way too
+        while i < len(way):   # a part that may be in another language than most of the song: if that is not clear, it has to read better that way too
             j = i
             while j < len(way) and way[j] == way[i]: j += 1
-            if way[i] != main:
+            if way[i] != main and not all(l == way[i] and p > .85 for l, p in heard[i:j]):
                 bit = x16[to(spots[i][0]):min(to(spots[j - 1][1]), to(spots[i][0]) + 28 * 16000)]; own, usual = certain(asr, bit, way[i]), certain(asr, bit, main); log(f'{spots[i][0] / SR:.0f}s: {way[i]} {own:.2f}, {main} {usual:.2f}')
                 if usual > own + .12: way[i:j] = [main] * (j - i)
             i = j
@@ -164,6 +164,7 @@ def words(voice, parts=None, model='openai/whisper-small'):
             s, e = c['timestamp']; w = c['text'].strip()
             if s is None or not w: continue
             e = min(e if e is not None else s + .4, (b - a) / SR); s = min(s, e)
+            if out and w[0] in "'’" and not c['text'].startswith(' '): out[-1][0] = (out[-1][0] + w)[:40]; out[-1][2] = round(a / SR + max(e, s + .04), 3); continue   # jusqu + 'au
             out.append([w[:40], round(a / SR + s, 3), round(a / SR + max(e, s + .04), 3)])
     return out
 
@@ -204,15 +205,21 @@ def prep(song_file, voice_file, seed_vc, W, piece=12):
     json.dump({'n': len(song), 'octave': octave, 'peak': float(peak), 'goes': [[[int(a), int(b)] for a, b in g] for g in goes]}, open(f'{W}/plan.json', 'w')); return len(goes)
 
 
-def again(song_file, W, out):
-    """A song she already sings, but whose words have to be heard again: only the singer is taken out and listened to."""
+def singer(song_file, W):
+    """Only the singer, for listening to the words again."""
     import soundfile as sf
     song, sr = sf.read(song_file, always_2d=True, dtype='float32'); song = song[:, :2] if song.shape[1] > 1 else np.repeat(song, 2, 1)
     if sr != SR or not np.isfinite(song).all(): raise Known('bad-audio')
-    mono = split(song)[1].mean(1); lean(); os.makedirs(W, exist_ok=True); sf.write(f'{W}/singer.flac', np.clip(mono, -1, 1), SR, subtype='PCM_24'); n = len(song) / SR; del song, mono; lean(); lyrics(W, W)
-    os.makedirs(out, exist_ok=True); w = json.load(open(f'{W}/words.json'))
+    os.makedirs(W, exist_ok=True); sf.write(f'{W}/singer.flac', np.clip(split(song)[1].mean(1), -1, 1), SR, subtype='PCM_24'); log('singer;', memory())
+
+
+def again(song_file, W, out):
+    """A song she already sings, but whose words have to be heard again. Splitting and listening are two programs, one after the other: together they need more memory than a free private machine has."""
+    import soundfile as sf
+    for what in (['singer', '--song', song_file, '--work', W], ['lyrics', '--work', W, '--out', W]): subprocess.run([sys.executable, __file__, *what], check=True)
+    os.makedirs(out, exist_ok=True); w = json.load(open(f'{W}/words.json')); n = sf.info(song_file)
     if not w: raise RuntimeError('no words')
-    json.dump({'v': 2, 'part': 'words', 'lyrics': LYRICS, 'dur': n, 'words': w}, open(f'{out}/song.json', 'w')); log(f'done, {len(w)} words')
+    json.dump({'v': 2, 'part': 'words', 'lyrics': LYRICS, 'dur': n.frames / n.samplerate, 'words': w}, open(f'{out}/song.json', 'w')); log(f'done, {len(w)} words')
 
 
 X = int(.03 * SR)
@@ -255,13 +262,14 @@ def finish(W, got, out, seed_vc):
 
 
 if __name__ == '__main__':
-    p = argparse.ArgumentParser(); p.add_argument('what', choices=['prep', 'part', 'lyrics', 'finish', 'all', 'again'])
+    p = argparse.ArgumentParser(); p.add_argument('what', choices=['prep', 'part', 'lyrics', 'finish', 'all', 'singer', 'again'])
     for k in ('song', 'voice', 'seed-vc', 'work', 'got', 'out'): p.add_argument('--' + k)
     p.add_argument('--n', type=int); p.add_argument('--steps', type=int, default=14); a = p.parse_args(); sv = a.__dict__['seed_vc']
     try:
         if a.what in ('prep', 'all'):
             n = prep(a.song, a.voice, sv, a.work); log(n, 'pieces')
             if os.environ.get('GITHUB_OUTPUT') and a.what == 'prep': open(os.environ['GITHUB_OUTPUT'], 'a').write(f'parts={json.dumps(list(range(n)))}\n')
+        if a.what == 'singer': singer(a.song, a.work)
         if a.what == 'again': again(a.song, a.work, a.out)
         if a.what == 'part': part(a.work, [a.n], sv, a.out, a.steps)
         if a.what == 'lyrics': lyrics(a.work, a.out)

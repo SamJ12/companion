@@ -1,7 +1,7 @@
 // Karaoke: reading the song (karaoke-score.js)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clean, lines, verses, turns, alike, duet, reword, partAt, lineAt, countIn } from '../karaoke-score.js';
+import { clean, lines, verses, turns, alike, duet, reword, toLeft, partAt, lineAt, countIn } from '../karaoke-score.js';
 // an invented song: each line gets a time, words are spread over it
 const SONG = [['Paper boats are drifting slowly', 2, 5], ['Down the river to the sea', 5.4, 8.2], ['I have written you a letter', 8.8, 11.6], ['Maybe it comes back to me', 12, 14.8],
   ['Lanterns hanging in the window', 17, 20], ['Someone hums a broken tune', 20.3, 23], ['I was never good at waiting', 23.5, 26.4], ['But I waited for the moon', 26.8, 29.6],
@@ -27,3 +27,8 @@ test('nonsense from the machine does not get in', () => {
   assert.equal(duet({ words: [['la', 1, 2]], phrases: [] }), null); assert.equal(duet({ words: [], phrases: [] }), null); assert.equal(duet({ phrases: [] }), null);
 });
 test('a corrected line keeps its place', () => { const D = duet(rec), a = reword(D.lines[0], 'Paper goats are drifting slowly'); assert.equal(a.words[1].t, 'goats'); assert.equal(a.words[1].a, D.lines[0].words[1].a); const b = reword(D.lines[0], 'Paper  boats go'); assert.equal(b.words.length, 3); assert.equal(b.words[0].a, D.lines[0].a); assert.ok(Math.abs(b.words[2].b - D.lines[0].b) < 1e-9); const E = duet(rec, { own: { lines: { 0: 'New words here' }, who: { 1: 'both' } } }); assert.equal(E.lines[0].text, 'New words here'); assert.equal(E.lines.length, D.lines.length); assert.equal(E.parts[1].who, 'both'); });
+test('lyrics stay the way their own language is written', () => {
+  const say = l => l.map((t, i) => ({ t, a: i * .5, b: i * .5 + .4 })), text = l => lines(say(l)).map(x => x.text).join('|');
+  assert.equal(text(['君', 'の', '名', 'は']), '君の名は'); assert.equal(text(['君', 'と', 'dance', 'tonight']), '君と dance tonight'); assert.equal(text(['Tu', 'me', 'manques']), 'Tu me manques');
+  assert.ok(toLeft('يا حبيبي')); assert.ok(!toLeft('Hold me closer')); const l = reword(lines(say(['君', 'の', '名', 'は']))[0], '君の夢は'); assert.equal(l.words.length, 4); assert.equal(l.text, '君の夢は');
+});

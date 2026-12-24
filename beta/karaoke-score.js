@@ -5,6 +5,12 @@ const plain = s => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N} ]/gu,
 export const LEAST = 10;   // fewer words than this is no karaoke
 const wide = s => { let n = 0; for (const c of s) n += /[\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(c) ? 1.8 : 1; return n; };
 
+// Words are written the way their own language does it: Japanese, Chinese and Thai have no spaces, Arabic and Hebrew run to the left.
+const SOLID = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/;
+export const space = (a, b) => a && b && !(SOLID.test(a.at(-1)) && SOLID.test(b[0])) ? ' ' : '';
+export const glue = ws => ws.reduce((s, w) => s + space(s, w) + w, '');
+export const toLeft = s => (s.match(/[\u0590-\u08ff\ufb1d-\ufefc]/g) || []).length > (s.match(/\p{L}/gu) || []).length / 2;
+
 // What the machine heard, made safe: in order, no overlaps, nothing invented in the silence (Whisper likes to thank its viewers).
 export function clean(words, phrases = []) {
   const out = []; let end = -1;
@@ -30,11 +36,11 @@ export function lines(words, room = 27) {
   const len = words.map(w => wide(w.t) + 1), sum = [0]; for (const l of len) sum.push(sum.at(-1) + l);
   const cost = (i, j) => {
     const L = sum[j] - sum[i] - 1, next = words[j], last = words[j - 1]; let c = 1.6 + ((L - room * .78) / (room * .5)) ** 2 + (L > room * 1.35 && j - i > 1 ? (L - room * 1.35) * 1.5 : 0);
-    for (let k = i + 1; k < j; k++) { const g = words[k].a - words[k - 1].b; if (g > .45) c += Math.min(9, g * 7); }   // no silence inside a line
+    for (let k = i + 1; k < j; k++) { const g = words[k].a - words[k - 1].b; if (g > .45) c += Math.min(9, g * 7); if (toLeft(words[k].t) !== toLeft(words[k - 1].t)) c += 6; }   // no silence inside a line
     if (next) { const g = next.a - last.b; c -= Math.min(2.2, g * 3.2); if (/[.,!?;:…]$/.test(last.t)) c -= 1; if (/^\p{Lu}/u.test(next.t) && !/^I('|$)/.test(next.t)) c -= .9; if (/^(a|an|the|to|of|my|your|in|on|and|i|der|die|das|und|le|la|el|de)$/i.test(last.t)) c += 1.3; }
     return c;
   };
-  return cut(words.length, cost, 14).map(([i, j]) => ({ words: words.slice(i, j).map(w => ({ ...w })), a: words[i].a, b: words[j - 1].b, text: words.slice(i, j).map(w => w.t).join(' ') }));
+  return cut(words.length, cost, 14).map(([i, j]) => ({ words: words.slice(i, j).map(w => ({ ...w })), a: words[i].a, b: words[j - 1].b, text: glue(words.slice(i, j).map(w => w.t)) }));
 }
 
 export function verses(ls) {
@@ -64,9 +70,9 @@ export function turns(vs, first = 'her') {
 
 // New words for a line somebody corrected. Same number of words: every word keeps its time. Otherwise by length.
 export function reword(line, text) {
-  const t = text.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean).slice(0, 20), old = line.words; if (!t.length) return line;
-  if (t.length === old.length) return { ...line, text: t.join(' '), words: old.map((w, i) => ({ ...w, t: t[i] })) };
-  const sum = t.reduce((s, w) => s + wide(w) + 1, 0), d = line.b - line.a; let a = line.a; return { ...line, text: t.join(' '), words: t.map((w, i) => { const b = i === t.length - 1 ? line.b : a + d * (wide(w) + 1) / sum, r = { t: w, a, b }; a = b; return r; }) };
+  const t = text.replace(/\s+/g, ' ').trim().split(' ').flatMap(w => SOLID.test(w) ? [...w] : [w]).filter(Boolean).slice(0, 40), old = line.words; if (!t.length) return line;
+  if (t.length === old.length) return { ...line, text: glue(t), words: old.map((w, i) => ({ ...w, t: t[i] })) };
+  const sum = t.reduce((s, w) => s + wide(w) + 1, 0), d = line.b - line.a; let a = line.a; return { ...line, text: glue(t), words: t.map((w, i) => { const b = i === t.length - 1 ? line.b : a + d * (wide(w) + 1) / sum, r = { t: w, a, b }; a = b; return r; }) };
 }
 
 // The whole duet. `own`: what the user changed, { lines: { [i]: text }, who: { [verse]: 'her' | 'you' | 'both' } }

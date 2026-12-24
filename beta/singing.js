@@ -9,7 +9,7 @@
 import { records } from './storage.js?v=535';
 import { score, pose } from './articulation.js';
 
-const API = 'https://api.github.com', REPO = 'companion-songs', FILE = '.github/workflows/sing.yml', DB = 'settings/singing', SR = 44100, LIMIT = 75 * 60e3;
+const API = 'https://api.github.com', REPO = 'companion-songs', FILE = '.github/workflows/sing.yml', DB = 'settings/singing', SR = 44100, LIMIT = 75 * 60e3, LYRICS = 2;   // LYRICS as in sing.py; 2: every part in the language it is sung in
 export const KEY_URL = 'https://github.com/settings/personal-access-tokens/new?name=Companion+songs&description=Lets+Companion+teach+her+your+songs&expires_in=366&contents=write&actions=write&workflows=write';
 export const REPO_URL = `https://github.com/new?name=${REPO}&visibility=private&description=Songs+she+is+learning`;
 const WORKFLOW = `name: Learn a song
@@ -70,8 +70,8 @@ export function steps(jobs) {
 }
 /* ---------- everything else needs the app ---------- */
 export function create({ db, voice, avatar, unlock, quiet, music }) {
-  let data = { key: '', owner: '', branch: '', jobs: {}, have: {} }, listen = () => { }, line = Promise.resolve(), timer = 0, checking = false;
-  const loaded = records('readonly', s => s.get(DB)).then(d => { if (d && typeof d === 'object') data = { ...data, ...d }; for (const [k, j] of Object.entries(data.jobs)) if (!j.sent) delete data.jobs[k]; if (Object.keys(data.jobs).length) later(2000); listen(); }).catch(() => { });
+  let data = { key: '', owner: '', branch: '', jobs: {}, have: {}, heard: {} }, listen = () => { }, line = Promise.resolve(), timer = 0, checking = false;
+  const loaded = records('readonly', s => s.get(DB)).then(d => { if (d && typeof d === 'object') data = { ...data, ...d }; for (const [k, j] of Object.entries(data.jobs)) if (!j.sent) delete data.jobs[k]; if (Object.keys(data.jobs).length) later(2000); listen(); setTimeout(relisten, 9000); }).catch(() => { });
   const save = () => records('readwrite', s => s.put(data, DB)).catch(() => { });
   const put = (k, v) => records('readwrite', s => s.put(v, k)), del = k => records('readwrite', s => s.delete(k)).catch(() => { });
 
@@ -117,11 +117,11 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
   }
   async function send(j, song) {
     const step = (s, p) => { j.step = s; j.p = p; listen(); };
-    step('Listening to her voice', .02); const v = await sample(); step('Getting the song ready', .05); await wait(30); let s = await part(song); j.sec = s.byteLength / SR / 4;
+    step('Listening to her voice', .02); const v = j.words ? null : await sample(); step('Getting the song ready', .05); await wait(30); let s = await part(song); j.sec = s.byteLength / SR / 4;
     step('Sending the song', .08); const blob = async b => (await api(at('/git/blobs'), { method: 'POST', body: { content: await b64(b), encoding: 'base64' } })).sha;
-    const vs = await blob(v); step('Sending the song', .1); const ss = await blob(s); s = null;
+    const vs = v && await blob(v); step('Sending the song', .1); const ss = await blob(s); s = null;
     // its own branch without history, so removing it later leaves nothing behind
-    const tree = await api(at('/git/trees'), { method: 'POST', body: { tree: [['song.wav', ss], ['voice.wav', vs]].map(([path, sha]) => ({ path, mode: '100644', type: 'blob', sha })) } });
+    const tree = await api(at('/git/trees'), { method: 'POST', body: { tree: [['song.wav', ss], v ? ['voice.wav', vs] : ['only-words', await blob(new Uint8Array([49]).buffer)]].map(([path, sha]) => ({ path, mode: '100644', type: 'blob', sha })) } });
     const c = await api(at('/git/commits'), { method: 'POST', body: { message: 'A song to learn', tree: tree.sha, parents: [] } });
     await api(at('/git/refs'), { method: 'POST', body: { ref: 'refs/heads/in-' + j.id, sha: c.sha } });
     for (let n = 0; ; n++) {   // a brand-new repository needs a few seconds before it knows its own jobs
@@ -130,8 +130,21 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
     }
     j.sent = Date.now(); j.step = ''; save(); listen(); later(45e3);
   }
+  // Songs she learned before the lyrics kept their own language: only the words are heard again, on its own and one song at a
+  // time. She can be sung with meanwhile. Not for a song whose lyrics were corrected by hand, and never tried more than twice.
+  async function relisten() {
+    if (!data.key || document.hidden || Object.keys(data.jobs).length) return;
+    for (const k of Object.keys(data.have)) {
+      if (data.have[k] !== 'yes' || (data.heard[k] || 0) >= LYRICS || (data.heard[k] || 0) <= -2) continue; const [rec, own] = await Promise.all(['sing/', 'kara/'].map(p => records('readonly', s => s.get(p + k)).catch(() => null)));
+      if (!rec || (rec.lyrics || 0) >= LYRICS || Object.keys(own?.lines || {}).length) { data.heard[k] = LYRICS; continue; }
+      if (Object.keys(data.jobs).length) return; data.heard[k] = (data.heard[k] || 0) - 1; const j = data.jobs[k] = { id: newId(), words: true, step: '', p: 0 }; await save();
+      line = line.then(() => data.jobs[k] === j && send(j, { uid: k.split('/')[0] })).catch(e => { console.warn('Lyrics', e); if (data.jobs[k] === j) delete data.jobs[k]; tidy(j.id); save(); }); return;
+    }
+    save();
+  }
+  const newId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
   function learn(song) {
-    const k = id(song); if (data.jobs[k]) return; const j = data.jobs[k] = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0'), title: song.title, step: 'Waiting', p: 0 }; listen();
+    const k = id(song); if (data.jobs[k]) return; const j = data.jobs[k] = { id: newId(), title: song.title, step: 'Waiting', p: 0 }; listen();
     line = line.then(() => data.jobs[k] === j && send(j, song)).catch(e => { console.warn('Singing', e); if (data.jobs[k] === j) delete data.jobs[k]; tidy(j.id); if (e.status === 401) data.key = ''; save(); fail(song.uid, e instanceof Say ? e.message : 'She could not learn this song. Try again.'); });
   }
   const drop = b => api(at('/git/refs/heads/' + b), { method: 'DELETE' }).catch(() => { });
@@ -144,7 +157,7 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
     if (Object.values(data.jobs).some(j => j.sent)) later(15e3);
   }
   async function collect(k, j) {
-    const over = why => { delete data.jobs[k]; save(); tidy(j.id); fail(k.split('/')[0], why); };
+    const over = why => { delete data.jobs[k]; save(); tidy(j.id); if (!j.words) fail(k.split('/')[0], why); else console.warn('Lyrics', why); };
     try {
       const file = async n => (await api(at(`/contents/${n}?ref=out-${j.id}`), { raw: true })); let info;
       try { info = await (await file('song.json')).json(); } catch (e) { if (e.status !== 404) throw e; }
@@ -156,14 +169,17 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
         if (r) { const g = steps((await api(at(`/actions/runs/${r.id}/jobs?per_page=50`))).jobs || []); if (g.p !== j.far?.p) { j.far = { ...g, seen: Date.now() }; save(); listen(); } }
         if (Date.now() - j.sent > LIMIT) over('This took too long. Try again.'); return;
       }
-      if (info.error) { if (info.error === 'no-singing') data.have[k] = 'none'; return over(WHY[info.error] || WHY.failed); }
+      if (info.error) { if (info.error === 'no-singing' && !j.words) data.have[k] = 'none'; return over(WHY[info.error] || WHY.failed); }
+      if (j.words) {   // only the words are new
+        const rec = await records('readonly', s => s.get('sing/' + k)); if (rec && info.words?.length) await put('sing/' + k, { ...rec, words: info.words, lyrics: info.lyrics }); if (info.words?.length) data.heard[k] = LYRICS; delete data.jobs[k]; await save(); tidy(j.id); listen(); setTimeout(relisten, 3000); return;
+      }
       j.step = 'Bringing it home'; listen(); const get = async n => new Blob([await (await file(n)).arrayBuffer()], { type: 'audio/flac' }), [m, v] = await Promise.all([get('music.flac'), get('voice.flac')]);
       if (!data.jobs[k]) return;   // the song was removed meanwhile
-      try { await put('sing/' + k, { music: m, voice: v, words: info.words || [], phrases: info.phrases || [], dur: info.dur, hook: null }); } catch { return over('No space left on this phone for her song.'); }
-      delete data.jobs[k]; data.have[k] = 'yes'; await save(); tidy(j.id); listen();
+      try { await put('sing/' + k, { music: m, voice: v, words: info.words || [], lyrics: info.lyrics || 1, phrases: info.phrases || [], dur: info.dur, hook: null }); } catch { return over('No space left on this phone for her song.'); }
+      delete data.jobs[k]; data.have[k] = 'yes'; data.heard[k] = info.lyrics || 0; await save(); tidy(j.id); listen();
     } catch (e) { j.step = ''; if (e.status === 401) { data.key = ''; save(); } if (!e.offline) console.warn('Singing', e); }   // tried again shortly
   }
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else if (Object.keys(data.jobs).length) later(1200); });
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else if (Object.keys(data.jobs).length) later(1200); else relisten(); });
 
   /* ---------- singing ---------- */
   let now = null, turn = 0;
@@ -216,7 +232,7 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
     const p = j.top = Math.max(j.top || 0, Math.min(g.to, g.p + (g.to - g.p) * (1 - Math.exp(-1.6 * u)) / (1 - Math.exp(-1.6)) * .97)); return { p, min: Math.max(1, Math.ceil(Math.max(NEED - s, NEED * (1 - p) * .5) / 60)) };
   }
   function state(song) {
-    if (!song?.user) return { s: 'none' }; const k = id(song), j = data.jobs[k];
+    if (!song?.user) return { s: 'none' }; const k = id(song), j = data.jobs[k]?.words ? null : data.jobs[k];
     if (now?.k === k) return { s: now.wait ? 'opening' : 'singing', p: now.P ? now.P.t / now.P.dur : 0 };
     if (j) {
       const hook = data.have[k] === 'hook'; if (!j.sent) return { s: 'learning', text: j.step, p: j.p, near: true, hook };
@@ -230,6 +246,6 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
     if (s === 'silent') return WHY['no-singing']; if (s === 'learning') return 'learning'; if (s === 'none') return; if (!who()) return 'She needs her own voice first. Choose one in Settings, for example Fish Audio.'; if (!data.key) return 'connect'; learn(song); return 'learning';
   }
   const change = (k, own) => put('kara/' + k, own).catch(() => { });   // lyrics and turns the user changed
-  async function forget(uid) { for (const k of Object.keys(data.jobs)) if (k.startsWith(uid + '/')) { tidy(data.jobs[k].id); delete data.jobs[k]; } if (now?.k.startsWith(uid + '/')) stop(); for (const k of Object.keys(data.have)) if (k.startsWith(uid + '/')) { delete data.have[k]; del('sing/' + k); del('kara/' + k); } save(); listen(); }
-  return { loaded, state, tap, stop, forget, connect, sing, open, player, lost, change, vol, get busy() { return Object.keys(data.jobs).length > 0; }, on(f, g) { listen = f; fail = (uid, t) => { g(uid, t); f(); }; } };
+  async function forget(uid) { for (const k of Object.keys(data.jobs)) if (k.startsWith(uid + '/')) { tidy(data.jobs[k].id); delete data.jobs[k]; } if (now?.k.startsWith(uid + '/')) stop(); for (const k of Object.keys(data.have)) if (k.startsWith(uid + '/')) { delete data.have[k]; delete data.heard[k]; del('sing/' + k); del('kara/' + k); } save(); listen(); }
+  return { loaded, state, tap, stop, forget, connect, sing, open, player, lost, change, vol, get busy() { return Object.values(data.jobs).some(j => !j.words); }, on(f, g) { listen = f; fail = (uid, t) => { g(uid, t); f(); }; } };
 }

@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.23 · Own Words
+- Lyrics are written the way they are sung, never translated. Every part of a song gets its own language, so a French song with an English or Arabic guest switches with the singer. Arabic and Hebrew run from the right, Japanese and Chinese have no spaces.
+- Songs she already knows get new lyrics on their own, one at a time, while the app is open. You can sing them meanwhile. Songs whose lyrics you corrected yourself stay as they are.
+- The microphone fits every character's hand: her fingers, thumb and palm are measured, and close around the handle until they touch it. Before, fingers went up to 15 mm through it, most of all on lifelike characters.
+- Covers: a song she can sing has a plain "Ready" ribbon across the top left corner, in the song's own colour. The glowing edge, the microphone and the ring are gone.
+- The end of a song: no bow, no confetti, no camera move. She stops dancing and stays there, microphone in her hand.
+- Branch: beta-v6.13.23-own-words. To go back: V6.13.22.
+
 ## V6.13.22 · Take a Bow
 - Karaoke, the end of a song: the last note rings out while she comes to a stop, the microphone goes down, the camera opens up and she takes a bow with confetti. As she rises it comes close again, she looks at you and says her line. Tap to skip it.
 - She no longer dances without music: before the song, while paused and afterwards she stands relaxed, the microphone at her side.

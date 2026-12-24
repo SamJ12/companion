@@ -2,13 +2,14 @@
 // Her dance keeps running underneath; only her right arm, hand and fingers are led to the microphone, on top of whatever
 // the animation does (called from the engine's frame, after gestures and body contact, before the head turns to you).
 // Works on every rig: positions come from her own bones and measures. The engine's three classes are taken from the stage.
+import { grip, lips as lipsOf } from './karaoke-grip.js?v=61323';
 const ease = t => t * t * (3 - 2 * t), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const FINGERS = ['Index', 'Middle', 'Ring', 'Little'], JOINTS = ['Proximal', 'Intermediate', 'Distal'];
 
 export function createMic(avatar) {
   const V3 = avatar.camera.position.constructor, Q4 = avatar.camera.quaternion.constructor, M4 = avatar.camera.matrix.constructor, V = () => new V3(), Q = () => new Q4();
   const t = { S: V(), E: V(), W: V(), head: V(), hq: Q(), root: Q(), up: V(), fwd: V(), right: V(), mouth: V(), cam: V(), grip: V(), to: V(), axis: V(), fing: V(), palm: V(), pole: V(), d: V(), u: V(), l: V(), zu: V(), zl: V(), x: V(), y: V(), z: V(), m: new M4(), q: Q(), p: Q(), n: V() };
-  let mesh = null, on = 0, want = 0, give = 0, giveTo = 0, ring = null, kept = null, vrm = null, time = 0, beat = 0, bend = 0, down = 1, downTo = 1, look = .65;
+  let mesh = null, on = 0, want = 0, give = 0, giveTo = 0, ring = null, kept = null, vrm = null, time = 0, beat = 0, held = null, down = 1, downTo = 1, look = .65;
 
   /* ---------- the microphone itself: turned on a lathe, lit by its own small studio ---------- */
   function build() {
@@ -34,6 +35,8 @@ void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float part
     const o = new Mesh(g, mat); o.frustumCulled = false; o.renderOrder = 4; o.visible = false; avatar.scene.add(o); ring = mat.uniforms; return o;
   }
 
+  // the same for her hand, from the way it lies at rest
+  const palmTo = (b, w) => { t.z.crossVectors(t.axis, t.fing); t.m.makeBasis(t.axis, t.fing, t.z); t.q.setFromRotationMatrix(t.m); t.m.makeBasis(t.x.set(...held.A), t.y.set(...held.F), t.n.set(...held.P)); t.q.multiply(t.p.setFromRotationMatrix(t.m).invert()); b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(t.p); t.q.premultiply(t.p.invert()); b.quaternion.slerp(t.q, w); b.updateWorldMatrix(false, false); };
   const bone = n => avatar.vrm.humanoid.getNormalizedBoneNode(n);
   // a bone's world turn from where it points and where its front goes
   const face = (b, S, dir, front, w) => {   // S: +1 / -1, which way this rig faces in its own space
@@ -41,9 +44,11 @@ void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float part
     b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(t.p); t.q.premultiply(t.p.invert()); b.quaternion.slerp(t.q, w); b.updateWorldMatrix(false, false);
   };
   function fingers(w, S) {
-    if (!kept) kept = new Map(); const curl = [[1.02, 1.32, .72], [1.12, 1.36, .75], [1.2, 1.36, .78], [1.26, 1.34, .8]];
+    if (!kept) kept = new Map();
+    if (held) { for (const [b, n, a] of held.turns) { if (!kept.has(b)) kept.set(b, b.quaternion.clone()); t.q.setFromAxisAngle(t.n.set(...n), a); b.quaternion.slerp(t.q, w); } return; }
+    const curl = [[1.02, 1.32, .72], [1.12, 1.36, .75], [1.2, 1.36, .78], [1.26, 1.34, .8]];
     const turn = (n, x, y, z) => { const b = bone(n); if (!b) return; if (!kept.has(b)) kept.set(b, b.quaternion.clone()); t.q.setFromEuler(new avatar.vrm.scene.rotation.constructor(x, y, z)); b.quaternion.slerp(t.q, w); };
-    FINGERS.forEach((f, i) => JOINTS.forEach((j, k) => turn('right' + f + j, 0, 0, curl[i][k] * S * (1 - bend * .12))));
+    FINGERS.forEach((f, i) => JOINTS.forEach((j, k) => turn('right' + f + j, 0, 0, curl[i][k] * S)));
     turn('rightThumbMetacarpal', .1 * S, -.3, .5 * S); turn('rightThumbProximal', 0, -.8, .3 * S); turn('rightThumbDistal', 0, -.85, .2 * S);
   }
 
@@ -56,13 +61,14 @@ void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float part
     // once per picture, inside the engine's frame
     frame(dt) {
       if (!avatar.vrm || !want && on < .002) { if (on && kept) { for (const [b, q] of kept) b.quaternion.copy(q); kept = null; } on = 0; if (mesh) mesh.visible = false; return; }
-      if (vrm !== avatar.vrm) { vrm = avatar.vrm; kept = null; } mesh ||= build(); time += dt; beat *= Math.exp(-dt * 7); on += (want - on) * (1 - Math.exp(-dt * (want ? 5 : 7))); give += (giveTo - give) * (1 - Math.exp(-dt * 4.2)); down += (downTo - down) * (1 - Math.exp(-dt * (downTo ? 3 : 4.5))); const hold = ease(clamp(on * 1.02)), w = hold * (1 - ease(clamp(down * 1.01))), g = ease(clamp(give));
+      if (vrm !== avatar.vrm) { vrm = avatar.vrm; kept = null; held = undefined; } mesh ||= build(); time += dt; beat *= Math.exp(-dt * 7); on += (want - on) * (1 - Math.exp(-dt * (want ? 5 : 7))); give += (giveTo - give) * (1 - Math.exp(-dt * 4.2)); down += (downTo - down) * (1 - Math.exp(-dt * (downTo ? 3 : 4.5))); const hold = ease(clamp(on * 1.02)), w = hold * (1 - ease(clamp(down * 1.01))), g = ease(clamp(give));
       const U = bone('rightUpperArm'), L = bone('rightLowerArm'), H = bone('rightHand'), head = bone('head'), other = bone('leftUpperArm'); if (!U || !L || !H || !head) return;
       vrm.scene.updateWorldMatrix(true, false); U.updateWorldMatrix(true, true); head.updateWorldMatrix(true, false); other?.updateWorldMatrix(true, false);
       const S = vrm.meta?.metaVersion === '0' ? -1 : 1; U.getWorldPosition(t.S); L.getWorldPosition(t.E); H.getWorldPosition(t.W); const a = t.S.distanceTo(t.E), b = t.E.distanceTo(t.W), arm = a + b, k = arm / .47;
-      head.getWorldPosition(t.head); head.getWorldQuaternion(t.hq); t.up.set(0, 1, 0).applyQuaternion(t.hq); t.fwd.set(0, 0, S).applyQuaternion(t.hq); t.right.set(-S, 0, 0).applyQuaternion(t.hq); const knuckle = bone('rightMiddleProximal'), reach = knuckle ? clamp(knuckle.position.length() * 1.03, .035 * k, .1 * k) : .078 * k, deep = .024 * k;
+      head.getWorldPosition(t.head); head.getWorldQuaternion(t.hq); t.up.set(0, 1, 0).applyQuaternion(t.hq); t.fwd.set(0, 0, S).applyQuaternion(t.hq); t.right.set(-S, 0, 0).applyQuaternion(t.hq); if (held === undefined) try { held = grip(avatar, .0133 * k, k); } catch (e) { held = null; console.warn('Karaoke grip', e); }
+      const knuckle = bone('rightMiddleProximal'), [reach, deep, along] = held?.at || [knuckle ? clamp(knuckle.position.length() * 1.03, .035 * k, .1 * k) : .078 * k, .024 * k, 0];
       // her mouth, seen from the head bone, and the microphone a finger's width in front of it, handle down and to her right
-      const lips = avatar.micAt || (avatar.micAt = mouthOf(avatar, head, S)); t.mouth.copy(lips).applyMatrix4(head.matrixWorld);
+      const lips = avatar.micAt || (avatar.micAt = lipsOf(avatar, head, S) || mouthOf(avatar, head, S)); t.mouth.copy(lips).applyMatrix4(head.matrixWorld);
       t.axis.copy(t.up).multiplyScalar(.6).addScaledVector(t.fwd, -.62).addScaledVector(t.right, -.42).normalize();   // from her hand up to the grille
       t.grip.copy(t.mouth).addScaledVector(t.fwd, .042 * k).addScaledVector(t.up, -.044 * k + .004 * beat).addScaledVector(t.axis, -.112);
       if (g > .001) {   // yours now: the arm goes out to you, grille first
@@ -75,16 +81,16 @@ void main(){vec3 n=normalize(vN),v=normalize(-vP);if(dot(n,v)<0.)n=-n;float part
       t.d.copy(t.grip).sub(t.S); t.fing.copy(t.d).addScaledVector(t.pole, -.35 * arm).normalize();
       for (let i = 0; i < 3; i++) {
         t.fing.addScaledVector(t.axis, -t.fing.dot(t.axis)).normalize(); t.palm.crossVectors(t.axis, t.fing).normalize();   // for a right hand the palm looks to this side
-        t.to.copy(t.grip).addScaledVector(t.fing, -reach).addScaledVector(t.palm, -deep); t.d.copy(t.to).sub(t.S); let D = t.d.length(); const most = arm * .985; if (D > most) { t.to.copy(t.S).addScaledVector(t.d, most / D); D = most; } D = Math.max(D, Math.abs(a - b) + .02); t.d.normalize();
+        t.to.copy(t.grip).addScaledVector(t.fing, -reach).addScaledVector(t.palm, -deep).addScaledVector(t.axis, -along); t.d.copy(t.to).sub(t.S); let D = t.d.length(); const most = arm * .985; if (D > most) { t.to.copy(t.S).addScaledVector(t.d, most / D); D = most; } D = Math.max(D, Math.abs(a - b) + .02); t.d.normalize();
         const c = clamp((a * a + D * D - b * b) / (2 * a * D), -1, 1), s = Math.sqrt(1 - c * c); t.n.copy(t.pole).addScaledVector(t.d, -t.pole.dot(t.d)).normalize(); t.u.copy(t.d).multiplyScalar(c).addScaledVector(t.n, s).normalize(); t.l.copy(t.to).sub(t.S).addScaledVector(t.u, -a).normalize();
         t.fing.lerp(t.l, .45).normalize();
       }
       t.zu.copy(t.l).addScaledVector(t.u, -t.l.dot(t.u)); if (t.zu.lengthSq() < 1e-6) t.zu.copy(t.fwd); t.zu.normalize(); const cs = t.l.dot(t.u); t.zl.copy(t.zu).multiplyScalar(cs).addScaledVector(t.u, -Math.sqrt(Math.max(0, 1 - cs * cs))).normalize();
       t.fing.addScaledVector(t.axis, -t.fing.dot(t.axis)).normalize();
-      face(U, S, t.u, t.zu, w); t.zl.lerp(t.axis, .5).normalize(); face(L, S, t.l, t.zl, w); face(H, S, t.fing, t.axis, w); fingers(hold, S);
+      face(U, S, t.u, t.zu, w); t.zl.lerp(t.axis, .5).normalize(); face(L, S, t.l, t.zl, w); held ? palmTo(H, w) : face(H, S, t.fing, t.axis, w); fingers(hold, S);
       // the microphone sits where the hand really is, so it never floats
-      if (!mesh) return; H.updateWorldMatrix(true, false); H.getWorldPosition(t.W); H.getWorldQuaternion(t.q); t.fing.set(-S, 0, 0).applyQuaternion(t.q); t.palm.set(0, -1, 0).applyQuaternion(t.q); t.axis.set(0, 0, S).applyQuaternion(t.q);
-      mesh.visible = on > .03; mesh.position.copy(t.W).addScaledVector(t.fing, reach).addScaledVector(t.palm, deep).addScaledVector(t.axis, -.055 * k); t.n.set(0, 1, 0); mesh.quaternion.setFromUnitVectors(t.n, t.axis); mesh.scale.setScalar(Math.max(.001, ease(clamp(on * 1.6)) * k)); ring.hot.value = beat;
+      if (!mesh) return; H.updateWorldMatrix(true, false); H.getWorldPosition(t.W); H.getWorldQuaternion(t.q); if (held) { t.fing.set(...held.F); t.palm.set(...held.P); t.axis.set(...held.A); } else { t.fing.set(-S, 0, 0); t.palm.set(0, -1, 0); t.axis.set(0, 0, S); } t.fing.applyQuaternion(t.q); t.palm.applyQuaternion(t.q); t.axis.applyQuaternion(t.q);
+      mesh.visible = on > .03; mesh.position.copy(t.W).addScaledVector(t.fing, reach).addScaledVector(t.palm, deep).addScaledVector(t.axis, along - .055 * k); t.n.set(0, 1, 0); mesh.quaternion.setFromUnitVectors(t.n, t.axis); mesh.scale.setScalar(Math.max(.001, ease(clamp(on * 1.6)) * k)); ring.hot.value = beat;
     },
     dispose() { if (mesh) { avatar.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); mesh = null; } if (kept) { for (const [b, q] of kept) b.quaternion.copy(q); kept = null; } on = want = give = giveTo = 0; down = downTo = 1; look = .65; delete avatar.micAt; },
   };

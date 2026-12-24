@@ -1,7 +1,8 @@
-# a test "song": public example vocal over a synthesised backing
+"""Makes a test song: a sample voice (or none) over a made-up backing. testsong.py VOICE OUT.wav [TIMES]"""
 import numpy as np, librosa, soundfile as sf, sys
 sr=44100
 v=np.zeros(sr*20) if sys.argv[1]=="none" else librosa.load(sys.argv[1],sr=sr)[0]; v=v/(np.abs(v).max()+1e-9)*.6
+v=np.tile(np.pad(v,(0,sr*2)),int(sys.argv[3])) if len(sys.argv)>3 else v
 lead=int(sr*2.0); n=len(v)+lead+sr*2; t=np.arange(n)/sr; L=np.zeros(n); R=np.zeros(n)
 rng=np.random.default_rng(1); beat=60/100
 for k in range(int(n/sr/beat)):

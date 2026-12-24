@@ -112,7 +112,7 @@ def words(voice):
 def main():
     import librosa, soundfile as sf, torch
     p = argparse.ArgumentParser(); [p.add_argument('--' + k, required=True) for k in ('song', 'voice', 'out', 'seed-vc')]
-    p.add_argument('--steps', type=int, default=12); p.add_argument('--cfg', type=float, default=.7); a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
+    p.add_argument('--steps', type=int, default=14); p.add_argument('--cfg', type=float, default=.7); a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
     song, sr = sf.read(a.song, always_2d=True, dtype='float32'); song = song[:, :2] if song.shape[1] > 1 else np.repeat(song, 2, 1)
     if sr != SR: raise Known('bad-audio')
     ref = librosa.load(a.voice, sr=SR)[0]; ref = librosa.effects.trim(ref, top_db=35)[0][:SR * 8]

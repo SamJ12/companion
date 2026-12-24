@@ -31,6 +31,7 @@ import './cloth-cover.js?v=6200';
 import './classic-boost.js?v=61308';
 import './smart-jiggle.js?v=61204';
 import './hero-keep.js?v=689';
+import './yawn.js?v=61330';
 import './text-motion.js?v=61014';
 import './pool-host.js?v=61314';
 import './smart-bubbles.js?v=61328';
@@ -262,7 +263,7 @@ async function launch() {
   replace('this.headY=this.bones.head.getWorldPosition(new D).y',
     'this.headY=this.bones.head.getWorldPosition(new D).y,betaContact.prepare(this)');
   replace('this.clips[a.name]=new Ti(a.name,a.duration,l)',
-    'betaBody.normalizeTracks(l),this.clips[a.name]=new Ti(a.name,a.duration,l)');
+    'betaBody.normalizeTracks(l),a.name==="idle_yawn"&&window.__yawn?.(l,b=>n.getNormalizedBoneNode(b)?.name+".quaternion",r),this.clips[a.name]=new Ti(a.name,a.duration,l)');
   replace('this.mixer.update(e),this.cleanQ=', 'window.__karaoke?.undo?.(),betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
   // Keep the pinned rig's coordinate transforms and neck/head split.
   // Compute one continuous camera correction after every animation layer.
@@ -415,7 +416,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.28 · Our Songs';
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.30 · Easy Yawn';
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

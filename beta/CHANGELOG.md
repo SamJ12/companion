@@ -2,6 +2,11 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.30 · Easy Yawn
+- Fixed: at the start of the yawn her shoulders dropped, squeezed together and her arms went behind her back. The shoulders keep their width now and the arms hang loosely until she lifts them. The yawn itself is the same. Every yawn, on every character.
+- Code: beta/yawn.js (new).
+- Branch: beta-v6.13.30-easy-yawn. To go back: V6.13.28.
+
 ## V6.13.28 · Our Songs
 - Karaoke is part of everything now. She knows the duets you two have sung, how often, your favourite, the one you sing too often, what she is still learning, and whether you stopped in the middle of a song.
 - Bubbles: when she invites you to sing, there is a bubble for each song. A tap goes straight to that duet. Typing "yes" or the song's name works too. She only suggests songs she can sing.

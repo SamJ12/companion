@@ -1,4 +1,4 @@
-// V6.13.3 · Curtain Call (first made as V6.13.2 · Record Shelf): the Dance Floor's song picker and its results screen.
+// V6.13.11 · True Depth (V6.13.3 · Curtain Call, first made as V6.13.2 · Record Shelf): the Dance Floor's song picker and its results screen.
 //
 // Picker: the engine's Cover Flow (same movement), redrawn as record sleeves. Every sleeve carries its name in a face that
 // fits how the song sounds. Your best score sits underneath. Your own songs can be pulled up: the cover leans with your
@@ -80,7 +80,7 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 #rhpick .df-bar{position:absolute;left:16px;right:16px;top:calc(var(--st) + 10px);height:44px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;z-index:4;transition:opacity .35s}#rhpick .df-bar p{margin:0;font-size:17px;font-weight:600}
 #rhpick .df-c{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.13);display:grid;place-items:center;transition:scale .4s cubic-bezier(.3,1.4,.4,1),opacity .25s}#rhpick .df-c:active{scale:.9}#rhpick .df-c svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 #rhpick .df-bin{opacity:0;scale:.5;pointer-events:none;transition:opacity .25s,scale .5s cubic-bezier(.3,1.6,.4,1)}#rhpick .df-bin.on{opacity:1;scale:1;pointer-events:auto}
-#rhpick .df-flow{position:absolute;left:0;right:0;top:var(--cy);height:var(--cs);perspective:900px;z-index:2;touch-action:none;cursor:grab;outline:none}
+#rhpick .df-flow{position:absolute;left:0;right:0;top:var(--cy);height:var(--cs);z-index:2;touch-action:none;cursor:grab;outline:none}
 #rhpick .df-cv{position:absolute;left:50%;top:0;width:var(--cs);height:var(--cs);margin-left:calc(var(--cs)/-2);border-radius:17px;will-change:transform;background:#14111c}
 #rhpick .df-cv canvas,#rhpick .df-cv .df-sh,#rhpick .df-cv u{position:absolute;inset:0;width:100%;height:100%;border-radius:17px}
 #rhpick .df-cv::after{content:"";position:absolute;inset:0;border-radius:17px;box-shadow:inset 0 0 0 .75px rgba(255,255,255,.26),inset 0 1px 0 rgba(255,255,255,.35)}#rhpick .df-flow:focus-visible .df-cv::after{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}
@@ -128,7 +128,7 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 #rhend .df-photo{position:absolute;left:0;right:0;top:0;height:var(--ph);width:100%;display:block;overflow:hidden;transition:transform .55s ${EASE}}
 #rhend .df-photo canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}#rhend .df-photo .df-styled{opacity:0;transition:opacity .4s}#rhend .df-photo .df-styled{object-fit:contain}#rhend.wide .df-photo .df-styled{opacity:1}#rhend .df-photo .df-plain{transition:opacity .4s}#rhend.wide .df-photo .df-plain{opacity:0}
 #rhend .df-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,6,12,.35),rgba(7,6,12,0) 22%,rgba(7,6,12,0) 40%,rgba(7,6,12,.82) 84%,#07060c);transition:opacity .4s}#rhend.wide .df-photo::after{opacity:0}
-#rhend .df-intro{position:absolute;inset:0;display:none;overflow:hidden;perspective:1000px;z-index:1}#rhend.intro .df-intro{display:block}#rhend.intro :is(.df-photo,.df-card){visibility:hidden}
+#rhend .df-intro{position:absolute;inset:0;display:none;overflow:hidden;z-index:1}#rhend.intro .df-intro{display:block}#rhend.intro :is(.df-photo,.df-card){visibility:hidden}
 #rhend .df-intro>*{position:absolute;left:50%;top:46%}#rhend .df-wash{width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;background:radial-gradient(circle,var(--a) 0,var(--b) 17%,transparent 40%)}
 #rhend .df-halo{width:120vw;height:120vw;margin:-60vw 0 0 -60vw;background:radial-gradient(circle,var(--l) 0,transparent 62%)}
 #rhend .df-sleeve{--w:min(58vw,270px);width:var(--w);height:var(--w);margin:calc(var(--w)*-.4) 0 0 calc(var(--w)/-2)}#rhend .df-sleeve :is(canvas,i,b){position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -190,9 +190,11 @@ export function create(ctx) {
     e.innerHTML = `<canvas class="a" width="1" height="1"></canvas>${s.add ? '<svg class="df-plus" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 9v22M9 20h22"/></svg>' : ''}<canvas class="df-bk" width="1" height="1"></canvas><div class="df-sh"></div><u></u>`; r.innerHTML = '<canvas width="1" height="1"></canvas>';
     return { s, e, r, a: $(e, '.a'), sh: $(e, '.df-sh'), u: $(e, 'u'), off: 0, v: 0, hold: 0, sc: 1, scv: 0, press: 1, spin: 0, back: false, drawn: false };
   }
+  // V6.13.10: a sleeve is out of the picture until place() has given it its spot in 3D; nothing else may show one
+  const tuck = c => { c.hid = true; c.e.style.display = c.r.style.display = 'none'; };
   const draw = c => { paint(c.a, c.s); mirror(c.r.firstChild, c.a); c.drawn = true; };
   const free = c => { for (const q of [c.a, c.r.firstChild, $(c.e, '.df-bk')]) q.width = q.height = 1; c.drawn = false; };
-  const put = (c, i) => { C.splice(i, 0, c); E.fl.append(c.r, c.e); X.n = C.length; };
+  const put = (c, i) => { tuck(c); C.splice(i, 0, c); E.fl.append(c.r, c.e); X.n = C.length; };
   // only the covers near the middle are kept painted (a phone has little memory for pictures); a new one at most every frame
   function tend() { let got = null, d = 9; C.forEach((c, i) => { const o = Math.abs(i - X.pos); if (!c.drawn && o < 8 && o < d) { d = o; got = c; } else if (c.drawn && o > 11 && !c.busy) free(c); }); if (got) draw(got); }
 
@@ -211,24 +213,30 @@ export function create(ctx) {
   /* ---------- where everything stands ---------- */
   // The shelf builds itself: the covers sweep in from the right, fast and then slower, one just after the other. Those that
   // belong on the left swing open as they pass the middle; the chosen one lands last with a small breath.
-  let build = 0, away = 0;   // build: seconds since the sweep began (0 = waiting for the pictures, -1 = standing); away: 0..1, a song was chosen
-  const LAG = .1, SWEEP = 1.35, order = i => { const from = Math.max(0, Math.round(X.pos) - 6), k = i - from, mid = Math.round(X.pos) - from; return k < mid ? k : k === mid ? mid + .8 : mid + .3 + (k - mid) * .8; };
+  // It only starts once she is on stage and moving smoothly (or after CALMEST seconds on a phone that stays slow).
+  let build = 0, away = 0, held = 0, even = 0;   // held: seconds waited so far; even: smooth pictures in a row; build: seconds since the sweep began (0 = waiting for the pictures, -1 = standing); away: 0..1, a song was chosen
+  const CALMEST = 1.5, LAG = .1, SWEEP = 1.35, order = i => { const from = Math.max(0, Math.round(X.pos) - 6), k = i - from, mid = Math.round(X.pos) - from; return k < mid ? k : k === mid ? mid + .8 : mid + .3 + (k - mid) * .8; };
   const arrived = i => build < 0 ? 1 : build === 0 ? 0 : (u => u >= 1 ? 1 : (1 - 2 ** (-9 * u)) / (1 - 2 ** -9))(clamp((build - order(i) * LAG) / SWEEP));
-  function building(dt) {
+  function building(dt, real) {
     if (build < 0) return; const near = C.filter((c, i) => Math.abs(i - X.pos) < 7); if (build === 0 && near.some(c => !c.drawn && !c.busy)) return;
+    if (build === 0) { held += real; even = real > 0 && real < .045 ? even + 1 : 0; if (even < 4 && held < CALMEST) return; if (calm()) { build = -1; E.root.classList.remove('arriving'); return; } }
     const was = build, last = order(Math.round(X.pos)) * LAG; build += Math.max(dt, .001); if (was < last + .75 && build >= last + .75) { const c = C[Math.round(X.pos)]; if (c) c.scv = .75; buzz(6); }
     if (build > last + .5) E.root.classList.remove('arriving'); if (build > (near.length + 1) * LAG + SWEEP) build = -1;
   }
+  // V6.13.11: the depth is part of every sleeve's own transform. As `perspective` on the shelf around them, Safari could put it
+  // in late: the whole sweep ran flat and then snapped into 3D. Same picture: a sleeve's middle is the shelf's middle, and
+  // the reflections (`fall` lower) look from that same point.
+  const DEEP = 'perspective(900px)';
   function place() {
-    const k = CS / 200;
+    const k = CS / 200, fall = 6 + CS * .72725, look = `translateY(${(-fall).toFixed(2)}px) ${DEEP} translateY(${fall.toFixed(2)}px)`;
     C.forEach((c, i) => {
-      const come = arrived(i), late = 1 - come, o = i - X.pos + c.off + late * 3.2, far0 = come === 0 || Math.abs(i - X.pos + c.off) > 6.6, m = L?.c === c ? L : null; if (far0 !== c.hid) { c.hid = far0; c.e.style.display = c.r.style.display = far0 ? 'none' : ''; } if (far0) return;
+      const come = arrived(i), late = 1 - come, o = i - X.pos + c.off + late * 3.2, far0 = come === 0 || c.a.width < 2 || Math.abs(i - X.pos + c.off) > 6.6, m = L?.c === c ? L : null; if (far0 !== c.hid) { c.hid = far0; c.e.style.display = c.r.style.display = far0 ? 'none' : ''; } if (far0) return;
       const a = clamp(o, -1, 1), far = o - a, dark = L && !m ? L.dim * .8 : 0, x = (a * 112 + far * 38) * k + (m?.x || 0) + late * W * .85 + (away && Math.abs(i - X.pos) > .5 ? Math.sign(i - X.pos) * away * away * W * .8 : 0), z = -Math.abs(a) * 150 - Math.abs(far) * 14 - late * 130, y = m?.y || 0, s = (m?.s ?? 1) * c.sc, ry = -a * 64 + (m?.rot || 0) + c.spin - late * 22, zi = m ? 200 : 100 - Math.round(Math.abs(o) * 10);
-      c.e.style.transform = `translate3d(${x.toFixed(1)}px,${(-y).toFixed(1)}px,${(z + (m ? 70 * clamp(y / 60) : 0)).toFixed(1)}px) rotateX(${(m?.rx || 0).toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${(m?.tilt || 0).toFixed(1)}deg) scale(${s.toFixed(3)})`;
+      c.e.style.transform = `${DEEP} translate3d(${x.toFixed(1)}px,${(-y).toFixed(1)}px,${(z + (m ? 70 * clamp(y / 60) : 0)).toFixed(1)}px) rotateX(${(m?.rx || 0).toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${(m?.tilt || 0).toFixed(1)}deg) scale(${s.toFixed(3)})`;
       c.e.style.zIndex = zi; c.e.style.opacity = m?.op ?? 1; c.u.style.opacity = (1 - (1 - Math.min(.5, Math.abs(o) * .32)) * (1 - dark)).toFixed(2);
       const back = Math.cos(ry * Math.PI / 180) < 0; if (back !== c.back) { c.back = back; if (back && $(c.e, '.df-bk').width < 2) paint($(c.e, '.df-bk'), c.s, false); c.e.classList.toggle('turned', back); }
       // the floor stays the floor: when a cover goes up, its mirror image sinks away underneath and fades
-      c.r.style.transform = `translate3d(${x.toFixed(1)}px,${(y * .9).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${ry.toFixed(1)}deg) rotateZ(${(-(m?.tilt || 0)).toFixed(1)}deg) scale(${s.toFixed(3)})`; c.r.style.zIndex = zi - 1; c.r.style.opacity = m ? (clamp(1 - y / (CS * .42)) * (m.op ?? 1)).toFixed(3) : ((1 - dark) * come * (1 - away)).toFixed(3);
+      c.r.style.transform = `${look} translate3d(${x.toFixed(1)}px,${(y * .9).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${ry.toFixed(1)}deg) rotateZ(${(-(m?.tilt || 0)).toFixed(1)}deg) scale(${s.toFixed(3)})`; c.r.style.zIndex = zi - 1; c.r.style.opacity = m ? (clamp(1 - y / (CS * .42)) * (m.op ?? 1)).toFixed(3) : ((1 - dark) * come * (1 - away)).toFixed(3);
       if (m) { c.sh.style.opacity = clamp(y / 90).toFixed(2); c.sh.style.backgroundPosition = `${(50 - m.rot * 1.6 - m.tilt * 5 - m.rx * 2).toFixed(1)}% 0`; }
     });
     E.dim.style.opacity = L ? (L.dim * .74).toFixed(3) : 0;
@@ -236,7 +244,7 @@ export function create(ctx) {
     const c = clamp(Math.round(X.pos), 0, C.length - 1); if (c !== X.cur) { X.cur = c; ctx.cur(c); S.stop(); info(); }
   }
   function tick(now) {
-    if (!E.root.classList.contains('on')) { raf = 0; return; } raf = requestAnimationFrame(tick); const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; tend(); building(dt); if (starting) away = Math.min(1, away + dt / .3);
+    if (!E.root.classList.contains('on')) { raf = 0; return; } raf = requestAnimationFrame(tick); const real = (now - (last || now)) / 1000, dt = Math.min(.05, real); last = now; tend(); building(dt, real); if (starting) away = Math.min(1, away + dt / .3);
     if (!X.drag && !L) { X.vel += (-90 * (X.pos - X.target) - 18 * X.vel) * dt; X.pos += X.vel * dt; if (Math.abs(X.pos - X.target) < 1e-4 && Math.abs(X.vel) < 1e-3) { X.pos = X.target; X.vel = 0; } }
     for (const c of C) { for (let n = 0; n < 3; n++) { const h = dt / 3; if (c.hold > 0) c.hold -= h; else if (c.off || c.v) { c.v += (-150 * c.off - 14.5 * c.v) * h; c.off += c.v * h; if (Math.abs(c.off) < 5e-4 && Math.abs(c.v) < 5e-3) c.off = c.v = 0; } c.scv += (-420 * (c.sc - c.press) - 24 * c.scv) * h; c.sc += c.scv * h; } if (c.spin) { c.spin *= Math.exp(-7 * dt); if (Math.abs(c.spin) < .2) c.spin = 0; } }
     if (L) L.step?.(dt); place(); light(dt); sparks(dt);
@@ -267,7 +275,7 @@ export function create(ctx) {
     const cap = $(E.info, '.df-cap'); cap.textContent = mode === 'add' ? 'Your songs stay on this phone' : mode === 'busy' ? (c.step && c.step !== 'Listening' ? c.step : 'Hearing your song once') : mode === 'score' ? `Your best on ${LV[lv][1]}` : `Set your first on ${LV[lv][1]}`;
     if (!calm()) (was === mode && mode === 'score' ? [cap] : [$(E.info, '.df-hero'), cap]).forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 45, fill: 'backwards', easing: EASE }));
     E.info.querySelectorAll('.df-seg button').forEach((q, i) => q.setAttribute('aria-pressed', i === lv)); $(E.info, '.df-seg i').style.transform = `translateX(${lv * 100}%)`; const go = $(E.info, '[data-go]'); go.textContent = s.add ? 'Choose a song' : 'Dance'; go.disabled = !!c.busy;
-    const q = mic(c); if (q.s === 'learning') cap.textContent = learning(q);
+    const q = mic(c); if (q.s === 'learning') cap.textContent = learning(q); else if (q.note) cap.textContent = q.note;
     const on = !!s.mine && !c.busy; E.bin.classList.toggle('on', on); E.bin.tabIndex = on ? 0 : -1; if (on && !taught && !calm()) { taught = true; setTimeout(nudge, 520); }
   }
   // the Sing button: Sing, how far she is with learning it, or Stop
@@ -325,7 +333,7 @@ export function create(ctx) {
   }
   function press() {
     S.stop();
-    const c = C[Math.round(X.pos)]; if (!c || c.busy || L || starting || !E.root.classList.contains('on')) return;
+    const c = C[Math.round(X.pos)]; if (!c || c.busy || L || starting || build === 0 || !E.root.classList.contains('on')) return;
     if (c.s.add) { if (ctx.count() >= 30) return ctx.toast('Your dance list is full (30 songs). Remove one first.'); if (pending) return ctx.toast('One moment, I\'m still listening to your last song.'); E.file.value = ''; E.file.click(); return; }
     ctx.unlock();   // inside your tap: lets your own song play on iPhone
     starting = true; c.press = 1.12; build = -1; E.root.classList.add('going'); setTimeout(() => { starting = false; c.press = 1; ctx.begin(c.s.song); }, 320);
@@ -376,7 +384,7 @@ export function create(ctx) {
   /* ---------- in and out ---------- */
   let mine = 'upper';   // the zoom you had before
   function open() {
-    mount(); E.end.classList.remove('on', 'wide'); L = P = null; starting = false; away = 0; build = calm() ? -1 : 0; E.root.classList.remove('asking', 'lifting', 'going'); E.root.classList.toggle('arriving', build === 0);
+    mount(); E.end.classList.remove('on', 'wide'); L = P = null; starting = false; away = 0; build = held = even = 0; E.root.classList.remove('asking', 'lifting', 'going'); E.root.classList.add('arriving'); C.forEach(tuck);
     if (!pending) { C.forEach(c => { free(c); c.e.remove(); c.r.remove(); }); C = []; const all = ctx.songs().map(wrap); [...all, ADD].forEach((s, i) => put(make(s), i)); X.pos = X.target = clamp(ctx.cur(), 0, all.length); }
     X.vel = 0; X.cur = -1; X.drag = false; shown = ''; washed = ''; const near = C[Math.round(X.pos)].s;
     A().setStage(true, near.c[0], 'spotlight'); if (A().framing !== 'full' && !document.body.classList.contains('dance')) mine = A().framing; else if (!document.body.classList.contains('dance')) mine = 'full'; A().setFraming('full'); document.body.classList.add('dancepick'); E.root.classList.add('on'); E.glow.classList.add('on'); layout(); last = 0;
@@ -423,7 +431,7 @@ export function create(ctx) {
     const d = res, end = E.end; if (!d) return; end.classList.add('on'); if (calm()) return reveal(); end.classList.add('intro');
     const it = $(end, '.df-intro'), q = c => $(it, '.df-' + c), T = INTRO, beat = clamp(60 / (+d.song.bpm || 110), .4, .62) * 1000, n = Math.ceil(T / beat) + 1, all = [], an = (e, k, o) => { const a = e.animate(k, { fill: 'both', easing: EASE, ...o }); all.push(a); return a; };
     an(it, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
-    an(q('sleeve'), [{ transform: 'translateY(50vh) rotateY(-200deg) scale(.5)', easing: 'cubic-bezier(.12,.75,.2,1)' }, { transform: 'rotateY(0deg) scale(1)', offset: .38 }, { transform: 'scale(1.02)', offset: .84, easing: 'cubic-bezier(.4,0,.6,1)' }, { transform: 'scale(.9)', offset: .94, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: 'scale(1.12)' }], { duration: T, easing: 'linear' });
+    an(q('sleeve'), [{ transform: 'perspective(1000px) translateY(50vh) rotateY(-200deg) scale(.5)', easing: 'cubic-bezier(.12,.75,.2,1)' }, { transform: 'perspective(1000px) rotateY(0deg) scale(1)', offset: .38 }, { transform: 'scale(1.02)', offset: .84, easing: 'cubic-bezier(.4,0,.6,1)' }, { transform: 'scale(.9)', offset: .94, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: 'scale(1.12)' }], { duration: T, easing: 'linear' });
     an(q('disc'), [{ transform: 'none' }, { transform: 'none', offset: .32, easing: 'cubic-bezier(.2,1.25,.35,1)' }, { transform: 'translateY(-52%)', offset: .56 }, { transform: 'translateY(-52%)', offset: .76, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: 'none', offset: .88 }, { transform: 'none' }], { duration: T, easing: 'linear' });
     an($(it, '.df-disc canvas'), [{ transform: 'rotate(0deg)' }, { transform: 'rotate(760deg)' }], { duration: T, easing: 'linear' });
     an($(it, '.df-front b'), [{ transform: 'translateX(-100%)' }, { transform: 'translateX(100%)' }], { duration: 850, delay: T * .4, easing: 'cubic-bezier(.4,0,.3,1)' }); an(q('under'), [{ opacity: 0 }, { opacity: 0, offset: .28 }, { opacity: .9, offset: .46 }, { opacity: .9 }], { duration: T, easing: 'linear' });

@@ -4,11 +4,34 @@ Newest first. Every release gets a line here, and its branch.
 
 ## V6.14.0 · Sing Along
 - Dance Floor, song picker: a Sing button next to Dance, on your own songs. She learns the song once in the background (the button shows how far she is), then a tap lets her sing it in her own voice over its music, with her mouth on the words. Tap again, swipe away or press Dance to stop.
+- The hook comes first, after about ten minutes, and can be heard with its music right away. The whole song (up to half an hour) replaces it by itself; the app may be closed meanwhile.
 - How: the singer is taken out of the music and the same melody is sung in her voice, so timing and tune stay the song's own. Two tracks are kept, music and voice, each with its own volume, ready for the dance itself later.
 - Works with any voice service that has a key. Each voice learns a song for itself. Songs without a singer say so. The three built-in songs have no singer, so no button there.
 - One-time setup: a private GitHub repository "companion-songs" and a key for it. Songs never go into this public repository, and the copies are deleted when the song is on the phone.
 - Code: beta/singing.js, tools/sing, .github/workflows/learn-song.yml.
-- Branch: beta-v6.14.0-sing-along. To go back: V6.13.9.
+- Branch: beta-v6.14.0-sing-along. To go back: V6.13.13.
+## V6.13.13 · Pose For All
+- Pose test works with other characters too: she is measured first, then her seat, hands, cue and the camera are fitted to her size.
+- The button shows for characters marked "This character is an adult (18+)", and for Lucia. Never for the sample character.
+- Branch: beta-v6.13.13-pose-for-all. To go back: V6.13.12.
+
+## V6.13.12 · Pose Test
+- Pool Night, only to look at: a "Pose test" button on the title screen. She sits on the edge of the table, legs crossed, leaning on one hand, the cue held lightly in the other. The camera drifts slowly round her, comes closer and goes back. One button switches between colour and black and white, Back returns to the title.
+- She breathes, blinks, looks at you, and her upper foot swings a little.
+- Hips and thighs bend without the usual collapse, clothes keep the skin underneath hidden (src/pool/perch.js).
+- The pose is made for Lucia's body. With any other character the button does not show.
+- Branch: beta-v6.13.12-pose-test. To go back: V6.13.11.
+
+## V6.13.11 · True Depth
+- Song picker, the real cause of the flat covers: Safari could apply the shelf's depth late, so the covers swept in flat and then snapped into 3D. V6.13.10 did not fix that. Every cover and reflection now carries its own depth, so it cannot be drawn without it.
+- The cover that spins in after a dance works the same way now.
+- Layout, speed and movement are unchanged.
+- Branch: beta-v6.13.11-true-depth. To go back: V6.13.10.
+
+## V6.13.10 · Never Flat
+- Song picker: the covers no longer show flat for a moment when the phone is slow. Before, they were already on screen while their lettering was still loading, before they had their place in 3D.
+- Now she comes first. The covers stay out of the picture until they are painted and she moves smoothly (at most 1.5 seconds after the lettering is there), then they sweep in from the right, in 3D from the first moment. A cover that isn't painted yet is never shown.
+- Branch: beta-v6.13.10-never-flat. To go back: V6.13.9.
 
 ## V6.13.9 · Open Kiss
 - After a dance, the two big kisses no longer need romance or a level, only your grade. Normal A or S and Hard B: close kiss. Hard A or S: grab kiss. Other B or better: blow kiss, as before.

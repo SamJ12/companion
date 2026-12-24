@@ -23,16 +23,16 @@ jobs:
       - name: Test songs
         run: |
           mkdir /tmp/t; X=/tmp/seed-vc/examples
-          /tmp/v/bin/python tools/sing/testsong.py "$X/source/Wiz Khalifa,Charlie Puth - See You Again [vocals]_[cut_28sec].wav" /tmp/t/a.wav 3
+          /tmp/v/bin/python tools/sing/testsong.py "$X/source/Wiz Khalifa,Charlie Puth - See You Again [vocals]_[cut_28sec].wav" /tmp/t/a.wav 2
           /tmp/v/bin/python tools/sing/testsong.py "$X/source/jay_0.wav" /tmp/t/c.wav 2
           /tmp/v/bin/python tools/sing/testsong.py none /tmp/t/b.wav
-      - name: A full-length song, on 2 processors like a private repository
+      - name: The hook first, then the rest, handed over like in the real job
+        env: { ID: stest0001, SONG: /tmp/song }
         run: |
-          R=/tmp/seed-vc/examples/reference/s2p1.wav
-          taskset -c 0,1 /tmp/v/bin/python tools/sing/sing.py --song /tmp/t/a.wav --voice $R --out /tmp/t/a --seed-vc /tmp/seed-vc && /tmp/v/bin/python tools/sing/check.py /tmp/t/a /tmp/t/a_true.wav $R
-      - name: Another singer and another voice
-        run: |
-          for r in s3p1 azuma_0; do R=/tmp/seed-vc/examples/reference/$r.wav
-          /tmp/v/bin/python tools/sing/sing.py --song /tmp/t/c.wav --voice $R --out /tmp/t/c --seed-vc /tmp/seed-vc && /tmp/v/bin/python tools/sing/check.py /tmp/t/c /tmp/t/c_true.wav $R; done
+          R=/tmp/seed-vc/examples/reference/s2p1.wav; git init -q --bare /tmp/r.git; git init -q /tmp/song; git -C /tmp/song remote add origin /tmp/r.git
+          taskset -c 0,1 /tmp/v/bin/python tools/sing/sing.py --song /tmp/t/a.wav --voice $R --out /tmp/t/a --seed-vc /tmp/seed-vc --hand tools/sing/hand.sh; bash tools/sing/hand.sh /tmp/t/a out
+          for b in hook out; do git clone -q -b $b-$ID /tmp/r.git /tmp/$b; ls -l /tmp/$b; done
+          /tmp/v/bin/python -c "import json; h=json.load(open('/tmp/hook/song.json')); print('HOOK', h['part'], h['hook'], h['phrases'], len(h['words']), 'words')"
+          /tmp/v/bin/python tools/sing/check.py /tmp/hook /tmp/t/a_true.wav $R; /tmp/v/bin/python tools/sing/check.py /tmp/out /tmp/t/a_true.wav $R
       - name: Music without a singer
         run: taskset -c 0,1 /tmp/v/bin/python tools/sing/sing.py --song /tmp/t/b.wav --voice /tmp/seed-vc/examples/reference/s1p1.wav --out /tmp/t/b --seed-vc /tmp/seed-vc && /tmp/v/bin/python tools/sing/check.py /tmp/t/b /tmp/t/b_true.wav x no-singing

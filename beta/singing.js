@@ -2,7 +2,7 @@
 //
 // The part of the song the dance uses goes to a private GitHub repository of yours, together with a few seconds of her own
 // voice. A free machine there (tools/sing/sing.py) takes the singer out of the music and sings the same melody, with the same
-// timing, in her voice. Two tracks come back, the music and her singing, plus the time of every word for her mouth. They are
+// timing, in her voice: first the hook (about ten minutes), then the whole song (up to half an hour). Two tracks come back, the music and her singing, plus the time of every word for her mouth. They are
 // played on top of each other, each with its own volume. The copies on GitHub are removed as soon as the song is here.
 // Songs are learned per voice: another character, or another voice, learns it again.
 import { records } from './storage.js?v=535';
@@ -128,7 +128,7 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
     const k = id(song); if (data.jobs[k]) return; const j = data.jobs[k] = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0'), title: song.title, step: 'Waiting', p: 0 }; listen();
     line = line.then(() => data.jobs[k] === j && send(j, song)).catch(e => { console.warn('Singing', e); if (data.jobs[k] === j) delete data.jobs[k]; tidy(j.id); if (e.status === 401) data.key = ''; save(); fail(song.uid, e instanceof Say ? e.message : 'She could not learn this song. Try again.'); });
   }
-  const tidy = (...ids) => ids.forEach(i => ['in-', 'out-'].forEach(p => api(at('/git/refs/heads/' + p + i), { method: 'DELETE' }).catch(() => { })));
+  const tidy = (...ids) => ids.forEach(i => ['in-', 'hook-', 'out-'].forEach(p => api(at('/git/refs/heads/' + p + i), { method: 'DELETE' }).catch(() => { })));
   let fail = () => { };
   function later(ms) { clearTimeout(timer); timer = setTimeout(look, ms); }
   async function look() {
@@ -137,22 +137,23 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
     if (Object.values(data.jobs).some(j => j.sent)) later(15e3);
   }
   async function collect(k, j) {
-    const over = why => { delete data.jobs[k]; save(); tidy(j.id); fail(k.split('/')[0], why); };
+    const over = why => { delete data.jobs[k]; save(); tidy(j.id); fail(k.split('/')[0], j.hook ? 'She only managed the hook of this song. That stays.' : why); };
     try {
-      const file = async n => (await api(at(`/contents/${n}?ref=out-${j.id}`), { raw: true })); let info;
-      try { info = await (await file('song.json')).json(); }
-      catch (e) {
-        if (e.status !== 404) throw e;
+      const file = async n => (await api(at(`/contents/${n}?ref=${from}-${j.id}`), { raw: true })); let info, from = 'out';
+      const read = async () => { try { return await (await file('song.json')).json(); } catch (e) { if (e.status !== 404) throw e; } };
+      info = await read(); if (!info && !j.hook) { from = 'hook'; info = await read(); }   // the hook is ready long before the whole song
+      if (!info) {
         const runs = (await api(at('/actions/workflows/sing.yml/runs?per_page=20'))).workflow_runs || [], r = runs.find(x => x.display_title === 'Song ' + j.id);
         if (r?.status === 'completed' && r.conclusion !== 'success') return over(WHY.failed); if (r?.status === 'in_progress' && !j.began) { j.began = Date.parse(r.run_started_at) || Date.now(); save(); }
         if (Date.now() - j.sent > LIMIT) over('This took too long. Try again.'); return;
       }
       if (info.error) { if (info.error === 'no-singing') data.have[k] = 'none'; return over(WHY[info.error] || WHY.failed); }
-      j.step = 'Bringing it home'; listen(); const [m, v] = await Promise.all(['music.flac', 'voice.flac'].map(async n => new Blob([await (await file(n)).arrayBuffer()], { type: 'audio/flac' })));
+      j.step = 'Bringing it home'; listen(); const old = j.hook && await records('readonly', s => s.get('sing/' + k)).catch(() => null), get = async n => new Blob([await (await file(n)).arrayBuffer()], { type: 'audio/flac' }), [m, v] = await Promise.all([old?.music || get('music.flac'), get('voice.flac')]);
       if (!data.jobs[k]) return;   // the song was removed meanwhile
-      try { await put('sing/' + k, { music: m, voice: v, words: info.words || [], phrases: info.phrases || [], dur: info.dur }); } catch { return over('No space left on this phone for her song.'); }
+      try { await put('sing/' + k, { music: m, voice: v, words: info.words || [], phrases: info.phrases || [], dur: info.dur, hook: info.part === 'hook' ? info.hook : null }); } catch { return over('No space left on this phone for her song.'); }
+      if (from === 'hook') { j.hook = true; j.step = ''; data.have[k] = 'hook'; await save(); listen(); return; }
       delete data.jobs[k]; data.have[k] = 'yes'; await save(); tidy(j.id); listen();
-    } catch (e) { if (e.status === 401) { data.key = ''; save(); } if (!e.offline) console.warn('Singing', e); }   // tried again shortly
+    } catch (e) { j.step = ''; if (e.status === 401) { data.key = ''; save(); } if (!e.offline) console.warn('Singing', e); }   // tried again shortly
   }
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else if (Object.keys(data.jobs).length) later(1200); });
 
@@ -165,12 +166,12 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
     catch { if (turn === me) { now = null; delete data.have[k]; save(); fail(song.uid, 'Her song could not be opened. She needs to learn it again.'); } return; }
     if (turn !== me) return; voice.stop(); quiet(); await ctx.resume?.(); if (turn !== me) return;
     const mk = (b, g) => { const s = ctx.createBufferSource(), a = ctx.createGain(); s.buffer = b; a.gain.value = g; s.connect(a).connect(ctx.destination); return { s, a }; }, M = mk(m, 0), V = mk(v, vol.voice), an = ctx.createAnalyser(); an.fftSize = 1024; V.s.connect(an);
-    const start = from ?? Math.max(0, (rec.phrases[0]?.[0] || 0) - 1.6), t0 = ctx.currentTime + .08, lag = Math.min(.2, ctx.outputLatency || ctx.baseLatency || 0), frames = mouth(rec.words), lv = levels(v.getChannelData(0), v.sampleRate), spec = new Uint8Array(an.frequencyBinCount), hz = ctx.sampleRate / an.fftSize;
+    const end = rec.hook ? rec.hook[1] + .7 : 1e9, start = from ?? Math.max(0, (rec.hook?.[0] ?? rec.phrases[0]?.[0] ?? 0) - 1.6), t0 = ctx.currentTime + .08, lag = Math.min(.2, ctx.outputLatency || ctx.baseLatency || 0), frames = mouth(rec.words), lv = levels(v.getChannelData(0), v.sampleRate), spec = new Uint8Array(an.frequencyBinCount), hz = ctx.sampleRate / an.fftSize;
     M.a.gain.setValueAtTime(0, t0); M.a.gain.linearRampToValueAtTime(vol.music, t0 + (start > .3 ? .5 : .02)); M.s.start(t0, start); V.s.start(t0, start);
     const loud = avatar.loud; avatar.loud = .6; now = { k, M, V, t: 0, dur: m.duration, stop() { avatar.loud = loud; avatar.setMouth({}); const e = ctx.currentTime; for (const x of [M, V]) { try { x.a.gain.cancelScheduledValues(e); x.a.gain.setValueAtTime(x.a.gain.value, e); x.a.gain.linearRampToValueAtTime(0, e + .18); x.s.stop(e + .2); } catch { } } if (dance) avatar.stopPerform?.(); music(); } };
     if (dance) avatar.danceTo?.(dance.name, dance.speed, .9); avatar.setEmotion('happy', .8); M.s.onended = () => { if (turn === me) stop(); }; listen();
     const step = () => {
-      if (turn !== me) return; const t = now.t = ctx.currentTime - t0 + start - lag, l = lv[Math.max(0, Math.floor((t + .03) * 100))] || 0; let w = {};
+      if (turn !== me) return; if (ctx.currentTime - t0 + start > end) return stop(); const t = now.t = ctx.currentTime - t0 + start - lag, l = lv[Math.max(0, Math.floor((t + .03) * 100))] || 0; let w = {};
       if (l > .03) { w = pose(frames, t + .03, avatar.has);
         if (!Object.keys(w).length) {   // a word the machine didn't catch: the shape comes from the sound itself
           an.getByteFrequencyData(spec); let lo = 0, mid = 0, hi = 0; for (let i = 0; i < spec.length; i++) { const f = i * hz, x = spec[i] / 255; if (f < 600) lo += x; else if (f < 1800) mid += x; else if (f < 4000) hi += x; } lo /= 600; mid /= 1200; hi /= 2200; w = { [hi > mid * 1.1 ? 'ee' : lo > mid * 1.7 ? 'ou' : mid > lo ? 'aa' : 'oh']: .8 };
@@ -182,10 +183,11 @@ export function create({ db, voice, avatar, unlock, quiet, music }) {
   function stop() { if (!now) return; const n = now; now = null; turn++; n.stop?.(); listen(); }
 
   /* ---------- for the picker ---------- */
-  const NEED = j => 180 + (j.sec || 90) * 18;   // seconds, measured on GitHub's private machines
+  const NEED = j => 180 + Math.min(20, (j.sec || 90) * .7) * 22;   // seconds, measured on GitHub's private machines
   function state(song) {
     if (!song?.user) return { s: 'none' }; const k = id(song), j = data.jobs[k];
     if (now?.k === k) return { s: now.wait ? 'opening' : 'singing', p: now.t / now.dur };
+    if (data.have[k] === 'hook') return { s: 'ready', note: j ? 'She knows the hook, the whole song is coming' : 'She knows the hook' };
     if (j) { if (!j.sent || j.step) return { s: 'learning', text: j.step, p: j.sent ? .97 : j.p, near: !j.sent }; const s = (Date.now() - j.sent) / 1000, need = NEED(j); return { s: 'learning', p: Math.min(.95, .12 + s / need * .83), text: s < need ? `Practising, about ${Math.max(1, Math.ceil((need - s) / 60))} min` : 'Almost ready' }; }
     return data.have[k] === 'yes' ? { s: 'ready' } : data.have[k] === 'none' ? { s: 'silent' } : { s: 'new' };
   }

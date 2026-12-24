@@ -4,8 +4,8 @@ Out: the music without the singer, the same singing in her voice, and when every
   python sing.py --song song.wav --voice voice.wav --out DIR --seed-vc PATH
 
 1. Demucs splits singer and music.  2. Seed-VC sings the singer's part in her voice: same melody, same timing.
-3. Whisper writes down the words with their times.  Everything keeps the exact length of the song that came in."""
-import argparse, json, os, sys, time
+3. Whisper writes down the words with their times.  The hook is sung and handed over first, the rest follows. Everything keeps the exact length of the song that came in."""
+import argparse, json, os, subprocess, sys, time
 import numpy as np
 
 SR = 44100
@@ -52,6 +52,17 @@ def pack(parts, most):
     return out
 
 
+def hook(parts, song, most=20):
+    """The part to sing first: phrases that follow each other, about 20 s of singing, where the song is at its fullest."""
+    e = level(song.mean(1)); best, pick = -1, (0, 1)
+    for i in range(len(parts)):
+        j, sung = i, 0
+        while j < len(parts) and (j == i or sung + parts[j][1] - parts[j][0] <= most * SR and parts[j][0] - parts[j - 1][1] < 4 * SR): sung += parts[j][1] - parts[j][0]; j += 1
+        loud = np.concatenate([e[s // 441:t // 441] for s, t in parts[i:j]]).mean() * min(1, sung / (12 * SR))   # too short is no hook
+        if loud > best * 1.02: best, pick = loud, (i, j)
+    return pick
+
+
 def split(song):
     import torch
     from demucs.apply import apply_model
@@ -93,13 +104,13 @@ class Singer:
         return np.pad(y, (0, max(0, len(x) - len(y))))[:len(x)]
 
 
-def words(voice):
+def words(voice, parts=None):
     """Every word with its time. Without it her mouth follows the sound alone, so a failure here is not fatal."""
     import librosa, torch
     from transformers import pipeline
     asr = pipeline('automatic-speech-recognition', 'openai/whisper-small', torch_dtype=torch.float32)
     x16 = librosa.resample(voice, orig_sr=SR, target_sr=16000); out = []
-    for a, b in phrases(voice, 26):
+    for a, b in parts or phrases(voice, 26):
         r = asr({'raw': x16[int(a * 16000 / SR):int(b * 16000 / SR)], 'sampling_rate': 16000}, return_timestamps='word', generate_kwargs={'task': 'transcribe'})
         for c in r.get('chunks', []):
             s, e = c['timestamp']; w = c['text'].strip()
@@ -112,7 +123,7 @@ def words(voice):
 def main():
     import librosa, soundfile as sf, torch
     p = argparse.ArgumentParser(); [p.add_argument('--' + k, required=True) for k in ('song', 'voice', 'out', 'seed-vc')]
-    p.add_argument('--steps', type=int, default=14); p.add_argument('--cfg', type=float, default=.7); a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
+    p.add_argument('--steps', type=int, default=14); p.add_argument('--hand', help='run with the folder as soon as the hook can be heard'); p.add_argument('--cfg', type=float, default=.7); a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
     song, sr = sf.read(a.song, always_2d=True, dtype='float32'); song = song[:, :2] if song.shape[1] > 1 else np.repeat(song, 2, 1)
     if sr != SR: raise Known('bad-audio')
     ref = librosa.load(a.voice, sr=SR)[0]; ref = librosa.effects.trim(ref, top_db=35)[0][:SR * 8]
@@ -129,7 +140,18 @@ def main():
     octave = int(np.clip(round(float(np.log2(S.home * 1.35 / float(f.median())))), -1, 1))
     log(f'she speaks at {S.home:.0f} Hz, the song is sung at {float(f.median()):.0f} Hz: {octave:+d} octaves')
     out, X = np.zeros(len(song), 'float32'), int(.03 * SR)
-    goes, quiet = pack(parts, 21), np.zeros(int(.2 * SR), 'float32')
+    i, j = hook(parts, song); quiet = np.zeros(int(.2 * SR), 'float32'); first = parts[i:j]; span = [round(first[0][0] / SR, 2), round(first[-1][1] / SR, 2)]
+    goes = [first] + pack(parts[:i], 21) + pack(parts[j:], 21); goes = [g for g in goes if g]; peak = max(1, np.abs(music).max() / .99)
+    sf.write(f'{a.out}/music.flac', music / peak, SR, subtype='PCM_16')
+
+    def keep(part, w):   # music and voice are turned down together, or the balance changes
+        done = [p for g in goes[:1] for p in g] if part == 'hook' else parts
+        sf.write(f'{a.out}/voice.flac', out * min(1, .97 / (np.abs(out).max() + 1e-6)) / peak, SR, subtype='PCM_16')
+        json.dump({'v': 1, 'part': part, 'hook': span, 'dur': len(song) / SR, 'octave': octave, 'words': w, 'phrases': [[round(s / SR, 2), round(e / SR, 2)] for s, e in done]}, open(f'{a.out}/song.json', 'w'))
+
+    def said(where=None):
+        try: return words(mono, where)
+        except Exception as err: log('no words:', repr(err)); return []
     for i, go in enumerate(goes):
         at = [(max(0, s - X // 2), min(len(mono), e + X // 2)) for s, e in go]
         y = S.sing(np.concatenate([q for s, e in at for q in (mono[s:e], quiet)]), octave, a.steps, a.cfg, 7 + i); o = 0
@@ -137,11 +159,9 @@ def main():
             z, src = y[o:o + e - s].copy(), mono[s:e]; o += e - s + len(quiet); r = np.linspace(0, 1, X, dtype='float32')
             z *= np.clip(np.sqrt((src ** 2).mean()) / (np.sqrt((z ** 2).mean()) + 1e-6), 0, 4); z[:X] *= r; z[-X:] *= r[::-1]; out[s:e] += z
         log(f'sung {i + 1}/{len(goes)}: {len(y) / SR:.1f}s')
-    out *= min(1, .97 / (np.abs(out).max() + 1e-6)); peak = max(1, np.abs(music).max() / .99)   # both turned down together, or the balance changes
-    sf.write(f'{a.out}/music.flac', music / peak, SR, subtype='PCM_16'); sf.write(f'{a.out}/voice.flac', out / peak, SR, subtype='PCM_16')
-    try: w = words(mono)
-    except Exception as err: log('no words:', repr(err)); w = []
-    json.dump({'v': 1, 'dur': len(song) / SR, 'octave': octave, 'words': w, 'phrases': [[round(s / SR, 2), round(e / SR, 2)] for s, e in parts]}, open(f'{a.out}/song.json', 'w'))
+        if i == 0 and len(goes) > 1 and a.hand:
+            keep('hook', said(first)); log(f'the hook, {span[0]} to {span[1]} s'); r = subprocess.run(['bash', a.hand, a.out, 'hook']); log('handed over' if r.returncode == 0 else 'handing over failed, the whole song still follows')
+    w = said(); keep('full', w)
     log(f'done, {len(w)} words')
 
 

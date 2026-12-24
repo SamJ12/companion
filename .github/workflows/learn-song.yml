@@ -1,7 +1,7 @@
 name: Learn a song
 # Companion: takes the singer out of a song and sings the same part in her voice (tools/sing/sing.py).
 # Called from the owner's own PRIVATE repository "companion-songs" (the app sets that up), so no song is ever in this public one.
-# In: branch in-<id> with song.wav and voice.wav. Out: branch out-<id> with music.flac, voice.flac and song.json.
+# In: branch in-<id> with song.wav and voice.wav. Out: first hook-<id> (only the hook is sung), later out-<id>, both with music.flac, voice.flac and song.json.
 on:
   workflow_call:
     inputs:
@@ -30,10 +30,11 @@ jobs:
           uv venv -q -p 3.11 /tmp/v && uv pip install -q -p /tmp/v/bin/python --torch-backend cpu -r app/tools/sing/requirements.txt
           mkdir -p /tmp/seed-vc && cd /tmp/seed-vc && git init -q && git fetch -q --depth 1 https://github.com/Plachtaa/seed-vc 51383efd921027683c89e5348211d93ff12ac2a8 && git checkout -q -f FETCH_HEAD
       - name: Sing
-        run: /tmp/v/bin/python app/tools/sing/sing.py --song song/song.wav --voice song/voice.wav --out /tmp/out --seed-vc /tmp/seed-vc
+        id: sing
+        run: SONG=$PWD/song /tmp/v/bin/python app/tools/sing/sing.py --song song/song.wav --voice song/voice.wav --out /tmp/out --seed-vc /tmp/seed-vc --hand "$PWD/app/tools/sing/hand.sh"
       - name: Hand it to the app
         if: always()
         run: |
-          mkdir -p /tmp/out; [ -s /tmp/out/song.json ] || { rm -f /tmp/out/*; echo '{"v":1,"error":"failed"}' > /tmp/out/song.json; }
-          cd song && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q --orphan "out-$ID" && git rm -rfq . && cp /tmp/out/* . && git add -A && git commit -qm "Song $ID" && git push -q origin "HEAD:refs/heads/out-$ID"
+          mkdir -p /tmp/out; if [ "$DONE" != success ] || [ ! -s /tmp/out/song.json ]; then rm -f /tmp/out/*; echo '{"v":1,"error":"failed"}' > /tmp/out/song.json; fi
+          SONG=$PWD/song bash app/tools/sing/hand.sh /tmp/out out
+        env: { DONE: "${{ steps.sing.outcome }}" }

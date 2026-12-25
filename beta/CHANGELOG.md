@@ -3,8 +3,16 @@
 Newest first. Every release gets a line here, and its branch.
 
 > **The version before the optimization work: V6.13.32 · Steady Hand.** Branches: `before-optimization` and `beta-v6.13.32-steady-hand` (the same commit, 2fd78e5).
-> The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead and V6.15.0 Own Core.
+> The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core and V6.15.1 Instant Shelf.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
+
+## V6.15.1 · Instant Shelf
+- Dance Floor and Karaoke: the song shelf opens at once. The sleeves are painted ahead while she just stands there, and stay painted when the shelf closes. Before, every opening threw them away, painted them all again and then waited until the phone ran calmly.
+- The sweep, and the shelf rolling to a stop, are worked out once and played by the phone's graphics part. They no longer wait for her. The movement is the same.
+- A shelf that stands still no longer costs anything. On a phone that can't keep up with your finger, she lets up to two pictures go by while you swipe.
+- The sleeves stand at the same height every time (the first opening had them 16 pixels lower).
+- Code: beta/dance-floor.js, beta/start.js.
+- Branch: beta-v6.15.1-instant-shelf. To go back: V6.15.0.
 
 ## V6.15.0 · Own Core
 - Dancing game, every quality: the notes run on a processor core of their own, at the screen's full rate. They no longer wait for her, however long she takes to draw. The same drawing as before, at about a third of the work. Touch, timing and scoring are unchanged.

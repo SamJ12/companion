@@ -34,7 +34,7 @@ import * as danceAhead from './dance-ahead.js?v=6150';
 import * as noteCore from './note-core.js?v=6150';
 import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6150';
 window.__noteCore = noteCore; window.__again = again; smoothTaps();
-import * as physicsCheck from './physics-check.js?v=6152';
+import * as physicsCheck from './physics-check.js?v=6153';
 import './hero-keep.js?v=689';
 import './yawn.js?v=61330';
 import './text-motion.js?v=61014';
@@ -437,7 +437,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.15.2 · True Sweep';physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.15.3 · Clear Moods';physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch.
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.15.3 · Clear Moods
+- Light mode, the mood circle at the top right: the icons no longer have a black outline. They are the same white icons as in dark mode, for every mood.
+- Their colours are stronger in light mode, so they stand out on white. The question mark's circle is a soft blue instead of grey.
+- Dark mode is unchanged. This is not optimization: keep it when going back.
+- Code: beta/index.html.
+- Branch: beta-v6.15.3-clear-moods. To go back: V6.15.2.
+
 ## V6.15.2 · True Sweep
 - The song shelf moves the way it did before V6.15.1, at its new speed. Which sleeve is in front is now part of the movement itself; in V6.15.1 it came late when the phone was busy, and one sleeve lay over another for a moment.
 - The movement is worked out at 60 steps a second instead of 30, and finer.

@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.16.1 · Clean Cue
+- Pool: the soft gradient strip behind the cue you pull is gone. The cue and the area you can grab are unchanged.
+- Code: src/pool/index.src.html, beta/pool-host.js.
+- Branch: beta-v6.16.1-clean-cue. To go back: V6.16.0.
+
 ## V6.16.0 · Camera Crew
 - Karaoke, Too Shy: a camera button under pause. Every tap switches how you watch her sing: Front (as before), Live show (a crew films her, cut on the bar, bolder in the chorus), Close-up, Flight (once all the way around her) and Front row (from the crowd, moving with the beat). The app remembers the last one.
 - Changing swings the camera around her. Her head and eyes follow it as far as her neck goes, with the tracking she already had.

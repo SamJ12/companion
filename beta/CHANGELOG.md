@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.33 · Light Lanes
+- Dancing game, only when Quality is on Low: the track is drawn a much cheaper way. The glass, rails, docks and lane lights are painted once and reused, at 1x, and only on the part of the screen they cover. Before, all of it was painted again for every frame at 2x over the whole screen.
+- The lanes still light up with the music and your finger. Notes, timing, scoring and touch are unchanged.
+- Also on Low: the score, combo and pause button have no blurred glow, and the rails in Fever keep one rainbow instead of cycling.
+- Medium, Ultra and Auto are unchanged. So are her body physics and how she is drawn.
+- Code: beta/light-lanes.js (new). Test: beta/tests/light-lanes.mjs.
+- Branch: beta-v6.13.33-light-lanes. To go back: V6.13.32.
+
 ## V6.13.32 · Steady Hand
 - Fixed: a white flash in the black before the pool table opens. The table's page stays unseen until its own black is on screen.
 - Pool, taking hold of the cue: a bigger area in every view (first person 112 px, look around 92, from above 80, close from above 74; it was 62), taller too, with a soft rail that shows where it is.

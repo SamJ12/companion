@@ -2,11 +2,11 @@
 // how far they swing is doubled afterwards. Only the swing: how she hangs at rest, the slow part, stays as the model was
 // made. Only while Classic moves that bone on its own; Smart, Both and the body modes are left alone.
 const GAIN = 2, SLOW = .7, MAX = .85;   // times as far; seconds after which a lean counts as rest; the most a bone may turn (radians)
-const seen = new WeakMap();
+const running = new WeakMap();
 let Q = null, d = null, out = null;
 const lim = a => a < MAX * .6 ? a : MAX * .6 + MAX * .4 * Math.tanh((a - MAX * .6) / (MAX * .4));   // soft stop, no hard edge
 
-export function boost(a, dt) {
+export function boost(a, dt, seen = running) {   // Dance Ahead brings a memory of its own
   const list = a.jig, man = a.vrm?.springBoneManager; if (!list?.length || !man || !(dt > 0)) return;
   if (!Q) { Q = a.camera.quaternion.constructor; d = new Q(); out = new Q(); }
   const smart = !!window.__softJig?.state?.active;

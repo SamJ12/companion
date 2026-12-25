@@ -2,6 +2,15 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.14.1 · Dance Ahead
+- A switch in Settings, "Dance Ahead" (off to begin with). On: her dances are worked out before the song, in the background, while she stands there or you pick a song. During the song that is read back instead of calculated: hair, clothes, chest, hips and thighs (Body Mass or Smart Jiggle, as set), and her arms keeping clear of her body, also on Low.
+- All songs use the same five dances, your own songs too, so she prepares them once per character. Kept on the phone. Other clothes need nothing new; other physics settings are prepared again. The line under the switch says how far it is.
+- A dance that isn't ready runs live, as before. Off is exactly how it was. Outside the dancing game everything runs live.
+- Her steps, face, gaze, the camera, lights and notes stay live.
+- With the switch on, on Ultra and Medium: when a song falls under 50 frames per second, the picture gets a little less sharp in small steps, on a beat, never under 1.5x (Medium 1.25x). Her shadow is drawn for every other picture. Both are put back after the song.
+- Code: beta/dance-ahead.js, beta/dance-ahead-worker.js (new), beta/contact.js, beta/classic-boost.js, beta/smart-jiggle.js, beta/start.js. Test: beta/tests/dance-ahead.mjs.
+- Branch: beta-v6.14.1-dance-ahead. To go back: V6.13.37.
+
 ## V6.13.37 · Your Stage
 - Dancing game on Low: the original design is back, exactly as before V6.13.33. Light Lanes and Bright Lanes are gone, with the line about the last dance in Settings.
 - On Low, her hands and arms are no longer kept from going through her body. It was the biggest single cost while she stands. Medium, Ultra and Auto keep it.

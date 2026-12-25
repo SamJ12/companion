@@ -167,7 +167,7 @@ function mount() {
   sync();
 }
 if (typeof window !== 'undefined') {
-  window.__softJig = { tick, apply, chest(on) { soft?.setPart('chest', on); }, shake, available, save, openStudio, closeStudio, view: v => goView(v), get state() { return soft; }, get body() { return body; }, get why() { return why; } };
+  window.__softJig = { tick, apply, signature() { const id = charId(); return !adult() || !onOf(id) ? 'off' : [engineOf(id), smartSoftOf(id), exOf(id), classicOf(id), bodyOf(id), bodySoftOf(id), bodyExOf(id)].join(); }, chest(on) { soft?.setPart('chest', on); }, shake, available, save, openStudio, closeStudio, view: v => goView(v), get state() { return soft; }, get body() { return body; }, get why() { return why; } };
   // the wardrobe panel is made the first time it opens; add the controls then, and refresh them on every open
   new MutationObserver(() => { mount(); const sh = document.getElementById('wardsheet'); if (sh && !sh.hidden && sh.__sjSeen !== sh.className) { sh.__sjSeen = sh.className; ensure(); sync(); } })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });

@@ -7,7 +7,7 @@ import { Voice as BaseVoice } from './voice.js?v=6724';
 import { updateRollingCaption } from './captions.js?v=6712';
 import * as welcome from './welcome.js?v=61328';
 import {install as installWelcome} from './welcome-bridge.js?v=61328';
-import * as contact from './contact.js?v=61337';
+import * as contact from './contact.js?v=6141';
 import * as stance from './stance.js?v=580';
 import * as gestures from './gesture-bank.js?v=631';
 import * as stanceFlow from './stance-flow.js?v=6724';
@@ -28,8 +28,9 @@ import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6104';
 import './smart-circles.js?v=6104';
 import './cloth-cover.js?v=6200';
-import './classic-boost.js?v=61308';
-import './smart-jiggle.js?v=61336';
+import './classic-boost.js?v=6141';
+import './smart-jiggle.js?v=6141';
+import * as danceAhead from './dance-ahead.js?v=6141';
 import * as physicsCheck from './physics-check.js?v=61337';
 import './hero-keep.js?v=689';
 import './yawn.js?v=61330';
@@ -59,9 +60,10 @@ async function launch() {
   };
   replace('dt=Be.get("brain",{provider:"demo",key:"",base:"",model:""})','dt=betaBrain.load(betaProfile)');
   // V6.8.0 Smart Jiggle: chest/glute physics runs after her pose is set, before the hair and cloth springs (smart-jiggle.js)
-  replace('this._helpers(n),this.sbAcc=Math.min','this._helpers(n),window.__softJig?.tick(this,e),this.sbAcc=Math.min');
+  // V6.14.1 Dance Ahead: a prepared dance is read back here instead of being worked out (dance-ahead.js)
+  replace('this._helpers(n),this.sbAcc=Math.min','this._helpers(n);if(window.__danceAhead?.play(this,e))this.sbAcc=0;else{window.__softJig?.tick(this,e),window.__danceAhead?.live(this,e),this.sbAcc=Math.min');
   // V6.13.8: the classic chest and butt springs swing twice as far (classic-boost.js)
-  replace('m.update(b),this.sbAcc-=b}else','m.update(b),this.sbAcc-=b;window.__classicBoost?.(this,e)}else');
+  replace('m.update(b),this.sbAcc-=b}else','m.update(b),this.sbAcc-=b;window.__classicBoost?.(this,e)}}else');
   // V6.8.2: the Firm/Soft knob stays inside the panel at both ends, so the finger maps to the same inset track
   replace('(h.clientX-d.left)/d.width))*100)/100;Be.set("jiggle_"','(h.clientX-d.left-14)/(d.width-28)))*100)/100;Be.set("jiggle_"');
   // V6.8.9: her profile picture is kept in the beta's database (hero-keep.js), so the last full-quality one always
@@ -418,7 +420,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.37 · Your Stage';physicsCheck.mount();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.14.1 · Dance Ahead';physicsCheck.mount();danceAhead.mount(settings,contact);
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

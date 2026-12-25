@@ -220,9 +220,39 @@ function apply(arm){
   }
 }
 
+// Dance Ahead (dance-ahead.js): one picture of a dance, solved off screen with a memory of its own (keep).
+const FIELDS=['previous','lastGap','bounce','speed','cooldown','incoming'];
+export const canAhead=a=>rigs.get(a.vrm)?.arms.length===2;
+export function ahead(a,dt,keep){
+  const rig=rigs.get(a.vrm),out=new Float32Array(18);
+  const swap=()=>rig.arms.forEach((arm,i)=>{
+    const s=keep[i]||(keep[i]={offset:arm.offset.map(v=>v.clone().setScalar(0)),previous:arm.previous.clone().setScalar(1e3),lastGap:0,bounce:0,speed:0,cooldown:0,incoming:0});
+    for(const f of FIELDS){const x=arm[f];arm[f]=s[f];s[f]=x;}
+    const o=arm.offset;arm.offset=s.offset;s.offset=o;
+  });
+  swap();
+  try{
+    a.bones.hips.updateWorldMatrix(true,true);poseBody(rig);
+    for(const arm of rig.arms)solve(rig,arm,dt,true);
+    for(const arm of rig.arms)apply(arm);
+    rig.arms.forEach((arm,i)=>arm.offset.forEach((v,j)=>v.toArray(out,(i*3+j)*3)));
+  }finally{swap();}
+  return out;
+}
+
 export function update(a,dt){
   const rig=rigs.get(a.vrm);
   if(!rig||!a.animActive||!a.mixer||dt<=0)return;
+  const ready=window.__danceAhead?.arms(a,dt);
+  if(ready){
+    rig.arms.forEach((arm,i)=>{
+      arm.offset.forEach((v,j)=>{const o=(i*3+j)*3,q=ready.offsets,k=ready.ease;v.x+=(q[o]-v.x)*k;v.y+=(q[o+1]-v.y)*k;v.z+=(q[o+2]-v.z)*k;});
+      arm.previous.setScalar(1e3);arm.bounce=arm.speed=arm.lastGap=arm.cooldown=arm.incoming=0;
+      a.bones.hips.parent?.updateWorldMatrix(true,false);
+      apply(arm);
+    });
+    rig.active=true;return;
+  }
   // V6.13.37: off on Low, where it was the biggest single cost of standing still. It eases out, like the switch in Settings.
   const enabled=a.bodyContact!==false&&a.quality!=='low'&&!a.studioDraft;
   if(!enabled&&!rig.active)return;

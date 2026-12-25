@@ -17,7 +17,7 @@
 //   and here nothing moves that could stop. All are kept in the database and need no work while you look at them.
 // - The objects are prepared pictures, filled by moving a window over them. A real 3D one exists only while you look at it up close.
 import { POSES, solve, poseOfDay } from './cover-poses.js?v=6180';
-import { glow } from './cover-glow.js?v=6190';
+import { glow } from './cover-glow.js?v=6191';
 
 const HERE = new URL('./', import.meta.url).href, WEEK = 7 * 864e5;
 const today = () => new Date().toISOString().slice(0, 10);   // the engine's day key
@@ -26,7 +26,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let root = null, sheet = null, d = null, line = 0, drawn = {};
 
 /* ---------- her pictures ---------- */
-const SLOTS = { cover: 'cover2_', dare: 'cdare2_', feel: 'cfeel2_' };
+const SLOTS = { cover: 'cover3_', dare: 'cdare3_', feel: 'cfeel3_' };
 const mem = () => window.__betaMem || (window.__betaMem = new Map()), parsed = new Map();
 function kept(key) {
   const t = mem().get(key), p = parsed.get(key); if (typeof t !== 'string') return null; if (p?.t === t) return p.r;
@@ -316,7 +316,7 @@ function touch(el) {
   });
   const up = e => {
     if (!P || e.pointerId !== P.id) return; const q = P; P = null; moved = Date.now();
-    if (!q.on) { if (e.type === 'pointerup') { line++; hush(110); setTimeout(() => open && !moving && write(0), calm.matches ? 0 : 110); if (!calm.matches) stage.get(cur)?.img.animate([{ transform: 'none' }, { transform: 'scale(1.012,.988) translateY(4px)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' }); } return; }
+    if (!q.on) { if (e.type === 'pointerup') { line++; hush(110); setTimeout(() => open && !moving && write(0), calm.matches ? 0 : 110); } return; }
     if (!T) return backHome(); if (e.type === 'pointerup' && (Math.abs(T) > .3 || Math.abs(q.v) > .45 && Math.sign(-q.v) === Math.sign(T))) flip(Math.sign(T), 560); else backHome();
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);

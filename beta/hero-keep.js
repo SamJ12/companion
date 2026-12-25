@@ -33,7 +33,7 @@ export const ready = (async () => {
     const m = mem();
     keys.forEach((key, i) => {
       const k = String(key).slice(PREFIX.length), t = vals[i];
-      if (/^c(over|dare|feel)1_/.test(k)) { db('readwrite', s => s.delete(key)).catch(() => { }); return; }   // V6.19.0: pictures of V6.18, without her glow
+      if (/^c(over|dare|feel)[12]_/.test(k)) { db('readwrite', s => s.delete(key)).catch(() => { }); return; }   // V6.19.0: pictures of V6.18, without her glow
       if (typeof t !== 'string') return;
       const now = m.get(k);
       if (!now || day(t) > day(now)) m.set(k, t);   // keep whichever is newer

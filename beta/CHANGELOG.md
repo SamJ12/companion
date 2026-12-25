@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.19.1 · Painted Light
+- Relationship page: no more even line around her. A wide soft glow behind her, and strokes of light only on the edges a lamp would hit. Her pictures are made anew once.
+- Tapping her: the picture stays still, no little bounce. She only says something new.
+- Code: beta/cover-glow.js, beta/profile.js, beta/hero-keep.js.
+- Branch: beta-v6.19.1-painted-light. To go back: V6.19.0.
+
 ## V6.19.0 · Painted Words
 - Relationship page, changing characters: the page has two halves now. The top stays and turns into the next one: the color travels, the level changes, one character glides out while the next glides in. It follows your finger, and springs back if you let go early. The lower half leaves and comes back as before.
 - The speech bubble is gone. What she says is written on the picture by hand, and the word that matters gets a stroke of paint in her color. It is written once and then stays still. Works in every app language.

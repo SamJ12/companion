@@ -11,8 +11,8 @@ test('how far a way is filled follows the engine: whole steps, then the part of 
 });
 test('one picture at a time: the cover every day, the other two every week', () => {
   const has = {}, get = k => has[k] || null;
-  assert.equal(due('a', '2026-12-25', get), 'cover'); has.cover2_a = { day: '2026-12-25' }; assert.equal(due('a', '2026-12-25', get), 'dare'); has.cdare2_a = { day: '2026-12-25' }; assert.equal(due('a', '2026-12-25', get), 'feel'); has.cfeel2_a = { day: '2026-12-25' };
-  assert.equal(due('a', '2026-12-25', get), null); has.cover2_a = { day: '2026-12-31' }; assert.equal(due('a', '2026-12-31', get), null); has.cover2_a = { day: '2027-01-01' }; assert.equal(due('a', '2027-01-01', get), 'dare');
+  assert.equal(due('a', '2026-12-25', get), 'cover'); has.cover3_a = { day: '2026-12-25' }; assert.equal(due('a', '2026-12-25', get), 'dare'); has.cdare3_a = { day: '2026-12-25' }; assert.equal(due('a', '2026-12-25', get), 'feel'); has.cfeel3_a = { day: '2026-12-25' };
+  assert.equal(due('a', '2026-12-25', get), null); has.cover3_a = { day: '2026-12-31' }; assert.equal(due('a', '2026-12-31', get), null); has.cover3_a = { day: '2027-01-01' }; assert.equal(due('a', '2027-01-01', get), 'dare');
 });
 test('a pose stays all day, and every pose has a next one', () => {
   assert.equal(poseOfDay('eve', '2026-12-25'), poseOfDay('eve', '2026-12-25')); let p = 'veye'; const seen = new Set(); for (let i = 0; i < Object.keys(POSES).length; i++) seen.add(p = nextPose(p)); assert.equal(seen.size, Object.keys(POSES).length); assert.ok(POSES[nextPose(undefined)]);

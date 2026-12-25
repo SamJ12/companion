@@ -3,8 +3,15 @@
 Newest first. Every release gets a line here, and its branch.
 
 > **The version before the optimization work: V6.13.32 · Steady Hand.** Branches: `before-optimization` and `beta-v6.13.32-steady-hand` (the same commit, 2fd78e5).
-> The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core and V6.15.1 Instant Shelf.
+> The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
+
+## V6.15.2 · True Sweep
+- The song shelf moves the way it did before V6.15.1, at its new speed. Which sleeve is in front is now part of the movement itself; in V6.15.1 it came late when the phone was busy, and one sleeve lay over another for a moment.
+- The movement is worked out at 60 steps a second instead of 30, and finer.
+- The sweep waits a third of a second, until the shelf has faded in. In V6.15.1 its beginning passed unseen.
+- Code: beta/dance-floor.js, beta/start.js.
+- Branch: beta-v6.15.2-true-sweep. To go back: V6.15.0.
 
 ## V6.15.1 · Instant Shelf
 - Dance Floor and Karaoke: the song shelf opens at once. The sleeves are painted ahead while she just stands there, and stay painted when the shelf closes. Before, every opening threw them away, painted them all again and then waited until the phone ran calmly.

@@ -96,7 +96,7 @@ ${['play', 'shri', 'syne', 'six', 'inst', 'dafoe', 'gloo', 'bodo'].map(k => `@fo
 #rhpick .df-bar{position:absolute;left:16px;right:16px;top:calc(var(--st) + 10px);height:44px;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;z-index:4;transition:opacity .35s}#rhpick .df-bar p{margin:0;font-size:17px;font-weight:600}
 #rhpick .df-c{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.13);display:grid;place-items:center;transition:scale .4s cubic-bezier(.3,1.4,.4,1),opacity .25s}#rhpick .df-c:active{scale:.9}#rhpick .df-c svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 #rhpick .df-bin{opacity:0;scale:.5;pointer-events:none;transition:opacity .25s,scale .5s cubic-bezier(.3,1.6,.4,1)}#rhpick .df-bin.on{opacity:1;scale:1;pointer-events:auto}
-#rhpick .df-flow{position:absolute;left:0;right:0;top:var(--cy);height:var(--cs);z-index:2;touch-action:none;cursor:grab;outline:none}
+#rhpick .df-flow{position:absolute;left:0;right:0;top:var(--cy);height:var(--cs);z-index:2;touch-action:none;cursor:grab;outline:none;transform-style:preserve-3d}
 #rhpick .df-cv{position:absolute;left:50%;top:0;width:var(--cs);height:var(--cs);margin-left:calc(var(--cs)/-2);border-radius:17px;will-change:transform;background:#14111c}
 #rhpick .df-cv canvas,#rhpick .df-cv .df-sh,#rhpick .df-cv u{position:absolute;inset:0;width:100%;height:100%;border-radius:17px}
 #rhpick .df-cv::after{content:"";position:absolute;inset:0;border-radius:17px;box-shadow:inset 0 0 0 .75px rgba(255,255,255,.26),inset 0 1px 0 rgba(255,255,255,.35)}#rhpick .df-flow:focus-visible .df-cv::after{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}
@@ -236,12 +236,13 @@ export function create(ctx) {
   // belong on the left swing open as they pass the middle; the chosen one lands last with a small breath.
   // V6.15.1: it starts as soon as the sleeves are painted. It used to wait for her to run smoothly first (up to 1.5 s); now the
   // phone's compositor plays the movement (see `fly`), so it doesn't matter how busy she keeps the page.
-  let build = 0, away = 0;   // build: seconds since the sweep began (0 = waiting for the pictures, -1 = standing); away: 0..1, a song was chosen
+  let build = 0, away = 0, seen = 0;   // seen: when the shelf began to fade in. The sweep waits for that, or half of it would pass unseen
+  // build: seconds since the sweep began (0 = waiting for the pictures, -1 = standing); away: 0..1, a song was chosen
   const LAG = .1, SWEEP = 1.35, order = i => { const from = Math.max(0, Math.round(X.pos) - 6), k = i - from, mid = Math.round(X.pos) - from; return k < mid ? k : k === mid ? mid + .8 : mid + .3 + (k - mid) * .8; };
   const arrived = i => build < 0 ? 1 : build === 0 ? 0 : (u => u >= 1 ? 1 : (1 - 2 ** (-9 * u)) / (1 - 2 ** -9))(clamp((build - order(i) * LAG) / SWEEP));
   function building(dt, tell) {
     if (build < 0) return; const near = C.filter((c, i) => Math.abs(i - X.pos) < 7); if (build === 0 && near.some(c => !c.drawn && !c.busy)) return;
-    if (build === 0) { if (calm()) { build = -1; E.root.classList.remove('arriving'); return; } }
+    if (build === 0) { if (performance.now() - seen < 350) return; if (calm()) { build = -1; E.root.classList.remove('arriving'); return; } }
     const was = build, last = order(Math.round(X.pos)) * LAG; build += Math.max(dt, .001); if (was < last + .75 && build >= last + .75) { const c = C[Math.round(X.pos)]; if (c) c.scv = .75; tell('land'); }
     if (was <= last + .5 && build > last + .5) tell('arrived'); if (build > (near.length + 1) * LAG + SWEEP) build = -1;
   }
@@ -249,15 +250,19 @@ export function create(ctx) {
   // in late: the whole sweep ran flat and then snapped into 3D. Same picture: a sleeve's middle is the shelf's middle, and
   // the reflections (`fall` lower) look from that same point.
   const DEEP = 'perspective(900px)';
+  // V6.15.2: which sleeve is in front is part of the movement too. As a z-index only the page could change it, so it came late
+  // when she kept the page busy, and one sleeve lay over another for a moment. Now every sleeve carries its place in the pile
+  // as real depth, squeezed flat (so two sleeves never cut through each other); it changes nothing about where it is drawn.
+  const pile = v => `translateZ(${v.toFixed(3)}px) scaleZ(.0001) `;
   // where one sleeve and its reflection are right now, as plain values
   const shape = () => { const k = CS / 200, fall = 6 + CS * .72725; return { k, look: `translateY(${(-fall).toFixed(2)}px) ${DEEP} translateY(${fall.toFixed(2)}px)` }; };
   function pose(c, i, { k, look }) {
     const come = arrived(i), late = 1 - come, o = i - X.pos + c.off + late * 3.2, m = L?.c === c ? L : null; if (come === 0 || Math.abs(i - X.pos + c.off) > 6.6) return null;
-    const a = clamp(o, -1, 1), far = o - a, dark = L && !m ? L.dim * .8 : 0, x = (a * 112 + far * 38) * k + (m?.x || 0) + late * W * .85 + (away && Math.abs(i - X.pos) > .5 ? Math.sign(i - X.pos) * away * away * W * .8 : 0), z = -Math.abs(a) * 150 - Math.abs(far) * 14 - late * 130, y = m?.y || 0, s = (m?.s ?? 1) * c.sc, ry = -a * 64 + (m?.rot || 0) + c.spin - late * 22;
-    return { m, y, ry, zi: m ? 200 : 100 - Math.round(Math.abs(o) * 10), op: m?.op ?? 1, shade: (1 - (1 - Math.min(.5, Math.abs(o) * .32)) * (1 - dark)).toFixed(2),
-      t: `${DEEP} translate3d(${x.toFixed(1)}px,${(-y).toFixed(1)}px,${(z + (m ? 70 * clamp(y / 60) : 0)).toFixed(1)}px) rotateX(${(m?.rx || 0).toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) rotateZ(${(m?.tilt || 0).toFixed(1)}deg) scale(${s.toFixed(3)})`,
+    const a = clamp(o, -1, 1), far = o - a, dark = L && !m ? L.dim * .8 : 0, x = (a * 112 + far * 38) * k + (m?.x || 0) + late * W * .85 + (away && Math.abs(i - X.pos) > .5 ? Math.sign(i - X.pos) * away * away * W * .8 : 0), z = -Math.abs(a) * 150 - Math.abs(far) * 14 - late * 130, y = m?.y || 0, s = (m?.s ?? 1) * c.sc, ry = -a * 64 + (m?.rot || 0) + c.spin - late * 22, up = (m ? 200 : 100 - Math.abs(o) * 10) + i * .002;
+    return { m, y, ry, zi: m ? 200 : 100 - Math.round(Math.abs(o) * 10), op: m?.op ?? 1, shade: (1 - (1 - Math.min(.5, Math.abs(o) * .32)) * (1 - dark)).toFixed(3),
+      t: `${pile(up)}${DEEP} translate3d(${x.toFixed(3)}px,${(-y).toFixed(3)}px,${(z + (m ? 70 * clamp(y / 60) : 0)).toFixed(3)}px) rotateX(${(m?.rx || 0).toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg) rotateZ(${(m?.tilt || 0).toFixed(3)}deg) scale(${s.toFixed(4)})`,
       // the floor stays the floor: when a cover goes up, its mirror image sinks away underneath and fades
-      rt: `${look} translate3d(${x.toFixed(1)}px,${(y * .9).toFixed(1)}px,${z.toFixed(1)}px) rotateY(${ry.toFixed(1)}deg) rotateZ(${(-(m?.tilt || 0)).toFixed(1)}deg) scale(${s.toFixed(3)})`, ro: m ? (clamp(1 - y / (CS * .42)) * (m.op ?? 1)).toFixed(3) : ((1 - dark) * come * (1 - away)).toFixed(3) };
+      rt: `${pile(up - 1)}${look} translate3d(${x.toFixed(3)}px,${(y * .9).toFixed(3)}px,${z.toFixed(3)}px) rotateY(${ry.toFixed(3)}deg) rotateZ(${(-(m?.tilt || 0)).toFixed(3)}deg) scale(${s.toFixed(4)})`, ro: m ? (clamp(1 - y / (CS * .42)) * (m.op ?? 1)).toFixed(3) : ((1 - dark) * come * (1 - away)).toFixed(3) };
   }
   const visible = (c, on) => { if (c.hid === !on) return; c.hid = !on; c.e.style.display = c.r.style.display = on ? '' : 'none'; };
   function wear(c, q) {
@@ -286,7 +291,7 @@ export function create(ctx) {
   // steps, and handed to the phone's compositor as a finished animation. It then runs at the screen's full rate even while the page
   // is busy with her. The page only follows along; touching the shelf takes over from exactly where it is.
   const KEYS = ['off', 'v', 'hold', 'sc', 'scv', 'spin'], keep = () => ({ pos: X.pos, vel: X.vel, build, c: C.map(c => KEYS.map(k => c[k])) }), put_ = q => { X.pos = q.pos; X.vel = q.vel; build = q.build; q.c.forEach((v, i) => C[i] && KEYS.forEach((k, j) => { C[i][k] = v[j]; })); };
-  let F = null; const STEP = 1 / 60, EVERY = 2;
+  let F = null; const STEP = 1 / 60, EVERY = 1;
   function fly() {
     if (F || L || P || starting || pending || calm() || C.some(c => c.spin || c.busy) || !E.fl.animate) return false;
     const S = shape(), from = keep(), states = [], events = [], rows = C.map(() => []); let going = true, n = 0;
@@ -303,9 +308,9 @@ export function create(ctx) {
   const said = e => { if (e === 'land') buzz(6); if (e === 'arrived') E.root.classList.remove('arriving'); };
   function follow(now) {   // the page catches up with what is on screen
     const at = F.anims[0]?.startTime ?? F.t, u = Math.min(F.T, Math.max(0, now - at)), j = Math.min(F.states.length - 1, Math.round(u / (STEP * EVERY * 1000))); F.at = u; put_(F.states[j]); while (F.events.length && F.events[0][0] * 1000 <= u) said(F.events.shift()[1]);
-    F.rows.forEach((q, i) => { const z = q[j]?.zi, c = C[i]; if (c && z !== undefined && c.zi !== z) { c.zi = z; c.e.style.zIndex = z; c.r.style.zIndex = z - 1; } }); if (u >= F.T) land();
+    if (u >= F.T) land();
   }
-  function land() { if (!F) return; const f = F; F = null; for (const e of f.events) if (e[0] * 1000 <= f.at) said(e[1]); f.anims.forEach(a => { try { a.cancel(); } catch { } }); C.forEach(c => { c.zi = undefined; }); place(); }
+  function land() { if (!F) return; const f = F; F = null; for (const e of f.events) if (e[0] * 1000 <= f.at) said(e[1]); f.anims.forEach(a => { try { a.cancel(); } catch { } }); place(); }
   const take = () => { if (F) { follow(performance.now()); land(); } };   // a finger, a removed song: from here on by hand
 
   // While a finger moves the shelf, the covers have to keep up with the finger. Only on a phone that can't do both at once (under
@@ -496,7 +501,7 @@ export function create(ctx) {
     mount(); E.root.classList.toggle('kara', kmode); $(E.root, '.df-bar p').textContent = kmode ? 'Karaoke' : 'Dance Floor'; E.end.classList.remove('on', 'wide'); L = P = null; starting = false; away = 0; if (F) land(); still = false; build = 0; E.root.classList.remove('asking', 'lifting', 'going'); E.root.classList.add('arriving'); C.forEach(tuck);
     if (!pending) stock();
     marks(); X.vel = 0; X.cur = -1; X.drag = false; shown = ''; washed = ''; const near = C[Math.round(X.pos)].s;
-    A().setStage(true, near.c[0], 'spotlight'); if (A().framing !== 'full' && !document.body.classList.contains('dance')) mine = A().framing; else if (!document.body.classList.contains('dance')) mine = 'full'; A().setFraming('full'); document.body.classList.add('dancepick'); E.root.classList.add('on'); E.glow.classList.add('on'); layout(); last = 0;
+    A().setStage(true, near.c[0], 'spotlight'); if (A().framing !== 'full' && !document.body.classList.contains('dance')) mine = A().framing; else if (!document.body.classList.contains('dance')) mine = 'full'; A().setFraming('full'); document.body.classList.add('dancepick'); E.root.classList.add('on'); seen = performance.now(); E.glow.classList.add('on'); layout(); last = 0;
     // the sleeves are drawn as soon as their lettering is there (or without waiting longer than a moment)
     const faces = [...new Set(C.map(c => c.s.face))].map(loadFont), all = Promise.all(faces); let early = false; const go = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
     if (C.every((c, i) => c.drawn || Math.abs(i - X.pos) >= 7)) go(); else Promise.race([all.then(() => 1), new Promise(r => setTimeout(r, 900))]).then(ok => { early = !ok; layout(); go(); }); all.then(() => { if (early) C.forEach(c => { if (!c.busy) c.drawn = false; }); });

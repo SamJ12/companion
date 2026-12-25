@@ -1,6 +1,6 @@
 # Handbook: how Companion beta works, and how to add to it
 
-For whoever builds the next feature. The rules are in `/CLAUDE.md`; this is the how and why. Written at V6.15.2. If the code says something else, the code is right: correct this page in the same release.
+For whoever builds the next feature. The rules are in `/CLAUDE.md`; this is the how and why. Written at V6.15.3. If the code says something else, the code is right: correct this page in the same release.
 
 **Contents:** 1 How it's put together · 2 What happens in one picture · 3 Where the speed comes from · 4 Adding something · 5 Area by area · 6 Testing · 7 Releasing · 8 Mistakes already made
 
@@ -153,7 +153,7 @@ python3 tools/speed/check.py --do "window.__myThing.open()"
 ## 7. Releasing
 
 1. `git fetch`. Has `origin/main` moved? Then bring your work onto it first. Never force-push `main`.
-2. Next number: small fix `6.15.2 → 6.15.3`, new feature `6.15 → 6.16`. Give it a two-word name. Check that no branch has that number yet.
+2. Next number: small fix `6.15.3 → 6.15.4`, new feature `6.15 → 6.16`. Give it a two-word name. Check that no branch has that number yet.
 3. Change the version in: `beta/index.html` (footer, the line with `boot-stage`, and `start.js?v=`), `beta/start.js` (the version text), `beta/physics-check.js`. Then the `?v=` of every file you changed.
 4. `beta/CHANGELOG.md`, on top: what changed in plain words, Code, Branch, "To go back: V...".
 5. Commit. Push the branch `beta-vX.Y.Z-the-name`, then fast-forward `main`. Every version keeps its branch: that is Sam's way back.

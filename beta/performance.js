@@ -302,6 +302,10 @@ function portrait(a){
 // While paused, only drive the face. The body mixer, springs, gaze, blink
 // timer and speech clock stay out of the preview.
 export function frozenFrame(a,visemes){
+  still(a,visemes);
+  draw(a,cam=>a.renderer.render(a.scene,cam));
+}
+function still(a,visemes){
   const n=a.vrm, manager=n.expressionManager;
   animate(a,0,()=>{});
   const face={...a.labFace};
@@ -321,5 +325,15 @@ export function frozenFrame(a,visemes){
     jaw.rotation.x=.25*Math.max(0,...visemes.map(k=>a.has(k)?0:face[k]||0));
     n.humanoid.update();
   }
-  draw(a,cam=>a.renderer.render(a.scene,cam));
+}
+// V6.21.0 One still face for the pose editor (My poses): the same faces as when she lives, on any model. draw() must follow.
+export function hold(a,{key,phase=.6,values},visemes){
+  const was=[a.studioDraft,a.previewMood,a.labFace], rig=state(a).rig, own=states.get(a.vrm).saved?.[key];
+  // A still has no movement to help it: whole-face presets go further, most of all on a model without separate face muscles.
+  const all={...cues(key,phase),...defaults[key],...own,...values}, few=!rig.found.has('smile');
+  const more={happy:[few&&/laugh|excited/.test(key)?2.3:1.4,.85],relaxed:[few?1.6:1.2,.8],sad:[few?1.6:1.3,1],angry:[1.7,1],surprised:[1.4,1]};
+  if(!own&&few&&key==='angry')all.angry=.95;   // no brow muscles: the whole-face preset has to do it
+  if(!own)for(const k in more)if(all[k])all[k]=Math.max(all[k],Math.min(more[k][1],all[k]*more[k][0]));
+  a.previewMood=key;a.labFace=null;a.studioDraft={frozen:true,phase,values:all};
+  try{still(a,visemes);}finally{[a.studioDraft,a.previewMood,a.labFace]=was;}
 }

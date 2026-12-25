@@ -8,7 +8,7 @@
 // make the movement between them; it starts and ends exactly in those positions. Text is optional there.
 // Finished motions, the key and anything still being made live in the beta's database on this device.
 import { records } from './storage.js?v=535';
-import { editPose, BONES } from './pose-editor.js?v=6200';
+import { editPose, BONES } from './pose-editor.js?v=6210';
 
 const REPO = 'SamJ12/companion', API = 'https://api.github.com/repos/' + REPO;
 const FILE = 'text-to-motion.yml', DB = 'settings/motions', MAX = 24, LIMIT = 25 * 60e3;
@@ -41,7 +41,7 @@ const r3 = x => Math.round(x * 1e3) / 1e3, BATCH = 4;   // more would not fit in
 export const poseUrl = list => {
   const u = new URL('https://github.com/' + REPO + '/issues/new');
   u.searchParams.set('title', '[Pose] ' + list.map(m => m.name).join(', ').slice(0, 80));
-  u.searchParams.set('body', JSON.stringify({ v: 1, poses: list.map(m => ({ id: m.id, name: m.name, p: m.pose.p.map(r3), q: BONES.map(b => m.pose.q[b].map(r3)), view: m.view, look: m.look })) }));
+  u.searchParams.set('body', JSON.stringify({ v: 1, poses: list.map(m => ({ id: m.id, name: m.name, p: m.pose.p.map(r3), q: BONES.map(b => m.pose.q[b].map(r3)), view: m.view, look: m.look, face: m.face || 'neutral' })) }));
   return u.href;
 };
 
@@ -222,7 +222,7 @@ const batch = () => { const n = data.mine.filter(m => !m.sent); return (n.length
 async function keepPose(m) {
   const a = window.__av; if (!a?.vrm || !a.mixer) return say('She is still loading. Try again in a moment.');
   if (a.performing) a.stopPerform();
-  const got = await editPose({ title: m ? m.name : 'New pose', save: 'Save pose', keep: true, pose: m?.pose, view: m?.view, look: m?.look, motions: sources(a) });
+  const got = await editPose({ title: m ? m.name : 'New pose', save: 'Save pose', keep: true, pose: m?.pose, view: m?.view, look: m?.look, face: m ? m.face || 'neutral' : undefined, motions: sources(a) });
   if (!got) return draw();
   if (m) Object.assign(m, got, { sent: false }); else data.mine.unshift({ id: newId(), name: 'Pose ' + (data.count = (data.count || 0) + 1), ...got });
   mine = ''; save(); say('Saved. Tap the name to change it.');

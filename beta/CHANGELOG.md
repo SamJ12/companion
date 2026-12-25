@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.21.0 · Faces
+- My poses: choose her face with one tap, 14 to pick from. They are the app's own faces (brows, lids, cheeks, mouth), so they fit every character. Each pose keeps its face, and it goes to Claude with the rest.
+- Code: beta/pose-editor.js, beta/performance.js, beta/text-motion.js. Test: beta/tests/my-poses.mjs.
+- Branch: beta-v6.21.0-faces. To go back: V6.20.0.
+
 ## V6.20.0 · My Poses
 - Text to Animation has a third tab, My poses: make a position (from a picture, a motion or by hand), and keep it together with the angle you look at her from. Name it, change it, remove it.
 - "Look at me" in that editor: her eyes and head follow the camera, as far as a neck goes. Drag her head and it switches off.

@@ -4,6 +4,7 @@
 // two fingers to slide the view. While it's open it takes over the engine's frame (start.js: window.__poseEdit), so
 // nothing else moves her. Poses are stored like the clips in anims/*.json: a rotation per standard bone from a T-pose
 // (she faces +Z, her left is +X) and the hips' place with 1 = standing tall, so they fit every character.
+import * as acting from './performance.js?v=6210';   // the same address as in start.js, or she gets a second face
 const SIDES = ['left', 'right'], SPINE = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head'];
 export const BONES = [...SPINE, ...SIDES.flatMap(s => ['Shoulder', 'UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot', 'Toes'].map(b => s + b))];
 const LINES = [SPINE, ...SIDES.flatMap(s => [['chest*', s + 'Shoulder', s + 'UpperArm', s + 'LowerArm', s + 'Hand'], ['hips', s + 'UpperLeg', s + 'LowerLeg', s + 'Foot', s + 'Toes']])];
@@ -149,6 +150,12 @@ export class Rig {
   }
 }
 
+// V6.21.0 Faces for My poses. The key is a mood of performance.js; phase: which moment of it; values: on top of it.
+export const FACES = [['😊', 'Smile', { key: 'happy' }], ['😂', 'Laugh', { key: 'laugh', phase: .36 }], ['🥰', 'Love', { key: 'love' }], ['😌', 'Relaxed', { key: 'relaxed' }], ['😏', 'Cool', { key: 'cool', values: { relaxed: .4, happy: .04, smile: .34, narrow: .4, blink: .16, down: .14, dimple: .3 } }],
+  ['☺️', 'Shy', { key: 'shy' }], ['🤩', 'Excited', { key: 'excited', values: { happy: .5, surprised: .3, smile: .8, wide: .5, outer: .6, cheek: .4, aa: .34, dimple: .3 } }], ['😮', 'Surprised', { key: 'surprised', phase: .35 }], ['🤨', 'Really?', { key: 'really', values: { angry: .4, outer: .5, narrow: .35, press: .3, blink: .12 } }],
+  ['😗', 'Pout', { key: 'pout', values: { sad: .22, ou: .42, inner: .4, down: .12, chin: .2 } }], ['😠', 'Angry', { key: 'angry' }], ['😢', 'Sad', { key: 'sad' }], ['🥱', 'Tired', { key: 'tired' }], ['😐', 'Neutral', { key: 'neutral' }]];
+const VISEMES = ['aa', 'ih', 'ou', 'ee', 'oh'];
+
 const I = d => `<svg viewBox="0 0 24 24">${d}</svg>`;   // icons: Lucide (ISC)
 const UNDO = I('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'), FLIP = I('<path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3"/><path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"/><path d="M12 20v2M12 14v2M12 8v2M12 2v2"/>'),
   EYE = I('<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>'), FEET = I('<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>');
@@ -197,7 +204,7 @@ export function editPose(opts) {
     const grid = document.createElement('canvas'); grid.id = 'peg'; document.querySelector('#stage').before(grid);
     const root = document.createElement('div'); root.id = 'pe'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', opts.title);
     root.innerHTML = `<canvas></canvas><div class="petop"><button type="button" class="t cancel">Cancel</button><b></b><button type="button" class="t undo" aria-label="Undo">${UNDO}</button></div><div class="hint" role="status"></div><button type="button" class="ref" hidden aria-label="Your picture. Tap to resize"><img alt=""></button><input type="file" accept="image/*" hidden>
-<div class="dock"><div class="from" role="group" aria-label="Start from"></div><label class="scrub" hidden><span>Moment</span><input type="range" min="0" max="1" step="any" value="0"></label>
+<div class="dock">${opts.keep ? `<div class="from faces" role="group" aria-label="Her face">${FACES.map(([e, n, f]) => `<button type="button" data-f="${f.key}"><span aria-hidden="true">${e}</span> ${n}</button>`).join('')}</div>` : ''}<div class="from start" role="group" aria-label="Start from"></div><label class="scrub" hidden><span>Moment</span><input type="range" min="0" max="1" step="any" value="0"></label>
 <div class="tools"><div class="sg" role="group" aria-label="What dragging does"><button type="button" data-m="move">Move</button><button type="button" data-m="turn">Turn</button></div>
 <button type="button" class="i feet">${FEET}<span>Lock feet</span></button><button type="button" class="i flip">${FLIP}<span>Mirror</span></button><button type="button" class="i view">${EYE}<span>Front</span></button></div>
 ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : ''}<button type="button" class="go"></button></div><div class="wait" hidden><i></i><span>Reading the pose</span></div>`;
@@ -213,7 +220,10 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
     const fit = () => { const f = cam.fov * Math.PI / 360, half = rig.H * 1.18; return Math.max(half / 0.74, rig.H * 0.8 / cam.aspect) / Math.tan(f); };
     orbit.dist = fit();
 
-    let look = !!opts.keep && opts.look !== false;
+    let look = !!opts.keep && opts.look !== false, face = FACES.find(f => f[2].key === (opts.face || 'happy')) || FACES[0], bare = false;   // bare: no dots in front of her face while choosing one
+    const showFace = () => { for (const b of root.querySelectorAll('.faces button')) b.setAttribute('aria-pressed', String(b.dataset.f === face[2].key)); };
+    for (const b of root.querySelectorAll('.faces button')) b.onclick = () => { face = FACES.find(f => f[2].key === b.dataset.f); showFace(); bare = true; hint('Touch her to see the dots again.', 3500); };
+    if (opts.keep) { showFace(); requestAnimationFrame(() => root.querySelector('.faces [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' })); }
     if (opts.view) { const v = opts.view; Object.assign(orbit, { yaw: v.yaw, pitch: v.pitch, dist: v.dist * rig.H, look: new V(v.at[0] * rig.H, rig.floor + v.at[1] * rig.H, v.at[2] * rig.H) }); }
     if (opts.keep) $('.look').onclick = () => { look = !look; ui(); hint(look ? 'She looks into the camera, wherever you move it.' : 'Now you decide where she looks: drag her head.', 4000); };
 
@@ -232,7 +242,7 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
     const froms = [['Standing', standing], ['Medium hit', () => MEDIUM_HIT, true], ['T-pose', () => TPOSE], ...(opts.first ? [['First position', () => opts.first]] : [])];
     let clip = null, scrubbed = false;
     // ---- a pose from a picture
-    { const b = document.createElement('button'); b.type = 'button'; b.className = 'pic'; b.innerHTML = PIC + 'From picture'; b.onclick = () => $('input[type=file]').click(); $('.from').append(b); }
+    { const b = document.createElement('button'); b.type = 'button'; b.className = 'pic'; b.innerHTML = PIC + 'From picture'; b.onclick = () => $('input[type=file]').click(); $('.start').append(b); }
     let img = null;
     $('.ref').onclick = e => {   // small: open it. Big: tap the person you want.
       const big = $('.ref').classList.toggle('big'); if (big) return hint('Wrong person? Tap the right one.', 6000);
@@ -241,14 +251,14 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
     let refAt = null; $('.ref').onpointerdown = e => { const b = $('.ref img').getBoundingClientRect(), k = Math.min(b.width / img.width, b.height / img.height); refAt = { k, x: e.clientX - b.left - (b.width - img.width * k) / 2 }; };
     $('input[type=file]').onchange = async e => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return; $('.wait').hidden = false;
-      try { img = await (await import('./picture-pose.js?v=6200')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
+      try { img = await (await import('./picture-pose.js?v=6210')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
       $('.ref img').src = img.toDataURL('image/jpeg', 0.8); $('.ref').hidden = false; $('.ref').classList.remove('big'); read();
     };
     async function read(at) {
       $('.wait').hidden = false; $('.hint').textContent = '';
       let msg = 'Could not read the pose. Try again.';
       try {
-        const m = await import('./picture-pose.js?v=6200'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
+        const m = await import('./picture-pose.js?v=6210'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
         const got = await m.detect(img, at); if (closed) return;
         if (!got) { msg = 'No person found. Try a picture with the whole body.'; throw 0; }
         const { pose, missing } = m.poseFrom(got.world, got.flat);
@@ -259,8 +269,8 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
       } catch { hint(msg, 7000); }
       if (!closed) $('.wait').hidden = true;
     }
-    const mark = el => { for (const b of $('.from').children) b.setAttribute('aria-pressed', String(b === el)); };
-    const chip = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => fn(b); $('.from').append(b); };
+    const mark = el => { for (const b of $('.start').children) b.setAttribute('aria-pressed', String(b === el)); };
+    const chip = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => fn(b); $('.start').append(b); };
     for (const [label, p, stick] of froms) chip(label, b => { settle(); snap(); clip = null; cue = !!stick || (label === 'First position' && !!opts.cueFirst); if (stick) hint('The stick follows her two hands.', 5000); $('.scrub').hidden = true; mark(b); go(structuredClone(p())); });
     for (const m of opts.motions || []) chip(m.label, async b => {
       let c; try { c = await m.clip(); } catch { } if (!c || closed) return hint('That motion could not be opened.', 2500);
@@ -296,7 +306,7 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
     }
     const wide = () => { const [p, q] = [...pts.values()]; return { d: Math.max(20, Math.hypot(p.x - q.x, p.y - q.y)), x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; };
     cv.onpointerdown = e => {
-      e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { } settle(); orbit.to = null; $('.ref').classList.remove('big');
+      e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { } settle(); bare = false; orbit.to = null; $('.ref').classList.remove('big');
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2) { if (drag?.b && !drag.moved && drag.snapped) { undo.pop(); ui(); } drag = null; two = wide(); hint(HINT); return; }
       if (pts.size > 2) return;
@@ -370,10 +380,11 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
         const eye = rig.handle('head'); if (look) rig.lookTo(cam.position);
         a.gaze.position.copy(look ? cam.position : eye.add(new V(0, 0, 3).applyQuaternion(rig.rot('head').multiply(rig.base.clone().invert())))); a.gaze.updateMatrixWorld();
       }
-      rig.vrm.humanoid.update(); a._helpers?.(rig.vrm); rig.sync();
+      rig.vrm.humanoid.update(); if (opts.keep) try { acting.hold(a, face[2], VISEMES); } catch (e) { if (!draw.said) console.warn('face', draw.said = e); }
+      a._helpers?.(rig.vrm); rig.sync();
       if (opts.keep) try { rig.vrm.lookAt?.update(dt); rig.vrm.expressionManager?.update(); } catch { }
       const m = rig.vrm.springBoneManager; if (m && dt) try { m.update(Math.min(dt, 1 / 30)); } catch { }
-      a.renderer.render(a.scene, cam);
+      if (opts.keep) acting.draw(a, () => a.renderer.render(a.scene, cam)); else a.renderer.render(a.scene, cam);
     }
     function frame(av) {
       const dt = Math.min(av.clock.getDelta(), 0.05); if (av.vrm !== rig.vrm) return close(null);
@@ -382,7 +393,7 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
         const k = 1 - Math.exp(-dt * 9), o = orbit.to, d = Math.atan2(Math.sin(o.yaw - orbit.yaw), Math.cos(o.yaw - orbit.yaw));
         orbit.yaw += d * k; orbit.pitch += (o.pitch - orbit.pitch) * k; orbit.dist += (o.dist - orbit.dist) * k; orbit.look.lerp(o.look, k); if (Math.abs(d) < 1e-3) orbit.to = null;
       }
-      size(); place(orbit); draw(dt); floorGrid(); skeleton(); rig.straight();
+      size(); place(orbit); draw(dt); floorGrid(); if (bare) g.clearRect(0, 0, W, HH); else skeleton(); rig.straight();
     }
     function thumb() {   // a small picture of the pose for its tile
       if (opts.keep) {   // exactly what is seen above the buttons
@@ -398,13 +409,13 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
     function close(result) {
       if (closed) return; closed = true; clearTimeout(hintT); window.__poseEdit.on = false; ed = null;
       document.removeEventListener('gesturestart', noZoom); document.removeEventListener('keydown', key);
-      if (a.vrm === rig.vrm) rig.write(before); for (const c of hidden) c.visible = true; if (opts.keep) a.gaze.position.copy(saved.gaze);
+      if (a.vrm === rig.vrm) rig.write(before); for (const c of hidden) c.visible = true; if (opts.keep) { a.gaze.position.copy(saved.gaze); try { acting.hold(a, { key: 'neutral' }, VISEMES); } catch { } }
       cam.clearViewOffset(); cam.zoom = saved.zoom; cam.updateProjectionMatrix(); a.clock.getDelta();
       root.remove(); grid.remove(); document.body.classList.remove('pe-on'); done(result);
     }
     $('.cancel').onclick = () => close(null);
     $('.go').onclick = () => { settle(); rig.ground(); const pose = rig.read(); orbit.to = null;
-      const o = orbit.look, H = rig.H, view = opts.keep && { look, view: { yaw: r4(Math.atan2(Math.sin(orbit.yaw), Math.cos(orbit.yaw))), pitch: r4(orbit.pitch), dist: r4(orbit.dist / H), at: [o.x / H, (o.y - rig.floor) / H, o.z / H].map(r4), fov: r4(cam.fov), aspect: r4(W / HH) } };
+      const o = orbit.look, H = rig.H, view = opts.keep && { look, face: face[2].key, view: { yaw: r4(Math.atan2(Math.sin(orbit.yaw), Math.cos(orbit.yaw))), pitch: r4(orbit.pitch), dist: r4(orbit.dist / H), at: [o.x / H, (o.y - rig.floor) / H, o.z / H].map(r4), fov: r4(cam.fov), aspect: r4(W / HH) } };
       close({ pose, thumb: thumb(), ...view, ...(cue ? { cue: true } : {}) }); };
     ed = { rig, orbit, px, handle: b => px(rig.handle(b)), get mode() { return mode; } };
     window.__poseEdit = { on: true, frame, ed };

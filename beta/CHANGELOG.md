@@ -2,6 +2,15 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.35 · Bright Lanes
+- Dancing game on Low: the effects Light Lanes had cut are back, drawn the cheap way. The tall light on a hit, the glow round every sparkle, the ribbon of a held note, the side rails beating with the music and cycling in Fever, the coloured combo numbers, the glow behind the score. The track is sharper too: 1.5x instead of 1x.
+- Still different from Medium on Low: the pause button isn't glass, and the combo's rainbow doesn't run by itself from 100 on.
+- During a song on Low, the closed panels of the app (Cast, Settings, Voice) stop their glass and moving lights.
+- Settings, under the version: how many frames per second the last dance on Low ran at, for each tenth of the song.
+- Medium, Ultra and Auto are unchanged. So are her body physics and how she is drawn.
+- Code: beta/light-lanes.js. Test: beta/tests/light-lanes.mjs.
+- Branch: beta-v6.13.35-bright-lanes. To go back: V6.13.34.
+
 ## V6.13.34 · True Lyrics
 - Karaoke, Lyrics and parts: a button "Correct lyrics" at the bottom. It looks the song up and puts misheard words right. Corrected lines are tinted, and "Undo corrections" brings back what was heard.
 - Only the words change. Lines, times, verses and who sings them stay. A line you typed yourself is never touched.

@@ -2,6 +2,15 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.34 · True Lyrics
+- Karaoke, Lyrics and parts: a button "Correct lyrics" at the bottom. It looks the song up and puts misheard words right. Corrected lines are tinted, and "Undo corrections" brings back what was heard.
+- Only the words change. Lines, times, verses and who sings them stay. A line you typed yourself is never touched.
+- The song is looked up by its name in LRCLIB, a free, open collection of lyrics. If it isn't there under that name, the brain from Settings says which song it is. If it still can't be found, that brain corrects only what is clearly misheard. No new key.
+- A text is only used when enough of the heard words are in it, so another song's lyrics don't get in.
+- A line corrected to more or fewer words keeps the times of the words that stayed. Before, all of them moved.
+- Code: beta/karaoke-lyrics.js (new). Test: beta/tests/karaoke-lyrics.mjs.
+- Branch: beta-v6.13.34-true-lyrics. To go back: V6.13.33.
+
 ## V6.13.33 · Light Lanes
 - Dancing game, only when Quality is on Low: the track is drawn a much cheaper way. The glass, rails, docks and lane lights are painted once and reused, at 1x, and only on the part of the screen they cover. Before, all of it was painted again for every frame at 2x over the whole screen.
 - The lanes still light up with the music and your finger. Notes, timing, scoring and touch are unchanged.

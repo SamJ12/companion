@@ -6,7 +6,7 @@ export const LEAST = 10;   // fewer words than this is no karaoke
 const wide = s => { let n = 0; for (const c of s) n += /[\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(c) ? 1.8 : 1; return n; };
 
 // Words are written the way their own language does it: Japanese, Chinese and Thai have no spaces, Arabic and Hebrew run to the left.
-const SOLID = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/;
+export const SOLID = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/;
 export const space = (a, b) => a && b && !(SOLID.test(a.at(-1)) && SOLID.test(b[0])) ? ' ' : '';
 export const glue = ws => ws.reduce((s, w) => s + space(s, w) + w, '');
 export const toLeft = s => (s.match(/[\u0590-\u08ff\ufb1d-\ufefc]/g) || []).length > (s.match(/\p{L}/gu) || []).length / 2;
@@ -68,11 +68,21 @@ export function turns(vs, first = 'her') {
   return who;
 }
 
-// New words for a line somebody corrected. Same number of words: every word keeps its time. Otherwise by length.
+// New words for a line somebody corrected. Same number of words: every word keeps its time. Otherwise the words that are still
+// there keep theirs, and the new ones share the time in between, by length.
 export function reword(line, text) {
-  const t = text.replace(/\s+/g, ' ').trim().split(' ').flatMap(w => SOLID.test(w) ? [...w] : [w]).filter(Boolean).slice(0, 40), old = line.words; if (!t.length) return line;
-  if (t.length === old.length) return { ...line, text: glue(t), words: old.map((w, i) => ({ ...w, t: t[i] })) };
-  const sum = t.reduce((s, w) => s + wide(w) + 1, 0), d = line.b - line.a; let a = line.a; return { ...line, text: glue(t), words: t.map((w, i) => { const b = i === t.length - 1 ? line.b : a + d * (wide(w) + 1) / sum, r = { t: w, a, b }; a = b; return r; }) };
+  const t = text.replace(/\s+/g, ' ').trim().split(' ').flatMap(w => SOLID.test(w) ? [...w] : [w]).filter(Boolean).slice(0, 40), old = line.words, n = t.length, m = old.length; if (!n) return line;
+  if (n === m) return { ...line, text: glue(t), words: old.map((w, i) => ({ ...w, t: t[i] })) };
+  const A = t.map(plain), B = old.map(w => plain(w.t)), L = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0)); for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] && A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const at = Array(n).fill(-1); for (let i = 0, j = 0; i < n && j < m;) if (A[i] && A[i] === B[j]) at[i++] = j++; else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+  const out = []; let i = 0;
+  while (i < n) {
+    if (at[i] >= 0) { out.push({ ...old[at[i]], t: t[i] }); i++; continue; }
+    let z = i; while (z < n && at[z] < 0) z++; let a = out.length ? out.at(-1).b : line.a; const b = z < n ? old[at[z]].a : line.b;
+    if (b - a < (z - i) * .12) { if (out.length) { out.pop(); at[--i] = -1; continue; } if (z < n) { at[z] = -1; continue; } }   // no room for them: the word next to them shares its time
+    const sum = t.slice(i, z).reduce((s, w) => s + wide(w) + 1, 0), d = b - a; for (; i < z; i++) { const e = i === z - 1 ? b : a + d * (wide(t[i]) + 1) / sum; out.push({ t: t[i], a, b: e }); a = e; }
+  }
+  return { ...line, text: glue(t), words: out };
 }
 
 // Where the singing ends. Two words left over at the end are no verse, and the music needs room to say goodbye: the last lines
@@ -87,7 +97,9 @@ export function finale(ls, dur, room = 8) {
 // The whole duet. `own`: what the user changed, { lines: { [i]: text }, who: { [verse]: 'her' | 'you' | 'both' } }
 export function duet(rec, { first = 'her', own = {} } = {}) {
   const words = clean(rec.words, rec.phrases); if (words.length < LEAST) return null;
-  const ls = finale(lines(words), rec.dur).map((l, i) => own.lines?.[i] ? reword(l, own.lines[i]) : l), vs = verses(ls), who = turns(vs, first);
+  const raw = finale(lines(words), rec.dur), ls = raw.map((l, i) => own.lines?.[i] ? reword(l, own.lines[i]) : l), vs = verses(ls);
+  // "Correct lyrics" (own.auto) changes words only: who sings what is still worked out from what was heard
+  const who = turns(own.auto ? verses(raw.map((l, i) => own.lines?.[i] && own.lines[i] !== own.auto[i] ? ls[i] : l)) : vs, first);
   const parts = vs.map((v, i) => ({ ...v, who: own.who?.[i] || who[i] })); ls.forEach((l, i) => { l.v = parts.findIndex(p => i >= p.from && i < p.to); l.who = parts[l.v].who; });
   // her voice comes and goes in the breath between two verses, never inside a word
   parts.forEach((p, i) => { const q = parts[i - 1], g = q ? p.a - q.b : 9; p.on = q ? p.a - Math.min(.3, Math.max(.02, g / 2)) : 0; if (q) q.off = p.on; }); parts.at(-1).off = Math.max(rec.dur || 0, parts.at(-1).b + 1);

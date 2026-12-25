@@ -5,7 +5,8 @@
 // stays off. When it is switched on one day, `turn` events (see `hooks`) say exactly when you sing and which line it is.
 //
 // karaoke-score.js: words -> lines -> verses -> turns.  karaoke-mic.js: the microphone in her hand.  Here: screen and show.
-import { duet, partAt, lineAt, countIn, LEAST, space, toLeft } from './karaoke-score.js?v=61327';
+import { duet, partAt, lineAt, countIn, LEAST, space, toLeft } from './karaoke-score.js?v=61334';
+import { correct } from './karaoke-lyrics.js?v=61334';
 import { createMic } from './karaoke-mic.js?v=61326';
 import { createLanding } from './karaoke-landing.js?v=61327';
 import { createSign } from './karaoke-sign.js?v=61325';
@@ -69,6 +70,9 @@ body.kara-on :is(#caption,#chips){opacity:0!important;pointer-events:none!import
 #kara .k-book .k-top{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding:calc(var(--st,0px) + 10px) 16px 10px;font-size:17px;font-weight:600}#kara .k-page{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 20px calc(env(safe-area-inset-bottom,0px) + 28px);max-width:480px;width:100%;box-sizing:border-box;margin:0 auto}#kara .k-page>p{margin:0 0 6px;font-size:14.5px;line-height:1.45;color:#b9b6c4}
 #kara .k-vs{margin-top:18px}#kara .k-vs>button{height:44px;padding:0 15px;border-radius:22px;background:rgba(255,255,255,.12);font-size:14.5px;font-weight:600;transition:background .3s,color .3s}#kara .k-vs[data-w=you]>button{background:#fff;color:#0c0a12}#kara .k-vs[data-w=her]>button{background:var(--her);color:#0c0a12}#kara .k-vs[data-w=both]>button{background:linear-gradient(90deg,var(--her),#fff);color:#0c0a12}
 #kara .k-vs input{display:block;width:100%;box-sizing:border-box;height:46px;margin-top:6px;padding:0 14px;border:0;border-radius:14px;background:rgba(255,255,255,.07);color:#fff;font:500 16.5px ${UI};letter-spacing:-.015em;-webkit-user-select:text;user-select:text;outline-offset:-2px!important}
+/* one button that puts the lyrics right */
+#kara .k-fix{flex:none;padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 14px);background:#0f0d16;box-shadow:0 -.5px rgba(255,255,255,.18)}#kara .k-fix>*{max-width:440px;margin:0 auto}#kara .k-fix p{margin-bottom:9px;text-align:center;font-size:14.5px;line-height:1.4;color:#c4c1cf;text-wrap:balance}#kara .k-fix p:empty{display:none}#kara .k-fix .k-cta{height:52px;border-radius:26px}#kara .k-fix .k-cta.back{background:rgba(255,255,255,.14);color:#fff}#kara .k-fix .k-cta.busy{opacity:.55}
+#kara .k-page:focus-within+.k-fix{display:none}#kara .k-vs input.new{background:color-mix(in srgb,var(--her) 20%,transparent)}
 #kara .k-load{position:absolute;left:50%;bottom:24%;width:34px;height:34px;margin-left:-17px;border-radius:50%;border:2.5px solid rgba(255,255,255,.22);border-top-color:#fff;opacity:0;pointer-events:none;animation:kspin .9s linear infinite}#kara[data-m=load] .k-load{opacity:1}@keyframes kspin{to{rotate:1turn}}
 @media(max-height:660px){#kara .k-ly{height:45%}#kara .k-turn{bottom:calc(45% + 1px);height:36px;font-size:15px}#kara .k-pan h2{font-size:26px}#kara .k-pan>p{margin:5px 0 12px}#kara .k-row{min-height:50px}#kara .k-cta{height:50px}#kara .k-two button{height:46px}}
 @media(prefers-reduced-motion:reduce){#kara *{transition-duration:.01s!important}#kara .k-load{animation-duration:2.4s}}
@@ -99,16 +103,16 @@ export function create(ctx) {
 <section class="k-pan k-lobby"><h2></h2><p></p><div class="k-set"><div class="k-row"><span>Who starts</span><div class="k-seg" data-k="first"><button data-v="0"></button><button data-v="1">You</button><button data-v="2">Too shy</button></div></div><div class="k-row k-help"><span>Voice on your parts</span><div class="k-seg" data-k="help" style="width:132px"><button data-v="0">Off</button><button data-v="1">Quiet</button></div></div><button class="k-row" data-a="book"><span>Lyrics and parts</span><em></em></button></div><button class="k-cta" data-a="go">Start singing</button></section>
 <section class="k-pan k-paused"><h2>Paused</h2><p></p><button class="k-cta" data-a="on">Keep singing</button><div class="k-two"><button data-a="again">Start over</button><button data-a="songs">Songs</button></div></section>
 <section class="k-pan k-end"><h2></h2><p class="k-say"></p><div class="k-sum"></div><button class="k-cta" data-a="again">Sing it again</button><div class="k-two"><button data-a="swap">Swap parts</button><button data-a="songs">Songs</button></div></section>
-<section class="k-book" aria-label="Lyrics and parts"><div class="k-top"><button class="k-c" data-a="shut" aria-label="Done">${BACK}</button><span>Lyrics and parts</span><i></i></div><div class="k-page"></div></section>`;
+<section class="k-book" aria-label="Lyrics and parts"><div class="k-top"><button class="k-c" data-a="shut" aria-label="Done">${BACK}</button><span>Lyrics and parts</span><i></i></div><div class="k-page"></div><div class="k-fix"><p role="status"></p><button class="k-cta" data-a="fix">Correct lyrics</button></div></section>`;
     document.body.append(r); E = { r, way: $(r, '.k-way'), box: $(r, '.k-ly'), inn: $(r, '.k-in'), turn: $(r, '.k-turn'), live: $(r, '.k-live'), page: $(r, '.k-page') };
     r.addEventListener('click', e => {
       if (G && mode() === 'play' && G.stage === 'out' && !e.target.closest('button')) return finish();
       const b = e.target.closest('button'); if (!b || !G) return; if (b.classList.contains('k-x')) return void close(); if (b.classList.contains('k-hold')) return pause();
       const seg = b.closest('.k-seg'); if (seg) { const v = +b.dataset.v; if (seg.dataset.k === 'first') { prefs.shy = v === 2; if (v < 2) prefs.first = v ? 'you' : 'her'; title(); } else prefs.help = v; keepPrefs(); build(); return; }
       const v = b.closest('.k-vs'); if (v) { const i = +v.dataset.i, now = G.D.parts[i].who, next = { her: 'you', you: 'both', both: 'her' }[now]; (G.o.own.who ||= {})[i] = next; S.change(G.o.k, G.o.own); build(); v.dataset.w = next; b.textContent = label(next); return; }
-      ({ go: () => begin(), on: () => resume(), again: () => begin(), swap: () => { if (prefs.shy) { prefs.shy = false; keepPrefs(); title(); build(); return begin(); } prefs.first = prefs.first === 'her' ? 'you' : 'her'; keepPrefs(); if (G.o.own.who) for (const i in G.o.own.who) G.o.own.who[i] = { her: 'you', you: 'her', both: 'both' }[G.o.own.who[i]]; S.change(G.o.k, G.o.own); build(); begin(); }, songs: close, book, shut })[b.dataset.a]?.();
+      ({ go: () => begin(), on: () => resume(), again: () => begin(), swap: () => { if (prefs.shy) { prefs.shy = false; keepPrefs(); title(); build(); return begin(); } prefs.first = prefs.first === 'her' ? 'you' : 'her'; keepPrefs(); if (G.o.own.who) for (const i in G.o.own.who) G.o.own.who[i] = { her: 'you', you: 'her', both: 'both' }[G.o.own.who[i]]; S.change(G.o.k, G.o.own); build(); begin(); }, songs: close, book, shut, fix })[b.dataset.a]?.();
     });
-    E.page.addEventListener('change', e => { const i = e.target.dataset?.l; if (i === undefined || !G) return; const text = e.target.value.trim(), was = G.D.lines[i].text; if (!text) { e.target.value = was; return; } if (text === was) return; (G.o.own.lines ||= {})[i] = text; S.change(G.o.k, G.o.own); build(); });
+    E.page.addEventListener('change', e => { const i = e.target.dataset?.l; if (i === undefined || !G) return; const text = e.target.value.trim(), was = G.D.lines[i].text; if (!text) { e.target.value = was; return; } if (text === was) return; (G.o.own.lines ||= {})[i] = text; S.change(G.o.k, G.o.own); build(); e.target.classList.remove('new'); fixer(); });
     addEventListener('keydown', e => { if (!G || !E.r.classList.contains('on')) return; if (e.key === 'Escape') { if (E.r.classList.contains('book')) shut(); else if (mode() === 'play') pause(); } if (e.key === ' ' && !/INPUT|BUTTON/.test(document.activeElement?.tagName)) { e.preventDefault(); mode() === 'play' ? pause() : mode() === 'pause' && resume(); } });
     addEventListener('resize', () => { if (G?.D) measure(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && mode() === 'play') pause(); });
     try { prefs = { ...prefs, ...JSON.parse(ctx.store?.get('kara_prefs') || '{}') }; } catch { }
@@ -236,7 +240,22 @@ export function create(ctx) {
   }
 
   /* ---------- the book: read the words, correct them, share out the verses ---------- */
-  function book() { const D = G.D; E.page.innerHTML = `<p>Tap a line to correct it.${prefs.shy ? '' : ' Tap a name to change who sings that verse.'}</p>` + D.parts.map((p, i) => `<div class="k-vs" data-i="${i}" data-w="${p.who}"><button aria-label="Change who sings this verse">${esc(label(p.who))}</button>${D.lines.slice(p.from, p.to).map((l, k) => `<input dir="auto" data-l="${p.from + k}" value="${esc(l.text)}" aria-label="Line ${p.from + k + 1}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">`).join('')}</div>`).join(''); E.page.scrollTop = 0; E.r.classList.add('book'); }
+  function book() { const D = G.D; E.page.innerHTML = `<p>Tap a line to correct it.${prefs.shy ? '' : ' Tap a name to change who sings that verse.'}</p>` + D.parts.map((p, i) => `<div class="k-vs" data-i="${i}" data-w="${p.who}"><button aria-label="Change who sings this verse">${esc(label(p.who))}</button>${D.lines.slice(p.from, p.to).map((l, k) => `<input dir="auto"${ours(p.from + k) ? ' class="new"' : ''} data-l="${p.from + k}" value="${esc(l.text)}" aria-label="Line ${p.from + k + 1}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">`).join('')}</div>`).join(''); E.page.scrollTop = 0; fixer(); E.r.classList.add('book'); }
+  // Correct lyrics: looks the song up and changes only the words (karaoke-lyrics.js). own.auto remembers what came from here, so a
+  // line you typed yourself is never touched and one tap brings back what was heard.
+  const ours = i => { const o = G.o.own; return !!o.auto?.[i] && o.auto[i] === o.lines?.[i]; }, some = () => Object.keys(G.o.own.auto || {}).some(ours);
+  function fixer(text = '') { const b = $(E.r, '[data-a=fix]'), on = some(); $(E.r, '.k-fix p').textContent = text; b.textContent = G.fixing ? 'Correcting' : on ? 'Undo corrections' : 'Correct lyrics'; b.classList.toggle('back', on); b.classList.toggle('busy', !!G.fixing); b.setAttribute('aria-disabled', !!G.fixing); }
+  function reread(text) { build(); const y = E.page.scrollTop, open = E.r.classList.contains('book'); book(); if (!open) E.r.classList.remove('book'); E.page.scrollTop = y; fixer(text); }
+  async function fix() {
+    const g = G, o = g.o, own = o.own; if (g.fixing) return;
+    if (some()) { for (const i of Object.keys(own.auto)) if (ours(i)) delete own.lines[i]; delete own.auto; S.change(o.k, own); return reread('Back to what was heard.'); }
+    g.fixing = true; const { name, by } = credit(g.song.title), mine = () => G === g, ls = g.D.lines, typed = i => !!own.lines?.[i]; fixer('Looking for the song'); let r;
+    try { r = await correct({ ls, name, by, keep: typed, ask: window.__betaAsk, step: t => { if (mine()) fixer(t); } }); } catch (e) { console.warn('Lyrics', e); r = { how: 'none', lines: {} }; }
+    g.fixing = false; if (!mine()) return; const got = Object.entries(r.lines).filter(([i]) => !typed(i)), n = got.length, l = n === 1 ? '1 line' : n + ' lines';   // you may have typed one meanwhile
+    if (!n) return fixer({ found: 'Found the song. The lyrics are already right.', ear: 'I couldn\'t find this song. Nothing looks clearly wrong.', none: 'I couldn\'t find this song. Tap a line to correct it yourself.', offline: 'No connection to the lyrics. Try again.' }[r.how]);
+    own.auto = {}; own.lines ||= {}; for (const [i, t] of got) own.lines[i] = own.auto[i] = t; S.change(o.k, own); buzz(12); reread(r.how === 'found' ? `Found the song. ${l} corrected.` : `I couldn't find this song, so ${nameOf()} corrected ${l} by ear.`);
+    $(E.r, 'input.new')?.scrollIntoView({ block: 'center', behavior: mm.matches ? 'auto' : 'smooth' });
+  }
   function shut() { document.activeElement?.blur?.(); E.r.classList.remove('book'); }
 
   function close() {

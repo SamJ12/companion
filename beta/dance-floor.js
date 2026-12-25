@@ -16,7 +16,7 @@
 // The engine's closure is passed in (ctx, made in start.js), so nothing here reaches into minified names.
 
 import { create as singer, KEY_URL, REPO_URL } from './singing.js?v=61328';
-import { create as karaoke, credit } from './karaoke.js?v=61331';
+import { create as karaoke, credit } from './karaoke.js?v=61334';
 import { tally, suggest, news, find, brief } from './karaoke-mind.js?v=61331';
 
 const $ = (r, s) => r.querySelector(s), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));

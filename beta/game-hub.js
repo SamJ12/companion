@@ -298,7 +298,8 @@ function layout() {
 
 /* ---------- the 3D objects: loaded once, their graphics memory given back when a game starts ---------- */
 let lib = null, world = null, drop = 0;
-const load = () => lib ||= import('./hub/objects.js?v=61317').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
+const load = () => lib ||= import('./hub/objects.js?v=6180').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
+if (typeof window !== 'undefined') window.__hubObjects = load;   // the relationship page shows one of them up close (profile.js)
 async function wake() {
   clearTimeout(drop); const m = await load(); if (!m) return;
   if (!T_.Q) { T_.Q = m.Quaternion; T_.V = m.Vector3; T_.C = m.Color; tools(); }

@@ -59,14 +59,15 @@ const today = () => new Date().toISOString().slice(0, 10);   // the engine's day
 const hasToday = id => { try { const t = mem().get('hero5_' + id); return !!t && JSON.parse(t).day === today() && !!JSON.parse(t).img; } catch { return false; } };
 function quietly() {
   try {
-    const a = window.__av, id = window.__betaChar?.(), shot = window.__heroShot;
-    if (!a?.vrm || !id || !shot || hasToday(id)) return;
-    const tk = id + today(), n = tries.get(tk) || 0; if (n >= 5) return;
-    if (document.hidden || a.talkTarget || a.performing || document.body.classList.contains('jstudio-on')) return;
+    const a = window.__av, id = window.__betaChar?.(), P = window.__profile, shot = window.__heroShot;
+    if (!a?.vrm || !id || !(P || shot) ) return;
+    const due = P ? (P.due(id) === 'cover' ? 'cover' : null) : hasToday(id) ? null : 'hero'; if (!due) return;   // V6.18.0: the day's cover of the relationship page. Its other pictures are taken there
+    const tk = id + due + today(), n = tries.get(tk) || 0; if (n >= 5) return;
+    if (document.hidden || a.paused || a.talkTarget || a.performing || document.body.matches('.jstudio-on,.paged,.dance,.dancepick,.game,.karaoke,.kara-on,.poolgo')) return;
     if (!a.loadedAt) { a.loadedAt = Date.now(); return; }
     if (Date.now() - a.loadedAt < 8000) return;            // let her settle in first
     tries.set(tk, n + 1);
-    shot(id);                                               // makes and keeps it only if today's isn't there yet
+    if (P) P.shoot(due); else shot(id);                     // makes and keeps it only if today's isn't there yet
   } catch { }
 }
 if (typeof window !== 'undefined') {

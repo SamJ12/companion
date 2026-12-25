@@ -125,6 +125,8 @@ Making it look plainer is not on the list.
 
 **Karaoke** (`karaoke*.js`, `singing.js`): the cameras of Too Shy are in `karaoke-camera.js`; a new one is an entry in `MODES` and a few numbers in `aim()`. Never frame closer than .85, or the words cover her mouth. Two tracks on one clock. The microphone grip is worked out from each character's own hand. Learning a song runs on GitHub machines (`.github/workflows/learn-song.yml`).
 
+**Relationship page** (`profile.js`, `cover-poses.js`, `hero-keep.js`): `show()` replaces the engine's own drawing of `#sh-bond`; the engine's page is still there underneath and comes back if `show()` fails. All data comes from `window.__profileData()` in `start.js`. A new pose is an entry in `POSES`: wrist, elbow, fingers, palm; look at it on a character with other proportions too, because hands that fit Shibu's face can cover a smaller one. Don't use a `<header>` inside a page: `body.paged header` hides it.
+
 **Pool, menu objects, live face:** built from `src/`. `beta/pool/pool.js`, `beta/hub/objects.js` and `beta/live-face.js` are results; change the source and run `npm run build:pool`, `build:hub` or `build:face`.
 
 **Characters:** anything goes, from drawn to lifelike, VRM or GLB, with other bones and face shapes. Never write a number that only fits Shibu. Measure from the bones.

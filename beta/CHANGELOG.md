@@ -6,6 +6,17 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.18.0 · Cover Story
+- A test: the relationship page is new. She is on the cover in a still picture, with your level big behind her and a line in a speech bubble. Everything else lies straight on the page, without boxes.
+- Seven new poses. She no longer turns joint by joint: a pose says where her hands go, and her arms follow from her own bones, so it fits every character. A new one each day; tap her for the next.
+- The ways it can go are 3D objects that fill up: two friends, a bandit mask, a heart. Tap one to turn it with your finger and see what comes next.
+- Her challenge, your moments, how she feels, her life, her diary, your streak, your road and the reset are all there, with the same data as before. "Tell her" takes you to the keyboard with her challenge in the message field.
+- As before: swiping to another character changes only the page. Her model and room load when you leave it.
+- She rests while the page covers her. The day's cover is taken in a quiet moment, as before; two more pictures once a week, while the page covers her and nothing moves. If the new page can't be shown, the old one comes.
+- Fixed: after making a new character the app still thought the one before was on stage, so leaving the profile could show the wrong model.
+- Code: beta/profile.js, beta/cover-poses.js, beta/profile/ (new), src/hub/path-objects.js (new, part of beta/hub/objects.js), beta/hero-keep.js, beta/game-hub.js, beta/start.js. Test: beta/tests/profile.mjs.
+- Branch: beta-v6.18.0-cover-story. To go back: V6.17.2.
+
 ## V6.17.2 · Soft Red
 - Red Dream: light now comes back from the floor and the walls. Her face, skin and clothes can be seen from the front, with soft half shadows where it was black; the mood stays dark.
 - Hard light from the sides for style: crimson from the left, warmer from the right. Every 14 seconds a light outside travels past and brushes over her. The bed and the walls glow a little more.

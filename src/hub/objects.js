@@ -3,6 +3,7 @@
 // Built by `npm run build:hub` into beta/hub/objects.js; the menu itself is beta/game-hub.js.
 import * as T from 'three';
 export { Vector3, Quaternion, Color } from 'three';
+export { createOne } from './path-objects.js';
 
 export function createWorld(canvas, most = 2) {
   const V = (x, y, z) => new T.Vector3(x, y, z);

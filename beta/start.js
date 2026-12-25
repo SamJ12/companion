@@ -23,6 +23,7 @@ import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
+import { mount as redRoom } from './red-room.js?v=6170';
 import { create as danceFloor } from './dance-floor.js?v=6160';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6150';
@@ -34,7 +35,7 @@ import * as danceAhead from './dance-ahead.js?v=6150';
 import * as noteCore from './note-core.js?v=6150';
 import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6150';
 window.__noteCore = noteCore; window.__again = again; smoothTaps();
-import * as physicsCheck from './physics-check.js?v=6161';
+import * as physicsCheck from './physics-check.js?v=6170';
 import './hero-keep.js?v=689';
 import './yawn.js?v=61330';
 import './text-motion.js?v=61014';
@@ -209,7 +210,7 @@ async function launch() {
     'n.onresult=s=>{if(qn!==n)return;let o=Array.from(s.results,a=>a[0]?.transcript||"").join(" ").trim();if(!o)return;x2=0;');
   replace('if(sn.on&&i.auto){sn.tap=!0;return}', 'if(sn.on&&i.auto){sn.tap=!r.trim();if(s.error==="not-allowed"||s.error==="service-not-allowed")Tt("Allow Safari microphone access to continue.",7000);return}');
   replace('update(){let e=this.fixedDt!=null?', 'update(){if(this.studioDraft?.frozen && this.vrm===this.studioDraft.model){this.clock.getDelta();return betaMotion.frozenFrame(this,Go)}let e=this.fixedDt!=null?');
-  replace('window.__av=we;', 'window.__av=we;we.studioId=()=>_e;we.studioHome=()=>Rn("home");we.studioLoading=()=>Rr;');
+  replace('window.__av=we;', 'window.__av=we;we.kit={Mesh:nn,Plane:Gi,Shader:li,Geo:Dt,Attr:Et,Points:Vs,Std:Ur};we.studioId=()=>_e;we.studioHome=()=>Rn("home");we.studioLoading=()=>Rr;');
   replace('var m2="1797109190"','var m2="beta-1"');
   // V6.12.4: Sam's own blown kiss (blow-kiss.js): the clip, her hands fitted to her face, and the pucker on its own moment
   replace('.map(r=>"anims/"+r+".json")', '.map(r=>r==="gesture_blow_kiss"?"beta/gestures/blow-kiss.json":"anims/"+r+".json")');
@@ -437,7 +438,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.16.1 · Clean Cue';physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.17.0 · Red Light Test';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

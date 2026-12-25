@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.17.0 · Red Light Test
+- A test: a lamp button under the wardrobe puts her in a picture made only of red light, and takes her out again. An eclipse with a travelling edge, silky folds of light, two thin lines (the right one unsteady), a black mirror floor, and now and then a line of light that passes over her.
+- She is lit by what you see, with the lights the app already had. On quality levels with shadows, soft bars of shadow glide over her.
+- It ends by itself when a dance, karaoke or the studio starts. Flashes stay under three a second.
+- Code: beta/red-room.js (new), beta/start.js.
+- Branch: beta-v6.17.0-red-light-test. To go back: V6.16.1.
+
 ## V6.16.1 · Clean Cue
 - Pool: the soft gradient strip behind the cue you pull is gone. The cue and the area you can grab are unchanged.
 - Code: src/pool/index.src.html, beta/pool-host.js.

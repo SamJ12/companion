@@ -2,6 +2,12 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.37 · Your Stage
+- Dancing game on Low: the original design is back, exactly as before V6.13.33. Light Lanes and Bright Lanes are gone, with the line about the last dance in Settings.
+- On Low, her hands and arms are no longer kept from going through her body. It was the biggest single cost while she stands. Medium, Ultra and Auto keep it.
+- Code: beta/contact.js, beta/start.js. Removed: beta/light-lanes.js.
+- Branch: beta-v6.13.37-your-stage. To go back: V6.13.36.
+
 ## V6.13.36 · Light Step
 - Body physics (Body Mass and Smart Jiggle): how the result reaches her skin is meant to be lighter work for the graphics chip (not measured on a phone yet: that is what Physics check is for). It was a texture, uploaded again in the middle of every frame and read up to 24 times per point of her skin; now it's 144 plain numbers. The movement is the same, picture for picture.
 - When the phone falls under about 30 frames per second, the physics no longer asks for more and more steps per frame, which made it slower still.

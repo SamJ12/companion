@@ -7,7 +7,7 @@ import { Voice as BaseVoice } from './voice.js?v=6724';
 import { updateRollingCaption } from './captions.js?v=6712';
 import * as welcome from './welcome.js?v=61328';
 import {install as installWelcome} from './welcome-bridge.js?v=61328';
-import * as contact from './contact.js?v=flow52';
+import * as contact from './contact.js?v=61337';
 import * as stance from './stance.js?v=580';
 import * as gestures from './gesture-bank.js?v=631';
 import * as stanceFlow from './stance-flow.js?v=6724';
@@ -30,13 +30,11 @@ import './smart-circles.js?v=6104';
 import './cloth-cover.js?v=6200';
 import './classic-boost.js?v=61308';
 import './smart-jiggle.js?v=61336';
-import * as physicsCheck from './physics-check.js?v=61336';
+import * as physicsCheck from './physics-check.js?v=61337';
 import './hero-keep.js?v=689';
 import './yawn.js?v=61330';
 import './text-motion.js?v=61014';
 import './pool-host.js?v=61332';
-import * as lightLanes from './light-lanes.js?v=61335';
-window.__lightLanes = lightLanes;
 import './smart-bubbles.js?v=61328';
 import * as liveFace from './live-face.js?v=6130';
 window.__betaWardrobe = wardTags.scan;
@@ -141,10 +139,7 @@ async function launch() {
   replace("let Ze=t.camLook.clone().lerp(me,Ue)","let Ze=crewLook.copy(t.camLook).lerp(me,Ue)");
   replace("Promise.race([Promise.all(ct),new Promise(nt=>setTimeout(nt,450))]).then(()=>{try{Me(Ee,He)","Promise.race([Promise.all(ct),new Promise(nt=>setTimeout(nt,450))]).then(()=>{if(r!==finishedRound)return;try{Me(Ee,He)");
   replace("if(r!==finishedRound||!r?.over)return;n.root.classList.remove(\"on\")","if(r!==finishedRound||!r?.over)return;n.cv.width=n.cv.height=1;n.root.classList.remove(\"on\")");
-  // V6.13.33 Light Lanes: on Low, the dancing game draws its track the cheap way (light-lanes.js); other settings keep the full one
-  replace('r.L={W:C,H:re,dpr:q,hw:$,hitY:J,farY:he,cx:C/2,SF:.33}}','r.L={W:C,H:re,dpr:q,hw:$,hitY:J,farY:he,cx:C/2,SF:.33};r.L.low=__lightLanes.layout(n.root,V,r.L)}');
-  replace('function st(V){let q=r.L,','function st(V){if(r.L.low)return __lightLanes.draw(r,V,{P:ge,laneX:ve,sprites:z,lanes:Vc,light:de,tr:Ni,font:$6,spring:Ke});let q=r.L,');
-  replace("r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r=null,n.root.classList.remove(\"on\")","r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r.photo&&(r.photo.width=r.photo.height=1),n.cv.width=n.cv.height=1,__lightLanes.release(),r=null,n.root.classList.remove(\"on\")");
+  replace("r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r=null,n.root.classList.remove(\"on\")","r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r.photo&&(r.photo.width=r.photo.height=1),n.cv.width=n.cv.height=1,r=null,n.root.classList.remove(\"on\")");
   // Instrument only the synthesizer's per-note allocations, not the shared AudioContext.
   {
     const begin=code.indexOf('_dancePlay(e,t){'),end=code.indexOf('missLine(e){',begin);
@@ -423,7 +418,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.36 · Light Step';lightLanes.show();physicsCheck.mount();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.37 · Your Stage';physicsCheck.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

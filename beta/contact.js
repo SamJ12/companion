@@ -223,7 +223,8 @@ function apply(arm){
 export function update(a,dt){
   const rig=rigs.get(a.vrm);
   if(!rig||!a.animActive||!a.mixer||dt<=0)return;
-  const enabled=a.bodyContact!==false&&!a.studioDraft;
+  // V6.13.37: off on Low, where it was the biggest single cost of standing still. It eases out, like the switch in Settings.
+  const enabled=a.bodyContact!==false&&a.quality!=='low'&&!a.studioDraft;
   if(!enabled&&!rig.active)return;
   try{
     if(enabled){

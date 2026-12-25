@@ -42,13 +42,14 @@ export function surface(renderer, scene, camera, Shader, Target) {
   try { scene.overrideMaterial = paint; renderer.setRenderTarget(t); renderer.clear(); renderer.render(scene, camera); renderer.readRenderTargetPixels(t, 0, 0, FINE, FINE, px); } finally { scene.overrideMaterial = was; renderer.setRenderTarget(to); t.dispose(); }
   return px;
 }
-const LAMPS = [{ at: [.72, .60, -.22], power: 1.45, white: .75 }, { at: [-.95, -.05, -.25], power: .95, white: .08 }];
+const LAMPS = [{ at: [.93, .22, -.30], power: 1, white: .9 }, { at: [-.93, .22, -.30], power: .9, white: .45 }];
 // how much of each lamp reaches every point: the lamp's angle, more where the surface turns away from us, only near the outline
 export function lit(a, px, n) {
-  const band = soften(a, n, 20), N = [0, 1, 2].map(k => { const v = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) v[y * n + x] = px[((n - 1 - y) * n + x) * 4 + k] / 127.5 - 1; return soften(v, n, 1); });
+  const band = soften(a, n, 12), N = [0, 1, 2].map(k => { const v = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) v[y * n + x] = px[((n - 1 - y) * n + x) * 4 + k] / 127.5 - 1; return soften(v, n, 1); });
   return LAMPS.map(({ at: [x, y, z], power }) => { const out = new Float32Array(n * n); for (let i = 0; i < out.length; i++) {
     if (a[i] < .02) continue; const l = Math.hypot(N[0][i], N[1][i], N[2][i]) || 1, nz = clamp(N[2][i] / l), d = (N[0][i] * x + N[1][i] * y) / l + nz * z + .1; if (d <= 0) continue;
-    const near = clamp((1 - band[i]) * 1.75), turn = 1 - nz; out[i] = a[i] * power * d * near * (.1 + 1.5 * turn * (1 - .35 * turn));
+    const near = clamp((1 - band[i]) * 1.75), turn = 1 - nz, v = d * near * (.25 + 1.5 * turn), k = clamp((v - .3) / .28);   // sharp: a clear edge where the light ends, soft only for a few pixels
+    out[i] = a[i] * power * k * k * (3 - 2 * k) * (.55 + .45 * clamp(v));
   } return out; });
 }
 
@@ -56,7 +57,7 @@ export function lit(a, px, n) {
 export function glow(picture, color, px) {
   const W = picture.width, c = rgb(/^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff'), out = canvas(W, W), g = out.getContext('2d'); g.imageSmoothingQuality = 'high';
   const layer = (n, fill) => { const k = canvas(n, n), s = k.getContext('2d', { willReadFrequently: true }); s.imageSmoothingQuality = 'high'; s.drawImage(picture, 0, 0, n, n); const d = s.getImageData(0, 0, n, n), a = new Float32Array(n * n); for (let i = 0; i < a.length; i++) a[i] = d.data[i * 4 + 3] / 255; fill(a, d.data, n); s.putImageData(d, 0, 0); return k; };
-  const back = layer(SMALL, (a, p, n) => { const wide = soften(a, n, 8), hot = c.map(v => v * .72 + 255 * .28); for (let i = 0; i < a.length; i++) { for (let j = 0; j < 3; j++) p[i * 4 + j] = hot[j]; p[i * 4 + 3] = clamp(wide[i] * 1.1) * .5 * 255; } });
+  const back = layer(SMALL, (a, p, n) => { const wide = soften(a, n, 8), hot = c.map(v => v * .72 + 255 * .28); for (let i = 0; i < a.length; i++) { for (let j = 0; j < 3; j++) p[i * 4 + j] = hot[j]; p[i * 4 + 3] = clamp(wide[i] * 1.1) * .32 * 255; } });
   g.drawImage(back, 0, 0, W, W); g.drawImage(picture, 0, 0); back.width = back.height = 1;
   if (px) {
     let spill; const on = layer(FINE, (a, p, n) => {
@@ -65,7 +66,7 @@ export function glow(picture, color, px) {
         spill[i] = Math.min(1.2, r); for (let j = 0; j < 3; j++) p[i * 4 + j] = Math.min(255, sum[j]); p[i * 4 + 3] = a[i] * 255; }
     });
     g.globalCompositeOperation = 'screen'; g.drawImage(on, 0, 0, W, W); on.width = on.height = 1;
-    const around = layer(FINE, (a, p, n) => { const soft = soften(spill, n, 9); for (let i = 0; i < a.length; i++) { for (let j = 0; j < 3; j++) p[i * 4 + j] = c[j] * .55 + 255 * .45; p[i * 4 + 3] = clamp(soft[i]) * .5 * 255; } });
+    const around = layer(FINE, (a, p, n) => { const soft = soften(spill, n, 9); for (let i = 0; i < a.length; i++) { for (let j = 0; j < 3; j++) p[i * 4 + j] = c[j] * .55 + 255 * .45; p[i * 4 + 3] = clamp(soft[i]) * .22 * 255; } });
     g.globalCompositeOperation = 'lighter'; g.drawImage(around, 0, 0, W, W); around.width = around.height = 1;
   }
   // it fades before the picture ends, so there is never a hard cut

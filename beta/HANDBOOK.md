@@ -123,7 +123,7 @@ Making it look plainer is not on the list.
 - Shibu, the built-in character, is deliberately excluded. Leave it that way. So a test with her says **nothing** about body physics; use the physics tests (chapter 6), and ask Sam to try it with his characters.
 - The button "Physics check" under the version in Settings measures it on his phone.
 
-**Karaoke** (`karaoke*.js`, `singing.js`): two tracks on one clock. The microphone grip is worked out from each character's own hand. Learning a song runs on GitHub machines (`.github/workflows/learn-song.yml`).
+**Karaoke** (`karaoke*.js`, `singing.js`): the cameras of Too Shy are in `karaoke-camera.js`; a new one is an entry in `MODES` and a few numbers in `aim()`. Never frame closer than .85, or the words cover her mouth. Two tracks on one clock. The microphone grip is worked out from each character's own hand. Learning a song runs on GitHub machines (`.github/workflows/learn-song.yml`).
 
 **Pool, menu objects, live face:** built from `src/`. `beta/pool/pool.js`, `beta/hub/objects.js` and `beta/live-face.js` are results; change the source and run `npm run build:pool`, `build:hub` or `build:face`.
 

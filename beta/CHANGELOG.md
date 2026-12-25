@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.16.0 · Camera Crew
+- Karaoke, Too Shy: a camera button under pause. Every tap switches how you watch her sing: Front (as before), Live show (a crew films her, cut on the bar, bolder in the chorus), Close-up, Flight (once all the way around her) and Front row (from the crowd, moving with the beat). The app remembers the last one.
+- Changing swings the camera around her. Her head and eyes follow it as far as her neck goes, with the tracking she already had.
+- Duets, the title at the start and the countdown are unchanged.
+- Code: beta/karaoke-camera.js (new), beta/karaoke.js. Test: beta/tests/karaoke-camera.mjs.
+- Branch: beta-v6.16.0-camera-crew. To go back: V6.15.4.
+
 ## V6.15.4 · Free Table
 - Fixed, pool: the table reacts to your fingers again. Aiming, looking around, two-finger zoom, tapping a ball and placing the cue ball did nothing since V6.13.32; only the cue did.
 - The cause: in V6.13.32 the line that notes a finger on the table had slipped behind a comment, so it never ran.

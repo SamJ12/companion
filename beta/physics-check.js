@@ -28,7 +28,7 @@ async function run(card) {
     }
   } finally { window.__jigProbe = null; try { J.apply(); if (J.body?.U) J.body.U.on.value = J.body.on ? 1 : 0; } catch { } }
   let points = 0; av.vrm.scene.traverse(o => { if (o.isMesh && o.visible) points += (o.geometry.index?.count || o.geometry.attributes.position.count) / 3; });
-  const i = av.renderer.info.render, b = J.body; return report(rows, `${b?.nT ? 'Smart Jiggle' : 'Body Mass'}, quality ${av.quality}, her model ${Math.round(points / 1000)}k triangles, ${i.calls} draws, V6.15.4`);
+  const i = av.renderer.info.render, b = J.body; return report(rows, `${b?.nT ? 'Smart Jiggle' : 'Body Mass'}, quality ${av.quality}, her model ${Math.round(points / 1000)}k triangles, ${i.calls} draws, V6.16.0`);
 }
 async function start() {
   if (busy) return; const J = window.__softJig; busy = true;

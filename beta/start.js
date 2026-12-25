@@ -23,7 +23,7 @@ import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
-import { create as danceFloor } from './dance-floor.js?v=6.15.2';
+import { create as danceFloor } from './dance-floor.js?v=6160';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6150';
 import './smart-circles.js?v=6104';
@@ -34,7 +34,7 @@ import * as danceAhead from './dance-ahead.js?v=6150';
 import * as noteCore from './note-core.js?v=6150';
 import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6150';
 window.__noteCore = noteCore; window.__again = again; smoothTaps();
-import * as physicsCheck from './physics-check.js?v=6154';
+import * as physicsCheck from './physics-check.js?v=6160';
 import './hero-keep.js?v=689';
 import './yawn.js?v=61330';
 import './text-motion.js?v=61014';
@@ -437,7 +437,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.15.4 · Free Table';physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.16.0 · Camera Crew';physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

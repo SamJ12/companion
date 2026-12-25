@@ -1,0 +1,180 @@
+# Handbook: how Companion beta works, and how to add to it
+
+For whoever builds the next feature. The rules are in `/CLAUDE.md`; this is the how and why. Written at V6.15.2. If the code says something else, the code is right: correct this page in the same release.
+
+**Contents:** 1 How it's put together · 2 What happens in one picture · 3 Where the speed comes from · 4 Adding something · 5 Area by area · 6 Testing · 7 Releasing · 8 Mistakes already made
+
+---
+
+## 1. How it's put together
+
+```
+beta/index.html      the page, its styles, the start screen
+  beta/start.js      loads everything, patches the engine, starts it
+    beta/base.js     the ENGINE: version 6.2.0, minified, frozen, checked by SHA-256
+    beta/*.js        one file per feature, loaded as modules
+    src/*.js         parts shared with the main app (body physics, face, pool...)
+```
+
+- The engine is plain text to `start.js`. It downloads it, changes places in it with `replace('old text', 'new text')`, and runs the result. That's how a feature gets inside the engine.
+- If `old text` isn't there, the whole app stops with "Incompatible beta build". Only the **first** match is replaced, so choose text that occurs once. Check: `grep -oF 'old text' beta/base.js | wc -l`.
+- Later replacements see the result of earlier ones. Before you use a place, search `start.js` to see whether something already changed it.
+- Keep a replacement tiny: a call to your module, such as `window.__myThing?.tick(this,e)`. The logic lives in your own file.
+- Names in the engine are minified (`n`, `r`, `V`). Read the code around the place before you trust a name.
+- Every import has a version: `./karaoke.js?v=61331`. **Change a file and you must change its `?v=` everywhere it is imported** (`grep -rn "karaoke.js?v" beta`). Otherwise phones keep the old file. A file imported under two versions runs twice.
+
+**Useful in the console and in tests:** `window.__av` (the character and renderer: `vrm`, `bones`, `renderer`, `setQuality`, `performing`, `paused`), `__voice`, `__dance`, `__danceAhead`, `__softJig`, `__noteCore`, `__betaKaraoke`, `__daily`, `__together`.
+
+**Page states** are classes on `body`: `dancepick` (song shelf), `dance` (dancing game), `songon` (a song is running; closed panels rest). Your feature must know when it isn't wanted.
+
+**Saving:** use `keep.js` (`read`, `write`), never `localStorage` directly. The phone's small storage fills up, and then saving fails without a word.
+
+---
+
+## 2. What happens in one picture
+
+`avatar.update()`, once per picture, on the page's one thread:
+
+animation → mood, idle and gestures → gaze and face → body contact → bones are set → **body physics** → hair and clothes springs → stage, lights, camera → she is drawn.
+
+Taps, text, menus and every other script wait in the same line. For 60 pictures a second **everything together** has 16.7 ms.
+
+These run next to it, on their own:
+
+| What | Where | Files |
+|---|---|---|
+| Notes of the dancing game | own processor core | `note-core.js`, `note-core-worker.js` |
+| Body Mass and Smart Jiggle, live | own core, compiled (WASM) | `body-core.js`, `dance-ahead-worker.js`, `src/flesh-kernel.js` |
+| Preparing dances ahead | the same second core, in quiet moments | `dance-ahead.js` |
+| Song shelf movement | the phone's graphics part (compositor) | `dance-floor.js`, `fly()` |
+
+Each of them has a way back to the page's own version, for phones that can't do it. Keep that way back working.
+
+---
+
+## 3. Where the speed comes from
+
+**Sam's phone runs the page's code far slower than your computer.** The body physics took under 1 ms here and 23 to 45 ms there. Treat 1 ms on your computer as 20 ms on his phone. So a new thing that runs in every picture should cost **under 0.2 ms here**, and nothing at all while it isn't on screen.
+
+When something is too slow, go down this list and stop at the first that works:
+
+1. **Not at all.** Nothing changed since the last picture? Don't touch it.
+2. **Once.** Work it out ahead, keep the result. Dances, note glows and song covers do this.
+3. **Not here.** Give the calculation to a worker, or the movement to the compositor (`transform` and `opacity` through `element.animate`, all steps handed over at once).
+4. **Compiled.** Heavy arithmetic goes to C and WASM: `tools/tissue`.
+5. **Less often, where nobody can see it.** With care, and never for something in focus.
+
+Making it look plainer is not on the list.
+
+**What makes this app slow, from experience:**
+- Reading a size after changing a style. The phone lays out the whole page again, each time. To restart an animation use `__again(element, 'class')` from `smooth-taps.js`, not `offsetWidth`.
+- Broad style rules (`:has()`, `body.x *`) and observers on the whole document. One new number on screen then restyles every button.
+- Large canvases redrawn in every picture, `shadowBlur`, big `backdrop-filter` and `filter: blur`.
+- Making new objects in every picture (`new Vector3`, arrays, `.map`). The clean-up causes hiccups. Keep them outside and reuse them.
+- Rebuilding a screen each time it opens. Keep it, and update what changed.
+- Textures, models, sounds and canvases that are never released. A canvas is freed with `width = height = 1`.
+- Starting several heavy things in the same moment, such as opening a panel while the stage changes.
+
+**Compositor movement: two traps.** `z-index` can't run there and will lag behind the movement; put the order into the transform (see `pile()` in `dance-floor.js`). And when the user touches it, take over from the exact place it is at now.
+
+**Heat** matters as much as smoothness. A phone that is smooth for one minute and slow after three is too hot. Do less in total, not only less per picture.
+
+---
+
+## 4. Adding something
+
+**First decide what kind it is:**
+
+| Kind | How to build it |
+|---|---|
+| A new screen or menu | Own module. Build it on first use, keep it, hide it. No loop while closed. Let her rest underneath if she can't be seen (`avatar.paused`, as the pool table does; always set it back). |
+| A new animation of hers | Own clip. It must fit characters of every size: bodies, arms and faces differ. Look at how `blow-kiss.js` and `yawn.js` adapt to the character. Let gestures, idle and contact know through `performing`. |
+| An effect during a dance | The most expensive place there is. Measure on Low **and** Ultra, with a whole song. Prefer one draw call, and prepared pictures over live drawing. |
+| Something in her body physics | Body Mass is `src/bodymass.js`. Smart Jiggle is `src/flesh.js` **and** its compiled twin `tools/tissue/solve.c` (build: `node tools/tissue/build.mjs`, needs clang). Both must move the same. Run the physics tests in chapter 6. |
+| Something she says or knows | `smart-brain.js`, `smart-bubbles.js`, `together.js`, `daily.js`. No extra AI request per message without asking Sam: it costs him money and time. |
+
+**The steps:**
+1. New file `beta/your-feature.js`. First comment: version, name, what it does, and why it is built this way.
+2. Import it in `start.js` with a version. If it needs the engine, add one small `replace`.
+3. Give it an off state that costs nothing: no loop, no timer, no observer.
+4. If it draws, use one `requestAnimationFrame` loop that stops itself when nothing moves.
+5. Wrap engine hooks so an error in your feature can't stop her: `try { ... } catch { }`.
+6. Release what you made when it closes. Open and close it twenty times; memory must not grow.
+7. A rule that can be tested without a page gets a test in `beta/tests`.
+
+**Design:** match what's there: same type, same glass, same springs. Real transitions, nothing that jumps. Respect `prefers-reduced-motion` and the safe areas of the iPhone. Sam's look is the reason for the app.
+
+---
+
+## 5. Area by area
+
+**Dancing game** (engine, `note-core*`, `smooth-taps`, `dance-ahead`, `dance-floor`)
+- The song's clock is the only clock. Never move notes by counting pictures.
+- Touch, timing and scoring belong to the engine. The worker only draws. If you change how the track looks, change `note-core-worker.js` and keep the engine's own `st()` in step: it is the way back.
+- Low has the full design. The one thing it leaves out is keeping her arms from passing through her body.
+- Songs of two kinds: three built in, and the ones Sam adds. Test both. All of them use the same five dances.
+
+**Song shelf** (`dance-floor.js`)
+- Covers are painted ahead and kept. If you change what a cover shows, add it to `lookOf()`, or the old picture stays.
+- `move()` is the single place for movement, live and prepared. Never add a second one.
+- It also contains the results screen, adding songs, removing songs and the entry to Karaoke.
+
+**Body physics** (`smart-jiggle.js`, `src/bodymass.js`, `src/flesh.js`, `src/softjiggle.js`, `body-core.js`)
+- Shibu, the built-in character, is deliberately excluded. Leave it that way. So a test with her says **nothing** about body physics; use the physics tests (chapter 6), and ask Sam to try it with his characters.
+- The button "Physics check" under the version in Settings measures it on his phone.
+
+**Karaoke** (`karaoke*.js`, `singing.js`): two tracks on one clock. The microphone grip is worked out from each character's own hand. Learning a song runs on GitHub machines (`.github/workflows/learn-song.yml`).
+
+**Pool, menu objects, live face:** built from `src/`. `beta/pool/pool.js`, `beta/hub/objects.js` and `beta/live-face.js` are results; change the source and run `npm run build:pool`, `build:hub` or `build:face`.
+
+**Characters:** anything goes, from drawn to lifelike, VRM or GLB, with other bones and face shapes. Never write a number that only fits Shibu. Measure from the bones.
+
+---
+
+## 6. Testing
+
+```
+python3 -m http.server 8123          then open /beta/index.html?safe=1   (safe=1: the built-in character)
+node --test beta/tests/*.mjs
+npm install && node tests/bodymass.mjs && node tests/flesh.mjs      the body physics (together with beta/tests/dance-ahead.mjs)
+python3 tools/speed/check.py --do "window.__myThing.open()"
+```
+
+- **Known failures, not yours:** `captions-startup.mjs`, "pinned app compiles and keeps boundaries...", "all memory types share one relevance budget...". They describe an older version.
+- **The speed check** compares your files with `origin/main` in the same browser. Run it before every release. `--slow` turns off the browser's compiler, which is closest to his phone. It fails at 15 % more work per picture. Below that it may be chance: run it again rather than explain it away.
+- It can't see graphics load. Look at its draw calls, triangles and textures yourself: they should grow only by what you drew.
+- **If you optimise:** take pictures before and after at the same moments and compare them. For movement, compare several moments of it, not only the end.
+- Test the awkward things: open and close quickly, touch in the middle of a movement, turn the phone, pause, leave a song halfway, start it again.
+- A test browser that keeps its profile also keeps old files. Clear its cache, or you test yesterday's version.
+- Safari is not Chrome. What only Safari shows (3D layers, sound, heat, memory), only Sam can see. Tell him exactly what to look at, in one line.
+
+---
+
+## 7. Releasing
+
+1. `git fetch`. Has `origin/main` moved? Then bring your work onto it first. Never force-push `main`.
+2. Next number: small fix `6.15.2 → 6.15.3`, new feature `6.15 → 6.16`. Give it a two-word name. Check that no branch has that number yet.
+3. Change the version in: `beta/index.html` (footer, the line with `boot-stage`, and `start.js?v=`), `beta/start.js` (the version text), `beta/physics-check.js`. Then the `?v=` of every file you changed.
+4. `beta/CHANGELOG.md`, on top: what changed in plain words, Code, Branch, "To go back: V...".
+5. Commit. Push the branch `beta-vX.Y.Z-the-name`, then fast-forward `main`. Every version keeps its branch: that is Sam's way back.
+6. The website needs one or two minutes. Give Sam the link with the new number, `https://samj12.github.io/companion/beta/?v=6160`, because phones like to show the old page.
+
+One feature per release. If it turns out badly, it can be taken back without losing the others.
+
+`before-optimization` is the version before the speed work (V6.13.32).
+
+---
+
+## 8. Mistakes already made
+
+| What was done | What happened | Instead |
+|---|---|---|
+| A simpler note track on Low, for speed (V6.13.33) | It looked cheaper at once. Taken back | Same picture, drawn elsewhere |
+| Said the physics wasn't the problem, without measuring | It was the biggest one | Measure on his phone first |
+| Suggested phone settings as the cause | Wrong | Look for it in the code |
+| Moved the shelf to the compositor but left the order of covers on the page (V6.15.1) | Covers lapped over each other | Everything that belongs to a movement travels together |
+| Started a slide-in while the screen was still fading in (V6.15.1) | Its beginning was never seen | Faster loading must not cut the animation |
+| Trusted tests with Shibu for body physics | She has none | Use the physics tests, and his characters |
+| Looked at an old version from the cache | Hours lost | Change `?v=`, clear the cache |
+
+Add to this table when you learn something the hard way.

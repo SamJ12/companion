@@ -1,0 +1,29 @@
+# Companion: read this before you change anything
+
+Sam's app: a 3D character who talks, dances, sings and plays, in the phone's browser. Sam designs and tests it by hand on his iPhone; he doesn't program. You do the building, and you are responsible for it staying fast.
+
+**Read `beta/HANDBOOK.md` in full before your first change.** It explains how the app is put together, what breaks it, and how to add something. This page is only the core.
+
+## The rule above all
+A feature that stutters is not finished. Beautiful at 2 pictures per second counts as broken. Every feature ships smooth, or it doesn't ship.
+
+## Eight things you must not do
+1. **Don't edit `beta/base.js`.** It is a frozen engine with a checksum; one changed letter and the app doesn't start. Change it through `replace(...)` in `beta/start.js`.
+2. **Don't work in the main app** (`index.html`, `app.js`, `version.txt` in the root) unless Sam asks for it. All work happens in `beta/`.
+3. **Don't buy speed with looks.** No plainer art, fewer effects, lower sharpness or a 30 FPS cap. Same picture, less work. Sam noticed every time.
+4. **Don't change how something moves while making it faster.** Timing, order and layering are part of the design.
+5. **Don't add work to every picture** without knowing what it costs. His phone runs the page's code many times slower than your computer.
+6. **Don't ask the page for sizes** (`offsetWidth`, `getBoundingClientRect`...) in a running animation or on a tap.
+7. **Don't remove or switch off a feature or a setting** to solve a problem. If you see no other way, say so and ask.
+8. **Don't say it works on his phone.** You can't test that. Say what you measured, and what he should try.
+
+## Every change, in this order
+1. `git fetch`; start a branch from `origin/main`. Other chats release too.
+2. Read the handbook's part on the area you touch, and the top comment of each file you change. They say why things are the way they are.
+3. Build it. Then run it in a browser and look at pictures of it.
+4. `node --test beta/tests/*.mjs`. Three old tests fail and always have (listed in the handbook); no others may.
+5. `python3 tools/speed/check.py`, with `--do "..."` to start your feature. "NOT READY" means not ready.
+6. Release as described in the handbook: version, changelog, own branch, then `main`. Push once Sam has asked for the change to be built and released; if he only asked a question, answer it.
+
+## Talking with Sam
+Very short answers, plain words, the answer first. No lists of options he has to study, no jargon, no blaming his phone. Have an opinion and say when an idea is a bad one. If something you did made it worse, say so and fix it.

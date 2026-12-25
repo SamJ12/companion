@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.15.4 · Free Table
+- Fixed, pool: the table reacts to your fingers again. Aiming, looking around, two-finger zoom, tapping a ball and placing the cue ball did nothing since V6.13.32; only the cue did.
+- The cause: in V6.13.32 the line that notes a finger on the table had slipped behind a comment, so it never ran.
+- The cue is unchanged: the bigger area, the glow, and everything holding still while you pull.
+- Code: src/pool/game.js, beta/pool-host.js.
+- Branch: beta-v6.15.4-free-table. To go back: V6.15.3.
+
 ## V6.15.3 · Clear Moods
 - Light mode, the mood circle at the top right: the icons no longer have a black outline. They are the same white icons as in dark mode, for every mood.
 - Their colours are stronger in light mode, so they stand out on white. The question mark's circle is a soft blue instead of grey.

@@ -308,7 +308,8 @@ function pickBall(px, py) {
 const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
 const push = (k, d, dt) => { nudge(k, d); fling[k] += (d / dt - fling[k]) * .45; };
 el.addEventListener('pointerdown', e => {
-  unlock(); if (pull != null) return;   // the cue is drawn back: nothing else moves fingers.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch { } lastMove = performance.now(); for (const k in fling) fling[k] = 0; if (view === 'room') { Object.assign(orbit, seenO); back = 0; }
+  unlock(); if (pull != null) return;   // the cue is drawn back: nothing else moves
+  fingers.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch { } lastMove = performance.now(); for (const k in fling) fling[k] = 0; if (view === 'room') { Object.assign(orbit, seenO); back = 0; }
   if (fingers.size === 2) { drag = null; tap = null; turnAim = false; if (placing) { placing = false; cut(); store(); } const s = spread(); pinch = { ...s, d0: s.d, done: false }; return; } if (fingers.size > 2) return;
   drag = [e.clientX, e.clientY]; turnAim = false; tap = { x: e.clientX, y: e.clientY, t: performance.now() }; if (phase !== 'aim' || cine) return; const c = cueBall(), [x, y, z] = onScreen(c.x, BED + R, c.z), d = z < 1 ? Math.hypot(e.clientX - x, e.clientY - y) : 1e9; if (S.hand && d < 46) placing = true; else if (view === 'room' && d < 70) turnAim = true;
 });

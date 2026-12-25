@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.17.1 · Red Dream
+- The red light test is a new scene: she has just woken up in a dream. A tall window stands in the dark with no wall around it, its light falls across the bed behind her and along the floor, and the sheet trails from the bed to her feet. The eclipse is gone.
+- She is lit by the window: burning edges, her face in half dark, a long shadow towards you. The light breathes, and now and then something passes outside.
+- The light was rendered once with Blender and baked into two small pictures (tools/red-dream/bake.py, 540 KB in all, loaded on the first tap).
+- Code: beta/red-room.js, beta/red/, beta/start.js.
+- Branch: beta-v6.17.1-red-dream. To go back: V6.17.0.
+
 ## V6.17.0 · Red Light Test
 - A test: a lamp button under the wardrobe puts her in a picture made only of red light, and takes her out again. An eclipse with a travelling edge, silky folds of light, two thin lines (the right one unsteady), a black mirror floor, and now and then a line of light that passes over her.
 - She is lit by what you see, with the lights the app already had. On quality levels with shadows, soft bars of shadow glide over her.

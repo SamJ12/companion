@@ -2,6 +2,10 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+> **The version before the optimization work: V6.13.32 · Steady Hand.** Branches: `before-optimization` and `beta-v6.13.32-steady-hand` (the same commit, 2fd78e5).
+> The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage and V6.14.1 Dance Ahead.
+> V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
+
 ## V6.14.1 · Dance Ahead
 - A switch in Settings, "Dance Ahead" (off to begin with). On: her dances are worked out before the song, in the background, while she stands there or you pick a song. During the song that is read back instead of calculated: hair, clothes, chest, hips and thighs (Body Mass or Smart Jiggle, as set), and her arms keeping clear of her body, also on Low.
 - All songs use the same five dances, your own songs too, so she prepares them once per character. Kept on the phone. Other clothes need nothing new; other physics settings are prepared again. The line under the switch says how far it is.

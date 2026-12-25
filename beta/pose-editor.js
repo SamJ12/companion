@@ -125,6 +125,15 @@ export class Rig {
       this.ground(true);
     }
   }
+  // V6.20.0 Look at me: neck and head turn towards the camera, as far as a neck goes. Undone after the picture (straight()).
+  lookTo(at) {
+    const D = b => this.rot(b).multiply(this.base.clone().invert()), C = D(this.chestB), eye = this.handle('head'), w = at.clone().sub(eye).applyQuaternion(C.clone().invert());
+    const yaw = Math.atan2(w.x, w.z), pitch = Math.atan2(w.y, Math.hypot(w.x, w.z)), k = clamp((2.6 - Math.abs(yaw)) / 0.9, 0, 1), y = clamp(yaw, -1, 1) * 0.85 * k, p = clamp(pitch, -0.6, 0.6) * 0.75;
+    const to = new this.V(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)).applyQuaternion(C), ahead = () => new this.V(0, 0, 1).applyQuaternion(D('head'));
+    this.kept = ['neck', 'head'].filter(b => this.n[b]).map(b => [this.n[b], this.n[b].quaternion.clone()]);
+    if (this.n.neck) this.turn('neck', this.part(this.between(ahead(), to), 0.4)); this.turn('head', this.between(ahead(), to));
+  }
+  straight() { for (const [n, q] of this.kept || []) n.quaternion.copy(q); this.kept = null; }
   measure() { this.write(TPOSE); this.ankle = this.pos('leftFoot').y - this.floor; this.toe = this.n.leftToes ? this.pos('leftToes').y - this.floor : 0; }
   // A frame of one of the engine's clips, as a pose
   sample(clip, t) {
@@ -174,9 +183,11 @@ body.pe-on #stage{pointer-events:none;z-index:1}
 #pe .wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:rgba(27,28,32,.72);font-size:15px;font-weight:500}#pe .wait[hidden]{display:none}
 #pe .wait i{width:30px;height:30px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:pespin .9s linear infinite}@keyframes pespin{to{transform:rotate(1turn)}}
 #pe .scrub{display:flex;align-items:center;gap:10px;font-size:13px;color:rgba(255,255,255,.75)}#pe .scrub[hidden]{display:none}#pe .scrub input{flex:1;accent-color:var(--on);touch-action:none}
+#pe .look{position:absolute;right:12px;top:-56px;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border-radius:22px;background:#33353b;font-size:14px;font-weight:600}#pe .look[aria-pressed=true]{background:var(--on);color:#1c1305}
 #pe .go{min-height:50px;border-radius:15px;background:#fff;color:#111;font-size:16px;font-weight:600}`;
 
 let ed = null;   // the open editor
+// opts.keep (My poses): also keeps the camera's angle (view, look: does she look at the camera), and the small picture is taken from there.
 // opts: { title, save, pose, first, motions: [{label, clip: async () => AnimationClip}] } -> { pose, thumb } or null when cancelled
 export function editPose(opts) {
   const a = window.__av; if (ed || !a?.vrm || !a.hipsWorldH) return Promise.resolve(null);
@@ -189,7 +200,7 @@ export function editPose(opts) {
 <div class="dock"><div class="from" role="group" aria-label="Start from"></div><label class="scrub" hidden><span>Moment</span><input type="range" min="0" max="1" step="any" value="0"></label>
 <div class="tools"><div class="sg" role="group" aria-label="What dragging does"><button type="button" data-m="move">Move</button><button type="button" data-m="turn">Turn</button></div>
 <button type="button" class="i feet">${FEET}<span>Lock feet</span></button><button type="button" class="i flip">${FLIP}<span>Mirror</span></button><button type="button" class="i view">${EYE}<span>Front</span></button></div>
-<button type="button" class="go"></button></div><div class="wait" hidden><i></i><span>Reading the pose</span></div>`;
+${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : ''}<button type="button" class="go"></button></div><div class="wait" hidden><i></i><span>Reading the pose</span></div>`;
     document.body.append(root); document.body.classList.add('pe-on');
     const $ = s => root.querySelector(s), cv = $('canvas'), g = cv.getContext('2d'), gg = grid.getContext('2d');
     $('b').textContent = opts.title; $('.go').textContent = opts.save;
@@ -197,10 +208,14 @@ export function editPose(opts) {
     let cue = !!opts.cue, mode = 'move', lock = true, sel = null, undo = [], tween = null, view = 0, hintT = 0, W = 0, HH = 0, closed = false;
     const hint = (t, ms) => { clearTimeout(hintT); $('.hint').textContent = t; if (ms) hintT = setTimeout(() => $('.hint').textContent = HINT, ms); };
     const hidden = a.scene.children.filter(c => c !== rig.vrm.scene && !c.isLight && !c.isCamera && c.visible); for (const c of hidden) c.visible = false;
-    const saved = { zoom: cam.zoom };
+    const saved = { zoom: cam.zoom, gaze: a.gaze?.position.clone() };
     const orbit = { yaw: 0.35, pitch: 0.12, dist: 1, look: new V(0, rig.floor + rig.H * 0.92, 0) };
     const fit = () => { const f = cam.fov * Math.PI / 360, half = rig.H * 1.18; return Math.max(half / 0.74, rig.H * 0.8 / cam.aspect) / Math.tan(f); };
     orbit.dist = fit();
+
+    let look = !!opts.keep && opts.look !== false;
+    if (opts.view) { const v = opts.view; Object.assign(orbit, { yaw: v.yaw, pitch: v.pitch, dist: v.dist * rig.H, look: new V(v.at[0] * rig.H, rig.floor + v.at[1] * rig.H, v.at[2] * rig.H) }); }
+    if (opts.keep) $('.look').onclick = () => { look = !look; ui(); hint(look ? 'She looks into the camera, wherever you move it.' : 'Now you decide where she looks: drag her head.', 4000); };
 
     // ---- pose changes
     const snap = () => { undo.push(rig.read()); if (undo.length > 60) undo.shift(); ui(); };
@@ -226,14 +241,14 @@ export function editPose(opts) {
     let refAt = null; $('.ref').onpointerdown = e => { const b = $('.ref img').getBoundingClientRect(), k = Math.min(b.width / img.width, b.height / img.height); refAt = { k, x: e.clientX - b.left - (b.width - img.width * k) / 2 }; };
     $('input[type=file]').onchange = async e => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return; $('.wait').hidden = false;
-      try { img = await (await import('./picture-pose.js?v=61014')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
+      try { img = await (await import('./picture-pose.js?v=6200')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
       $('.ref img').src = img.toDataURL('image/jpeg', 0.8); $('.ref').hidden = false; $('.ref').classList.remove('big'); read();
     };
     async function read(at) {
       $('.wait').hidden = false; $('.hint').textContent = '';
       let msg = 'Could not read the pose. Try again.';
       try {
-        const m = await import('./picture-pose.js?v=61014'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
+        const m = await import('./picture-pose.js?v=6200'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
         const got = await m.detect(img, at); if (closed) return;
         if (!got) { msg = 'No person found. Try a picture with the whole body.'; throw 0; }
         const { pose, missing } = m.poseFrom(got.world, got.flat);
@@ -257,7 +272,7 @@ export function editPose(opts) {
 
     function ui() {
       for (const b of root.querySelectorAll('.sg button')) b.setAttribute('aria-pressed', String(b.dataset.m === mode));
-      $('.feet').setAttribute('aria-pressed', String(lock)); $('.undo').disabled = !undo.length;
+      $('.feet').setAttribute('aria-pressed', String(lock)); $('.undo').disabled = !undo.length; $('.look')?.setAttribute('aria-pressed', String(look));
     }
     for (const b of root.querySelectorAll('.sg button')) b.onclick = () => { mode = b.dataset.m; ui(); hint(mode === 'turn' ? 'Drag a dot to turn that part. Hips turn all of her.' : HINT, mode === 'turn' ? 4000 : 0); };
     $('.feet').onclick = () => { lock = !lock; ui(); hint(lock ? 'Feet stay in place when you move the hips.' : 'Moving the hips now carries the legs.', 3000); };
@@ -287,6 +302,7 @@ export function editPose(opts) {
       if (pts.size > 2) return;
       const b = pick(e.clientX, e.clientY); drag = { b, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false };
       if (b) {
+        if (b === 'head' && look) { rig.lookTo(cam.position); rig.kept = null; look = false; ui(); }   // from where she looks now
         sel = b; const at = rig.handle(b); hint(HANDLES.find(h => h[0] === b)[1]);
         Object.assign(drag, { at, off: at.clone().sub(onPlane(e.clientX, e.clientY, at)), g: { feet: lock ? rig.feet() : null, ankle: rig.ankle, rot: /Foot|Hand/.test(b) ? rig.rot(b) : null } });
       }
@@ -350,7 +366,12 @@ export function editPose(opts) {
       cam.zoom = 1; cam.lookAt(o.look); const el = a.renderer.domElement, w = el.clientWidth || W, h = el.clientHeight || HH; cam.setViewOffset(w, h, 0, h * 0.095, w, h); cam.updateMatrixWorld(true);
     }
     function draw(dt) {
+      if (opts.keep) {
+        const eye = rig.handle('head'); if (look) rig.lookTo(cam.position);
+        a.gaze.position.copy(look ? cam.position : eye.add(new V(0, 0, 3).applyQuaternion(rig.rot('head').multiply(rig.base.clone().invert())))); a.gaze.updateMatrixWorld();
+      }
       rig.vrm.humanoid.update(); a._helpers?.(rig.vrm); rig.sync();
+      if (opts.keep) try { rig.vrm.lookAt?.update(dt); rig.vrm.expressionManager?.update(); } catch { }
       const m = rig.vrm.springBoneManager; if (m && dt) try { m.update(Math.min(dt, 1 / 30)); } catch { }
       a.renderer.render(a.scene, cam);
     }
@@ -361,9 +382,14 @@ export function editPose(opts) {
         const k = 1 - Math.exp(-dt * 9), o = orbit.to, d = Math.atan2(Math.sin(o.yaw - orbit.yaw), Math.cos(o.yaw - orbit.yaw));
         orbit.yaw += d * k; orbit.pitch += (o.pitch - orbit.pitch) * k; orbit.dist += (o.dist - orbit.dist) * k; orbit.look.lerp(o.look, k); if (Math.abs(d) < 1e-3) orbit.to = null;
       }
-      size(); place(orbit); draw(dt); floorGrid(); skeleton();
+      size(); place(orbit); draw(dt); floorGrid(); skeleton(); rig.straight();
     }
     function thumb() {   // a small picture of the pose for its tile
+      if (opts.keep) {   // exactly what is seen above the buttons
+        place(orbit); draw(0); rig.straight(); const s = a.renderer.domElement, c = document.createElement('canvas'); c.width = 270; c.height = 330; const x = c.getContext('2d'); x.fillStyle = '#33353b'; x.fillRect(0, 0, 270, 330);
+        const h = s.height * $('.dock').getBoundingClientRect().top / HH, w = Math.min(s.width, h * 270 / 330), hh = w * 330 / 270; x.drawImage(s, (s.width - w) / 2, (h - hh) / 2, w, hh, 0, 0, 270, 330);
+        try { return c.toDataURL('image/jpeg', 0.8); } catch { return ''; }
+      }
       place({ yaw: 0.35, pitch: 0.1, dist: rig.H * 1.85 / Math.tan(cam.fov * Math.PI / 360), look: new V(rig.n.hips.getWorldPosition(new V()).x, rig.floor + rig.H * 0.92, rig.n.hips.getWorldPosition(new V()).z) }); cam.clearViewOffset(); draw(0);
       const s = a.renderer.domElement, c = document.createElement('canvas'); c.width = 180; c.height = 220; const x = c.getContext('2d'); x.fillStyle = '#33353b'; x.fillRect(0, 0, 180, 220);
       const h = s.height * 0.8, w = Math.min(s.width, h * 180 / 220), hh = w * 220 / 180; x.drawImage(s, (s.width - w) / 2, (s.height - hh) / 2, w, hh, 0, 0, 180, 220);
@@ -372,12 +398,14 @@ export function editPose(opts) {
     function close(result) {
       if (closed) return; closed = true; clearTimeout(hintT); window.__poseEdit.on = false; ed = null;
       document.removeEventListener('gesturestart', noZoom); document.removeEventListener('keydown', key);
-      if (a.vrm === rig.vrm) rig.write(before); for (const c of hidden) c.visible = true;
+      if (a.vrm === rig.vrm) rig.write(before); for (const c of hidden) c.visible = true; if (opts.keep) a.gaze.position.copy(saved.gaze);
       cam.clearViewOffset(); cam.zoom = saved.zoom; cam.updateProjectionMatrix(); a.clock.getDelta();
       root.remove(); grid.remove(); document.body.classList.remove('pe-on'); done(result);
     }
     $('.cancel').onclick = () => close(null);
-    $('.go').onclick = () => { settle(); rig.ground(); const pose = rig.read(); close({ pose, thumb: thumb(), ...(cue ? { cue: true } : {}) }); };
+    $('.go').onclick = () => { settle(); rig.ground(); const pose = rig.read(); orbit.to = null;
+      const o = orbit.look, H = rig.H, view = opts.keep && { look, view: { yaw: r4(Math.atan2(Math.sin(orbit.yaw), Math.cos(orbit.yaw))), pitch: r4(orbit.pitch), dist: r4(orbit.dist / H), at: [o.x / H, (o.y - rig.floor) / H, o.z / H].map(r4), fov: r4(cam.fov), aspect: r4(W / HH) } };
+      close({ pose, thumb: thumb(), ...view, ...(cue ? { cue: true } : {}) }); };
     ed = { rig, orbit, px, handle: b => px(rig.handle(b)), get mode() { return mode; } };
     window.__poseEdit = { on: true, frame, ed };
   });

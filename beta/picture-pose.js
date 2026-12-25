@@ -1,7 +1,7 @@
 // V6.9.3 Picture to Pose: finds a person in a photo and turns them into a pose for the editor (pose-editor.js).
 // Runs entirely on the device with Google's MediaPipe Pose (Apache-2.0, beta/pose-ai/); the photo never leaves it.
 // The AI gives 33 body points in 3D; from those come the bone rotations, in the same T-pose convention as our clips.
-import { BONES } from './pose-editor.js?v=61014';
+import { BONES } from './pose-editor.js?v=6200';
 
 // ---- small vector and rotation helpers (columns of a rotation = where our X, Y and Z axes point)
 const sub = (a, b) => a.map((x, i) => x - b[i]), add = (a, b) => a.map((x, i) => x + b[i]), mul = (a, k) => a.map(x => x * k), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

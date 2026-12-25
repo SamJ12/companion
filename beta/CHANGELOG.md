@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.20.0 · My Poses
+- Text to Animation has a third tab, My poses: make a position (from a picture, a motion or by hand), and keep it together with the angle you look at her from. Name it, change it, remove it.
+- "Look at me" in that editor: her eyes and head follow the camera, as far as a neck goes. Drag her head and it switches off.
+- "Send to Claude" opens a ready-made GitHub page with the positions in it. Only the numbers go there, never your picture.
+- Text and Poses work as before.
+- Code: beta/text-motion.js, beta/pose-editor.js, beta/picture-pose.js. Test: beta/tests/my-poses.mjs.
+- Branch: beta-v6.20.0-my-poses. To go back: V6.19.1.
+
 ## V6.19.1 · Painted Light
 - Relationship page: no more even line around her. A wide soft glow behind her, and strokes of light only on the edges a lamp would hit. Her pictures are made anew once.
 - Tapping her: the picture stays still, no little bounce. She only says something new.

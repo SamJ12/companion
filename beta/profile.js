@@ -5,13 +5,19 @@
 //   engine draws the old page as before (its parts are still in the page, only hidden).
 // - All numbers come from the engine's own data (window.__profileData in start.js). Nothing is kept twice.
 // - Swiping to another character uses the engine's own way: only her data changes. Her model and her room load when you leave.
+// - V6.19.0 Painted Words: the page has two halves. The top stays where it is and turns into the next character: the color travels, the
+//   level changes, one glides out while the other glides in, under your finger or by itself. The lower half leaves and comes back as
+//   the engine does it. Everything at the top moves by transform and opacity only, handed over in one go (element.animate), so the
+//   work of changing characters can't make it stutter.
+// - What she says is written on the picture, the word that matters on a stroke of paint. Written once, then it stays still.
 // - Built once. A new visit only changes what is different. While the page is closed nothing runs.
 // - The page covers her completely, so she rests underneath (avatar.paused) as soon as she isn't talking or in the middle of something.
 // - Her pictures: the cover is taken once a day in a quiet moment on the main screen, as before (hero-keep.js). The two further down are
 //   taken once a week, here, while the page covers her and your finger is off the screen: taking one stops everything for a moment,
 //   and here nothing moves that could stop. All are kept in the database and need no work while you look at them.
 // - The objects are prepared pictures, filled by moving a window over them. A real 3D one exists only while you look at it up close.
-import { POSES, solve, poseOfDay, nextPose } from './cover-poses.js?v=6180';
+import { POSES, solve, poseOfDay } from './cover-poses.js?v=6180';
+import { glow } from './cover-glow.js?v=6190';
 
 const HERE = new URL('./', import.meta.url).href, WEEK = 7 * 864e5;
 const today = () => new Date().toISOString().slice(0, 10);   // the engine's day key
@@ -20,7 +26,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let root = null, sheet = null, d = null, line = 0, drawn = {};
 
 /* ---------- her pictures ---------- */
-const SLOTS = { cover: 'cover1_', dare: 'cdare1_', feel: 'cfeel1_' };
+const SLOTS = { cover: 'cover2_', dare: 'cdare2_', feel: 'cfeel2_' };
 const mem = () => window.__betaMem || (window.__betaMem = new Map()), parsed = new Map();
 function kept(key) {
   const t = mem().get(key), p = parsed.get(key); if (typeof t !== 'string') return null; if (p?.t === t) return p.r;
@@ -31,39 +37,109 @@ export function due(id, now = today(), get = kept) {
   if (get(SLOTS.cover + id)?.day !== now) return 'cover';
   return ['dare', 'feel'].find(s => { const r = get(SLOTS[s] + id); return !r || Date.parse(now) - Date.parse(r.day) >= WEEK; }) || null;
 }
-const frame = { top: .36, low: -.1, edges: (w, h) => [[0, 0, w * .035, 0], [w, 0, w * .965, 0], [0, 0, 0, h * .03], [0, h, 0, h * .9]] };
+const frame = color => ({ top: .38, low: -.1, edges: () => [], finish: picture => { try { return glow(picture, color); } catch (e) { console.warn('glow', e); return picture; } } });
 const here = x => { const a = window.__av; return x.loaded === x.id && !x.switching && a?.vrm && a.texOK && !a.ctxLost && !window.__redRoom?.on ? a : null; };   // no pictures in the red room: its light would be in them
 function shoot(slot, pose) {
   const x = window.__profileData?.(), a = x && here(x); if (!a) return false;
   pose ||= slot === 'dare' ? 'point' : slot === 'feel' ? 'think' : poseOfDay(x.id, today());
-  let img = null; a.shotFrame = frame;
+  let img = null; a.shotFrame = frame(x.color);
   try { img = a.posedShot(solve(a, POSES[pose]), 900, 900, POSES[pose].face, x.color); } catch (e) { console.warn('her picture', e); } finally { a.shotFrame = null; }
   if (!img) return false;
   const k = SLOTS[slot] + x.id, t = JSON.stringify({ day: today(), pose, img }); mem().set(k, t); window.__heroKeep?.(k, t);
-  if (root && open && d?.id === x.id) pictures(); return true;
+  if (root && open && d?.id === x.id) pictures(true); return true;
 }
 const forget = id => { for (const p of [...Object.values(SLOTS), 'hero5_']) { const r = kept(p + id); if (r) mem().set(p + id, JSON.stringify({ ...r, day: '2000-01-01' })); } };   // she got a new model: every picture is out of date
 // the newest there is: her cover, the picture from before this version, or her small one from Cast
-function cover(id) { const c = kept(SLOTS.cover + id); if (c) return { img: c.img, at: POSES[c.pose]?.at ?? .5, kind: '' }; const h = kept('hero5_' + id); return h ? { img: h.img, at: .5, kind: 'old' } : d.thumb ? { img: d.thumb, at: .5, kind: 'small' } : null; }
+function cover(id, thumb) { const c = kept(SLOTS.cover + id); if (c) return { img: c.img, at: POSES[c.pose]?.at ?? .5, kind: '' }; const h = kept('hero5_' + id); return h ? { img: h.img, at: .5, kind: 'old' } : thumb ? { img: thumb, at: .5, kind: 'small' } : null; }
 function picture(el, src, then) {
   if (el.__src === src) return; el.__src = src; if (!src) { el.classList.remove('in'); el.removeAttribute('src'); return; }
   el.classList.remove('in'); const n = new Image(); n.src = src;
   (n.decode ? n.decode().catch(() => { }) : Promise.resolve()).then(() => { if (el.__src !== src) return; then?.(); el.src = src; el.classList.add('in'); });
 }
-function pictures() {
-  const c = cover(d.id), her = $('#pf-her'); picture(her, c?.img || '', () => { her.className = 'pf-her ' + c.kind; her.style.setProperty('--at', c.at); });
+function pictures(all) {
+  if (all) dress(layer(d.id), here_());
   for (const s of ['dare', 'feel']) { const r = kept(SLOTS[s] + d.id); $('#pf-' + s).classList.toggle('solo', !r); picture($(`#pf-${s}>img`), r?.img || ''); }
 }
 
-/* ---------- what she says on the cover: from how things stand between you, no AI needed ---------- */
+/* ---------- what she says on the cover: from how things stand between you, no AI needed. *word* is the one that gets the paint ---------- */
 export function lines(x) {
   const r = x.bond.rel, L = [];
-  if (r.trust < 30) L.push("I'm still a little mad at you.");
-  if (x.ready) L.push("Something's in the air today.");
-  if (x.quest && !x.quest.done) L.push('Did you see my challenge?'); if (x.quest?.done) L.push('You actually did it!');
-  if (r.streak > 2) L.push(`${r.streak} days in a row. I noticed.`);
-  if (r.nickname) L.push(`Hey, ${r.nickname}.`);
-  return L.concat(x.bond.stage < 3 ? ['Oh, hi.', 'We should talk more.'] : ['Took you long enough!', 'So, what did I miss?', 'I have an idea.', 'Tell me everything.']);
+  if (r.trust < 30) L.push("I'm still a little *mad*");
+  if (x.ready) L.push('Something is in the *air* today');
+  if (x.quest && !x.quest.done) L.push('Did you see my *challenge?*'); if (x.quest?.done) L.push('You actually *did* it!');
+  if (r.streak > 2) L.push(`${r.streak} days in a *row!*`);
+  if (r.nickname) L.push(`Hey, *${r.nickname.replace(/[*\s]+/g, ' ').trim()}!*`);
+  return L.concat(x.bond.stage < 3 ? ['Oh, *hi*', 'We should *talk* more'] : ['Took you *long* enough!', 'So, what did I *miss?*', 'I have an *idea*', 'Tell me *everything!*']);
+}
+// -> rows of words, balanced over at most two lines (three for very long ones, as some languages have)
+export function setRows(text) {
+  let hot = false; const W = text.trim().split(/\s+/).map(t => { const starts = t.startsWith('*'), ends = t.endsWith('*') && t.length > 1; if (starts) hot = true; const w = { t: t.replace(/\*/g, ''), hot }; if (ends) hot = false; return w; });
+  if (!W.some(w => w.hot)) W[W.reduce((b, w, i) => w.t.length >= W[b].t.length ? i : b, 0)].hot = true;   // a translation: its longest word
+  const all = W.reduce((n, w) => n + w.t.length + 1, 0), n = Math.min(W.length, all < 14 ? 1 : all > 42 ? 3 : 2);
+  // every way to break it: short lines win, and a line doesn't end on a little word like "a" or "in"
+  let best = null, least = Infinity; const size = r => r.reduce((s, w) => s + w.t.length + 1, 0);
+  const cut = (rows, rest, left) => {
+    if (left === 1) { const all = [...rows, rest], cost = Math.max(...all.map(size)) + all.slice(0, -1).reduce((s, r) => s + (r[r.length - 1].t.length < 4 && !/[,.!?…]$/.test(r[r.length - 1].t) ? 3.5 : 0), 0); if (cost < least) { least = cost; best = all; } return; }
+    for (let k = 1; k <= rest.length - left + 1; k++) cut([...rows, rest.slice(0, k)], rest.slice(k), left - 1);
+  }; cut([], W, n);
+  return best;
+}
+function write(wait = 0) {
+  const el = $('#pf-say'), L = lines(d), raw = L[line % L.length], plain = raw.replace(/\*/g, ''), said = d.tr(plain), rows = setRows(said === plain ? raw : said);
+  let t = 0; el.getAnimations?.().forEach(a => a.cancel()); el.style.setProperty('--her', d.color); el.style.setProperty('--wait', wait + 'ms'); el.setAttribute('aria-label', said);
+  el.innerHTML = rows.map(r => { const z = Math.min(36, 250 / ((r.reduce((s, w) => s + w.t.length + .7, 0)) * .47)); return `<span class="pf-row" aria-hidden="true" style="--z:${z.toFixed(1)}">${r.map(w => { const time = Math.max(170, w.t.length * 58), lead = w.hot ? 200 : 0, h = `<span class="pf-w${w.hot ? ' hot' : ''}" style="--t:${t + lead}ms;--d:${time + 150}ms">${w.hot ? `<i style="--m:url(${HERE}profile/paint-${(line + plain.length) % 3}.webp);--pt:${t}ms"></i>` : ''}<span>${esc(w.t)}</span></span>`; t += time + lead; return h; }).join(' ')}</span>`; }).join('');
+}
+const hush = ms => { const el = $('#pf-say'); if (!calm.matches) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' }); };
+
+/* ---------- the top: two of everything, one leaves and one arrives ---------- */
+const stage = new Map(); let mid = null, cur = null, moving = false, T = 0;
+const NAMES = ['glow', 'num', 'her', 'who'];
+function layer(id) {
+  let L = stage.get(id); if (L) return L; L = {};
+  const add = (box, tag, cls, more = {}) => { const e = Object.assign(document.createElement(tag), more); e.className = 'pf-lay ' + cls; $(box).append(e); return e; };
+  L.glow = add('#pf-glows', 'div', 'pf-glow'); L.num = add('#pf-nums', 'div', 'pf-num'); L.her = add('#pf-hers', 'div', 'pf-her'); L.img = document.createElement('img'); L.img.alt = ''; L.img.draggable = false; L.her.append(L.img);
+  L.who = add('#pf-whos', 'div', 'pf-who'); L.who.innerHTML = '<p></p><h1></h1>'; for (const n of NAMES) { L[n].style.opacity = 0; L[n].style.visibility = 'hidden'; } stage.set(id, L); return L;
+}
+function dress(L, x) {
+  const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  if (L.color !== x.color) { L.color = x.color; L.glow.style.setProperty('--her', x.color); L.num.style.setProperty('--her', x.color); }
+  set(L.num, String(x.level)); L.num.classList.toggle('two', x.level > 9); set(L.who.firstChild, `You & ${x.name}`); set(L.who.lastChild, x.title); L.who.lastChild.classList.toggle('long', x.title.length > 13);
+  const c = cover(x.id, x.thumb); picture(L.img, c?.img || '', () => { L.her.className = 'pf-lay pf-her ' + c.kind; L.her.style.setProperty('--at', c.at); });
+}
+const here_ = () => ({ id: d.id, name: d.name, color: d.color, level: d.bond.level, title: d.titles[d.bond.stage - 1] || '', thumb: d.thumb });
+const beside = dir => d.ids[(d.ids.indexOf(d.id) + dir + d.ids.length) % d.ids.length];
+function neighbours() {   // the ones to the left and right are ready before you swipe; the others are let go
+  if (!open || moving || d.ids.length < 2) return; const want = new Set([d.id, beside(1), beside(-1)]);
+  for (const id of want) if (id !== d.id) dress(layer(id), d.peek(id)); for (const [id, L] of stage) if (!want.has(id)) { for (const n of NAMES) L[n].remove(); stage.delete(id); }
+}
+const ease = x => x * x * (3 - 2 * x), lim = x => x < 0 ? 0 : x > 1 ? 1 : x;
+// how everything stands at t: 0 is she, 1 the one on the right, -1 the one on the left
+export function scene(t, w = 390) {
+  const s = Math.sign(t) || 1, k = Math.abs(t), px = x => `translateX(${x.toFixed(1)}px)`;
+  return { mid: [k ? ease(lim(k * 2)) : 0, 'none'],   // the color travels through the shades between the two, never through grey
+    out: { glow: [1, 'none'], num: [1 - ease(lim(k * 1.7)), `translateY(${(-k * 46).toFixed(1)}px)`], her: [1 - ease(lim(k * 2 - .9)), `${px(-s * k * w * .9)} scale(${(1 - k * .06).toFixed(4)})`], who: [1 - ease(lim(k * 2.2)), px(-s * k * 44)] },
+    in: { glow: [ease(lim(k * 2 - 1)), 'none'], num: [ease(lim(k * 1.7 - .7)), `translateY(${((1 - k) * 46).toFixed(1)}px)`], her: [ease(lim(k * 5)), `${px(s * (1 - k) * w * 1.12)} scale(${(.94 + k * .06).toFixed(4)})`], who: [ease(lim(k * 2 - 1)), px(s * (1 - k) * 44)] } };
+}
+const wide = () => Math.min(innerWidth, 560);
+const put1 = (e, [o, tr]) => { e.style.visibility = o > .004 ? 'visible' : 'hidden'; e.style.opacity = o; e.style.transform = tr; };
+let pair = '';
+function ready(from, to) {   // who lies over whom, and the shade in between
+  if (pair === from + '>' + to) return; pair = from + '>' + to; const A = stage.get(from), B = stage.get(to);
+  mid.style.setProperty('--her', `color-mix(in oklch, ${A.color}, ${B.color})`); A.glow.style.zIndex = A.her.style.zIndex = 0; mid.style.zIndex = 1; B.glow.style.zIndex = 2; B.her.style.zIndex = 1;
+}
+function place(t) {
+  T = t; const A = stage.get(cur), to = t ? beside(Math.sign(t)) : null, B = to && stage.get(to), S = scene(t, wide()); if (B) ready(cur, to);
+  for (const [id, L] of stage) if (L !== A && L !== B) for (const n of NAMES) L[n].style.visibility = 'hidden';
+  for (const n of NAMES) { put1(A[n], S.out[n]); if (B) put1(B[n], S.in[n]); } put1(mid, S.mid);
+}
+// hands the whole movement over at once
+function glide(to, ms, soft) {
+  const from = T, dir = Math.sign(to || from) || 1, next = beside(dir), A = stage.get(cur), B = stage.get(next), N = 26, w = wide(), steps = []; ready(cur, next);
+  for (let i = 0; i <= N; i++) { const x = i / N, e = soft ? (x < .5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2) : 1 - (1 - x) ** 3; steps.push(scene(from + (to - from) * e, w)); }
+  const run = [], go = (e, f) => { e.style.visibility = 'visible'; run.push(e.animate(steps.map(s => { const [o, tr] = f(s); return { opacity: o, transform: tr === 'none' ? 'translateX(0px)' : tr }; }), { duration: ms, fill: 'both' })); };
+  if (calm.matches) { place(0); return Promise.resolve(); }
+  for (const n of NAMES) { go(A[n], s => s.out[n]); go(B[n], s => s.in[n]); } go(mid, s => s.mid);
+  return Promise.all(run.map(a => a.finished.catch(() => { }))).then(() => () => run.forEach(a => a.cancel()));
 }
 
 /* ---------- the page ---------- */
@@ -75,24 +151,29 @@ const CSS = `
 #sh-bond.pf .sbody>:not(#pf){display:none!important}
 #sh-bond.pf .x{top:calc(var(--st) + 12px);right:14px;width:40px;height:40px;background:rgba(10,6,14,.42);color:#fff}
 #pf{--friend:#4ba3ff;--crew:#ffb01f;--romance:#ff4d6d;color:var(--ink);letter-spacing:-.01em;overflow:clip;flex:none}
-#pf button{color:inherit;text-align:inherit}#pf .pf-says{color:#17151c;text-align:left}#pf :is(h1,h2,h3,p,dl,dd){margin:0;padding:0}#pf h2{font-size:32px;line-height:1.06;font-weight:700;letter-spacing:-.05em;text-wrap:balance}
+#pf button{color:inherit;text-align:inherit}#pf :is(h1,h2,h3,p,dl,dd){margin:0;padding:0}#pf h2{font-size:32px;line-height:1.06;font-weight:700;letter-spacing:-.05em;text-wrap:balance}
 [data-tone=light] #pf{--friend:#1677e6;--crew:#d97a00;--romance:#e02249}
-.pf-top{position:relative;height:calc(var(--st) + 612px)}
-.pf-glow{position:absolute;inset:0;background:radial-gradient(95% 62% at 50% 36%,color-mix(in srgb,var(--her) 88%,#fff 4%),color-mix(in srgb,var(--her) 46%,#1a0c1c) 52%,transparent 100%)}
+.pf-top{position:relative;height:calc(var(--st) + 612px);overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+#pf-glows,#pf-nums,#pf-hers,#pf-whos{position:absolute;inset:0;isolation:isolate}#pf-hers,#pf-glows{overflow:hidden}#pf-whos,#pf-nums{pointer-events:none}.pf-lay{position:absolute;inset:0;will-change:transform,opacity}
+.pf-glow{background:radial-gradient(95% 62% at 50% 36%,color-mix(in srgb,var(--her) 88%,#fff 4%),color-mix(in srgb,var(--her) 46%,#1a0c1c) 52%,transparent 100%)}
 [data-tone=light] .pf-glow{background:radial-gradient(95% 62% at 50% 36%,color-mix(in srgb,var(--her) 82%,#fff),color-mix(in srgb,var(--her) 48%,#fff) 56%,transparent 100%)}
-.pf-num{position:absolute;right:-6px;top:calc(var(--st) + 2px);line-height:.78;font-weight:700;font-size:clamp(350px,102vw,430px);letter-spacing:-.07em;padding:24px 22px 24px 0;color:transparent;background:linear-gradient(#fff 22%,color-mix(in srgb,var(--her) 60%,#fff) 92%);-webkit-background-clip:text;background-clip:text}
+.pf-num{inset:calc(var(--st) + 2px) -6px auto auto;line-height:.78;font-weight:700;font-size:clamp(350px,102vw,430px);letter-spacing:-.07em;padding:24px 22px 24px 0;color:transparent;background:linear-gradient(#fff 22%,color-mix(in srgb,var(--her) 60%,#fff) 92%);-webkit-background-clip:text;background-clip:text}
 .pf-num.two{font-size:clamp(250px,72vw,310px)}
-.pf-her{position:absolute;left:calc(50% - 24px - var(--at,.5)*524px);top:calc(var(--st) + 42px);width:524px;height:524px;max-width:none;opacity:0;-webkit-mask-image:linear-gradient(#000 70%,transparent 94%);mask-image:linear-gradient(#000 70%,transparent 94%);transition:opacity .45s ease;-webkit-touch-callout:none}
-.pf-her.old{left:-46px;width:430px;height:auto}.pf-her.small{left:-30px;width:400px;height:520px;object-fit:cover;-webkit-mask-image:radial-gradient(48% 50% at 48% 48%,#000 40%,transparent 98%);mask-image:radial-gradient(48% 50% at 48% 48%,#000 40%,transparent 98%)}
-.pf-her.in{opacity:1}
+.pf-her{inset:calc(var(--st) + 26px) auto auto calc(50% - 24px - var(--at,.5)*536px);width:536px;height:536px;-webkit-mask-image:linear-gradient(#000 68%,transparent 92%);mask-image:linear-gradient(#000 68%,transparent 92%)}.pf-her img{display:block;width:100%;height:100%;opacity:0;transition:opacity .45s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;pointer-events:none}.pf-her img.in{opacity:1}
+.pf-her.old{left:-46px;width:430px;height:538px;-webkit-mask-image:linear-gradient(#000 70%,transparent 94%);mask-image:linear-gradient(#000 70%,transparent 94%)}.pf-her.small{left:-30px;width:400px;height:520px;-webkit-mask-image:radial-gradient(48% 50% at 48% 48%,#000 40%,transparent 98%);mask-image:radial-gradient(48% 50% at 48% 48%,#000 40%,transparent 98%)}.pf-her.small img{object-fit:cover}
 .pf-fade{position:absolute;inset:auto 0 0;height:300px;background:linear-gradient(transparent,var(--pbg) 74%);pointer-events:none}
-.pf-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-.pf-says{position:absolute;right:16px;top:calc(var(--st) + 342px);max-width:156px;padding:12px 16px;border-radius:22px 22px 22px 5px;background:#fff;color:#17151c;font-size:16px;font-weight:600;line-height:1.25;letter-spacing:-.02em;box-shadow:0 14px 30px -8px rgba(0,0,0,.45)}
-.pf-plate{position:absolute;inset:auto 24px 6px}.pf-who{display:flex;align-items:center}.pf-who p{flex:1;font-size:17px;opacity:.88}
-.pf-who button{width:44px;height:48px;display:grid;place-items:center;margin-right:-6px}.pf-who svg{width:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* her words */
+@font-face{font-family:Chewy;src:url(${HERE}fonts/chewy.woff2) format('woff2');font-display:block}
+#pf-say{position:absolute;right:26px;bottom:178px;text-align:right;pointer-events:none;color:#fff;transform:rotate(-6deg);transform-origin:100% 100%;font-family:Chewy,Fredoka,system-ui,sans-serif;line-height:1.06;letter-spacing:0;--light:color-mix(in oklch,var(--her) 26%,#fff);--deep:color-mix(in srgb,var(--her) 26%,#0a0610);--soft:0 1px 14px color-mix(in srgb,var(--her) 28%,rgba(8,4,12,.8))}
+[data-tone=light] #pf-say{color:var(--deep);--light:color-mix(in oklch,var(--her) 52%,#fff);--soft:0 0 14px rgba(255,255,255,.95),0 0 5px rgba(255,255,255,.8)}
+.pf-row{display:block;position:relative;width:max-content;margin-left:auto;white-space:nowrap;font-size:calc(var(--z)*1px)}.pf-w{display:inline-block;position:relative}.pf-w:not(.hot){text-shadow:var(--soft)}.pf-w.hot{color:var(--deep);margin-inline:.34em .3em}.pf-w.hot:first-child{margin-left:0}.pf-w.hot+.pf-w.hot{margin-left:0}
+.pf-w>span{position:relative;display:inline-block;padding:.2em .14em;margin:-.2em -.14em;-webkit-mask:linear-gradient(98deg,#000 46%,transparent 54%) 100% 0/220% 100% no-repeat;mask:linear-gradient(98deg,#000 46%,transparent 54%) 100% 0/220% 100% no-repeat;animation:pf-pen var(--d) calc(var(--t) + var(--wait)) cubic-bezier(.45,.05,.5,1) both}@keyframes pf-pen{to{-webkit-mask-position:0 0;mask-position:0 0}}
+.pf-w>i{position:absolute;inset:-.07em -.52em -.12em -.32em;background:var(--light);-webkit-mask:var(--m) 0 0/100% 100% no-repeat;mask:var(--m) 0 0/100% 100% no-repeat;animation:pf-pull .46s calc(var(--pt) + var(--wait)) cubic-bezier(.5,.05,.2,1) both}@keyframes pf-pull{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.pf-who{display:flex;flex-direction:column;justify-content:flex-end;inset:0 24px 62px}.pf-who p{font-size:17px;line-height:48px;opacity:.88}
+.pf-turn{position:absolute;right:14px;bottom:calc(62px + clamp(38px,12.4vw,56px));z-index:2;display:flex}.pf-turn button{width:44px;height:48px;display:grid;place-items:center}.pf-turn svg{width:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #pf h1{font-size:clamp(38px,12.4vw,56px);line-height:1;font-weight:700;letter-spacing:-.06em;text-wrap:balance}#pf h1.long{font-size:clamp(30px,9.4vw,42px)}
-.pf-xp{display:block;width:100%;padding:16px 0 8px}.pf-xp i{display:block;height:4px;border-radius:2px;background:var(--pline);overflow:hidden}.pf-xp i::after{content:"";display:block;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--her),color-mix(in srgb,var(--her) 25%,#fff));transform-origin:0 0;transform:scaleX(var(--v,0));transition:transform .9s cubic-bezier(.2,.9,.2,1)}
-[data-tone=light] .pf-xp i::after{background:var(--her)}.pf-xp span{display:block;margin-top:9px;font-size:14px;color:var(--dim)}
+.pf-xp{position:absolute;inset:auto 24px 6px;width:auto;padding:0 0 8px}.pf-xp i{display:block;height:4px;border-radius:2px;background:var(--pline);overflow:hidden}.pf-xp i::after{content:"";display:block;height:4px;border-radius:2px;background:#fff;transform-origin:0 0;transform:scaleX(var(--v,0));transition:transform .9s cubic-bezier(.2,.9,.2,1)}
+[data-tone=light] .pf-xp i::after{background:var(--ink)}.pf-xp span{display:block;margin-top:9px;font-size:14px;color:var(--dim)}
 .pf-ways{display:flex;justify-content:center;gap:6px;padding:20px 16px 0}.pf-ways>button{flex:1;min-width:0;text-align:center!important;transition:transform .25s cubic-bezier(.3,1.4,.5,1)}.pf-ways>button:active{transform:scale(.95)}
 .pf-obj{position:relative;display:block;width:100%;max-width:178px;aspect-ratio:1;margin:auto}.pf-obj img{position:absolute;inset:0;width:100%;height:100%}
 .pf-obj>span{position:absolute;inset:0;overflow:hidden;transform:translateY(calc((1 - var(--f,0))*100%))}.pf-obj>span img{transform:translateY(calc((var(--f,0) - 1)*100%))}
@@ -120,8 +201,8 @@ const CSS = `
 .pf-end{padding:70px 24px 0;text-align:center}.pf-end b{display:block;font-size:clamp(160px,50vw,230px);line-height:.8;font-weight:700;letter-spacing:-.08em;padding:.06em .08em .06em 0;color:transparent;background:linear-gradient(#fff 14%,var(--her) 96%);-webkit-background-clip:text;background-clip:text}[data-tone=light] .pf-end b{background-image:linear-gradient(color-mix(in srgb,var(--her) 60%,#fff),var(--her) 96%)}
 .pf-end p{margin-top:14px!important;font-size:22px;font-weight:600;letter-spacing:-.03em}.pf-end span{display:block;margin-top:8px;color:var(--dim)}
 .pf-foot{display:grid;justify-items:center;gap:6px;padding:46px 24px 0}.pf-foot button{min-height:44px;font-weight:500}.pf-foot #resetbrain{width:auto;font-size:14px;color:var(--dim)!important;background:none;border:0;box-shadow:none}
-#sh-bond.pf .sbody>#pf{transition:opacity .24s ease,transform .45s cubic-bezier(.22,1,.36,1)}
-#sh-bond.pf .sbody.swapout>#pf{opacity:0!important;transform:translateX(calc(var(--dir,1)*-34px))!important}#sh-bond.pf .sbody.swapin>#pf{opacity:0!important;transform:translateX(calc(var(--dir,1)*34px))!important;transition:none!important}
+#sh-bond.pf .sbody>#pf{opacity:1!important;transform:none!important;transition:none!important}
+#pf-low{transition:opacity .42s ease,transform .55s cubic-bezier(.22,1,.36,1)}.sbody.swapout #pf-low{opacity:0!important;transform:translateY(16px);transition:opacity .2s ease,transform .24s ease-in}.sbody.swapin #pf-low{opacity:0!important;transform:translateY(16px);transition:none}
 #pfo{position:fixed;inset:0;z-index:30;display:none;overflow:hidden auto;overscroll-behavior:contain;color:#fff;background:radial-gradient(90% 50% at 50% 32%,color-mix(in srgb,var(--c) 44%,#15131c),#0b0a10 78%);letter-spacing:-.01em}#pfo.on{display:block}
 #pfo>div{max-width:480px;min-height:100%;margin:auto;padding:calc(var(--st) + 10px) 22px calc(var(--sb) + 24px);display:flex;flex-direction:column}#pfo button{color:inherit}#pfo :is(h2,p){margin:0;padding:0}
 .pfo-x{align-self:flex-start;width:46px;height:46px;margin-left:-10px;display:grid;place-items:center;flex:none}.pfo-x svg{width:26px;stroke:#fff;stroke-width:2.4;stroke-linecap:round}
@@ -139,20 +220,21 @@ function build() {
   sheet = document.querySelector('#sh-bond'); const body = sheet.querySelector('.sbody');
   const st = document.createElement('style'); st.id = 'pf-css'; st.textContent = CSS; document.head.append(st);
   root = document.createElement('div'); root.id = 'pf';
-  root.innerHTML = `<div class="pf-top"><div class="pf-glow"></div><div class="pf-num" aria-hidden="true"></div><img class="pf-her" id="pf-her" alt="" draggable="false"><div class="pf-fade"></div>
-<button class="pf-says" type="button"></button><div class="pf-plate"><div class="pf-who"><p></p><button type="button" data-go="-1" aria-label="Previous character">${ARROW('M15 6l-6 6 6 6')}</button><button type="button" data-go="1" aria-label="Next character">${ARROW('M9 6l6 6-6 6')}</button></div><h1></h1><button type="button" class="pf-xp" data-page="road"><i></i><span></span></button></div><div class="pf-flash"></div></div>
-<div class="pf-ways"></div>
+  root.innerHTML = `<div class="pf-top"><div id="pf-glows"><div class="pf-lay pf-glow" style="visibility:hidden"></div></div><div id="pf-nums" aria-hidden="true"></div><div id="pf-hers"></div><div class="pf-fade"></div><div id="pf-whos"></div><div id="pf-say" role="status" data-noi18n></div>
+<div class="pf-turn"><button type="button" data-go="-1" aria-label="Previous character">${ARROW('M15 6l-6 6 6 6')}</button><button type="button" data-go="1" aria-label="Next character">${ARROW('M9 6l6 6-6 6')}</button></div><button type="button" class="pf-xp" data-page="road"><i></i><span></span></button></div>
+<div id="pf-low"><div class="pf-ways"></div>
 <section class="pf-scene" id="pf-dare"><img alt="" draggable="false"><div><p></p><h2></h2><button type="button" class="pf-go" data-talk>Tell her</button><div class="pf-won">+6</div></div></section>
 <button type="button" class="pf-shots"><span><h2>Moments</h2><em></em></span><span class="pf-fan"></span><span class="pf-none">Your first moment is still ahead. The big ones get kept here, with a picture of her and what she said.</span></button>
 <section class="pf-scene" id="pf-feel"><img alt="" draggable="false"><div><h2>How she feels</h2><dl></dl></div></section>
 <section class="pf-text"><p></p><ul></ul></section>
 <button type="button" class="pf-diary" data-page="thoughts"><b data-noi18n></b><span></span></button>
 <section class="pf-end"><b></b><p></p><span></span></section>
-<div class="pf-foot"><button type="button" data-page="thoughts">Her diary and what she remembers</button><button type="button" data-page="road">Your road</button></div>`;
-  body.prepend(root); $('.pf-foot').append(document.querySelector('#resetbrain'));   // the same button as before, with everything it does
+<div class="pf-foot"><button type="button" data-page="thoughts">Her diary and what she remembers</button><button type="button" data-page="road">Your road</button></div></div>`;
+  body.prepend(root); mid = $('#pf-glows').firstChild; document.fonts?.load?.('36px Chewy').catch(() => { }); for (let i = 0; i < 3; i++) new Image().src = `${HERE}profile/paint-${i}.webp`; $('.pf-foot').append(document.querySelector('#resetbrain'));   // the same button as before, with everything it does
   root.addEventListener('click', tap); for (const n of ['scroll', 'touchstart', 'touchmove', 'touchend']) body.addEventListener(n, () => { moved = Date.now(); }, { passive: true }); touch($('.pf-top'));
   new MutationObserver(() => opened(sheet.classList.contains('open'))).observe(sheet, { attributes: true, attributeFilter: ['class'] });
 }
+let besides = 0;
 const put = (sel, t) => { if (drawn[sel] !== t) { drawn[sel] = t; $(sel).textContent = t; } };
 const html = (sel, t) => { if (drawn[sel] !== t) { drawn[sel] = t; $(sel).innerHTML = t; } };
 export const reach = (pts, tier, gates) => tier >= 5 ? 4 : tier - 1 + Math.max(0, Math.min(1, (pts - (gates[tier - 1] || 0)) / (gates[tier] - (gates[tier - 1] || 0))));   // 0 to 4: whole steps, and how far into the next
@@ -166,11 +248,11 @@ const shot = m => d.pic(`mo_${d.id}_${m.id}`) || d.pic(`selfie_${d.id}_${m.id}`)
 const print = (m, cls, cap = '') => { const p = shot(m); return `<span class="pf-print ${cls}" style="--a:${TINT[m.path][0]};--b:${TINT[m.path][1]}"><i>${p ? `<img src="${p}" alt="" decoding="async">` : `<em data-noi18n>${esc(m.quote || m.name)}</em>`}</i>${cap}</span>`; };
 
 function render() {
-  const b = d.bond, r = b.rel, l = b.level, top = l >= d.levels, pr = b.progress, W = d.ways.map(way), title = d.titles[b.stage - 1] || '';
+  const b = d.bond, r = b.rel, l = b.level, top = l >= d.levels, pr = b.progress, W = d.ways.map(way), first = cur === null;
   root.style.setProperty('--her', d.color); d.ready = W.some(w => w.ready);
-  put('.pf-num', String(l)); $('.pf-num').classList.toggle('two', l > 9); put('.pf-who p', `You & ${d.name}`); put('#pf h1', title); $('h1').classList.toggle('long', title.length > 13);
+  dress(layer(d.id), here_()); if (!moving) { cur = d.id; pair = ''; place(0); }
   put('.pf-xp span', top ? 'Max level' : `Level ${l}, ${Math.max(0, Math.ceil(pr.need - pr.cur))} XP to the next one`);
-  const L = lines(d); put('.pf-says', L[line % L.length]); for (const a of root.querySelectorAll('[data-go]')) a.style.visibility = d.others > 1 ? '' : 'hidden';
+  $('.pf-turn').style.visibility = d.ids.length > 1 ? '' : 'hidden';
   // the ways it can go
   $('.pf-ways').classList.toggle('three', W.length > 2);
   html('.pf-ways', W.map(w => `<button type="button" data-way="${w.k}" style="--c:var(--${w.k})"><span class="pf-obj">${object(w.k)}</span><b>${esc(w.P.tiers[w.t - 1])}</b><em>${esc(w.P.name)}</em><span class="pf-pips">${[0, 1, 2, 3].map(i => `<i style="--w:${Math.round(Math.max(0, Math.min(1, w.v - i)) * 100)}%"></i>`).join('')}</span>${w.ready ? '<u>Something in the air</u>' : ''}</button>`).join(''));
@@ -188,9 +270,9 @@ function render() {
   html('.pf-text ul', w ? w.threads.map(t => `<li>${esc(t.title)} <span>· ${esc(t.state)}</span></li>`).join('') + `<li><span>${w.cast.map(c => esc(c.name)).join(', ')}${told ? ` · She told you ${told} of her secrets` : ''}</span></li>` : '');
   const p = d.diary; $('.pf-diary').style.display = p ? '' : 'none'; if (p) { put('.pf-diary b', p.text.length > 190 ? p.text.slice(0, 180).replace(/\s+\S*$/, '') + '…' : p.text); put('.pf-diary span', `From her diary · ${p.when}`); }
   put('.pf-end b', String(r.streak)); put('.pf-end p', r.streak === 1 ? 'day streak' : 'days in a row'); put('.pf-end span', `${r.msgs} messages, ${b.mem.length} memories`);
-  pictures();
+  pictures(); if (!moving) { clearTimeout(besides); besides = setTimeout(neighbours, first ? 900 : 300); }
   // fills up in front of you, each time
-  const fill = on => { $('.pf-xp i').style.setProperty('--v', on ? (top ? 1 : pr.frac) : 0); W.forEach((x, i) => $('.pf-ways').children[i].firstChild.style.setProperty('--f', on ? height(x.k, x.v) : 1 - SPAN[x.k][1])); };
+  $('.pf-xp i').style.setProperty('--v', top ? 1 : pr.frac); const fill = on => { W.forEach((x, i) => $('.pf-ways').children[i].firstChild.style.setProperty('--f', on ? height(x.k, x.v) : 1 - SPAN[x.k][1])); };
   if (calm.matches) return fill(true); root.classList.add('still'); fill(false); requestAnimationFrame(() => requestAnimationFrame(() => { root.classList.remove('still'); fill(true); }));
 }
 
@@ -198,7 +280,7 @@ function render() {
 let open = false, rests = false, timer = 0, moved = 0, missing = 0, tries = 0;
 function complete() {   // the pictures that are missing or old, one by one, only while nothing is moving
   clearTimeout(missing); if (!open || tries > 5) return; const x = window.__profileData(), s = here(x) && due(x.id); if (!s) return;
-  if (Date.now() - moved > 900 && !raf && !document.hidden && !busy) { tries++; shoot(s); } missing = setTimeout(complete, 450);
+  if (Date.now() - moved > 900 && !raf && !document.hidden && !moving && !P) { tries++; shoot(s); } missing = setTimeout(complete, 450);
 }
 function rest() {   // she can't be seen: she holds still, but never in the middle of a word or a movement
   clearTimeout(timer); if (!open) return; const a = window.__av;
@@ -207,7 +289,7 @@ function rest() {   // she can't be seen: she holds still, but never in the midd
 }
 function opened(on) {
   on &&= sheet.classList.contains('pf'); if (on === open) return; open = on; clearTimeout(timer);
-  if (on) { sheet.querySelector('.sbody').scrollTop = 0; timer = setTimeout(rest, 700); tries = 0; clearTimeout(missing); missing = setTimeout(complete, 1500); }
+  if (on) { sheet.querySelector('.sbody').scrollTop = 0; line = 0; write(420); clearTimeout(besides); besides = setTimeout(neighbours, 900); timer = setTimeout(rest, 700); tries = 0; clearTimeout(missing); missing = setTimeout(complete, 1500); }
   else { clearTimeout(missing); close(); if (rests) { rests = false; if (window.__av) window.__av.paused = false; } }
 }
 export function show() {
@@ -216,25 +298,34 @@ export function show() {
 }
 
 /* ---------- touch ---------- */
-let swiped = 0;
-const flip = dir => { sheet.style.setProperty('--dir', dir); line = 0; document.querySelector(dir < 0 ? '#hprev' : '#hnext').click(); };   // the engine's own flip
-function touch(el) {
-  let x = null, y = 0;
-  el.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
-  el.addEventListener('touchend', e => { if (x == null) return; const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y; x = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) { swiped = Date.now(); if (d.others > 1) flip(dx < 0 ? 1 : -1); } }, { passive: true });
+let P = null;
+// the engine changes the character (and the lower half with her), the top does its own movement
+async function flip(dir, ms = 920) {
+  if (moving || d.ids.length < 2) return; const to = beside(dir), low = $('#pf-low'); dress(layer(to), d.peek(to)); moving = true; hush(150); low.style.opacity = low.style.transition = '';
+  if (T && Math.sign(T) !== dir) place(0); const end = glide(dir, ms, !T); document.querySelector(dir < 0 ? '#hprev' : '#hnext').click();
+  const free = await Promise.race([end, new Promise(ok => setTimeout(ok, ms + 400))]); await new Promise(ok => setTimeout(ok, Math.max(0, 760 - ms)));   // the engine takes the next one after .71 s
+  moving = false; cur = d.id; pair = ''; T = 0; line = 0; dress(layer(cur), here_()); place(0); free?.(); if (open) { write(30); clearTimeout(besides); besides = setTimeout(neighbours, 350); }
 }
-let busy = false;
-function again() {   // tap her: a new picture in the next pose. Only the character who is really here can pose
-  line++; const L = lines(d); put('.pf-says', L[line % L.length]); if (busy || !here(d)) return; busy = true;
-  if (!calm.matches) $('.pf-flash').animate([{ opacity: 0 }, { opacity: .85, offset: .3 }, { opacity: 0 }], { duration: 620, easing: 'ease-out' });
-  setTimeout(() => { try { shoot('cover', nextPose(kept(SLOTS.cover + d.id)?.pose)); } finally { busy = false; } }, 140);
+async function backHome() { const low = $('#pf-low'); low.style.opacity = low.style.transition = ''; moving = true; const free = await glide(0, 340); moving = false; place(0); free?.(); write(60); }
+function touch(el) {
+  el.addEventListener('pointerdown', e => { if (moving || P || e.button > 0 || e.target.closest('button')) return; P = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, v: 0, lx: e.clientX, lt: e.timeStamp }; });
+  el.addEventListener('pointermove', e => {
+    if (!P || e.pointerId !== P.id) return; const dx = e.clientX - P.x, dy = e.clientY - P.y;
+    if (!P.on) { if (Math.hypot(dx, dy) < 8) return; if (Math.abs(dy) > Math.abs(dx) || d.ids.length < 2) { P = null; return; } P.on = true; hush(120); try { el.setPointerCapture(P.id); } catch { } $('#pf-low').style.transition = 'none'; for (const s of [1, -1]) dress(layer(beside(s)), d.peek(beside(s))); }
+    P.v = (e.clientX - P.lx) / Math.max(4, e.timeStamp - P.lt); P.lx = e.clientX; P.lt = e.timeStamp; const t = Math.max(-.96, Math.min(.96, -dx / (wide() * .85))); place(t); $('#pf-low').style.opacity = 1 - Math.min(1, Math.abs(t) * 1.7);
+  });
+  const up = e => {
+    if (!P || e.pointerId !== P.id) return; const q = P; P = null; moved = Date.now();
+    if (!q.on) { if (e.type === 'pointerup') { line++; hush(110); setTimeout(() => open && !moving && write(0), calm.matches ? 0 : 110); if (!calm.matches) stage.get(cur)?.img.animate([{ transform: 'none' }, { transform: 'scale(1.012,.988) translateY(4px)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' }); } return; }
+    if (!T) return backHome(); if (e.type === 'pointerup' && (Math.abs(T) > .3 || Math.abs(q.v) > .45 && Math.sign(-q.v) === Math.sign(T))) flip(Math.sign(T), 560); else backHome();
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 }
 function talk(hint) {   // back to her, with the keyboard open and the words in the message field
   close(); document.querySelector('nav [data-t="type"]')?.click(); const m = document.querySelector('#msg'); if (!m || !hint) return;
   const was = m.placeholder; m.placeholder = hint; m.addEventListener('blur', () => { if (m.placeholder === hint) m.placeholder = was; }, { once: true });
 }
 function tap(e) {
-  if (Date.now() - swiped < 400) return; if (e.target.closest('.pf-top') && !e.target.closest('.pf-plate')) return again();
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.go) flip(+b.dataset.go); else if (b.dataset.page) document.querySelector(b.dataset.page === 'road' ? '#broadgo' : '#bthoughts').click();
   else if (b.dataset.way) look(b.dataset.way); else if ('talk' in b.dataset) talk(d.quest?.text); else if (b.classList.contains('pf-shots') && shots().length) album();
@@ -243,7 +334,7 @@ function tap(e) {
 /* ---------- up close: one way with its real 3D object, or your moments ---------- */
 let over = null, world = null, raf = 0, visit = 0; const spin = { rx: 0, ry: 0, vx: 0, vy: 0, fill: 0, to: 0, t: 0, last: 0, hold: null };
 const CROSS = '<button type="button" class="pfo-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
-function layer(inner, color) {
+function upClose(inner, color) {
   if (!over) { over = document.createElement('section'); over.id = 'pfo'; over.setAttribute('role', 'dialog'); over.setAttribute('aria-modal', 'true'); document.body.append(over);
     over.addEventListener('click', e => { if (e.target.closest('.pfo-x')) close(true); else if (e.target.closest('[data-talk]')) talk(); }); addEventListener('keydown', e => { if (e.key === 'Escape' && over.classList.contains('on')) close(true); }); }
   over.innerHTML = `<div>${CROSS}${inner}</div>`; over.style.setProperty('--c', color); over.classList.add('on'); over.scrollTop = 0; visit++;
@@ -257,7 +348,7 @@ function close(soft) {
 const HEX = { friend: '#4ba3ff', crew: '#ffb01f', romance: '#ff4d6d' };
 async function look(k) {
   const w = way(k), P = w.P; world?.dispose(); world = null;
-  layer(`<span class="pfo-still pf-obj" style="--f:${height(k, w.v)}">${object(k)}</span><p>${esc(P.name)}</p><h2>${esc(P.tiers[w.t - 1])}</h2><div class="pfo-steps">${P.tiers.slice(1).map((n, i) => `<div class="${i < w.t - 1 ? 'on' : ''}"><i style="--w:${Math.round(Math.max(0, Math.min(1, w.v - i)) * 100)}%"></i>${esc(n)}</div>`).join('')}</div><div class="pfo-next"><div><strong>${w.next ? esc(w.next.name) : 'All the way'}</strong><span>${!w.next ? 'As close as it gets.' : w.ready ? 'She is ready. It happens when the moment is right.' : `${esc(w.next.hint)}. ${w.left} points left.`}</span></div><button type="button" class="pf-go" data-talk>Talk to her</button></div>`, HEX[k]);
+  upClose(`<span class="pfo-still pf-obj" style="--f:${height(k, w.v)}">${object(k)}</span><p>${esc(P.name)}</p><h2>${esc(P.tiers[w.t - 1])}</h2><div class="pfo-steps">${P.tiers.slice(1).map((n, i) => `<div class="${i < w.t - 1 ? 'on' : ''}"><i style="--w:${Math.round(Math.max(0, Math.min(1, w.v - i)) * 100)}%"></i>${esc(n)}</div>`).join('')}</div><div class="pfo-next"><div><strong>${w.next ? esc(w.next.name) : 'All the way'}</strong><span>${!w.next ? 'As close as it gets.' : w.ready ? 'She is ready. It happens when the moment is right.' : `${esc(w.next.hint)}. ${w.left} points left.`}</span></div><button type="button" class="pf-go" data-talk>Talk to her</button></div>`, HEX[k]);
   const n = visit, lib = await window.__hubObjects?.(); if (n !== visit || !lib?.createOne) return;   // without 3D the picture stays
   try {
     const cv = document.createElement('canvas'); world = lib.createOne(cv, k); world.size(Math.round(Math.min(330, innerWidth * .84, innerHeight * .44) * Math.min(2, devicePixelRatio || 1)));
@@ -280,7 +371,7 @@ function turn(cv) {
 }
 function album() {
   const when = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }), said = m => shot(m) ? m.quote || m.name : m.name;
-  layer(`<div class="pfo-roll">${shots().map(m => print(m, '', `<span class="pfo-cap"><b${said(m) === m.quote ? ' data-noi18n' : ''}>${esc(said(m))}</b><small>${esc(m.name)} · ${when(m.t)}</small></span>`)).join('')}</div>`, '#7b62d8');
+  upClose(`<div class="pfo-roll">${shots().map(m => print(m, '', `<span class="pfo-cap"><b${said(m) === m.quote ? ' data-noi18n' : ''}>${esc(said(m))}</b><small>${esc(m.name)} · ${when(m.t)}</small></span>`)).join('')}</div>`, '#7b62d8');
 }
 
 if (typeof window !== 'undefined') window.__profile = { show, due, shoot, forget };

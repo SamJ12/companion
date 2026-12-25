@@ -6,6 +6,15 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.19.0 · Painted Words
+- Relationship page, changing characters: the page has two halves now. The top stays and turns into the next one: the color travels, the level changes, one character glides out while the next glides in. It follows your finger, and springs back if you let go early. The lower half leaves and comes back as before.
+- The speech bubble is gone. What she says is written on the picture by hand, and the word that matters gets a stroke of paint in her color. It is written once and then stays still. Works in every app language.
+- Her glow: a soft light in her color around her, and a thin edge of light on her hair and shoulders, on all three pictures. The old one was never soft on an iPhone.
+- Tapping her no longer flashes or changes her pose. She only says something new.
+- As before: her model and room load when you leave the page.
+- Code: beta/profile.js, beta/cover-glow.js (new), beta/hero-keep.js, beta/start.js. Test: beta/tests/profile.mjs.
+- Branch: beta-v6.19.0-painted-words. To go back: V6.18.0.
+
 ## V6.18.0 · Cover Story
 - A test: the relationship page is new. She is on the cover in a still picture, with your level big behind her and a line in a speech bubble. Everything else lies straight on the page, without boxes.
 - Seven new poses. She no longer turns joint by joint: a pose says where her hands go, and her arms follow from her own bones, so it fits every character. A new one each day; tap her for the next.

@@ -2,7 +2,12 @@
 
 Sam's app: a 3D character who talks, dances, sings and plays, in the phone's browser. Sam designs and tests it by hand on his iPhone; he doesn't program. You do the building, and you are responsible for it staying fast.
 
-**Read `beta/HANDBOOK.md` in full before your first change.** It explains how the app is put together, what breaks it, and how to add something. This page is only the core.
+## First: how big is the change?
+**Small** (a colour, an icon, a text, a size, a position, a simple fix): just do it, in minutes. Don't read the handbook, don't run the speed check, don't write a plan. Change it, look at it once in a browser, release it (handbook, chapter 7 only). The eight points below still count.
+
+**Big** (a new feature, a new animation or screen, anything that runs in every picture, the dancing game, body physics, `replace(...)` in the engine, or optimising): read `beta/HANDBOOK.md` in full first, and follow every step below.
+
+Not sure? Treat it as small, unless it moves, runs all the time or touches the engine. If Sam says which one it is, that decides.
 
 ## The rule above all
 A feature that stutters is not finished. Beautiful at 2 pictures per second counts as broken. Every feature ships smooth, or it doesn't ship.
@@ -17,7 +22,7 @@ A feature that stutters is not finished. Beautiful at 2 pictures per second coun
 7. **Don't remove or switch off a feature or a setting** to solve a problem. If you see no other way, say so and ask.
 8. **Don't say it works on his phone.** You can't test that. Say what you measured, and what he should try.
 
-## Every change, in this order
+## A big change, in this order
 1. `git fetch`; start a branch from `origin/main`. Other chats release too.
 2. Read the handbook's part on the area you touch, and the top comment of each file you change. They say why things are the way they are.
 3. Build it. Then run it in a browser and look at pictures of it.

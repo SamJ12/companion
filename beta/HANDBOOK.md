@@ -1,6 +1,6 @@
 # Handbook: how Companion beta works, and how to add to it
 
-For whoever builds the next feature. The rules are in `/CLAUDE.md`; this is the how and why. Written at V6.15.3. If the code says something else, the code is right: correct this page in the same release.
+For whoever builds the next feature. For a small change (a colour, a text, an icon) you only need chapter 7. The rules are in `/CLAUDE.md`; this is the how and why. Written at V6.15.3. If the code says something else, the code is right: correct this page in the same release.
 
 **Contents:** 1 How it's put together · 2 What happens in one picture · 3 Where the speed comes from · 4 Adding something · 5 Area by area · 6 Testing · 7 Releasing · 8 Mistakes already made
 
@@ -141,7 +141,7 @@ python3 tools/speed/check.py --do "window.__myThing.open()"
 ```
 
 - **Known failures, not yours:** `captions-startup.mjs`, "pinned app compiles and keeps boundaries...", "all memory types share one relevance budget...". They describe an older version.
-- **The speed check** compares your files with `origin/main` in the same browser. Run it before every release. `--slow` turns off the browser's compiler, which is closest to his phone. It fails at 15 % more work per picture. Below that it may be chance: run it again rather than explain it away.
+- **The speed check** compares your files with `origin/main` in the same browser. Run it before releasing anything big; a new colour or text doesn't need it. `--slow` turns off the browser's compiler, which is closest to his phone. It fails at 15 % more work per picture. Below that it may be chance: run it again rather than explain it away.
 - It can't see graphics load. Look at its draw calls, triangles and textures yourself: they should grow only by what you drew.
 - **If you optimise:** take pictures before and after at the same moments and compare them. For movement, compare several moments of it, not only the end.
 - Test the awkward things: open and close quickly, touch in the middle of a movement, turn the phone, pause, leave a song halfway, start it again.

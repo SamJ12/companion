@@ -9,7 +9,7 @@
 // It works from the character, not the outfit: other clothes need nothing new. Other physics settings or another character do;
 // until those are ready, and for anything that isn't one of the five dances, the live physics runs as always.
 import { records } from './storage.js?v=535';
-import { pack } from './dance-ahead-worker.js?v=6141';
+import { pack } from './dance-ahead-worker.js?v=6150';
 
 export const DANCES = ['rumba', 'hiphop', 'northern_soul_spin', 'northern_soul', 'arms_hiphop'];
 const RATE = 30, WARM = 30, BLEND = .45, VERSION = 1;
@@ -39,12 +39,12 @@ function rigOf(a) {
 }
 function start(a, key) {
   const id = window.__betaChar?.() || ''; cur = { vrm: a.vrm, key, id, rig: rigOf(a), tracks: {}, dance: 0, frame: 0, rec: null, work: null, root: a.vrm.scene.quaternion.clone(), from: null, playing: null, w: 1, shown: null };
-  if (cur.rig.engine) { try { worker ||= newWorker(); worker?.postMessage({ engine: cur.rig.engine }); } catch (e) { console.warn('dance ahead', e); cur.dead = true; } }
+  if (cur.rig.engine) { try { worker ||= newWorker(); worker?.postMessage({ engine: cur.rig.engine, count: cur.rig.bones.length }); } catch (e) { console.warn('dance ahead', e); cur.dead = true; } }
   const me = cur; busyLoad = true;
   records('readonly', s => s.get('dance/' + id)).then(r => { if (me === cur && r?.key === key) for (const [n, t] of Object.entries(r.tracks)) me.tracks[n] = t; }).catch(() => { }).finally(() => { busyLoad = false; say(); });
 }
 function newWorker() {
-  const w = new Worker(new URL('./dance-ahead-worker.js?v=6141', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./dance-ahead-worker.js?v=6150', import.meta.url), { type: 'module' });
   w.onmessage = e => { const f = jobs.get(e.data.id); jobs.delete(e.data.id); f?.(e.data); };
   w.onerror = e => { console.warn('dance ahead: no second core', e.message); for (const f of jobs.values()) f({ error: 'worker' }); jobs.clear(); if (cur) cur.dead = true; say(); };
   return w;

@@ -10,7 +10,7 @@ function watch() {
   for (const el of document.querySelectorAll('header, #who, #moodq .row'   /* not the pill itself: its size is the result, and measuring it on every frame of its own animation costs smoothness */)) if (!watched.has(el)) { watched.add(el); ro.observe(el); }
 }
 // the pill rebuilds its words when her mood changes: keep watching the new ones
-new MutationObserver(() => { watch(); soon(); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+new MutationObserver(() => { if (document.body?.classList.contains('dance')) return; watch(); soon(); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 watch();
 document.fonts?.ready?.then(soon);
 addEventListener('load', soon);

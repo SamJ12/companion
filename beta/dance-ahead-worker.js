@@ -1,7 +1,9 @@
-// The tissue part of Dance Ahead (dance-ahead.js), on a processor core of its own: it runs the same Body Mass or Smart Jiggle
-// that runs live, on the bone positions of a whole dance, and hands back what the skin needs for every picture of it.
+// Body physics on a processor core of its own: Body Mass, or Smart Jiggle in its compiled form (../src/flesh-kernel.js).
+//   live:  the page sends where her bones are and goes on drawing; the newest result comes back when it's ready (body-core.js)
+//   ahead: the bone positions of a whole dance, for Dance Ahead (dance-ahead.js). In small portions, so live never waits for it
 import { makeBodyMass } from '../src/bodymass.js?v=61336';
 import { makeFlesh } from '../src/flesh.js?v=61336';
+import { compile, kernel } from '../src/flesh-kernel.js?v=6150';
 
 // just the parts of three.js's Vector3 the two engines use
 export class V {
@@ -55,7 +57,28 @@ export function bake(o, mats, bones, warm, dt) {
   }
   return out;
 }
+// One engine, ready to take bone positions: the compiled Smart Jiggle, or the script version
+let module = null;
+export async function engineFrom(d, bones) {
+  const o = revive(d);
+  if (d.flesh) try { module ||= await compile(); const ids = new Map(o.mats.map((m, i) => [m, i])), k = await kernel(o, module, b => ids.get(b), bones); return { fast: true, tune(t) { o.soft = t.soft; o.ex = t.ex; }, reset: () => k.reset(), step(m, dt) { k.mats.set(m); return k.step(dt); } }; } catch (e) { console.warn('compiled tissue', e); }
+  return { fast: false, tune(t) { o.soft = t.soft; o.ex = t.ex; }, reset() { o.ready = false; }, step(m, dt) { for (let b = 0; b < bones; b++) if (o.mats[b]) o.mats[b].matrixWorld.elements.set(m.subarray(b * 16, b * 16 + 16)); o.update(dt); return o.data; } };
+}
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  let engine = null;
-  self.onmessage = e => { const m = e.data; try { if (m.engine) engine = revive(m.engine); if (m.mats) { const out = bake(engine, m.mats, m.bones, m.warm, m.dt); self.postMessage({ id: m.id, out }, [out.buffer]); } } catch (x) { self.postMessage({ id: m.id, error: String(x?.message || x) }); } };
+  let ready = null;
+  const portion = f => new Promise(r => setTimeout(() => { f(); r(); }, 0));
+  self.onmessage = async e => {
+    const m = e.data;
+    try {
+      if (m.engine) ready = engineFrom(m.engine, m.count);
+      const E = await ready; if (!E) return m.id && self.postMessage({ id: m.id, error: 'no engine' });
+      if (m.tune) E.tune(m.tune);
+      if (m.live) { if (m.reset) E.reset(); const t = performance.now(), out = Float32Array.from(E.step(m.live, m.dt)); self.postMessage({ live: out, back: m.live, ms: performance.now() - t, fast: E.fast }, [out.buffer, m.live.buffer]); }
+      if (m.mats) {
+        const size = m.bones * 16, total = m.mats.length / size, out = new Float32Array((total - m.warm) * 576); E.reset();
+        for (let f = 0; f < total;) await portion(() => { const t = performance.now(); do { const r = E.step(m.mats.subarray(f * size, (f + 1) * size), m.dt); if (f >= m.warm) out.set(r, (f - m.warm) * 576); f++; } while (f < total && performance.now() - t < 12); });
+        self.postMessage({ id: m.id, out }, [out.buffer]);
+      }
+    } catch (x) { self.postMessage({ id: m.id, error: String(x?.message || x) }); }
+  };
 }

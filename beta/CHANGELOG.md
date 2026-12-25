@@ -3,8 +3,17 @@
 Newest first. Every release gets a line here, and its branch.
 
 > **The version before the optimization work: V6.13.32 · Steady Hand.** Branches: `before-optimization` and `beta-v6.13.32-steady-hand` (the same commit, 2fd78e5).
-> The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage and V6.14.1 Dance Ahead.
+> The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead and V6.15.0 Own Core.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
+
+## V6.15.0 · Own Core
+- Dancing game, every quality: the notes run on a processor core of their own, at the screen's full rate. They no longer wait for her, however long she takes to draw. The same drawing as before, at about a third of the work. Touch, timing and scoring are unchanged.
+- A tap no longer makes the phone lay out the whole page several times (more, the higher the combo), and a new digit in the score no longer restyles every button of the app. The animations are the same.
+- Body Mass and Smart Jiggle run on another core, everywhere: standing, talking, dancing. The app hands over how she stands and draws on. Smart Jiggle is compiled now, about three times faster. The movement is the same.
+- During a song, the closed panels of the app rest.
+- A phone that can't do one of these gets it the old way.
+- Code: beta/note-core.js, beta/note-core-worker.js, beta/body-core.js, beta/smooth-taps.js, src/flesh-kernel.js, tools/tissue/ (new), beta/dance-ahead-worker.js, beta/smart-jiggle.js, beta/start.js. Test: beta/tests/own-core.mjs.
+- Branch: beta-v6.15.0-own-core. To go back: V6.14.1.
 
 ## V6.14.1 · Dance Ahead
 - A switch in Settings, "Dance Ahead" (off to begin with). On: her dances are worked out before the song, in the background, while she stands there or you pick a song. During the song that is read back instead of calculated: hair, clothes, chest, hips and thighs (Body Mass or Smart Jiggle, as set), and her arms keeping clear of her body, also on Low.

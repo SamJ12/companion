@@ -1,4 +1,4 @@
-// V6.17.1 Red Dream: she wakes up in a dream. A window stands in the dark with no wall around it; its light falls across the bed she left,
+// V6.17.2 Red Dream: she wakes up in a dream. A window stands in the dark with no wall around it; its light falls across the bed she left,
 // and the sheet still trails after her. A button on the main screen, on and off.
 //
 // How it stays light: the light is not worked out on the phone. It was rendered once, properly, with Blender (tools/red-dream/bake.py),
@@ -8,6 +8,9 @@
 // quality level has shadows, the bars of the window lie on her and her shadow falls along the floor; elsewhere a drawn one does.
 const PI = Math.PI, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const V = '6171', Z = -7.4, WIN = [-.93, .93, 1.1, 4.3], BAR = .042, SUN = [.03, -.275, 1];   // the same numbers as in bake.py
+// In a real room light comes back from everywhere. Here that is one tiny picture of the glowing room, made once, that lights lifelike skin
+// and cloth from all sides (the app does that with a white one all the time, so it costs nothing extra). Drawn characters can't use such
+// a picture; they get the same light from above, below and the front.
 const HEAD = `uniform vec4 lamp;uniform float time,on;
 vec3 film(float I){I=max(I,0.);return vec3(1.-exp(-1.75*I),1.-exp(-.02*I-.085*I*I),1.-exp(-.035*I-.055*I*I));}
 float grain(vec2 p){return fract(52.9829189*fract(dot(p+fract(time*7.)*61.,vec2(.06711056,.00583715))))-.5;}
@@ -20,12 +23,12 @@ float glass(vec2 p,float soft){vec2 a=vec2(${WIN[0].toFixed(3)},${WIN[2].toFixed
  return k.x*k.y*d.x*d.y*(.16+1.75*exp(-r*r*.42))*(.62+.55*cl);}`;
 const VERT = 'varying vec3 w;varying vec2 t;void main(){t=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}';
 const DARK_ = `${HEAD}varying vec3 w;void main(){vec2 p=w.xy,c=vec2(${((WIN[0] + WIN[1]) / 2).toFixed(3)},${((WIN[2] + WIN[3]) / 2).toFixed(3)}),q=abs(p-c)-vec2(${((WIN[1] - WIN[0]) / 2).toFixed(3)},${((WIN[3] - WIN[2]) / 2).toFixed(3)});float d=length(max(q,0.));
- float I=glass(p,max(length(fwidth(p)),.004))*lamp.y+(.085*exp(-d*3.6)+.035*exp(-d*1.1))*lamp.y;gl_FragColor=done(I);}`;
+ float I=glass(p,max(length(fwidth(p)),.004))*lamp.y+(.10*exp(-d*3.2)+.075*exp(-d*.85)+.022)*lamp.y;gl_FragColor=done(I);}`;
 const FLOOR = `uniform sampler2D map;uniform float drawn;${HEAD}varying vec3 w;varying vec2 t;void main(){vec3 m=texture2D(map,t).rgb;m*=m;
  vec3 d=normalize(w-cameraPosition),R=vec3(d.x,-d.y,d.z);float k=(${Z.toFixed(1)}-w.z)/min(R.z,-.05),fr=pow(1.-abs(d.y),4.);
  float sh=1.;if(drawn>0.){float z=max(w.z,0.),x=w.x-z*.03,a=smoothstep(.03+z*.03,-.02,abs(abs(x)-.075-.02*z)-.045),b=smoothstep(.06+z*.02,-.03,abs(x)-.17)*smoothstep(1.7,2.5,z);sh=1.-drawn*max(a,b)*step(0.,w.z+.06)*smoothstep(6.,3.,z)*.85;}
- float I=(m.r*lamp.x*2.3+m.g*.5*lamp.y*1.1)*sh+glass((w+R*k).xy,.05+.022*k)*lamp.y*fr*.42*smoothstep(-1.,1.5,w.y+k);gl_FragColor=done(I);}`;
-const BED = `uniform sampler2D map;${HEAD}varying vec2 t;void main(){vec3 m=texture2D(map,t).rgb;m*=m;gl_FragColor=done(m.r*lamp.x*1.9+m.g*.5*lamp.y*2.3);}`;
+ float I=(m.r*lamp.x*2.5+m.g*.5*lamp.y*1.5+.012*lamp.y)*sh+glass((w+R*k).xy,.05+.022*k)*lamp.y*fr*.42*smoothstep(-1.,1.5,w.y+k);gl_FragColor=done(I);}`;
+const BED = `uniform sampler2D map;${HEAD}varying vec2 t;void main(){vec3 m=texture2D(map,t).rgb;m*=m;gl_FragColor=done(m.r*lamp.x*2.1+m.g*.5*lamp.y*2.9+.018*lamp.y);}`;
 const DUST_V = `attribute vec3 s;uniform float time,px;varying float a;void main(){vec3 p=position;p.y=mod(p.y-time*.02*s.x,2.8);p.x+=.12*sin(time*.3*s.y+s.z);p.z+=.1*cos(time*.23*s.x+s.z);
  float yy=p.y+(p.z+7.4)*.275;vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=px*(.005+.008*s.y)/-m.z;a=(.25+.75*s.x)*(.6+.4*sin(time*s.y*1.3+s.z))*step(${WIN[2].toFixed(2)},yy)*step(yy,${WIN[3].toFixed(2)})*step(abs(p.x-(p.z+7.4)*.03),.93);}`;   // only where the light falls
 const DUST_F = 'uniform float lit;varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(1.,.14,.10)*smoothstep(.5,.0,d)*a*lit,0.);}';
@@ -39,13 +42,13 @@ const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2.500"/
 export function mount(A) {
   if (document.querySelector('#redbtn') || !A.kit) return; const calm = matchMedia('(prefers-reduced-motion: reduce)');
   document.head.appendChild(document.createElement('style')).textContent = CSS; const btn = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'redbtn', className: 'glass', innerHTML: ICON })); btn.setAttribute('aria-label', 'Red dream'); btn.setAttribute('aria-pressed', 'false');
-  let room = null, loading = null, want = false, P = 0, last = 0, T = 0, base = null, tone = '', model = null, got = [], raf = 0; const lamp = [0, 0, 0, 0];
+  let room = null, loading = null, want = false, P = 0, last = 0, T = 0, base = null, tone = '', model = null, got = [], raf = 0; const lamp = [0, 0, 0, { x: 0, k: 0 }];
 
   const at = f => new URL('./red/' + f + '?v=' + V, import.meta.url).href, picture = f => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = at(f); });
   async function build() {
     const [bin, bedPic, floorPic] = await Promise.all([fetch(at('bed.bin')).then(r => { if (!r.ok) throw Error('bed'); return r.arrayBuffer(); }), picture('bed.webp'), picture('floor.webp')]);
     const { Mesh, Plane, Shader, Geo, Attr, Points, Tex } = A.kit, tex = i => { const t = new Tex(i); t.anisotropy = 4; return t; };
-    const u = { lamp: { value: lamp }, time: { value: 0 }, on: { value: 0 } }, mat = (f, more, o) => new Shader({ uniforms: { ...u, ...more }, vertexShader: VERT, fragmentShader: f, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: 5, blendSrc: 201, blendDst: 205, blendSrcAlpha: 201, blendDstAlpha: 205, ...o });
+    const u = { lamp: { value: [0, 0, 0, 0] }, time: { value: 0 }, on: { value: 0 } }, mat = (f, more, o) => new Shader({ uniforms: { ...u, ...more }, vertexShader: VERT, fragmentShader: f, transparent: true, depthWrite: false, premultipliedAlpha: true, blending: 5, blendSrc: 201, blendDst: 205, blendSrcAlpha: 201, blendDstAlpha: 205, ...o });
     const put = (g, m, o) => { const x = new Mesh(g, m); x.renderOrder = o; x.frustumCulled = false; x.visible = false; A.scene.add(x); return x; };
     const dark = put(new Plane(40, 26), mat(DARK_), -9); dark.position.set(0, 3, Z);
     const drawn = { value: 0 }, fg = new Geo(), F = [-3.2, 3.2, 6.6, -7.4]; fg.setAttribute('position', new Attr(new Float32Array([F[0], 0, F[2], F[1], 0, F[2], F[1], 0, F[3], F[0], 0, F[2], F[1], 0, F[3], F[0], 0, F[3]]), 3)); fg.setAttribute('uv', new Attr(new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), 2)); const floor = put(fg, mat(FLOOR, { map: { value: tex(floorPic) }, drawn }), -8); floor.position.y = -.003;
@@ -56,26 +59,34 @@ export function mount(A) {
     // the bars of the window once more, never seen, moved along the light until they are near her: they only throw their shadow
     const v = [], bz = -2.4, s = bz - Z, q = (a, b, c_, d) => { const X = x => x + SUN[0] * s, Y = y => y + SUN[1] * s; v.push(X(a), Y(c_), bz, X(b), Y(c_), bz, X(b), Y(d), bz, X(a), Y(c_), bz, X(b), Y(d), bz, X(a), Y(d), bz); }; for (const i of [1, 2]) { const x = WIN[0] + (WIN[1] - WIN[0]) * i / 3; q(x - BAR, x + BAR, WIN[2], WIN[3]); } for (const i of [1, 2, 3]) { const y = WIN[2] + (WIN[3] - WIN[2]) * i / 4; q(WIN[0], WIN[1], y - BAR, y + BAR); }
     const bg = new Geo(); bg.setAttribute('position', new Attr(new Float32Array(v), 3)); const bars = put(bg, new Shader({ vertexShader: 'void main(){gl_Position=vec4(2.,2.,2.,1.);}', fragmentShader: 'void main(){gl_FragColor=vec4(0.);}', colorWrite: false, depthWrite: false, side: 2 }), 0); bars.castShadow = true;
-    return { u, du, drawn, all: [dark, floor, bed, dust, bars] };
+    // the glowing room: window behind, lit floor in front and below, soft walls left and right, almost nothing above
+    const es = new A.kit.Scene(), flat = (w, h, c, p, look) => { const m = new Mesh(new Plane(w, h), new Shader({ uniforms: { c: { value: c } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 c;varying vec2 v;void main(){vec2 q=smoothstep(0.,.45,v)*smoothstep(1.,.55,v);gl_FragColor=vec4(c*q.x*q.y,1.);}', side: 2, depthWrite: false, depthTest: false, transparent: true, blending: 2 })); m.position.set(...p); m.lookAt(...look); es.add(m); };
+    flat(3, 4, [9, 1.0, .6], [0, 1.4, -5], [0, 0, 0]); flat(7, 9, [1.9, .24, .17], [0, -1.5, 2.6], [0, 0, 2.5]); flat(6, 5, [1.15, .10, .16], [-4, .6, 1.2], [0, 0, 0]); flat(6, 5, [1.0, .15, .08], [4, .6, .8], [0, 0, 0]); flat(6, 4, [.75, .10, .08], [0, 1.6, 5], [0, 0, 0]);
+    let env = null; try { const pm = new A.kit.Env(A.renderer); env = pm.fromScene(es, .05).texture; pm.dispose(); } catch (e) { console.warn('Red dream env', e); } es.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); });
+    return { u, du, drawn, env, all: [dark, floor, bed, dust, bars] };
   }
 
-  const LIGHTS = ['key', 'rim', 'amb', 'hemi', 'heroK1', 'heroK2', 'heroFill'], PLACES = { key: SUN.map(v => -v * 3.3), rim: [0, 1.5, -2.4], heroK1: [-1.15, 1.9, -1.3], heroK2: [1.15, 1.9, -1.3], heroFill: [.7, .75, 2.1] }; let homes = null;
+  const LIGHTS = ['key', 'rim', 'amb', 'hemi', 'heroK1', 'heroK2', 'heroFill'], PLACES = { key: SUN.map(v => -v * 3.3), rim: [0, 1.5, -2.4], heroK1: [-1.75, 1.75, .1], heroK2: [1.55, 1.95, -.85], heroFill: [.75, 1.35, 2.3] }; let homes = null;
   const snap = () => ({ i: LIGHTS.map(k => A[k]?.intensity || 0), env: A.scene.environmentIntensity });
   // her clothes and skin catch the shadow of the window's bars, and her own. Drawn (anime) materials keep a light colour of their own on the
   // side away from the light, so they never get dark; in here that colour is turned down, and the edge of the shadow is softer
-  let dyed = []; const DARK = .1;
-  function wear(on) { if (on && model !== A.vrm) { wear(false); model = A.vrm; got = []; model?.scene.traverse(o => { if (o.isMesh && !/eye|iris|pupil|sclera|cornea|lash|brow|mouth|teeth|tongue/i.test((Array.isArray(o.material) ? o.material[0] : o.material)?.name || '')) got.push([o, o.receiveShadow]), o.receiveShadow = true; if (o.isMesh) for (const m of [o.material].flat()) if (m?.isMToonMaterial && !dyed.some(d => d[0] === m)) { const eye = /eye|iris|pupil|sclera|mouth|teeth/i.test(m.name || ''); dyed.push([m, m.shadeColorFactor.clone(), m.shadingToonyFactor, m.parametricRimColorFactor?.clone(), m.matcapFactor?.clone(), m.shadingShiftFactor]); for (const c of [m.parametricRimColorFactor, m.matcapFactor]) if (c) c.setRGB(c.r * .9, c.g * .1, c.b * .1); m.shadeColorFactor.multiplyScalar(eye ? .45 : DARK); if (!eye) m.shadingToonyFactor = .64, m.shadingShiftFactor = -.34; } }); } else if (!on) { for (const [o, r] of got) o.receiveShadow = r; for (const [m, c, k, e, f, h] of dyed) { m.shadingShiftFactor = h; m.shadeColorFactor.copy(c); m.shadingToonyFactor = k; if (e) m.parametricRimColorFactor.copy(e); if (f) m.matcapFactor.copy(f); } dyed = []; got = []; model = null; } }
+  let dyed = []; const DARK = .34;
+  function wear(on) { if (on && model !== A.vrm) { wear(false); model = A.vrm; got = []; model?.scene.traverse(o => { if (o.isMesh && !/eye|iris|pupil|sclera|cornea|lash|brow|mouth|teeth|tongue/i.test((Array.isArray(o.material) ? o.material[0] : o.material)?.name || '')) got.push([o, o.receiveShadow]), o.receiveShadow = true; if (o.isMesh) for (const m of [o.material].flat()) if (m?.isMToonMaterial && !dyed.some(d => d[0] === m)) { const eye = /eye|iris|pupil|sclera|mouth|teeth/i.test(m.name || ''); dyed.push([m, m.shadeColorFactor.clone(), m.shadingToonyFactor, m.parametricRimColorFactor?.clone(), m.matcapFactor?.clone(), m.shadingShiftFactor]); for (const c of [m.parametricRimColorFactor, m.matcapFactor]) if (c) c.setRGB(c.r * .9, c.g * .1, c.b * .1); m.shadeColorFactor.multiplyScalar(eye ? .6 : DARK); if (!eye) m.shadingToonyFactor = .5, m.shadingShiftFactor = -.22; } }); } else if (!on) { for (const [o, r] of got) o.receiveShadow = r; for (const [m, c, k, e, f, h] of dyed) { m.shadingShiftFactor = h; m.shadeColorFactor.copy(c); m.shadingToonyFactor = k; if (e) m.parametricRimColorFactor.copy(e); if (f) m.matcapFactor.copy(f); } dyed = []; got = []; model = null; } }
 
 
+  const usual = () => { if (room?.usual) { A.scene.environment = room.usual; room.usual = null; } };
   // Right before the engine draws: the window takes the place of the usual lights
   function light(gl, scene, cam) {
-    if (!P || !room) return; const own = cam === A.camera && !gl.getRenderTarget(); for (const m of room.all) m.visible = own && P > .4; if (!own) { A.applyLight(); return; }   // her profile picture is taken in her usual light
-    if (P < .5) { const k = 1 - sm(0, .5, P); LIGHTS.forEach((n, i) => { if (A[n]) A[n].intensity = base.i[i] * k; }); scene.environmentIntensity = base.env * k; return; }
+    if (!P || !room) return; const own = cam === A.camera && !gl.getRenderTarget(); for (const m of room.all) m.visible = own && P > .4; if (!own) { usual(); A.applyLight(); return; }   // her profile picture is taken in her usual light
+    if (P < .5) { const k = 1 - sm(0, .5, P); LIGHTS.forEach((n, i) => { if (A[n]) A[n].intensity = base.i[i] * k; }); scene.environmentIntensity = base.env * k; usual(); return; }
     const R = !!A.realistic, g = R ? 1.55 : 1, [s, w] = lamp, set = (n, i, c) => { const q = A[n]; if (!q) return; q.intensity = i * g; q.color.setRGB(...c); if (PLACES[n]) q.position.set(...PLACES[n]); };
-    set('key', 3.6 * s, [1, .10, .06]); set('rim', 1.3 * w, [1, .08, .05]); set('heroK1', 7 * w, [1, .08, .05]); set('heroK2', 7 * w, [1, .08, .05]);
-    set('heroFill', .62 * s + .10 * w, [1, .05, .04]);   // the lit floor in front of her shines back at her
-    set('amb', .02 + .07 * w, [1, .03, .07]); set('hemi', 0, [1, 0, 0]);
-    if (A.stageSpot) A.stageSpot.intensity = 0; A.faceFill.value = 0; scene.environmentIntensity = R ? .04 : .02; gl.toneMappingExposure = 1; if (A.keyArtU) { A.keyArtU.cRim.value = .45 * w; A.keyArtU.cRimL.value.setRGB(1, .12, .08); A.keyArtU.cRimR.value.setRGB(1, .12, .08); }
+    set('key', 3.6 * s, [1, .11, .07]); set('rim', 1.3 * w, [1, .10, .06]);
+    // hard light for style: crimson from the left, warmer from the right; and now and then a light outside travels past and brushes over her
+    const c = lamp[3], K = PLACES.heroK1; K[0] = -1.75 + 3.5 * c.x; K[1] = 1.75; K[2] = .1 + 1.15 * Math.sin(c.x * PI); set('heroK1', R ? 4.6 * w + 4.5 * c.k : 2.8 * w + 2.8 * c.k, [1, .07 + .10 * c.k, .13 - .03 * c.k]); set('heroK2', R ? 6.2 * w : 4.4 * w, [1, .15, .07]);
+    // what comes back from the floor and the walls. A little more than red, so skin still looks like skin
+    set('heroFill', R ? .46 * s + .20 * w : .44 * s + .16 * w, [1, .17, .13]); set('hemi', R ? .30 * w : .08 * w + .26 * s, [.62, .05, .09]); A.hemi.groundColor.setRGB(1, .16, .11); set('amb', R ? .04 * w : .04 + .15 * w, [1, .10, .11]);
+    if (R && room.env) { if (scene.environment !== room.env) { room.usual = scene.environment; scene.environment = room.env; } }
+    if (A.stageSpot) A.stageSpot.intensity = 0; A.faceFill.value = 0; scene.environmentIntensity = R && room.env ? .15 * w + .68 * s : .02; gl.toneMappingExposure = 1; if (A.keyArtU) { A.keyArtU.cRim.value = .45 * w; A.keyArtU.cRimL.value.setRGB(1, .12, .08); A.keyArtU.cRimR.value.setRGB(1, .12, .08); }
     if (A.floor) { A.floor.visible = !!A.key.castShadow; A.floor.material.opacity = .86 * s; } room.drawn.value = A.key.castShadow ? 0 : 1;
   }
   let cam0 = null; const deep = on => { const c = A.key.shadow?.camera; if (!c) return; if (on && !cam0) { cam0 = [c.left, c.right, c.top, c.bottom, c.far]; [c.left, c.right, c.top, c.bottom, c.far] = [-1.3, 1.3, 2.1, -1.5, 11]; } else if (!on && cam0) { [c.left, c.right, c.top, c.bottom, c.far] = cam0; cam0 = null; } else return; c.updateProjectionMatrix(); };   // her shadow is long in here
@@ -85,14 +96,14 @@ export function mount(A) {
     // first the window glows up out of the dark, then its light reaches the floor. After that it breathes, and now and then something passes outside
     const pass = calm.matches ? 0 : sm(0, 1.6, T % 19 - 12) * (1 - sm(2.2, 4.4, T % 19 - 12)), breath = calm.matches ? 1 : .95 + .05 * Math.sin(T * .55); lamp[1] = sm(.6, 3.2, P) * breath * (1 - .45 * pass); lamp[0] = sm(1.8, 5, P) * breath * (1 - .72 * pass);
     const dim = document.getElementById('stagedim'); if (dim) dim.style.opacity = sm(0, .45, P).toFixed(3); if (A.bd?.meshes) for (const m of A.bd.meshes) m.visible = P < .45;
-    const u = room.u; u.on.value = sm(.35, .5, P); u.time.value = T; room.du.lit.value = .6 * lamp[0]; room.du.px.value = A.renderer.domElement.height / (2 * Math.tan(A.camera.fov * PI / 360));
+    const go = calm.matches || P < 6 ? -1 : (T % 14 - 5) / 3.2; lamp[3].x = clamp(go); lamp[3].k = go > 0 && go < 1 ? Math.sin(go * PI) ** 2 : 0; const u = room.u; u.lamp.value[0] = lamp[0]; u.lamp.value[1] = lamp[1]; u.on.value = sm(.35, .5, P); u.time.value = T; room.du.lit.value = .6 * lamp[0]; room.du.px.value = A.renderer.domElement.height / (2 * Math.tan(A.camera.fov * PI / 360));
   }
   function start() {
     if (!P) { base = snap(); homes = Object.fromEntries(Object.keys(PLACES).map(k => [k, A[k]?.position.clone()])); homes.rim_ = [A.keyArtU?.cRimL.value.clone(), A.keyArtU?.cRimR.value.clone()]; homes.floor_ = A.floor?.visible; tone = document.documentElement.dataset.tone; A.scene.onBeforeRender = light; T = 0; }
     document.documentElement.dataset.tone = 'dark'; if (!raf) { last = 0; P = Math.max(P, .001); raf = requestAnimationFrame(tick); }
   }
   function end() {
-    raf = 0; P = 0; wear(false); deep(false); delete A.scene.onBeforeRender; for (const m of room.all) m.visible = false; if (A.bd?.meshes) for (const m of A.bd.meshes) m.visible = true; if (A.floor) A.floor.visible = homes.floor_; for (const k in PLACES) if (A[k] && homes[k]) A[k].position.copy(homes[k]);
+    raf = 0; P = 0; wear(false); deep(false); usual(); delete A.scene.onBeforeRender; for (const m of room.all) m.visible = false; if (A.bd?.meshes) for (const m of A.bd.meshes) m.visible = true; if (A.floor) A.floor.visible = homes.floor_; for (const k in PLACES) if (A[k] && homes[k]) A[k].position.copy(homes[k]);
     if (A.keyArtU) { A.keyArtU.cRim.value = 0; A.keyArtU.cRimL.value.copy(homes.rim_[0]); A.keyArtU.cRimR.value.copy(homes.rim_[1]); } const dim = document.getElementById('stagedim'); if (dim && !A.stage) dim.style.opacity = 0; if (tone) document.documentElement.dataset.tone = tone; A.applyLight();
   }
   btn.addEventListener('click', async () => {

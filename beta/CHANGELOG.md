@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.17.2 · Soft Red
+- Red Dream: light now comes back from the floor and the walls. Her face, skin and clothes can be seen from the front, with soft half shadows where it was black; the mood stays dark.
+- Hard light from the sides for style: crimson from the left, warmer from the right. Every 14 seconds a light outside travels past and brushes over her. The bed and the walls glow a little more.
+- Lifelike characters are lit by one tiny picture of the glowing room, made once, in place of the white one the app always uses. Measured here: the same work per picture as V6.17.1.
+- Code: beta/red-room.js, beta/start.js.
+- Branch: beta-v6.17.2-soft-red. To go back: V6.17.1.
+
 ## V6.17.1 · Red Dream
 - The red light test is a new scene: she has just woken up in a dream. A tall window stands in the dark with no wall around it, its light falls across the bed behind her and along the floor, and the sheet trails from the bed to her feet. The eclipse is gone.
 - She is lit by the window: burning edges, her face in half dark, a long shadow towards you. The light breathes, and now and then something passes outside.

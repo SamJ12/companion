@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.matchMedia ??= () => ({ matches: false });
-const { due, lines, reach, setRows, scene } = await import('../profile.js'), { soften } = await import('../cover-glow.js'), { POSES, poseOfDay, nextPose } = await import('../cover-poses.js');
+const { due, lines, reach, setRows, scene } = await import('../profile.js'), { soften } = await import('../cover-glow.js'), { POSES, poseOfDay, poseFor } = await import('../cover-poses.js');
 const GATES = [0, 14, 38, 75, 125, 190];
 
 test('how far a way is filled follows the engine: whole steps, then the part of the next', () => {
@@ -11,11 +11,12 @@ test('how far a way is filled follows the engine: whole steps, then the part of 
 });
 test('one picture at a time: the cover every day, the other two every week', () => {
   const has = {}, get = k => has[k] || null;
-  assert.equal(due('a', '2026-12-25', get), 'cover'); has.cover3_a = { day: '2026-12-25' }; assert.equal(due('a', '2026-12-25', get), 'dare'); has.cdare3_a = { day: '2026-12-25' }; assert.equal(due('a', '2026-12-25', get), 'feel'); has.cfeel3_a = { day: '2026-12-25' };
-  assert.equal(due('a', '2026-12-25', get), null); has.cover3_a = { day: '2026-12-31' }; assert.equal(due('a', '2026-12-31', get), null); has.cover3_a = { day: '2027-01-01' }; assert.equal(due('a', '2027-01-01', get), 'dare');
+  assert.equal(due('a', '2026-12-25', get), 'cover'); has.cover4_a = { day: '2026-12-25' }; assert.equal(due('a', '2026-12-25', get), 'dare'); has.cdare4_a = { day: '2026-12-25' }; assert.equal(due('a', '2026-12-25', get), 'feel'); has.cfeel4_a = { day: '2026-12-25' };
+  assert.equal(due('a', '2026-12-25', get), null); has.cover4_a = { day: '2026-12-31' }; assert.equal(due('a', '2026-12-31', get), null); has.cover4_a = { day: '2027-01-01' }; assert.equal(due('a', '2027-01-01', get), 'dare');
 });
-test('a pose stays all day, and every pose has a next one', () => {
-  assert.equal(poseOfDay('eve', '2026-12-25'), poseOfDay('eve', '2026-12-25')); let p = 'veye'; const seen = new Set(); for (let i = 0; i < Object.keys(POSES).length; i++) seen.add(p = nextPose(p)); assert.equal(seen.size, Object.keys(POSES).length); assert.ok(POSES[nextPose(undefined)]);
+test('a pose stays all day, and every pose comes round before one repeats', () => {
+  assert.equal(poseOfDay('eve', '2026-12-25'), poseOfDay('eve', '2026-12-25')); const all = Object.keys(POSES).length - 2, seen = new Set(); for (let i = 0; i < all; i++) seen.add(poseOfDay('eve', new Date(Date.UTC(2026, 11, 25 + i)).toISOString().slice(0, 10)));
+  assert.equal(seen.size, all); for (const s of ['dare', 'feel']) { assert.ok(POSES[poseFor(s)]); assert.ok(!seen.has(poseFor(s))); }
 });
 test('what she says fits how things stand', () => {
   const x = (rel, more = {}) => ({ bond: { rel: { trust: 50, streak: 1, nickname: '', ...rel }, stage: 5 }, ...more });

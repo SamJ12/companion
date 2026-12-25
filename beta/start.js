@@ -36,10 +36,10 @@ import * as noteCore from './note-core.js?v=6150';
 import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6150';
 window.__noteCore = noteCore; window.__again = again; smoothTaps();
 import * as physicsCheck from './physics-check.js?v=6172';
-import './hero-keep.js?v=6191';
-import './profile.js?v=6191';
+import './hero-keep.js?v=6220';
+import './profile.js?v=6220';
 import './yawn.js?v=61330';
-import './text-motion.js?v=6210';
+import './text-motion.js?v=6220';
 import './pool-host.js?v=6161';
 import './smart-bubbles.js?v=61328';
 import * as liveFace from './live-face.js?v=6130';
@@ -75,12 +75,15 @@ async function launch() {
   // shows instead of the small Cast thumbnail; and the day's picture can be made in the background.
   replace('function tC(i){let e="hero5_"+i','window.__heroShot=i=>tC(i);function tC(i){let e="hero5_"+i');
   // V6.18.0 Cover Story: the relationship page is drawn by profile.js from the engine's own data. If it can't, the engine's page comes as before.
-  replace('function q2(){let i=Le.rel,e=Le.progress', 'window.__profileData=()=>{let P=co(),adult=Yn(),c=Ct(_e),p=n4()[0];return{id:_e,loaded:Zr,switching:Rr,name:bt.name,color:Qr(_e),titles:c.titles||rf,thumb:Mh(c),bond:Le,levels:Ui.length,energy:Math.round((we.energy??1)*100),feeling:Rv(Le.rel,bt.name),paths:P,PATHS:so,gates:Oc,ways:P.open(adult),quest:P.quest(Le.stage,adult),life:un.s,diary:p&&{text:p.text||p.title,when:e4(p.date)},ids:Zv().map(x=>x.id),pic:k=>Be.get(k,null),tr:Ni,peek:i=>{let c=Ct(i),x=(Be.get(i==="shibu"?"rel":i+"_rel",null)||{}).xp||0,l=1;Ui.forEach((t,n)=>{x>=t&&(l=n+1)});l=Math.min(l,Ui.length);return{id:i,name:c.name,color:Qr(i),level:l,title:(c.titles||rf)[Math.max(1,Math.min(10,Math.round(1+(l-1)*9/18)))-1]||"",thumb:Mh(c)}}}};function q2(){if(window.__profile?.show())return;let i=Le.rel,e=Le.progress');
+  replace('function q2(){let i=Le.rel,e=Le.progress', 'window.__modelFile=async()=>{let t=vi().find(s=>s.id===Zr),u=t&&await j2(t);return u==="default"?(a2||(a2=await AR())):u};window.__profileData=()=>{let P=co(),adult=Yn(),c=Ct(_e),p=n4()[0];return{id:_e,loaded:Zr,switching:Rr,name:bt.name,color:Qr(_e),titles:c.titles||rf,thumb:Mh(c),bond:Le,levels:Ui.length,energy:Math.round((we.energy??1)*100),feeling:Rv(Le.rel,bt.name),paths:P,PATHS:so,gates:Oc,ways:P.open(adult),quest:P.quest(Le.stage,adult),life:un.s,diary:p&&{text:p.text||p.title,when:e4(p.date)},ids:Zv().map(x=>x.id),pic:k=>Be.get(k,null),tr:Ni,peek:i=>{let c=Ct(i),x=(Be.get(i==="shibu"?"rel":i+"_rel",null)||{}).xp||0,l=1;Ui.forEach((t,n)=>{x>=t&&(l=n+1)});l=Math.min(l,Ui.length);return{id:i,name:c.name,color:Qr(i),level:l,title:(c.titles||rf)[Math.max(1,Math.min(10,Math.round(1+(l-1)*9/18)))-1]||"",thumb:Mh(c)}}}};function q2(){if(window.__profile?.show())return;let i=Le.rel,e=Le.progress');
   // A character you just made is the one on stage: the app went on thinking it was the one before, and leaving the profile showed the wrong model
   replace('Fe.saved=!0,Fe=null,Ef(i),Rn("home")', 'Fe.saved=!0,Fe=null,Zr=i,Ef(i),Rn("home")');
   // ...and how her pictures are framed and finished can be set for one shot (avatar.shotFrame)
   replace('b=p.y+.3*y,x=v.y-.02*y', 'b=p.y+(this.shotFrame?.top??.3)*y,x=v.y-(this.shotFrame?.low??.02)*y');
   replace('of[[0,0,t*.14,0],[t,0,t*.86,0],[0,0,0,n*.1],[0,n,0,n*.9]])', 'of this.shotFrame?.edges(t,n)||[[0,0,t*.14,0],[t,0,t*.86,0],[0,0,0,n*.1],[0,n,0,n*.9]])');
+  // V6.22.0: her photographer (cover-shot.js) brings an angle of its own, the face's muscles, and reads how her surface is turned
+  replace('m.lookAt(S);let R=this.gaze.position.clone();this.gaze.position.copy(m.position)','m.lookAt(S);this.shotFrame?.camera?.(m);let R=this.gaze.position.clone();this.gaze.position.copy(this.shotFrame?.eyes||m.position)');
+  replace('z.render(this.scene,m),z.setRenderTarget(null)','(this.shotFrame?.around||(f=>f()))(()=>z.render(this.scene,m)),this.shotFrame?.light?.(z,this.scene,m,li,Zi),z.setRenderTarget(null)');
   replace('ne.globalAlpha=.55', 'ne.globalAlpha=this.shotFrame?.finish?0:.55');
   replace('return ne.globalCompositeOperation="source-over",se.toDataURL("image/webp",.92)', 'return ne.globalCompositeOperation="source-over",(this.shotFrame?.finish?.(se)||se).toDataURL("image/webp",.92)');
   replace('for(let o of[Ml,"thumb4_","thumb3_","thumb2_","hero5_","hero4_","hero3_"])', 'for(let o of(window.__profile?.forget(e),[Ml,"thumb4_","thumb3_","thumb2_","hero5_","hero4_","hero3_"]))');
@@ -449,7 +452,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.21.0 · Faces';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.22.0 · Photo Studio';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

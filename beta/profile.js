@@ -16,8 +16,7 @@
 //   taken once a week, here, while the page covers her and your finger is off the screen: taking one stops everything for a moment,
 //   and here nothing moves that could stop. All are kept in the database and need no work while you look at them.
 // - The objects are prepared pictures, filled by moving a window over them. A real 3D one exists only while you look at it up close.
-import { POSES, solve, poseOfDay } from './cover-poses.js?v=6180';
-import { glow } from './cover-glow.js?v=6191';
+import { poseFor, poseOfDay } from './cover-poses.js?v=6220';
 
 const HERE = new URL('./', import.meta.url).href, WEEK = 7 * 864e5;
 const today = () => new Date().toISOString().slice(0, 10);   // the engine's day key
@@ -26,7 +25,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let root = null, sheet = null, d = null, line = 0, drawn = {};
 
 /* ---------- her pictures ---------- */
-const SLOTS = { cover: 'cover3_', dare: 'cdare3_', feel: 'cfeel3_' };
+const SLOTS = { cover: 'cover4_', dare: 'cdare4_', feel: 'cfeel4_' };
 const mem = () => window.__betaMem || (window.__betaMem = new Map()), parsed = new Map();
 function kept(key) {
   const t = mem().get(key), p = parsed.get(key); if (typeof t !== 'string') return null; if (p?.t === t) return p.r;
@@ -37,20 +36,25 @@ export function due(id, now = today(), get = kept) {
   if (get(SLOTS.cover + id)?.day !== now) return 'cover';
   return ['dare', 'feel'].find(s => { const r = get(SLOTS[s] + id); return !r || Date.parse(now) - Date.parse(r.day) >= WEEK; }) || null;
 }
-const frame = color => ({ top: .38, low: -.1, edges: () => [], finish: picture => { try { return glow(picture, color); } catch (e) { console.warn('glow', e); return picture; } } });
 const here = x => { const a = window.__av; return x.loaded === x.id && !x.switching && a?.vrm && a.texOK && !a.ctxLost && !window.__redRoom?.on ? a : null; };   // no pictures in the red room: its light would be in them
-function shoot(slot, pose) {
-  const x = window.__profileData?.(), a = x && here(x); if (!a) return false;
-  pose ||= slot === 'dare' ? 'point' : slot === 'feel' ? 'think' : poseOfDay(x.id, today());
-  let img = null; a.shotFrame = frame(x.color);
-  try { img = a.posedShot(solve(a, POSES[pose]), 900, 900, POSES[pose].face, x.color); } catch (e) { console.warn('her picture', e); } finally { a.shotFrame = null; }
-  if (!img) return false;
-  const k = SLOTS[slot] + x.id, t = JSON.stringify({ day: today(), pose, img }); mem().set(k, t); window.__heroKeep?.(k, t);
-  if (root && open && d?.id === x.id) pictures(true); return true;
+const studio = () => import('./cover-shot.js?v=6220');
+// The pictures that are due, in one go: her full textures are borrowed once for all of them. She rests underneath, and the page covers her.
+let shooting = false;
+async function shoot(slots, { pose, full = true, still = () => open && !moving && !P } = {}) {
+  const x = window.__profileData?.(), a = x && here(x); if (!a || shooting) return false; shooting = true; let back = null, ok = false;
+  try {
+    const S = await studio(), same = () => { const n = window.__profileData(); return n.id === x.id && here(n) === a; }; if (full) back = await S.sharp(a, x.id, () => still() && same());
+    for (const slot of [].concat(slots)) {
+      if (!still() || !same()) break; const name = pose || poseFor(slot) || poseOfDay(x.id, today()); let img = null; try { img = S.shot(a, name, x.color); } catch (e) { console.warn('her picture', e); }
+      if (!img) continue; ok = true; const k = SLOTS[slot] + x.id, t = JSON.stringify({ day: today(), pose: name, img }); mem().set(k, t); window.__heroKeep?.(k, t);
+      if (root && open && d?.id === x.id) pictures(true); await new Promise(r => setTimeout(r, 120));
+    }
+  } catch (e) { console.warn('her pictures', e); } finally { back?.(); shooting = false; }
+  return ok;
 }
 const forget = id => { for (const p of [...Object.values(SLOTS), 'hero5_']) { const r = kept(p + id); if (r) mem().set(p + id, JSON.stringify({ ...r, day: '2000-01-01' })); } };   // she got a new model: every picture is out of date
 // the newest there is: her cover, the picture from before this version, or her small one from Cast
-function cover(id, thumb) { const c = kept(SLOTS.cover + id); if (c) return { img: c.img, at: POSES[c.pose]?.at ?? .5, kind: '' }; const h = kept('hero5_' + id); return h ? { img: h.img, at: .5, kind: 'old' } : thumb ? { img: thumb, at: .5, kind: 'small' } : null; }
+function cover(id, thumb) { const c = kept(SLOTS.cover + id); if (c) return { img: c.img, at: .5, kind: '' }; const h = kept('hero5_' + id); return h ? { img: h.img, at: .5, kind: 'old' } : thumb ? { img: thumb, at: .5, kind: 'small' } : null; }
 function picture(el, src, then) {
   if (el.__src === src) return; el.__src = src; if (!src) { el.classList.remove('in'); el.removeAttribute('src'); return; }
   el.classList.remove('in'); const n = new Image(); n.src = src;
@@ -280,7 +284,7 @@ function render() {
 let open = false, rests = false, timer = 0, moved = 0, missing = 0, tries = 0;
 function complete() {   // the pictures that are missing or old, one by one, only while nothing is moving
   clearTimeout(missing); if (!open || tries > 5) return; const x = window.__profileData(), s = here(x) && due(x.id); if (!s) return;
-  if (Date.now() - moved > 900 && !raf && !document.hidden && !moving && !P) { tries++; shoot(s); } missing = setTimeout(complete, 450);
+  if (Date.now() - moved > 900 && !raf && !document.hidden && !moving && !P) { tries++; const all = ['cover', 'dare', 'feel'].filter(k => { const r = kept(SLOTS[k] + x.id); return !r || (k === 'cover' ? r.day !== today() : Date.parse(today()) - Date.parse(r.day) >= WEEK); }); shoot(all).then(() => { if (open) missing = setTimeout(complete, 450); }); return; } missing = setTimeout(complete, 450);
 }
 function rest() {   // she can't be seen: she holds still, but never in the middle of a word or a movement
   clearTimeout(timer); if (!open) return; const a = window.__av;

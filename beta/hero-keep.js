@@ -33,7 +33,7 @@ export const ready = (async () => {
     const m = mem();
     keys.forEach((key, i) => {
       const k = String(key).slice(PREFIX.length), t = vals[i];
-      if (/^c(over|dare|feel)[12]_/.test(k)) { db('readwrite', s => s.delete(key)).catch(() => { }); return; }   // V6.19.0: pictures of V6.18, without her glow
+      if (/^c(over|dare|feel)[1-3]_/.test(k)) { db('readwrite', s => s.delete(key)).catch(() => { }); return; }   // V6.19.0: pictures of V6.18, without her glow
       if (typeof t !== 'string') return;
       const now = m.get(k);
       if (!now || day(t) > day(now)) m.set(k, t);   // keep whichever is newer
@@ -61,14 +61,14 @@ const hasToday = id => { try { const t = mem().get('hero5_' + id); return !!t &&
 function quietly() {
   try {
     const a = window.__av, id = window.__betaChar?.(), P = window.__profile, shot = window.__heroShot;
-    if (!a?.vrm || !id || !(P || shot) ) return;
-    const due = P ? (P.due(id) === 'cover' ? 'cover' : null) : hasToday(id) ? null : 'hero'; if (!due) return;   // V6.18.0: the day's cover of the relationship page. Its other pictures are taken there
+    if (!a?.vrm || !id || P || !shot) return;   // V6.22.0: her pictures are taken while the relationship page covers her (profile.js)
+    const due = hasToday(id) ? null : 'hero'; if (!due) return;
     const tk = id + due + today(), n = tries.get(tk) || 0; if (n >= 5) return;
     if (document.hidden || a.paused || a.talkTarget || a.performing || document.body.matches('.jstudio-on,.paged,.dance,.dancepick,.game,.karaoke,.kara-on,.poolgo')) return;
     if (!a.loadedAt) { a.loadedAt = Date.now(); return; }
     if (Date.now() - a.loadedAt < 8000) return;            // let her settle in first
     tries.set(tk, n + 1);
-    if (P) P.shoot(due); else shot(id);                     // makes and keeps it only if today's isn't there yet
+    shot(id);                     // makes and keeps it only if today's isn't there yet
   } catch { }
 }
 if (typeof window !== 'undefined') {

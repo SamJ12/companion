@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.22.0 · Photo Studio
+- Relationship page: 15 new poses, chosen by Sam. Six are his own from My poses, with his camera angles and faces, nine are still moments from the app's animations. A new one every day, all of them before one repeats.
+- Two sharp lamps behind her, left and right. The light follows her real 3D shape and fades where she turns away.
+- Her pictures are taken with her full textures, not the small ones a phone uses. It happens while the relationship page covers her: the originals are borrowed for a moment and given back. If the app ever dies in the middle of it, it is not tried again with that character.
+- Not measured yet: speed and memory on the phone.
+- Code: beta/cover-shot.js (new), beta/cover-poses.js, beta/cover-glow.js, beta/profile.js, beta/hero-keep.js, beta/start.js. Test: beta/tests/profile.mjs.
+- Branch: beta-v6.22.0-your-poses. To go back: V6.21.0.
+
 ## V6.21.0 · Faces
 - My poses: choose her face with one tap, 14 to pick from. They are the app's own faces (brows, lids, cheeks, mouth), so they fit every character. Each pose keeps its face, and it goes to Claude with the rest.
 - Code: beta/pose-editor.js, beta/performance.js, beta/text-motion.js. Test: beta/tests/my-poses.mjs.

@@ -29,7 +29,8 @@ import './top-pills.js?v=6104';
 import './smart-circles.js?v=6104';
 import './cloth-cover.js?v=6200';
 import './classic-boost.js?v=61308';
-import './smart-jiggle.js?v=61204';
+import './smart-jiggle.js?v=61336';
+import * as physicsCheck from './physics-check.js?v=61336';
 import './hero-keep.js?v=689';
 import './yawn.js?v=61330';
 import './text-motion.js?v=61014';
@@ -422,7 +423,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.35 · Bright Lanes';lightLanes.show();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.13.36 · Light Step';lightLanes.show();physicsCheck.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

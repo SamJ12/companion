@@ -7,8 +7,8 @@
 // still and the card isn't shown (hair and clothes move as always). start.js gives __betaAdult() and calls
 // window.__softJig.tick(avatar, dt) each frame, after her pose is set and before the hair and cloth springs run.
 import { makeSoftJiggle } from '../src/softjiggle.js?v=688';
-import { makeBodyMass } from '../src/bodymass.js?v=6120';
-import { makeFlesh } from '../src/flesh.js?v=6120';
+import { makeBodyMass } from '../src/bodymass.js?v=61336';
+import { makeFlesh } from '../src/flesh.js?v=61336';
 import { records } from './storage.js?v=535';
 
 // Settings live in memory first (shared with the engine's own settings), so a tap always takes effect, even when
@@ -120,8 +120,10 @@ function tick(a, dt) {
     vrm.scene.updateMatrixWorld(true);
   }
   if (cam) camTick(a, dt);
+  const pr = window.__jigProbe, t0 = pr ? performance.now() : 0;   // physics-check.js: which part costs what
   if (soft?.active) { try { soft.update(dt); } catch (e) { console.warn('smart jiggle', e); soft.enable(false); soft = null; } }
-  if (body?.on) { try { vrm.scene.updateMatrixWorld(true); body.update(dt); } catch (e) { console.warn('body physics', e); body.enable(false); } }
+  if (body?.on && (!pr || pr.sim)) { try { vrm.scene.updateMatrixWorld(true); body.update(dt); } catch (e) { console.warn('body physics', e); body.enable(false); } }
+  if (pr) { if (body?.U) body.U.on.value = body.on && pr.skin ? 1 : 0; pr.cpu += performance.now() - t0; pr.n++; }
 }
 
 // ---------- Wardrobe: Classic | Smart | Both, a Shake button, and each engine's own sliders
@@ -165,7 +167,7 @@ function mount() {
   sync();
 }
 if (typeof window !== 'undefined') {
-  window.__softJig = { tick, shake, available, save, openStudio, closeStudio, view: v => goView(v), get state() { return soft; }, get body() { return body; }, get why() { return why; } };
+  window.__softJig = { tick, apply, chest(on) { soft?.setPart('chest', on); }, shake, available, save, openStudio, closeStudio, view: v => goView(v), get state() { return soft; }, get body() { return body; }, get why() { return why; } };
   // the wardrobe panel is made the first time it opens; add the controls then, and refresh them on every open
   new MutationObserver(() => { mount(); const sh = document.getElementById('wardsheet'); if (sh && !sh.hidden && sh.__sjSeen !== sh.className) { sh.__sjSeen = sh.className; ensure(); sync(); } })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });

@@ -2,6 +2,13 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.36 · Light Step
+- Body physics (Body Mass and Smart Jiggle): how the result reaches her skin is meant to be lighter work for the graphics chip (not measured on a phone yet: that is what Physics check is for). It was a texture, uploaded again in the middle of every frame and read up to 24 times per point of her skin; now it's 144 plain numbers. The movement is the same, picture for picture.
+- When the phone falls under about 30 frames per second, the physics no longer asks for more and more steps per frame, which made it slower still.
+- Settings, under the version: "Physics check". In 20 seconds it switches the parts of the physics off one after the other and shows what each one costs on this phone. Everything is put back afterwards.
+- Code: src/bodymass.js, src/flesh.js, beta/smart-jiggle.js, beta/physics-check.js (new). Test: beta/tests/physics-check.mjs, tests/flesh.mjs, tests/bodymass.mjs.
+- Branch: beta-v6.13.36-light-step. To go back: V6.13.34 (or beta-v6.13.35-bright-lanes, never released on its own).
+
 ## V6.13.35 · Bright Lanes
 - Dancing game on Low: the effects Light Lanes had cut are back, drawn the cheap way. The tall light on a hit, the glow round every sparkle, the ribbon of a held note, the side rails beating with the music and cycling in Fever, the coloured combo numbers, the glow behind the score. The track is sharper too: 1.5x instead of 1x.
 - Still different from Medium on Low: the pause button isn't glass, and the combo's rainbow doesn't run by itself from 100 on.

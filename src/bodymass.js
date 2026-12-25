@@ -39,20 +39,24 @@ function softnessAt(y, z, a, apex) {
   return 1 - (1 - butt) * (1 - thigh);
 }
 
-const DECL = 'attribute vec4 aBodyI;\nattribute vec4 aBodyW;\nattribute vec4 aBodyI2;\nattribute vec4 aBodyW2;\nuniform highp sampler2D uBodyT;\nuniform float uBodyOn;\nvec3 gBodyD = vec3( 0.0 );\n';
+// What the skin needs to know is small: 48 points, 3 x 4 numbers each. V6.13.36: it goes to the shader as plain uniforms. Before,
+// it was a float texture, uploaded again in the middle of drawing every frame and read up to 24 times per vertex, which
+// phones pay for dearly. Same numbers, same movement.
+const DECL = `attribute vec4 aBodyI;\nattribute vec4 aBodyW;\nattribute vec4 aBodyI2;\nattribute vec4 aBodyW2;\nuniform highp vec4 uBody[ ${N * 3} ];\nuniform float uBodyOn;\nvec3 gBodyD = vec3( 0.0 );
+void bodyPoint( const in float w, const in float at, const in vec3 bn, inout vec3 bt ) {
+	int o = int( at + 0.5 ) * 3; vec4 a = uBody[ o ], b = uBody[ o + 1 ], c = uBody[ o + 2 ];
+	gBodyD += w * a.xyz;
+	bt += w * vec3( a.w * bn.x + b.z * bn.y + c.y * bn.z, b.x * bn.x + b.w * bn.y + c.z * bn.z, b.y * bn.x + c.x * bn.y + c.w * bn.z );
+}\n`;
 // d: where the skin goes. g: how that changes along the surface, which is what tilts the normals so the light follows.
+// The points are sorted, the strongest first, so a vertex stops at the first empty one.
 const NORMAL_CODE = `
 #ifdef USE_SKINNING
 	if ( uBodyOn > 0.0 && aBodyW.x > 0.0 ) {
 	  vec3 bn = mat3( modelMatrix ) * objectNormal, bt = vec3( 0.0 );
-	  int many = aBodyW2.x > 0.0 ? 8 : 4;   // engines that need a smoother skin attach it to 8 points
-	  for ( int i = 0; i < 8; i ++ ) {
-	    if ( i >= many ) break;
-	    float w = i < 4 ? aBodyW[ i ] : aBodyW2[ i - 4 ]; if ( w <= 0.0 ) continue;
-	    int row = int( ( i < 4 ? aBodyI[ i ] : aBodyI2[ i - 4 ] ) + 0.5 );
-	    vec4 a = texelFetch( uBodyT, ivec2( 0, row ), 0 ), b = texelFetch( uBodyT, ivec2( 1, row ), 0 ), c = texelFetch( uBodyT, ivec2( 2, row ), 0 );
-	    gBodyD += w * a.xyz;
-	    bt += w * vec3( a.w * bn.x + b.z * bn.y + c.y * bn.z, b.x * bn.x + b.w * bn.y + c.z * bn.z, b.y * bn.x + c.x * bn.y + c.w * bn.z );
+	  bodyPoint( aBodyW.x, aBodyI.x, bn, bt ); bodyPoint( aBodyW.y, aBodyI.y, bn, bt ); bodyPoint( aBodyW.z, aBodyI.z, bn, bt ); bodyPoint( aBodyW.w, aBodyI.w, bn, bt );
+	  if ( aBodyW2.x > 0.0 ) {   // engines that need a smoother skin attach it to 8 points
+	    bodyPoint( aBodyW2.x, aBodyI2.x, bn, bt ); bodyPoint( aBodyW2.y, aBodyI2.y, bn, bt ); bodyPoint( aBodyW2.z, aBodyI2.z, bn, bt ); bodyPoint( aBodyW2.w, aBodyI2.w, bn, bt );
 	  }
 	  objectNormal -= mat3( bindMatrixInverse ) * bt;
 	}
@@ -77,17 +81,17 @@ function hook(m, U) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
   const fn = function (sh, r) {
     prev?.call(this, sh, r);
-    sh.uniforms.uBodyT = U.tex; sh.uniforms.uBodyOn = U.on;
+    sh.uniforms.uBody = U.data; sh.uniforms.uBodyOn = U.on;
     const v = sh.vertexShader;
     if (v.includes('aBodyW') || !v.includes('#include <skinnormal_vertex>') || !v.includes('#include <skinning_vertex>')) return;
     sh.vertexShader = DECL + v.replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>' + NORMAL_CODE).replace('#include <skinning_vertex>', '#include <skinning_vertex>' + MOVE_CODE).replace('#include <shadowmap_vertex>', SHADOW_CODE + '#include <shadowmap_vertex>');
   };
   fn.__prev = prev; m.__bodyFn = fn;
-  m.onBeforeCompile = fn; m.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|body'; };
+  m.onBeforeCompile = fn; m.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|body2'; };
   m.needsUpdate = true;
 }
 
-// THREE: { Vector3, Matrix4, BufferAttribute, DataTexture }
+// THREE: { Vector3, Matrix4, BufferAttribute }
 export function makeBodyMass(THREE) {
   const V = THREE.Vector3;
 
@@ -211,9 +215,8 @@ export function makeBodyMass(THREE) {
       this.pairs = []; for (let i = 0; i < PER_SIDE; i++) if (nodes[i].deg < -30) this.pairs.push([i, i + PER_SIDE]);
 
       this._paint(packs, legs, axis);
-      this.tex = new THREE.DataTexture(this.data = new Float32Array(3 * N * 4), 3, N, 1023, 1015);   // RGBA, 32-bit float, like three's own bone texture
-      this.tex.needsUpdate = true;
-      this.U = { tex: { value: this.tex }, on: { value: 0 } };
+      this.data = new Float32Array(3 * N * 4);
+      this.U = { data: { value: this.data }, on: { value: 0 } };
       this.thighL = pl.clone().sub(kl).normalize().transformDirection(B.l.matrixWorld.clone().invert()); this.thighR = pr.clone().sub(kr).normalize().transformDirection(B.r.matrixWorld.clone().invert());
       this.upH = U.clone().transformDirection(B.hips.matrixWorld.clone().invert());
       this.sideH = S.clone().transformDirection(B.hips.matrixWorld.clone().invert());
@@ -255,7 +258,7 @@ export function makeBodyMass(THREE) {
     }
 
     // Two engines on one model: use the skin hookup the other one already made
-    share(o) { this.tex.dispose(); this.tex = o.tex; this.data = o.data; this.U = o.U; if (o.installed) this.installed = true; else o.installed = this.installed; this._peer = o; }
+    share(o) { this.data = o.data; this.U = o.U; if (o.installed) this.installed = true; else o.installed = this.installed; this._peer = o; }
     get ok() { return this.nodes.length > 0; }
     enable(on) { on = !!on && this.ok; if (on && !this.on) { this._attach(); this._install(); } if (on !== this.on) this.ready = false; this.on = on; if (this.U) this.U.on.value = on ? 1 : 0; }
     setSoft(v) { this.soft = clamp(v, 0, 1); }
@@ -276,7 +279,7 @@ export function makeBodyMass(THREE) {
       let jump = 0; if (this.ready) jump = Math.max(nodes[0].t.distanceTo(nodes[0].t0), nodes[PER_SIDE].t.distanceTo(nodes[PER_SIDE].t0));
       if (!this.ready || jump > .9 * this.L || dt > .4) { for (const n of nodes) { n.x.copy(n.t); n.t0.copy(n.t); n.v.set(0, 0, 0); } this.ready = true; }   // a new place, not a movement
       dt = Math.min(dt, .1);
-      const steps = Math.max(1, Math.ceil(dt * 200)), h = dt / steps, h2 = h * h, L = this.L, s = this.soft, e = this.ex;
+      const steps = Math.min(10, Math.max(1, Math.ceil(dt * 200))), h = dt / steps, h2 = h * h, L = this.L, s = this.soft, e = this.ex;
       const fm = Math.pow(2, (.5 - s) * 1.2) * (1 - .26 * e), zeta = .2 * (1.5 - s) * (1 - .4 * e);
       // a bent hip stretches the cheek: firmer
       const up = this._u || (this._u = new V()), th = this._th || (this._th = new V()), sd = this._s || (this._s = new V());
@@ -338,9 +341,8 @@ export function makeBodyMass(THREE) {
         data[o] = n.d.x; data[o + 1] = n.d.y; data[o + 2] = n.d.z;
         for (let k = 0; k < 3; k++) { const x = M[k * 3], y = M[k * 3 + 1], z = M[k * 3 + 2]; data[o + 3 + k * 3] = (x * A + y * Bq + z * C) * r; data[o + 4 + k * 3] = (x * Bq + y * D + z * Eq) * r; data[o + 5 + k * 3] = (x * C + y * Eq + z * Fq) * r; }
       }
-      this.tex.needsUpdate = true;
     }
-    dispose() { this.enable(false); this.tex?.dispose(); }
+    dispose() { this.enable(false); }
     // For tests: [{ side, row, butt, deg, cm }] how far each point is shown from her pose
     probe() { return this.nodes.map(n => ({ side: n.side, row: n.row, butt: n.butt, deg: n.deg, cm: n.d.length() * 100, d: n.d.clone() })); }
   }

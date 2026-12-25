@@ -93,7 +93,7 @@ export function makeFlesh(THREE, BodyMass) {
       this._place(t1);
       let jump = 0; if (this.ready) for (let i = 0; i < nn; i += 17) jump = Math.max(jump, Math.hypot(t1[i * 3] - t0[i * 3], t1[i * 3 + 1] - t0[i * 3 + 1], t1[i * 3 + 2] - t0[i * 3 + 2]));
       if (!this.ready || jump > .9 * L || dt > .4) { x.set(t1); t0.set(t1); v.fill(0); this.ready = true; }
-      dt = Math.min(dt, .1); const steps = Math.max(1, Math.ceil(dt * 300)), h = dt / steps, h2 = h * h;
+      dt = Math.min(dt, .1); const steps = Math.min(10, Math.max(1, Math.ceil(dt * 300))), h = dt / steps, h2 = h * h;
       for (let i = 0; i < nn * 3; i++) tv[i] = (t1[i] - t0[i]) / dt;
       // her posed shape is the shape at rest
       for (let i = 0; i < nT; i++) {

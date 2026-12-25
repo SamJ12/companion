@@ -118,8 +118,11 @@ async function open() {
   bare = solo();
   was = !!window.__av?.paused; const wear = window.__poolHost.wear(); await slide();
   unhook?.(); lighten(); if (bare) { const w = window.__poolHost.wear; window.__poolHost.wear = () => wear || w(); empty(); } mark(true);
-  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=61314';
-  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:90;background:#000;transition:opacity .5s';
+  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=61332';
+  // V6.13.32: a page that is still arriving is white for a moment on iPhones. So it stays unseen, behind the black, until it says that its own black is on screen.
+  const f = frame, show = () => { if (!f.dataset.on) { f.dataset.on = 1; f.style.opacity = 1; requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; })); } };
+  window.__poolHost.shown = show; f.addEventListener('load', () => setTimeout(show, 400));   // in case the page can't say it
+  frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:90;background:#000;color-scheme:dark;opacity:0';
   document.body.append(frame); going = false;
 }
 async function close() {

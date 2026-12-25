@@ -6,6 +6,7 @@ import { Her } from './her.js';
 import * as stance from './stance.js';
 import { play, unlock as open, sound, cut as unplug } from './sound.js';
 import { drawMeter, TRAVEL } from './meter.js';
+import { wants } from './grip.js';
 import { Talk } from './talk.js';
 import { bag } from './mind.js';
 
@@ -239,7 +240,7 @@ function moveCam(dt) {
 // from there you watch her turn, unless you pick another camera. Whatever you pick stays.
 let seat = null; const sit = (x, z, aim) => { seat = { x, z, aim }; };
 function setCine(c) { if (c === 'over' || c === 'her') c = view === 'first' ? 'watch' : null; if (c === cine) return; const scene = x => x === 'mad' || x === 'end'; if (scene(c) || scene(cine)) hard = true; cine = c; cut(c === 'watch' ? .5 : 1); }
-const viewMarks = () => document.querySelectorAll('#views button').forEach((b, i) => { const v = Object.keys(VIEWS)[i]; b.setAttribute('aria-pressed', v === view); b.classList.toggle('two', v === view && !!O.near[v]); if (v === view) $('#views').style.setProperty('--i', i); });
+const viewMarks = () => (document.body.dataset.view = view, document.querySelectorAll('#views button').forEach((b, i) => { const v = Object.keys(VIEWS)[i]; b.setAttribute('aria-pressed', v === view); b.classList.toggle('two', v === view && !!O.near[v]); if (v === view) $('#views').style.setProperty('--i', i); }));
 function setView(v) { view = O.view = v; save(); cine = phase === 'over' ? 'end' : phase === 'aim' || v !== 'first' ? null : 'watch'; cut(); viewMarks(); }
 // tapping the button you're already on: the second picture of that camera; for the free camera, back to where it started
 function again(v) { if (v === 'room') { const h = home(); h.yaw = seenO.yaw + wrapA(h.yaw - seenO.yaw); Object.assign(orbit, h); for (const k in fling) fling[k] = 0; back = 1; } else { O.near[v] = O.near[v] ? 0 : 1; save(); cut(); } viewMarks(); }
@@ -307,14 +308,14 @@ function pickBall(px, py) {
 const spread = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
 const push = (k, d, dt) => { nudge(k, d); fling[k] += (d / dt - fling[k]) * .45; };
 el.addEventListener('pointerdown', e => {
-  unlock(); fingers.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch { } lastMove = performance.now(); for (const k in fling) fling[k] = 0; if (view === 'room') { Object.assign(orbit, seenO); back = 0; }
+  unlock(); if (pull != null) return;   // the cue is drawn back: nothing else moves fingers.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch { } lastMove = performance.now(); for (const k in fling) fling[k] = 0; if (view === 'room') { Object.assign(orbit, seenO); back = 0; }
   if (fingers.size === 2) { drag = null; tap = null; turnAim = false; if (placing) { placing = false; cut(); store(); } const s = spread(); pinch = { ...s, d0: s.d, done: false }; return; } if (fingers.size > 2) return;
   drag = [e.clientX, e.clientY]; turnAim = false; tap = { x: e.clientX, y: e.clientY, t: performance.now() }; if (phase !== 'aim' || cine) return; const c = cueBall(), [x, y, z] = onScreen(c.x, BED + R, c.z), d = z < 1 ? Math.hypot(e.clientX - x, e.clientY - y) : 1e9; if (S.hand && d < 46) placing = true; else if (view === 'room' && d < 70) turnAim = true;
 });
 const letGo = e => { if (!fingers.delete(e.pointerId)) return; if (tap && e.type === 'pointerup' && !fingers.size && phase === 'aim' && !cine && performance.now() - tap.t < 380) pickBall(tap.x, tap.y); tap = null; pinch = null; if (performance.now() - lastMove > 70) for (const k in fling) fling[k] = 0; if (fingers.size) { drag = [...fingers.values()][0].slice(); return; } drag = null; turnAim = false; if (placing) { placing = false; cut(); store(); } };
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, letGo);
 el.addEventListener('pointermove', e => {
-  if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); const now = performance.now(), dt = clamp((now - lastMove) / 1000, .006, .05);
+  if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (pull != null) return; const now = performance.now(), dt = clamp((now - lastMove) / 1000, .006, .05);
   if (pinch && fingers.size > 1) {
     const s = spread(); if (view === 'room' && !cine) {      // two fingers: closer, further, and along the table
       lastMove = now; const at = ground(s.x, s.y), z = 1 - pinch.d / s.d; push('far', -orbit.far * z, dt); if (at && Math.abs(at.x) < 1.6 && Math.abs(at.z) < 1) { nudge('x', (at.x - orbit.x) * z); nudge('z', (at.z - orbit.z) * z); } const m = 2 * seenO.far * Math.tan(cam.fov * PI / 360) / innerHeight, ca = Math.cos(seenO.yaw), sa = Math.sin(seenO.yaw), mx = (s.x - pinch.x) * m, my = (s.y - pinch.y) * m; push('x', -mx * sa - my * ca, dt); push('z', mx * ca - my * sa, dt); Object.assign(pinch, s);
@@ -334,15 +335,33 @@ el.addEventListener('pointermove', e => {
   drag = [e.clientX, e.clientY];
 });
 el.addEventListener('wheel', e => { e.preventDefault(); if (cine) return; if (view === 'room') fling.far += clamp(e.deltaY, -80, 80) * .02 * orbit.far / 3; else if (Math.abs(e.deltaY) > 4 && !!O.near[view] !== e.deltaY < 0 && performance.now() - lastMove > 500) { lastMove = performance.now(); again(view); } }, { passive: false });
-const pw = $('#pow'), light = () => document.body.dataset.tone === 'light', meter = () => drawMeter(pc, O.meter, A.power, pull != null, light());
+const pw = $('#pow'), light = () => document.body.dataset.tone === 'light', meter = () => drawMeter(pc, O.meter, A.power, held != null, light());
 function power(v) { A.power = clamp(v, 0, 1); pw.setAttribute('aria-valuenow', Math.round(A.power * 100)); meter(); }
-var pull = null, from0 = null; pw.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim') return; pull = e.clientY - A.power * TRAVEL; from0 = [e.clientX, e.clientY]; pw.setPointerCapture(e.pointerId); meter(); });
-// A finger that lands on the cue but goes sideways wants to aim, not to shoot: it is handed over to the table
-const aimsInstead = e => { if (!from0) return false; const x = Math.abs(e.clientX - from0[0]), y = Math.abs(e.clientY - from0[1]); if (Math.max(x, y) < 8) return true; if (x > y * 1.1) { from0 = null; pull = null; power(0); fingers.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; tap = null; lastMove = performance.now(); turnAim = view === 'room'; try { el.setPointerCapture(e.pointerId); } catch { } return true; } from0 = null; pull = e.clientY - A.power * TRAVEL; return false; };
-pw.addEventListener('pointermove', e => { if (pull != null && !aimsInstead(e)) power((e.clientY - pull) / TRAVEL); }); pw.addEventListener('pointerup', () => { if (pull != null) { pull = null; release(); meter(); } }); pw.addEventListener('pointercancel', () => { pull = null; power(0); });
+// Taking hold of the cue. A finger that lands on it first shows what it wants (grip.js): downwards is a pull, sideways or up is
+// aiming and goes to the table, a short tap is a tap on the table. From the moment you pull, only that finger counts: the
+// table, the spin and the buttons hold still until you let go.
+var pull = null, held = null;   // held: { id, x, y, t } the finger on the cue
+const grip = on => { pw.classList.toggle('held', on); document.body.classList.toggle('pulling', on && pull != null); };
+const drop = () => { held = null; pull = null; grip(false); };
+// give the finger to the table, as if it had landed there
+const toTable = (e, from) => { drop(); power(0); fingers.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; tap = null; pinch = null; lastMove = performance.now(); if (view === 'room') { Object.assign(orbit, seenO); back = 0; } turnAim = view === 'room' && cueNear(from.x, from.y) < 70; try { el.setPointerCapture(e.pointerId); } catch { } };
+const cueNear = (x, y) => { const c = cueBall(), [a, b, z] = onScreen(c.x, BED + R, c.z); return z < 1 ? Math.hypot(x - a, y - b) : 1e9; };
+pw.addEventListener('pointerdown', e => {
+  unlock(); if (phase !== 'aim' || held) return; const at = { x: e.clientX, y: e.clientY };
+  if (S.hand && cueNear(at.x, at.y) < 46) { toTable(e, at); placing = true; return; }                             // the ball in your hand lies under it
+  if (fingers.size && performance.now() - lastMove < 250) return;                                             // you're in the middle of aiming: a second finger changes nothing
+  held = { id: e.pointerId, ...at, t: performance.now() }; pw.setPointerCapture(e.pointerId); grip(true); meter();
+});
+pw.addEventListener('pointermove', e => {
+  if (held?.id !== e.pointerId) return;
+  if (pull == null) { const w = wants(e.clientX - held.x, e.clientY - held.y); if (!w) return; if (w === 'aim') return toTable(e, held); pull = e.clientY - A.power * TRAVEL; drag = tap = pinch = null; turnAim = false; for (const k in fling) fling[k] = 0; grip(true); try { navigator.vibrate?.(8); } catch { } }
+  power((e.clientY - pull) / TRAVEL);
+});
+pw.addEventListener('pointerup', e => { if (held?.id !== e.pointerId) return; const h = held, shot = pull != null; drop(); if (shot) release(); else { power(0); if (performance.now() - h.t < 380 && h.x < innerWidth - 52 && !cine) pickBall(h.x, h.y); } meter(); });
+for (const n of ['pointercancel', 'lostpointercapture']) pw.addEventListener(n, e => { if (held?.id !== e.pointerId) return; drop(); power(0); });
 const sp = $('#spin'), spinDot = () => { sp.style.setProperty('--x', A.side); sp.style.setProperty('--y', -A.top); sp.setAttribute('aria-label', `Spin: ${Math.abs(A.side) < .1 && Math.abs(A.top) < .1 ? 'centre' : [A.top > .1 ? 'top' : A.top < -.1 ? 'bottom' : '', A.side > .1 ? 'right' : A.side < -.1 ? 'left' : ''].filter(Boolean).join(' ')}. Double tap to centre.`); };
 let sd = false; const spinTo = e => { const r = sp.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width * .34), y = (e.clientY - r.top - r.height / 2) / (r.height * .34); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } if (l < .16) x = y = 0; A.side = x; A.top = -y; spinDot(); };
-sp.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim') return; sd = true; sp.setPointerCapture(e.pointerId); spinTo(e); }); sp.addEventListener('pointermove', e => sd && spinTo(e)); for (const n of ['pointerup', 'pointercancel']) sp.addEventListener(n, () => sd = false); sp.addEventListener('dblclick', () => { A.side = A.top = 0; spinDot(); });
+sp.addEventListener('pointerdown', e => { unlock(); if (phase !== 'aim' || pull != null) return; sd = true; sp.setPointerCapture(e.pointerId); spinTo(e); }); sp.addEventListener('pointermove', e => sd && spinTo(e)); for (const n of ['pointerup', 'pointercancel']) sp.addEventListener(n, () => sd = false); sp.addEventListener('dblclick', () => { A.side = A.top = 0; spinDot(); });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') return void sheet($('#sheet').hidden && phase !== 'menu' && phase !== 'intro'); if (phase !== 'aim' || !$('#sheet').hidden) return; const k = e.key, f = e.shiftKey ? .001 : .012;
   if (document.activeElement === sp && /^Arrow/.test(k)) { A.side = clamp(A.side + (k === 'ArrowRight') * .2 - (k === 'ArrowLeft') * .2, -1, 1); A.top = clamp(A.top + (k === 'ArrowUp') * .2 - (k === 'ArrowDown') * .2, -1, 1); spinDot(); e.preventDefault(); return; }

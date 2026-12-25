@@ -2,6 +2,14 @@
 
 Newest first. Every release gets a line here, and its branch.
 
+## V6.13.32 · Steady Hand
+- Fixed: a white flash in the black before the pool table opens. The table's page stays unseen until its own black is on screen.
+- Pool, taking hold of the cue: a bigger area in every view (first person 112 px, look around 92, from above 80, close from above 74; it was 62), taller too, with a soft rail that shows where it is.
+- A finger on the cue first shows what it wants: down is a pull, also in the arc of a thumb; sideways or up is aiming; a tap goes to the ball under it.
+- While you pull, only that finger counts. The aim, the spin and the buttons hold still until you let go. Sliding back up still cancels.
+- Code: src/pool/grip.js (new), src/pool/game.js, src/pool/index.src.html, beta/pool-host.js. Test: beta/tests/pool-grip.mjs.
+- Branch: beta-v6.13.32-steady-hand. To go back: V6.13.31.
+
 ## V6.13.31 · Too Shy
 - Karaoke: a third choice next to who starts, "Too shy". She sings the whole song by herself in her own voice, with the lyrics in the middle. Nothing says whose turn it is, and she keeps the microphone. Her dance and the lights still change with the song.
 - The title says "Sung by", the credits name only her, and afterwards "Sing together" turns the same song into a duet.

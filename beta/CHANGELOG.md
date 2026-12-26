@@ -6,6 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.4 · First Step
+- "Grab and throw": from the hand on her hip she no longer comes to attention before she walks. Her weight shifts, the foot behind swings straight through into a full stride, and the hand slides off the hip into the swing of her arms. Made by the app's own engine between the pose and the recorded walk. Everything else is unchanged.
+- Code: beta/scenes.js, beta/scenes/toss.json, tools/scenes/ready.py, chase.py, walk.py. Branch: beta-v6.28.4-first-step. To go back: V6.28.3.
+
 ## V6.28.3 · Hand On Hip
 - "Grab and throw": in the pause after the throw she stands with one hand on her hip, the other arm hanging loose; before, both arms were held up stiffly. The hand comes off as her foot lifts, and that step already leads into the walk. The stop between the pose and the walk is gone.
 - Code: beta/scenes.js, beta/scenes/toss.json, tools/scenes/ready.py, chase.py. Branch: beta-v6.28.3-hand-on-hip. To go back: V6.28.2.

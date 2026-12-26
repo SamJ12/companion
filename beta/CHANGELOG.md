@@ -6,6 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.24.2 · Whole Glow
+- Fixed: pulling the relationship page down showed a hard cut again, in white and black mode. The speed work of V6.23.0 had taken the glow's own graphics layer away, and Safari paints nothing above a scrolling page without one.
+- Code: beta/profile.js. Branch: beta-v6.24.2-whole-glow. To go back: V6.24.1.
+
 ## V6.24.1 · Dark Glow
 - Relationship page, black mode: pulling it down shows her color above the edge, fading out slowly, as in white mode. Before, it turned black almost at once. White mode and the page at rest are unchanged.
 - Code: beta/profile.js. Branch: beta-v6.24.1-dark-glow. To go back: V6.24.0.

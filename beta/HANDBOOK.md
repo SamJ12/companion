@@ -186,6 +186,7 @@ One feature per release. If it turns out badly, it can be taken back without los
 | Trusted tests with Shibu for body physics | She has none | Use the physics tests, and his characters |
 | Read the graphics chip with `readRenderTargetPixelsAsync` and waited (V6.23.0) | The engine leaves its buffer attached meanwhile; every other picture taken in that moment fails | Let it go right after the call, see `lift()` in `cover-shot.js` |
 | Took a picture with more lamps than the room has | Standstill: the graphics chip makes all its programs anew | Order them ahead with `compileAsync`, see `warm()` |
+| Took `will-change` off something that reaches above the start of a scrolling page (V6.23.0) | Safari cut it off when the page was pulled down; Chrome showed nothing wrong | It needs a layer of its own, always. Only his phone can show it |
 | Left `will-change` on hidden layers | Graphics memory for nothing | Only while they move |
 | Looked at an old version from the cache | Hours lost | Change `?v=`, clear the cache |
 

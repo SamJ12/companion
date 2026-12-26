@@ -172,6 +172,9 @@ const CSS = `
 [data-tone=light] #pf{--friend:#1677e6;--crew:#d97a00;--romance:#e02249}
 .pf-top{position:relative;height:calc(var(--st) + 612px);overflow-x:clip;overflow-y:visible;touch-action:pan-y;-webkit-user-select:none;user-select:none}
 #pf-glows,#pf-nums,#pf-hers,#pf-whos{position:absolute;inset:0;isolation:isolate}#pf-hers{overflow:hidden}#pf-whos,#pf-nums{pointer-events:none}.pf-lay{position:absolute;inset:0}.pf-top.go .pf-lay{will-change:transform,opacity}
+/* the glow keeps a graphics layer of its own, always: Safari paints nothing above the start of a scrolling page that has none, and the
+   color was cut off when the page was pulled down (V6.23.0 to V6.24.1) */
+.pf-glow,.pf-glow::before{will-change:transform,opacity}
 .pf-glow{background:radial-gradient(95% 62% at 50% 36%,color-mix(in srgb,var(--her) 88%,#fff 4%),color-mix(in srgb,var(--her) 46%,#1a0c1c) 52%,transparent 100%)}
 [data-tone=light] .pf-glow{background:radial-gradient(95% 62% at 50% 36%,color-mix(in srgb,var(--her) 82%,#fff),color-mix(in srgb,var(--her) 48%,#fff) 56%,transparent 100%)}
 /* pulled down: the same color goes on above the top edge (same shape, stretched) and fades into the page */

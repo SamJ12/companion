@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.5 · Pinned
+- "Grab and throw" goes on: when she has stopped at the bed she comes at you with a fighter's full mount. A knee on the bed, the other leg swings over you, her hand turns you onto your back, her weight drops with a jolt, and she holds you down with one hand, the other one a fist beside her head. It ends there; no punches yet.
+- This part only plays for characters set to adult in the app. With any other, Shibu included, the scene ends where she stands at the bed, as before.
+- The bed has one height for everyone, so where she kneels and sits is worked out from her own size.
+- Tested with a plain figure of boxes only. Not tested: lifelike characters, any phone.
+- Code: beta/scenes.js, beta/scenes/toss.json, tools/scenes/mount.py (new). Test: beta/tests/scenes.mjs. Branch: beta-v6.28.5-pinned. To go back: V6.28.4.
+
 ## V6.28.4 · First Step
 - "Grab and throw": from the hand on her hip she no longer comes to attention before she walks. Her weight shifts, the foot behind swings straight through into a full stride, and the hand slides off the hip into the swing of her arms. Made by the app's own engine between the pose and the recorded walk. Everything else is unchanged.
 - Code: beta/scenes.js, beta/scenes/toss.json, tools/scenes/ready.py, chase.py, walk.py. Branch: beta-v6.28.4-first-step. To go back: V6.28.3.

@@ -22,7 +22,7 @@ test('the grab: whole, no jump, and the walk before it is the same walk', async 
   const n = Math.floor(a.grab * g.fps) - 5; for (let i = 0; i < n * 3; i++) assert.ok(Math.abs(a.p[i] - w.p[i]) <= 1);
 });
 test('grab and throw: whole, begins as the grab does, and the bounce dies down', async () => {
-  const f = async n => JSON.parse(await readFile(new URL('../scenes/' + n + '.json', import.meta.url))), g = await f('toss'), a = g.takes.walk, b = (await f('grab')).takes.walk; assert.equal(a.grab, b.grab); assert.ok((a.n - 1) / g.fps > a.grab + G.land);
+  const f = async n => JSON.parse(await readFile(new URL('../scenes/' + n + '.json', import.meta.url))), g = await f('toss'), a = g.takes.walk, b = (await f('grab')).takes.walk; assert.equal(a.grab, b.grab); assert.ok((a.n - 1) / g.fps > a.grab + G.land); assert.ok(a.stay > 300 && a.stay < a.n - 100);   // stay: where the scene ends for a character that isn't set to adult
   for (const k of g.bones) { const q = a.q[k]; assert.equal(q.length, a.n * 4); for (let i = 1; i < a.n; i++) { let d = 0; for (let j = 0; j < 4; j++) d += q[i * 4 + j] * q[i * 4 - 4 + j]; assert.ok(d > .8e8, k + ' ' + i); } }
   for (let x = 0; x < 6; x += .02) { assert.ok(drive(x) >= .55 && drive(x) <= 1.15); assert.ok(Math.abs(drive(x + .02) - drive(x)) < .05); } assert.ok(hop(.3) > .1 && hop(.75) < .04 && hop(2) === 0);
 });

@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.16 · Hands Off
+- Fixed: the hip shaping (since V6.28.12) also bent the front and the crotch, and pulled that area apart when the legs opened. It now does exactly nothing there: the front, the crotch and everything between the legs stay as the artist made them, in every pose.
+- The glutes, the outer hips and the back of the thighs keep their shape. It fades out softly towards the inner thighs.
+- Tested in a browser with one test character in leggings, squat and toe touch, against the original without Body shape. Not tested: Sam's characters, any phone. No speed check, as Sam asked.
+- Code: src/hipshape.js (behind), beta/hip-shape.js. Branch: beta-v6.28.16-hands-off. To go back: V6.28.15.
+
 ## V6.28.15 · Whole Skin
 - Fixed: with Body shape on, the skin tore at the shoulders, chest and neck, even standing still. My mistake in V6.28.14: each piece of a model (skin, top, sleeves, neck) was fitted by itself, so the edges where pieces meet moved apart. Pieces that shared one material could even read each other's numbers.
 - Now all pieces are fitted together as one body, and points on the same spot always move the same. The effect fades out softly towards the neck, waist and middle instead of stopping at a line.

@@ -5,7 +5,7 @@
 // this as it is.
 // Per picture this only notices a new character. The hips are measured in small steps, the shoulders in a worker; the bending itself is
 // done by the graphics chip whenever she is drawn.
-import { makeHipShape } from '../src/hipshape.js?v=62812';
+import { makeHipShape } from '../src/hipshape.js?v=62816';
 import { makeScanShoulder } from '../src/scanshoulder.js?v=62815';
 import { read, write } from './keep.js?v=61205';
 

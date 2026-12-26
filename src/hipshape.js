@@ -5,7 +5,8 @@
 // Here it is measured instead. In her rest pose every bit of skin and clothing around the hips gets one number, w: how
 // far it goes along when the leg swings (0 = stays with the pelvis, 1 = goes with the thigh). It then travels on a circle
 // around the hip joint, by its share of the angle, so it keeps its distance to the joint and stays round. Behind, the
-// bend is spread from the top of the glutes down into the hamstrings; in front it stays tight, in the groin.
+// bend is spread from the top of the glutes down into the hamstrings; the front and
+// everything between her legs is left alone (behind).
 // On top of that come the muscles: the glutes fill out and the back of the thigh tightens as the hip closes.
 //
 // All of it happens in the vertex shader, straight from the pose, read when she is drawn (so pictures of her fit too):
@@ -27,6 +28,13 @@ export function follow(x, y, z, m) {
   // behind: long and gentle, top of the glutes to the middle of the thigh
   const t = clamp((y + .62) / 1.0, 0, 1), b = 1 - t * t * t * (t * (6 * t - 15) + 10);
   return mix(f, mix(b, b * .9, inner), back);
+}
+// Where any of this may happen at all: only behind. The front, the crotch and what lies between her legs (also inside, on models that have
+// it) get exactly 0 and stay as the artist made them, in every pose. In the middle that reaches further back, up to the crease of the butt.
+export function behind(x, y, z, m) {
+  const ax = Math.abs(x), d = -z / m.back;   // d: 0 = at the hip joints, 1 = the back of the butt
+  const c = smooth(.42, .06, ax) * smooth(.2, -.04, y);   // wide and soft, or the inner thighs get a step in a squat
+  return smooth(mix(.1, .6, c), mix(.75, 1.25, c), d);
 }
 // how much the muscles push the skin out, in thigh lengths, with the hip fully bent
 export function muscle(x, y, z, m) {
@@ -146,7 +154,7 @@ export function makeHipShape(THREE) {
           if (++c % STEP === 0) yield; let l = 0, r = 0, arm = 0, tot = 0, other = 0, bits = 0;
           for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (!(w > 0)) continue; const t = kind[SI.getComponent(i, j)]; tot += w; if (t === 1) { l += w; bits |= 1 << j; } else if (t === 2) { r += w; bits |= 1 << j; } else if (t === 3) arm += w; else if (!t) other += w; }
           if (!(tot > 0) || arm > .1 * tot || other > .5 * tot) continue;
-          const x = xyz[i * 3], y = xyz[i * 3 + 1], z = xyz[i * 3 + 2], mask = smooth(-.92, -.72, y) * smooth(.6, .42, y); if (!(mask > 0)) continue;
+          const x = xyz[i * 3], y = xyz[i * 3 + 1], z = xyz[i * 3 + 2], mask = smooth(-.92, -.72, y) * smooth(.6, .42, y) * behind(x, y, z, m); if (!(mask > 0)) continue;
           const mid = smooth(-.05, .05, x), side = y > -.12 ? mid : mix(mid, l + r > 0 ? l / (l + r) : x > 0 ? 1 : 0, smooth(-.12, -.3, y)), w = follow(x, y, z, m), d = muscle(x, y, z, m);
           const wx = (follow(x + e, y, z, m) - w) / (e * L), wy = (follow(x, y + e, z, m) - w) / (e * L), wz = (follow(x, y, z + e, m) - w) / (e * L), a = i * 4;
           A[a] = w; A[a + 1] = wx * S.x + wy * U.x + wz * F.x; A[a + 2] = wx * S.y + wy * U.y + wz * F.y; A[a + 3] = wx * S.z + wy * U.z + wz * F.z;

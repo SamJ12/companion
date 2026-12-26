@@ -32,6 +32,11 @@ if r.get('poses'):
     try: poses = [pose(p) for p in r['poses']]
     except (KeyError, TypeError, ValueError): sys.exit('Broken poses')
     if len(poses) != 2: sys.exit('Broken poses')
+keys = None   # a scene: positions she passes through at given seconds (tools/scenes/keys.py)
+if r.get('keys'):
+    try: keys = [{'t': numbers([k['t']], 1, 10)[0], **pose(k)} for k in r['keys']][:16]
+    except (KeyError, TypeError, ValueError): sys.exit('Broken keys')
+    if any(b['t'] - a['t'] < 0.2 for a, b in zip(keys, keys[1:])) or keys[0]['t'] < 0: sys.exit('Keys too close')
 if len(prompt) < 3 and not poses: sys.exit('Empty prompt')
 # the model learned from captions that start with "A person ..."
 prompt = re.sub(r'^(please\s+)?(she|he|they|you|her|him|the (girl|woman|character|companion))\b(\s+(should|is|are))?', 'A person', prompt, flags=re.I)
@@ -40,5 +45,5 @@ try: seconds = min(10.0, max(2.0, float(r.get('seconds', 4))))
 except (TypeError, ValueError): seconds = 4.0
 try: seed = int(r.get('seed', 42)) % 2**31
 except (TypeError, ValueError): seed = 42
-json.dump({'id': rid, 'prompt': prompt, 'seconds': seconds, 'seed': seed, 'poses': poses, 'travel': r.get('travel') is True}, open('request.json', 'w'))
+json.dump({'id': rid, 'prompt': prompt, 'seconds': seconds, 'seed': seed, 'poses': poses, 'keys': keys, 'travel': r.get('travel') is True}, open('request.json', 'w'))
 with open(os.environ['GITHUB_OUTPUT'], 'a') as f: f.write(f'id={rid}\n')

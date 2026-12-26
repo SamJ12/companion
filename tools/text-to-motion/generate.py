@@ -57,8 +57,9 @@ def pin(track, target, at_end, frames):
     return (R.from_rotvec(w[:, None] * off) * a).as_quat()
 
 
-def to_clip(name, prompt, G, J, names, rest, poses=None, travel=False):
+def to_clip(name, prompt, G, J, names, rest, poses=None, travel=False, given=False):
     """G: global rotations [T, joints, 3, 3], J: joint positions [T, joints, 3], rest: T-pose joints (hips at 0).
+    given: she passes through positions that already say where she is and faces (keys).
     travel: nothing is trimmed and she really goes where the motion takes her (for scenes, see beta/scenes.js)."""
     import numpy as np
     from scipy.spatial.transform import Rotation as R
@@ -68,7 +69,7 @@ def to_clip(name, prompt, G, J, names, rest, poses=None, travel=False):
         G, J = G[a:b], J[a:b]
     # she faces the camera: take out the overall heading of the first half second
     f = G[:FPS // 2, ix['Hips'], :, 2].mean(0)
-    Y = R.from_euler('y', 0 if poses else -np.arctan2(f[0], f[2]))   # given poses already say where she faces
+    Y = R.from_euler('y', 0 if poses or given else -np.arctan2(f[0], f[2]))   # given poses already say where she faces
     W = {b: Y * R.from_matrix(G[:, ix[src]]) for b, (src, _) in BONES.items()}
     T = np.arange(len(G)) / FPS
     t = [round(float(x), 4) for x in T]
@@ -88,7 +89,8 @@ def to_clip(name, prompt, G, J, names, rest, poses=None, travel=False):
     p = Y.apply(J[:, ix['Hips']] - J[0, ix['Hips']] * [1, 0, 1])
     drift = np.stack([p[np.abs(T - x) <= 0.75].mean(0) for x in T])
     v = np.stack([(p[:, 0] - drift[:, 0]) / stand, (J[:, ix['Hips'], 1] - ground) / stand, (p[:, 2] - drift[:, 2]) / stand], 1)
-    if travel and not poses: v[:, [0, 2]] = p[:, [0, 2]] / stand
+    if given: v = (J[:, ix['Hips']] - [0, FLOOR, 0]) / stand
+    elif travel and not poses: v[:, [0, 2]] = p[:, [0, 2]] / stand
     if poses:   # she really moves from the first spot to the last one
         v = (J[:, ix['Hips']] - [0, FLOOR, 0]) / stand
         v = pin(pin(v, poses[0]['p'], False, PIN(len(v))), poses[1]['p'], True, PIN(len(v)))
@@ -112,14 +114,21 @@ def make(model, q, steps=50, hold=5):
     import torch
     from kimodo.skeleton import batch_rigid_transform
     t = time.time(); torch.manual_seed(q['seed'])
-    n, sk, poses = round(q['seconds'] * FPS), model.output_skeleton, q.get('poses')
+    n, sk, poses, keys = round(q['seconds'] * FPS), model.output_skeleton, q.get('poses'), q.get('keys')
     rest, names = (sk.neutral_joints - sk.neutral_joints[sk.root_idx]).numpy(), list(sk.bone_order_names)
     more = {}
-    if poses:
+    if poses or keys:
         from kimodo.constraints import FullBodyConstraintSet
         from kimodo.motion_rep.feature_utils import compute_heading_angle
         frames = list(range(hold)) + list(range(n - hold, n))
-        c = FullBodyConstraintSet.from_dict(model.skeleton, pose_constraint([poses[0]] * hold + [poses[1]] * hold, frames, names, rest))
+        given = [poses[0]] * hold + [poses[1]] * hold if poses else []
+        if keys:   # one picture each, only the first and the last are held: she moves through them and doesn't stop
+            at = {}
+            for i, k in enumerate(keys):
+                f = min(n - 1, round(k['t'] * FPS))
+                for d in range(3 if i in (0, len(keys) - 1) else 1): at[max(0, min(n - 1, f + (d if i == 0 else -d)))] = k
+            frames, given = sorted(at), [at[f] for f in sorted(at)]
+        c = FullBodyConstraintSet.from_dict(model.skeleton, pose_constraint(given, frames, names, rest))
         for k in ('global_joints_positions', 'global_joints_rots', 'smooth_root_2d', 'root_y_pos', 'global_root_heading'): setattr(c, k, getattr(c, k).float())
         more = {'constraint_lst': [c], 'first_heading_angle': compute_heading_angle(c.global_joints_positions[None], model.skeleton)[0, 0]}
     with torch.inference_mode():
@@ -128,7 +137,7 @@ def make(model, q, steps=50, hold=5):
     print(f"generated {q['seconds']}s of motion in {time.time() - t:.0f}s", flush=True)
     rot, J = out['local_rot_mats'][0].clone(), out['posed_joints'][0].clone()
     _, G = batch_rigid_transform(rot, sk.neutral_joints[None].expand(len(rot), -1, -1), sk.joint_parents, sk.root_idx)
-    return to_clip(q['id'], q['prompt'], G.numpy(), J.numpy(), names, rest, poses, bool(q.get('travel')))
+    return to_clip(q['id'], q['prompt'], G.numpy(), J.numpy(), names, rest, poses, bool(q.get('travel') or keys), bool(keys))
 
 
 def main():

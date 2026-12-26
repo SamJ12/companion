@@ -217,6 +217,9 @@ const CSS = `
 .pfo-roll{flex:1;display:flex;align-items:center;gap:16px;margin:0 -22px;padding:18px 44px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.pfo-roll::-webkit-scrollbar{display:none}
 .pfo-roll .pf-print{position:relative;flex:0 0 100%;height:min(500px,64vh);scroll-snap-align:center;border-radius:26px;padding:12px 12px 0}.pfo-roll .pf-print>i{height:calc(100% - 104px);border-radius:16px}.pfo-roll .pf-print em{font-size:44px;padding:26px}
 .pfo-cap{position:absolute;inset:auto 24px 0;height:100px;display:grid;align-content:center;font:500 24px/1.05 Caveat,cursive}.pfo-cap b{font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pfo-cap small{font:400 13px/1.7 Inter,system-ui,sans-serif;color:#66616f}
+[data-tone=light] #pfo{color:#17131d;background:radial-gradient(90% 50% at 50% 32%,color-mix(in srgb,var(--c) 34%,#fff),#f6f4f8 78%)}[data-tone=light] .pfo-x svg{stroke:#17131d}
+[data-tone=light] .pfo-steps div{color:#6b6575}[data-tone=light] .pfo-steps .on{color:#17131d}[data-tone=light] .pfo-steps i{background:linear-gradient(90deg,var(--c) var(--w),rgba(20,14,30,.13) 0)}
+[data-tone=light] .pfo-next{border-color:rgba(20,14,30,.13)}[data-tone=light] .pfo-next span{color:#5c5666}[data-tone=light] #pfo .pf-go{background:#17131d;color:#fff!important}
 @media(prefers-reduced-motion:reduce){#pf *,#pfo *{transition:none!important}}`;
 
 const ARROW = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;

@@ -6,6 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.22.2 · Soft Top
+- Relationship page: pulling it down no longer shows a hard edge. Her color goes on above the top and fades into the page. Nothing else changed.
+- Code: beta/profile.js. Branch: beta-v6.22.2-soft-top. To go back: V6.22.1.
+
 ## V6.22.1 · White Inside
 - White mode: opening Friendship, Partner in crime, Romance or the Moments up close is light now too. It stayed black before.
 - Code: beta/profile.js. Branch: beta-v6.22.1-white-inside. To go back: V6.22.0.

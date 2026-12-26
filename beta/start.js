@@ -37,7 +37,7 @@ import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6150';
 window.__noteCore = noteCore; window.__again = again; smoothTaps();
 import * as physicsCheck from './physics-check.js?v=6172';
 import './hero-keep.js?v=6220';
-import './profile.js?v=6221';
+import './profile.js?v=6222';
 import './yawn.js?v=61330';
 import './text-motion.js?v=6220';
 import './pool-host.js?v=6161';
@@ -81,7 +81,7 @@ async function launch() {
   // ...and how her pictures are framed and finished can be set for one shot (avatar.shotFrame)
   replace('b=p.y+.3*y,x=v.y-.02*y', 'b=p.y+(this.shotFrame?.top??.3)*y,x=v.y-(this.shotFrame?.low??.02)*y');
   replace('of[[0,0,t*.14,0],[t,0,t*.86,0],[0,0,0,n*.1],[0,n,0,n*.9]])', 'of this.shotFrame?.edges(t,n)||[[0,0,t*.14,0],[t,0,t*.86,0],[0,0,0,n*.1],[0,n,0,n*.9]])');
-  // V6.22.1: her photographer (cover-shot.js) brings an angle of its own, the face's muscles, and reads how her surface is turned
+  // V6.22.2: her photographer (cover-shot.js) brings an angle of its own, the face's muscles, and reads how her surface is turned
   replace('m.lookAt(S);let R=this.gaze.position.clone();this.gaze.position.copy(m.position)','m.lookAt(S);this.shotFrame?.camera?.(m);let R=this.gaze.position.clone();this.gaze.position.copy(this.shotFrame?.eyes||m.position)');
   replace('z.render(this.scene,m),z.setRenderTarget(null)','(this.shotFrame?.around||(f=>f()))(()=>z.render(this.scene,m)),this.shotFrame?.light?.(z,this.scene,m,li,Zi),z.setRenderTarget(null)');
   replace('ne.globalAlpha=.55', 'ne.globalAlpha=this.shotFrame?.finish?0:.55');
@@ -452,7 +452,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.22.1 · White Inside';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.22.2 · Soft Top';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

@@ -154,13 +154,16 @@ const CSS = `
 #sh-bond.pf .sbody{padding:0 0 calc(var(--sb) + 112px);gap:0;-webkit-mask-image:none;mask-image:none}
 #sh-bond.pf .sbody>:not(#pf){display:none!important}
 #sh-bond.pf .x{top:calc(var(--st) + 12px);right:14px;width:40px;height:40px;background:rgba(10,6,14,.42);color:#fff}
-#pf{--friend:#4ba3ff;--crew:#ffb01f;--romance:#ff4d6d;color:var(--ink);letter-spacing:-.01em;overflow:clip;flex:none}
+#pf{--friend:#4ba3ff;--crew:#ffb01f;--romance:#ff4d6d;color:var(--ink);letter-spacing:-.01em;overflow-x:clip;overflow-y:visible;flex:none}
 #pf button{color:inherit;text-align:inherit}#pf :is(h1,h2,h3,p,dl,dd){margin:0;padding:0}#pf h2{font-size:32px;line-height:1.06;font-weight:700;letter-spacing:-.05em;text-wrap:balance}
 [data-tone=light] #pf{--friend:#1677e6;--crew:#d97a00;--romance:#e02249}
-.pf-top{position:relative;height:calc(var(--st) + 612px);overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none}
-#pf-glows,#pf-nums,#pf-hers,#pf-whos{position:absolute;inset:0;isolation:isolate}#pf-hers,#pf-glows{overflow:hidden}#pf-whos,#pf-nums{pointer-events:none}.pf-lay{position:absolute;inset:0;will-change:transform,opacity}
+.pf-top{position:relative;height:calc(var(--st) + 612px);overflow-x:clip;overflow-y:visible;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+#pf-glows,#pf-nums,#pf-hers,#pf-whos{position:absolute;inset:0;isolation:isolate}#pf-hers{overflow:hidden}#pf-whos,#pf-nums{pointer-events:none}.pf-lay{position:absolute;inset:0;will-change:transform,opacity}
 .pf-glow{background:radial-gradient(95% 62% at 50% 36%,color-mix(in srgb,var(--her) 88%,#fff 4%),color-mix(in srgb,var(--her) 46%,#1a0c1c) 52%,transparent 100%)}
 [data-tone=light] .pf-glow{background:radial-gradient(95% 62% at 50% 36%,color-mix(in srgb,var(--her) 82%,#fff),color-mix(in srgb,var(--her) 48%,#fff) 56%,transparent 100%)}
+/* pulled down: the same color goes on above the top edge (same shape, stretched) and fades into the page */
+.pf-glow::before{content:"";position:absolute;inset:-160px 0 auto;height:160px;transform:scaleY(2.4);transform-origin:50% 100%;background:radial-gradient(95% calc((var(--st) + 612px)*.62) at 50% calc(100% + (var(--st) + 612px)*.36),color-mix(in srgb,var(--her) 88%,#fff 4%),color-mix(in srgb,var(--her) 46%,#1a0c1c) 52%,transparent 100%)}
+[data-tone=light] .pf-glow::before{background:radial-gradient(95% calc((var(--st) + 612px)*.62) at 50% calc(100% + (var(--st) + 612px)*.36),color-mix(in srgb,var(--her) 82%,#fff),color-mix(in srgb,var(--her) 48%,#fff) 56%,transparent 100%)}
 .pf-num{inset:calc(var(--st) + 2px) -6px auto auto;line-height:.78;font-weight:700;font-size:clamp(350px,102vw,430px);letter-spacing:-.07em;padding:24px 22px 24px 0;color:transparent;background:linear-gradient(#fff 22%,color-mix(in srgb,var(--her) 60%,#fff) 92%);-webkit-background-clip:text;background-clip:text}
 .pf-num.two{font-size:clamp(250px,72vw,310px)}
 .pf-her{inset:calc(var(--st) + 26px) auto auto calc(50% - 24px - var(--at,.5)*536px);width:536px;height:536px;-webkit-mask-image:linear-gradient(#000 68%,transparent 92%);mask-image:linear-gradient(#000 68%,transparent 92%)}.pf-her img{display:block;width:100%;height:100%;opacity:0;transition:opacity .45s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;pointer-events:none}.pf-her img.in{opacity:1}

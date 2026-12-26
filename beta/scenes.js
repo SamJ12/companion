@@ -29,7 +29,6 @@ const SHAPES = {
   tight: { c: [[36, 52, 29], [43, 57, 32], [49, 60, 33], [54, 62, 34]], s: [7, 1, -4, -9], t: [[.52, -.62, .58], [.76, -.63, .18], [.76, -.63, -.14]] },
   burst: { c: [[-13, 1, 0], [-10, 3, 1], [-7, 6, 3], [-3, 10, 5]], s: [20, 5, -13, -31], t: [[.14, -.10, .98], [.30, -.06, .95], [.42, 0, .91]] },
   trail: { c: [[4, 18, 10], [12, 27, 15], [21, 36, 20], [30, 44, 24]], s: [10, 2, -7, -17], t: [[.50, -.34, .79], [.68, -.32, .66], [.80, -.22, .56]] },
-  ready: { c: [[26, 40, 20], [32, 46, 24], [38, 51, 27], [43, 55, 29]], s: [6, 1, -3, -8], t: [[.70, -.46, .55], [.82, -.46, .33], [.86, -.44, .10]] },
   silk: { c: [[6, 12, 6], [13, 20, 10], [22, 28, 14], [31, 35, 18]], s: [8, 2, -5, -14], t: [[.62, -.38, .69], [.80, -.34, .50], [.88, -.20, .43]] },
   hip: { c: [[8, 20, 10], [12, 24, 12], [17, 29, 14], [23, 33, 16]], s: [9, 2, -4, -12], t: [[.30, -.52, .80], [.40, -.60, .69], [.46, -.62, .63]] },
 };
@@ -154,7 +153,7 @@ export function mount(A, room) {
   }
   function walk(dt) {
     if (!S.n) {
-      const h = A.vrm.humanoid, N = {}; for (const b of S.film.bones) N[b] = h.getNormalizedBoneNode(b); const take = S.film.takes.walk, T = take.grab, hands = T ? SIDES.map((x, i) => ({ side: i ? -1 : 1, ...digits(b => h.getNormalizedBoneNode(b), x), curves: fingerCurves([...(i ? RIGHT : LEFT).filter(k => k[0] === 'T' && !(take.ready && k[1] > 4.5)), ...(take.ready ? [['T', take.ready - .1, 'ready', -1], ['T', take.go - .7, 'ready', 0], ['T', take.go + .1, 'silk', 1]] : [])], T, 99) })) : [], nodes = [...Object.values(N), ...hands.flatMap(x => [...x.bones.flat(), ...x.thumb])].filter(Boolean);
+      const h = A.vrm.humanoid, N = {}; for (const b of S.film.bones) N[b] = h.getNormalizedBoneNode(b); const take = S.film.takes.walk, T = take.grab, hands = T ? SIDES.map((x, i) => ({ side: i ? -1 : 1, ...digits(b => h.getNormalizedBoneNode(b), x), curves: fingerCurves([...(i ? RIGHT : LEFT).filter(k => k[0] === 'T' && !(take.ready && k[1] > 4.5)), ...(take.ready ? [['T', take.ready - .25, 'fan', 1], ['T', take.ready + .15, i ? 'hip' : 'rest', -1], ['T', take.go - .85, i ? 'hip' : 'rest', 0], ['T', take.go - .3, 'silk', 1]] : [])], T, 99) })) : [], nodes = [...Object.values(N), ...hands.flatMap(x => [...x.bones.flat(), ...x.thumb])].filter(Boolean);
       S.T = T; S.hands = hands; S.k = A.headY / 1.4; S.zero = T ? take.p[Math.round(take.meet * S.film.fps) * 3 + 2] / 1e4 : take.p[take.n * 3 - 1] / 1e4; Object.assign(S, { n: N, take, u: A.hipsWorldH, stride: 1, dur: (take.n - 1) / S.film.fps, came: T || (take.n - 1) / S.film.fps, far: (S.zero - take.p[2] / 1e4) * A.hipsWorldH, floor: A.vrm.scene.getWorldPosition(new V()).y, saved: nodes.map(n => [n, new Q(), n === N.hips ? new V() : null]) });
       // once, before the picture opens: her legs aren't the recording's legs, so see how far the standing foot carries her on this body
       const toe = SIDES.map(x => N[x + 'Toes'] || N[x + 'Foot']); save(); let run = 0, went = 0, last = null; for (let c = take.cue[0]; c < take.cue[1]; c += 1 / 60) { step(c, 0); N.hips.updateWorldMatrix(true, true); const y = toe.map(n => n.getWorldPosition(v[0]).y), z = toe.map(n => n.getWorldPosition(v[0]).z - hips.z), lo = y[0] < y[1] ? 0 : 1; if (last && last.lo === lo) { run += last.z[lo] - z[lo]; went += hips.z - last.h; } last = { z, lo, h: hips.z }; } if (went > 0) S.stride = clamp(run / went, .85, 1.15);
@@ -242,7 +241,7 @@ export function mount(A, room) {
   async function play(name = style, scene = 'throw') {
     if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true };
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
-    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6282', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
+    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6283', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
     try { const film = files[scene] = (await got)[0]; if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
     if (S !== me || A.vrm !== me.home) { if (S === me) close(true); return false; }
     try { if (A.performing) A.stopPerform(); A.kickCam = A.grabCam = A.closeCam = null; } catch { } S.lift = [A.liftT || 0, A.zoomT || 1]; A.setLift(0, 1); S.near = A.camera.near; S.frame = A.framing; if (!A.isOnIdle) A.backToIdle?.(.1); A.performing = 'fp_scene'; rewind(); S.off = false; A.camHook = hook;

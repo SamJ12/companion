@@ -13,10 +13,16 @@ for b in rq:
     for i in range(1,len(rp)):
         if rq[b][i]@rq[b][i-1]<0: rq[b][i]*=-1
     v=soft(rq[b],2 if 'Toes' in b or 'Foot' in b else 1); rq[b]=v/np.linalg.norm(v,axis=1,keepdims=True)
+# her hand really lies on her hip and the other one hangs straight, as in the key poses
+T=np.arange(len(rp))/FPS; st=lambda a,b:(lambda x:x*x*(3-2*x))(np.clip((T-a)/(b-a),0,1)); hold=[k for k in keys()[0] if 1<k[0]<2.7][1][1]; w=st(.70,1.15)*(1-st(2.60,3.0))
+for b in('rightShoulder','rightUpperArm','rightLowerArm','rightHand','leftHand'):
+    have=R.from_quat(rq[b]); rq[b]=(have*R.from_rotvec((have.inv()*R.from_quat(np.repeat(hold[b][None],len(rp),0))).as_rotvec()*w[:,None])).as_quat()
+    for i in range(1,len(rp)):
+        if rq[b][i]@rq[b][i-1]<0: rq[b][i]*=-1
 rp=soft(rp)+O; f1=6; b1=6; a1=i0+b1; J=fade((q,p),(rq,rp),a1,b1,f1); print('engine off by, cm',np.round((p[a1]-rp[b1])*H*100,1))
 wq,wp,wc=build('walk',1.0,.5); Y=E('y',YAW); wq=dict(wq); wq['hips']=(Y*R.from_quat(wq['hips'])).as_quat(); wp=Y.apply(wp)
-f2=7; a2=i0+round(3.45*FPS)-f2+1; b2=2; _,P=fk({k:v[a2+f2:a2+f2+1] for k,v in J[0].items()},J[1][a2+f2:a2+f2+1]); _,PW=fk({k:v[b2+f2:b2+f2+1] for k,v in wq.items()},wp[b2+f2:b2+f2+1]); wp=wp+(P['rightToes'][0]-PW['rightToes'][0])*[1,0,1]
-q,p=fade(J,(wq,wp),a2,b2,f2); n=len(p); end=a2+f2+4
+f2=7; a2=i0+round(END*FPS)-f2+1; b2=K-f2+1; _,P=fk({k:v[a2+f2:a2+f2+1] for k,v in J[0].items()},J[1][a2+f2:a2+f2+1]); _,PW=fk({k:v[b2+f2:b2+f2+1] for k,v in wq.items()},wp[b2+f2:b2+f2+1]); wp=wp+(P['rightToes'][0]-PW['rightToes'][0])*[1,0,1]
+q,p=fade(J,(wq,wp),a2,b2,f2); n=len(p); end=a2+f2+1
 for s in('left','right'):
     _,P=fk(q,p); t=P[s+'Toes']; v=np.linalg.norm(np.gradient(t[:,[0,2]],axis=0),axis=1)*FPS*H; still=(v<.28)&(t[:,1]*H<.058); run=[]; i=a1-8
     for j in range(1,n-1):

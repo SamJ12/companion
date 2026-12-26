@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.15 · Whole Skin
+- Fixed: with Body shape on, the skin tore at the shoulders, chest and neck, even standing still. My mistake in V6.28.14: each piece of a model (skin, top, sleeves, neck) was fitted by itself, so the edges where pieces meet moved apart. Pieces that shared one material could even read each other's numbers.
+- Now all pieces are fitted together as one body, and points on the same spot always move the same. The effect fades out softly towards the neck, waist and middle instead of stopping at a line.
+- Characters whose pieces only know their own few bones now get the shoulders too (before: "no skin around her shoulders").
+- Tested in a browser with one test character built in four ways (whole, cut in 12 pieces, pieces with separate skeletons, pieces sharing one material) and a badly rigged one, at rest and with arms front and up: no tears. No speed check, as Sam asked. Not tested: Sam's characters, any phone.
+- Code: src/shoulder-fit.js, src/scanshoulder.js, src/shoulder-worker.js, beta/shoulder/worker.js. Branch: beta-v6.28.15-whole-skin. To go back: V6.28.13 (without shoulders).
+
 ## V6.28.14 · Body Shape
 - Shoulders: when her arms move, shoulders, armpits and upper back now follow real bodies. Twist runs down the upper arm instead of wringing the shoulder, the collarbone lifts with the arm, and the arm turns around the right place even when the model's own joint is off.
 - The shapes come from Meta's Momentum Human Rig (Apache 2.0), learned from body scans, and are fitted to each character by itself. The fitting runs on a second core for some seconds after she loads; until then she moves as before.

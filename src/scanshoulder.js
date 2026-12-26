@@ -8,13 +8,13 @@
 // Her own skeleton is corrected too (pose): the collarbone lifts with the arm, and the arm turns around the place where the joint belongs. It
 // is done right after her pose is copied to her bones (humanoid.update), so pictures of her, props and physics all see the same arm. Where a
 // hand has to stay where the animation put it (at her face, on the microphone, in the first person scenes), the elbow makes up for the lift.
-import { makeCore, clamp, smooth } from './shoulder-core.js?v=62814';
+import { makeCore, clamp, smooth } from './shoulder-core.js?v=62815';
 const under = (b, top) => { for (let p = b; p; p = p.parent) if (p === top) return true; return false; };
 const inChain = (fn, want) => { for (let f = fn, i = 0; f && i < 12; f = f.__prev, i++) if (f === want) return true; return false; };
 
 const shader = K => {
   const Q4 = K / 4, REC = 4 + 2 * K;
-  return { pars: `attribute vec4 aArm;\nuniform highp sampler2D tArm;\nuniform mat4 uArmF;\nuniform mat4 uArmFi;\nuniform vec4 uArmB[ 42 ];\nuniform vec4 uArmC[ ${2 * Q4} ];\nuniform float uArmOn;\nuniform float uArmChest;
+  return { pars: `attribute vec4 aArm;\nuniform highp sampler2D tArm;\nuniform mat4 uArmF;\nuniform mat4 uArmFi;\nuniform vec4 uArmB[ 42 ];\nuniform vec4 uArmC[ ${2 * Q4} ];\nuniform float uArmOn;\nuniform mat4 uArmChest;
 vec3 armTexel( const in int i ) { return texelFetch( tArm, ivec2( i % 2048, i / 2048 ), 0 ).xyz; }
 // what one shoulder adds to a point p and to the way n it faces, in her own frame. s: 0 left, 1 right (mirrored)
 void armSide( const in float rec, const in int s, const in vec3 p, const in vec3 n, inout vec3 dp, inout vec3 dn ) {
@@ -30,7 +30,7 @@ void armSide( const in float rec, const in int s, const in vec3 p, const in vec3
 #ifdef USE_SKINNING
 mat4 armTrunk( const in mat4 x, const in mat4 y, const in mat4 z, const in mat4 w ) {   // without arms and collarbones: their share goes to the chest
 	vec4 k = skinWeight * ( 1.0 - mod( floor( aArm.w / vec4( 1.0, 2.0, 4.0, 8.0 ) + 0.01 ), 2.0 ) );
-	return k.x * x + k.y * y + k.z * z + k.w * w + ( 1.0 - k.x - k.y - k.z - k.w ) * getBoneMatrix( uArmChest );
+	return k.x * x + k.y * y + k.z * z + k.w * w + ( 1.0 - k.x - k.y - k.z - k.w ) * uArmChest;
 }
 #endif\n`, normal: `
 #ifdef USE_SKINNING
@@ -71,18 +71,18 @@ export function makeScanShoulder(T, coreJson, urls) {
       this._collect(); if (!this.packs.length) this.why = 'no skin around her shoulders';
     }
     get ok() { return !this.why; }
+    // All pieces she is made of. A piece often knows only the bones it uses itself, so where a joint sits at rest is asked of all of them
     _collect() {
-      const { B } = this, by = new Map(); this.packs = [];
-      this.vrm.scene.traverse(o => {
-        const g = o.geometry, A = g?.attributes; if (!o.isSkinnedMesh || !A?.skinWeight || !A.normal) return; if (by.has(A.position)) { by.get(A.position).by.push(o); return; }
-        const sk = o.skeleton, at = b => b ? sk.bones.indexOf(b) : -1; if (at(B.hips) < 0 || B.arms.some(a => at(a.arm) < 0 || at(a.low) < 0)) return; let top = B.arms[0].top; while (top && at(top) < 0) top = top.parent; if (!top) return;
-        const bi = o.bindMatrix.clone().invert(), place = b => new V().setFromMatrixPosition(sk.boneInverses[at(b)].clone().invert()).applyMatrix4(bi).toArray();
-        const k = { by: [o], sk, chest: at(top), kind: Uint8Array.from(sk.bones, b => !b ? 9 : under(b, B.head) ? 8 : under(b, B.arms[0].arm) ? 1 : under(b, B.arms[1].arm) ? 2 : B.arms.some(a => a.clav && under(b, a.clav)) ? 3 : 0), J: B.arms.map(a => place(a.arm)), E: B.arms.map(a => place(a.low)), C: B.arms.map(a => a.clav && at(a.clav) >= 0 ? place(a.clav) : null), hip: place(B.hips), bind: o.bindMatrix };
-        by.set(A.position, k); this.packs.push(k);
-      });
-      const of = new Map(); this.packs = this.packs.filter(k => k.by.every(o => [].concat(o.material).every(m => !m || (of.has(m) ? of.get(m) === k : of.set(m, k)))) || (k.shared = true));
-      // meshes that share one material share its numbers, which works when they were bound alike
-      for (const k of this.packs) { const first = [].concat(k.by[0].material).map(m => of.get(m)).find(Boolean) || k; k.U = first.U || (first.U = { tArm: { value: null }, uArmF: { value: new M4() }, uArmFi: { value: new M4() }, uArmB: { value: this.mats || (this.mats = new Float32Array(168)) }, uArmC: { value: this.coefs || (this.coefs = new Float32Array(2 * K)) }, uArmOn: this.gate || (this.gate = { value: 0 }), uArmChest: { value: k.chest } }); }
+      const { B } = this, by = new Map(), rest = new Map(); this.packs = []; const all = []; this.vrm.scene.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.geometry?.attributes?.skinWeight && o.geometry.attributes.normal) all.push(o); });
+      for (const o of all) o.skeleton.bones.forEach((b, i) => { if (b && !rest.has(b)) rest.set(b, o.skeleton.boneInverses[i]); });
+      let top = B.arms[0].top; while (top && !rest.has(top)) top = top.parent; if (!top || !rest.has(B.hips) || B.arms.some(a => !rest.has(a.arm) || !rest.has(a.low))) return; this.chest = top; this.rest = rest;
+      for (const o of all) {
+        const g = o.geometry, key = g.attributes.position; if (by.has(key)) { by.get(key).by.push(o); continue; }
+        const sk = o.skeleton, bi = o.bindMatrix.clone().invert(), place = b => new V().setFromMatrixPosition(rest.get(b).clone().invert()).applyMatrix4(bi).toArray();
+        const k = { by: [o], sk, kind: Uint8Array.from(sk.bones, b => !b ? 9 : under(b, B.head) ? 8 : under(b, B.arms[0].arm) ? 1 : under(b, B.arms[1].arm) ? 2 : B.arms.some(a => a.clav && under(b, a.clav)) ? 3 : 0), J: B.arms.map(a => place(a.arm)), E: B.arms.map(a => place(a.low)), C: B.arms.map(a => a.clav && rest.has(a.clav) ? place(a.clav) : null), hip: place(B.hips), bind: o.bindMatrix };
+        by.set(key, k); this.packs.push(k);
+      }
+      this.mats = new Float32Array(168); this.coefs = new Float32Array(2 * K); this.gate = { value: 0 };
     }
     enable(on) {
       on = !!on && this.ok; if (on) this._start(); this.on = on; if (this.gate) this.gate.value = on && this.done ? 1 : 0;
@@ -95,16 +95,19 @@ export function makeScanShoulder(T, coreJson, urls) {
       ask(parts).then(out => { if (!out) { this.why = 'no skin around her shoulders'; return; } this._take(out); }).catch(e => { console.warn('shoulders', e); this.why = 'fit failed'; });
     }
     _take(out) {
-      this.sides = out.sides.map(s => ({ g: s.g, J: new V(...s.J), C: new V(...s.C), L: s.L, GB: new Q(...s.GB), off: s.off })); let main = null; this.count = 0;
+      this.sides = out.sides.map(s => ({ g: s.g, J: new V(...s.J), C: new V(...s.C), L: s.L, GB: new Q(...s.GB), off: s.off })); let main = null;
+      const tex = out.tex && new T.DataTexture(out.tex, 2048, out.height, 1023, 1016), spaces = [], of = new Map(), me = this; if (!tex) { this.why = 'no skin around her shoulders'; return; } tex.needsUpdate = true; this.count = out.count;   // RGBA, half floats, one for all pieces
       this.packs.forEach((k, i) => {
-        const p = out.parts[i]; if (!p) return; const tex = new T.DataTexture(p.tex, 2048, p.height, 1023, 1016); tex.needsUpdate = true;   // RGBA, half floats
-        k.F = new M4().fromArray(p.F); k.tex = tex; this.count += p.count; const U = k.U.tArm.value ? { ...k.U, tArm: { value: null }, uArmF: { value: null }, uArmFi: { value: null } } : k.U; U.tArm.value = tex; U.uArmF.value = k.F; U.uArmFi.value = new M4().fromArray(p.Fi); U.uArmChest = { value: k.chest };
-        for (const o of k.by) { o.geometry.setAttribute('aArm', new T.BufferAttribute(p.attr, 4)); for (const m of [].concat(o.material)) hook(m, U, S); const before = o.onBeforeRender, me = this; o.onBeforeRender = function (...a) { if (me.on) for (const m of [].concat(o.material)) if (m && !(m.__armFn && inChain(m.onBeforeCompile, m.__armFn))) hook(m, U, S); before?.apply(this, a); }; }
-        main ||= k;
+        const p = out.parts[i]; if (!p) return; let sp = spaces.find(s => s.F.every((x, e) => Math.abs(x - p.F[e]) < 1e-3 * Math.max(1e-3, Math.abs(this.sides[0].L))) && s.bind.every((x, e) => Math.abs(x - k.bind.elements[e]) < 1e-5));
+        if (!sp) spaces.push(sp = { F: p.F, bind: k.bind.toArray(), frame: -1, U: { tArm: { value: tex }, uArmF: { value: new M4().fromArray(p.F) }, uArmFi: { value: new M4().fromArray(p.Fi) }, uArmB: { value: this.mats }, uArmC: { value: this.coefs }, uArmOn: this.gate, uArmChest: { value: new M4() } } });
+        if (k.by.some(o => [].concat(o.material).some(m => m && of.has(m) && of.get(m) !== sp))) return;   // one material for pieces that were bound differently: can't serve both
+        main ||= Object.assign(k, { F: new M4().fromArray(p.F) });
+        for (const o of k.by) { o.geometry.setAttribute('aArm', new T.BufferAttribute(p.attr, 4)); for (const m of [].concat(o.material)) { of.set(m, sp); hook(m, sp.U, S); } const before = o.onBeforeRender;
+          o.onBeforeRender = function (...a) { if (me.on) { for (const m of [].concat(o.material)) if (m && !(m.__armFn && inChain(m.onBeforeCompile, m.__armFn))) hook(m, sp.U, S); const f = a[0]?.info?.render?.frame; if (f == null || sp.frame !== f) { sp.frame = f; sp.U.uArmChest.value.multiplyMatrices(me.chest.matrixWorld, me.rest.get(me.chest)); } } before?.apply(this, a); }; }
       });
       if (!main) { this.why = 'no skin around her shoulders'; return; }
       // from her own frame at rest to each bone
-      const inv = b => new M4().multiplyMatrices(main.sk.boneInverses[main.sk.bones.indexOf(b)], main.bind).multiply(main.F), chest = main.sk.bones[main.chest]; this.chest = chest; this.M0 = inv(chest); this.M0i = this.M0.clone().invert(); this.sides.forEach((s, i) => { const a = this.B.arms[i]; s.M1 = inv(a.arm); s.M1i = s.M1.clone().invert(); s.Mc = a.clav && main.sk.bones.includes(a.clav) ? inv(a.clav) : null; s.Mci = s.Mc?.clone().invert(); });
+      const inv = b => new M4().multiplyMatrices(this.rest.get(b), main.bind).multiply(main.F); this.M0 = inv(this.chest); this.M0i = this.M0.clone().invert(); this.sides.forEach((s, i) => { const a = this.B.arms[i]; s.M1 = inv(a.arm); s.M1i = s.M1.clone().invert(); s.Mc = a.clav && this.rest.has(a.clav) ? inv(a.clav) : null; s.Mci = s.Mc?.clone().invert(); });
       this.done = true; this.gate.value = this.on ? 1 : 0;
     }
     // Every time her pose has been copied to her bones

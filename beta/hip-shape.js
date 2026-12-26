@@ -6,11 +6,11 @@
 // Per picture this only notices a new character. The hips are measured in small steps, the shoulders in a worker; the bending itself is
 // done by the graphics chip whenever she is drawn.
 import { makeHipShape } from '../src/hipshape.js?v=62812';
-import { makeScanShoulder } from '../src/scanshoulder.js?v=62814';
+import { makeScanShoulder } from '../src/scanshoulder.js?v=62815';
 import { read, write } from './keep.js?v=61205';
 
 const KEY = 'hipshape_', BUDGET = 1.5;
-const V = '?v=62814', at = f => new URL('./shoulder/' + f + V, import.meta.url).href;
+const V = '?v=62815', at = f => new URL('./shoulder/' + f + V, import.meta.url).href;
 let HipShape = null, hip = null, Shoulder = null, arms = null, coreData = null, vrm = null, key = '';
 const id = () => { try { return window.__betaChar?.() || ''; } catch { return ''; } };
 const isShibu = v => /shibu/i.test((v?.meta?.title || '') + (v?.meta?.name || ''));

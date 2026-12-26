@@ -3,6 +3,8 @@
 //                have the shoulder joint a few centimetres off; the right place comes out of this fit.
 //   2. transfer  every point of skin and clothes takes weights and corrections from the nearest places that face the same way; both are
 //                then smoothed along her mesh.
+// Models come in pieces (chest, arms, neck, each layer of clothes), with their own points along every cut. All pieces are therefore handled as
+// one mesh, joined wherever points lie on the same spot: what touches must get the same numbers, or it rips open.
 import { makeCore, bytes, clamp, smooth } from './shoulder-core.js';
 const NB = 8, k3 = (x, y, z) => (x + 512) + 1024 * ((y + 512) + 1024 * (z + 512));
 export const WIDE = 2048;
@@ -23,7 +25,13 @@ export function fit(T, coreJson, json, parts) {
   const body = parts.filter(p => { let s = 0; for (const x of p.top) s += x; return s < .7 * p.n; }); if (!body.length) return null;
   const total = body.reduce((a, p) => a + p.n, 0), all = { pos: new Float32Array(total * 3), nor: new Float32Array(total * 3), top: new Float32Array(total) }; { let o = 0; for (const p of body) { all.pos.set(p.pos, o * 3); all.nor.set(p.nor, o * 3); all.top.set(p.top, o); o += p.n; } }
   const links = neighbours(), fits = [0, 1].map(s => lay(body[0].joints[s], s));
-  return { sides: fits.map(f => ({ g: f.g, J: f.J.toArray(), C: f.C.toArray(), L: f.L, GB: f.GB.toArray(), off: f.off })), parts: parts.map(p => body.includes(p) ? transfer(p) : null) };
+  return { sides: fits.map(f => ({ g: f.g, J: f.J.toArray(), C: f.C.toArray(), L: f.L, GB: f.GB.toArray(), off: f.off })), ...transfer(join(parts)) };
+
+  function join(parts) {
+    const n = parts.reduce((a, p) => a + p.n, 0), m = { n, pos: new Float32Array(n * 3), nor: new Float32Array(n * 3), top: new Float32Array(n), gird: new Float32Array(n), bits: new Uint8Array(n), share: [new Float32Array(n), new Float32Array(n)], parts }; let o = 0, c = 0;
+    for (const p of parts) { m.pos.set(p.pos, o * 3); m.nor.set(p.nor, o * 3); m.top.set(p.top, o); m.gird.set(p.gird, o); m.bits.set(p.bits, o); m.share[0].set(p.share[0], o); m.share[1].set(p.share[1], o); p.at = o; o += p.n; c += p.index ? p.index.length : p.n; }
+    m.index = new Uint32Array(c); c = 0; for (const p of parts) for (let i = 0, l = p.index ? p.index.length : p.n; i < l; i++) m.index[c++] = p.at + (p.index ? p.index[i] : i); return m;
+  }
 
   function blend(W, o, B, m) { m.fill(0); m[0] = m[4] = m[8] = W[o]; for (let b = 0; b < 7; b++) { const w = W[o + b + 1]; if (!w) continue; const e = B[b]; m[0] += w * e[0]; m[1] += w * e[4]; m[2] += w * e[8]; m[9] += w * e[12]; m[3] += w * e[1]; m[4] += w * e[5]; m[5] += w * e[9]; m[10] += w * e[13]; m[6] += w * e[2]; m[7] += w * e[6]; m[8] += w * e[10]; m[11] += w * e[14]; } }
   function gridOf(P, count, cell, use, g = 1) { const m = new Map(); for (let i = 0; i < count; i++) { if (use && !use(i)) continue; const k = k3(Math.floor(P[i * 3] * g / cell), Math.floor(P[i * 3 + 1] / cell), Math.floor(P[i * 3 + 2] / cell)); const l = m.get(k); l ? l.push(i) : m.set(k, [i]); } return m; }
@@ -67,11 +75,12 @@ export function fit(T, coreJson, json, parts) {
       for (let i = 0; i < n; i++) {
         const x = pos[i * 3] * g, y = pos[i * 3 + 1], z = pos[i * 3 + 2], t = (x - J.x) * d.x + (y - J.y) * d.y + (z - J.z) * d.z; if (x < -.17 * sc || y < hip.y || y - J.y > 1.1 * L || (t > 1.02 * L && share[i] > .5) || p.top[i] > .7) continue;
         const nx = nor[i * 3] * g, ny = nor[i * 3 + 1], nz = nor[i * 3 + 2], cx = Math.floor(x / cell), cy = Math.floor(y / cell), cz = Math.floor(z / cell); let best = [];
-        for (let r = 1; r <= 3 && best.length < 4; r++) { best = []; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) for (const j of G.get(k3(cx + a, cy + b, cz + c)) || []) { const dd = (MP[j * 3] - x) ** 2 + (MP[j * 3 + 1] - y) ** 2 + (MP[j * 3 + 2] - z) ** 2 + pen * (1 - nx * MN[j * 3] - ny * MN[j * 3 + 1] - nz * MN[j * 3 + 2]) ** 2; if (best.length < 4) { best.push([dd, j]); best.sort((u, v) => u[0] - v[0]); } else if (dd < best[3][0]) { best[3] = [dd, j]; best.sort((u, v) => u[0] - v[0]); } } }
+        for (let r = 1; r <= 9 && best.length < 4; r += r < 3 ? 1 : 3) { best = []; for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) for (const j of G.get(k3(cx + a, cy + b, cz + c)) || []) { const dd = (MP[j * 3] - x) ** 2 + (MP[j * 3 + 1] - y) ** 2 + (MP[j * 3 + 2] - z) ** 2 + pen * (1 - nx * MN[j * 3] - ny * MN[j * 3 + 1] - nz * MN[j * 3 + 2]) ** 2; if (best.length < 4) { best.push([dd, j]); best.sort((u, v) => u[0] - v[0]); } else if (dd < best[3][0]) { best[3] = [dd, j]; best.sort((u, v) => u[0] - v[0]); } } }
         if (best.length < 4) continue; ids.push(i); let sum = 0; const ww = best.map(b => { const w = 1 / (b[0] / (sc * sc) + 1e-8); sum += w; return w; }); for (let k = 0; k < 4; k++) { bI.push(best[k][1]); bW.push(ww[k] / sum); }
       }
       const c = ids.length; if (!c) return; const w = new Float32Array(c * NB), sh = new Float32Array(c * K * 3), k = K * 3;
       for (let i = 0; i < c; i++) for (let b = 0; b < 4; b++) { const j = bI[i * 4 + b], a = bW[i * 4 + b]; for (let e = 0; e < NB; e++) w[i * NB + e] += a * WN[j * NB + e]; for (let e = 0; e < K; e++) { const o = (e * N + j) * 3, t = (i * K + e) * 3; for (let x = 0; x < 3; x++) sh[t + x] += a * R.shapes[o + x] / 32767 * sc; } }
+      for (let i = 0; i < c; i++) { const v = ids[i], f = smooth(-.17, -.09, pos[v * 3] * g / sc) * smooth(0, .09, (pos[v * 3 + 1] - hip.y) / sc) * (1 - smooth(.4, .7, p.top[v])) * (1 - smooth(.85, 1.1, (pos[v * 3 + 1] - J.y) / L)); if (f >= 1) continue; for (let e = 1; e < NB; e++) w[i * NB + e] *= f; let t = 0; for (let e = 1; e < NB; e++) t += w[i * NB + e]; w[i * NB] = 1 - t; for (let e = 0; e < k; e++) sh[i * k + e] *= f; }
       const loc = new Int32Array(n).fill(-1); ids.forEach((v, i) => { loc[v] = i; }); relax(w, NB, ids, loc, near, 14); relax(sh, k, ids, loc, near, 14);
       const u = new Float32Array(c * 3), nu = new Float32Array(c * 3), m3 = new T.Matrix3();
       for (let i = 0; i < c; i++) {
@@ -87,14 +96,18 @@ export function fit(T, coreJson, json, parts) {
         for (let e = 0; e < K; e++) for (let x = 0; x < 3; x++) { r[16 + e * 8 + x] = sh[(i * K + e) * 3 + x]; r[20 + e * 8 + x] = tilt[(i * K + e) * 3 + x]; } recs.push(r); attr[v * 4 + s] = ++count;
       }
     });
-    if (!count) return null;
-    for (let i = 0; i < n; i++) { attr[i * 4 + 2] = (attr[i * 4] || attr[i * 4 + 1] || p.gird[i] > .004) ? Math.max(0, mask[i]) : 0; attr[i * 4 + 3] = p.bits[i]; }
+    if (!count) return { parts: parts.map(() => null) };
+    const { same } = near, g2 = p.gird.slice(), m2 = mask.slice(); for (let i = 0; i < n; i++) { const a = same[i]; if (a !== i) { g2[a] = Math.max(g2[a], g2[i]); m2[a] = m2[a] < 0 ? m2[i] : m2[i] < 0 ? m2[a] : Math.min(m2[a], m2[i]); } }
+    for (let i = 0; i < n; i++) { const a = same[i]; for (const s of [0, 1]) if (a !== i && !attr[i * 4 + s] && attr[a * 4 + s]) attr[i * 4 + s] = attr[a * 4 + s]; }
+    for (let i = 0; i < n; i++) { const a = same[i]; attr[i * 4 + 2] = attr[a * 4] || attr[a * 4 + 1] || g2[a] > .004 ? Math.max(0, m2[a]) : 0; attr[i * 4 + 3] = p.bits[i]; }
     const height = Math.ceil(count * REC / WIDE), tex = new Uint16Array(WIDE * height * 4); recs.forEach((r, i) => { const o = i * REC * 4; for (let e = 0; e < r.length; e++) tex[o + e] = half(r[e]); });
-    return { attr, tex, height, F: p.F.toArray(), Fi: p.Fi.toArray(), count };
+    return { tex, height, count, parts: parts.map(q => { const a = attr.slice(q.at * 4, (q.at + q.n) * 4); let any = false; for (let i = 2; i < a.length; i += 4) if (a[i] > 0) { any = true; break; } return any ? { attr: a, F: q.F.toArray(), Fi: q.Fi.toArray() } : null; }) };
   }
 }
 const f32 = new Float32Array(1), i32 = new Int32Array(f32.buffer);
 function half(v) { f32[0] = v; const x = i32[0], s = (x >> 16) & 0x8000, e = ((x >> 23) & 255) - 112; let m = x & 0x7fffff; if (e <= 0) { if (e < -10) return s; m |= 0x800000; const t = 14 - e; return s | (m >> t) + ((m >> (t - 1)) & 1); } if (e >= 31) return s | 0x7bff; return (s | (e << 10) | (m >> 13)) + ((m >> 12) & 1); }
-function weld(pos, ix, n) { const m = new Map(), same = new Int32Array(n); let size = 0; for (let i = 0; i < n * 3; i++) size = Math.max(size, Math.abs(pos[i])); const e = 1e5 / (size || 1); for (let i = 0; i < n; i++) { const k = Math.round(pos[i * 3] * e) + '_' + Math.round(pos[i * 3 + 1] * e) + '_' + Math.round(pos[i * 3 + 2] * e), j = m.get(k); same[i] = j ?? i; if (j == null) m.set(k, i); } const nb = new Array(n).fill(null), c = ix ? ix.length : n, at = i => same[ix ? ix[i] : i]; for (let t = 0; t + 2 < c; t += 3) { const a = at(t), b = at(t + 1), d = at(t + 2); (nb[a] ||= new Set()).add(b).add(d); (nb[b] ||= new Set()).add(a).add(d); (nb[d] ||= new Set()).add(a).add(b); } return { same, nb }; }
+function weld(pos, ix, n) { let size = 0; for (let i = 0; i < n * 3; i++) size = Math.max(size, Math.abs(pos[i])); const tol = size * 6e-5 || 1e-6, m = new Map(), same = new Int32Array(n), key = (x, y, z) => (x + 32768) + 65536 * ((y + 32768) + 65536 * (z + 32768)), c1 = tol * 4;
+  for (let i = 0; i < n; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], X = Math.floor(x / c1), Y = Math.floor(y / c1), Z = Math.floor(z / c1), fx = x / c1 - X < .5 ? -1 : 1, fy = y / c1 - Y < .5 ? -1 : 1, fz = z / c1 - Z < .5 ? -1 : 1; let at = -1; for (let q = 0; q < 8 && at < 0; q++) { const l = m.get(key(X + (q & 1 ? fx : 0), Y + (q & 2 ? fy : 0), Z + (q & 4 ? fz : 0))); if (l) for (const j of l) if (Math.abs(pos[j * 3] - x) < tol && Math.abs(pos[j * 3 + 1] - y) < tol && Math.abs(pos[j * 3 + 2] - z) < tol) { at = j; break; } } same[i] = at < 0 ? i : at; if (at < 0) { const k = key(X, Y, Z), l = m.get(k); l ? l.push(i) : m.set(k, [i]); } }
+  const nb = new Array(n).fill(null), c = ix ? ix.length : n, at = i => same[ix ? ix[i] : i]; for (let t = 0; t + 2 < c; t += 3) { const a = at(t), b = at(t + 1), d = at(t + 2); (nb[a] ||= new Set()).add(b).add(d); (nb[b] ||= new Set()).add(a).add(d); (nb[d] ||= new Set()).add(a).add(b); } return { same, nb }; }
 function relax(a, k, ids, loc, near, times) { const sum = new Float32Array(k), lists = ids.map(v => { const l = near.nb[near.same[v]]; return l ? [...l].map(x => loc[x]).filter(x => x >= 0) : []; }), own = ids.map((v, i) => { const s = loc[near.same[v]]; return s < 0 ? i : s; }); for (let r = 0; r < times; r++) { const b = a.slice(); for (let i = 0; i < ids.length; i++) { const l = lists[i]; if (!l.length) continue; sum.fill(0); for (const j of l) for (let e = 0; e < k; e++) sum[e] += b[j * k + e]; const o = own[i] * k; for (let e = 0; e < k; e++) a[i * k + e] = .5 * b[o + e] + .5 * sum[e] / l.length; } } }
 function normals(p, tri, same, n) { const o = new Float32Array(n * 3); for (let t = 0; t < tri.length; t += 3) { const a = tri[t] * 3, b = tri[t + 1] * 3, d = tri[t + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[d] - p[a], vy = p[d + 1] - p[a + 1], vz = p[d + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (let e = 0; e < 3; e++) { const i = tri[t + e], s = (same[i] < 0 ? i : same[i]) * 3; o[s] += x; o[s + 1] += y; o[s + 2] += z; } } for (let i = 0; i < n; i++) { const s = same[i] < 0 ? i : same[i]; if (s !== i) { o[i * 3] = o[s * 3]; o[i * 3 + 1] = o[s * 3 + 1]; o[i * 3 + 2] = o[s * 3 + 2]; } } for (let i = 0; i < n * 3; i += 3) { const l = Math.hypot(o[i], o[i + 1], o[i + 2]) || 1; o[i] /= l; o[i + 1] /= l; o[i + 2] /= l; } return o; }

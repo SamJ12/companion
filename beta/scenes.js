@@ -13,6 +13,8 @@
 // first picture to the last; while she stands, she breathes a little.
 // V6.28.0 "The grab" (beta/scenes/grab.json): the same walk, and just before she has quite stopped her hand comes for your neck, at the same
 // slow speed. From the moment it closes the camera hangs in that hand and goes up with it, looking at her. It ends there.
+// V6.28.1 "Grab and throw" (beta/scenes/toss.json): the same again, and on: she turns with her whole upper body, you swing along in her hand,
+// she throws you onto the bed behind her. You look at her all the way, bounce, and see her as one sees from a pillow: lying on your side.
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1], BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
 
@@ -54,6 +56,13 @@ export const pace = g => 1 - .52 * sm(.58, .74, g) * (1 - sm(1.22, 1.36, g)) - .
 // the same in real seconds, for what falls and bounces: gravity knows no slow motion
 const REAL = (() => { const a = [0]; for (let i = 1; i < 700; i++) a.push(a[i - 1] + .01 / pace((i - .5) * .01)); return a; })();
 export const real = g => { if (g <= 0) return g; const x = Math.min(698, g * 100), i = Math.floor(x); return g * 100 > 698 ? REAL[698] + g - 6.98 : REAL[i] + (REAL[i + 1] - REAL[i]) * (x - i); };
+
+// the slow scenes run at 70 %; for the throw she gathers herself, swings at full speed and runs out again. g: seconds of the grab
+const DRIVE = [[2.55, .7], [2.95, .6], [3.25, .92], [3.42, 1.1], [3.70, 1.1], [4.0, .85], [4.5, .7]];
+export const drive = g => { if (g <= DRIVE[0][0]) return .7; for (let i = 1; i < DRIVE.length; i++) if (g < DRIVE[i][0]) return mix(DRIVE[i - 1][1], DRIVE[i][1], sm(DRIVE[i - 1][0], DRIVE[i][0], g)); return .7; };
+// you, thrown: s seconds after her hand lets go. How high you are over the bed while it catches you and throws you up again, twice, less and less
+const AIR = 1.0, LET = 3.53, HOPS = [[.15, -.075], [.36, .15], [.12, -.03], [.20, .035]];
+export const hop = s => { for (const [d, h] of HOPS) { if (s < d) return h * Math.sin(PI * s / d); s -= d; } return 0; };
 
 const CSS = `#fpbtn{position:fixed;right:15px;top:calc(var(--st) + 218px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;z-index:3;color:var(--ink);transition:opacity .35s,transform .45s cubic-bezier(.16,1,.3,1)}
 #fpbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#fpbtn:active{transform:scale(.9)}
@@ -119,6 +128,20 @@ export function mount(A, room) {
   }
   // the same for the slow grab: your eyes are a little higher above her hand once she lifts you
   function hang(p, up) { v[0].copy(hand).sub(chest).setY(0).normalize(); return p.copy(hand).addScaledVector(v[0], .16 * S.k).addScaledVector(UP, mix(.15, .20, up) * S.k); }
+  // from the hand to the pillow. s: real seconds since she let go
+  function toss(g, s) {
+    const soft = calm.matches ? .3 : 1, side = calm.matches ? 30 : 80, sway = (-10 * sm(2.6, 3.1, g) + 25 * sm(3.16, 3.58, g)) * soft; let roll = sway;
+    if (s <= 0) { eye.y -= .035 * S.k * sm(3.0, 3.3, g) * (1 - sm(3.4, 3.6, g)); cam.fov += 6 * sm(3.2, 3.58, g); cam.blur = 1.7 * sm(3.3, 3.55, g) * soft; }
+    else {
+      const F = S.from, f = Math.min(1, s / AIR), a = s - AIR, L = v[3].set(BED[0], BED[1] + .02, BED[2]), end = v[4].copy(L).sub(F).setY(0).multiplyScalar(.42 / AIR), slide = .13; L.addScaledVector(end, -slide);   // you slide on a little on the sheet
+      if (a < 0) { const f2 = f * f, f3 = f2 * f, h1 = -2 * f3 + 3 * f2, h2 = f3 - 2 * f2 + f, h3 = f3 - f2, vy = (L.y - F.y) / AIR + 4.9 * AIR, ease = S.push.y - vy; eye.set(mix(F.x, L.x, h1) + (S.push.x * h2 + end.x * h3) * AIR, F.y + vy * s - 4.9 * s * s + ease * h2 * AIR, mix(F.z, L.z, h1) + (S.push.z * h2 + end.z * h3) * AIR); }
+      else { eye.copy(L).addScaledVector(end, slide * (1 - Math.exp(-a / slide))); eye.y += hop(a) * (.4 + .6 * soft) + .004 * Math.sin(S.t * 1.3); }
+      const d = eye.distanceTo(hips), whole = 2 * Math.atan(1.02 * S.k / d / Math.min(1, A.camera.aspect)) / RAD, near = Math.exp(-Math.max(0, a) * 5), hit = a > 0 ? Math.exp(-a * 5.5) : 0;
+      look.copy(face).lerp(l1.copy(hips).setY(S.floor + .82 * S.u), sm(.05, .8, s)); look.y += .34 * hit * Math.sin(a * 24) * soft; look.x += .20 * hit * Math.sin(a * 17) * soft;
+      roll = a < 0 ? mix(sway, side * .80, sm(0, AIR, s)) : side - side * .20 * near * Math.cos(a * 9); cam.fov = mix(74, clamp(whole, 26, 66), sm(.05, .95, s)) + 7 * hit * Math.sin(Math.min(PI, a * 12)); cam.near = .05; cam.blur = (1.7 * (1 - sm(0, .28, s)) + 1.3 * hit) * soft;
+    }
+    cam.roll = roll * RAD;
+  }
   // ---------- the plain walk. t: seconds since the picture opened
   const WALK = { wait: .9, rate: .7, end: [-.32, 3.70], away: 1.15 }, BREATH = [['chest', -1], ['upperChest', -1], ['neck', .8], ['head', .8]];
   function step(c, w) {
@@ -133,14 +156,18 @@ export function mount(A, room) {
       S.T = T; S.hands = hands; S.k = A.headY / 1.4; S.zero = T ? take.p[Math.round(take.meet * S.film.fps) * 3 + 2] / 1e4 : take.p[take.n * 3 - 1] / 1e4; Object.assign(S, { n: N, take, u: A.hipsWorldH, stride: 1, dur: (take.n - 1) / S.film.fps, came: T || (take.n - 1) / S.film.fps, far: (S.zero - take.p[2] / 1e4) * A.hipsWorldH, floor: A.vrm.scene.getWorldPosition(new V()).y, saved: nodes.map(n => [n, new Q(), n === N.hips ? new V() : null]) });
       // once, before the picture opens: her legs aren't the recording's legs, so see how far the standing foot carries her on this body
       const toe = SIDES.map(x => N[x + 'Toes'] || N[x + 'Foot']); save(); let run = 0, went = 0, last = null; for (let c = take.cue[0]; c < take.cue[1]; c += 1 / 60) { step(c, 0); N.hips.updateWorldMatrix(true, true); const y = toe.map(n => n.getWorldPosition(v[0]).y), z = toe.map(n => n.getWorldPosition(v[0]).z - hips.z), lo = y[0] < y[1] ? 0 : 1; if (last && last.lo === lo) { run += last.z[lo] - z[lo]; went += hips.z - last.h; } last = { z, lo, h: hips.z }; } if (went > 0) S.stride = clamp(run / went, .85, 1.15);
-      if (T) { step(T + G.hold, 0); N.hips.updateWorldMatrix(true, true); feel(); S.stand = hang(new V(), 0); } back();   // you stand where her hand will find your neck
+      if (T) { step(T + G.hold, 0); N.hips.updateWorldMatrix(true, true); feel(); S.stand = hang(new V(), 0); }
+      if (T && S.dur > T + G.land) {   // the throw: her clock, and from where and how fast you leave her hand
+        const free = T + LET, at = c => { step(c, 0); N.hips.updateWorldMatrix(true, true); feel(); return hang(new V(), 1); }, a = at(free - .04); S.from = at(free); S.push = S.from.clone().sub(a).multiplyScalar(drive(LET) / .04); S.clock = [0]; for (let c = 0, i = 1; c < S.dur - .001 && i < 4000; i++) S.clock.push(c += drive(c - T) * Math.min(1, i / 72, .12 + 2.2 * (S.dur - c)) / 120); S.freeAt = S.clock.findIndex(c => c >= free) / 120;
+      } back();   // you stand where her hand will find your neck
     }
     // the recording sets off and runs out softly, it is never switched on or off
-    save(); if (S.run) S.t += dt; const R = .6, x = S.t - WALK.wait, D = S.dur / WALK.rate + R, z = clamp(x, 0, D), c = clamp(WALK.rate * (z < R ? z * z / (2 * R) : z > D - R ? D - R - (D - z) * (D - z) / (2 * R) : z - R / 2), 0, S.dur), rest = (x - D) * WALK.rate, g = S.T ? c - S.T : -9; step(S.T && rest > 0 ? c - .16 * (1 - Math.cos(rest * .9)) : c, 1 - sm(0, .45, c) * (1 - sm(-.35, .75, rest)));
+    save(); if (S.run) S.t += dt; const R = .6, x = S.t - WALK.wait, D = S.clock ? (S.clock.length - 1) / 120 : S.dur / WALK.rate + R, z = clamp(x, 0, D), i = Math.min(Math.floor(z * 120), (S.clock?.length || 2) - 2), c = S.clock ? mix(S.clock[i], S.clock[i + 1], clamp(z * 120 - i)) : clamp(WALK.rate * (z < R ? z * z / (2 * R) : z > D - R ? D - R - (D - z) * (D - z) / (2 * R) : z - R / 2), 0, S.dur), rest = (x - D) * WALK.rate, g = S.T ? c - S.T : -9; step(S.T && !S.clock && rest > 0 ? c - .16 * (1 - Math.cos(rest * .9)) : c, 1 - sm(0, .45, c) * (1 - sm(-.35, .75, rest)));
     const k = sm(0, 1, c / S.came), top = S.floor + A.headY; eye.set(WALK.end[0], top * 1.05, WALK.end[1] + WALK.away * A.headY / 1.4); look.set(WALK.end[0], mix(top * .55, top * .90, sm(0, .85, c / S.came)), WALK.end[1] - (1 - Math.min(1, c / S.came)) * S.far); cam.roll = cam.blur = cam.lids = 0; cam.near = .1; cam.fov = mix(37, 45, k);
     if (S.T) {
       S.n.hips.updateWorldMatrix(true, true); if (g > -.1) fingers(c, sm(-.1, .45, g)); feel(); const up = sm(G.hold, G.hold + .55, g), on = sm(G.hold - .10, G.hold + .06, g), P = S.stand; eye.copy(P);   // the camera: still, then in her hand
       l1.copy(face).lerp(hand, .22 * sm(.6, 1, g) * (1 - sm(1.2, 1.6, g))); look.lerp(l1, sm(-1.5, .5, g)); if (on > 0) eye.lerp(hang(e1, up), on); cam.near = on > 0 ? .03 : .1; cam.fov = mix(cam.fov, 68, sm(.35, 1.35, g));
+      if (S.clock && g > 2.4) toss(g, x - S.freeAt);
     }
     S.eyed = true;
     if (S.fresh) { S.fresh = false; try { A.vrm.humanoid.update(); A.vrm.scene.updateMatrixWorld(true); A.vrm.springBoneManager?.reset(); } catch { } }
@@ -213,7 +240,7 @@ export function mount(A, room) {
   async function play(name = style, scene = 'throw') {
     if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true };
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
-    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6280', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
+    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6281', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
     try { const film = files[scene] = (await got)[0]; if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
     if (S !== me || A.vrm !== me.home) { if (S === me) close(true); return false; }
     try { if (A.performing) A.stopPerform(); A.kickCam = A.grabCam = A.closeCam = null; } catch { } S.lift = [A.liftT || 0, A.zoomT || 1]; A.setLift(0, 1); S.near = A.camera.near; S.frame = A.framing; if (!A.isOnIdle) A.backToIdle?.(.1); A.performing = 'fp_scene'; rewind(); S.off = false; A.camHook = hook;
@@ -228,7 +255,7 @@ export function mount(A, room) {
   function open() {
     if (!menu) {
       menu = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpmenu', className: 'glass shut' })); menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Animation test');
-      menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="grab">Play "The grab"</button><button type="button" class="fpgo two" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="sexy">Extra</button></div>';
+      menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="toss">Play "Grab and throw"</button><button type="button" class="fpgo two" data-s="grab">Play "The grab"</button><button type="button" class="fpgo two" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="sexy">Extra</button></div>';
       const paint = () => { for (const b of menu.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', String(b.dataset.w === style)); }; for (const b of menu.querySelectorAll('[data-w]')) b.onclick = () => { style = b.dataset.w; paint(); }; paint(); for (const b of menu.querySelectorAll('.fpgo')) b.onclick = () => { shut(); play(style, b.dataset.s); };
       document.addEventListener('pointerdown', e => { if (!menu.classList.contains('shut') && !menu.contains(e.target) && !btn.contains(e.target)) shut(); }, true);
     }

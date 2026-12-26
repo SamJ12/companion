@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.1 · Grab And Throw
+- Animation test: "Grab and throw" goes on from "The grab". She gathers herself, turns with her whole upper body and throws you onto the bed behind her; you swing along in her hand and see it open. No flip: you look at her all the way. You bounce twice on the bed and end lying on your side, so you see her sideways, as from a pillow.
+- Slow until the lift, then faster into the throw, and slower again.
+- The other three scenes are unchanged.
+- Code: beta/scenes.js, beta/scenes/toss.json, tools/scenes/grab.py, beta/start.js. Test: beta/tests/scenes.mjs.
+- Branch: beta-v6.28.1-grab-and-throw. To go back: V6.28.0.
+
 ## V6.28.0 · The Grab
 - Animation test: a new scene, "The grab". The same walk as "Walk to me"; just before she has quite stopped, her hand comes for your neck at the same slow speed, the fingers open one after the other and close, and she lifts you a little (about 20 cm). The camera hangs in her hand and looks at her. It ends there, without a throw.
 - Both her feet stay where they are while the walk goes over into the grab; then she steps in.

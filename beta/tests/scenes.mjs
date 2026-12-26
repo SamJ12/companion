@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
-import { fingerCurves, read, pace, real, G } from '../scenes.js';
+import { fingerCurves, read, pace, real, drive, hop, G } from '../scenes.js';
 const d = JSON.parse(await readFile(new URL('../scenes/throw.json', import.meta.url)));
 test('the take is whole: every bone, every frame, unit rotations, no jumps', () => {
   for (const k of ['walk', 'sexy']) { const t = d.takes[k]; assert.equal(t.p.length, t.n * 3); for (const s of ['left', 'right']) assert.equal(t.feet[s].length, t.n * 2);
@@ -20,4 +20,9 @@ test('the grab: whole, no jump, and the walk before it is the same walk', async 
   const f = async n => JSON.parse(await readFile(new URL('../scenes/' + n + '.json', import.meta.url))), g = (await f('grab')), a = g.takes.walk, w = (await f('walk')).takes.walk; assert.ok(a.grab < a.meet && a.meet < (a.n - 1) / g.fps);
   for (const b of g.bones) { const q = a.q[b]; assert.equal(q.length, a.n * 4); for (let i = 1; i < a.n; i++) { let d = 0; for (let k = 0; k < 4; k++) d += q[i * 4 + k] * q[i * 4 - 4 + k]; assert.ok(d > .85e8, b + ' ' + i); } }
   const n = Math.floor(a.grab * g.fps) - 5; for (let i = 0; i < n * 3; i++) assert.ok(Math.abs(a.p[i] - w.p[i]) <= 1);
+});
+test('grab and throw: whole, begins as the grab does, and the bounce dies down', async () => {
+  const f = async n => JSON.parse(await readFile(new URL('../scenes/' + n + '.json', import.meta.url))), g = await f('toss'), a = g.takes.walk, b = (await f('grab')).takes.walk; assert.equal(a.grab, b.grab); assert.ok((a.n - 1) / g.fps > a.grab + G.land);
+  for (const k of g.bones) { const q = a.q[k]; assert.equal(q.length, a.n * 4); for (let i = 1; i < a.n; i++) { let d = 0; for (let j = 0; j < 4; j++) d += q[i * 4 + j] * q[i * 4 - 4 + j]; assert.ok(d > .8e8, k + ' ' + i); } }
+  for (let x = 0; x < 6; x += .02) { assert.ok(drive(x) >= .55 && drive(x) <= 1.15); assert.ok(Math.abs(drive(x + .02) - drive(x)) < .05); } assert.ok(hop(.3) > .1 && hop(.75) < .04 && hop(2) === 0);
 });

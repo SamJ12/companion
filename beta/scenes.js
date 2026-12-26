@@ -18,6 +18,7 @@
 // V6.28.5 "Pinned": when she has stopped at the bed, a fighter's full mount: a knee up, the other leg over you, her weight comes down, both hands
 // hold you. Only for characters set to adult in the app; with any other the scene ends
 // where she stands at the bed, as before. The bed is as high for everyone, so her height over it is worked out on her own body (settle).
+// V6.29.0 "Ride": after the pinned pose, an adult-only, short rhythmic bounce; the recorded throw and landing remain untouched.
 import { contact, makeBody } from './scene-contact.js?v=62810';
 import { makeHead } from './scene-head.js?v=62813';
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
@@ -156,6 +157,11 @@ export function mount(A, room) {
       const lie = sm(0, 1.3, q);
       eye.x += PILLOW[0] * lie; eye.y += PILLOW[1] * lie; eye.z += PILLOW[2] * lie;
       l1.set(S.stood.x, S.floor + .86 * S.u, S.stood.z).lerp(S.mid, sm(.2, 1.8, q)).lerp(S.last, sm(1.8, 2.9, q)); look.lerp(l1, sm(0, .9, q)); roll = mix(side, 0, lie); cam.fov = mix(cam.fov, 74, sm(0, 1.6, q)); cam.near = .03; cam.blur = 0;
+      // Once she is settled over you, let the POV follow her gentle riding rhythm. The recorded landing stays unchanged.
+      if (S.clock) { const ride = s + S.freeAt - (S.clock.length - 1) / 120; if (ride >= 0 && ride <= 5.2) {
+        const fade = sm(0, .35, ride) * (1 - sm(4.75, 5.2, ride)), beat = ride * 2 * PI / .9;
+        eye.y += .010 * S.u * (1 - Math.cos(beat)) * fade; look.y += .0035 * S.u * Math.sin(beat) * fade; roll += .55 * Math.sin(beat) * fade;
+      } }
     }
     cam.roll = roll * RAD;
   }
@@ -187,7 +193,15 @@ export function mount(A, room) {
       } back();   // you stand where her hand will find your neck
     }
     // the recording sets off and runs out softly, it is never switched on or off
-    save(); if (S.run) S.t += dt; const R = .6, x = S.t - WALK.wait, D = S.clock ? (S.clock.length - 1) / 120 : S.dur / WALK.rate + R, z = clamp(x, 0, D), i = Math.min(Math.floor(z * 120), (S.clock?.length || 2) - 2), c = S.clock ? mix(S.clock[i], S.clock[i + 1], clamp(z * 120 - i)) : clamp(WALK.rate * (z < R ? z * z / (2 * R) : z > D - R ? D - R - (D - z) * (D - z) / (2 * R) : z - R / 2), 0, S.dur), rest = (x - D) * WALK.rate, g = S.T ? c - S.T : -9; step(S.T && (!S.clock || S.pins) && rest > 0 ? c - .16 * (1 - Math.cos(rest * .9)) : c, 1 - sm(0, .45, c) * (1 - sm(-.35, .75, rest)));
+    save(); if (S.run) S.t += dt; const R = .6, x = S.t - WALK.wait, baseD = S.clock ? (S.clock.length - 1) / 120 : S.dur / WALK.rate + R, D = baseD + (S.pins ? 5.2 : 0), ride = x - baseD, z = clamp(x, 0, D), i = Math.min(Math.floor(z * 120), (S.clock?.length || 2) - 2), c = S.clock ? mix(S.clock[i], S.clock[i + 1], clamp(z * 120 - i)) : clamp(WALK.rate * (z < R ? z * z / (2 * R) : z > D - R ? D - R - (D - z) * (D - z) / (2 * R) : z - R / 2), 0, S.dur), rest = (x - D) * WALK.rate, g = S.T ? c - S.T : -9; step(S.T && (!S.clock || S.pins) && rest > 0 ? c - .16 * (1 - Math.cos(rest * .9)) : c, 1 - sm(0, .45, c) * (1 - sm(-.35, .75, rest)));
+    // Keep the final pinned pose, then add a small, eased six-beat body bounce without changing the source take.
+    if (S.pins && ride >= 0 && ride <= 5.2) {
+      const fade = sm(0, .35, ride) * (1 - sm(4.75, 5.2, ride)), beat = ride * 2 * PI / .9, lift = .027 * S.u * (1 - Math.cos(beat)) * fade;
+      S.n.hips.position.y += lift;
+      S.n.hips.quaternion.multiply(q[0].set(Math.sin(.035 * Math.sin(beat) * fade), 0, 0, Math.cos(.035 * Math.sin(beat) * fade)));
+      const torso = S.n.spine || S.n.chest; if (torso) torso.quaternion.multiply(q[0].set(Math.sin(-.022 * Math.sin(beat) * fade), 0, 0, Math.cos(-.022 * Math.sin(beat) * fade)));
+      S.n.hips.updateWorldMatrix(true, true); S.n.hips.getWorldPosition(hips);
+    }
     const k = sm(0, 1, c / S.came), top = S.floor + A.headY; eye.set(S.end[0], top * 1.05, S.end[1] + WALK.away * A.headY / 1.4); look.set(S.end[0], mix(top * .55, top * .90, sm(0, .85, c / S.came)), S.end[1] - (1 - Math.min(1, c / S.came)) * S.far); cam.roll = cam.blur = cam.lids = 0; cam.near = .1; cam.fov = mix(37, 45, k);
     if (S.T) {
       S.n.hips.updateWorldMatrix(true, true); if (g > -.1) fingers(c, sm(-.1, .45, g)); feel(); const up = sm(G.hold, G.hold + .55, g), on = sm(G.hold - .10, G.hold + .06, g), P = S.stand; eye.copy(P);   // the camera: still, then in her hand

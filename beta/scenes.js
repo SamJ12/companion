@@ -19,6 +19,7 @@
 // hold you. Only for characters set to adult in the app; with any other the scene ends
 // where she stands at the bed, as before. The bed is as high for everyone, so her height over it is worked out on her own body (settle).
 import { contact, makeBody } from './scene-contact.js?v=62810';
+import { makeHead } from './scene-head.js?v=62811';
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
 
@@ -76,7 +77,7 @@ body:is(.paged,.carded,.typing,.game,.jstudio-on,.wardopen,.gmenu,.ghub,.dance,.
 #fpmenu.glass{--frost:rgba(30,30,34,.62)}[data-tone=light] #fpmenu.glass{--frost:rgba(255,255,255,.7)}
 #fpmenu[hidden]{display:none}#fpmenu.shut{opacity:0;transform:scale(.86);pointer-events:none}
 #fpmenu .seg{grid-template-columns:1fr 1fr}#fpmenu b{font-size:15px;font-weight:600}#fpmenu .fpgo{min-height:48px;border-radius:14px;background:#fff;color:#111;font-size:15px;font-weight:600}[data-tone=light] #fpmenu .fpgo{background:#0d0d10;color:#fff}#fpmenu .fpgo.two,[data-tone=light] #fpmenu .fpgo.two{background:rgba(127,127,127,.25);color:var(--ink)}
-#fp{position:fixed;inset:0;z-index:95;touch-action:none;color:#fff}#fp[hidden]{display:none}
+#fp{position:fixed;inset:0;z-index:95;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;color:#fff}#fp[hidden]{display:none}
 #fp .black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 #fp .x{position:absolute;right:15px;top:calc(var(--st) + 14px);min-width:44px;height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}
 #fp .end{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 26px);display:flex;justify-content:center;gap:10px;opacity:0;pointer-events:none;transition:opacity .5s}#fp.over .end{opacity:1;pointer-events:auto}#fp.over .x{opacity:0;pointer-events:none}
@@ -91,6 +92,7 @@ export function mount(A, room) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let menu = null, ui = null, style = 'walk', data = null, S = null, raw = 0; const files = {};
   // ---------- small tools for the body; nothing new is made while it plays
+  const head = makeHead();   // yours: scene-head.js
   const V = A.camera.position.constructor, Q = A.camera.quaternion.constructor, v = Array.from({ length: 12 }, () => new V()), q = Array.from({ length: 6 }, () => new Q()), UP = new V(0, 1, 0);
   const W = { i: [0, 0, 0, 0], w: [0, 0, 0, 0] }, hand = new V(), face = new V(), chest = new V(), hips = new V(), eye = new V(), look = new V(), e1 = new V(), l1 = new V(), out = new V();
   function knots(f, n) { f = clamp(f, 0, n - 1); const a = Math.floor(f), x = f - a, y = 1 - x; for (let k = 0; k < 4; k++) W.i[k] = clamp(a - 1 + k, 0, n - 1); W.w[0] = y * y * y / 6; W.w[1] = (3 * x * x * x - 6 * x * x + 4) / 6; W.w[2] = (3 * y * y * y - 6 * y * y + 4) / 6; W.w[3] = x * x * x / 6; }
@@ -236,7 +238,7 @@ export function mount(A, room) {
   const mood = (e, i) => { if (S.mood !== e) { S.mood = e; try { A.setEmotion(e, i); } catch { } } };
   // ---------- what the engine calls
   function frame(dt) {
-    if (!S || S.off) return; if (A.vrm !== S.home) return close(true); if (S.film) return walk(dt); if (!S.n) prepare();
+    if (!S || S.off) return; if (A.vrm !== S.home) return close(true); head.step(dt); if (S.film) return walk(dt); if (!S.n) prepare();
     save(); const C = S.C; let t = S.t;
     if (S.run) { t += dt * pace(t - S.T); if (t > C.loop[1]) { t = C.loop[1]; } S.t = t; }
     raw += dt; const g = t - S.T; let at = t;
@@ -248,7 +250,7 @@ export function mount(A, room) {
     room.follow(hips.x, hips.z); if (S.run && !S.over && t >= C.stand + 1.5) { S.over = true; ui.classList.add('over'); }
   }
   function hook() {
-    if (!S || S.off || !S.eyed) return; const c = A.camera, el = A.renderer.domElement; c.position.copy(eye); c.up.set(0, 1, 0); c.lookAt(look); if (cam.roll) c.rotateZ(cam.roll); c.fov = cam.fov; c.near = cam.near; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    if (!S || S.off || !S.eyed) return; const c = A.camera, el = A.renderer.domElement; c.position.copy(eye); c.up.set(0, 1, 0); c.lookAt(look); if (cam.roll) c.rotateZ(cam.roll); head.turn(c, q[0], v[0], v[1]); c.fov = cam.fov; c.near = cam.near; c.updateProjectionMatrix(); c.updateMatrixWorld();
     const b = cam.blur > .15 ? `blur(${cam.blur.toFixed(1)}px)` : ''; if (b !== S.blur) el.style.filter = S.blur = b; const l = cam.lids < .002 ? 0 : cam.lids; if (l !== S.lids) { S.lids = l; try { A.onLids?.(l); } catch { } }
   }
 
@@ -258,6 +260,8 @@ export function mount(A, room) {
   function stage() {
     if (ui) return; ui = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fp', hidden: true })); ui.innerHTML = '<div class="black"></div><button type="button" class="x">Close</button><div class="end"><button type="button" class="again">Again</button><button type="button" class="done">Done</button></div>';
     ui.querySelector('.x').onclick = ui.querySelector('.done').onclick = () => close(); ui.querySelector('.again').onclick = again;
+    ui.addEventListener('pointerdown', e => { if (!S || S.off || S.leaving || e.target.closest('button')) return; if (head.down(e.pointerId, e.clientX, e.clientY)) try { ui.setPointerCapture(e.pointerId); } catch { } });
+    ui.addEventListener('pointermove', e => head.move(e.pointerId, e.clientX, e.clientY)); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(k, e => head.up(e.pointerId)); addEventListener('blur', () => head.up());
   }
   function rewind() { S.t = 0; S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = S.foot = S.body = null; if (lying) lying.visible = false; ui.classList.remove('over'); }
   async function again() { if (!S || S.busy) return; const me = S; S.busy = true; await black(1, 260); if (S !== me) return; back(); rewind(); await wait(450); if (S !== me) return; S.busy = false; S.run = true; black(0, 900); }
@@ -271,7 +275,7 @@ export function mount(A, room) {
     await wait(900); if (S !== me) return false; S.busy = false; S.run = true; black(0, 1100); return true;
   }
   async function close(now) {
-    const me = S; if (!me || me.leaving) return; me.leaving = true; if (!now) await black(1, 320); back(); S = null; if (lying) lying.visible = false; if (A.camHook === hook) A.camHook = null; if (A.performing === 'fp_scene') A.performing = null;
+    const me = S; if (!me || me.leaving) return; me.leaving = true; if (!now) await black(1, 320); back(); S = null; head.reset(); if (lying) lying.visible = false; if (A.camHook === hook) A.camHook = null; if (A.performing === 'fp_scene') A.performing = null;
     const c = A.camera; c.up.set(0, 1, 0); c.fov = 28; if (me.near) c.near = me.near; c.updateProjectionMatrix(); A.renderer.domElement.style.filter = ''; try { A.onLids?.(0); A.setEmotion('neutral', 1); if (me.lift) A.setLift(...me.lift); if (me.frame) A.setFraming(me.frame); A.backToIdle?.(.1); } catch { }
     room.leave(!!me.lit); requestAnimationFrame(() => { try { A.vrm?.springBoneManager?.reset(); } catch { } }); document.body.classList.remove('fp-on'); if (!now) { await wait(350); await black(0, 500); } else ui.querySelector('.black').style.opacity = 0; if (!S) ui.hidden = true;
   }
@@ -286,5 +290,5 @@ export function mount(A, room) {
     requestAnimationFrame(() => requestAnimationFrame(() => menu.classList.remove('shut')));
   }
   const shut = () => menu?.classList.add('shut'); btn.onclick = () => { try { navigator.vibrate?.(8); } catch { } menu && !menu.classList.contains('shut') ? shut() : open(); };
-  return window.__fp = { play, close, undo: back, frame, get on() { return !!S; }, get state() { return S; }, eye, look, seek(t) { if (S) { S.run = false; S.t = t; } } };
+  return window.__fp = { play, close, undo: back, frame, head, get on() { return !!S; }, get state() { return S; }, eye, look, seek(t) { if (S) { S.run = false; S.t = t; } } };
 }

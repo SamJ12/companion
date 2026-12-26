@@ -35,3 +35,11 @@ test('climbing on: the mattress and your body have no steps, and one knee is dow
   for (const k of ['knee', 'hand']) for (const s of ['left', 'right']) for (const [i, [a, b, x]] of C[k][s].entries()) { assert.ok(a < b && a < end); if (i) { assert.ok(a > C[k][s][i - 1][1]); assert.ok(x < C[k][s][i - 1][2]); } }
   assert.ok(C.hand.right[0][0] < C.knee.right[0][0] && C.knee.right[0][0] < C.knee.left[0][0] && C.lift[1] < C.knee.left[0][0]); assert.ok(C.knee.right[0][1] < C.knee.right[1][0] && C.knee.right[1][0] < C.knee.left[1][0]);
 });
+test('your head: a neck has an end in every direction, it follows the finger, stays while held and springs back', async () => {
+  const { makeHead, neck, NECK } = await import('../scene-head.js'), o = [0, 0];
+  for (let a = 0; a < 6.28; a += .1) { neck(Math.cos(a) * 900, Math.sin(a) * 900, o); assert.ok(Math.abs(o[0]) <= NECK.side + 1e-9 && o[1] <= NECK.up + 1e-9 && o[1] >= -NECK.down - 1e-9); } neck(2, 1, o); assert.ok(Math.abs(o[0] - 2) < .01);
+  const h = makeHead(), s = h.state, run = t => { for (let i = 0; i < t * 60; i++) h.step(1 / 60); }; h.down(1, 100, 400); h.move(1, 200, 300); run(.5); assert.ok(s.x > 25 && s.y > 25); const x = s.x; run(2); assert.ok(Math.abs(s.x - x) < .2);
+  h.move(2, 0, 0); h.up(2); run(.1); assert.ok(Math.abs(s.x - x) < .2);   // a second finger changes nothing
+  h.up(1); let low = 99, last = s.x; for (let i = 0; i < 240; i++) { h.step(1 / 60); assert.ok(Math.abs(s.x - last) < 4); last = s.x; low = Math.min(low, s.x); } assert.ok(low < 0 && low > -2); assert.equal(s.x, 0); assert.equal(s.vy, 0);
+  h.down(3, 0, 0); h.move(3, 5000, 0); h.move(3, 4900, 0); run(1); neck(s.x, s.y, o); assert.ok(o[0] < 56);   // turning round at the end answers at once
+});

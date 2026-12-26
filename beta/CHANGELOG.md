@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.11 · Free Head
+- In all first person scenes your finger turns your head: up, down, left, right and everything between. The scripted camera runs on underneath, the turn is added to it. It gets heavier toward the end of what a neck can do (60 degrees to the sides, 40 up, 35 down), stays while you hold it, and springs back to the script when you let go.
+- The scenes themselves are unchanged. If nobody touches the screen, the picture is exactly the old one.
+- Tested in a browser with real touches at six moments. Not tested: any phone.
+- Code: beta/scene-head.js (new; `NECK` and `FEEL` hold the limits and the speed), beta/scenes.js. Test: beta/tests/scenes.mjs. Branch: beta-v6.28.11-free-head. To go back: V6.28.10.
+
 ## V6.28.10 · Climb On
 - "Grab and throw", getting on the bed: a new move, chosen by Sam from an MP4 first. She steps in and leans on her hands, one knee goes onto the bed, then the other, she crawls up and settles with both hands on your chest. The leg swing is gone.
 - The whole move was made by the app's NVIDIA engine from where she stands at the bed; only what touches something was held still afterwards. The places are in `touch` in toss.json, and scene-contact.js fits them to her size.

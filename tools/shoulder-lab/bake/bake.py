@@ -55,9 +55,9 @@ print('strongest correction outside the region, mm',(sizeV*~keep).max()*1e3,'ins
 ids=np.nonzero(keep)[0];print('region points',len(ids))
 Bk=Bz[:,ids].reshape(len(act),-1)                      # neurons x 3n
 U,s,Vt=np.linalg.svd(np.diag(H.std(0)+H.mean(0)+1e-6)@Bk,full_matrices=False)
-for K in(32,40):
+for K in(20,):
     P_=Vt[:K];C=Bk@P_.T;er=(H@C)@P_-H@Bk;print(K,'shapes: error mm mean %.2f worst %.2f'%(np.linalg.norm(er.reshape(-1,3),axis=1).mean()*1e3,np.linalg.norm(er.reshape(-1,3),axis=1).max()*1e3))
-K=40;P_=Vt[:K];C=Bk@P_.T                                # coefficients = relu(A f) @ C
+K=20;P_=Vt[:K];C=Bk@P_.T                                # coefficients = relu(A f) @ C
 sc=np.abs(P_).max(1);P8=np.round(P_/sc[:,None]*32767).astype('<i2');C=C*sc
 nr=np.zeros_like(X);fn=np.cross(X[F[:,1]]-X[F[:,0]],X[F[:,2]]-X[F[:,0]])
 for i in range(3):np.add.at(nr,F[:,i],fn)
@@ -69,3 +69,6 @@ out=dict(note='Shoulder part of Meta MHR (Momentum Human Rig, github.com/faceboo
  chest=qs(Gs),preClav=qs(pre('l_clavicle')),preArm=qs(pre('l_uparm')),preTwist=[qs(pre(f'l_uparm_twist{k}_proc')) for k in range(5)],GT=qs(GT),clav=rnd(gp('l_clavicle')),arm=rnd(gp('l_uparm')),elbow=rnd(gp('l_lowarm')),hip=rnd(gp('c_spine0')),spine3=rnd(gp('c_spine3')))
 json.dump(out,open('shoulder.json','w'));import os;print('file KB',os.path.getsize('shoulder.json')//1024)
 print('preTwist',out['preTwist'][0],'lowarm off',R['joint_offsets'][JN.index('l_lowarm')])
+# for the app: what the page needs in every picture, and what only the fit needs
+core={k:out[k] for k in('note','k','neurons','A','C','chest','preClav','preArm','GT','clav','arm','elbow','hip')};shape={k:out[k] for k in('note','n','pos','nor','w','shapes')}
+json.dump(core,open('core.json','w'));json.dump(shape,open('shape.json','w'));print('core KB',os.path.getsize('core.json')//1024,'shape KB',os.path.getsize('shape.json')//1024)

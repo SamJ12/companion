@@ -95,3 +95,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Pool Night lettering: Limelight, Copyright (c) 2010 by Sorkin Type Co with Reserved Font Name Limelight, and Playfair Display, Copyright the Playfair Display Project Authors, both licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).
 
 Singing (tools/sing) runs these on GitHub's machines; nothing of them is included here: Demucs (Meta, MIT), Seed-VC (Plachta, GPL-3.0), BigVGAN (NVIDIA, MIT), Whisper (OpenAI, Apache-2.0 weights).
+
+## Meta Momentum Human Rig (MHR)
+beta/shoulder/core.json and shape.json hold the shoulder part of MHR (https://github.com/facebookresearch/MHR), Copyright (c) Meta Platforms, Inc. and affiliates, Apache License 2.0 (beta/shoulder/LICENSE.txt). Changed: cut to one shoulder, corrections reduced to 20 shapes. The same data, less reduced, is in tools/shoulder-lab/shoulder.json.

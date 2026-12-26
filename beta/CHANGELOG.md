@@ -6,6 +6,15 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.14 · Body Shape
+- Shoulders: when her arms move, shoulders, armpits and upper back now follow real bodies. Twist runs down the upper arm instead of wringing the shoulder, the collarbone lifts with the arm, and the arm turns around the right place even when the model's own joint is off.
+- The shapes come from Meta's Momentum Human Rig (Apache 2.0), learned from body scans, and are fitted to each character by itself. The fitting runs on a second core for some seconds after she loads; until then she moves as before.
+- One switch for hips and shoulders: "Hip shape" in the physics studio is now **Body shape**. Same rule as before: only characters marked 18+, never Shibu, on by default, independent of Jiggle physics. A choice already made for Hip shape is kept.
+- New test moves there: Arms front, Arms up, Press, Pulldown. After an arm move the five cameras look at her shoulders.
+- Her hands stay close to where the animation puts them near her face, and exactly in karaoke and the first person scenes, as far as her arm reaches: the elbow makes up for the lifted shoulder.
+- Tested in a browser with one test character in a good and a badly rigged version. Sam asked for no speed check this time, so none was made. Not tested: Sam's characters, karaoke, the first person scenes, any phone. Not included: the pool table.
+- Code: src/scanshoulder.js, src/shoulder-core.js, src/shoulder-fit.js, src/shoulder-worker.js, beta/shoulder (new), beta/hip-shape.js, beta/workout.js, beta/smart-jiggle.js, beta/start.js, beta/index.html; test page and data preparation: tools/shoulder-lab. Branch: beta-v6.28.14-body-shape. To go back: V6.28.13.
+
 ## V6.28.13 · Calm Head
 - First person scenes: your finger turns your head 60 % less far in every direction (24 degrees to the sides, 16 up, 14 down; before 60, 40, 35), and it goes there and back slower and softer. Sam got dizzy from the old one.
 - Everything else is V6.28.12 Hip Shape, untouched.

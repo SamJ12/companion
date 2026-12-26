@@ -127,6 +127,7 @@ Making it look plainer is not on the list.
 **Body physics** (`smart-jiggle.js`, `src/bodymass.js`, `src/flesh.js`, `src/softjiggle.js`, `body-core.js`)
 - Shibu, the built-in character, is deliberately excluded. Leave it that way. So a test with her says **nothing** about body physics; use the physics tests (chapter 6), and ask Sam to try it with his characters.
 - Hip Shape (`src/hipshape.js`, `hip-shape.js`) is not physics: it bends the skin around the hips in the vertex shader, from her pose. It uses 3 vertex attributes, jiggle up to 4; phones allow 16 in all, so count before you add more. Its switch sits in the studio but is independent of Jiggle physics.
+- Shoulders (`src/scanshoulder.js`) belong to the same switch. All shapes come from scan data (`beta/shoulder`, made by `tools/shoulder-lab/bake`): don't sculpt them by hand, that was tried and looked wrong. `beta/shoulder/worker.js` is a result: change `src/shoulder-*.js` and run `npm run build:shoulder`. It adds one vertex attribute and one texture, and changes collarbone and upper arm right after `humanoid.update`.
 - Test with a character that has spring bones **and** one that has none: the engine takes a different path for each (`start.js`, two `replace` calls).
 - The button "Physics check" under the version in Settings measures it on his phone.
 

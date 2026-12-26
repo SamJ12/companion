@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { openModel } from '../../src/importer.js';
 import { glbToVrm } from '../../src/glbrig.js';
-import { makeScanShoulder } from '../../src/scanshoulder.js';
+import { makeScanShoulder } from './cpu.js';
 import DATA from './shoulder.json';
 const ScanShoulder = makeScanShoulder(THREE, DATA), $ = id => document.getElementById(id), D = Math.PI / 180;
 // files opened from the phone stay on the phone: read them directly instead of through a web address

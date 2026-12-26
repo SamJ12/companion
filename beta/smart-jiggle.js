@@ -3,6 +3,8 @@
 //   Chest:         Classic (the spring bones she came with), Smart (../src/softjiggle.js) or Both, as before.
 //   Butt & thighs: Body Mass (../src/bodymass.js: hips, butt and thighs as one connected soft mass, no butt bones
 //                  needed), Smart Jiggle (../src/flesh.js: a real volume of soft tissue, squashes and ripples) or Original (her own butt bones, moved by the engine picked for the chest, as before).
+//   Hip shape:     (V6.28.12) not physics: how her hips are shaped when she bends (hip-shape.js), with its own cameras and two test
+//                  moves (workout.js). It only lives in this studio. Turning Jiggle physics off doesn't turn it off.
 // Only for characters marked 18+ in the Cast, never for the built-in Shibu: for everyone else the chest and butt hold
 // still and the card isn't shown (hair and clothes move as always). start.js gives __betaAdult() and calls
 // window.__softJig.tick(avatar, dt) each frame, after her pose is set and before the hair and cloth springs run.
@@ -11,6 +13,8 @@ import { makeBodyMass } from '../src/bodymass.js?v=61336';
 import { makeFlesh } from '../src/flesh.js?v=61336';
 import { records } from './storage.js?v=535';
 import * as core from './body-core.js?v=6150';
+import * as shape from './hip-shape.js?v=62812';
+import { play as playMove } from './workout.js?v=62812';
 
 // Settings live in memory first (shared with the engine's own settings), so a tap always takes effect, even when
 // the phone's browser storage is full and refuses writes. They're also saved to the beta's database, which has room.
@@ -195,7 +199,15 @@ const BVIEWS = [
   ['b-low', 'Low', '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>', 198, 1.65, -.22],
   ['b-side', 'Side', VIEWS[3][2], 92, 1.65, .04],
 ];
-const partView = { chest: 'chest', body: 'b-back' };   // each half remembers the camera you left it on
+// Hip shape: the same cameras, first one far enough away for a whole squat or toe touch
+const SVIEWS = [
+  ['s-full', 'Whole', VIEWS[0][2], 112, 4.7, .05],
+  ['s-side', 'Side', VIEWS[3][2], 92, 2.5, .04],
+  ['s-angle', 'Angle', VIEWS[2][2], 142, 2.3, .14],
+  ['s-back', 'Behind', VIEWS[4][2], 180, 2.5, .05],
+  ['s-close', 'Close-up', BVIEWS[1][2], 128, 1.6, .06],
+];
+const partView = { chest: 'chest', body: 'b-back', shape: 's-full' };   // each half remembers the camera you left it on
 const D2R = Math.PI / 180;
 let studio = null, view = 'full';
 function bonesOf(a) {
@@ -207,7 +219,7 @@ function bonesOf(a) {
 }
 const LIFT = 0.14;   // how far the picture itself is moved up while the studio is open
 function buttView(a, v) {
-  const row = BVIEWS.find(b => b[0] === v), H = a.vrm?.humanoid; if (!row || !H) return null;
+  const row = [...BVIEWS, ...SVIEWS].find(b => b[0] === v), H = a.vrm?.humanoid; if (!row || !H) return null;
   const V = a.camera.position.constructor, at = n => { const b = H.getRawBoneNode(n); return b ? b.getWorldPosition(new V()) : null; };
   const l = at('leftUpperLeg'), r = at('rightUpperLeg'), k = at('leftLowerLeg'); if (!l || !r || !k) return null;
   const L = body?.L || l.distanceTo(k), look = l.clone().add(r).multiplyScalar(.5), [, , , yaw, tall, rise] = row;
@@ -219,7 +231,7 @@ function buttView(a, v) {
 }
 // where each view looks from: yaw (0 = in front of her), distance, height above the look point, look point
 function viewOf(a, v) {
-  if (v.startsWith('b-')) return buttView(a, v);
+  if (v.startsWith('b-') || v.startsWith('s-')) return buttView(a, v);
   const B = bonesOf(a); if (!B) return null;
   const fov = a.camera.fov * D2R, fit = h => h / (2 * Math.tan(fov / 2)), hy = B.head.y, full = fit(a.camera.aspect < 0.8 ? 2.3 : 1.9);
   const mid = (p, q, t) => new B.V().copy(p).lerp(q, t);
@@ -256,20 +268,24 @@ const seg = (cls, label, opts) => `<div class="jseg ${cls}" role="radiogroup" ar
 const CHEST_NOTES = { classic: 'The springs she came with.', smart: 'Weighted: soft going up, caught on the way down.', both: 'Smart moves the base, Classic swings the tips.' };
 const MASS_NOTE = 'Hips, butt and thighs move as one soft mass. Steps ripple through it.';
 const FLESH_NOTE = 'Real soft tissue: it squashes, bulges and ripples, each side on its own.';
+const SHAPE_NOTE = 'Round and athletic when she bends. Stays on, even with Jiggle physics off.';
 let part = 'chest';
 const cams = (p, list) => `<div class="jcams jpane" data-p="${p}">${list.map(([v, l, d]) => `<button type="button" class="jcam" data-v="${v}" aria-pressed="false"><svg viewBox="0 0 24 24">${d}</svg><span>${l}</span></button>`).join('')}</div>`;
 function studioHTML() {
   const row = (cls, label) => `<div class="jrw ${cls}w"><span class="jrl">${label}</span><div class="jsl ${cls}" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" tabindex="0"><i class="tr"></i><i class="fi"></i><i class="th"></i></div><span class="jrv"></span></div>`;
   return `<div class="jsc glass"><div class="jst"><b>Goon Ultra Vision</b><button type="button" class="jsdone">Done</button></div>
-<div class="jtabs" role="tablist"><button type="button" role="tab" data-p="chest">Chest</button><button type="button" role="tab" data-p="body">Butt &amp; thighs</button></div>
-${cams('chest', VIEWS)}${cams('body', BVIEWS)}
+<div class="jtabs" role="tablist"><button type="button" role="tab" data-p="chest">Chest</button><button type="button" role="tab" data-p="body">Butt &amp; thighs</button><button type="button" role="tab" data-p="shape">Hip shape</button></div>
+${cams('chest', VIEWS)}${cams('body', BVIEWS)}${cams('shape', SVIEWS)}
 <div class="jpane" data-p="chest"><div class="jeng">${seg('jsc1', 'Chest engine', [['classic', 'Classic'], ['smart', 'Smart'], ['both', 'Both']])}</div><p class="jnote"></p><div class="jrows">${row('jcl', 'Classic')}${row('jsf', 'Softness')}${row('jxl', 'Bounce')}</div></div>
 <div class="jpane" data-p="body"><div class="jeng">${seg('jsc2', 'Butt and thighs engine', [['old', 'Original'], ['mass', 'Body Mass'], ['flesh', 'Smart Jiggle']])}</div><p class="jnote"></p><div class="jrows">${row('jbs', 'Softness')}${row('jbx', 'Bounce')}</div></div>
-<button type="button" class="jbig">${SHAKE_SVG}<span>Bounce her</span></button></div>`;
+<div class="jpane" data-p="shape"><label class="jshp"><span>Hip shape</span><span class="wsw"><input type="checkbox" class="wsi jshon" aria-label="Hip shape"><i class="tr"></i><b class="kn"></b></span></label><p class="jnote">${SHAPE_NOTE}</p>
+<div class="jmoves"><button type="button" class="jbig" data-m="toe">Toe touch</button><button type="button" class="jbig" data-m="squat">Squat</button></div></div>
+<button type="button" class="jbig jbounce">${SHAKE_SVG}<span>Bounce her</span></button></div>`;
 }
 function syncStudio() {
   const st = document.getElementById('jstudio'); if (!st || st.hidden) return;
   const id = charId(), e = engineOf(id), m = bodyOf(id), c = st.querySelector('.jsc'), $ = q => c.querySelector(q);
+  c.querySelector('.jshon').checked = shape.isOn();
   c.dataset.engine = e; c.dataset.body = m; c.dataset.part = part;
   c.querySelectorAll('.jtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.p === part));
   const segTo = (q, v, i) => { $(q).style.setProperty('--ei', i); $(q).querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.e === v)); };
@@ -284,7 +300,9 @@ function buildStudio() {
   st = document.createElement('div'); st.id = 'jstudio'; st.hidden = true; st.innerHTML = studioHTML(); document.body.appendChild(st);
   st.querySelector('.jsdone').addEventListener('click', closeStudio);
   st.querySelectorAll('.jcam').forEach(b => b.addEventListener('click', () => { goView(b.dataset.v); buzz(8); }));
-  st.querySelector('.jbig').addEventListener('click', () => { buzz(8); shake(); });
+  st.querySelector('.jbounce').addEventListener('click', () => { buzz(8); shake(); });
+  st.querySelectorAll('.jmoves button').forEach(b => b.addEventListener('click', () => { buzz(8); playMove(b.dataset.m); }));
+  st.querySelector('.jshon').addEventListener('change', ev => { shape.setOn(ev.target.checked); buzz(8); });
   st.querySelectorAll('.jtabs button').forEach(b => b.addEventListener('click', () => { if (part === b.dataset.p) return; part = b.dataset.p; syncStudio(); goView(partView[part]); buzz(8); }));
   const pick = (q, key, get) => st.querySelectorAll(q + ' button').forEach(b => b.addEventListener('click', () => { ensure(); const id = charId(); if (get(id) === b.dataset.e) return; store.set(key + id, b.dataset.e); apply(); buzz(8); shake(); }));
   pick('.jsc1', 'jigengine_', engineOf); pick('.jsc2', 'jigbody_', bodyOf);

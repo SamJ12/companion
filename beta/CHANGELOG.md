@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.12 · Hip Shape
+- When she bends, squats or sits, her hips, butt and upper thighs stay round and athletic instead of going flat or getting an edge. In every animation on the main stage, for any character, with nothing set up by hand. Standing straight she looks as before. Knees, elbows and shoulders are unchanged.
+- New third section in the physics studio (wardrobe, Jiggle physics, Studio): **Hip shape**, with five cameras of its own (Whole, Side, Angle, Behind, Close-up), two test moves (Toe touch, Squat) and its own switch, kept per character. It is separate from Jiggle physics: turning that off leaves Hip shape as it is.
+- Same rule as the body physics: only for characters marked 18+, never for Shibu.
+- Fixed on the way: characters without a single hair, chest or cloth bone got no body physics at all, and the studio's cameras stood still for them.
+- Tested in a browser with one test character in a good and a badly rigged version, together with Body Mass and Smart Jiggle. Not tested: Sam's characters, any phone. Not included: the pool table, which draws her on its own.
+- Code: src/hipshape.js, beta/hip-shape.js, beta/workout.js (new), beta/smart-jiggle.js, beta/start.js, beta/index.html; test page: tools/hip-lab. Test: beta/tests/workout.mjs. Branch: beta-v6.28.12-hip-shape. To go back: V6.28.11.
+
 ## V6.28.11 · Free Head
 - In all first person scenes your finger turns your head: up, down, left, right and everything between. The scripted camera runs on underneath, the turn is added to it. It gets heavier toward the end of what a neck can do (60 degrees to the sides, 40 up, 35 down), stays while you hold it, and springs back to the script when you let go.
 - The scenes themselves are unchanged. If nobody touches the screen, the picture is exactly the old one.

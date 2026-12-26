@@ -31,7 +31,9 @@ import './top-pills.js?v=6150';
 import './smart-circles.js?v=6104';
 import './cloth-cover.js?v=6200';
 import './classic-boost.js?v=6141';
-import './smart-jiggle.js?v=6250';
+import './smart-jiggle.js?v=62812';
+import './hip-shape.js?v=62812';
+import './workout.js?v=62812';
 import * as danceAhead from './dance-ahead.js?v=6250';
 import * as noteCore from './note-core.js?v=6250';
 import { songReady } from './song-ready.js?v=6250';
@@ -69,6 +71,11 @@ async function launch() {
   // V6.8.0 Smart Jiggle: chest/glute physics runs after her pose is set, before the hair and cloth springs (smart-jiggle.js)
   // V6.14.1 Dance Ahead: a prepared dance is read back here instead of being worked out (dance-ahead.js)
   replace('this._helpers(n),this.sbAcc=Math.min','this._helpers(n);if(window.__danceAhead?.play(this,e))this.sbAcc=0;else{window.__softJig?.tick(this,e),window.__danceAhead?.live(this,e),this.sbAcc=Math.min');
+  // V6.28.12 Hip Shape and the test moves (hip-shape.js, workout.js): right after her pose is set.
+  // Characters without a single hair, chest or cloth bone used to skip this step completely: no body physics, and the studio's cameras stood still
+  replace('this._helpers(n);if(window.__danceAhead?.play(this,e))','this._helpers(n);window.__hipShape?.tick(this);if(window.__danceAhead?.play(this,e))');
+  replace('else n.update(e),this._helpers(n);','else n.update(e),this._helpers(n),window.__hipShape?.tick(this),window.__danceAhead?.play(this,e)||(window.__softJig?.tick(this,e),window.__danceAhead?.live(this,e));window.__workout?.tick(this,e);');
+  replace('performing?"dancing":null','performing?/^move_/.test(this.performing)?"training":"dancing":null');
   // V6.13.8: the classic chest and butt springs swing twice as far (classic-boost.js)
   replace('m.update(b),this.sbAcc-=b}else','m.update(b),this.sbAcc-=b;window.__classicBoost?.(this,e)}}else');
   // V6.8.2: the Firm/Soft knob stays inside the panel at both ends, so the finger maps to the same inset track
@@ -465,7 +472,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.28.11 · Free Head';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.28.12 · Hip Shape';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

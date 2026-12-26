@@ -29,6 +29,7 @@ const SHAPES = {
   tight: { c: [[36, 52, 29], [43, 57, 32], [49, 60, 33], [54, 62, 34]], s: [7, 1, -4, -9], t: [[.52, -.62, .58], [.76, -.63, .18], [.76, -.63, -.14]] },
   burst: { c: [[-13, 1, 0], [-10, 3, 1], [-7, 6, 3], [-3, 10, 5]], s: [20, 5, -13, -31], t: [[.14, -.10, .98], [.30, -.06, .95], [.42, 0, .91]] },
   trail: { c: [[4, 18, 10], [12, 27, 15], [21, 36, 20], [30, 44, 24]], s: [10, 2, -7, -17], t: [[.50, -.34, .79], [.68, -.32, .66], [.80, -.22, .56]] },
+  ready: { c: [[26, 40, 20], [32, 46, 24], [38, 51, 27], [43, 55, 29]], s: [6, 1, -3, -8], t: [[.70, -.46, .55], [.82, -.46, .33], [.86, -.44, .10]] },
   silk: { c: [[6, 12, 6], [13, 20, 10], [22, 28, 14], [31, 35, 18]], s: [8, 2, -5, -14], t: [[.62, -.38, .69], [.80, -.34, .50], [.88, -.20, .43]] },
   hip: { c: [[8, 20, 10], [12, 24, 12], [17, 29, 14], [23, 33, 16]], s: [9, 2, -4, -12], t: [[.30, -.52, .80], [.40, -.60, .69], [.46, -.62, .63]] },
 };
@@ -58,8 +59,8 @@ const REAL = (() => { const a = [0]; for (let i = 1; i < 700; i++) a.push(a[i - 
 export const real = g => { if (g <= 0) return g; const x = Math.min(698, g * 100), i = Math.floor(x); return g * 100 > 698 ? REAL[698] + g - 6.98 : REAL[i] + (REAL[i + 1] - REAL[i]) * (x - i); };
 
 // the slow scenes run at 70 %; for the throw she gathers herself, swings at full speed and runs out again. g: seconds of the grab
-const DRIVE = [[2.55, .7], [2.95, .6], [3.25, .92], [3.42, 1.1], [3.70, 1.1], [4.0, .85], [4.5, .7]];
-export const drive = g => { if (g <= DRIVE[0][0]) return .7; for (let i = 1; i < DRIVE.length; i++) if (g < DRIVE[i][0]) return mix(DRIVE[i - 1][1], DRIVE[i][1], sm(DRIVE[i - 1][0], DRIVE[i][0], g)); return .7; };
+const DRIVE = [[2.55, .7], [2.95, .6], [3.25, .92], [3.42, 1.1], [3.70, 1.1], [4.0, .85], [4.5, .77]];   // .77: afterwards she comes a tenth faster than the first time
+export const drive = g => { if (g <= DRIVE[0][0]) return .7; for (let i = 1; i < DRIVE.length; i++) if (g < DRIVE[i][0]) return mix(DRIVE[i - 1][1], DRIVE[i][1], sm(DRIVE[i - 1][0], DRIVE[i][0], g)); return .77; };
 // you, thrown: s seconds after her hand lets go. How high you are over the bed while it catches you and throws you up again, twice, less and less
 const AIR = 1.0, LET = 3.53, HOPS = [[.15, -.075], [.36, .15], [.12, -.03], [.20, .035]];
 export const hop = s => { for (const [d, h] of HOPS) { if (s < d) return h * Math.sin(PI * s / d); s -= d; } return 0; };
@@ -137,7 +138,8 @@ export function mount(A, room) {
       if (a < 0) { const f2 = f * f, f3 = f2 * f, h1 = -2 * f3 + 3 * f2, h2 = f3 - 2 * f2 + f, h3 = f3 - f2, vy = (L.y - F.y) / AIR + 4.9 * AIR, ease = S.push.y - vy; eye.set(mix(F.x, L.x, h1) + (S.push.x * h2 + end.x * h3) * AIR, F.y + vy * s - 4.9 * s * s + ease * h2 * AIR, mix(F.z, L.z, h1) + (S.push.z * h2 + end.z * h3) * AIR); }
       else { eye.copy(L).addScaledVector(end, slide * (1 - Math.exp(-a / slide))); eye.y += hop(a) * (.4 + .6 * soft) + .004 * Math.sin(S.t * 1.3); }
       const d = eye.distanceTo(hips), whole = 2 * Math.atan(1.02 * S.k / d / Math.min(1, A.camera.aspect)) / RAD, near = Math.exp(-Math.max(0, a) * 5), hit = a > 0 ? Math.exp(-a * 5.5) : 0;
-      look.copy(face).lerp(l1.copy(hips).setY(S.floor + .82 * S.u), sm(.05, .8, s)); look.y += .34 * hit * Math.sin(a * 24) * soft; look.x += .20 * hit * Math.sin(a * 17) * soft;
+      const wide = d * Math.tan(clamp(whole, 26, 66) * RAD / 2) * Math.min(1, A.camera.aspect), low = .82 * S.u, high = A.headY + .17 * S.k - .90 * wide;   // when she comes near, her head stays in the picture
+      look.copy(face).lerp(l1.copy(hips).setY(S.floor + (low + high + Math.sqrt((high - low) ** 2 + .006)) / 2), sm(.05, .8, s)); look.y += .34 * hit * Math.sin(a * 24) * soft; look.x += .20 * hit * Math.sin(a * 17) * soft;
       roll = a < 0 ? mix(sway, side * .80, sm(0, AIR, s)) : side - side * .20 * near * Math.cos(a * 9); cam.fov = mix(74, clamp(whole, 26, 66), sm(.05, .95, s)) + 7 * hit * Math.sin(Math.min(PI, a * 12)); cam.near = .05; cam.blur = (1.7 * (1 - sm(0, .28, s)) + 1.3 * hit) * soft;
     }
     cam.roll = roll * RAD;
@@ -152,7 +154,7 @@ export function mount(A, room) {
   }
   function walk(dt) {
     if (!S.n) {
-      const h = A.vrm.humanoid, N = {}; for (const b of S.film.bones) N[b] = h.getNormalizedBoneNode(b); const take = S.film.takes.walk, T = take.grab, hands = T ? SIDES.map((x, i) => ({ side: i ? -1 : 1, ...digits(b => h.getNormalizedBoneNode(b), x), curves: fingerCurves(i ? RIGHT : LEFT, T, 99) })) : [], nodes = [...Object.values(N), ...hands.flatMap(x => [...x.bones.flat(), ...x.thumb])].filter(Boolean);
+      const h = A.vrm.humanoid, N = {}; for (const b of S.film.bones) N[b] = h.getNormalizedBoneNode(b); const take = S.film.takes.walk, T = take.grab, hands = T ? SIDES.map((x, i) => ({ side: i ? -1 : 1, ...digits(b => h.getNormalizedBoneNode(b), x), curves: fingerCurves([...(i ? RIGHT : LEFT).filter(k => k[0] === 'T' && !(take.ready && k[1] > 4.5)), ...(take.ready ? [['T', take.ready - .1, 'ready', -1], ['T', take.go - .7, 'ready', 0], ['T', take.go + .1, 'silk', 1]] : [])], T, 99) })) : [], nodes = [...Object.values(N), ...hands.flatMap(x => [...x.bones.flat(), ...x.thumb])].filter(Boolean);
       S.T = T; S.hands = hands; S.k = A.headY / 1.4; S.zero = T ? take.p[Math.round(take.meet * S.film.fps) * 3 + 2] / 1e4 : take.p[take.n * 3 - 1] / 1e4; Object.assign(S, { n: N, take, u: A.hipsWorldH, stride: 1, dur: (take.n - 1) / S.film.fps, came: T || (take.n - 1) / S.film.fps, far: (S.zero - take.p[2] / 1e4) * A.hipsWorldH, floor: A.vrm.scene.getWorldPosition(new V()).y, saved: nodes.map(n => [n, new Q(), n === N.hips ? new V() : null]) });
       // once, before the picture opens: her legs aren't the recording's legs, so see how far the standing foot carries her on this body
       const toe = SIDES.map(x => N[x + 'Toes'] || N[x + 'Foot']); save(); let run = 0, went = 0, last = null; for (let c = take.cue[0]; c < take.cue[1]; c += 1 / 60) { step(c, 0); N.hips.updateWorldMatrix(true, true); const y = toe.map(n => n.getWorldPosition(v[0]).y), z = toe.map(n => n.getWorldPosition(v[0]).z - hips.z), lo = y[0] < y[1] ? 0 : 1; if (last && last.lo === lo) { run += last.z[lo] - z[lo]; went += hips.z - last.h; } last = { z, lo, h: hips.z }; } if (went > 0) S.stride = clamp(run / went, .85, 1.15);
@@ -240,7 +242,7 @@ export function mount(A, room) {
   async function play(name = style, scene = 'throw') {
     if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true };
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
-    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6281', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
+    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6282', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
     try { const film = files[scene] = (await got)[0]; if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
     if (S !== me || A.vrm !== me.home) { if (S === me) close(true); return false; }
     try { if (A.performing) A.stopPerform(); A.kickCam = A.grabCam = A.closeCam = null; } catch { } S.lift = [A.liftT || 0, A.zoomT || 1]; A.setLift(0, 1); S.near = A.camera.near; S.frame = A.framing; if (!A.isOnIdle) A.backToIdle?.(.1); A.performing = 'fp_scene'; rewind(); S.off = false; A.camHook = hook;

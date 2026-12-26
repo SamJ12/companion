@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.2 · Ready Stance
+- "Grab and throw" goes on: out of the throw she sets her feet wide apart, ready like a fighter, and pauses. Then she steps together, walks up to the bed on the recorded walk, a tenth faster than the first time, slows down and stops. You keep watching her lying on your side.
+- The stance is like State 2 of her conversations, but made by the app's own engine (NVIDIA Kimodo): the Ubisoft recordings may not be used to build new clips.
+- Everything up to the throw is unchanged, and so are the other scenes.
+- Code: beta/scenes.js, beta/scenes/toss.json, tools/scenes/ready.py and chase.py (new), beta/start.js.
+- Branch: beta-v6.28.2-ready-stance. To go back: V6.28.1.
+
 ## V6.28.1 · Grab And Throw
 - Animation test: "Grab and throw" goes on from "The grab". She gathers herself, turns with her whole upper body and throws you onto the bed behind her; you swing along in her hand and see it open. No flip: you look at her all the way. You bounce twice on the bed and end lying on your side, so you see her sideways, as from a pillow.
 - Slow until the lift, then faster into the throw, and slower again.

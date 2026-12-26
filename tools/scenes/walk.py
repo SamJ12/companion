@@ -38,9 +38,9 @@ def lock(J,a,f):
     q,p=J; _,P=fk(q,p); n=a+f+1; toe={s:P[s+'Toes'] for s in('left','right')}; s=min(toe,key=lambda k:np.abs(np.diff(toe[k][a:n],axis=0)).sum()); d=np.diff(toe[s],axis=0)*[1,0,1]
     o='left' if s=='right' else 'right'; n=next(i for i in range(a+2,a+3*f) if toe[o][i,1]<toe[s][i,1])   # from here the other foot carries her
     w=np.zeros(len(p)-1); w[a-1:n-2]=1; w[a-3:a-1]=[.33,.67]; w[n-2]=.5; off=np.concatenate([[[0,0,0]],np.cumsum(-d*w[:,None],0)]); return q,p+off
-def build(style):
+def build(style,more=.6,room=.75):
     f=8; L=len(mv[style]['x'])-1; S=rec('start'); W=rec(style,turns=5); e,a,b=match(S,W,range(30,len(S[1])-f),range(L//4,L//4+L),f); J=lock(join(S,W,a,b,f),a,f); print(style,'start>walk',round(e,4),a,b)
-    lo=a+f+round(L*(1.4 if style=='sexy' else .6)); best=min((match(J,rec('stop',m),range(lo,lo+round(L*.75)),range(0,26),f)+(m,) for m in(False,True)),key=lambda x:x[0]); e,c,d,m=best; print('  walk>stop',round(e,4),c,d,m)
+    lo=a+f+round(L*(1.4 if style=='sexy' else more)); best=min((match(J,rec('stop',m),range(lo,lo+round(L*room)),range(0,26),f)+(m,) for m in(False,True)),key=lambda x:x[0]); e,c,d,m=best; print('  walk>stop',round(e,4),c,d,m)
     side=J[1][-1,0]-W[1][-1,0]; X=rec('stop',m); X[1][:,0]+=side; q,p=join(J,X,c,d,f); p=p-[side,0,0]; p[:,2]-=p[0,2]; return q,p,[a/FPS,c/FPS]
 if __name__=='__main__':
     out={'by':'Recorded steps of beta/pool/moves.json, joined by tools/scenes/walk.py','fps':FPS,'bones':BN,'takes':{}}

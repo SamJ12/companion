@@ -6,6 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.24.1 · Dark Glow
+- Relationship page, black mode: pulling it down shows her color above the edge, fading out slowly, as in white mode. Before, it turned black almost at once. White mode and the page at rest are unchanged.
+- Code: beta/profile.js. Branch: beta-v6.24.1-dark-glow. To go back: V6.24.0.
+
 ## V6.24.0 · Her Own Words
 - Relationship page: what she says on her picture is written by herself. Once a day her AI thinks of eight short lines from her character, her day, her diary and what you two talked about, and marks the word that gets the paint. Tap her to see the next one.
 - One small AI request per character and day, only if you stay on her page for about three seconds. Kept in the database, so the page never waits.

@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.24.0 · Her Own Words
+- Relationship page: what she says on her picture is written by herself. Once a day her AI thinks of eight short lines from her character, her day, her diary and what you two talked about, and marks the word that gets the paint. Tap her to see the next one.
+- One small AI request per character and day, only if you stay on her page for about three seconds. Kept in the database, so the page never waits.
+- A line only shows while it is true: her challenge while it is open, the evening in the evening. Secrets are never sent, she only knows that there is one.
+- The app's own twelve lines stay for when there is no AI, no internet or no usable answer. They no longer always start with the same one.
+- Code: beta/her-lines.js (new), beta/profile.js, beta/start.js. Test: beta/tests/her-lines.mjs.
+- Branch: beta-v6.24.0-her-words. To go back: V6.23.0.
+
 ## V6.23.0 · Second Core
 - Relationship page, same look, much less work. Measured in a test browser:
   - Her pictures: only the pose and the shutter need her now. Taking them off the graphics chip, sharpening, light and saving happen on a second processor core. The longest standstill went from about 2 s to about 0.2 s.

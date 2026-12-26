@@ -16,6 +16,7 @@
 //   finger is off the screen, and developed on another core. Kept as files in the database; no work while you look at them.
 // - The objects are prepared pictures, filled by moving a window over them. A real 3D one exists only while you look at it up close.
 import { poseFor, poseOfDay } from './cover-poses.js?v=6220';
+import { said as herOwn, refresh } from './her-lines.js?v=6240';
 
 const HERE = new URL('./', import.meta.url).href, WEEK = 7 * 864e5;
 const today = () => new Date().toISOString().slice(0, 10);   // the engine's day key
@@ -68,7 +69,8 @@ function pictures(all) {
   for (const s of ['dare', 'feel']) { const r = kept(SLOTS[s] + d.id); $('#pf-' + s).classList.toggle('solo', !r); const el = $(`#pf-${s}>img`); picture(el, r?.img || '', () => el.classList.toggle('cut', !!r.cut)); }
 }
 
-/* ---------- what she says on the cover: from how things stand between you, no AI needed. *word* is the one that gets the paint ---------- */
+/* ---------- what she says on the cover. Her own words come from her AI once a day (her-lines.js); these are the app's, for when there
+   are none: from how things stand between you, no AI needed. *word* is the one that gets the paint ---------- */
 export function lines(x) {
   const r = x.bond.rel, L = [];
   if (r.trust < 30) L.push("I'm still a little *mad*");
@@ -91,11 +93,19 @@ export function setRows(text) {
   }; cut([], W, n);
   return best;
 }
+// hers if there are any, with the two facts of the app that can come true during the day. own: already in your language
+export function sayings(x, own = herOwn(x)) {
+  const app = lines(x); if (own.length < 3) return app.map(t => ({ t }));
+  const news = []; if (x.ready) news.push({ t: 'Something is in the *air* today' }); if (x.quest?.done) news.push({ t: 'You actually *did* it!' }); return [...own.slice(0, 1).map(t => ({ t, own: true })), ...news, ...own.slice(1).map(t => ({ t, own: true }))];
+}
+const turn_ = new Map();   // each visit goes on where the last one stopped
+let words = 0; const freshWords = () => { clearTimeout(words); const id = d.id, still = () => open && !moving && d.id === id; words = setTimeout(() => { if (still() && !document.hidden) refresh(window.__profileData(), still); }, 2600); };   // only if you stay: swiping past costs nothing
 function write(wait = 0) {
-  const el = $('#pf-say'), L = lines(d), raw = L[line % L.length], plain = raw.replace(/\*/g, ''), said = d.tr(plain), rows = setRows(said === plain ? raw : said);
-  let t = 0; el.getAnimations?.().forEach(a => a.cancel()); el.style.setProperty('--her', d.color); el.style.setProperty('--wait', wait + 'ms'); el.setAttribute('aria-label', said);
+  const el = $('#pf-say'), L = sayings(d), now = L[line % L.length], raw = now.t, plain = raw.replace(/\*/g, ''), said = now.own ? plain : d.tr(plain), rows = setRows(said === plain ? raw : said);
+  turn_.set(d.id, line + 1); let t = 0; el.getAnimations?.().forEach(a => a.cancel()); el.style.setProperty('--her', d.color); el.style.setProperty('--wait', wait + 'ms'); el.setAttribute('aria-label', said);
   el.innerHTML = rows.map(r => { const z = Math.min(36, 250 / ((r.reduce((s, w) => s + w.t.length + .7, 0)) * .47)); return `<span class="pf-row" aria-hidden="true" style="--z:${z.toFixed(1)}">${r.map(w => { const time = Math.max(170, w.t.length * 58), lead = w.hot ? 200 : 0, h = `<span class="pf-w${w.hot ? ' hot' : ''}" style="--t:${t + lead}ms;--d:${time + 150}ms">${w.hot ? `<i style="--m:url(${HERE}profile/paint-${(line + plain.length) % 3}.webp);--pt:${t}ms"></i>` : ''}<span>${esc(w.t)}</span></span>`; t += time + lead; return h; }).join(' ')}</span>`; }).join('');
 }
+const first = () => { if (!turn_.has(d.id)) turn_.set(d.id, d.bond.rel.trust < 30 ? 0 : Math.floor(Math.random() * 12)); return turn_.get(d.id); };   // not the same one every morning
 const hush = ms => { const el = $('#pf-say'); if (!calm.matches) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' }); };
 
 /* ---------- the top: two of everything, one leaves and one arrives ---------- */
@@ -304,8 +314,8 @@ function rest() {   // she can't be seen: she holds still, but never in the midd
 }
 function opened(on) {
   on &&= sheet.classList.contains('pf'); if (on === open) return; open = on; clearTimeout(timer);
-  if (on) { sheet.querySelector('.sbody').scrollTop = 0; line = 0; write(420); clearTimeout(besides); besides = setTimeout(neighbours, 900); timer = setTimeout(rest, 700); tries = 0; clearTimeout(missing); missing = setTimeout(complete, 1500); }
-  else { window.__covered = false; clearTimeout(missing); close(); if (rests) { rests = false; if (window.__av) window.__av.paused = false; } }
+  if (on) { sheet.querySelector('.sbody').scrollTop = 0; line = first(); write(420); freshWords(); clearTimeout(besides); besides = setTimeout(neighbours, 900); timer = setTimeout(rest, 700); tries = 0; clearTimeout(missing); missing = setTimeout(complete, 1500); }
+  else { window.__covered = false; clearTimeout(words); clearTimeout(missing); close(); if (rests) { rests = false; if (window.__av) window.__av.paused = false; } }
 }
 export function show() {
   try { if (!root) build(); d = window.__profileData(); render(); sheet.classList.add('pf'); if (sheet.classList.contains('open')) opened(true); return true; }
@@ -319,7 +329,7 @@ async function flip(dir, ms = 920) {
   if (moving || d.ids.length < 2) return; const to = beside(dir), low = $('#pf-low'); dress(layer(to), d.peek(to)); moving = true; float(true); hush(150); low.style.opacity = low.style.transition = '';
   if (T && Math.sign(T) !== dir) place(0); const end = glide(dir, ms, !T); document.querySelector(dir < 0 ? '#hprev' : '#hnext').click();
   const free = await Promise.race([end, new Promise(ok => setTimeout(ok, ms + 400))]); await new Promise(ok => setTimeout(ok, Math.max(0, 760 - ms)));   // the engine takes the next one after .71 s
-  moving = false; cur = d.id; pair = ''; T = 0; line = 0; dress(layer(cur), here_()); place(0); free?.(); float(false); if (open) { write(30); clearTimeout(besides); besides = setTimeout(neighbours, 350); }
+  moving = false; cur = d.id; pair = ''; T = 0; line = first(); dress(layer(cur), here_()); place(0); free?.(); float(false); if (open) { write(30); freshWords(); clearTimeout(besides); besides = setTimeout(neighbours, 350); }
 }
 const float = on => root.firstChild.classList.toggle('go', on);   // graphics memory of their own only while they move
 async function backHome() { const low = $('#pf-low'); low.style.opacity = low.style.transition = ''; moving = true; const free = await glide(0, 340); moving = false; place(0); free?.(); float(false); write(60); }

@@ -26,10 +26,12 @@ test('grab and throw: whole, begins as the grab does, and the bounce dies down',
   for (const k of g.bones) { const q = a.q[k]; assert.equal(q.length, a.n * 4); for (let i = 1; i < a.n; i++) { let d = 0; for (let j = 0; j < 4; j++) d += q[i * 4 + j] * q[i * 4 - 4 + j]; assert.ok(d > .8e8, k + ' ' + i); } }
   for (let x = 0; x < 6; x += .02) { assert.ok(drive(x) >= .55 && drive(x) <= 1.15); assert.ok(Math.abs(drive(x + .02) - drive(x)) < .05); } assert.ok(hop(.3) > .1 && hop(.75) < .04 && hop(2) === 0);
 });
-test('climbing on: the mattress and your body have no steps, and she kneels before the other leg comes over', async () => {
-  const { bedY, over, TIMES: T } = await import('../scene-contact.js');
+test('climbing on: the mattress and your body have no steps, and one knee is down before the other comes', async () => {
+  const { bedY, over } = await import('../scene-contact.js');
   assert.ok(Math.abs(bedY(-2.5) - .59) < 1e-9 && Math.abs(bedY(-1.8) - .50) < 1e-9);
   for (let z = -3; z < -1.5; z += .01) assert.ok(Math.abs(bedY(z + .01) - bedY(z)) < .01);
   for (let s = .2; s < 1.4; s += .01) { const h = over(s, 0); assert.ok(h >= 0 && h < .22); assert.ok(Math.abs(over(s + .01, 0) - h) < .02); } assert.equal(over(.8, .5), 0);
-  assert.ok(T.knee[1] < T.over[0] && T.prop[1] < T.over[0] && T.over[1] < T.sit[1]);
+  const t = JSON.parse(await readFile(new URL('../scenes/toss.json', import.meta.url))).takes.walk, C = t.touch, end = (t.n - t.stay) / 30;
+  for (const k of ['knee', 'hand']) for (const s of ['left', 'right']) for (const [i, [a, b, x]] of C[k][s].entries()) { assert.ok(a < b && a < end); if (i) { assert.ok(a > C[k][s][i - 1][1]); assert.ok(x < C[k][s][i - 1][2]); } }
+  assert.ok(C.hand.right[0][0] < C.knee.right[0][0] && C.knee.right[0][0] < C.knee.left[0][0] && C.lift[1] < C.knee.left[0][0]); assert.ok(C.knee.right[0][1] < C.knee.right[1][0] && C.knee.right[1][0] < C.knee.left[1][0]);
 });

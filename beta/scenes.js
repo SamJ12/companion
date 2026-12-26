@@ -18,7 +18,7 @@
 // V6.28.5 "Pinned": when she has stopped at the bed, a fighter's full mount: a knee up, the other leg over you, her weight comes down, both hands
 // hold you. Only for characters set to adult in the app; with any other the scene ends
 // where she stands at the bed, as before. The bed is as high for everyone, so her height over it is worked out on her own body (settle).
-import { contact, makeBody } from './scene-contact.js?v=6289';
+import { contact, makeBody } from './scene-contact.js?v=62810';
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
 
@@ -151,8 +151,8 @@ export function mount(A, room) {
     const q = S.pins ? g + S.T - S.climb : -1; if (q > 0) {
       // She climbs on, and the camera leaves the moving to her: you roll onto your back and up against the pillow while she still comes closer.
       // From then on it stands still, wide enough for all of her, and only follows her down once, on one slow line that no step of hers can shake.
-      const lie = sm(0, 1.3, q), hit = q > PIN.drop ? Math.exp(-(q - PIN.drop) * 5) * Math.sin((q - PIN.drop) * 14) : 0;
-      eye.x += PILLOW[0] * lie; eye.y += PILLOW[1] * lie - .028 * hit * soft; eye.z += PILLOW[2] * lie;
+      const lie = sm(0, 1.3, q);
+      eye.x += PILLOW[0] * lie; eye.y += PILLOW[1] * lie; eye.z += PILLOW[2] * lie;
       l1.set(S.stood.x, S.floor + .86 * S.u, S.stood.z).lerp(S.mid, sm(.2, 1.8, q)).lerp(S.last, sm(1.8, 2.9, q)); look.lerp(l1, sm(0, .9, q)); roll = mix(side, 0, lie); cam.fov = mix(cam.fov, 74, sm(0, 1.6, q)); cam.near = .03; cam.blur = 0;
     }
     cam.roll = roll * RAD;
@@ -166,12 +166,11 @@ export function mount(A, room) {
     hips.set(S.end[0] + num(K.p, 3, 0) * u, S.floor + num(K.p, 3, 1) * u, S.end[1] + (num(K.p, 3, 2) - S.zero) * u * S.stride); settle(c); N.hips.position.copy(N.hips.parent.worldToLocal(v[0].copy(hips))); if (S.pins && c > S.climb) { N.hips.updateWorldMatrix(true, true); touch.hold(N, S, c - S.climb); turn(PROPPED, .9 * sm(.8, 1.5, c - S.climb)); N.hips.getWorldPosition(hips); }
   }
   // the climb, in seconds from where she stood: what the hands do, how fast it goes
-  const PIN = { drop: 2.72 }, PILLOW = [-.075, .09, -.235], STOP = [-.243, -1.035];
-  const pinned = (t0, right) => right ? [['T', t0 + .3, 'silk', 1], ['T', t0 + 1.35, 'press', 1], ['T', t0 + 2.1, 'press', 1], ['T', t0 + 2.35, 'fan', 1], ['T', t0 + 2.75, 'press', -1], ['T', t0 + 60, 'press', 0]] : [['T', t0 + .3, 'silk', 1], ['T', t0 + 1.2, 'fan', 1], ['T', t0 + 1.75, 'press', 1], ['T', t0 + 60, 'press', 0]];
-  const climbs = x => x < 0 ? 1 : .85 + .25 * sm(2.2, 2.6, x) * (1 - sm(2.75, 3.0, x));
+  const PILLOW = [-.075, .09, -.235], STOP = [-.243, -1.035];
+  const pinned = (t0, right) => right ? [['T', t0 + .2, 'silk', 1], ['T', t0 + .75, 'fan', 1], ['T', t0 + 1.25, 'press', 1], ['T', t0 + 2.2, 'fan', 1], ['T', t0 + 2.5, 'press', 1], ['T', t0 + 60, 'press', 0]] : [['T', t0 + .3, 'silk', 1], ['T', t0 + 1.0, 'fan', 1], ['T', t0 + 1.55, 'press', 1], ['T', t0 + 2.5, 'fan', 1], ['T', t0 + 2.85, 'press', 1], ['T', t0 + 60, 'press', 0]];   // each hand opens before it lands
   // on the bed, what touches what is worked out on her own body: scene-contact.js
   const touch = contact(V, Q), PROPPED = new V(BED[0] + PILLOW[0], BED[1] + PILLOW[1], BED[2] + PILLOW[2]); let lying = null;
-  function settle(c) { const x = c - S.climb; if (!S.pins || x <= 0) return; const K = S.take, e = K.n * 3 - 3; touch.seat(v[1]); hips.x += sm(.2, 2.4, x) * (v[1].x - (S.end[0] + K.p[e] / 1e4 * S.u)); hips.z += sm(.2, 2.4, x) * (v[1].z - (S.end[1] + (K.p[e + 2] / 1e4 - S.zero) * S.u * S.stride)); }
+  function settle(c) { const x = c - S.climb; if (!S.pins || x <= 0) return; const K = S.take, e = K.stay * 3 - 3, k = sm(K.touch.lift[0], K.touch.lift[1] + .4, x) * (S.u - .9136); hips.x -= k * (num(K.p, 3, 0) - K.p[e] / 1e4); hips.z -= k * (num(K.p, 3, 2) - K.p[e + 2] / 1e4); }   // on the floor she goes as far as her legs are long, on the bed everyone ends in the same place
   function walk(dt) {
     if (!S.n) {
       const h = A.vrm.humanoid, N = {}; for (const b of S.film.bones) N[b] = h.getNormalizedBoneNode(b); const take = S.film.takes.walk, T = take.grab, pins = !!take.stay && window.__betaAdult?.() === true, hands = T ? SIDES.map((x, i) => ({ side: i ? -1 : 1, ...digits(b => h.getNormalizedBoneNode(b), x), curves: fingerCurves([...(i ? RIGHT : LEFT).filter(k => k[0] === 'T' && !(take.ready && k[1] > 4.5)), ...(take.ready ? [['T', take.ready - .25, 'fan', 1], ['T', take.ready + .15, i ? 'hip' : 'rest', -1], ['T', take.go - .75, i ? 'hip' : 'rest', 0], ['T', take.go - .05, 'silk', 1]] : []), ...(pins ? pinned((take.stay - 1) / S.film.fps - T, i) : [])], T, 99) })) : [], nodes = [...Object.values(N), ...hands.flatMap(x => [...x.bones.flat(), ...x.thumb])].filter(Boolean);
@@ -182,7 +181,7 @@ export function mount(A, room) {
       if (T) { step(T + G.hold, 0); N.hips.updateWorldMatrix(true, true); feel(); S.stand = hang(new V(), 0); }
       if (pins) { step(S.climb, 0); S.stood = hips.clone(); S.sign = A.S; N.hips.updateWorldMatrix(true, true); S.sole = (N.leftToes || N.leftFoot).getWorldPosition(v[0]).y - S.floor; const seen = (x, k) => { step(S.climb + x, 0); N.hips.updateWorldMatrix(true, true); feel(); return face.clone().lerp(chest, k); }; seen(.41, 0); S.mid = seen(1.95, .65); S.last = seen(S.dur - S.climb, .95); lying ||= makeBody(A.kit, A.kit.Shader, A.scene); }
       if (T && S.dur > T + G.land) {   // the throw: her clock, and from where and how fast you leave her hand
-        const free = T + LET, at = c => { step(c, 0); N.hips.updateWorldMatrix(true, true); feel(); return hang(new V(), 1); }, a = at(free - .04); S.from = at(free); S.push = S.from.clone().sub(a).multiplyScalar(drive(LET) / .04); S.clock = [0]; for (let c = 0, i = 1; c < S.dur - .001 && i < 4000; i++) S.clock.push(c += drive(c - T) * climbs(c - S.climb) * Math.min(1, i / 72, .12 + 2.2 * (S.dur - c)) / 120); S.freeAt = S.clock.findIndex(c => c >= free) / 120;
+        const free = T + LET, at = c => { step(c, 0); N.hips.updateWorldMatrix(true, true); feel(); return hang(new V(), 1); }, a = at(free - .04); S.from = at(free); S.push = S.from.clone().sub(a).multiplyScalar(drive(LET) / .04); S.clock = [0]; for (let c = 0, i = 1; c < S.dur - .001 && i < 4000; i++) S.clock.push(c += drive(c - T) * Math.min(1, i / 72, .12 + 2.2 * (S.dur - c)) / 120); S.freeAt = S.clock.findIndex(c => c >= free) / 120;
       } back();   // you stand where her hand will find your neck
     }
     // the recording sets off and runs out softly, it is never switched on or off
@@ -260,12 +259,12 @@ export function mount(A, room) {
     if (ui) return; ui = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fp', hidden: true })); ui.innerHTML = '<div class="black"></div><button type="button" class="x">Close</button><div class="end"><button type="button" class="again">Again</button><button type="button" class="done">Done</button></div>';
     ui.querySelector('.x').onclick = ui.querySelector('.done').onclick = () => close(); ui.querySelector('.again').onclick = again;
   }
-  function rewind() { S.t = 0; S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = S.foot = S.first = S.body = null; if (lying) lying.visible = false; ui.classList.remove('over'); }
+  function rewind() { S.t = 0; S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = S.foot = S.body = null; if (lying) lying.visible = false; ui.classList.remove('over'); }
   async function again() { if (!S || S.busy) return; const me = S; S.busy = true; await black(1, 260); if (S !== me) return; back(); rewind(); await wait(450); if (S !== me) return; S.busy = false; S.run = true; black(0, 900); }
   async function play(name = style, scene = 'throw') {
     if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true };
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
-    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6289', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
+    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=62810', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
     try { const film = files[scene] = (await got)[0]; if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
     if (S !== me || A.vrm !== me.home) { if (S === me) close(true); return false; }
     try { if (A.performing) A.stopPerform(); A.kickCam = A.grabCam = A.closeCam = null; } catch { } S.lift = [A.liftT || 0, A.zoomT || 1]; A.setLift(0, 1); S.near = A.camera.near; S.frame = A.framing; if (!A.isOnIdle) A.backToIdle?.(.1); A.performing = 'fp_scene'; rewind(); S.off = false; A.camHook = hook;

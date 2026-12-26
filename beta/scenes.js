@@ -19,7 +19,7 @@
 // hold you. Only for characters set to adult in the app; with any other the scene ends
 // where she stands at the bed, as before. The bed is as high for everyone, so her height over it is worked out on her own body (settle).
 import { contact, makeBody } from './scene-contact.js?v=62810';
-import { makeHead } from './scene-head.js?v=62811';
+import { makeHead } from './scene-head.js?v=62813';
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
 

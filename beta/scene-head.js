@@ -2,8 +2,8 @@
 // underneath and is never touched; this is a turn on top of it, in the directions of the screen, so a swipe up looks up even while you lie on
 // your side. The further it goes the heavier it gets, up to where a neck ends. Let go and it springs back to wherever the script looks by then.
 // All angles in degrees. Nothing here asks the page for a size, and nothing new is made while it runs.
-export const NECK = { side: 60, up: 40, down: 35 };
-const FEEL = .30, HELD = 24, FREE = 6.2, SPRING = .80, ARM = [.05, -.08];   // degrees per point of finger; how fast it follows, how fast it comes back, how springy (1: not at all); from the neck to the eyes
+export const NECK = { side: 24, up: 16, down: 14 };   // V6.28.13: 60 % less than at first (60, 40, 35), which made Sam dizzy; and slow to follow, like a heavy head
+const FEEL = .10, HELD = 7, FREE = 4, SPRING = .90, ARM = [.05, -.08];   // degrees per point of finger; how fast it follows, how fast it comes back, how springy (1: not at all); from the neck to the eyes
 const size = (x, y) => Math.hypot(x / NECK.side, y / (y > 0 ? NECK.up : NECK.down));
 // from what the finger asks to what the neck does: the same near the middle, never past the end
 export function neck(x, y, out) { const n = size(x, y), k = n < 1e-6 ? 1 : Math.tanh(n) / n; out[0] = x * k; out[1] = y * k; return out; }

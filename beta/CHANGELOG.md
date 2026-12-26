@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.13 · Calm Head
+- First person scenes: your finger turns your head 60 % less far in every direction (24 degrees to the sides, 16 up, 14 down; before 60, 40, 35), and it goes there and back slower and softer. Sam got dizzy from the old one.
+- Everything else is V6.28.12 Hip Shape, untouched.
+- Code: beta/scene-head.js (numbers only). Test: beta/tests/scenes.mjs. Branch: beta-v6.28.13-calm-head. To go back: V6.28.12.
+
 ## V6.28.12 · Hip Shape
 - When she bends, squats or sits, her hips, butt and upper thighs stay round and athletic instead of going flat or getting an edge. In every animation on the main stage, for any character, with nothing set up by hand. Standing straight she looks as before. Knees, elbows and shoulders are unchanged.
 - New third section in the physics studio (wardrobe, Jiggle physics, Studio): **Hip shape**, with five cameras of its own (Whole, Side, Angle, Behind, Close-up), two test moves (Toe touch, Squat) and its own switch, kept per character. It is separate from Jiggle physics: turning that off leaves Hip shape as it is.

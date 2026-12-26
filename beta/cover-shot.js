@@ -1,20 +1,23 @@
 // V6.22.0 Her photographer: takes the pictures for the relationship page while that page covers her, so nobody sees her pose.
 // - The pose, the angle and the face come from cover-poses.js; two lamps stand behind her (cover-glow.js).
+// - V6.23.0 Second Core: only the pose and the shutter need her. Everything after that happens on another processor core
+//   (cover-develop.js), so the page keeps moving.
 // - High resolution: on a phone her textures are kept small. For the picture the originals are read from her own file, put on for
 //   a moment, and let go right after. One picture is read at a time, only what is worth it, at most BUDGET of memory.
 // - If the page ever dies in the middle of that, it is never tried again with this character: she then gets normal pictures.
 import { Rig, BONES, FACES } from './pose-editor.js?v=6220';
 import * as acting from './performance.js?v=6210';
-import { glow, surface } from './cover-glow.js?v=6220';
+import { surface } from './cover-glow.js?v=6230';
+import { develop, keepsake } from './cover-develop.js?v=6230';
 import { POSES } from './cover-poses.js?v=6220';
 
 const VISEMES = ['aa', 'ih', 'ou', 'ee', 'oh'], CURL = { Index: 12, Middle: 16, Ring: 20, Little: 24 }, R = 180 / Math.PI;
-const PAGE = 390, SQUARE = 560;   // the page's width and her picture on it (profile.js)
+const SIZE = 900, PAGE = 390, SQUARE = 560;   // the page's width and her picture on it (profile.js)
 
-// One picture of her, now. She stands exactly as before when it returns.
-export function shot(a, name, color) {
-  const spec = POSES[name], V = a.camera.position.constructor, frame = { top: .47, low: .12, edges: () => [], around: draw => acting.draw(a, draw), light(...x) { try { this.px = surface(...x); } catch (e) { console.warn('light', e); } }, finish(p) { try { return glow(p, color, this.px); } catch (e) { console.warn('glow', e); return p; } } };
-  const rig = new Rig(a), before = rig.read(), face = FACES.find(f => f[2].key === spec.face)?.[2] || { key: 'neutral' }; let turn = spec.turn, img = null;
+// She poses and the shutter opens. She stands exactly as before when it returns: { image, surf }, both still on the graphics chip.
+function expose(a, name, color) {
+  const spec = POSES[name], V = a.camera.position.constructor, frame = { top: .47, low: .12, late: true, around: draw => acting.draw(a, draw), light(...x) { try { this.surf = surface(...x); } catch (e) { console.warn('light', e); } } };
+  const rig = new Rig(a), before = rig.read(), face = FACES.find(f => f[2].key === spec.face)?.[2] || { key: 'neutral' }; let turn = spec.turn, image = null;
   try {
     if (spec.q) {
       const v = spec.view, H = rig.H, look = new V(v.at[0] * H, rig.floor + v.at[1] * H, v.at[2] * H), pos = new V(Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), Math.cos(v.yaw) * Math.cos(v.pitch)).multiplyScalar(v.dist * H).add(look);
@@ -31,9 +34,45 @@ export function shot(a, name, color) {
     }
     acting.hold(a, face, VISEMES); const m = rig.vrm.expressionManager, w = {}; for (const e of m?.expressions || []) { const v = m.getValue(e.expressionName); if (v > 0 && !/^look/.test(e.expressionName)) w[e.expressionName] = v; }
     rig.vrm.humanoid.update(); a._helpers?.(rig.vrm); rig.sync(); for (let i = 0; i < 40; i++) rig.vrm.springBoneManager?.update(1 / 50);   // hair and clothes hang the way they would
-    a.shotFrame = frame; img = a.posedShot(turn, 900, 900, w, color);
+    a.shotFrame = frame; image = a.posedShot(turn, SIZE, SIZE, w, color);
   } finally { a.shotFrame = null; rig.straight(); rig.write(before); try { acting.hold(a, { key: 'neutral' }, VISEMES); } catch { } }
-  return img;
+  return { image, surf: frame.surf };
+}
+// Takes the points off the graphics chip. It says when they are ready; the page goes on meanwhile. The engine leaves its buffer
+// attached while it waits, and every other picture taken in that moment would fail: so it is let go at once.
+async function lift(gl, t) {
+  if (!t) return null; const px = new Uint8Array(t.width * t.height * 4);
+  try { if (gl.readRenderTargetPixelsAsync) { const going = gl.readRenderTargetPixelsAsync(t, 0, 0, t.width, t.height, px), c = gl.getContext(); c.bindBuffer(c.PIXEL_PACK_BUFFER, null); await going; } else gl.readRenderTargetPixels(t, 0, 0, t.width, t.height, px); } finally { t.dispose(); }
+  return px;
+}
+/* ---------- the darkroom, on a second core if the phone lets us ---------- */
+let room = null, closing = 0, count = 0; const jobs = new Map();
+function core() {
+  room ||= new Promise(ok => {
+    try {
+      const w = new Worker(new URL('./cover-develop-worker.js?v=6230', import.meta.url), { type: 'module' }), late = setTimeout(() => { w.terminate(); ok(null); }, 6000);
+      w.onmessage = ({ data }) => { if ('ready' in data) { clearTimeout(late); if (!data.ready) w.terminate(); return ok(data.ready ? w : null); } const j = jobs.get(data.id); jobs.delete(data.id); if (data.blob) j?.ok(data.blob); else j?.no(Error(data.error)); };
+      w.onerror = () => { clearTimeout(late); ok(null); for (const j of jobs.values()) j.no(Error('second core')); jobs.clear(); w.terminate(); room = Promise.resolve(null); };
+    } catch { ok(null); }
+  });
+  return room;
+}
+export function done() { clearTimeout(closing); closing = setTimeout(async () => { const w = await room; if (!jobs.size) { w?.terminate(); if (w) room = null; } }, 4000); }   // nothing stays running
+// The studio has four lamps more than her room, so the graphics chip needs its programs anew. They are ordered here and get made in
+// the background, once per model; otherwise the first picture would stand still until they are there.
+const warmed = new WeakSet();
+async function warm(a) {
+  const T = window.__shotTarget; if (!T || !a.renderer.compileAsync || !a.key || warmed.has(a.vrm)) return; warmed.add(a.vrm);
+  const gl = a.renderer, was = gl.getRenderTarget(), t = new T(4, 4), lamps = [0, 1, 2, 3].map(() => new a.key.constructor(0xffffff, .001)); let ready = null;
+  try { for (const l of lamps) a.scene.add(l); gl.setRenderTarget(t); ready = gl.compileAsync(a.scene, a.camera); } catch (e) { console.warn('studio', e); } finally { gl.setRenderTarget(was); for (const l of lamps) { a.scene.remove(l); l.dispose?.(); } t.dispose(); }
+  await Promise.race([Promise.resolve(ready).catch(() => { }), new Promise(r => setTimeout(r, 2500))]); await new Promise(r => setTimeout(r, 250));
+}
+// One finished picture of her, as a file
+export async function take(a, name, color, fade, still = () => true) {
+  clearTimeout(closing); const gl = a.renderer, w = await core(); await warm(a); if (!still()) return null; const { image, surf } = expose(a, name, color); if (!image) { surf?.dispose(); return null; }
+  const [W, H] = [image.width, image.height], [raw, px] = await Promise.all([lift(gl, image), lift(gl, surf).catch(() => null)]), more = { color, realistic: !!a.realistic, surf: px, fade };
+  if (w) try { return await new Promise((ok, no) => { const id = ++count, quit = setTimeout(() => { jobs.delete(id); no(Error('too long')); }, 20000), end = f => x => { clearTimeout(quit); f(x); }; jobs.set(id, { ok: end(ok), no: end(no) }); w.postMessage({ id, raw, w: W, h: H, t: SIZE, more }); }); } catch (e) { console.warn('developed on the page instead', e); }
+  const c = develop(raw, W, H, SIZE, more), blob = await keepsake(c); c.width = c.height = 1; return blob;
 }
 
 /* ---------- her full textures, for a moment ---------- */
@@ -67,7 +106,7 @@ export async function sharp(a, id, still = () => true) {   // -> a function that
       if (k < 1) { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(bmp, 0, 0, W, H); bmp.close(); bmp = await createImageBitmap(c, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); c.width = c.height = 1; }
       used += W * H * 5.4;   // on the graphics chip with its smaller copies
       const same = new Map(); for (const w of by.get(i)) { const t = w.mat[w.key]; let n = same.get(t); if (!n) { n = t.clone(); n.source = new t.source.constructor(bmp); n.needsUpdate = true; same.set(t, n); made.push(n); } undo.push([w.mat, w.key, t]); w.mat[w.key] = n; }
-      await new Promise(r => setTimeout(r, 40));
+      for (const n of made.slice(-same.size)) { try { a.renderer.initTexture(n); } catch { } await new Promise(r => setTimeout(r, 30)); }   // onto the graphics chip one by one, not all in the picture
     }
     back.count = made.length; back.used = used;
   } catch (e) { if (e) console.warn('her full textures', e); back(); return nothing; } finally { if (/^blob:/.test(url)) URL.revokeObjectURL(url); }

@@ -6,6 +6,18 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.23.0 · Second Core
+- Relationship page, same look, much less work. Measured in a test browser:
+  - Her pictures: only the pose and the shutter need her now. Taking them off the graphics chip, sharpening, light and saving happen on a second processor core. The longest standstill went from about 2 s to about 0.2 s.
+  - The lights of the photo studio are prepared in the background before the first picture.
+  - She is not drawn any more while the page covers her. Before, she was, until her dance or sentence was over.
+  - Pictures are kept as files, not as long texts, so they don't fill the memory at every start. The ones you have stay.
+  - Changing characters: about 15 % less work. The layers at the top take graphics memory of their own only while they move.
+- Without a second core everything is done on the page, with the same picture.
+- Fixed: a picture taken in the same moment as hers could have failed. And her challenge no longer breaks a word like "superpower".
+- Code: beta/cover-develop.js and beta/cover-develop-worker.js (new), beta/cover-shot.js, beta/cover-glow.js, beta/profile.js, beta/hero-keep.js, beta/start.js. Test: beta/tests/profile.mjs.
+- Branch: beta-v6.23.0-second-core. To go back: V6.22.2.
+
 ## V6.22.2 · Soft Top
 - Relationship page: pulling it down no longer shows a hard edge. Her color goes on above the top and fades into the page. Nothing else changed.
 - Code: beta/profile.js. Branch: beta-v6.22.2-soft-top. To go back: V6.22.1.

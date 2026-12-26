@@ -16,7 +16,7 @@ export function soften(a, n, r) {
   }
   return from;
 }
-const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const page = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const rgb = hex => { const v = parseInt(hex.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 
 // Her surface as the camera sees it: which way every point is turned. Works with any model, drawn or lifelike.
@@ -38,9 +38,9 @@ vN=normalize(transformedNormal);
 }`, FRAGMENT = 'varying vec3 vN;void main(){vec3 n=normalize(vN);if(n.z<0.)n=-n;gl_FragColor=vec4(n*.5+.5,1.);}';
 let paint = null;
 export function surface(renderer, scene, camera, Shader, Target) {
-  paint ||= new Shader({ vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 }); const t = new Target(FINE, FINE), px = new Uint8Array(FINE * FINE * 4), was = scene.overrideMaterial, to = renderer.getRenderTarget();
-  try { scene.overrideMaterial = paint; renderer.setRenderTarget(t); renderer.clear(); renderer.render(scene, camera); renderer.readRenderTargetPixels(t, 0, 0, FINE, FINE, px); } finally { scene.overrideMaterial = was; renderer.setRenderTarget(to); t.dispose(); }
-  return px;
+  paint ||= new Shader({ vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 }); const t = new Target(FINE, FINE), was = scene.overrideMaterial, to = renderer.getRenderTarget();
+  try { scene.overrideMaterial = paint; renderer.setRenderTarget(t); renderer.clear(); renderer.render(scene, camera); } finally { scene.overrideMaterial = was; renderer.setRenderTarget(to); }
+  return t;   // still on the graphics chip: read it when it is ready, then dispose of it
 }
 const LAMPS = [{ at: [.93, .22, -.30], power: 1, white: .9 }, { at: [-.93, .22, -.30], power: .9, white: .45 }];
 // how much of each lamp reaches every point: the lamp's angle, more where the surface turns away from us, only near the outline
@@ -54,7 +54,7 @@ export function lit(a, px, n) {
 }
 
 // picture: a square canvas with her on nothing; px: her surface(). Returns a new one with the light in it
-export function glow(picture, color, px) {
+export function glow(picture, color, px, canvas = page) {
   const W = picture.width, c = rgb(/^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff'), out = canvas(W, W), g = out.getContext('2d'); g.imageSmoothingQuality = 'high';
   const layer = (n, fill) => { const k = canvas(n, n), s = k.getContext('2d', { willReadFrequently: true }); s.imageSmoothingQuality = 'high'; s.drawImage(picture, 0, 0, n, n); const d = s.getImageData(0, 0, n, n), a = new Float32Array(n * n); for (let i = 0; i < a.length; i++) a[i] = d.data[i * 4 + 3] / 255; fill(a, d.data, n); s.putImageData(d, 0, 0); return k; };
   const back = layer(SMALL, (a, p, n) => { const wide = soften(a, n, 8), hot = c.map(v => v * .72 + 255 * .28); for (let i = 0; i < a.length; i++) { for (let j = 0; j < 3; j++) p[i * 4 + j] = hot[j]; p[i * 4 + 3] = clamp(wide[i] * 1.1) * .32 * 255; } });

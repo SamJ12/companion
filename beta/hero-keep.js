@@ -22,7 +22,7 @@ function db(mode, act) {
     };
   });
 }
-const day = t => { try { return JSON.parse(t).day || ''; } catch { return ''; } };
+const day = t => { if (t?.blob) return t.day || ''; try { return JSON.parse(t).day || ''; } catch { return ''; } };
 
 // Startup: bring back every saved picture (memory wins over a full or stale browser storage)
 export const ready = (async () => {
@@ -34,7 +34,7 @@ export const ready = (async () => {
     keys.forEach((key, i) => {
       const k = String(key).slice(PREFIX.length), t = vals[i];
       if (/^c(over|dare|feel)[1-3]_/.test(k)) { db('readwrite', s => s.delete(key)).catch(() => { }); return; }   // V6.19.0: pictures of V6.18, without her glow
-      if (typeof t !== 'string') return;
+      if (typeof t !== 'string' && !t?.blob) return;   // V6.23.0: the relationship page's pictures are files
       const now = m.get(k);
       if (!now || day(t) > day(now)) m.set(k, t);   // keep whichever is newer
     });
@@ -48,7 +48,7 @@ function keep(k, text) {
     pending.delete(k);
     try {
       let saved = null; await db('readonly', s => { const g = s.get(PREFIX + k); g.onsuccess = () => { saved = g.result; }; });
-      if (typeof saved === 'string' && day(saved) > day(text)) return;
+      if (saved && day(saved) > day(text)) return;
       await db('readwrite', s => s.put(text, PREFIX + k));
     } catch (e) { console.warn('profile picture not kept', e); }
   }, 300));

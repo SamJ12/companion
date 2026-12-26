@@ -12,9 +12,8 @@
 // - What she says is written on the picture, the word that matters on a stroke of paint. Written once, then it stays still.
 // - Built once. A new visit only changes what is different. While the page is closed nothing runs.
 // - The page covers her completely, so she rests underneath (avatar.paused) as soon as she isn't talking or in the middle of something.
-// - Her pictures: the cover is taken once a day in a quiet moment on the main screen, as before (hero-keep.js). The two further down are
-//   taken once a week, here, while the page covers her and your finger is off the screen: taking one stops everything for a moment,
-//   and here nothing moves that could stop. All are kept in the database and need no work while you look at them.
+// - Her pictures (cover-shot.js): a new cover every day, the two further down every week. Taken here, while the page covers her and your
+//   finger is off the screen, and developed on another core. Kept as files in the database; no work while you look at them.
 // - The objects are prepared pictures, filled by moving a window over them. A real 3D one exists only while you look at it up close.
 import { poseFor, poseOfDay } from './cover-poses.js?v=6220';
 
@@ -25,10 +24,13 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let root = null, sheet = null, d = null, line = 0, drawn = {};
 
 /* ---------- her pictures ---------- */
+const FADE = { cover: [.68, .92], dare: [.7, .96], feel: [.7, .96] };   // where she melts into the page: part of the picture since V6.23.0, so moving it costs less
 const SLOTS = { cover: 'cover4_', dare: 'cdare4_', feel: 'cfeel4_' };
 const mem = () => window.__betaMem || (window.__betaMem = new Map()), parsed = new Map();
 function kept(key) {
-  const t = mem().get(key), p = parsed.get(key); if (typeof t !== 'string') return null; if (p?.t === t) return p.r;
+  const t = mem().get(key), p = parsed.get(key); if (p && p.t === t) return p.r; if (p?.url) setTimeout(() => URL.revokeObjectURL(p.url), 4000);
+  if (t?.blob) { const url = URL.createObjectURL(t.blob), r = { day: t.day, cut: t.cut, img: url }; parsed.set(key, { t, r, url }); return r; }   // V6.23.0: a file, not a long text
+  if (typeof t !== 'string') { parsed.delete(key); return null; }
   let r = null; try { r = JSON.parse(t); } catch { } parsed.set(key, { t, r }); return r?.img ? r : null;
 }
 // which picture of hers is missing or old? One name, or null
@@ -37,7 +39,7 @@ export function due(id, now = today(), get = kept) {
   return ['dare', 'feel'].find(s => { const r = get(SLOTS[s] + id); return !r || Date.parse(now) - Date.parse(r.day) >= WEEK; }) || null;
 }
 const here = x => { const a = window.__av; return x.loaded === x.id && !x.switching && a?.vrm && a.texOK && !a.ctxLost && !window.__redRoom?.on ? a : null; };   // no pictures in the red room: its light would be in them
-const studio = () => import('./cover-shot.js?v=6220');
+const studio = () => import('./cover-shot.js?v=6230');
 // The pictures that are due, in one go: her full textures are borrowed once for all of them. She rests underneath, and the page covers her.
 let shooting = false;
 async function shoot(slots, { pose, full = true, still = () => open && !moving && !P } = {}) {
@@ -45,16 +47,17 @@ async function shoot(slots, { pose, full = true, still = () => open && !moving &
   try {
     const S = await studio(), same = () => { const n = window.__profileData(); return n.id === x.id && here(n) === a; }; if (full) back = await S.sharp(a, x.id, () => still() && same());
     for (const slot of [].concat(slots)) {
-      if (!still() || !same()) break; const name = pose || poseFor(slot) || poseOfDay(x.id, today()); let img = null; try { img = S.shot(a, name, x.color); } catch (e) { console.warn('her picture', e); }
-      if (!img) continue; ok = true; const k = SLOTS[slot] + x.id, t = JSON.stringify({ day: today(), pose: name, img }); mem().set(k, t); window.__heroKeep?.(k, t);
+      if (!still() || !same()) break; const name = pose || poseFor(slot) || poseOfDay(x.id, today()); let blob = null; try { blob = await S.take(a, name, x.color, FADE[slot], () => still() && same()); } catch (e) { console.warn('her picture', e); }
+      if (!blob) continue; ok = true; const k = SLOTS[slot] + x.id, t = { day: today(), pose: name, cut: true, blob }; mem().set(k, t); window.__heroKeep?.(k, t);
       if (root && open && d?.id === x.id) pictures(true); await new Promise(r => setTimeout(r, 120));
     }
+    S.done();
   } catch (e) { console.warn('her pictures', e); } finally { back?.(); shooting = false; }
   return ok;
 }
-const forget = id => { for (const p of [...Object.values(SLOTS), 'hero5_']) { const r = kept(p + id); if (r) mem().set(p + id, JSON.stringify({ ...r, day: '2000-01-01' })); } };   // she got a new model: every picture is out of date
+const forget = id => { for (const p of [...Object.values(SLOTS), 'hero5_']) { const t = mem().get(p + id), r = kept(p + id); if (r) mem().set(p + id, t.blob ? { ...t, day: '2000-01-01' } : JSON.stringify({ ...r, day: '2000-01-01' })); } };   // she got a new model: every picture is out of date
 // the newest there is: her cover, the picture from before this version, or her small one from Cast
-function cover(id, thumb) { const c = kept(SLOTS.cover + id); if (c) return { img: c.img, at: .5, kind: '' }; const h = kept('hero5_' + id); return h ? { img: h.img, at: .5, kind: 'old' } : thumb ? { img: thumb, at: .5, kind: 'small' } : null; }
+function cover(id, thumb) { const c = kept(SLOTS.cover + id); if (c) return { img: c.img, at: .5, kind: c.cut ? 'cut' : '' }; const h = kept('hero5_' + id); return h ? { img: h.img, at: .5, kind: 'old' } : thumb ? { img: thumb, at: .5, kind: 'small' } : null; }
 function picture(el, src, then) {
   if (el.__src === src) return; el.__src = src; if (!src) { el.classList.remove('in'); el.removeAttribute('src'); return; }
   el.classList.remove('in'); const n = new Image(); n.src = src;
@@ -62,7 +65,7 @@ function picture(el, src, then) {
 }
 function pictures(all) {
   if (all) dress(layer(d.id), here_());
-  for (const s of ['dare', 'feel']) { const r = kept(SLOTS[s] + d.id); $('#pf-' + s).classList.toggle('solo', !r); picture($(`#pf-${s}>img`), r?.img || ''); }
+  for (const s of ['dare', 'feel']) { const r = kept(SLOTS[s] + d.id); $('#pf-' + s).classList.toggle('solo', !r); const el = $(`#pf-${s}>img`); picture(el, r?.img || '', () => el.classList.toggle('cut', !!r.cut)); }
 }
 
 /* ---------- what she says on the cover: from how things stand between you, no AI needed. *word* is the one that gets the paint ---------- */
@@ -158,7 +161,7 @@ const CSS = `
 #pf button{color:inherit;text-align:inherit}#pf :is(h1,h2,h3,p,dl,dd){margin:0;padding:0}#pf h2{font-size:32px;line-height:1.06;font-weight:700;letter-spacing:-.05em;text-wrap:balance}
 [data-tone=light] #pf{--friend:#1677e6;--crew:#d97a00;--romance:#e02249}
 .pf-top{position:relative;height:calc(var(--st) + 612px);overflow-x:clip;overflow-y:visible;touch-action:pan-y;-webkit-user-select:none;user-select:none}
-#pf-glows,#pf-nums,#pf-hers,#pf-whos{position:absolute;inset:0;isolation:isolate}#pf-hers{overflow:hidden}#pf-whos,#pf-nums{pointer-events:none}.pf-lay{position:absolute;inset:0;will-change:transform,opacity}
+#pf-glows,#pf-nums,#pf-hers,#pf-whos{position:absolute;inset:0;isolation:isolate}#pf-hers{overflow:hidden}#pf-whos,#pf-nums{pointer-events:none}.pf-lay{position:absolute;inset:0}.pf-top.go .pf-lay{will-change:transform,opacity}
 .pf-glow{background:radial-gradient(95% 62% at 50% 36%,color-mix(in srgb,var(--her) 88%,#fff 4%),color-mix(in srgb,var(--her) 46%,#1a0c1c) 52%,transparent 100%)}
 [data-tone=light] .pf-glow{background:radial-gradient(95% 62% at 50% 36%,color-mix(in srgb,var(--her) 82%,#fff),color-mix(in srgb,var(--her) 48%,#fff) 56%,transparent 100%)}
 /* pulled down: the same color goes on above the top edge (same shape, stretched) and fades into the page */
@@ -167,6 +170,7 @@ const CSS = `
 .pf-num{inset:calc(var(--st) + 2px) -6px auto auto;line-height:.78;font-weight:700;font-size:clamp(350px,102vw,430px);letter-spacing:-.07em;padding:24px 22px 24px 0;color:transparent;background:linear-gradient(#fff 22%,color-mix(in srgb,var(--her) 60%,#fff) 92%);-webkit-background-clip:text;background-clip:text}
 .pf-num.two{font-size:clamp(250px,72vw,310px)}
 .pf-her{inset:calc(var(--st) + 26px) auto auto calc(50% - 24px - var(--at,.5)*536px);width:536px;height:536px;-webkit-mask-image:linear-gradient(#000 68%,transparent 92%);mask-image:linear-gradient(#000 68%,transparent 92%)}.pf-her img{display:block;width:100%;height:100%;opacity:0;transition:opacity .45s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;pointer-events:none}.pf-her img.in{opacity:1}
+.pf-her.cut,.pf-scene>img.cut{-webkit-mask-image:none!important;mask-image:none!important}
 .pf-her.old{left:-46px;width:430px;height:538px;-webkit-mask-image:linear-gradient(#000 70%,transparent 94%);mask-image:linear-gradient(#000 70%,transparent 94%)}.pf-her.small{left:-30px;width:400px;height:520px;-webkit-mask-image:radial-gradient(48% 50% at 48% 48%,#000 40%,transparent 98%);mask-image:radial-gradient(48% 50% at 48% 48%,#000 40%,transparent 98%)}.pf-her.small img{object-fit:cover}
 .pf-fade{position:absolute;inset:auto 0 0;height:300px;background:linear-gradient(transparent,var(--pbg) 74%);pointer-events:none}
 /* her words */
@@ -191,7 +195,7 @@ const CSS = `
 .pf-scene{position:relative;display:grid;align-content:center;height:430px;padding:0 24px}.pf-scene::before{content:"";position:absolute;inset:-60px 0;background:radial-gradient(74% 50% at var(--x) 52%,color-mix(in srgb,var(--g) 62%,#120b18),transparent)}
 [data-tone=light] .pf-scene::before{background:radial-gradient(74% 50% at var(--x) 52%,color-mix(in srgb,var(--g) 46%,#fff),transparent)}
 .pf-scene>*{position:relative}.pf-scene>img{position:absolute;bottom:0;width:468px;height:468px;max-width:none;opacity:0;transition:opacity .45s;-webkit-mask-image:linear-gradient(#000 70%,transparent 96%);mask-image:linear-gradient(#000 70%,transparent 96%);pointer-events:none}.pf-scene>img.in{opacity:1}
-#pf-dare{--x:78%;--g:var(--her);margin-top:96px}#pf-dare>img{right:-190px}#pf-dare>div{width:min(43%,230px)}#pf-dare h2{font-size:28px;overflow-wrap:anywhere}#pf-dare p{margin-bottom:8px;opacity:.85}
+#pf-dare{--x:78%;--g:var(--her);margin-top:96px}#pf-dare>img{right:-190px}#pf-dare>div{width:min(47%,230px)}#pf-dare h2{font-size:28px;overflow-wrap:anywhere}#pf-dare p{margin-bottom:8px;opacity:.85}
 #pf-dare.solo{height:auto;padding-block:40px;margin-top:30px}#pf-dare.solo>div{width:auto}
 .pf-go{display:inline-flex;align-items:center;height:46px;padding:0 20px;margin-top:20px;border-radius:23px;background:var(--ink);color:var(--pbg)!important;font-weight:600;transition:transform .15s}.pf-go:active{transform:scale(.95)}.pf-won{margin-top:18px;font-size:20px;font-weight:600}
 .pf-shots{display:block;width:100%;padding:34px 0 0}.pf-shots>span:first-child{display:flex;align-items:baseline;justify-content:space-between;padding:0 24px}.pf-shots>span:first-child em{font-style:normal;color:var(--dim)}
@@ -295,33 +299,35 @@ function complete() {   // the pictures that are missing or old, one by one, onl
 function rest() {   // she can't be seen: she holds still, but never in the middle of a word or a movement
   clearTimeout(timer); if (!open) return; const a = window.__av;
   if (a && !rests && !a.paused && !a.performing && !(a.talking > .05) && !(a.talkTarget > 0)) { a.paused = true; rests = true; }
+  window.__covered = true;   // V6.23.0: until then she lives on, but nobody has to draw her
   if (!rests) timer = setTimeout(rest, 700);
 }
 function opened(on) {
   on &&= sheet.classList.contains('pf'); if (on === open) return; open = on; clearTimeout(timer);
   if (on) { sheet.querySelector('.sbody').scrollTop = 0; line = 0; write(420); clearTimeout(besides); besides = setTimeout(neighbours, 900); timer = setTimeout(rest, 700); tries = 0; clearTimeout(missing); missing = setTimeout(complete, 1500); }
-  else { clearTimeout(missing); close(); if (rests) { rests = false; if (window.__av) window.__av.paused = false; } }
+  else { window.__covered = false; clearTimeout(missing); close(); if (rests) { rests = false; if (window.__av) window.__av.paused = false; } }
 }
 export function show() {
   try { if (!root) build(); d = window.__profileData(); render(); sheet.classList.add('pf'); if (sheet.classList.contains('open')) opened(true); return true; }
-  catch (e) { console.warn('new profile, the old one takes over', e); try { drawn = {}; sheet?.classList.remove('pf'); document.querySelector('#sh-bond .sbody').append(document.querySelector('#resetbrain')); if (rests) { rests = false; window.__av.paused = false; } } catch { } return false; }
+  catch (e) { console.warn('new profile, the old one takes over', e); try { drawn = {}; sheet?.classList.remove('pf'); document.querySelector('#sh-bond .sbody').append(document.querySelector('#resetbrain')); window.__covered = false; if (rests) { rests = false; window.__av.paused = false; } } catch { } return false; }
 }
 
 /* ---------- touch ---------- */
 let P = null;
 // the engine changes the character (and the lower half with her), the top does its own movement
 async function flip(dir, ms = 920) {
-  if (moving || d.ids.length < 2) return; const to = beside(dir), low = $('#pf-low'); dress(layer(to), d.peek(to)); moving = true; hush(150); low.style.opacity = low.style.transition = '';
+  if (moving || d.ids.length < 2) return; const to = beside(dir), low = $('#pf-low'); dress(layer(to), d.peek(to)); moving = true; float(true); hush(150); low.style.opacity = low.style.transition = '';
   if (T && Math.sign(T) !== dir) place(0); const end = glide(dir, ms, !T); document.querySelector(dir < 0 ? '#hprev' : '#hnext').click();
   const free = await Promise.race([end, new Promise(ok => setTimeout(ok, ms + 400))]); await new Promise(ok => setTimeout(ok, Math.max(0, 760 - ms)));   // the engine takes the next one after .71 s
-  moving = false; cur = d.id; pair = ''; T = 0; line = 0; dress(layer(cur), here_()); place(0); free?.(); if (open) { write(30); clearTimeout(besides); besides = setTimeout(neighbours, 350); }
+  moving = false; cur = d.id; pair = ''; T = 0; line = 0; dress(layer(cur), here_()); place(0); free?.(); float(false); if (open) { write(30); clearTimeout(besides); besides = setTimeout(neighbours, 350); }
 }
-async function backHome() { const low = $('#pf-low'); low.style.opacity = low.style.transition = ''; moving = true; const free = await glide(0, 340); moving = false; place(0); free?.(); write(60); }
+const float = on => root.firstChild.classList.toggle('go', on);   // graphics memory of their own only while they move
+async function backHome() { const low = $('#pf-low'); low.style.opacity = low.style.transition = ''; moving = true; const free = await glide(0, 340); moving = false; place(0); free?.(); float(false); write(60); }
 function touch(el) {
   el.addEventListener('pointerdown', e => { if (moving || P || e.button > 0 || e.target.closest('button')) return; P = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, v: 0, lx: e.clientX, lt: e.timeStamp }; });
   el.addEventListener('pointermove', e => {
     if (!P || e.pointerId !== P.id) return; const dx = e.clientX - P.x, dy = e.clientY - P.y;
-    if (!P.on) { if (Math.hypot(dx, dy) < 8) return; if (Math.abs(dy) > Math.abs(dx) || d.ids.length < 2) { P = null; return; } P.on = true; hush(120); try { el.setPointerCapture(P.id); } catch { } $('#pf-low').style.transition = 'none'; for (const s of [1, -1]) dress(layer(beside(s)), d.peek(beside(s))); }
+    if (!P.on) { if (Math.hypot(dx, dy) < 8) return; if (Math.abs(dy) > Math.abs(dx) || d.ids.length < 2) { P = null; return; } P.on = true; float(true); hush(120); try { el.setPointerCapture(P.id); } catch { } $('#pf-low').style.transition = 'none'; for (const s of [1, -1]) dress(layer(beside(s)), d.peek(beside(s))); }
     P.v = (e.clientX - P.lx) / Math.max(4, e.timeStamp - P.lt); P.lx = e.clientX; P.lt = e.timeStamp; const t = Math.max(-.96, Math.min(.96, -dx / (wide() * .85))); place(t); $('#pf-low').style.opacity = 1 - Math.min(1, Math.abs(t) * 1.7);
   });
   const up = e => {

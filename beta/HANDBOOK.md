@@ -45,6 +45,7 @@ These run next to it, on their own:
 |---|---|---|
 | Notes of the dancing game | own processor core | `note-core.js`, `note-core-worker.js` |
 | Body Mass and Smart Jiggle, live | own core, compiled (WASM) | `body-core.js`, `dance-ahead-worker.js`, `src/flesh-kernel.js` |
+| Developing her pictures for the relationship page | own core, only while pictures are made | `cover-develop.js`, `cover-develop-worker.js` |
 | Preparing dances ahead | the same second core, in quiet moments | `dance-ahead.js` |
 | Song shelf movement | the phone's graphics part (compositor) | `dance-floor.js`, `fly()` |
 
@@ -127,9 +128,9 @@ Making it look plainer is not on the list.
 
 **My poses** (third tab of Text to Animation, `text-motion.js`): Sam sends positions as GitHub issues titled `[Pose] ...`. The body is JSON: per pose the hips' place `p`, `q` with one rotation per bone in the order of `BONES` (`pose-editor.js`, same convention as `anims/*.json`), the camera `view` (yaw, pitch, dist and `at` in hip heights, from the floor; the picture's middle sits 9.5 % above the screen's middle) and `look` (then turn her head with `Rig.lookTo`; it is not in `q`), and `face`, a key of `FACES` in `pose-editor.js`, shown with `hold()` and `draw()` of `performance.js`. Fingers are not included.
 
-**Her pictures** (`cover-shot.js`): `shot()` takes one, `sharp()` borrows her full textures from her file for it (budget and crash note at its top). A new pose is an entry in `POSES` (`cover-poses.js`): `p`, `q`, `view` as they arrive from My poses, or `turn` in degrees. The older text below about wrists and elbows is out of date.
+**Her pictures** (`cover-shot.js`): `shot()` takes one, `sharp()` borrows her full textures from her file for it (budget and crash note at its top). A new pose is an entry in `POSES` (`cover-poses.js`): `p`, `q`, `view` as they arrive from My poses, or `turn` in degrees. `take()` does all of it: lamps prepared (`warm()`), pose and shutter in one go (`expose()`, she stands as before when it returns), points lifted off the graphics chip without waiting (`lift()`), developed on a second core, a file comes back. Saved as `{ day, pose, cut, blob }`; `cut` means the fade into the page is part of the picture. While `window.__covered` is true the engine lives on but doesn't draw.
 
-**Relationship page** (`profile.js`, `cover-poses.js`, `hero-keep.js`): `show()` replaces the engine's own drawing of `#sh-bond`; the engine's page is still there underneath and comes back if `show()` fails. All data comes from `window.__profileData()` in `start.js`. A new pose is an entry in `POSES`: wrist, elbow, fingers, palm; look at it on a character with other proportions too, because hands that fit Shibu's face can cover a smaller one. Don't use a `<header>` inside a page: `body.paged header` hides it. The top is a stage with one set of layers per character (`layer()`), placed by `scene(t)`; `glide()` hands the whole movement to the compositor, because the engine changes the character in the middle of it. Text split into words must be translated first (`d.tr`), and kept from the translator with `data-noi18n`. iPhones ignore the canvas's `ctx.filter`: blur by hand (`cover-glow.js`).
+**Relationship page** (`profile.js`, `cover-poses.js`, `hero-keep.js`): `show()` replaces the engine's own drawing of `#sh-bond`; the engine's page is still there underneath and comes back if `show()` fails. All data comes from `window.__profileData()` in `start.js`. Look at every pose on a character with other proportions too, because hands that fit Shibu's face can cover a smaller one. Don't use a `<header>` inside a page: `body.paged header` hides it. The top is a stage with one set of layers per character (`layer()`), placed by `scene(t)`; `glide()` hands the whole movement to the compositor, because the engine changes the character in the middle of it. Text split into words must be translated first (`d.tr`), and kept from the translator with `data-noi18n`. iPhones ignore the canvas's `ctx.filter`: blur by hand (`cover-glow.js`).
 
 **Pool, menu objects, live face:** built from `src/`. `beta/pool/pool.js`, `beta/hub/objects.js` and `beta/live-face.js` are results; change the source and run `npm run build:pool`, `build:hub` or `build:face`.
 
@@ -181,6 +182,9 @@ One feature per release. If it turns out badly, it can be taken back without los
 | Moved the shelf to the compositor but left the order of covers on the page (V6.15.1) | Covers lapped over each other | Everything that belongs to a movement travels together |
 | Started a slide-in while the screen was still fading in (V6.15.1) | Its beginning was never seen | Faster loading must not cut the animation |
 | Trusted tests with Shibu for body physics | She has none | Use the physics tests, and his characters |
+| Read the graphics chip with `readRenderTargetPixelsAsync` and waited (V6.23.0) | The engine leaves its buffer attached meanwhile; every other picture taken in that moment fails | Let it go right after the call, see `lift()` in `cover-shot.js` |
+| Took a picture with more lamps than the room has | Standstill: the graphics chip makes all its programs anew | Order them ahead with `compileAsync`, see `warm()` |
+| Left `will-change` on hidden layers | Graphics memory for nothing | Only while they move |
 | Looked at an old version from the cache | Hours lost | Change `?v=`, clear the cache |
 
 Add to this table when you learn something the hard way.

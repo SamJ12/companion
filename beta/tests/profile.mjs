@@ -40,3 +40,8 @@ test('the top is always filled with a complete character, never with the raw pag
   const src = readFileSync(new URL('../profile.js', import.meta.url), 'utf8'), calls = [...src.matchAll(/dress\(layer\(.*?\), (.*?)\)[;)]/g)].map(m => m[1]);
   assert.ok(calls.length >= 4); for (const c of calls) assert.match(c, /^(here_\(|d\.peek\()/);
 });
+test('the parts of the photo studio are loaded once: no file under two versions', () => {
+  const dir = new URL('../', import.meta.url), seen = {};
+  for (const f of ['start.js', 'profile.js', 'cover-shot.js', 'cover-develop.js', 'cover-develop-worker.js', 'text-motion.js', 'pose-editor.js', 'picture-pose.js']) for (const [, n, v] of readFileSync(new URL(f, dir), 'utf8').matchAll(/['"]\.\/((?:cover-|pose-|picture-|profile|text-motion)[\w-]*\.js)\?v=(\d+)/g)) (seen[n] ||= new Set()).add(v);
+  assert.ok(Object.keys(seen).length >= 7); for (const [n, v] of Object.entries(seen)) assert.equal(v.size, 1, n + ' is loaded as ' + [...v]);
+});

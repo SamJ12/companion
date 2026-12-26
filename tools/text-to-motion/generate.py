@@ -57,12 +57,13 @@ def pin(track, target, at_end, frames):
     return (R.from_rotvec(w[:, None] * off) * a).as_quat()
 
 
-def to_clip(name, prompt, G, J, names, rest, poses=None):
-    """G: global rotations [T, joints, 3, 3], J: joint positions [T, joints, 3], rest: T-pose joints (hips at 0)."""
+def to_clip(name, prompt, G, J, names, rest, poses=None, travel=False):
+    """G: global rotations [T, joints, 3, 3], J: joint positions [T, joints, 3], rest: T-pose joints (hips at 0).
+    travel: nothing is trimmed and she really goes where the motion takes her (for scenes, see beta/scenes.js)."""
     import numpy as np
     from scipy.spatial.transform import Rotation as R
     ix = {n: i for i, n in enumerate(names)}
-    if not poses:
+    if not poses and not travel:
         a, b = active(G, J, [ix[src] for src, _ in BONES.values()])
         G, J = G[a:b], J[a:b]
     # she faces the camera: take out the overall heading of the first half second
@@ -87,6 +88,7 @@ def to_clip(name, prompt, G, J, names, rest, poses=None):
     p = Y.apply(J[:, ix['Hips']] - J[0, ix['Hips']] * [1, 0, 1])
     drift = np.stack([p[np.abs(T - x) <= 0.75].mean(0) for x in T])
     v = np.stack([(p[:, 0] - drift[:, 0]) / stand, (J[:, ix['Hips'], 1] - ground) / stand, (p[:, 2] - drift[:, 2]) / stand], 1)
+    if travel and not poses: v[:, [0, 2]] = p[:, [0, 2]] / stand
     if poses:   # she really moves from the first spot to the last one
         v = (J[:, ix['Hips']] - [0, FLOOR, 0]) / stand
         v = pin(pin(v, poses[0]['p'], False, PIN(len(v))), poses[1]['p'], True, PIN(len(v)))
@@ -126,7 +128,7 @@ def make(model, q, steps=50, hold=5):
     print(f"generated {q['seconds']}s of motion in {time.time() - t:.0f}s", flush=True)
     rot, J = out['local_rot_mats'][0].clone(), out['posed_joints'][0].clone()
     _, G = batch_rigid_transform(rot, sk.neutral_joints[None].expand(len(rot), -1, -1), sk.joint_parents, sk.root_idx)
-    return to_clip(q['id'], q['prompt'], G.numpy(), J.numpy(), names, rest, poses)
+    return to_clip(q['id'], q['prompt'], G.numpy(), J.numpy(), names, rest, poses, bool(q.get('travel')))
 
 
 def main():

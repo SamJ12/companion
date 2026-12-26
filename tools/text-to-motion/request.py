@@ -40,5 +40,5 @@ try: seconds = min(10.0, max(2.0, float(r.get('seconds', 4))))
 except (TypeError, ValueError): seconds = 4.0
 try: seed = int(r.get('seed', 42)) % 2**31
 except (TypeError, ValueError): seed = 42
-json.dump({'id': rid, 'prompt': prompt, 'seconds': seconds, 'seed': seed, 'poses': poses}, open('request.json', 'w'))
+json.dump({'id': rid, 'prompt': prompt, 'seconds': seconds, 'seed': seed, 'poses': poses, 'travel': r.get('travel') is True}, open('request.json', 'w'))
 with open(os.environ['GITHUB_OUTPUT'], 'a') as f: f.write(f'id={rid}\n')

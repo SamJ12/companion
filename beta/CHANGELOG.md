@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.18 · Glutes Back
+- A copy of V6.28.15. V6.28.16 Hands Off is taken back completely: it kept the front still, but damaged the shape of the glutes, which Sam wants as they were.
+- So the open problem from before is back too: the hip shaping bends the front and the crotch. The next attempt must leave the glutes exactly as they are here.
+- V6.28.17 belongs to another chat and was not online when this was released: put it on top of this version, not on V6.28.16.
+- Code: src/hipshape.js, beta/hip-shape.js. Branch: beta-v6.28.18-glutes-back. To go back: V6.28.15 (the same).
+
 ## V6.28.16 · Hands Off
 - Fixed: the hip shaping (since V6.28.12) also bent the front and the crotch, and pulled that area apart when the legs opened. It now does exactly nothing there: the front, the crotch and everything between the legs stay as the artist made them, in every pose.
 - The glutes, the outer hips and the back of the thighs keep their shape. It fades out softly towards the inner thighs.

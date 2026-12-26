@@ -23,7 +23,8 @@ import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
-import { mount as redRoom } from './red-room.js?v=6172';
+import { mount as redRoom } from './red-room.js?v=6260';
+import { mount as firstPerson } from './scenes.js?v=6260';
 import { create as danceFloor } from './dance-floor.js?v=6160';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6150';
@@ -266,7 +267,7 @@ async function launch() {
   replace('function H2(){', 'function H2(){window.__daily?.event({kind:"herday"});');
   // V6.10.8 Pool Night: at the table she is still herself. Nothing in the app talks over the game, but what you say to her,
   // and what she says there, runs through the same brain, voice and memory. No kiss or kick scenes while the table is open.
-  replace('_l=()=>!!wl?.on||!!Tl?.on', '_l=()=>!!wl?.on||!!Tl?.on||!!window.__poolOn||document.body.classList.contains("kara-on")');   // V6.13.28: and nothing talks over a duet
+  replace('_l=()=>!!wl?.on||!!Tl?.on', '_l=()=>!!wl?.on||!!Tl?.on||!!window.__poolOn||document.body.classList.contains("kara-on")||!!window.__fp?.on');   // V6.13.28: and nothing talks over a duet
   replace('try{await NR(i)}catch(e){console.warn(e),Tn=!1,kn("")}finally{if(Tn=!1', 'let betaPool=!!window.__poolOn;betaPool&&(xl=!0);try{await NR(i)}catch(e){console.warn(e),Tn=!1,kn("")}finally{betaPool&&(xl=!1);if(Tn=!1');
   replace('function U2(i,e){return new Promise(', 'function U2(i,e){if(window.__poolOn)return Promise.resolve();return new Promise(');
   replace('e=M4()*(we.talkTarget', 'e=M4()*(window.__poolMute?0:1)*(we.talkTarget');
@@ -312,7 +313,7 @@ async function launch() {
     'this.headY=this.bones.head.getWorldPosition(new D).y,betaContact.prepare(this)');
   replace('this.clips[a.name]=new Ti(a.name,a.duration,l)',
     'betaBody.normalizeTracks(l),a.name==="idle_yawn"&&window.__yawn?.(l,b=>n.getNormalizedBoneNode(b)?.name+".quaternion",r),this.clips[a.name]=new Ti(a.name,a.duration,l)');
-  replace('this.mixer.update(e),this.cleanQ=', 'window.__karaoke?.undo?.(),betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
+  replace('this.mixer.update(e),this.cleanQ=', 'window.__karaoke?.undo?.(),window.__fp?.undo(),betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
   // Keep the pinned rig's coordinate transforms and neck/head split.
   // Compute one continuous camera correction after every animation layer.
   replace('t.getWorldQuaternion(c);let f=l.clone().invert()',
@@ -329,7 +330,7 @@ async function launch() {
   replace('this.emotion=e,this.intensity=t,!this.clips','this.emotion=e,this.intensity=t,this.flow||!this.clips');
   replace('if(u>.01){let b=this.mouth','if(!this.flow&&u>.01){let b=this.mouth');
   replace('this.planNextMoment(4,9),this._idleTick()', 'this.planNextMoment(4,9),this.flow&&(this.talkTarget||this.listenTarget)||this._idleTick()');
-  replace('this._lookAtYou(e);let f=n.expressionManager','betaStance.update(this,e),betaMotion.animate(this,e,o),betaBody.update(this,e),betaContact.update(this,e),this._lookAtYou(e),window.__karaoke?.frame(e);let f=n.expressionManager');
+  replace('this._lookAtYou(e);let f=n.expressionManager','betaStance.update(this,e),betaMotion.animate(this,e,o),betaBody.update(this,e),betaContact.update(this,e),this._lookAtYou(e),window.__karaoke?.frame(e),window.__fp?.frame(e);let f=n.expressionManager');
   replace('this.blinkT-=e,this.blinkT<=0','betaMotion.expression(this,b),this.blinkT-=e,this.blinkT<=0');
   replace('this.gazeOff&&this.gaze.position.add(this.gazeOff)','betaMotion.gaze(this),betaBody.gaze(this),this.gazeOff&&this.gaze.position.add(this.gazeOff)');
   replace('this.renderer.render(this.scene,this.camera)}setQuality','window.__covered?(this.scene.updateMatrixWorld(),this.q&&(this.q.n=0,this.q.good=0,this.q.t0=performance.now())):betaMotion.draw(this,(cam=this.camera)=>this.renderer.render(this.scene,cam))}setQuality');
@@ -464,7 +465,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.25.0 · One Stamp';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.26.0 · First Person';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

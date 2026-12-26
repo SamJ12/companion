@@ -6,6 +6,16 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.26.0 · First Person
+- Animation test: a new button under the red lamp plays "Thrown", a scene in which you are the camera. In the red room she walks up to you, takes you by the throat, lifts you, spins and throws you onto the bed behind her. You see her finish the move, she walks after you and stops with a hand on her hip. Again and Done at the end, Close at any time.
+- Two walks to choose from, both from Pool Night: Feminine and Extra.
+- The grab, the throw and the last pose are made by the app's own engine (NVIDIA Kimodo), now through key poses at given seconds. Her fingers open one after the other as the hand comes, and close from the little finger.
+- While she holds you the camera hangs in her real hand, so it fits every character's arms. With "Reduce motion" the camera doesn't roll over.
+- Red room: for scenes it is dark all around, and her light and shadow walk with her. Red Dream itself looks the same.
+- Not tested: characters other than Shibu, and any phone.
+- Code: beta/scenes.js, beta/scenes/throw.json, tools/scenes (new), beta/red-room.js, beta/start.js, tools/text-to-motion. Test: beta/tests/scenes.mjs.
+- Branch: beta-v6.26.0-first-person. To go back: V6.25.0.
+
 ## V6.25.0 · One Stamp
 - The track, the notes, the flashes, the combo and the score are now painted together by the graphics chip, from pictures made before the song. Before, every flash and every combo step was built by the page again, and more of it the higher the combo got. The look is the same.
 - Everything a song needs is ready before the first beat; nothing loads for the first time in the middle of it.

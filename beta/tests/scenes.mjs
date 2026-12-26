@@ -1,0 +1,14 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
+import { fingerCurves, read, pace, real, G } from '../scenes.js';
+const d = JSON.parse(await readFile(new URL('../scenes/throw.json', import.meta.url)));
+test('the take is whole: every bone, every frame, unit rotations, no jumps', () => {
+  for (const k of ['walk', 'sexy']) { const t = d.takes[k]; assert.equal(t.p.length, t.n * 3); for (const s of ['left', 'right']) assert.equal(t.feet[s].length, t.n * 2);
+    for (const b of d.bones) { const q = t.q[b]; assert.equal(q.length, t.n * 4); for (let i = 0; i < t.n; i++) { const [x, y, z, w] = q.slice(i * 4, i * 4 + 4); assert.ok(Math.abs(Math.hypot(x, y, z, w) - 1e4) < 40); if (i) { const p = q.slice(i * 4 - 4, i * 4); assert.ok(x * p[0] + y * p[1] + z * p[2] + w * p[3] > .8e8, k + ' ' + b + ' ' + i); } } }
+    for (let i = 1; i < t.n; i++) assert.ok(Math.hypot(t.p[i * 3] - t.p[i * 3 - 3], t.p[i * 3 + 2] - t.p[i * 3 - 1]) < 900); const c = t.cue; assert.ok(c.throw < c.walk2 && c.walk2 < c.stand && c.stand < c.loop[0] && c.loop[1] <= c.end + .01); }
+});
+test('fingers: the wave opens from the index and closes from the little finger, without jumps', () => {
+  const keys = [['T', 0, 'coil', 1], ['T', .5, 'fan', 1], ['T', 1, 'choke', -1]], c = fingerCurves(keys, 0, 9); assert.equal(c.length, 25); const base = f => c[f * 4];
+  const done = (f, t) => (read(base(f), t) - base(f).v[1]) / (base(f).v[0] - base(f).v[1]); assert.ok(done(0, .4) < done(3, .4)); const shut = (f, t) => (read(base(f), t) - base(f).v[1]) / (base(f).v[2] - base(f).v[1]); assert.ok(shut(3, .9) > shut(0, .9));
+  for (const x of c) for (let t = 0; t < 1.3; t += .01) assert.ok(Math.abs(read(x, t + .01) - read(x, t)) < 4);
+});
+test('time slows down but never stops, and real seconds only go forward', () => { for (let g = -1; g < 8; g += .02) { assert.ok(pace(g) > .3 && pace(g) <= 1); assert.ok(real(g + .02) > real(g)); } assert.ok(real(G.land) - real(G.free) > .6); });

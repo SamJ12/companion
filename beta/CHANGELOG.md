@@ -6,9 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
-## V6.27.1 · Locked Step
+## V6.27.2 · Locked Step
 - "Walk to me": where the start goes over into the walk, the foot she stands on slid about 4 cm sideways. It stays in its place now. Nothing else changed.
-- Code: tools/scenes/walk.py, beta/scenes/walk.json. Branch: beta-v6.27.1-locked-step. To go back: V6.27.0.
+- V6.27.1 had the number but not the repaired walk; don't go back to it.
+- Code: tools/scenes/walk.py, beta/scenes/walk.json. Branch: beta-v6.27.2-locked-step. To go back: V6.27.0.
 
 ## V6.27.0 · Walk To Me
 - Animation test: a new scene, "Walk to me". She stands, starts to walk, comes close to you, stops and stands. Only the recordings of Pool Night, at 70 % of their speed, with her way through the room slowed by the same amount. No foot is held, no head turned, and the camera has no shake.

@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.19 · Clean Front
+- Fixed: the hip shaping stretched the crotch. The front and the crotch now move exactly as they did before the hip shaping existed (V6.28.12).
+- The glutes and the outer hips are not touched: every measured point there has the same numbers as in V6.28.15 (checked on two versions of the test character). The blend between the two sits in the strip between the legs.
+- Tested in a browser with one test character in leggings, squat, half squat and toe touch. Not tested: Sam's characters, any phone. No speed check, as Sam asked.
+- Tried and thrown away: fixing the crotch to the pelvis, or moving it halfway with the legs. Both made hard folds and gashes in the groin.
+- Code: src/hipshape.js (untouched), beta/hip-shape.js. Branch: beta-v6.28.19-clean-front. To go back: V6.28.18.
+
 ## V6.28.18 · Glutes Back
 - A copy of V6.28.15. V6.28.16 Hands Off is taken back completely: it kept the front still, but damaged the shape of the glutes, which Sam wants as they were.
 - So the open problem from before is back too: the hip shaping bends the front and the crotch. The next attempt must leave the glutes exactly as they are here.

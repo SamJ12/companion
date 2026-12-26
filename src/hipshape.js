@@ -28,6 +28,10 @@ export function follow(x, y, z, m) {
   const t = clamp((y + .62) / 1.0, 0, 1), b = 1 - t * t * t * (t * (6 * t - 15) + 10);
   return mix(f, mix(b, b * .9, inner), back);
 }
+// The front and the crotch stay as the artist made them (1 = nothing of all this happens there). The glutes keep all of it: from FAR on
+// this is exactly 0, so nothing about them changes (V6.28.16 reached into them, and was taken back).
+const FAR = .45;   // how far behind the hip joints: 0 = at the joints, 1 = the back of the butt
+export function untouched(x, y, z, m) { return smooth(FAR, .12, -z / m.back) * smooth(.4, .2, Math.abs(x)); }
 // how much the muscles push the skin out, in thigh lengths, with the hip fully bent
 export function muscle(x, y, z, m) {
   const ax = Math.abs(x), back = smooth(.02, -m.back * .6, z);
@@ -146,7 +150,7 @@ export function makeHipShape(THREE) {
           if (++c % STEP === 0) yield; let l = 0, r = 0, arm = 0, tot = 0, other = 0, bits = 0;
           for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (!(w > 0)) continue; const t = kind[SI.getComponent(i, j)]; tot += w; if (t === 1) { l += w; bits |= 1 << j; } else if (t === 2) { r += w; bits |= 1 << j; } else if (t === 3) arm += w; else if (!t) other += w; }
           if (!(tot > 0) || arm > .1 * tot || other > .5 * tot) continue;
-          const x = xyz[i * 3], y = xyz[i * 3 + 1], z = xyz[i * 3 + 2], mask = smooth(-.92, -.72, y) * smooth(.6, .42, y); if (!(mask > 0)) continue;
+          const x = xyz[i * 3], y = xyz[i * 3 + 1], z = xyz[i * 3 + 2], mask = smooth(-.92, -.72, y) * smooth(.6, .42, y) * (1 - untouched(x, y, z, m)); if (!(mask > 0)) continue;
           const mid = smooth(-.05, .05, x), side = y > -.12 ? mid : mix(mid, l + r > 0 ? l / (l + r) : x > 0 ? 1 : 0, smooth(-.12, -.3, y)), w = follow(x, y, z, m), d = muscle(x, y, z, m);
           const wx = (follow(x + e, y, z, m) - w) / (e * L), wy = (follow(x, y + e, z, m) - w) / (e * L), wz = (follow(x, y, z + e, m) - w) / (e * L), a = i * 4;
           A[a] = w; A[a + 1] = wx * S.x + wy * U.x + wz * F.x; A[a + 2] = wx * S.y + wy * U.y + wz * F.y; A[a + 3] = wx * S.z + wy * U.z + wz * F.z;

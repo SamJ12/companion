@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.0 · The Grab
+- Animation test: a new scene, "The grab". The same walk as "Walk to me"; just before she has quite stopped, her hand comes for your neck at the same slow speed, the fingers open one after the other and close, and she lifts you a little (about 20 cm). The camera hangs in her hand and looks at her. It ends there, without a throw.
+- Both her feet stay where they are while the walk goes over into the grab; then she steps in.
+- "Walk to me" and "Thrown" are unchanged.
+- Code: beta/scenes.js, beta/scenes/grab.json, tools/scenes/grab.py (new), beta/start.js. Test: beta/tests/scenes.mjs.
+- Branch: beta-v6.28.0-the-grab. To go back: V6.27.2.
+
 ## V6.27.2 · Locked Step
 - "Walk to me": where the start goes over into the walk, the foot she stands on slid about 4 cm sideways. It stays in its place now. Nothing else changed.
 - V6.27.1 had the number but not the repaired walk; don't go back to it.

@@ -11,6 +11,8 @@
 // V6.27.0 "Walk to me": standing, start, walk, stop, exactly as they were recorded for Pool Night, at 70 % of their speed (beta/scenes/walk.json).
 // Nothing is worked out on top: no foot is held, no head turned, and the camera stands still. Her feet and hips are the recording's from the
 // first picture to the last; while she stands, she breathes a little.
+// V6.28.0 "The grab" (beta/scenes/grab.json): the same walk, and just before she has quite stopped her hand comes for your neck, at the same
+// slow speed. From the moment it closes the camera hangs in that hand and goes up with it, looking at her. It ends there.
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1], BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
 
@@ -102,41 +104,54 @@ export function mount(A, room) {
       const one = (n, share) => { q[1].setFromAxisAngle(UP, y * share); q[2].set(Math.sin(x * share / 2) * s, 0, 0, Math.cos(x * share / 2)); n.quaternion.slerp(q[1].multiply(q[2]), w); }; if (N.neck) one(N.neck, .42); one(N.head, N.neck ? .58 : 1); N.head.updateWorldMatrix(true, true);
     }
     fingers(t);
-    const r = N.rightHand; r.getWorldQuaternion(q[0]); r.getWorldPosition(hand).add(v[0].set(-s, 0, 0).applyQuaternion(q[0]).multiplyScalar(.075 * S.k)); N.head.getWorldQuaternion(q[0]); N.head.getWorldPosition(face).add(v[0].set(0, .055 * S.k, .03 * S.k * s).applyQuaternion(q[0])); (N.upperChest || N.chest || N.spine).getWorldPosition(chest);
+    feel();
   }
-  function fingers(t) {
+  function feel() {   // where her palm, her face and her chest are
+    const N = S.n, s = A.S, r = N.rightHand; r.getWorldQuaternion(q[0]); r.getWorldPosition(hand).add(v[0].set(-s, 0, 0).applyQuaternion(q[0]).multiplyScalar(.075 * S.k)); N.head.getWorldQuaternion(q[0]); N.head.getWorldPosition(face).add(v[0].set(0, .055 * S.k, .03 * S.k * s).applyQuaternion(q[0])); (N.upperChest || N.chest || N.spine).getWorldPosition(chest);
+  }
+  function fingers(t, w = 1) {
     const s = A.S; for (const h of S.hands) {
       const { side, bones, thumb, curves } = h, axis = side * s, live = t * 1.1 + side; let c = 0;
-      for (let f = 0; f < 4; f++) { const fan = read(curves[c + 3], t); for (let j = 0; j < 3; j++) { const n = bones[f][j], b = read(curves[c + j], t) + (j ? .8 : 1.4) * Math.sin(live * (1 + .17 * f) + f * 1.7); if (n) { q[0].setFromAxisAngle(v[0].set(0, 0, 1), -axis * b * RAD); if (!j) q[0].premultiply(q[1].setFromAxisAngle(UP, -side * fan * RAD)); n.quaternion.copy(q[0]); } } c += 4; }
+      for (let f = 0; f < 4; f++) { const fan = read(curves[c + 3], t); for (let j = 0; j < 3; j++) { const n = bones[f][j], b = read(curves[c + j], t) + (j ? .8 : 1.4) * Math.sin(live * (1 + .17 * f) + f * 1.7); if (n) { q[0].setFromAxisAngle(v[0].set(0, 0, 1), -axis * b * RAD); if (!j) q[0].premultiply(q[1].setFromAxisAngle(UP, -side * fan * RAD)); w < 1 ? n.quaternion.slerp(q[0], w) : n.quaternion.copy(q[0]); } } c += 4; }
       if (!thumb.every(Boolean)) continue; q[2].identity();
-      for (let j = 0; j < 3; j++) { const d = v[0].set(read(curves[c], t) * axis, read(curves[c + 1], t), read(curves[c + 2], t) * s).normalize(); c += 3; const rest = v[1].copy(thumb[Math.min(j + 1, 2)].position); if (rest.lengthSq() < 1e-8) rest.set(axis, 0, s); q[0].setFromUnitVectors(rest.normalize(), d.applyQuaternion(q[1].copy(q[2]).invert())); q[2].multiply(q[0]); thumb[j].quaternion.copy(q[0]); }
+      for (let j = 0; j < 3; j++) { const d = v[0].set(read(curves[c], t) * axis, read(curves[c + 1], t), read(curves[c + 2], t) * s).normalize(); c += 3; const rest = v[1].copy(thumb[Math.min(j + 1, 2)].position); if (rest.lengthSq() < 1e-8) rest.set(axis, 0, s); q[0].setFromUnitVectors(rest.normalize(), d.applyQuaternion(q[1].copy(q[2]).invert())); q[2].multiply(q[0]); w < 1 ? thumb[j].quaternion.slerp(q[0], w) : thumb[j].quaternion.copy(q[0]); }
     }
   }
+  // the same for the slow grab: your eyes are a little higher above her hand once she lifts you
+  function hang(p, up) { v[0].copy(hand).sub(chest).setY(0).normalize(); return p.copy(hand).addScaledVector(v[0], .16 * S.k).addScaledVector(UP, mix(.15, .20, up) * S.k); }
   // ---------- the plain walk. t: seconds since the picture opened
   const WALK = { wait: .9, rate: .7, end: [-.32, 3.70], away: 1.15 }, BREATH = [['chest', -1], ['upperChest', -1], ['neck', .8], ['head', .8]];
   function step(c, w) {
     const K = S.take, N = S.n, s = A.S, u = S.u; knots(c * S.film.fps, K.n);
     for (const b of S.film.bones) { const n = N[b]; if (!n) continue; const a = K.q[b]; q[0].set(num(a, 4, 0) * s, num(a, 4, 1), num(a, 4, 2) * s, num(a, 4, 3)).normalize(); n.quaternion.copy(q[0]); }
     const air = .013 * w * Math.sin(S.t * 1.5); for (const [b, k] of BREATH) if (N[b]) N[b].quaternion.multiply(q[0].set(Math.sin(air * k / 2) * s, 0, 0, Math.cos(air * k / 2)));
-    hips.set(WALK.end[0] + num(K.p, 3, 0) * u, S.floor + num(K.p, 3, 1) * u, WALK.end[1] + (num(K.p, 3, 2) - K.p[K.n * 3 - 1] / 1e4) * u * S.stride); N.hips.position.copy(N.hips.parent.worldToLocal(v[0].copy(hips)));
+    hips.set(WALK.end[0] + num(K.p, 3, 0) * u, S.floor + num(K.p, 3, 1) * u, WALK.end[1] + (num(K.p, 3, 2) - S.zero) * u * S.stride); N.hips.position.copy(N.hips.parent.worldToLocal(v[0].copy(hips)));
   }
   function walk(dt) {
     if (!S.n) {
-      const h = A.vrm.humanoid, N = {}; for (const b of S.film.bones) N[b] = h.getNormalizedBoneNode(b); const nodes = Object.values(N).filter(Boolean), take = S.film.takes.walk; Object.assign(S, { n: N, take, u: A.hipsWorldH, stride: 1, dur: (take.n - 1) / S.film.fps, far: (take.p[take.n * 3 - 1] - take.p[2]) / 1e4 * A.hipsWorldH, floor: A.vrm.scene.getWorldPosition(new V()).y, saved: nodes.map(n => [n, new Q(), n === N.hips ? new V() : null]) });
+      const h = A.vrm.humanoid, N = {}; for (const b of S.film.bones) N[b] = h.getNormalizedBoneNode(b); const take = S.film.takes.walk, T = take.grab, hands = T ? SIDES.map((x, i) => ({ side: i ? -1 : 1, ...digits(b => h.getNormalizedBoneNode(b), x), curves: fingerCurves(i ? RIGHT : LEFT, T, 99) })) : [], nodes = [...Object.values(N), ...hands.flatMap(x => [...x.bones.flat(), ...x.thumb])].filter(Boolean);
+      S.T = T; S.hands = hands; S.k = A.headY / 1.4; S.zero = T ? take.p[Math.round(take.meet * S.film.fps) * 3 + 2] / 1e4 : take.p[take.n * 3 - 1] / 1e4; Object.assign(S, { n: N, take, u: A.hipsWorldH, stride: 1, dur: (take.n - 1) / S.film.fps, came: T || (take.n - 1) / S.film.fps, far: (S.zero - take.p[2] / 1e4) * A.hipsWorldH, floor: A.vrm.scene.getWorldPosition(new V()).y, saved: nodes.map(n => [n, new Q(), n === N.hips ? new V() : null]) });
       // once, before the picture opens: her legs aren't the recording's legs, so see how far the standing foot carries her on this body
-      const toe = SIDES.map(x => N[x + 'Toes'] || N[x + 'Foot']); save(); let run = 0, went = 0, last = null; for (let c = take.cue[0]; c < take.cue[1]; c += 1 / 60) { step(c, 0); N.hips.updateWorldMatrix(true, true); const y = toe.map(n => n.getWorldPosition(v[0]).y), z = toe.map(n => n.getWorldPosition(v[0]).z - hips.z), lo = y[0] < y[1] ? 0 : 1; if (last && last.lo === lo) { run += last.z[lo] - z[lo]; went += hips.z - last.h; } last = { z, lo, h: hips.z }; } back(); if (went > 0) S.stride = clamp(run / went, .85, 1.15);
+      const toe = SIDES.map(x => N[x + 'Toes'] || N[x + 'Foot']); save(); let run = 0, went = 0, last = null; for (let c = take.cue[0]; c < take.cue[1]; c += 1 / 60) { step(c, 0); N.hips.updateWorldMatrix(true, true); const y = toe.map(n => n.getWorldPosition(v[0]).y), z = toe.map(n => n.getWorldPosition(v[0]).z - hips.z), lo = y[0] < y[1] ? 0 : 1; if (last && last.lo === lo) { run += last.z[lo] - z[lo]; went += hips.z - last.h; } last = { z, lo, h: hips.z }; } if (went > 0) S.stride = clamp(run / went, .85, 1.15);
+      if (T) { step(T + G.hold, 0); N.hips.updateWorldMatrix(true, true); feel(); S.stand = hang(new V(), 0); } back();   // you stand where her hand will find your neck
     }
     // the recording sets off and runs out softly, it is never switched on or off
-    save(); if (S.run) S.t += dt; const R = .6, x = S.t - WALK.wait, D = S.dur / WALK.rate + R, z = clamp(x, 0, D), c = clamp(WALK.rate * (z < R ? z * z / (2 * R) : z > D - R ? D - R - (D - z) * (D - z) / (2 * R) : z - R / 2), 0, S.dur), rest = (x - D) * WALK.rate; step(c, 1 - sm(0, .45, c) * (1 - sm(-.35, .75, rest)));
-    const k = sm(0, 1, c / S.dur), top = S.floor + A.headY; eye.set(WALK.end[0], top * 1.05, WALK.end[1] + WALK.away * A.headY / 1.4); look.set(WALK.end[0], mix(top * .55, top * .90, sm(0, .85, c / S.dur)), WALK.end[1] - (1 - c / S.dur) * S.far); cam.roll = cam.blur = cam.lids = 0; cam.near = .1; cam.fov = mix(37, 45, k); S.eyed = true;
+    save(); if (S.run) S.t += dt; const R = .6, x = S.t - WALK.wait, D = S.dur / WALK.rate + R, z = clamp(x, 0, D), c = clamp(WALK.rate * (z < R ? z * z / (2 * R) : z > D - R ? D - R - (D - z) * (D - z) / (2 * R) : z - R / 2), 0, S.dur), rest = (x - D) * WALK.rate, g = S.T ? c - S.T : -9; step(S.T && rest > 0 ? c - .16 * (1 - Math.cos(rest * .9)) : c, 1 - sm(0, .45, c) * (1 - sm(-.35, .75, rest)));
+    const k = sm(0, 1, c / S.came), top = S.floor + A.headY; eye.set(WALK.end[0], top * 1.05, WALK.end[1] + WALK.away * A.headY / 1.4); look.set(WALK.end[0], mix(top * .55, top * .90, sm(0, .85, c / S.came)), WALK.end[1] - (1 - Math.min(1, c / S.came)) * S.far); cam.roll = cam.blur = cam.lids = 0; cam.near = .1; cam.fov = mix(37, 45, k);
+    if (S.T) {
+      S.n.hips.updateWorldMatrix(true, true); if (g > -.1) fingers(c, sm(-.1, .45, g)); feel(); const up = sm(G.hold, G.hold + .55, g), on = sm(G.hold - .10, G.hold + .06, g), P = S.stand; eye.copy(P);   // the camera: still, then in her hand
+      l1.copy(face).lerp(hand, .22 * sm(.6, 1, g) * (1 - sm(1.2, 1.6, g))); look.lerp(l1, sm(-1.5, .5, g)); if (on > 0) eye.lerp(hang(e1, up), on); cam.near = on > 0 ? .03 : .1; cam.fov = mix(cam.fov, 68, sm(.35, 1.35, g));
+    }
+    S.eyed = true;
     if (S.fresh) { S.fresh = false; try { A.vrm.humanoid.update(); A.vrm.scene.updateMatrixWorld(true); A.vrm.springBoneManager?.reset(); } catch { } }
     room.follow(hips.x, hips.z); if (S.run && !S.over && rest > .8) { S.over = true; ui.classList.add('over'); }
   }
   // ---------- where your eyes are while she holds you: just behind and above her hand, seen from her
   function held(p) { v[0].copy(hand).sub(chest).setY(0).normalize(); return p.copy(hand).addScaledVector(v[0], .15 * S.k).addScaledVector(UP, .20 * S.k); }
 
+  const digits = (get, x) => ({ bones: ['Index', 'Middle', 'Ring', 'Little'].map(f => ['Proximal', 'Intermediate', 'Distal'].map(j => get(x + f + j))), thumb: ['Metacarpal', 'Proximal', 'Distal'].map(j => get(x + 'Thumb' + j)) });
   function prepare() {
-    const h = A.vrm.humanoid, N = {}, get = b => h.getNormalizedBoneNode(b); for (const b of data.bones) N[b] = get(b); const take = data.takes[style], C = take.cue, T = C.throw - .1, hands = SIDES.map((x, i) => ({ side: i ? -1 : 1, bones: ['Index', 'Middle', 'Ring', 'Little'].map(f => ['Proximal', 'Intermediate', 'Distal'].map(j => get(x + f + j))), thumb: ['Metacarpal', 'Proximal', 'Distal'].map(j => get(x + 'Thumb' + j)), curves: fingerCurves(i ? RIGHT : LEFT, T, C.stand) }));
+    const h = A.vrm.humanoid, N = {}, get = b => h.getNormalizedBoneNode(b); for (const b of data.bones) N[b] = get(b); const take = data.takes[style], C = take.cue, T = C.throw - .1, hands = SIDES.map((x, i) => ({ side: i ? -1 : 1, ...digits(get, x), curves: fingerCurves(i ? RIGHT : LEFT, T, C.stand) }));
     const nodes = [...Object.values(N), ...hands.flatMap(x => [...x.bones.flat(), ...x.thumb])].filter(Boolean); Object.assign(S, { vrm: A.vrm, n: N, take, C, T, hands, saved: nodes.map(n => [n, new Q(), n === N.hips ? new V() : null]), u: A.hipsWorldH, k: A.headY / 1.4 });
     S.floor = A.vrm.scene.getWorldPosition(new V()).y; save(); for (const [n] of S.saved) n.quaternion.identity(); N.hips.updateWorldMatrix(true, true); const toe = N.leftToes || N.leftFoot; S.toe = toe.getWorldPosition(v[0]).y - N.hips.getWorldPosition(v[1]).y + S.u; 
     body(T + G.hold, eye, 0); S.stand = held(new V()); body(T + G.free, eye, 0); S.from = held(new V()); S.bed = new V(...BED); back();
@@ -198,8 +213,8 @@ export function mount(A, room) {
   async function play(name = style, scene = 'throw') {
     if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true };
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
-    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6272', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
-    try { const film = files[scene] = (await got)[0]; if (scene === 'walk') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
+    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6280', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
+    try { const film = files[scene] = (await got)[0]; if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
     if (S !== me || A.vrm !== me.home) { if (S === me) close(true); return false; }
     try { if (A.performing) A.stopPerform(); A.kickCam = A.grabCam = A.closeCam = null; } catch { } S.lift = [A.liftT || 0, A.zoomT || 1]; A.setLift(0, 1); S.near = A.camera.near; S.frame = A.framing; if (!A.isOnIdle) A.backToIdle?.(.1); A.performing = 'fp_scene'; rewind(); S.off = false; A.camHook = hook;
     await wait(900); if (S !== me) return false; S.busy = false; S.run = true; black(0, 1100); return true;
@@ -213,7 +228,7 @@ export function mount(A, room) {
   function open() {
     if (!menu) {
       menu = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpmenu', className: 'glass shut' })); menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Animation test');
-      menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="sexy">Extra</button></div>';
+      menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="grab">Play "The grab"</button><button type="button" class="fpgo two" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="sexy">Extra</button></div>';
       const paint = () => { for (const b of menu.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', String(b.dataset.w === style)); }; for (const b of menu.querySelectorAll('[data-w]')) b.onclick = () => { style = b.dataset.w; paint(); }; paint(); for (const b of menu.querySelectorAll('.fpgo')) b.onclick = () => { shut(); play(style, b.dataset.s); };
       document.addEventListener('pointerdown', e => { if (!menu.classList.contains('shut') && !menu.contains(e.target) && !btn.contains(e.target)) shut(); }, true);
     }

@@ -16,3 +16,8 @@ test('the plain walk: whole, starts and ends standing, never goes backwards much
   const w = JSON.parse(await readFile(new URL('../scenes/walk.json', import.meta.url)));
   for (const k of ['walk']) { const t = w.takes[k], z = i => t.p[i * 3 + 2]; for (const b of w.bones) assert.equal(t.q[b].length, t.n * 4); assert.ok(Math.abs(z(3) - z(0)) < 140 && Math.abs(z(t.n - 1) - z(t.n - 4)) < 140); for (let i = 1; i < t.n; i++) assert.ok(z(i) - z(i - 1) > -60 && z(i) - z(i - 1) < 900); }
 });
+test('the grab: whole, no jump, and the walk before it is the same walk', async () => {
+  const f = async n => JSON.parse(await readFile(new URL('../scenes/' + n + '.json', import.meta.url))), g = (await f('grab')), a = g.takes.walk, w = (await f('walk')).takes.walk; assert.ok(a.grab < a.meet && a.meet < (a.n - 1) / g.fps);
+  for (const b of g.bones) { const q = a.q[b]; assert.equal(q.length, a.n * 4); for (let i = 1; i < a.n; i++) { let d = 0; for (let k = 0; k < 4; k++) d += q[i * 4 + k] * q[i * 4 - 4 + k]; assert.ok(d > .85e8, b + ' ' + i); } }
+  const n = Math.floor(a.grab * g.fps) - 5; for (let i = 0; i < n * 3; i++) assert.ok(Math.abs(a.p[i] - w.p[i]) <= 1);
+});

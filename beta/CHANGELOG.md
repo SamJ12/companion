@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.27.0 · Walk To Me
+- Animation test: a new scene, "Walk to me". She stands, starts to walk, comes close to you, stops and stands. Only the recordings of Pool Night, at 70 % of their speed, with her way through the room slowed by the same amount. No foot is held, no head turned, and the camera has no shake.
+- The regular feminine walk only. "Thrown" is unchanged; its choice of walks is now under its own button.
+- Code: beta/scenes.js, beta/scenes/walk.json, tools/scenes/walk.py (new), beta/start.js. Test: beta/tests/scenes.mjs.
+- Branch: beta-v6.27.0-walk-to-me. To go back: V6.26.0.
+
 ## V6.26.0 · First Person
 - Animation test: a new button under the red lamp plays "Thrown", a scene in which you are the camera. In the red room she walks up to you, takes you by the throat, lifts you, spins and throws you onto the bed behind her. You see her finish the move, she walks after you and stops with a hand on her hip. Again and Done at the end, Close at any time.
 - Two walks to choose from, both from Pool Night: Feminine and Extra.

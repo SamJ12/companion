@@ -8,6 +8,9 @@
 //   fingers  every finger has its own clock: opening runs from the index to the little one, closing the other way round
 //   you      while she holds you, the camera hangs in her real hand; before that it stands, after that it flies, lands and lies there
 // The engine calls undo() before and frame() after its own movement, and hook() where its camera is set. Off, none of it runs.
+// V6.27.0 "Walk to me": standing, start, walk, stop, exactly as they were recorded for Pool Night, at 70 % of their speed (beta/scenes/walk.json).
+// Nothing is worked out on top: no foot is held, no head turned, and the camera stands still. Her feet and hips are the recording's from the
+// first picture to the last; while she stands, she breathes a little.
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1], BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
 
@@ -56,7 +59,7 @@ body:is(.paged,.carded,.typing,.game,.jstudio-on,.wardopen,.gmenu,.ghub,.dance,.
 #fpmenu{position:fixed;right:15px;top:calc(var(--st) + 270px);z-index:61;width:min(270px,calc(100vw - 30px));border-radius:22px;padding:14px;display:grid;gap:10px;color:var(--ink);transform-origin:100% 0;transition:opacity .2s,transform .4s cubic-bezier(.16,1,.3,1)}
 #fpmenu.glass{--frost:rgba(30,30,34,.62)}[data-tone=light] #fpmenu.glass{--frost:rgba(255,255,255,.7)}
 #fpmenu[hidden]{display:none}#fpmenu.shut{opacity:0;transform:scale(.86);pointer-events:none}
-#fpmenu .seg{grid-template-columns:1fr 1fr}#fpmenu b{font-size:15px;font-weight:600}#fpmenu .fpgo{min-height:48px;border-radius:14px;background:#fff;color:#111;font-size:15px;font-weight:600}[data-tone=light] #fpmenu .fpgo{background:#0d0d10;color:#fff}
+#fpmenu .seg{grid-template-columns:1fr 1fr}#fpmenu b{font-size:15px;font-weight:600}#fpmenu .fpgo{min-height:48px;border-radius:14px;background:#fff;color:#111;font-size:15px;font-weight:600}[data-tone=light] #fpmenu .fpgo{background:#0d0d10;color:#fff}#fpmenu .fpgo.two,[data-tone=light] #fpmenu .fpgo.two{background:rgba(127,127,127,.25);color:var(--ink)}
 #fp{position:fixed;inset:0;z-index:95;touch-action:none;color:#fff}#fp[hidden]{display:none}
 #fp .black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 #fp .x{position:absolute;right:15px;top:calc(var(--st) + 14px);min-width:44px;height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}
@@ -70,7 +73,7 @@ export function mount(A, room) {
   document.head.appendChild(document.createElement('style')).textContent = CSS;
   const btn = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'fpbtn', className: 'glass', innerHTML: ICON })); btn.setAttribute('aria-label', 'Animation test');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let menu = null, ui = null, style = 'sexy', data = null, S = null, raw = 0;
+  let menu = null, ui = null, style = 'walk', data = null, S = null, raw = 0; const files = {};
   // ---------- small tools for the body; nothing new is made while it plays
   const V = A.camera.position.constructor, Q = A.camera.quaternion.constructor, v = Array.from({ length: 12 }, () => new V()), q = Array.from({ length: 6 }, () => new Q()), UP = new V(0, 1, 0);
   const W = { i: [0, 0, 0, 0], w: [0, 0, 0, 0] }, hand = new V(), face = new V(), chest = new V(), hips = new V(), eye = new V(), look = new V(), e1 = new V(), l1 = new V(), out = new V();
@@ -108,6 +111,26 @@ export function mount(A, room) {
       if (!thumb.every(Boolean)) continue; q[2].identity();
       for (let j = 0; j < 3; j++) { const d = v[0].set(read(curves[c], t) * axis, read(curves[c + 1], t), read(curves[c + 2], t) * s).normalize(); c += 3; const rest = v[1].copy(thumb[Math.min(j + 1, 2)].position); if (rest.lengthSq() < 1e-8) rest.set(axis, 0, s); q[0].setFromUnitVectors(rest.normalize(), d.applyQuaternion(q[1].copy(q[2]).invert())); q[2].multiply(q[0]); thumb[j].quaternion.copy(q[0]); }
     }
+  }
+  // ---------- the plain walk. t: seconds since the picture opened
+  const WALK = { wait: .9, rate: .7, end: [-.32, 3.70], away: 1.15 }, BREATH = [['chest', -1], ['upperChest', -1], ['neck', .8], ['head', .8]];
+  function step(c, w) {
+    const K = S.take, N = S.n, s = A.S, u = S.u; knots(c * S.film.fps, K.n);
+    for (const b of S.film.bones) { const n = N[b]; if (!n) continue; const a = K.q[b]; q[0].set(num(a, 4, 0) * s, num(a, 4, 1), num(a, 4, 2) * s, num(a, 4, 3)).normalize(); n.quaternion.copy(q[0]); }
+    const air = .013 * w * Math.sin(S.t * 1.5); for (const [b, k] of BREATH) if (N[b]) N[b].quaternion.multiply(q[0].set(Math.sin(air * k / 2) * s, 0, 0, Math.cos(air * k / 2)));
+    hips.set(WALK.end[0] + num(K.p, 3, 0) * u, S.floor + num(K.p, 3, 1) * u, WALK.end[1] + (num(K.p, 3, 2) - K.p[K.n * 3 - 1] / 1e4) * u * S.stride); N.hips.position.copy(N.hips.parent.worldToLocal(v[0].copy(hips)));
+  }
+  function walk(dt) {
+    if (!S.n) {
+      const h = A.vrm.humanoid, N = {}; for (const b of S.film.bones) N[b] = h.getNormalizedBoneNode(b); const nodes = Object.values(N).filter(Boolean), take = S.film.takes.walk; Object.assign(S, { n: N, take, u: A.hipsWorldH, stride: 1, dur: (take.n - 1) / S.film.fps, far: (take.p[take.n * 3 - 1] - take.p[2]) / 1e4 * A.hipsWorldH, floor: A.vrm.scene.getWorldPosition(new V()).y, saved: nodes.map(n => [n, new Q(), n === N.hips ? new V() : null]) });
+      // once, before the picture opens: her legs aren't the recording's legs, so see how far the standing foot carries her on this body
+      const toe = SIDES.map(x => N[x + 'Toes'] || N[x + 'Foot']); save(); let run = 0, went = 0, last = null; for (let c = take.cue[0]; c < take.cue[1]; c += 1 / 60) { step(c, 0); N.hips.updateWorldMatrix(true, true); const y = toe.map(n => n.getWorldPosition(v[0]).y), z = toe.map(n => n.getWorldPosition(v[0]).z - hips.z), lo = y[0] < y[1] ? 0 : 1; if (last && last.lo === lo) { run += last.z[lo] - z[lo]; went += hips.z - last.h; } last = { z, lo, h: hips.z }; } back(); if (went > 0) S.stride = clamp(run / went, .85, 1.15);
+    }
+    // the recording sets off and runs out softly, it is never switched on or off
+    save(); if (S.run) S.t += dt; const R = .6, x = S.t - WALK.wait, D = S.dur / WALK.rate + R, z = clamp(x, 0, D), c = clamp(WALK.rate * (z < R ? z * z / (2 * R) : z > D - R ? D - R - (D - z) * (D - z) / (2 * R) : z - R / 2), 0, S.dur), rest = (x - D) * WALK.rate; step(c, 1 - sm(0, .45, c) * (1 - sm(-.35, .75, rest)));
+    const k = sm(0, 1, c / S.dur), top = S.floor + A.headY; eye.set(WALK.end[0], top * 1.05, WALK.end[1] + WALK.away * A.headY / 1.4); look.set(WALK.end[0], mix(top * .55, top * .90, sm(0, .85, c / S.dur)), WALK.end[1] - (1 - c / S.dur) * S.far); cam.roll = cam.blur = cam.lids = 0; cam.near = .1; cam.fov = mix(37, 45, k); S.eyed = true;
+    if (S.fresh) { S.fresh = false; try { A.vrm.humanoid.update(); A.vrm.scene.updateMatrixWorld(true); A.vrm.springBoneManager?.reset(); } catch { } }
+    room.follow(hips.x, hips.z); if (S.run && !S.over && rest > .8) { S.over = true; ui.classList.add('over'); }
   }
   // ---------- where your eyes are while she holds you: just behind and above her hand, seen from her
   function held(p) { v[0].copy(hand).sub(chest).setY(0).normalize(); return p.copy(hand).addScaledVector(v[0], .15 * S.k).addScaledVector(UP, .20 * S.k); }
@@ -147,7 +170,7 @@ export function mount(A, room) {
   const mood = (e, i) => { if (S.mood !== e) { S.mood = e; try { A.setEmotion(e, i); } catch { } } };
   // ---------- what the engine calls
   function frame(dt) {
-    if (!S || S.off) return; if (A.vrm !== S.home) return close(true); if (!S.n) prepare();
+    if (!S || S.off) return; if (A.vrm !== S.home) return close(true); if (S.film) return walk(dt); if (!S.n) prepare();
     save(); const C = S.C; let t = S.t;
     if (S.run) { t += dt * pace(t - S.T); if (t > C.loop[1]) { t = C.loop[1]; } S.t = t; }
     raw += dt; const g = t - S.T; let at = t;
@@ -172,13 +195,13 @@ export function mount(A, room) {
   }
   function rewind() { S.t = 0; S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = null; ui.classList.remove('over'); }
   async function again() { if (!S || S.busy) return; const me = S; S.busy = true; await black(1, 260); if (S !== me) return; back(); rewind(); await wait(450); if (S !== me) return; S.busy = false; S.run = true; black(0, 900); }
-  async function play(name = style) {
+  async function play(name = style, scene = 'throw') {
     if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true };
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
-    const got = Promise.all([data || fetch(new URL('./scenes/throw.json?v=6260', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
-    try { data = (await got)[0]; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
+    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6270', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
+    try { const film = files[scene] = (await got)[0]; if (scene === 'walk') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
     if (S !== me || A.vrm !== me.home) { if (S === me) close(true); return false; }
-    try { if (A.performing) A.stopPerform(); A.kickCam = A.grabCam = A.closeCam = null; } catch { } S.lift = [A.liftT || 0, A.zoomT || 1]; A.setLift(0, 1); S.near = A.camera.near; S.frame = A.framing; A.performing = 'fp_scene'; rewind(); S.off = false; A.camHook = hook;
+    try { if (A.performing) A.stopPerform(); A.kickCam = A.grabCam = A.closeCam = null; } catch { } S.lift = [A.liftT || 0, A.zoomT || 1]; A.setLift(0, 1); S.near = A.camera.near; S.frame = A.framing; if (!A.isOnIdle) A.backToIdle?.(.1); A.performing = 'fp_scene'; rewind(); S.off = false; A.camHook = hook;
     await wait(900); if (S !== me) return false; S.busy = false; S.run = true; black(0, 1100); return true;
   }
   async function close(now) {
@@ -190,8 +213,8 @@ export function mount(A, room) {
   function open() {
     if (!menu) {
       menu = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpmenu', className: 'glass shut' })); menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Animation test');
-      menu.innerHTML = '<b>Animation test</b><div class="seg" role="group" aria-label="Her walk"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="sexy">Extra</button></div><button type="button" class="fpgo">Play "Thrown"</button>';
-      const paint = () => { for (const b of menu.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', String(b.dataset.w === style)); }; for (const b of menu.querySelectorAll('[data-w]')) b.onclick = () => { style = b.dataset.w; paint(); }; paint(); menu.querySelector('.fpgo').onclick = () => { shut(); play(); };
+      menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="sexy">Extra</button></div>';
+      const paint = () => { for (const b of menu.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', String(b.dataset.w === style)); }; for (const b of menu.querySelectorAll('[data-w]')) b.onclick = () => { style = b.dataset.w; paint(); }; paint(); for (const b of menu.querySelectorAll('.fpgo')) b.onclick = () => { shut(); play(style, b.dataset.s); };
       document.addEventListener('pointerdown', e => { if (!menu.classList.contains('shut') && !menu.contains(e.target) && !btn.contains(e.target)) shut(); }, true);
     }
     requestAnimationFrame(() => requestAnimationFrame(() => menu.classList.remove('shut')));

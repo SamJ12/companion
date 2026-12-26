@@ -12,3 +12,7 @@ test('fingers: the wave opens from the index and closes from the little finger, 
   for (const x of c) for (let t = 0; t < 1.3; t += .01) assert.ok(Math.abs(read(x, t + .01) - read(x, t)) < 4);
 });
 test('time slows down but never stops, and real seconds only go forward', () => { for (let g = -1; g < 8; g += .02) { assert.ok(pace(g) > .3 && pace(g) <= 1); assert.ok(real(g + .02) > real(g)); } assert.ok(real(G.land) - real(G.free) > .6); });
+test('the plain walk: whole, starts and ends standing, never goes backwards much', async () => {
+  const w = JSON.parse(await readFile(new URL('../scenes/walk.json', import.meta.url)));
+  for (const k of ['walk']) { const t = w.takes[k], z = i => t.p[i * 3 + 2]; for (const b of w.bones) assert.equal(t.q[b].length, t.n * 4); assert.ok(Math.abs(z(3) - z(0)) < 140 && Math.abs(z(t.n - 1) - z(t.n - 4)) < 140); for (let i = 1; i < t.n; i++) assert.ok(z(i) - z(i - 1) > -60 && z(i) - z(i - 1) < 900); }
+});

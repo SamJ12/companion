@@ -4,7 +4,8 @@
 // twist lands completely in the shoulder and wrings it like a towel. (3) The collarbone stays down, where a real one lifts.
 // Here (1) the skin travels on circles around the joint, each place by its share of the angle, (2) the twist is taken out of the
 // movement and spread down the upper arm, none at the shoulder and all of it before the elbow, and (3) girdle() lifts the collarbone
-// along, about a third of the way, as in a real body, while the arm keeps pointing where it pointed. The deltoid fills out on top.
+// along, about a third of the way, as in a real body, while the arm keeps pointing where it pointed. The deltoid fills out on top, and
+// (4) the lats open like wings: widest under the armpit, running out at the waist. That is the V of a trained back, seen from the front too.
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const soft = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * t * (t * (6 * t - 15) + 10); };
@@ -16,13 +17,18 @@ export function follow(x, y, z, t, l) {
   const far = smooth(-.1, -.36, y);   // the ribs below the armpit stay with the ribs
   return mix(top, pit, low) * (1 - far * (1 - smooth(.08, .7, l)));
 }
-export function muscle(x, y, z, t) { return .012 * bell(t, .26, .22) * smooth(-.16, .1, y + .55 * t) * smooth(-.12, .12, x) - .075 * smooth(-.08, -.26, y) * smooth(-.75, -.45, y) * bell(x, .08, .17); }   // and the armpit's skin is pulled flat instead of hanging outside
+export function muscle(x, y, z, t) { return .012 * bell(t, .26, .22) * smooth(-.16, .1, y + .55 * t) * smooth(-.12, .12, x) - .05 * smooth(-.08, -.26, y) * smooth(-.6, -.35, y) * bell(x, .1, .15) * smooth(-.05, .2, z); }   // in front the armpit's skin is pulled flat instead of hanging outside
+export function lat(x, y, z) {   // thick under the armpit, thinner and thinner to the waist; on her side and back, never on the chest
+  const down = clamp((y + 1.75) / 1.2, 0, 1), v = down * down * (3 - 2 * down) * (.35 + .65 * down) * (1 - smooth(-.42, -.08, y));
+  return .17 * v * smooth(-.66, -.18, x) * smooth(.34, -.04, z);
+}
 
-const DECL = `attribute vec4 aArmA;\nattribute vec4 aArmB;\nattribute vec4 aArmC;\nuniform vec4 uArmSwing[ 2 ];\nuniform vec4 uArmAxis[ 2 ];\nuniform vec4 uArmAt[ 2 ];\nuniform float uArmOn;\nuniform vec2 uArmBone[ 2 ];
+const DECL = `attribute vec4 aArmA;\nattribute vec4 aArmB;\nattribute vec4 aArmC;\nuniform vec4 uArmSwing[ 2 ];\nuniform vec4 uArmAxis[ 2 ];\nuniform vec4 uArmAt[ 2 ];\nuniform float uArmOn;\nuniform vec2 uArmUp;\nuniform float uArmLat;\nuniform vec2 uArmBone[ 2 ];
 vec3 armTurn( const in vec3 v, const in vec3 a, const in float g ) { float s = sin( g ), c = cos( g ); return v * c + cross( a, v ) * s + a * dot( a, v ) * ( 1.0 - c ); }
 // xyz of axis: along the arm at rest, w: how far it is twisted. w of at: her upper arm's length
-void armBend( const in vec4 sw, const in vec4 ax, const in vec4 at, inout vec3 p, inout vec3 n ) {
-	float up = smoothstep( 0.5, 2.1, sw.w ); vec3 m = n - up * ( aArmB.yzw - n * dot( n, aArmB.yzw ) ), r = p + n * aArmB.x * up - at.xyz;
+// up: how high the arm is, seen from her chest (0 to 1). lats: how much of the muscle here is lat
+void armBend( const in vec4 sw, const in vec4 ax, const in vec4 at, const in float high, const in float lats, inout vec3 p, inout vec3 n ) {
+	float up = high * mix( 1.0, uArmLat, lats ); vec3 m = n - up * ( aArmB.yzw - n * dot( n, aArmB.yzw ) ), r = p + n * aArmB.x * up - at.xyz;
 	float x = clamp( ( dot( r, ax.xyz ) / at.w - 0.12 ) / 0.6, 0.0, 1.0 ), full = x * x * ( 3.0 - 2.0 * x ), tw = ax.w * full * aArmA.x;   // times the arm's share: the ribs beside the arm don't twist with it
 	vec3 gt = ax.xyz * ( aArmA.x * 6.0 * x * ( 1.0 - x ) / ( 0.6 * at.w ) ) + aArmA.yzw * full, u = cross( ax.xyz, r ) * ax.w; m -= gt * dot( u, m ) / max( 0.3, 1.0 + dot( u, gt ) );
 	r = armTurn( r, ax.xyz, tw ); m = armTurn( m, ax.xyz, tw ); vec3 gs = armTurn( aArmA.yzw, ax.xyz, tw );
@@ -40,8 +46,8 @@ const NORMAL_CODE = `
 	float armOn = aArmC.x * uArmOn; mat4 armSkin; vec3 armP = position, armN = vec3( 0.0 );
 	if ( armOn > 0.0 ) {
 	  armN = normalize( normal ); vec3 n0 = armN;
-	  if ( aArmC.y > 0.5 ) { armSkin = armTrunk( boneMatX, boneMatY, boneMatZ, boneMatW, uArmBone[ 0 ] ); armBend( uArmSwing[ 0 ], uArmAxis[ 0 ], uArmAt[ 0 ], armP, armN ); }
-	  else { armSkin = armTrunk( boneMatX, boneMatY, boneMatZ, boneMatW, uArmBone[ 1 ] ); armBend( uArmSwing[ 1 ], uArmAxis[ 1 ], uArmAt[ 1 ], armP, armN ); }
+	  if ( aArmC.y > 0.5 ) { armSkin = armTrunk( boneMatX, boneMatY, boneMatZ, boneMatW, uArmBone[ 0 ] ); armBend( uArmSwing[ 0 ], uArmAxis[ 0 ], uArmAt[ 0 ], uArmUp.x, ( 1.0 - aArmC.y ) / 0.4, armP, armN ); }
+	  else { armSkin = armTrunk( boneMatX, boneMatY, boneMatZ, boneMatW, uArmBone[ 1 ] ); armBend( uArmSwing[ 1 ], uArmAxis[ 1 ], uArmAt[ 1 ], uArmUp.y, aArmC.y / 0.4, armP, armN ); }
 	  armSkin = bindMatrixInverse * armSkin * bindMatrix;
 	  objectNormal += armOn * ( normalize( mat3( armSkin ) * armN ) - normalize( mat3( skinMatrix ) * n0 ) );
 	}
@@ -105,16 +111,16 @@ export function makeShoulderShape(THREE) {
         const P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, n = P.count, a1 = new Float32Array(n * 4), b1 = new Float32Array(n * 4), c1 = new Float32Array(n * 4), p = new V(), e = .012; let any = 0;
         const low = new Set(ids.map(i => i[1])), lowKind = Uint8Array.from(sk.bones, b => b && this.arms.some(a => under(b, a.low)) ? 1 : 0);
         for (let i = 0; i < n; i++) {
-          p.fromBufferAttribute(P, i); const k = p.clone().sub(J[0]).dot(side) + p.clone().sub(J[1]).dot(side) > 0 ? 0 : 1, sg = k ? -1 : 1; p.sub(J[k]); const l = L[k], x = sg * p.dot(side) / l, y = p.dot(U) / l, z = p.dot(F) / l, t = p.dot(A[k]) / l; if (x < -.6 || x > 1.2 || y > 1.1 || y < -1.8) continue;
+          p.fromBufferAttribute(P, i); const k = p.clone().sub(J[0]).dot(side) + p.clone().sub(J[1]).dot(side) > 0 ? 0 : 1, sg = k ? -1 : 1; p.sub(J[k]); const l = L[k], x = sg * p.dot(side) / l, y = p.dot(U) / l, z = p.dot(F) / l, t = p.dot(A[k]) / l; if (x < -.8 || x > 1.2 || y > 1.1 || y < -1.95) continue;
           let arm = 0, cl = 0, tot = 0, bad = 0, bits = 0; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (!(w > 0)) continue; const b = SI.getComponent(i, j); tot += w; if (kind[b] === k + 1) { arm += w; bits |= 1 << j; } else if (kind[b] === k + 3) { cl += w; bits |= 1 << j; } else if (kind[b]) bad += w; } if (!tot || bad > .3 * tot) continue; arm /= tot; if (t > 1.05 && arm > .5) continue;
-          const mask = smooth(-.55, -.36, x) * (1 - smooth(.72, .9, t) * smooth(.3, .7, arm)) * (arm + cl > 0 ? 1 : smooth(-.75, -.45, y)) * smooth(.55, .35, y - Math.max(0, x)); if (!(mask > 0)) continue;
-          const f = (x, y, z, t) => follow(x, y, z, t, arm), w = f(x, y, z, t), d = muscle(x, y, z, t), q = i * 4, ax = [side, U, F], tt = a => (a === 0 ? A[k].dot(side) * sg : A[k].dot(ax[a]));
+          const mask = mix(smooth(-.55, -.36, x), 1, smooth(-.3, -.5, y)) * (1 - smooth(.72, .9, t) * smooth(.3, .7, arm)) * (arm + cl > 0 ? 1 : smooth(-1.95, -1.8, y)) * smooth(.55, .35, y - Math.max(0, x)); if (!(mask > 0)) continue;
+          const f = (x, y, z, t) => follow(x, y, z, t, arm), w = f(x, y, z, t), own = 1 - smooth(.12, .6, arm), la = lat(x, y, z) * own, d = muscle(x, y, z, t) + la, sum = (x, y, z, t) => muscle(x, y, z, t) + lat(x, y, z) * own, q = i * 4, ax = [side, U, F], tt = a => (a === 0 ? A[k].dot(side) * sg : A[k].dot(ax[a]));
           a1[q] = w; b1[q] = d * l;
-          for (let a = 0; a < 3; a++) { const dx = a === 0 ? e : 0, dy = a === 1 ? e : 0, dz = a === 2 ? e : 0, dt = e * tt(a), s = a === 0 ? sg : 1, gw = s * (f(x + dx, y + dy, z + dz, t + dt) - w) / (e * l), gm = s * (muscle(x + dx, y + dy, z + dz, t + dt) - d) / e, v = ax[a]; a1[q + 1] += gw * v.x; a1[q + 2] += gw * v.y; a1[q + 3] += gw * v.z; b1[q + 1] += gm * v.x; b1[q + 2] += gm * v.y; b1[q + 3] += gm * v.z; }
-          c1[q] = mask; c1[q + 1] = k ? 0 : 1; c1[q + 2] = bits; c1[q + 3] = Math.max(smooth(-.7, -.15, y), w); any++;
+          for (let a = 0; a < 3; a++) { const dx = a === 0 ? e : 0, dy = a === 1 ? e : 0, dz = a === 2 ? e : 0, dt = e * tt(a), s = a === 0 ? sg : 1, gw = s * (f(x + dx, y + dy, z + dz, t + dt) - w) / (e * l), gm = s * (sum(x + dx, y + dy, z + dz, t + dt) - d) / e, v = ax[a]; a1[q + 1] += gw * v.x; a1[q + 2] += gw * v.y; a1[q + 3] += gw * v.z; b1[q + 1] += gm * v.x; b1[q + 2] += gm * v.y; b1[q + 3] += gm * v.z; }
+          c1[q] = mask; { const s = .4 * clamp(la / (Math.abs(d - la) + la + 1e-6), 0, 1); c1[q + 1] = k ? s : 1 - s; } c1[q + 2] = bits; c1[q + 3] = Math.max(smooth(-.7, -.15, y), w); any++;
         }
         if (!any) continue; this.moved += any;
-        const S = { sk, bind: o.bindMatrix.clone(), ids, par, A, U: { uArmSwing: { value: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0]) }, uArmAxis: { value: new Float32Array([...A[0].toArray(), 0, ...A[1].toArray(), 0]) }, uArmAt: { value: new Float32Array([...J[0].toArray(), L[0], ...J[1].toArray(), L[1]]) }, uArmOn: { value: 0 }, uArmBone: { value: new Float32Array(par.flatMap((x, j) => [x, chest[j]])) } } };
+        const S = { sk, bind: o.bindMatrix.clone(), ids, par, chest, A, up: U.clone(), U: { uArmUp: { value: new Float32Array(2) }, uArmLat: { value: 1 }, uArmSwing: { value: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0]) }, uArmAxis: { value: new Float32Array([...A[0].toArray(), 0, ...A[1].toArray(), 0]) }, uArmAt: { value: new Float32Array([...J[0].toArray(), L[0], ...J[1].toArray(), L[1]]) }, uArmOn: { value: 0 }, uArmBone: { value: new Float32Array(par.flatMap((x, j) => [x, chest[j]])) } } };
         const k = { by: [o], S, attr: { aArmA: [a1, 4], aArmB: [b1, 4], aArmC: [c1, 4] } }; seen.set(key, k); this.packs.push(k);
       }
     }
@@ -123,10 +129,12 @@ export function makeShoulderShape(THREE) {
       if (this.on && !this.installed) { this.installed = true; for (const k of this.packs) for (const o of k.by) { for (const [n, [a, s]] of Object.entries(k.attr)) o.geometry.setAttribute(n, new THREE.BufferAttribute(a, s)); for (const m of [].concat(o.material)) hook(m, k.S.U); } }
       for (const k of this.packs) k.S.U.uArmOn.value = this.on ? 1 : 0;
     }
+    setLats(v) { for (const k of this.packs) k.S.U.uArmLat.value = v; }
     update() {   // after her pose is set, world matrices up to date
       const m = new M4(), b = new M4(), q = new Q(), tw = new Q(), s = new V(), p = new V();
       for (const { S } of this.packs) for (let j = 0; j < 2; j++) {
-        const world = i => new M4().multiplyMatrices(S.sk.bones[i].matrixWorld, S.sk.boneInverses[i]).multiply(S.bind); m.copy(b.copy(world(S.par[j])).invert()).multiply(world(S.ids[j][0])).decompose(p, q, s); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+        const world = i => new M4().multiplyMatrices(S.sk.bones[i].matrixWorld, S.sk.boneInverses[i]).multiply(S.bind); m.copy(b.copy(world(S.chest[j])).invert()).multiply(world(S.ids[j][0])).decompose(p, q, s); S.U.uArmUp.value[j] = smooth(.9, 2.5, Math.acos(clamp(-p.copy(S.A[j]).applyQuaternion(q).dot(S.up), -1, 1)));
+        m.copy(b.copy(world(S.par[j])).invert()).multiply(world(S.ids[j][0])).decompose(p, q, s); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
         const A = S.A[j], a = q.x * A.x + q.y * A.y + q.z * A.z, l = Math.hypot(a, q.w) || 1; tw.set(A.x * a / l, A.y * a / l, A.z * a / l, q.w / l); let g = 2 * Math.atan2(a, q.w); q.multiply(tw.invert());
         if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const h = Math.hypot(q.x, q.y, q.z), W = S.U.uArmSwing.value, o = j * 4; if (h < 1e-5) { W[o] = 1; W[o + 1] = W[o + 2] = W[o + 3] = 0; } else { W[o] = q.x / h; W[o + 1] = q.y / h; W[o + 2] = q.z / h; W[o + 3] = 2 * Math.atan2(h, q.w); } S.U.uArmAxis.value[o + 3] = g;
       }

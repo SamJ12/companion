@@ -18,11 +18,11 @@ const scene = new THREE.Scene(); scene.background = new THREE.Color(0xd9dde0);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8d8780, 1.5));
 const key = new THREE.DirectionalLight(0xfff1e2, 2.6), rim = new THREE.DirectionalLight(0xcfe2ff, 2.2); key.position.set(3, 4, 2.5); rim.position.set(-3, 2.5, -3); scene.add(key, rim);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(1.1, 64), new THREE.MeshStandardMaterial({ color: 0xb9c0c4, roughness: 1 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
-const cam = new THREE.PerspectiveCamera(28, 1, .05, 50), S = { az: 28 * D, el: 7 * D, dist: 1.95, mode: 'both', move: 'front', t: 0, play: true, clock: 0, muscle: 1 };
+const cam = new THREE.PerspectiveCamera(28, 1, .05, 50), S = { az: 12 * D, el: 7 * D, dist: 2.15, mode: 'both', move: 'side', lats: 1, t: 0, play: true, clock: 0, muscle: 1 };
 let her = null, hip = null, arm = null, look = new THREE.Vector3(0, .8, 0);
 
 const q = new THREE.Quaternion(), e = new THREE.Euler(), X = new THREE.Vector3(1, 0, 0), v = new THREE.Vector3();
-const MOVES = { front: 1, side: 1, press: 1, squat: 1 }, clampT = x => Math.max(0, Math.min(1, x));
+const MOVES = { front: 1, side: 1, press: 1, squat: 1, pull: 1 }, clampT = x => Math.max(0, Math.min(1, x));
 function pose(t, after) {
   const h = her.humanoid, B = n => h.getNormalizedBoneNode(n), rx = (n, a) => { const b = B(n); if (b) b.quaternion.setFromAxisAngle(X, a * D); };
   h.resetNormalizedPose(); const squat = S.move === 'squat', hipA = squat ? 38 * t : 0, thigh = squat ? -84 * t : 0, knee = squat ? 112 * t : 0, trunk = hipA;
@@ -34,6 +34,7 @@ function pose(t, after) {
     const up = new THREE.Quaternion(), A = B(s + 'UpperArm'), F = B(s + 'LowerArm'), m = S.move; let el = 10, bend = null;
     if (m === 'side') up.setFromEuler(e.set(0, 0, k * (-76 + 152 * t) * D)).multiply(q.setFromAxisAngle(X, -70 * D * clampT(t * 1.4 - .3)));
     else if (m === 'press') { const a = clampT(t / .4), b = clampT((t - .4) / .6); up.setFromEuler(e.set(0, k * -18 * a * D, k * (-76 + 70 * a + 74 * b) * D, 'YXZ')).multiply(q.setFromAxisAngle(X, -80 * a * D)); bend = -k * (10 + 95 * a * (1 - b) ) * D; }
+    else if (m === 'pull') { up.setFromEuler(e.set(0, k * -14 * D, k * (64 - 112 * t) * D, 'YXZ')).multiply(q.setFromAxisAngle(X, -80 * D)); bend = -k * (16 + 104 * t) * D; }
     else up.setFromEuler(e.set((squat ? -78 : -100) * t * D, 0, -k * 76 * D, 'XYZ'));
     A.quaternion.setFromAxisAngle(X, -trunk * D).multiply(up); F.quaternion.setFromEuler(e.set(0, bend ?? -k * (el - 4 * t) * D, 0));
   }
@@ -42,7 +43,7 @@ function pose(t, after) {
   her.update(0); her.scene.updateMatrixWorld(true);
   const raw = n => h.getRawBoneNode(n), a = v.set(0, 0, 0), c = new THREE.Vector3(); for (const s of ['left', 'right']) a.add((raw(s + 'Foot') || raw(s + 'LowerLeg')).getWorldPosition(c)); a.multiplyScalar(.5);
   her.scene.position.x += her.foot.x - a.x; her.scene.position.y += her.foot.y - a.y; her.scene.position.z += her.foot.z - a.z; her.scene.updateMatrixWorld(true);
-  raw('neck').getWorldPosition(c); look.set(0, c.y + (squat ? -.16 : S.move === 'front' ? 0 : .16 * t) * her.tall, c.z); arm.update();
+  raw('neck').getWorldPosition(c); look.set(0, c.y + (squat ? -.16 : S.move === 'front' ? 0 : S.move === 'pull' ? .14 : .1 * t) * her.tall, c.z); arm.update();
 }
 function adopt(vrm) {
   if (her) scene.remove(her.scene); her = vrm; scene.add(vrm.scene); vrm.scene.traverse(o => { o.frustumCulled = false; });
@@ -62,7 +63,7 @@ function draw() {
   const both = S.mode === 'both', wide = W > H * 1.1, views = both ? (wide ? [[0, 0, W / 2, H, 0], [W / 2, 0, W / 2, H, 1]] : [[0, H / 2, W, H / 2, 0], [0, 0, W, H / 2, 1]]) : [[0, 0, W, H, S.mode === 'after' ? 1 : 0]];
   R.setScissorTest(true);
   for (const [x, y, w, h, on] of views) {
-    pose(S.t, on); hip.enable(true); arm.enable(on); R.setViewport(x, y, w, h); R.setScissor(x, y, w, h); cam.aspect = w / h; const d = S.dist * her.tall * Math.max(1, .82 / cam.aspect);
+    pose(S.t, on); hip.enable(true); arm.enable(on); arm.setLats(S.lats); R.setViewport(x, y, w, h); R.setScissor(x, y, w, h); cam.aspect = w / h; const d = S.dist * her.tall * Math.max(1, .82 / cam.aspect);
     cam.position.set(Math.sin(S.az) * Math.cos(S.el), Math.sin(S.el), Math.cos(S.az) * Math.cos(S.el)).multiplyScalar(d).add(look); cam.lookAt(look); cam.updateProjectionMatrix(); R.render(scene, cam);
   }
 }
@@ -84,6 +85,8 @@ const group = (name, fn) => { const bs = [...document.querySelectorAll(`[data-${
 group('mode', m => { S.mode = m; document.body.dataset.show = m; }); group('move', m => { S.move = m; });
 const playing = p => { S.play = p; $('play').textContent = p ? 'Pause' : 'Play'; }; $('play').addEventListener('click', () => playing(!S.play));
 $('bend').addEventListener('input', ev => { playing(false); S.t = +ev.target.value; S.clock = 2.3 * S.t; dirty = true; });
+$('lats').addEventListener('input', ev => { S.lats = +ev.target.value; dirty = true; });
+$('turn').addEventListener('click', () => { S.back = !S.back; S.az = (S.back ? 180 : 12) * D; $('turn').textContent = S.back ? 'See front' : 'See back'; dirty = true; });
 $('file').addEventListener('change', async ev => { const f = ev.target.files[0]; if (!f) return; say('Opening ' + f.name + '…'); try { const h = await load(URL.createObjectURL(f)); say(h.ok ? '' : 'This one has ' + h.why + ', so nothing changes on it.'); } catch (er) { say(er.friendly ? er.message : 'Couldn’t open this file.'); } ev.target.value = ''; });
 const say = t => { $('say').textContent = t; }; addEventListener('resize', () => { dirty = true; });
 window.LAB = { S, load, draw, get hip() { return arm; }, get her() { return her; }, THREE, scene, R };

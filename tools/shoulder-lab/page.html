@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Shoulder test</title><meta name="claude:search" content="A 3D test page that shows a gym character raising her arms to the front, to the side, overhead and in a squat, before and after an automatic shoulder shape fix. Drag to turn her, move the slider, or open your own VRM, GLB or FBX character.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Shoulder test</title><meta name="claude:search" content="A 3D test page that shows a gym character raising her arms to the front, to the side, overhead, in a squat and in a pulldown, before and after an automatic shoulder and lat shape fix, with a slider for the V shape of the back. Drag to turn her, move the slider, or open your own VRM, GLB or FBX character.">
 <style>
 :root{--ink:#14202b;--soft:#50606d;--ground:#d9dde0;--panel:#f3f5f6;--line:#c3cace;--on:#14304a}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
@@ -12,7 +12,7 @@ body[data-show=both] #stage::after{content:"";position:absolute;left:0;right:0;t
 #bar{background:var(--panel);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
 .row{display:flex;gap:10px;align-items:center}.seg{display:flex;flex:1;background:#dfe4e7;border-radius:10px;padding:3px}
 button,.file{font:inherit;color:inherit;border:0;background:none;min-height:42px;border-radius:8px;padding:0 12px;cursor:pointer;display:flex;align-items:center;justify-content:center;white-space:nowrap}
-.seg button{flex:1;padding:0 6px}.seg button[aria-pressed=true]{background:var(--on);color:#fff}
+.seg button{flex:1 1 auto;padding:0 5px}.seg button[aria-pressed=true]{background:var(--on);color:#fff}
 #play{min-width:74px;background:#dfe4e7}.file{background:#dfe4e7;position:relative}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 input[type=range]{flex:1;min-width:0;height:42px;margin:0;accent-color:var(--on)}label.b0{color:var(--soft)}
 :focus-visible,.file:focus-within{outline:2px solid #1c6fb5;outline-offset:2px}
@@ -22,7 +22,8 @@ input[type=range]{flex:1;min-width:0;height:42px;margin:0;accent-color:var(--on)
 <div id="bar">
 <div class="row"><div class="seg"><button data-mode="before" aria-pressed="false">Before</button><button data-mode="both" aria-pressed="true">Both</button><button data-mode="after" aria-pressed="false">After</button></div></div>
 <div class="row"><button id="play">Pause</button><label class="b0" for="bend">Raise</label><input id="bend" type="range" min="0" max="1" step="0.005" value="0"></div>
-<div class="row"><div class="seg"><button data-move="front" aria-pressed="true">Front</button><button data-move="side" aria-pressed="false">Side</button><button data-move="press" aria-pressed="false">Press</button><button data-move="squat" aria-pressed="false">Squat</button></div></div>
-<div class="row"><span class="file" style="flex:1">Your character<input id="file" type="file" aria-label="Open your own character file"></span></div>
+<div class="row"><div class="seg"><button data-move="front" aria-pressed="false">Front</button><button data-move="side" aria-pressed="true">Side</button><button data-move="press" aria-pressed="false">Press</button><button data-move="squat" aria-pressed="false">Squat</button><button data-move="pull" aria-pressed="false">Pulldown</button></div></div>
+<div class="row"><label class="b0" for="lats">V shape</label><input id="lats" type="range" min="0" max="1.6" step="0.02" value="1"></div>
+<div class="row"><button id="turn" style="flex:1;background:#dfe4e7">See back</button><span class="file" style="flex:1">Your character<input id="file" type="file" aria-label="Open your own character file"></span></div>
 </div>
 <!--ATHLETE--><script>/*LAB*/</script></body></html>

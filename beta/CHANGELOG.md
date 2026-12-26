@@ -6,6 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.8 · Back Again
+- "Grab and throw", climbing on: the move of V6.28.6 is back, exactly. Sam found the bike leg of V6.28.7 worse.
+- Branch: beta-v6.28.8-back-again.
+
 ## V6.28.7 · Bike Leg
 - "Grab and throw", climbing on: the legs move as on a bike. The first knee goes straight up onto the bed and stays there; before, it lifted and moved about again. Then the other leg makes one wide half circle over you and comes down on your other side. Where she ends up is the same.
 - Code: beta/scenes/toss.json, tools/scenes/mount.py, beta/scenes.js (version only). Branch: beta-v6.28.7-bike-leg. To go back: V6.28.6.

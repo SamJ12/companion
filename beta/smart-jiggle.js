@@ -123,7 +123,8 @@ function tick(a, dt) {
   if (cam) camTick(a, dt);
   const pr = window.__jigProbe, t0 = pr ? performance.now() : 0;   // physics-check.js: which part costs what
   if (soft?.active) { try { soft.update(dt); } catch (e) { console.warn('smart jiggle', e); soft.enable(false); soft = null; } }
-  if (body?.on && (!pr || pr.sim)) { try { if (!core.step(body, dt)) { vrm.scene.updateMatrixWorld(true); body.update(dt); } } catch (e) { console.warn('body physics', e); body.enable(false); } }
+  if (body?.on && !pr && window.__danceAhead?.still(a)) { const D = body.data, k = Math.exp(-dt * 6); for (let i = 0; i < D.length; i++) D[i] *= k; body.ready = false; }   // V6.25.0: Low, in a song, dances not prepared yet
+  else if (body?.on && (!pr || pr.sim)) { try { if (!core.step(body, dt)) { vrm.scene.updateMatrixWorld(true); body.update(dt); } } catch (e) { console.warn('body physics', e); body.enable(false); } }
   if (pr) { if (body?.U) body.U.on.value = body.on && pr.skin ? 1 : 0; pr.cpu += performance.now() - t0; pr.n++; }
 }
 

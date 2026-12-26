@@ -1,9 +1,10 @@
 // The note track of the dancing game, on a processor core of its own (see note-core.js). It is the engine's drawing (draw() in
 // src/rhythm.js), layer for layer; what looks the same in every picture (gradients, outlines, the glow of the docks) is kept
 // instead of being worked out again. The page only says what happened: a press, a hit, the time in the song.
-const LANES = ['#ff9ccf', '#ffd27a', '#8ef0c8', '#9fc4ff'], LIGHT = ['#ff5fae', '#ffb43c', '#2fe6a6', '#4f9dff', '#ffc94a'], TAU = Math.PI * 2, NEAR = -.12, BIG = 1.25, LEVELS = 16;
+import { painter, hud, count, LANES, LIGHT, NEAR, BIG, LEVELS } from './note-paint.js?v=6250';
+const TAU = Math.PI * 2;
 export const state = () => ({ L: null, song: null, notes: [], hit: [], held: [0, 0, 0, 0], heldAt: [0, 0, 0, 0], relAt: [0, 0, 0, 0], hold: [-1, -1, -1, -1], prs: [0, 0, 0, 0], lamp: [0, 0, 0, 0], lglow: [0, 0, 0, 0], mus: [0, 0, 0, 0], mi: 0, bursts: [], sparks: [], pop: null, fever: 0, feverAt: 0, first: 0, off: null, last: 0 });
-const spring = (t, k = 14, w = 20) => 1 - Math.exp(-k * t) * Math.cos(w * t);
+export const spring = (t, k = 14, w = 20) => 1 - Math.exp(-k * t) * Math.cos(w * t);
 export const rgb = hex => { const n = parseInt(hex.slice(1), 16); return `${n >> 16},${(n >> 8) & 255},${n & 255}`; };
 // the light of each lane, a step further (the engine's loop())
 export function advance(G, t, now, dt, random = Math.random) {
@@ -18,8 +19,20 @@ export function advance(G, t, now, dt, random = Math.random) {
 function spark(G, l, b, now) { const a = Math.random() * TAU, r = (b ? .25 + Math.random() * .7 : .2 + Math.random() * .55) * G.L.hw / 8; G.sparks.push({ l, ox: Math.cos(a) * r * 1.6, oy: Math.sin(a) * r * .5 - Math.random() * 10, vy: 14 + Math.random() * 30, t: now, life: .35 + Math.random() * .45, s: 9 + Math.random() * 12, rot: Math.random() * .8 }); }
 export function burst(G, l, k, now) { G.bursts.push({ l, t: now, k }); G.lamp[l] = Math.min(1.2, G.lamp[l] + .7 * k); for (let j = 0; j < (k > .9 ? 6 : 3); j++) spark(G, l, 1, now); }
 
+export const dockSize = L => ({ W: Math.ceil(L.hw / 4 + 48), H: 60 });
+export function dockPicture(L, l, F, at) {
+  const { W, H } = dockSize(L), pr = at / LEVELS, col = LIGHT[F ? 4 : l], c = new OffscreenCanvas(W * L.dpr, H * L.dpr); const y = c.getContext('2d'); y.scale(L.dpr, L.dpr); y.translate(W / 2, H / 2);
+    const w = L.hw / 4 * .92 * (1 - .06 * pr), h = w * 44 / 220 * (1 - .12 * pr), r = h / 2, Lx = -w / 2, Rx = w / 2, T = -h / 2, B = h / 2, cap = .55 + .15 * pr;
+    y.beginPath(); y.roundRect(Lx, T, w, h, r); y.fillStyle = `rgba(255,255,255,${.07 + .1 * pr})`; y.fill();
+    if (pr > .01) { const g = y.createLinearGradient(Lx, 0, Rx, 0); g.addColorStop(0, `rgba(${rgb(col)},${.55 * pr})`); g.addColorStop(.5, `rgba(255,255,255,${.7 * pr})`); g.addColorStop(1, `rgba(${rgb(col)},${.55 * pr})`); y.fillStyle = g; y.fill(); }
+    y.lineWidth = 1; y.strokeStyle = LANES[l] + (pr > .3 ? 'aa' : '5a'); y.stroke();
+    y.lineWidth = 2.4; y.lineCap = 'round'; y.strokeStyle = pr > .5 ? '#fff' : LANES[l]; y.shadowColor = col; y.shadowBlur = 6 + 10 * pr;
+    y.beginPath(); y.arc(Lx + r, 0, r, Math.PI / 2 + .25, Math.PI * 1.5 - .25); y.moveTo(Lx + r, T); y.lineTo(Lx + r + h * cap, T); y.moveTo(Lx + r, B); y.lineTo(Lx + r + h * cap, B); y.stroke();
+    y.beginPath(); y.arc(Rx - r, 0, r, -Math.PI / 2 + .25, Math.PI / 2 - .25); y.moveTo(Rx - r, T); y.lineTo(Rx - r - h * cap, T); y.moveTo(Rx - r, B); y.lineTo(Rx - r - h * cap, B); y.stroke();
+    y.shadowBlur = 0; y.beginPath(); y.arc(0, 0, 2.2 + 1.4 * pr, 0, TAU); y.fillStyle = pr > .3 ? '#fff' : LANES[l] + 'e6'; y.fill(); return c;
+}
 let kept = null;
-function keep(x, G, S) {
+export function keep(x, G, S) {
   const L = G.L, P = z => { const s = 1 / (1 + z * (1 / L.SF - 1)); return { s, y: L.farY + (L.hitY - L.farY) * (s - L.SF) / (1 - L.SF) }; }, laneX = (l, s) => L.cx + (l - 1.5) * L.hw / 4 * s, n = P(NEAR), f = P(1), half = s => L.hw / 2 * s;
   const down = (y0, y1, stops) => { const g = x.createLinearGradient(0, y0, 0, y1); for (const [o, c] of stops) g.addColorStop(o, c); return g; };
   const road = new Path2D(); road.moveTo(L.cx - half(f.s), f.y); road.lineTo(L.cx + half(f.s), f.y); road.lineTo(L.cx + half(n.s), n.y); road.lineTo(L.cx - half(n.s), n.y); road.closePath();
@@ -33,16 +46,7 @@ function keep(x, G, S) {
   const spill = new Path2D(); for (const s of [-1, 1]) { const o = L.hw / 4 * .5; spill.moveTo(L.cx + s * half(f.s), f.y); spill.lineTo(L.cx + s * half(n.s), n.y); spill.lineTo(L.cx + s * (half(n.s) + o * n.s), n.y); spill.lineTo(L.cx + s * (half(f.s) + o * f.s), f.y); spill.closePath(); }
   const line = x.createLinearGradient(L.cx - L.hw / 2, 0, L.cx + L.hw / 2, 0); line.addColorStop(0, 'rgba(255,255,255,0)'); line.addColorStop(.12, 'rgba(255,255,255,.85)'); line.addColorStop(.88, 'rgba(255,255,255,.85)'); line.addColorStop(1, 'rgba(255,255,255,0)');
   // a dock, once for every step of being pressed
-  const docks = new Map(), W = Math.ceil(L.hw / 4 + 48), H = 96, dock = (l, F, pr) => {
-    const at = Math.round(pr * LEVELS), key = l + 4 * F + 8 * at; let c = docks.get(key); if (c) return c; pr = at / LEVELS; const col = LIGHT[F ? 4 : l]; c = new OffscreenCanvas(W * L.dpr, H * L.dpr); const y = c.getContext('2d'); y.scale(L.dpr, L.dpr); y.translate(W / 2, H / 2);
-    const w = L.hw / 4 * .92 * (1 - .06 * pr), h = w * 44 / 220 * (1 - .12 * pr), r = h / 2, Lx = -w / 2, Rx = w / 2, T = -h / 2, B = h / 2, cap = .55 + .15 * pr;
-    y.beginPath(); y.roundRect(Lx, T, w, h, r); y.fillStyle = `rgba(255,255,255,${.07 + .1 * pr})`; y.fill();
-    if (pr > .01) { const g = y.createLinearGradient(Lx, 0, Rx, 0); g.addColorStop(0, `rgba(${rgb(col)},${.55 * pr})`); g.addColorStop(.5, `rgba(255,255,255,${.7 * pr})`); g.addColorStop(1, `rgba(${rgb(col)},${.55 * pr})`); y.fillStyle = g; y.fill(); }
-    y.lineWidth = 1; y.strokeStyle = LANES[l] + (pr > .3 ? 'aa' : '5a'); y.stroke();
-    y.lineWidth = 2.4; y.lineCap = 'round'; y.strokeStyle = pr > .5 ? '#fff' : LANES[l]; y.shadowColor = col; y.shadowBlur = 6 + 10 * pr;
-    y.beginPath(); y.arc(Lx + r, 0, r, Math.PI / 2 + .25, Math.PI * 1.5 - .25); y.moveTo(Lx + r, T); y.lineTo(Lx + r + h * cap, T); y.moveTo(Lx + r, B); y.lineTo(Lx + r + h * cap, B); y.stroke();
-    y.beginPath(); y.arc(Rx - r, 0, r, -Math.PI / 2 + .25, Math.PI / 2 - .25); y.moveTo(Rx - r, T); y.lineTo(Rx - r - h * cap, T); y.moveTo(Rx - r, B); y.lineTo(Rx - r - h * cap, B); y.stroke();
-    y.shadowBlur = 0; y.beginPath(); y.arc(0, 0, 2.2 + 1.4 * pr, 0, TAU); y.fillStyle = pr > .3 ? '#fff' : LANES[l] + 'e6'; y.fill(); docks.set(key, c); return c; };
+  const docks = new Map(), { W, H } = dockSize(L), dock = (l, F, pr) => { const at = Math.round(pr * LEVELS), key = l + 4 * F + 8 * at; let c = docks.get(key); if (!c) docks.set(key, c = dockPicture(L, l, F, at)); return c; };
   return { L, spill, P, laneX, n, f, down, road, slabs, glow, rim, sheen, glass, dots, dotInk: down(f.y, n.y, [[0, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,.3)']]), rails, railInk: down(f.y, n.y, [[0, 'rgba(159,196,255,0)'], [.4, '#9fc4ff'], [.72, '#ff9ccf'], [1, '#ffe08a']]), line, dock, W, H, fever: null };
 }
 export const top = L => Math.max(0, Math.floor(Math.min(L.farY - 84, L.hitY - 585)));   // nothing is ever drawn above this
@@ -115,24 +119,24 @@ export function draw(x, G, t, now, S) {
 // what the page reports, all of it since last time
 export function apply(G, m) {
   if (m.layout) { G.L = m.layout; }
-  if (m.song) Object.assign(G, state(), { L: G.L, song: m.song, notes: m.song.notes, hit: new Uint8Array(m.song.notes.length) });
+  if (m.song) Object.assign(G, state(), { hud: hud(), L: G.L, song: m.song, notes: m.song.notes, hit: new Uint8Array(m.song.notes.length) });
   if (m.clock) { const off = m.clock[1] - m.clock[0] / 1000, by = off - G.off; G.off = G.off == null || Math.abs(by) > .04 ? off : G.off + by * .15; }   // the song's time, without the little jumps of the audio clock
   for (const [i, h] of m.notes || []) G.hit[i] = h;
   if (m.held) for (let l = 0; l < 4; l++) { G.held[l] = m.held[l]; G.heldAt[l] = m.heldAt[l]; G.relAt[l] = m.relAt[l]; G.hold[l] = m.hold[l]; }
   for (const [l, k, at] of m.bursts || []) burst(G, l, k, at);
-  if (m.pop) G.pop = m.pop; if (m.fever) { G.fever = m.fever[0]; G.feverAt = m.fever[1]; }
+  if (m.combo && G.hud) count(G.hud, m.combo[0], m.combo[1]); if (m.score && G.hud) [G.hud.goal, G.hud.hot] = m.score; if (m.pop) G.pop = m.pop; if (m.fever) { G.fever = m.fever[0]; G.feverAt = m.fever[1]; }
 }
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  const now = () => performance.timeOrigin + performance.now(), G = state(); let cv = null, x = null, S = {}, on = false, paused = false, n = 0, since = 0, waiting = false;
+  const now = () => performance.timeOrigin + performance.now(), G = state(); let cv = null, x = null, P = null, told = false, S = {}, on = false, paused = false, n = 0, since = 0, waiting = false;
   const next = f => self.requestAnimationFrame ? self.requestAnimationFrame(f) : setTimeout(f, 16);
   function frame() {
-    waiting = false; if (!on || paused || !G.L || !G.song || G.off == null) return; waiting = true; next(frame); const t = now(), dt = Math.min(.05, (t - (G.last || t)) / 1000); G.last = t; const at = t / 1000 + G.off;
-    advance(G, at, t, dt); draw(x, G, at, t, S); if (!n++) self.postMessage({ first: true }); if (!since) since = t; if (t - since > 2000) { self.postMessage({ fps: n * 1000 / (t - since) }); n = 1; since = t; }
+    waiting = false; if (!on || paused || !G.L || !G.song) return; if (P && !told) { if (!P.prepare(6)) { waiting = true; next(frame); return; } told = true; self.postMessage({ ready: true }); } if (G.off == null) return; waiting = true; next(frame); const t = now(), dt = Math.min(.05, (t - (G.last || t)) / 1000); G.last = t; const at = t / 1000 + G.off;
+    advance(G, at, t, dt); if (P) P.draw(G, at, t); else draw(x, G, at, t, S); if (!n++) self.postMessage({ first: true }); if (!since) since = t; if (t - since > 2000) { self.postMessage({ fps: n * 1000 / (t - since) }); n = 1; since = t; }
   }
   const wake = () => { if (!waiting) { waiting = true; next(frame); } };
   self.onmessage = e => { const m = e.data; try {
-    if (m.canvas) { cv = m.canvas; x = cv.getContext('2d'); if (!x) throw Error('no canvas'); } if (m.sprites) S = { ...S, ...m.sprites }; if (m.words) { S.words = m.words; if (kept) kept.fever = null; }
-    if (m.layout) { cv.width = Math.ceil(m.layout.W * m.layout.dpr); cv.height = Math.ceil((m.layout.H - top(m.layout)) * m.layout.dpr); }
-    apply(G, m); if (m.song) { on = true; paused = false; n = 0; since = 0; G.last = 0; } if (m.pause !== undefined) { paused = m.pause; G.last = 0; if (!paused) G.off = null; } if (m.stop) { on = false; cv.width = cv.height = 1; kept = null; } if (on) wake();
+    if (m.canvas) { cv = m.canvas; if (m.paint) { P = painter(cv, w => self.postMessage({ error: w })); if (!P) throw Error('no graphics chip'); } else { x = cv.getContext('2d'); if (!x) throw Error('no canvas'); } } if (m.sprites) { if (P) P.lights(m.sprites); else S = { ...S, ...m.sprites }; } if (m.sheet) P.words(m.sheet); if (m.box) P.box(m.box); if (m.words) { S.words = m.words; if (kept) kept.fever = null; }
+    if (m.layout) { if (P) P.layout(m.layout); else { cv.width = Math.ceil(m.layout.W * m.layout.dpr); cv.height = Math.ceil((m.layout.H - top(m.layout)) * m.layout.dpr); } }
+    apply(G, m); if (m.song) { on = true; paused = false; n = 0; since = 0; G.last = 0; told = false; } if (m.pause !== undefined) { paused = m.pause; G.last = 0; if (!paused) G.off = null; } if (m.stop) { on = false; if (P) P.stop(); else cv.width = cv.height = 1; kept = null; } if (on) wake();
   } catch (x) { self.postMessage({ error: String(x?.message || x) }); } };
 }

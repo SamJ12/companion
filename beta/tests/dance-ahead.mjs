@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.window = { localStorage: { getItem: () => null, setItem() { } } };
-const { where, turn, count, lower } = await import('../dance-ahead.js');
+const { where, turn, count, lower, alike } = await import('../dance-ahead.js');
 import { V, pack, revive, bake } from '../dance-ahead-worker.js';
 import { makeBodyMass } from '../../src/bodymass.js';
 import { makeFlesh } from '../../src/flesh.js';
@@ -37,4 +37,9 @@ for (const flesh of [false, true]) test(`${flesh ? 'Smart Jiggle' : 'Body Mass'}
     bones.forEach((b, i) => mats.set(b.matrixWorld.elements, (f * bones.length + i) * 16)); o.update(1 / 30); if (f >= warm) live.push(...o.data);
   }
   const out = bake(copy, mats, bones.length, warm, 1 / 30); assert.equal(out.length, n * 576); let most = 0, moved = 0; out.forEach((v, i) => { most = Math.max(most, Math.abs(v - live[i])); moved = Math.max(moved, Math.abs(v)); }); assert.ok(moved > 1e-4, 'it moves'); assert.ok(most < 1e-6, `differs by ${most}`);
+});
+test('the last set may stand in for a new one only with the same body and the same engine', () => {
+  const k = (sig, id = 'a') => JSON.stringify([1, id, 9, 9, 1, sig, true, [3]]);
+  assert.ok(alike(k('both,.5,0,.5,mass,.5,.4'), k('both,.2,1,.9,mass,.9,.8'))); assert.ok(!alike(k('both,.5,0,.5,mass,.5,.4'), k('both,.5,0,.5,flesh,.5,.4'))); assert.ok(!alike(k('smart,.5,0,.5,mass,.5,.4'), k('both,.5,0,.5,mass,.5,.4')));
+  assert.ok(!alike(k('off'), k('both,.5,0,.5,mass,.5,.4'))); assert.ok(!alike(k('off'), k('off', 'b'))); assert.ok(alike(k('off'), k('off'))); assert.ok(!alike(null, k('off')));
 });

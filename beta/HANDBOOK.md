@@ -43,7 +43,8 @@ These run next to it, on their own:
 
 | What | Where | Files |
 |---|---|---|
-| Notes of the dancing game | own processor core | `note-core.js`, `note-core-worker.js` |
+| Track, notes, flashes, combo and score of the dancing game | own processor core, painted by the graphics chip in about 5 calls | `note-core.js` (page), `note-core-worker.js`, `note-paint.js` |
+| Making a song ready | between her opening line and the first beat | `song-ready.js` |
 | Body Mass and Smart Jiggle, live | own core, compiled (WASM) | `body-core.js`, `dance-ahead-worker.js`, `src/flesh-kernel.js` |
 | Developing her pictures for the relationship page | own core, only while pictures are made | `cover-develop.js`, `cover-develop-worker.js` |
 | Preparing dances ahead | the same second core, in quiet moments | `dance-ahead.js` |
@@ -111,7 +112,10 @@ Making it look plainer is not on the list.
 
 **Dancing game** (engine, `note-core*`, `smooth-taps`, `dance-ahead`, `dance-floor`)
 - The song's clock is the only clock. Never move notes by counting pictures.
-- Touch, timing and scoring belong to the engine. The worker only draws. If you change how the track looks, change `note-core-worker.js` and keep the engine's own `st()` in step: it is the way back.
+- Touch, timing and scoring belong to the engine. The worker only draws. If you change how the track looks, change `note-paint.js` and keep `draw()` in `note-core-worker.js` (phones without WebGL2) and the engine's own `st()` in step: they are the way back.
+- The combo and the score are painted there too. `#rh .cbm` and `.rsc .num` still exist but are hidden (`body.hudcore`); their styles in `index.html` are the design `board()` copies. Change both. Letters, rings and glows are drawn once in `sheet()` in `note-core.js`; a new word or colour goes there and into `T`/`WORDS` in `note-paint.js`.
+- A new effect is a rectangle cut out of those pictures, never a page element with blur, shadow or a filter, and never something made per hit.
+- Low promises: no body physics is worked out during a song. `dance-ahead.js` decides which prepared set is used (`pick`, `alike`, `still`).
 - Low has the full design. The one thing it leaves out is keeping her arms from passing through her body.
 - Songs of two kinds: three built in, and the ones Sam adds. Test both. All of them use the same five dances.
 

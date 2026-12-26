@@ -30,11 +30,12 @@ import './top-pills.js?v=6150';
 import './smart-circles.js?v=6104';
 import './cloth-cover.js?v=6200';
 import './classic-boost.js?v=6141';
-import './smart-jiggle.js?v=6150';
-import * as danceAhead from './dance-ahead.js?v=6150';
-import * as noteCore from './note-core.js?v=6150';
+import './smart-jiggle.js?v=6250';
+import * as danceAhead from './dance-ahead.js?v=6250';
+import * as noteCore from './note-core.js?v=6250';
+import { songReady } from './song-ready.js?v=6250';
 import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6150';
-window.__noteCore = noteCore; window.__again = again; smoothTaps();
+window.__noteCore = noteCore; window.__songReady = songReady; window.__again = again; smoothTaps();
 import * as physicsCheck from './physics-check.js?v=6172';
 import './hero-keep.js?v=6230';
 import './profile.js?v=6242';
@@ -166,6 +167,12 @@ async function launch() {
   replace('r.L={W:C,H:re,dpr:q,hw:$,hitY:J,farY:he,cx:C/2,SF:.33}}','r.L={W:C,H:re,dpr:q,hw:$,hitY:J,farY:he,cx:C/2,SF:.33};r.core=__noteCore.layout(r,V,{sprites:z,tr:Ni,font:$6,now:Re,lanes:je})}');
   replace('function st(V){let q=r.L,','function st(V){if(r.core&&__noteCore.sync(r))return;let q=r.L,');
   replace('r.paused=V;let q=i.voice.ctx','r.paused=V,__noteCore.pause(V);let q=i.voice.ctx');
+  // V6.25.0 The combo and the score are painted there too (note-paint.js). While they are, the page only keeps them in mind
+  replace('function pe(V){let q=d(V);','function pe(V){if(__noteCore.still(r,V,O))return;let q=d(V);');
+  replace('let q=n.cb,C=r.combo,re=n.cbn;if(V){','if(__noteCore.combo(r,V)){V?r.lastCombo=0:r.lastCombo=r.combo;return}let q=n.cb,C=r.combo,re=n.cbn;if(V){');
+  replace('r.tension=Math.max(0,(r.tension||0)-(r.dt||.016)*.55),n.aura','__noteCore.board(r)||(r.tension=Math.max(0,(r.tension||0)-(r.dt||.016)*.55),n.aura');
+  replace('n.aura.style.setProperty("--s",(.75+.55*r.tension).toFixed(3));{let G=r.combo>=3?','n.aura.style.setProperty("--s",(.75+.55*r.tension).toFixed(3)));if(!__noteCore.board(r)){let G=r.combo>=3?');
+  replace('q[C].style.setProperty("--f",re.toFixed(2))','re.toFixed(2)!==q[C].__f&&q[C].style.setProperty("--f",q[C].__f=re.toFixed(2))');
   // V6.15.0 A tap no longer makes the phone lay out the whole page, up to six times (smooth-taps.js): the same animations, started another way
   replace('n.gain.classList.remove("go"),n.gain.offsetWidth,n.gain.classList.add("go")','__again(n.gain,"go")');
   replace('n.mx.classList.remove("pop"),n.mx.offsetWidth,n.mx.classList.add("pop")','__again(n.mx,"pop")');
@@ -176,6 +183,8 @@ async function launch() {
   replace('q.classList.remove("jolt"),q.offsetWidth,q.classList.add("jolt")','__again(q,"jolt")');
   replace('n.count.offsetWidth,n.count.classList.add("on")','__again(n.count,"on")');
   replace('a=o.clientWidth||innerWidth,l=o.clientHeight||innerHeight','a=__size(o)[0],l=__size(o)[1]');
+  // V6.25.0 Before the song starts everything it needs is ready: nothing is loaded or drawn for the first time in the middle of it (song-ready.js)
+  replace('r===B){if(V.user)','r===B&&await __songReady(r,t),r===B){if(V.user)');
   replace("r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r=null,n.root.classList.remove(\"on\")","r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r.photo&&(r.photo.width=r.photo.height=1),n.cv.width=n.cv.height=1,__noteCore.release(),r=null,n.root.classList.remove(\"on\")");
   // Instrument only the synthesizer's per-note allocations, not the shared AudioContext.
   {
@@ -455,7 +464,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.24.2 · Whole Glow';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.25.0 · One Stamp';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

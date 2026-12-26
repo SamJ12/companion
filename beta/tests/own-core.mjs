@@ -29,3 +29,10 @@ test('every place the engine is changed for this exists exactly once', () => {
   const base = readFileSync(new URL('../base.js', import.meta.url), 'utf8'), start = readFileSync(new URL('../start.js', import.meta.url), 'utf8'), i = start.indexOf('// V6.15.0 The notes on a core'), j = start.indexOf('__size(o)[1]', i); assert.ok(i > 0 && j > i);
   for (const m of start.slice(i, j).matchAll(/replace\('((?:[^'\\]|\\.)*)'/g)) assert.equal(base.split(m[1]).length, 2, m[1].slice(0, 60));
 });
+test('the combo on the second core: ranks, tiers, rings and the end of a combo', async () => {
+  const { hud, count, at, bezier } = await import('../note-paint.js'), h = hud();
+  for (let c = 1; c <= 2; c++) count(h, c, c * 100); assert.equal(h.on, false);
+  for (let c = 3; c <= 120; c++) count(h, c, c * 100); assert.equal(h.on, true); assert.equal(h.tier, 4); assert.equal(h.words.at(-1).w, 'Unstoppable!'); assert.ok(h.words.length <= 2);
+  assert.ok(h.waves.length <= 24, 'rings never pile up'); count(h, 0, 13000); assert.equal(h.on, false); assert.equal(h.shards.length, 3); assert.equal(h.tier, 0); assert.equal(h.waves.length, 0);
+  assert.deepEqual(at([[0, 0], [1, 10]], .5), [.5, 5]); const e = bezier(0, 0, 1, 1); assert.ok(Math.abs(e(.3) - .3) < 1e-3); assert.equal(e(0), 0); assert.equal(e(1), 1);
+});

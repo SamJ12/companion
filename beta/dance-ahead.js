@@ -1,4 +1,4 @@
-// V6.14.1 Dance Ahead: her dances, worked out before the song instead of during it. A switch in Settings; off is how it was.
+// V6.14.1 Dance Ahead: her dances, worked out before the song instead of during it. A switch in Settings.
 //
 // Every song uses the same five dances, only at slightly different speeds. While nothing much is going on (she stands there, or
 // you're picking a song) each dance is stepped through off screen, a picture at a time, and everything that normally has to be
@@ -8,6 +8,11 @@
 //
 // It works from the character, not the outfit: other clothes need nothing new. Other physics settings or another character do;
 // until those are ready, and for anything that isn't one of the five dances, the live physics runs as always.
+//
+// V6.25.0: on for everyone. The last complete set is kept until all five new ones are done, and only then replaced. On Low nothing
+// heavy ever runs during a song: with changed jiggle settings she dances with the last set until the next song after the new one is
+// done, and a character who has none yet dances without body physics (hair and clothes still move). Medium and Ultra use new settings
+// live at once, as before.
 import { records } from './storage.js?v=535';
 import { pack } from './dance-ahead-worker.js?v=6150';
 
@@ -23,6 +28,9 @@ export function turn(src, a, b, k, out, o) {
 }
 
 let on = false, cur = null, contact = null, worker = null, jobs = new Map(), jobId = 0, note = null, keyAt = 0, wantKey = '', since = 0, next = 0, busyLoad = false;
+// two keys that only differ in how strong or soft it is: the same bones and the same engine, so one can stand in for the other
+export function alike(a, b) { if (!a || !b) return false; if (a === b) return true; const [x, y] = [a, b].map(k => { const v = JSON.parse(k), s = String(v[5]).split(','); v[5] = [s[0], s[4]]; return JSON.stringify(v); }); return x === y; }
+const low = a => a.quality === 'low', song = () => document.body.classList.contains('dance'), whole = t => !!t && DANCES.every(n => t[n] || !window.__av?.clips?.[n]);
 const J = () => window.__softJig, jiggle = () => { const s = J()?.state; return s?.active ? s.items.filter(it => s.parts[it.kind] !== false) : []; };
 
 // what the recording depends on: the character, her physics settings, and whether her arms keep clear of her body
@@ -38,10 +46,11 @@ function rigOf(a) {
   return { joints, soft, body, bones: p?.bones || [], engine: p?.data || null, keep: [...keep.keys()].map(o => ({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() })), arms: a.bodyContact !== false && contact?.canAhead(a) ? 18 : 0 };
 }
 function start(a, key) {
-  const id = window.__betaChar?.() || ''; cur = { vrm: a.vrm, key, id, rig: rigOf(a), tracks: {}, dance: 0, frame: 0, rec: null, work: null, root: a.vrm.scene.quaternion.clone(), from: null, playing: null, w: 1, shown: null };
+  const id = window.__betaChar?.() || '', was = cur?.vrm === a.vrm ? cur : null, last = was && (whole(was.tracks) ? { key: was.key, tracks: was.tracks } : was.old); cur = { vrm: a.vrm, key, id, rig: rigOf(a), tracks: {}, dance: 0, frame: 0, rec: null, work: null, root: a.vrm.scene.quaternion.clone(), from: null, playing: null, w: 1, shown: null };
   if (cur.rig.engine) { try { worker ||= newWorker(); worker?.postMessage({ engine: cur.rig.engine, count: cur.rig.bones.length }); } catch (e) { console.warn('dance ahead', e); cur.dead = true; } }
-  const me = cur; busyLoad = true;
-  records('readonly', s => s.get('dance/' + id)).then(r => { if (me === cur && r?.key === key) for (const [n, t] of Object.entries(r.tracks)) me.tracks[n] = t; }).catch(() => { }).finally(() => { busyLoad = false; say(); });
+  const me = cur; busyLoad = true; if (last?.key === key) Object.assign(me.tracks, last.tracks); else if (alike(last?.key, key)) me.old = last;
+  const get = k => records('readonly', s => s.get(k + id)).catch(() => null);
+  loading = Promise.all([get('dance/'), get('dance-next/')]).then(all => { if (me !== cur) return; for (const r of all) if (r?.key === key) for (const [n, t] of Object.entries(r.tracks)) me.tracks[n] ||= t; const r = all[0]; if (!me.old && r && r.key !== key && whole(r.tracks) && alike(r.key, key)) me.old = { key: r.key, tracks: r.tracks }; if (whole(me.tracks)) me.old = null; }).finally(() => { busyLoad = false; say(); });
 }
 function newWorker() {
   const w = new Worker(new URL('./dance-ahead-worker.js?v=6150', import.meta.url), { type: 'module' });
@@ -49,7 +58,11 @@ function newWorker() {
   w.onerror = e => { console.warn('dance ahead: no second core', e.message); for (const f of jobs.values()) f({ error: 'worker' }); jobs.clear(); if (cur) cur.dead = true; say(); };
   return w;
 }
-function save() { const c = cur; records('readwrite', s => s.put({ key: c.key, tracks: c.tracks }, 'dance/' + c.id)).catch(() => { }); }
+let loading = null;
+// unfinished sets lie next to the last complete one; the fifth dance puts the new set in its place
+function save() { const c = cur, all = whole(c.tracks); if (all) c.old = null; records('readwrite', s => s.put({ key: c.key, tracks: c.tracks }, (all ? 'dance/' : 'dance-next/') + c.id)).then(() => all && records('readwrite', s => s.delete('dance-next/' + c.id))).catch(() => { }); }
+// before a song: what is saved has been read
+export async function loaded() { const a = window.__av; if (!on || !a?.vrm || !a.clips?.[DANCES[0]]) return; if (cur?.vrm !== a.vrm) { wantKey = keyOf(a); start(a, wantKey); } await loading; }
 
 // ---------- before the song: one picture of one dance
 function restore(rig) { for (const k of rig.keep) { k.o.position.copy(k.p); k.o.quaternion.copy(k.q); k.o.scale.copy(k.s); if (!k.o.matrixAutoUpdate) k.o.updateMatrix(); } }
@@ -102,9 +115,16 @@ function prepare() {
 }
 
 // ---------- during the song: read it back
+// which set: the new one once it is complete; on Low the last complete one until then, and never a change in the middle of a song
+function pick(a, c) {
+  if (!song()) c.use = null; else if (c.use) return c.use;
+  const t = low(a) ? alike(c.key, wantKey) ? !whole(c.tracks) && c.old ? c.old.tracks : c.tracks : null : c.key === wantKey ? c.tracks : null; if (song() && low(a) && whole(t)) c.use = t; return t;
+}
+// on Low, in a song, with nothing prepared for this dance: body physics rests instead of running live
+export const still = a => on && low(a) && song() && !!a.performing && !cur?.dead && !window.__jigProbe && !track(a);
 function track(a) {
-  const c = cur; if (!on || !c || c.vrm !== a.vrm || c.key !== wantKey || !a.performing || a.studioDraft || window.__jigProbe || document.body.classList.contains('jstudio-on')) return null;
-  const clip = a.action?.getClip(); if (!clip || clip.name !== a.performing) return null; const t = c.tracks[clip.name]; if (!t) return null;
+  const c = cur; if (!on || !c || c.vrm !== a.vrm || !a.performing || a.studioDraft || window.__jigProbe || document.body.classList.contains('jstudio-on')) return null;
+  const clip = a.action?.getClip(); if (!clip || clip.name !== a.performing) return null; const t = pick(a, c)?.[clip.name]; if (!t) return null;
   if (!!t.b !== !!J()?.body?.on || Math.abs(c.root.dot(a.vrm.scene.quaternion)) < .9998) return null;
   return t;
 }
@@ -151,13 +171,13 @@ function sharp(a, dancing) {
 }
 
 // ---------- Settings
-export function status() { const n = cur ? DANCES.filter(d => cur.tracks[d]).length : 0; return !on ? 'Off: hair, clothes and body physics are worked out live during the song.' : cur?.dead ? 'This phone could not prepare her dances, so they run live.' : n === DANCES.length ? 'Ready: all 5 dances are prepared.' : `Preparing in the background: ${n} of 5 dances ready. Until then they run live.`; }
+export function status() { const n = cur ? DANCES.filter(d => cur.tracks[d]).length : 0; return !on ? 'Off: hair, clothes and body physics are worked out live during the song.' : cur?.dead ? 'This phone could not prepare her dances, so they run live.' : n === DANCES.length ? 'Ready: all 5 dances are prepared.' : cur?.old ? `Her dances are updating: ${n} of 5. Until then she dances with the last ones.` : `Preparing in the background: ${n} of 5 dances ready. ${window.__av && low(window.__av) ? 'Until then she dances without jiggle.' : 'Until then they run live.'}`; }
 function say() { if (note) note.textContent = status(); }
 export function mount(settings, contactModule) {
   contact = contactModule; const after = document.querySelector('#body-contact')?.closest('label'); if (!after || note) return;
   const label = after.cloneNode(false), box = document.createElement('input'); box.type = 'checkbox'; box.id = 'dance-ahead'; box.style.cssText = 'width:22px;min-height:22px;accent-color:#fff'; label.append('Dance Ahead', box);
   note = document.createElement('p'); note.className = 'note'; note.setAttribute('role', 'status'); let last = after; while (last.nextElementSibling?.matches('p.note')) last = last.nextElementSibling; last.after(label, note);
-  box.checked = on = settings.getItem('danceAhead') === 'on'; say();
+  box.checked = on = settings.getItem('danceAhead') !== 'off'; say();
   box.onchange = () => { on = box.checked; since = performance.now(); if (!on) { const a = window.__av; if (cur?.playing && a) handBack(a); if (cur) cur.rec = null; } try { settings.setItem('danceAhead', on ? 'on' : 'off'); } catch { } say(); };
-  requestAnimationFrame(prepare); window.__danceAhead = { arms, play, live, status, get state() { return cur; }, _quiet: quiet };
+  requestAnimationFrame(prepare); window.__danceAhead = { arms, play, live, still, loaded, status, get state() { return cur; }, _quiet: quiet };
 }

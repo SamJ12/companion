@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.25.0 · One Stamp
+- The track, the notes, the flashes, the combo and the score are now painted together by the graphics chip, from pictures made before the song. Before, every flash and every combo step was built by the page again, and more of it the higher the combo got. The look is the same.
+- Everything a song needs is ready before the first beat; nothing loads for the first time in the middle of it.
+- Dance Ahead is on for everyone (the switch stays). The last complete set of dances is kept until all five new ones are done.
+- Low: nothing heavy runs during a song. With new jiggle settings she dances with the last set until the new one is ready, and that starts with the next song; a character without prepared dances dances without body physics.
+- Phones without WebGL2 on a second core keep the way it was painted before.
+- Code: beta/note-paint.js, song-ready.js, digits.js (new), note-core.js, note-core-worker.js, dance-ahead.js, smart-jiggle.js, start.js. Branch: beta-v6.25.0-one-stamp. To go back: V6.24.2.
+
 ## V6.24.2 · Whole Glow
 - Fixed: pulling the relationship page down showed a hard cut again, in white and black mode. The speed work of V6.23.0 had taken the glow's own graphics layer away, and Safari paints nothing above a scrolling page without one.
 - Code: beta/profile.js. Branch: beta-v6.24.2-whole-glow. To go back: V6.24.1.

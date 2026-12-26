@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.6 · Both Hands
+- "Grab and throw", the last part: a calm camera, so the move can be read. You roll onto your back early, while she still comes closer, and lean up against the pillow; from there the picture stands still, wide enough for all of her, with one slow tilt and no zooming, shaking or blur.
+- No fist any more: she holds your shoulders down with both hands and stays there, breathing. An even pose to go on from.
+- Code: beta/scenes.js, beta/scenes/toss.json, tools/scenes/mount.py. Branch: beta-v6.28.6-both-hands. To go back: V6.28.5.
+
 ## V6.28.5 · Pinned
 - "Grab and throw" goes on: when she has stopped at the bed she comes at you with a fighter's full mount. A knee on the bed, the other leg swings over you, her hand turns you onto your back, her weight drops with a jolt, and she holds you down with one hand, the other one a fist beside her head. It ends there; no punches yet.
 - This part only plays for characters set to adult in the app. With any other, Shibu included, the scene ends where she stands at the bed, as before.

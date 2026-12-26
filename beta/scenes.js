@@ -15,8 +15,8 @@
 // slow speed. From the moment it closes the camera hangs in that hand and goes up with it, looking at her. It ends there.
 // V6.28.1 "Grab and throw" (beta/scenes/toss.json): the same again, and on: she turns with her whole upper body, you swing along in her hand,
 // she throws you onto the bed behind her. You look at her all the way, bounce, and see her as one sees from a pillow: lying on your side.
-// V6.28.5 "Pinned": when she has stopped at the bed, a fighter's full mount: a knee up, the other leg over you, her weight comes down, one hand
-// holds you and turns you onto your back, the other one is a fist. Only for characters set to adult in the app; with any other the scene ends
+// V6.28.5 "Pinned": when she has stopped at the bed, a fighter's full mount: a knee up, the other leg over you, her weight comes down, both hands
+// hold you. Only for characters set to adult in the app; with any other the scene ends
 // where she stands at the bed, as before. The bed is as high for everyone, so her height over it is worked out on her own body (settle).
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1], SEAT = [-.562, -2.229], BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
@@ -34,7 +34,6 @@ const SHAPES = {
   trail: { c: [[4, 18, 10], [12, 27, 15], [21, 36, 20], [30, 44, 24]], s: [10, 2, -7, -17], t: [[.50, -.34, .79], [.68, -.32, .66], [.80, -.22, .56]] },
   silk: { c: [[6, 12, 6], [13, 20, 10], [22, 28, 14], [31, 35, 18]], s: [8, 2, -5, -14], t: [[.62, -.38, .69], [.80, -.34, .50], [.88, -.20, .43]] },
   press: { c: [[6, 12, 6], [8, 14, 8], [10, 17, 9], [14, 21, 11]], s: [14, 4, -8, -19], t: [[.36, -.42, .83], [.55, -.42, .72], [.66, -.34, .67]] },
-  fist: { c: [[76, 92, 54], [80, 96, 56], [82, 97, 56], [84, 95, 54]], s: [-1, 0, 1, 2], t: [[.66, -.70, .27], [.50, -.56, -.66], [.05, -.45, -.89]] },
   hip: { c: [[8, 20, 10], [12, 24, 12], [17, 29, 14], [23, 33, 16]], s: [9, 2, -4, -12], t: [[.30, -.52, .80], [.40, -.60, .69], [.46, -.62, .63]] },
 };
 // when each shape is reached, in seconds of the grab (T) or of the last pose (Z). lead 1: the index goes first, -1: the little finger, 0: all
@@ -146,11 +145,12 @@ export function mount(A, room) {
       look.copy(face).lerp(l1.copy(hips).setY(S.floor + (low + high + Math.sqrt((high - low) ** 2 + .006)) / 2), sm(.05, .8, s)); look.y += .34 * hit * Math.sin(a * 24) * soft; look.x += .20 * hit * Math.sin(a * 17) * soft;
       roll = a < 0 ? mix(sway, side * .80, sm(0, AIR, s)) : side - side * .20 * near * Math.cos(a * 9); cam.fov = mix(74, clamp(whole, 26, 66), sm(.05, .95, s)) + 7 * hit * Math.sin(Math.min(PI, a * 12)); cam.near = .05; cam.blur = (1.7 * (1 - sm(0, .28, s)) + 1.3 * hit) * soft;
     }
-    const q = S.pins ? g + S.T - S.climb : -1; if (q > 0) {   // she climbs on: the bed gives, her hand turns you onto your back, her weight comes down
-      const jolt = (t, h, k, w) => q > t ? h * Math.exp(-(q - t) * k) * Math.sin((q - t) * w) : 0, turn = sm(PIN.hold - .15, PIN.hold + .55, q), sit = sm(PIN.hold, PIN.drop, q);
-      eye.y += (-.022 * sm(PIN.knee - .1, PIN.knee + .1, q) - .02 * sit + jolt(PIN.knee, -.018, 6, 17) + jolt(PIN.hold, -.022, 7, 20) + jolt(PIN.drop, -.075, 5, 21) * soft); eye.x += jolt(PIN.drop, .012, 6, 27);
-      const over = sm(PIN.over - .35, PIN.over, q) * (1 - sm(PIN.over + .15, PIN.drop, q)); l1.copy(face).lerp(chest, .30 + .10 * sit); if (over > 0 && S.n.leftLowerLeg) l1.lerp(e1.copy(hips), .30 * over).lerp(S.n.leftLowerLeg.getWorldPosition(e1), .30 * over); look.lerp(l1, sm(.3, 1.6, q));   // for a moment you see the leg come over look.y += jolt(PIN.drop, .07, 5, 19) * soft;
-      roll = mix(side + 4 * sm(PIN.knee - .1, PIN.knee + .2, q), 0, turn) + (jolt(PIN.hold + .5, -6, 5, 10) + jolt(PIN.drop, 4, 5, 15) + .5 * Math.sin(S.t * .7)) * soft; cam.fov = mix(cam.fov, 78, sm(.5, 2.0, q)) + (q > PIN.drop ? 7 * Math.exp(-(q - PIN.drop) * 6) : 0); cam.near = .03; cam.blur = q > PIN.drop ? 1.1 * Math.exp(-(q - PIN.drop) * 7) * soft : 0;
+    const q = S.pins ? g + S.T - S.climb : -1; if (q > 0) {
+      // She climbs on, and the camera leaves the moving to her: you roll onto your back and up against the pillow while she still comes closer.
+      // From then on it stands still, wide enough for all of her, and only follows her down once, on one slow line that no step of hers can shake.
+      const lie = sm(0, 1.3, q), down = sm(.2, 2.9, q), hit = q > PIN.drop ? Math.exp(-(q - PIN.drop) * 5) * Math.sin((q - PIN.drop) * 14) : 0;
+      eye.x += PILLOW[0] * lie; eye.y += PILLOW[1] * lie - .028 * hit * soft; eye.z += PILLOW[2] * lie;
+      l1.set(mix(S.stood.x, SEAT[0] + .01, sm(1.4, 2.9, q)), S.floor + mix(.86 * S.u, TOP + .67 * S.u, sm(.2, 2.0, q)), mix(S.stood.z, SEAT[1], down)); look.lerp(l1, sm(0, .9, q)); roll = mix(side, 0, lie); cam.fov = mix(cam.fov, 74, sm(0, 1.6, q)); cam.near = .03; cam.blur = 0;
     }
     cam.roll = roll * RAD;
   }
@@ -163,8 +163,8 @@ export function mount(A, room) {
     hips.set(WALK.end[0] + num(K.p, 3, 0) * u, S.floor + num(K.p, 3, 1) * u, WALK.end[1] + (num(K.p, 3, 2) - S.zero) * u * S.stride); settle(c); N.hips.position.copy(N.hips.parent.worldToLocal(v[0].copy(hips)));
   }
   // the climb, in seconds from where she stood: what the hands do, how fast it goes
-  const PIN = { knee: 1.45, hold: 1.75, over: 2.05, drop: 2.72, fist: 3.3 };
-  const pinned = (t0, right) => right ? [['T', t0 + .3, 'silk', 1], ['T', t0 + 1.35, 'press', 1], ['T', t0 + 2.2, 'press', 1], ['T', t0 + 2.6, 'trail', 1], ['T', t0 + 3.25, 'fist', -1], ['T', t0 + 60, 'fist', 0]] : [['T', t0 + .3, 'silk', 1], ['T', t0 + 1.2, 'fan', 1], ['T', t0 + 1.75, 'press', 1], ['T', t0 + 60, 'press', 0]];
+  const PIN = { drop: 2.72 }, PILLOW = [-.075, .09, -.235];
+  const pinned = (t0, right) => right ? [['T', t0 + .3, 'silk', 1], ['T', t0 + 1.35, 'press', 1], ['T', t0 + 2.1, 'press', 1], ['T', t0 + 2.35, 'fan', 1], ['T', t0 + 2.75, 'press', -1], ['T', t0 + 60, 'press', 0]] : [['T', t0 + .3, 'silk', 1], ['T', t0 + 1.2, 'fan', 1], ['T', t0 + 1.75, 'press', 1], ['T', t0 + 60, 'press', 0]];
   const climbs = x => x < 0 ? 1 : .85 + .25 * sm(2.2, 2.6, x) * (1 - sm(2.75, 3.0, x));
   // On the bed: her knees lie at the same height whatever her size, and she sits where you are.
   const TOP = .645, REF = .9136;
@@ -176,6 +176,7 @@ export function mount(A, room) {
       // once, before the picture opens: her legs aren't the recording's legs, so see how far the standing foot carries her on this body
       const toe = SIDES.map(x => N[x + 'Toes'] || N[x + 'Foot']); save(); let run = 0, went = 0, last = null; for (let c = take.cue[0]; c < take.cue[1]; c += 1 / 60) { step(c, 0); N.hips.updateWorldMatrix(true, true); const y = toe.map(n => n.getWorldPosition(v[0]).y), z = toe.map(n => n.getWorldPosition(v[0]).z - hips.z), lo = y[0] < y[1] ? 0 : 1; if (last && last.lo === lo) { run += last.z[lo] - z[lo]; went += hips.z - last.h; } last = { z, lo, h: hips.z }; } if (went > 0) S.stride = clamp(run / went, .85, 1.15);
       if (T) { step(T + G.hold, 0); N.hips.updateWorldMatrix(true, true); feel(); S.stand = hang(new V(), 0); }
+      if (pins) { step(S.climb, 0); S.stood = hips.clone(); }
       if (T && S.dur > T + G.land) {   // the throw: her clock, and from where and how fast you leave her hand
         const free = T + LET, at = c => { step(c, 0); N.hips.updateWorldMatrix(true, true); feel(); return hang(new V(), 1); }, a = at(free - .04); S.from = at(free); S.push = S.from.clone().sub(a).multiplyScalar(drive(LET) / .04); S.clock = [0]; for (let c = 0, i = 1; c < S.dur - .001 && i < 4000; i++) S.clock.push(c += drive(c - T) * climbs(c - S.climb) * Math.min(1, i / 72, .12 + 2.2 * (S.dur - c)) / 120); S.freeAt = S.clock.findIndex(c => c >= free) / 120;
       } back();   // you stand where her hand will find your neck
@@ -259,7 +260,7 @@ export function mount(A, room) {
   async function play(name = style, scene = 'throw') {
     if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true };
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
-    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6285', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
+    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=6286', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
     try { const film = files[scene] = (await got)[0]; if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
     if (S !== me || A.vrm !== me.home) { if (S === me) close(true); return false; }
     try { if (A.performing) A.stopPerform(); A.kickCam = A.grabCam = A.closeCam = null; } catch { } S.lift = [A.liftT || 0, A.zoomT || 1]; A.setLift(0, 1); S.near = A.camera.near; S.frame = A.framing; if (!A.isOnIdle) A.backToIdle?.(.1); A.performing = 'fp_scene'; rewind(); S.off = false; A.camHook = hook;

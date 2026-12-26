@@ -1,6 +1,6 @@
-# The pin: from where she stops at the bed she climbs on, swings a leg over you, drops her weight and holds you down, a fist ready.
-# python3 -B tools/scenes/mount.py ask                                 key poses to the engine (mfpmount7..), back on the branch `motions`
-# python3 -B tools/scenes/mount.py join mfpmount8 beta/scenes/toss.json   (after chase.py)
+# The pin: from where she stops at the bed she climbs on, swings a leg over you, drops her weight and holds you down with both hands.
+# python3 -B tools/scenes/mount.py ask                                 key poses to the engine (mfpmount10..), back on the branch `motions`
+# python3 -B tools/scenes/mount.py join mfpmount11 beta/scenes/toss.json   (after chase.py)
 import sys
 from ready import *
 from grab import soft,reach
@@ -19,20 +19,22 @@ def full(k):
         if kn[n]: k[n]=np.linalg.norm(got-V(*kn[n][0]))
     return q,p,{n:round(float(k[n])*100,1) for n in('kl','kr') if n in k}
 at=lambda f=0,l=0,y=0:SEAT+FACE*f+LEFT*l+V(0,y,0)   # places as she sits: ahead (to your head), to her left, up
-CH=at(.34,.09,.83); KNEE=BEDTOP+.045
+CH=at(.33,.155,.81); CR=at(.33,-.155,.81); SEEN=EYE+V(-.075,.09,-.235)   # her hands on your shoulders; where your eyes are by then
+KNEE=BEDTOP+.045
+PRESS=dict(re=(-.75,-.3,-.35),le=(.75,-.3,-.35),rhand=(FACE*.8+V(0,-.30,0)+LEFT*.12,FACE*.25+V(0,-1,0)),lhand=(FACE*.8+V(0,-.30,0)-LEFT*.12,FACE*.25+V(0,-1,0)))
 def plan(z0):
     """z0: where her hips are when she stands (metres)"""
-    x0=z0[0]; look=tuple(EYE)
+    x0=z0[0]; look=tuple(SEEN)
     back=TOFOOT*1+V(0,-.06,0)
     A=[(.55,dict(hips=(x0+.04,H*.955,-1.24),yaw=186,bend=8,rf=(x0+.12,-1.12,186,16),lf=(x0-.05,-1.42,190),rh=(x0+.32,.86,-1.30),lh=(x0-.24,.92,-1.46),look=look)),
      (1.10,dict(hips=(x0+.09,H*.985,-1.60),yaw=190,pitch=10,bend=24,kr=((x0+.13,.80,-1.97),(.05,-1,.30)),rf=(0,0,180),lf=(x0-.03,-1.44,190,28),rh=(x0+.30,.86,-2.0),lh=(x0-.18,.92,-1.98),look=look)),
      (1.55,dict(hips=(x0+.07,.905,-1.80),yaw=192,pitch=26,bend=30,kr=((x0+.10,KNEE,-2.03),back),lf=(x0-.04,-1.50,190,48),rh=(x0+.16,.69,-2.34),lh=tuple(at(.16,.10,.86)),look=look,rhand=(FACE*.8+V(0,-.1,0),V(0,-1,0)),lhand=(FACE*.8+V(0,-.2,0),V(0,-1,0)))),
      (2.05,dict(hips=tuple(at(-.16,-.13,.975)),yaw=YA+12,pitch=30,roll=20,bend=26,kr=(tuple(at(-.06,-.27,KNEE)),back),kl=(tuple(at(-.10,.36,1.07)),TOFOOT*.75+LEFT*.35+V(0,-.18,0)),rh=tuple(at(.34,-.26,.69)),lh=tuple(CH),look=look,rhand=(FACE,V(0,-1,0)),lhand=(FACE*.8+V(0,-.35,0),FACE*.2+V(0,-1,0)))),
-     (2.45,dict(hips=tuple(at(-.05,-.02,.985)),yaw=YA+3,pitch=22,roll=2,bend=22,kr=(tuple(at(.0,-.23,KNEE)),back),kl=(tuple(at(.0,.25,KNEE+.05)),back),rh=tuple(at(.10,-.40,.98)),lh=tuple(CH),look=look,lhand=(FACE*.8+V(0,-.35,0),FACE*.2+V(0,-1,0)))),
-     (2.75,dict(hips=tuple(at(0,0,.875)),yaw=YA,pitch=18,bend=34,kr=(tuple(at(.10,-.25,KNEE)),back),kl=(tuple(at(.10,.25,KNEE)),back),rh=tuple(at(-.02,-.34,1.08)),lh=tuple(CH),re=(-1,-.2,-.8),look=look,lhand=(FACE*.8+V(0,-.35,0),FACE*.2+V(0,-1,0))))]
-    H1=dict(hips=tuple(at(0,0,.885)),yaw=YA-6,pitch=17,bend=30,twist=-16,kr=(tuple(at(.10,-.25,KNEE)),back),kl=(tuple(at(.10,.25,KNEE)),back),rh=tuple(at(.03,-.235,1.40)),lh=tuple(CH),re=(-1,-.35,-.5),look=look,rhand=(FACE*.55+V(0,.8,0)+LEFT*.1,LEFT*.75+FACE*.45),lhand=(FACE*.8+V(0,-.35,0),FACE*.2+V(0,-1,0)))
-    H2=dict(H1,hips=tuple(at(0,.005,.888)),bend=28)
-    return A+[(3.45,H1),(3.85,H2),(4.25,H1),(4.65,H2),(5.0,H1)]
+     (2.45,dict(hips=tuple(at(-.05,-.02,.985)),yaw=YA+3,pitch=22,roll=2,bend=24,kr=(tuple(at(.0,-.23,KNEE)),back),kl=(tuple(at(.0,.25,KNEE+.05)),back),rh=tuple(CR+V(0,.09,0)),lh=tuple(CH),look=look,**PRESS)),
+     (2.75,dict(hips=tuple(at(0,0,.875)),yaw=YA,pitch=18,bend=34,kr=(tuple(at(.10,-.25,KNEE)),back),kl=(tuple(at(.10,.25,KNEE)),back),rh=tuple(CR),lh=tuple(CH),look=look,**PRESS))]
+    H1=dict(hips=tuple(at(0,0,.885)),yaw=YA,pitch=17,bend=31,kr=(tuple(at(.10,-.25,KNEE)),back),kl=(tuple(at(.10,.25,KNEE)),back),rh=tuple(CR),lh=tuple(CH),look=look,**PRESS)
+    H2=dict(H1,hips=tuple(at(0,.004,.889)),bend=29.5)
+    return A+[(3.2,H1),(3.6,H2),(4.0,H1),(4.4,H2),(4.8,H1)]
 def source(f):
     t=json.load(open(f)); k=t['takes']['walk']; q={b:np.array(k['q'][b]).reshape(-1,4)/1e4 for b in BN}; q={b:v/np.linalg.norm(v,axis=1,keepdims=True) for b,v in q.items()}; p=np.array(k['p']).reshape(-1,3)/1e4
     n=k.get('stay',len(p)); return t,k,{b:v[:n] for b,v in q.items()},p[:n]
@@ -42,8 +44,8 @@ if __name__=='__main__':
     for t,d in plan(w): a,b,off=full(d); ks.append((t,a,b-O/H)); print(t,'knees off cm',off)
     if sys.argv[1]=='ask':
         from ask import subprocess
-        for i,(pr,s) in enumerate([("A fighter climbs onto a bed on one knee, swings the other leg over a lying opponent, sits down on top and holds the opponent down with one hand, the other fist raised.",3),("A person kneels up onto a platform, throws a leg over like getting on a bike, drops down heavily and pins someone, raising a fist.",8),("A wrestler mounts an opponent lying on the ground, pins the chest with the left hand and pulls the right fist back.",21)]):
-            req=json.dumps({'id':f'mfpmount{i+7}','prompt':pr,'seconds':5.1,'seed':s,'keys':[{'t':t,'p':[round(float(x),4) for x in b],'q':{c:[round(float(x),4) for x in a[c]] for c in BN}} for t,a,b in ks]},separators=(',',':'))
+        for i,(pr,s) in enumerate([("A fighter climbs onto a bed on one knee, swings the other leg over a lying opponent, sits down on top and pins the opponent's shoulders with both hands.",3),("A person kneels up onto a platform, throws a leg over like getting on a bike, sits down heavily and presses both hands down on someone.",8),("A wrestler mounts an opponent lying on the ground and holds both shoulders down with straight arms.",21)]):
+            req=json.dumps({'id':f'mfpmount{i+10}','prompt':pr,'seconds':4.9,'seed':s,'keys':[{'t':t,'p':[round(float(x),4) for x in b],'q':{c:[round(float(x),4) for x in a[c]] for c in BN}} for t,a,b in ks]},separators=(',',':'))
             print(subprocess.run(['gh','workflow','run','text-to-motion.yml','-R','SamJ12/companion','--ref','main','-f','request='+req],capture_output=True,text=True).returncode)
     elif sys.argv[1]=='look': json.dump({'tracks':[{'b':b,'p':'q','v':np.array([x[1][b] for x in ks]).ravel().tolist()} for b in BN]+[{'b':'hips','p':'p','v':np.array([x[2] for x in ks]).ravel().tolist()}]},open('/tmp/w/mk.json','w'))
     elif sys.argv[1]=='join':

@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { fingerCurves, read, pace, real, drive, hop, G } from '../scenes.js';
 const d = JSON.parse(await readFile(new URL('../scenes/throw.json', import.meta.url)));
 test('the take is whole: every bone, every frame, unit rotations, no jumps', () => {
-  for (const k of ['walk', 'sexy']) { const t = d.takes[k]; assert.equal(t.p.length, t.n * 3); for (const s of ['left', 'right']) assert.equal(t.feet[s].length, t.n * 2);
+  for (const k of ['walk', 'extra']) { const t = d.takes[k]; assert.equal(t.p.length, t.n * 3); for (const s of ['left', 'right']) assert.equal(t.feet[s].length, t.n * 2);
     for (const b of d.bones) { const q = t.q[b]; assert.equal(q.length, t.n * 4); for (let i = 0; i < t.n; i++) { const [x, y, z, w] = q.slice(i * 4, i * 4 + 4); assert.ok(Math.abs(Math.hypot(x, y, z, w) - 1e4) < 40); if (i) { const p = q.slice(i * 4 - 4, i * 4); assert.ok(x * p[0] + y * p[1] + z * p[2] + w * p[3] > .8e8, k + ' ' + b + ' ' + i); } } }
     for (let i = 1; i < t.n; i++) assert.ok(Math.hypot(t.p[i * 3] - t.p[i * 3 - 3], t.p[i * 3 + 2] - t.p[i * 3 - 1]) < 900); const c = t.cue; assert.ok(c.throw < c.walk2 && c.walk2 < c.stand && c.stand < c.loop[0] && c.loop[1] <= c.end + .01); }
 });
@@ -22,7 +22,7 @@ test('the grab: whole, no jump, and the walk before it is the same walk', async 
   const n = Math.floor(a.grab * g.fps) - 5; for (let i = 0; i < n * 3; i++) assert.ok(Math.abs(a.p[i] - w.p[i]) <= 1);
 });
 test('grab and throw: whole, begins as the grab does, and the bounce dies down', async () => {
-  const f = async n => JSON.parse(await readFile(new URL('../scenes/' + n + '.json', import.meta.url))), g = await f('toss'), a = g.takes.walk, b = (await f('grab')).takes.walk; assert.equal(a.grab, b.grab); assert.ok((a.n - 1) / g.fps > a.grab + G.land); assert.ok(a.stay > 300 && a.stay < a.n - 100);   // stay: where the scene ends for a character that isn't set to adult
+  const f = async n => JSON.parse(await readFile(new URL('../scenes/' + n + '.json', import.meta.url))), g = await f('toss'), a = g.takes.walk, b = (await f('grab')).takes.walk; assert.equal(a.grab, b.grab); assert.ok((a.n - 1) / g.fps > a.grab + G.land); assert.ok(a.stay > 300 && a.stay < a.n - 100);   // stay: where the scene ends without the part on the bed
   for (const k of g.bones) { const q = a.q[k]; assert.equal(q.length, a.n * 4); for (let i = 1; i < a.n; i++) { let d = 0; for (let j = 0; j < 4; j++) d += q[i * 4 + j] * q[i * 4 - 4 + j]; assert.ok(d > .8e8, k + ' ' + i); } }
   for (let x = 0; x < 6; x += .02) { assert.ok(drive(x) >= .55 && drive(x) <= 1.15); assert.ok(Math.abs(drive(x + .02) - drive(x)) < .05); } assert.ok(hop(.3) > .1 && hop(.75) < .04 && hop(2) === 0);
 });

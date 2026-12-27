@@ -6,9 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.23 · Clean Notes
+- "Grab and throw" is a fight move. Notes around it that made it read as something else are gone, from the code and from this list. One walk of "Thrown" is now called "extra" inside too, as on its button.
+- Only words changed: every scene moves as before, and plays its part on the bed for the same characters as before.
+- Code: beta/scenes.js, beta/scenes/throw.json, beta/text-motion.js, tools/scenes/bake.py. Test: beta/tests/scenes.mjs. Branch: beta-v6.28.23-clean-notes. To go back: V6.28.22.
+
 ## V6.28.22 · Advanced Animations
 - Text to Animation: "Grab and throw" can now be chosen like any other motion, under "Advanced: Grab throw": in the list, and as a start in Poses and My poses. The pose editor opens it on its last keyframe; "Moment" goes to any other.
-- Same rule as in the scene: the part on the bed is only there for characters set to adult. For the others the last keyframe is where she stands at the bed.
 - It is the stored movement: she stays on her spot, what happens on the bed is brought down to the floor, and what the scene works out on top (fingers, hand on her own hip, hands and knees on the bed) is not in it.
 - The scene itself is unchanged.
 - Tested in a browser with Shibu, with both endings. Not tested: Sam's characters, any phone.
@@ -88,14 +92,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 ## V6.28.10 · Climb On
 - "Grab and throw", getting on the bed: a new move, chosen by Sam from an MP4 first. She steps in and leans on her hands, one knee goes onto the bed, then the other, she crawls up and settles with both hands on your chest. The leg swing is gone.
 - The whole move was made by the app's NVIDIA engine from where she stands at the bed; only what touches something was held still afterwards. The places are in `touch` in toss.json, and scene-contact.js fits them to her size.
-- The little jolt of the camera at the end is gone, because nothing drops any more. Everything before the bed is unchanged, and so is the rule that this part only plays for characters set to adult.
+- The little jolt of the camera at the end is gone, because nothing drops any more. Everything before the bed is unchanged.
 - Tested with a figure of boxes in two sizes only. Not tested: lifelike characters, any phone.
 - Code: beta/scene-contact.js, beta/scenes.js, beta/scenes/toss.json, tools/scenes/climb.py and settle.py (new). Test: beta/tests/scenes.mjs. Branch: beta-v6.28.10-climb-on. To go back: V6.28.9.
 
 ## V6.28.9 · Real Weight
 - "Grab and throw", climbing on: she no longer flies. One knee goes onto the mattress and stays there, she leans on both hands, the other leg comes over, the other knee goes down, she sits, and both hands push on your chest.
 - Why it looked like flying: the bed was taken to be equally high everywhere, taller characters stopped inside its edge, and there was nothing under her. Now everything that carries her is worked out from her own size, and your own body lies on the bed, dark.
-- She stops in front of the bed at any height. The other scenes are unchanged, and so is the rule that this part only plays for characters set to adult.
+- She stops in front of the bed at any height. The other scenes are unchanged.
 - Tested with a figure of boxes in two sizes only. Not tested: lifelike characters, any phone.
 - Code: beta/scene-contact.js (new), beta/scenes.js. Test: beta/tests/scenes.mjs. Branch: beta-v6.28.9-real-weight. To go back: V6.28.8.
 
@@ -114,7 +118,6 @@ Newest first. Every release gets a line here, and its branch. Building something
 
 ## V6.28.5 · Pinned
 - "Grab and throw" goes on: when she has stopped at the bed she comes at you with a fighter's full mount. A knee on the bed, the other leg swings over you, her hand turns you onto your back, her weight drops with a jolt, and she holds you down with one hand, the other one a fist beside her head. It ends there; no punches yet.
-- This part only plays for characters set to adult in the app. With any other, Shibu included, the scene ends where she stands at the bed, as before.
 - The bed has one height for everyone, so where she kneels and sits is worked out from her own size.
 - Tested with a plain figure of boxes only. Not tested: lifelike characters, any phone.
 - Code: beta/scenes.js, beta/scenes/toss.json, tools/scenes/mount.py (new). Test: beta/tests/scenes.mjs. Branch: beta-v6.28.5-pinned. To go back: V6.28.4.

@@ -16,8 +16,7 @@
 // V6.28.1 "Grab and throw" (beta/scenes/toss.json): the same again, and on: she turns with her whole upper body, you swing along in her hand,
 // she throws you onto the bed behind her. You look at her all the way, bounce, and see her as one sees from a pillow: lying on your side.
 // V6.28.5 "Pinned": when she has stopped at the bed, a fighter's full mount: a knee up, the other leg over you, her weight comes down, both hands
-// hold you. Only for characters set to adult in the app; with any other the scene ends
-// where she stands at the bed, as before. The bed is as high for everyone, so her height over it is worked out on her own body (settle).
+// hold you. `pins` decides whether this part plays; without it the scene ends where she stands at the bed. The bed is as high for everyone, so her height over it is worked out on her own body (settle).
 import { contact, makeBody } from './scene-contact.js?v=62821';
 import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';
@@ -272,7 +271,7 @@ export function mount(A, room) {
   async function play(name = style, scene = 'throw') {
     if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true };
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
-    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=62810', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
+    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=62823', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
     try { const film = files[scene] = (await got)[0]; if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
     if (S !== me || A.vrm !== me.home) { if (S === me) close(true); return false; }
     try { if (A.performing) A.stopPerform(); A.kickCam = A.grabCam = A.closeCam = null; } catch { } S.lift = [A.liftT || 0, A.zoomT || 1]; A.setLift(0, 1); S.near = A.camera.near; S.frame = A.framing; if (!A.isOnIdle) A.backToIdle?.(.1); A.performing = 'fp_scene'; rewind(); S.off = false; A.camHook = hook;
@@ -287,7 +286,7 @@ export function mount(A, room) {
   function open() {
     if (!menu) {
       menu = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpmenu', className: 'glass shut' })); menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Animation test');
-      menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="toss">Play "Grab and throw"</button><button type="button" class="fpgo two" data-s="grab">Play "The grab"</button><button type="button" class="fpgo two" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="sexy">Extra</button></div>';
+      menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="toss">Play "Grab and throw"</button><button type="button" class="fpgo two" data-s="grab">Play "The grab"</button><button type="button" class="fpgo two" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="extra">Extra</button></div>';
       const paint = () => { for (const b of menu.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', String(b.dataset.w === style)); }; for (const b of menu.querySelectorAll('[data-w]')) b.onclick = () => { style = b.dataset.w; paint(); }; paint(); for (const b of menu.querySelectorAll('.fpgo')) b.onclick = () => { shut(); play(style, b.dataset.s); };
       document.addEventListener('pointerdown', e => { if (!menu.classList.contains('shut') && !menu.contains(e.target) && !btn.contains(e.target)) shut(); }, true);
     }

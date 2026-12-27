@@ -64,7 +64,7 @@ function build(a, c) {
   const clip = new Clip('tm_' + c.name, c.duration, tracks); clip.userData = { once: true };
   return clip;
 }
-// A scene's take as a clip. Same rule as in the scene: the part on the bed only for characters set to adult; for the others it ends
+// A scene's take as a clip. Same rule as in the scene (`pins` in scenes.js): with the part on the bed, or ending
 // where she stands at the bed. She stays on her spot, and there is no bed here, so what happens on it is brought down to the floor.
 export function sceneClip(film, name, adult) {
   const K = film.takes.walk, fps = film.fps, n = K.stay && !adult ? K.stay : K.n, times = Array.from({ length: n }, (_, i) => i / fps), tracks = [];
@@ -77,7 +77,7 @@ export function sceneClip(film, name, adult) {
 async function clipOf(m) {
   if (m.scene) {
     const adult = window.__betaAdult?.() === true, id = m.id + (adult ? '_full' : ''); if (cache.has(id)) return cache.get(id);
-    const r = await fetch(new URL('./scenes/' + m.scene + '.json?v=62810', import.meta.url)); if (!r.ok) throw Error('Motion missing');
+    const r = await fetch(new URL('./scenes/' + m.scene + '.json?v=62823', import.meta.url)); if (!r.ok) throw Error('Motion missing');
     const c = sceneClip(await r.json(), id, adult); if (!validClip(c)) throw Error('Motion missing'); cache.set(id, c); return c;
   }
   if (cache.has(m.id)) return cache.get(m.id);

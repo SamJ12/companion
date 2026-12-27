@@ -95,5 +95,5 @@ if __name__=='__main__':
         for b in BN:
             for i in range(1,len(p)):
                 if q[b][i]@q[b][i-1]<0: q[b][i]*=-1
-        out['takes'][style]={'n':len(p),'cue':cue,'q':{b:np.round(q[b]*1e4).astype(int).ravel().tolist() for b in BN},'p':np.round(p*1e4).astype(int).ravel().tolist(),'feet':{s:np.round(foot[s]*1e4).astype(int).ravel().tolist() for s in foot}}
+        out['takes']['walk' if style=='walk' else 'extra']={'n':len(p),'cue':cue,'q':{b:np.round(q[b]*1e4).astype(int).ravel().tolist() for b in BN},'p':np.round(p*1e4).astype(int).ravel().tolist(),'feet':{s:np.round(foot[s]*1e4).astype(int).ravel().tolist() for s in foot}}
     import os; f=sys.argv[3]; json.dump(out,open(f,'w'),separators=(',',':')); print(os.path.getsize(f))

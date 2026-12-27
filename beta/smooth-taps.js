@@ -17,7 +17,10 @@ export function install() {
   const st = document.createElement('style'); st.textContent = out.join('\n') + `
 /* during a song: the closed panels of the app keep their glass and moving lights ready off screen, which nobody sees */
 body.songon .sheet:not(.open),body.songon #charveil:not(.on){visibility:hidden}
-body.songon .sheet:not(.open) *,body.songon .sheet:not(.open) *::before,body.songon .sheet:not(.open) *::after{animation-play-state:paused!important}`; document.head.append(st);
+body.songon .sheet:not(.open) *,body.songon .sheet:not(.open) *::before,body.songon .sheet:not(.open) *::after{animation-play-state:paused!important}
+/* V6.32.0: the rest of the app has faded out by now, but its glass still blurred the picture behind it, where nobody sees it */
+body.songdeep :is(#veil,#who,#moodq,#wardbtn,#gplay,#gmenu,#field,nav.glass,#mic,#hfhint,#redbtn,#fpbtn){visibility:hidden!important}
+body.songdeep :is(#who,#moodq,#wardbtn,#gplay,#gmenu,#field,nav.glass,#mic) *{visibility:hidden!important;animation-play-state:paused!important}`; document.head.append(st);
   // the size of the picture, asked once per change instead of once per frame
   const sizes = new WeakMap(); window.__size = el => { let s = sizes.get(el); if (!s) { sizes.set(el, s = [el.clientWidth || innerWidth, el.clientHeight || innerHeight]); new ResizeObserver(() => { s[0] = el.clientWidth || innerWidth; s[1] = el.clientHeight || innerHeight; }).observe(el); } return s; };
 }

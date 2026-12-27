@@ -6,6 +6,15 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.32.0 · Last Chorus
+- The dancing game does much less work, above all in the last part of a song. It looks and sounds the same.
+- The three built-in songs are recordings now. Before, a synthesizer made them live, note by note, during the whole song (about a quarter of a processor core on a computer), most of all in the last chorus, on every quality setting. The recordings come from that same synthesizer, without loss. The first time a song is played it is loaded (about 9 MB, then it stays on the phone); until it is there the live one plays.
+- The light beams are only drawn where there is light. The mirror ball and the fever glitter no longer make over a thousand objects in every picture, which the phone had to clean up.
+- Her photo in the middle of a song stays on the graphics chip and is developed afterwards.
+- The rest of the app, already faded out, no longer blurs the picture behind it during a song.
+- Not tested: any phone.
+- Code: beta/song-press.js, beta/party-light.js, beta/shot-later.js, beta/songs, tools/songs (all new), song-ready.js, smooth-taps.js, note-core.js, dance-ahead.js, start.js. Test: beta/tests/last-chorus.mjs. Branch: beta-v6.32.0-last-chorus. To go back: V6.31.1.
+
 ## V6.31.1 · Light Key
 - The games menu does less work, and looks and moves the same.
 - Opening: the graphics chip prepares its programs beside the page instead of holding it up. Unlocking the heart: everything inside is ready beforehand, nothing is loaded in the middle of it.

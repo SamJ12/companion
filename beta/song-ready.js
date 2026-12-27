@@ -8,4 +8,4 @@ async function chip(a) {
   for (const g of all) g.traverse(o => { for (const m of [].concat(o.material || [])) for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m[k]?.isTexture) maps.add(m[k]); });
   for (const t of maps) r.initTexture(t); await Promise.all(all.map(g => r.compileAsync(g, a.camera, a.scene)));
 }
-export async function songReady(round, avatar) { const t = performance.now(); await Promise.all([limit(window.__noteCore?.whenReady(round), 2500), limit(chip(avatar), 1500), limit(window.__danceAhead?.loaded?.(), 1500)]); songReady.took = Math.round(performance.now() - t); }
+export async function songReady(round, avatar) { const t = performance.now(); await Promise.all([limit(window.__noteCore?.whenReady(round), 2500), limit(chip(avatar), 1500), limit(window.__danceAhead?.loaded?.(), 1500)]); songReady.took = Math.round(performance.now() - t); setTimeout(() => document.body.classList.contains('songon') && document.body.classList.add('songdeep'), 900); }   // V6.32.0: faded out by then, see smooth-taps.js

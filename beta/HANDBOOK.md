@@ -118,6 +118,9 @@ Making it look plainer is not on the list.
 - Low promises: no body physics is worked out during a song. `dance-ahead.js` decides which prepared set is used (`pick`, `alike`, `still`).
 - Low has the full design. The one thing it leaves out is keeping her arms from passing through her body.
 - Songs of two kinds: three built in, and the ones Sam adds. Test both. All of them use the same five dances.
+- The built-in songs are recordings (`beta/songs`, played by `song-press.js`). If you change a song or the synthesizer in the engine, press them again: `python3 tools/songs/press.py`. The live synthesizer is the way back and the first seconds of a first play.
+- The stage lights are `party-light.js`, not the engine's `_partyTick`. Make nothing new in there: it runs in every picture, over 560 specks.
+- Never read the graphics chip during a song (`drawImage` of her canvas, `readPixels`). `shot-later.js` shows how to wait.
 
 **Song shelf** (`dance-floor.js`)
 - Covers are painted ahead and kept. If you change what a cover shows, add it to `lookOf()`, or the old picture stays.
@@ -199,6 +202,7 @@ One feature per release. If it turns out badly, it can be taken back without los
 | Took a picture with more lamps than the room has | Standstill: the graphics chip makes all its programs anew | Order them ahead with `compileAsync`, see `warm()` |
 | Took `will-change` off something that reaches above the start of a scrolling page (V6.23.0) | Safari cut it off when the page was pulled down; Chrome showed nothing wrong | It needs a layer of its own, always. Only his phone can show it |
 | Left `will-change` on hidden layers | Graphics memory for nothing | Only while they move |
+| Looked only at the picture for a stutter late in a song | It was also the sound: a live synthesizer, busiest in the last chorus | Count sound sources as well (`_danceGroups`), and play the whole song, with taps |
 | Looked at an old version from the cache | Hours lost | Change `?v=`, clear the cache |
 
 Add to this table when you learn something the hard way.

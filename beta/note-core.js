@@ -70,7 +70,7 @@ export function layout(r, full, e) {
       give({ song: { notes, lead: S.lead, st: S.st, start: r.song.user ? r.song.an.off : 0, longest, mq: mq.map(q => ({ t: q.t, l: q.l, k: q.k })) } }); words(e.tr, e.font);
       if (!full.__core) { full.__core = true; for (const k of ['pointerdown', 'pointerup', 'pointercancel']) full.addEventListener(k, () => live && !live.r.paused && tell()); }   // a press shows at once, not with the next picture of her
     }
-    document.body.classList.add('songon'); return true;
+    if (!document.body.classList.contains('songon')) document.body.classList.remove('songdeep'); document.body.classList.add('songon'); return true;
   } catch (x) { fail(x); return false; }
 }
 function tell() {
@@ -94,5 +94,5 @@ export const still = (r, V, was) => board(r) && String(Math.round(V)).length ===
 // called where the engine would draw the track. True: it's taken care of
 export function sync(r) { if (!live || live.r !== r || dead) return false; try { tell(); } catch (x) { fail(x); return false; } return true; }
 export function pause(on) { if (live && worker) give({ pause: !!on }); }
-export function release() { document.body.classList.remove('songon', 'hudcore'); isReady = null; if (live) live.full.style.opacity = ''; live = null; if (worker) give({ stop: true }); if (cv) cv.style.display = 'none'; }
+export function release() { document.body.classList.remove('songon', 'songdeep', 'hudcore'); isReady = null; if (live) live.full.style.opacity = ''; live = null; if (worker) give({ stop: true }); if (cv) cv.style.display = 'none'; }
 export const info = () => ({ on: !!live && !dead, dead, fps: Math.round(fps), up });

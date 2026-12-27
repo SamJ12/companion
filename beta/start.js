@@ -34,11 +34,14 @@ import './classic-boost.js?v=6141';
 import './smart-jiggle.js?v=62820';
 import './hip-shape.js?v=62820';
 import './workout.js?v=62820';
-import * as danceAhead from './dance-ahead.js?v=6250';
-import * as noteCore from './note-core.js?v=6250';
-import { songReady } from './song-ready.js?v=6250';
-import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6150';
-window.__noteCore = noteCore; window.__songReady = songReady; window.__again = again; smoothTaps();
+import * as danceAhead from './dance-ahead.js?v=6320';
+import * as noteCore from './note-core.js?v=6320';
+import { songReady } from './song-ready.js?v=6320';
+import * as songPress from './song-press.js?v=6320';
+import * as partyLight from './party-light.js?v=6320';
+import * as shotLater from './shot-later.js?v=6320';
+import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6320';
+window.__noteCore = noteCore; window.__songPress = songPress; window.__shotLater = shotLater; window.__songReady = songReady; window.__again = again; smoothTaps();
 import * as physicsCheck from './physics-check.js?v=6172';
 import './hero-keep.js?v=6230';
 import './profile.js?v=62822';
@@ -140,10 +143,17 @@ async function launch() {
   replace("r.sched=setInterval(Q,40),Q();r.run=!0,Te()","r.sched=setInterval(Q,40);r.run=!0,Q(),Te()");
   // V5.4.4: keep every effect and musical layer; release per-note audio and reuse frame scratch storage.
   replace("this.noise=f}setTempo(e)","this.noise=f;this._danceBus=[this.out,n,this.filt,this.drums,this.duck,this.music,this.line,this.rev,a,l,this.dly,c,h,u,d];this._danceGroups=new Set();this._danceDead=false}setTempo(e)");
-  replace("kill(){try{this.out.disconnect()}catch{}}_env(","kill(){if(this._danceDead)return;this._danceDead=true;for(const group of this._danceGroups)this._danceDispose(group,true);for(const node of this._danceBus){try{node.disconnect()}catch{}}this._danceBus.length=0;this.noise=null}_danceDispose(group,stop=false){if(group.disposed)return;group.disposed=true;this._danceGroups.delete(group);for(const node of group.nodes){if(stop&&typeof node.stop===\"function\"){try{node.stop()}catch{}}try{node.disconnect()}catch{}}group.nodes.length=0}_danceNode(node){const group=this._danceEvent;if(group){group.nodes.push(node);if(typeof node.stop===\"function\"){group.live++;node.addEventListener(\"ended\",()=>{if(--group.live===0)this._danceDispose(group)},{once:true})}}return node}_env(");
+  replace("kill(){try{this.out.disconnect()}catch{}}_env(","kill(){if(this._danceDead)return;this._danceDead=true;window.__songPress.kill(this);for(const group of this._danceGroups)this._danceDispose(group,true);for(const node of this._danceBus){try{node.disconnect()}catch{}}this._danceBus.length=0;this.noise=null}_danceDispose(group,stop=false){if(group.disposed)return;group.disposed=true;this._danceGroups.delete(group);for(const node of group.nodes){if(stop&&typeof node.stop===\"function\"){try{node.stop()}catch{}}try{node.disconnect()}catch{}}group.nodes.length=0}_danceNode(node){const group=this._danceEvent;if(group){group.nodes.push(node);if(typeof node.stop===\"function\"){group.live++;node.addEventListener(\"ended\",()=>{if(--group.live===0)this._danceDispose(group)},{once:true})}}return node}_env(");
+  // V6.32.0: the built-in songs are played from a record (song-press.js); a miss and a hit turn its melody as well
+  replace("missLine(e){let t=this.line.gain;","missLine(e){window.__songPress.miss(this,e);let t=this.line.gain;");
+  replace("hitLine(e){let t=this.line.gain;","hitLine(e){if(!window.__songPress.hit(this,e))return;let t=this.line.gain;");
+  replace('n.root.classList.add("on");let B=r;','n.root.classList.add("on"),window.__songPress.ahead(V,C,q);let B=r;');
+  replace("r.synth.fadeIn(r.t0),r.sched=","r.synth.fadeIn(r.t0),window.__songPress.play(r.synth,r,q),r.sched=");
+  // V6.32.0: the bar of the song moves in steps as fine as the screen, not finer
+  replace('n.wave.children[C]?.style.setProperty("--f",(V*q-C).toFixed(2));return','const wf=(Math.floor((V*q-C)*12)/12).toFixed(2);wf!==r.waveF&&(r.waveF=wf,n.wave.children[C]?.style.setProperty("--f",wf));return');
   replace("let a=this.ctx.createOscillator();return a.type=e","let a=this._danceNode(this.ctx.createOscillator());return a.type=e");
   replace("let r=this.ctx.createBufferSource();return r.buffer=this.noise","let r=this._danceNode(this.ctx.createBufferSource());return r.buffer=this.noise");
-  replace("play(e,t){let n=this.ctx,r=e.k,s=e.v??1;","play(e,t){if(this._danceDead)return;const group={nodes:[],live:0,disposed:false};this._danceGroups.add(group);this._danceEvent=group;try{this._dancePlay(e,t)}catch(err){this._danceDispose(group,true);throw err}finally{this._danceEvent=null;if(!group.live)this._danceDispose(group)}}_dancePlay(e,t){let n=this.ctx,r=e.k,s=e.v??1;");
+  replace("play(e,t){let n=this.ctx,r=e.k,s=e.v??1;","play(e,t){if(this._danceDead||window.__songPress.skip(this,e))return;const group={nodes:[],live:0,disposed:false};this._danceGroups.add(group);this._danceEvent=group;try{this._dancePlay(e,t)}catch(err){this._danceDispose(group,true);throw err}finally{this._danceEvent=null;if(!group.live)this._danceDispose(group)}}_dancePlay(e,t){let n=this.ctx,r=e.k,s=e.v??1;");
   replace("function k(){if(!n?.pick.classList.contains(\"on\")){x.raf=0;return}x.raf=requestAnimationFrame(k);let V=performance.now()","function k(){if(!n?.pick.classList.contains(\"on\")){x.raf=0;return}x.raf=requestAnimationFrame(k);const previous=x.pos;let V=performance.now()");
   replace("x.pos=x.target,x.vel=0)}R()}function M(V,q)","x.pos=x.target,x.vel=0)}if(x.pos!==previous||x.drag||x._drawn!==x.pos){R();x._drawn=x.pos}}function M(V,q)");
   replace("let ln=[];for(let Ce=Math.max(0,L-6)","let ln=r._visibleNotes||(r._visibleNotes=[]);ln.length=0;for(let Ce=Math.max(0,L-6)");
@@ -193,7 +203,7 @@ async function launch() {
   replace('a=o.clientWidth||innerWidth,l=o.clientHeight||innerHeight','a=__size(o)[0],l=__size(o)[1]');
   // V6.25.0 Before the song starts everything it needs is ready: nothing is loaded or drawn for the first time in the middle of it (song-ready.js)
   replace('r===B){if(V.user)','r===B&&await __songReady(r,t),r===B){if(V.user)');
-  replace("r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r=null,n.root.classList.remove(\"on\")","r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r.photo&&(r.photo.width=r.photo.height=1),n.cv.width=n.cv.height=1,__noteCore.release(),r=null,n.root.classList.remove(\"on\")");
+  replace("r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r=null,n.root.classList.remove(\"on\")","r.paused&&(i.voice.ctx?.resume?.(),t.paused=!1),r.photo&&(r.photo.width=r.photo.height=1),n.cv.width=n.cv.height=1,__noteCore.release(),window.__songPress.done(),window.__shotLater.drop(),r=null,n.root.classList.remove(\"on\")");
   // Instrument only the synthesizer's per-note allocations, not the shared AudioContext.
   {
     const begin=code.indexOf('_dancePlay(e,t){'),end=code.indexOf('missLine(e){',begin);
@@ -358,7 +368,7 @@ cur:V=>V===undefined?a:(a=V),diff:V=>(V&&(o=V,i.store.set("rh_diff",V)),o),begin
 read:async(V,name,step)=>{const an=await W6(V,step);if(an.dur<20)throw new Error("short");an.clip=i2(an);const id=Date.now().toString(36);await i.db.put("rh:"+id,{name,blob:V,an});const song={id,name,bpm:an.bpm,dur:an.clip.len,feel:yR(an),at:Date.now()};l.push(song);i.store.set("rh_mine",l);return v(song)},
 erase:async song=>{await i.db.del("rh:"+song.uid);l=l.filter(item=>item.id!==song.uid);i.store.set("rh_mine",l);const scores=c();for(const key of Object.keys(scores))if(key.startsWith(song.id+":"))delete scores[key];i.store.set("rh_best",scores)}});
 function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){return betaDF.add(V)}`);
-    cut('let he=n.end.querySelector(".ph"),','clearInterval(r.sched),r.run=!1','betaDF.result({song:r.song,diff:o,grade:re,score:r.score,counts:{...V},pct:Math.round(C*100),prev:$,isNew:J,photo:r.photo,photoHi:r.photoHi,fx:r.photoFx&&(meta=>cv=>Me(cv,meta))({...r.photoFx,score:r.score,perfect:V.perfect,miss:V.miss})});');
+    cut('let he=n.end.querySelector(".ph"),','clearInterval(r.sched),r.run=!1','window.__shotLater.develop();betaDF.result({song:r.song,diff:o,grade:re,score:r.score,counts:{...V},pct:Math.round(C*100),prev:$,isNew:J,photo:r.photo,photoHi:r.photoHi,fx:r.photoFx&&(meta=>cv=>Me(cv,meta))({...r.photoFx,score:r.score,perfect:V.perfect,miss:V.miss})});');
     replace('clearInterval(r.sched),r.run=!1,cancelAnimationFrame(r.raf);let gt=r.score;','clearInterval(r.sched),r.run=!1,cancelAnimationFrame(r.raf);');
     cut('n.end.classList.add("on");let ct=performance.now(),nt=1100,','},600),(re==="S"','betaDF.show()');
     replace('jt=n.end.querySelector(".rsay");jt.textContent="",jt.classList.remove("on"),setTimeout(()=>{','jt=n.end;setTimeout(()=>{');
@@ -368,7 +378,8 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     replace('i.confetti?.(3e3)},1300)','i.confetti?.(3e3)},3550)');
     replace('t.setStage(!1),t.setFraming("upper"),t.setEmotion("neutral"),document.body.classList.remove("dance")','t.setStage(!1),t.setFraming(betaDF.view()),t.setEmotion("neutral"),document.body.classList.remove("dance")');
     // her photo twice as sharp, for the full-width results
-    replace('at.drawImage(q,ht,dn,L,ln,0,0,ct,nt);','at.drawImage(q,ht,dn,L,ln,0,0,ct,nt);let betaHi=document.createElement("canvas");betaHi.width=Math.min(1080,Math.max(480,Math.round(L)));betaHi.height=Math.round(betaHi.width*1.25);betaHi.getContext("2d").drawImage(q,ht,dn,L,ln,0,0,betaHi.width,betaHi.height);r.photoHi=betaHi;');
+    replace('at.drawImage(q,ht,dn,L,ln,0,0,ct,nt);','let betaHi=document.createElement("canvas");betaHi.width=Math.min(1080,Math.max(480,Math.round(L)));betaHi.height=Math.round(betaHi.width*1.25);r.photoHi=betaHi;if(!window.__shotLater.keep(V,Oe,betaHi,ht,dn,L,ln)){at.drawImage(q,ht,dn,L,ln,0,0,ct,nt);betaHi.getContext("2d").drawImage(q,ht,dn,L,ln,0,0,betaHi.width,betaHi.height)}');
+    replace('xt.updateMatrixWorld(),V.render(t.scene,xt);let ct=480','xt.updateMatrixWorld();const sm=V.shadowMap,was=[sm.autoUpdate,sm.needsUpdate];sm.autoUpdate=sm.needsUpdate=false;try{V.render(t.scene,xt)}finally{[sm.autoUpdate,sm.needsUpdate]=was}let ct=480');   // her shadow is the one of the picture just drawn
   }
   // Hook the original renderer directly; no MutationObserver is created.
   replace('kn=i=>{let e=U("#caption");if(!Ge.captions||!i){e.classList.add("off");return}e.innerHTML=i,e.classList.remove("off")}', 'kn=i=>{let e=U("#caption");if(!Ge.captions||!i){e.classList.add("off");betaCaption(e);return}e.innerHTML=i,e.classList.remove("off"),betaCaption(e)}');
@@ -472,7 +483,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.31.1 · Light Key';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.32.0 · Last Chorus';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

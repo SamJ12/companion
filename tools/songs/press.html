@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Song press</title>
+<!-- Presses the three built-in songs (see beta/song-press.js). Run by tools/songs/press.py, not part of the app.
+     Two tracks from the engine's own synthesizer: everything but the melody's direct sound, and that alone, because a missed note
+     takes the melody away for a moment. Volume and compressor are left out: they stay live. -->
+<script type="module">
+import { SONGS, buildSong, Synth } from '/dev-rhythm.js';
+const TAIL = 2.5, STEP = .5, RATE = 48000;
+const seed = () => { let x = 7; Math.random = () => (x = x * 16807 % 2147483647) / 2147483647; };
+// what the synthesizer does to the whole melody (the kick makes it breathe, the filter opens), done to the melody's own way as well
+function follow(s, e, t) {
+  if (e.k === 'kick') { const d = s.duck.gain; d.cancelScheduledValues(t); d.setValueAtTime(.5, t); d.setTargetAtTime(1, t + .02, .09); }
+  if (e.k === 'filter') { const f = s.filt.frequency; f.cancelScheduledValues(t); f.setValueAtTime(e.a[0], t); f.exponentialRampToValueAtTime(e.a[1], t + e.d); }
+}
+async function run(c, S, play) { let n = 0; const some = u => { while (n < S.ev.length && S.ev[n].t < u) play(S.ev[n++]); }; some(STEP * 2); for (let t = STEP; t < S.dur; t += STEP) c.suspend(t).then(() => { some(t + STEP * 2); c.resume(); }); return c.startRendering(); }
+async function make(song, S) {
+  seed(); const c = new OfflineAudioContext(3, Math.ceil((S.dur + TAIL) * RATE), RATE), s = new Synth(c); s.setTempo(song.bpm);
+  const wide = new GainNode(c, { channelCount: 2, channelCountMode: 'explicit' }), mono = new GainNode(c, { channelCount: 1, channelCountMode: 'explicit' }), both = c.createChannelSplitter(2), out = c.createChannelMerger(3);
+  const side = { duck: c.createGain(), filt: new BiquadFilterNode(c, { type: s.filt.type, frequency: s.filt.frequency.value, Q: s.filt.Q.value }) };
+  c.destination.channelInterpretation = 'discrete'; s.out.disconnect(); s.filt.disconnect(); s.filt.connect(wide).connect(both); both.connect(out, 0, 0); both.connect(out, 1, 1);
+  s.line.disconnect(); s.line.connect(side.duck).connect(side.filt).connect(mono).connect(out, 0, 2); out.connect(c.destination);
+  return run(c, S, e => { s.play(e, e.t); follow(side, e, e.t); });
+}
+async function plain(song, S) { seed(); const c = new OfflineAudioContext(2, Math.ceil((S.dur + TAIL) * RATE), RATE), s = new Synth(c); s.setTempo(song.bpm); s.out.disconnect(); s.filt.disconnect(); s.filt.connect(c.destination); return run(c, S, e => s.play(e, e.t)); }
+const text = f => { const u = new Uint8Array(f.buffer), o = []; for (let i = 0; i < u.length; i += 32768) o.push(String.fromCharCode(...u.subarray(i, i + 32768))); return btoa(o.join('')); };
+window.press = async i => {
+  const song = SONGS[i], S = buildSong(song, 'hard'), b = await make(song, S), o = await plain(song, S), ch = [0, 1, 2].map(k => b.getChannelData(k)), n = b.length; let e = 0, p = 0, peak = 0;
+  for (let j = 0; j < n; j++) { for (const k of [0, 1]) { const v = o.getChannelData.call(o, k)[j]; e += (ch[k][j] + ch[2][j] - v) ** 2; p += v * v; } for (const c of ch) peak = Math.max(peak, Math.abs(c[j])); }
+  const all = new Float32Array(n * 2), line = new Float32Array(n); for (let j = 0; j < n; j++) { all[j * 2] = ch[0][j]; all[j * 2 + 1] = ch[1][j]; line[j] = ch[2][j]; }
+  return { id: song.id, dur: S.dur, samples: n, rate: RATE, peak, differenceDb: 10 * Math.log10(e / p + 1e-14), all: text(all), line: text(line) };
+};
+window.ready = true;
+</script>

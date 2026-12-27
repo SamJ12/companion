@@ -102,7 +102,8 @@ function step(a) {
 // a good moment: on screen, she isn't performing, talking or being dressed up, nothing else is open over her
 const quiet = a => !document.hidden && !a.paused && !a.performing && !a.momentPlaying && !a.studioDraft && !a.ctxLost && a.texOK !== false && a.animActive && a.talking < .05 && !a.orbit?.drag && !document.body.matches('.jstudio-on,.poolgo,.kara-on,.dance') && !window.__jigProbe;
 function prepare() {
-  requestAnimationFrame(prepare); const a = window.__av, now = performance.now(); if (!on || !a?.vrm || !a.clips) { since = now; return; }
+  requestAnimationFrame(prepare); const a = window.__av; if (cur && song() && cur.vrm === a?.vrm) { since = performance.now(); return; }   // V6.32.0: in a song there is nothing to prepare, and nothing to ask every second
+  const now = performance.now(); if (!on || !a?.vrm || !a.clips) { since = now; return; }
   if (cur?.vrm !== a.vrm) { if (cur) { cur = null; say(); } if (since === 0) since = now; }
   if (now - keyAt > 1000) { keyAt = now; const k = a.clips[DANCES[0]] ? keyOf(a) : ''; if (k !== wantKey) { wantKey = k; since = now; } }
   if (!wantKey || now - since < 1500) return;   // the settings have been still for a moment

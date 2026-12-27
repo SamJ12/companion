@@ -6,6 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.32.7 · No Buttons
+- The two buttons for testing the kisses are out again. The kisses stay as they are now: eyes closed in time, "Mwah" in both.
+- Code: beta/start.js, beta/kiss-test.js (removed). Branch: beta-v6.32.7-no-buttons. To go back: V6.32.6.
+
 ## V6.32.6 · Mwah
 - The big kiss where it goes dark has the "Mwah" as well now, the moment the screen is black. The other one had it already.
 - Code: beta/start.js. Branch: beta-v6.32.6-mwah. To go back: V6.32.5.

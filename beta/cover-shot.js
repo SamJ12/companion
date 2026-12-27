@@ -9,14 +9,45 @@ import { Rig, BONES, FACES } from './pose-editor.js?v=62822';
 import * as acting from './performance.js?v=6210';
 import { surface } from './cover-glow.js?v=6230';
 import { develop, keepsake } from './cover-develop.js?v=6230';
-import { POSES } from './cover-poses.js?v=6321';
+import { LOWER, POSES } from './cover-poses.js?v=6322';
 
 const VISEMES = ['aa', 'ih', 'ou', 'ee', 'oh'], CURL = { Index: 12, Middle: 16, Ring: 20, Little: 24 }, R = 180 / Math.PI;
 const SIZE = 900, PAGE = 390, SQUARE = 560;   // the page's width and her picture on it (profile.js)
 
+// V6.32.2 Same Size: on the cover she is always equally big and begins equally far from the top, whatever the pose, its camera and her body.
+// The angle stays as it is; only the part of the picture that is cut out changes. Size: from her hips to her head along the spine is BODY
+// long (seen from as far away as her head). Top: the highest point of her head with its hair, found on a few thousand points of her skin.
+// Arms that would leave the page make her a little smaller, never by more than a fifth.
+const BODY = 345, TOP = 27, LEFT = 97, SHOWN = 536;   // on a picture of SQUARE; the page shows it SHOWN wide, LEFT of it beyond the page's edge
+export function cut({ top, left, right, high }, x) {   // all in SQUARE's points at full size, seen from her head -> { k: how much smaller, x, y: where her head goes }
+  const u = SQUARE / SHOWN, wide = (PAGE - 12) * u, k = Math.max(.8, Math.min(1, wide / Math.max(1, left + right)));
+  let at = x * u; const lo = 6 * u + left * k, hi = (PAGE - 6) * u - right * k; at = lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, at));
+  const up = Math.max(top, Math.min(high, top + 22)); return { k, x: Math.max(105 * u, Math.min(285 * u, at)) + LEFT * u, y: TOP + up * k };
+}
+function skin(a, each) {
+  const V = a.camera.position.constructor, v = new V(), root = a.vrm.humanoid.getRawBoneNode('head'), mine = new Set(), list = []; let all = 0; root?.traverse(n => mine.add(n));
+  a.vrm.scene.traverseVisible(o => { if (o.isMesh && o.geometry?.attributes.position && [].concat(o.material).some(m => m && m.visible !== false)) { list.push(o); all += o.geometry.attributes.position.count; } });
+  const step = Math.max(1, Math.ceil(all / 3500));
+  for (const o of list) { const g = o.geometry.attributes, I = g.skinIndex, W = g.skinWeight; for (let i = 0; i < g.position.count; i += step) {
+    let b = o; if (o.isSkinnedMesh && I && W) { let m = -1; for (let j = 0; j < 4; j++) { const w = W.getComponent(i, j); if (w > m) { m = w; b = o.skeleton.bones[I.getComponent(i, j)]; } } }
+    o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld); each(v, mine.has(b));
+  } }
+}
+const SPINE = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head'];
+function sameSize(a, rig, c, x) {
+  const V = a.camera.position.constructor, P = SPINE.filter(b => rig.n[b]).map(b => rig.n[b].getWorldPosition(new V())), eye = P[P.length - 1]; let body = 0; for (let i = 1; i < P.length; i++) body += P[i].distanceTo(P[i - 1]);
+  c.clearViewOffset(); c.updateProjectionMatrix(); c.updateMatrixWorld(true); const deep = -eye.clone().applyMatrix4(c.matrixWorldInverse).z; if (!(body > 0) || !(deep > 0)) return;
+  const F = BODY / body * 2 * Math.tan(c.fov * Math.PI / 360) * deep, on = p => { p.project(c); return [(p.x + 1) / 2 * F * c.aspect, (1 - p.y) / 2 * F]; }, E = on(eye.clone()), far = new V();
+  let top = 0, high = 0, left = 0, right = 0, n = 0;
+  skin(a, (p, hers) => { far.copy(p).applyMatrix4(c.matrixWorldInverse); if (far.z > -.05) return; const [X, Y] = on(p), up = E[1] - Y; if (hers) { n++; top = Math.max(top, up); } high = Math.max(high, up); if (up > -300) { left = Math.max(left, E[0] - X); right = Math.max(right, X - E[0]); } });
+  if (n < 12) top = BODY * .42;   // no skin that belongs to her head: the usual height of one
+  const w = cut({ top, high, left, right }, x), k = w.k; c.setViewOffset(F * c.aspect * k, F * k, E[0] * k - w.x, E[1] * k - w.y, SQUARE, SQUARE); c.updateMatrixWorld(true);
+}
+
 // She poses and the shutter opens. She stands exactly as before when it returns: { image, surf }, both still on the graphics chip.
 function expose(a, name, color) {
   const spec = POSES[name], V = a.camera.position.constructor, frame = { top: .47, low: .12, late: true, around: draw => acting.draw(a, draw), light(...x) { try { this.surf = surface(...x); } catch (e) { console.warn('light', e); } } };
+  if (!LOWER.includes(name)) frame.camera = c => sameSize(a, rig, c, 171);
   const rig = new Rig(a), before = rig.read(), face = FACES.find(f => f[2].key === spec.face)?.[2] || { key: 'neutral' }; let turn = spec.turn, image = null;
   try {
     if (spec.q) {
@@ -24,9 +55,9 @@ function expose(a, name, color) {
       rig.write({ p: spec.p, q: Object.fromEntries(BONES.map((b, i) => [b, spec.q[i]])) });
       frame.eyes = spec.look ? pos : rig.handle('head').add(new V(0, 0, 3).applyQuaternion(rig.rot('head').multiply(rig.base.clone().invert()))); if (spec.look) rig.lookTo(pos);
       const eye = rig.handle('head');
-      frame.camera = c => {   // his angle; she stands a little higher and closer than on his screen, above the words
-        const h = PAGE / v.aspect, k = 1.15; c.fov = v.fov; c.aspect = v.aspect; c.position.copy(pos); c.lookAt(look); c.clearViewOffset(); c.updateProjectionMatrix(); c.updateMatrixWorld(true);
-        const n = eye.clone().project(c), x = (n.x + 1) / 2 * PAGE; c.setViewOffset(PAGE * k, h * k, x * k - Math.max(155, Math.min(235, x)) + (PAGE - SQUARE) / 2, (1 - n.y) / 2 * h * k - 173, SQUARE, SQUARE); c.updateMatrixWorld(true);
+      frame.camera = c => {   // his angle
+        c.fov = v.fov; c.aspect = v.aspect; c.position.copy(pos); c.lookAt(look); c.clearViewOffset(); c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+        const n = eye.clone().project(c); sameSize(a, rig, c, Math.max(140, Math.min(235, (n.x + 1) / 2 * PAGE)));
       };
       turn = {}; const flip = rig.vrm.meta?.metaVersion === '0' ? 1 : -1, E = a.scene.rotation.constructor;
       for (const b of BONES) if (rig.n[b]) { const e = new E().setFromQuaternion(rig.n[b].quaternion, 'XYZ'); turn[b] = [e.x * R * flip, e.y * R, e.z * R * flip]; }

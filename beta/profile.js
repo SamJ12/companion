@@ -15,7 +15,7 @@
 // - Her pictures (cover-shot.js): a new cover every day, the two further down every week. Taken here, while the page covers her and your
 //   finger is off the screen, and developed on another core. Kept as files in the database; no work while you look at them.
 // - The objects are prepared pictures, filled by moving a window over them. A real 3D one exists only while you look at it up close.
-import { daily, GROWN, poseFor, poseOfDay, RETIRED } from './cover-poses.js?v=6321';
+import { daily, GROWN, poseFor, poseOfDay, RETIRED } from './cover-poses.js?v=6322';
 import { said as herOwn, refresh } from './her-lines.js?v=6240';
 
 const HERE = new URL('./', import.meta.url).href, WEEK = 7 * 864e5;
@@ -32,7 +32,7 @@ const grown = id => { try { return window.__betaAdult?.(id) === true; } catch { 
 export function kept(key) {
   const t = mem().get(key), p = parsed.get(key); if (p && p.t === t) return p.r; if (p?.url) setTimeout(() => URL.revokeObjectURL(p.url), 4000);
   if (RETIRED.includes(t?.pose) || (GROWN.includes(t?.pose) && !grown(key.slice(key.indexOf('_') + 1)))) { parsed.delete(key); return null; }   // V6.32.1: a new one is taken as soon as she is here
-  if (t?.blob) { const url = URL.createObjectURL(t.blob), r = { day: t.day, cut: t.cut, img: url }; parsed.set(key, { t, r, url }); return r; }   // V6.23.0: a file, not a long text
+  if (t?.blob) { const url = URL.createObjectURL(t.blob), r = { day: t.size === 2 || !key.startsWith(SLOTS.cover) ? t.day : '2000-01-01', cut: t.cut, img: url }; parsed.set(key, { t, r, url }); return r; }   // V6.23.0: a file, not a long text
   if (typeof t !== 'string') { parsed.delete(key); return null; }
   let r = null; try { r = JSON.parse(t); } catch { } parsed.set(key, { t, r }); return r?.img ? r : null;
 }
@@ -42,7 +42,7 @@ export function due(id, now = today(), get = kept) {
   return ['dare', 'feel'].find(s => { const r = get(SLOTS[s] + id); return !r || Date.parse(now) - Date.parse(r.day) >= WEEK; }) || null;
 }
 const here = x => { const a = window.__av; return x.loaded === x.id && !x.switching && a?.vrm && a.texOK && !a.ctxLost && !window.__redRoom?.on ? a : null; };   // no pictures in the red room: its light would be in them
-const studio = () => import('./cover-shot.js?v=6321');
+const studio = () => import('./cover-shot.js?v=6322');
 // The pictures that are due, in one go: her full textures are borrowed once for all of them. She rests underneath, and the page covers her.
 let shooting = false;
 async function shoot(slots, { pose, full = true, trial = false, still = () => open && !moving && !P } = {}) {
@@ -51,7 +51,8 @@ async function shoot(slots, { pose, full = true, trial = false, still = () => op
     const S = await studio(), same = () => { const n = window.__profileData(); return n.id === x.id && here(n) === a; }; if (full) back = await S.sharp(a, x.id, () => still() && same());
     for (const slot of [].concat(slots)) {
       if (!still() || !same()) break; const name = pose || poseFor(slot) || poseOfDay(x.id, today(), grown(x.id)); let blob = null; try { blob = await S.take(a, name, x.color, FADE[slot], () => still() && same()); } catch (e) { console.warn('her picture', e); }
-      if (!blob) continue; ok = true; const k = SLOTS[slot] + x.id, t = { day: today(), pose: name, cut: true, blob }; mem().set(k, t); if (!trial) window.__heroKeep?.(k, t);
+      if (!blob) continue; ok = true; const k = SLOTS[slot] + x.id, t = { day: today(), pose: name, cut: true, size: 2, blob };   // size 2: V6.32.2, every cover equally big; an older one is shown until then, but counts as out of date
+      mem().set(k, t); if (!trial) window.__heroKeep?.(k, t);
       if (root && open && d?.id === x.id) pictures(true); await new Promise(r => setTimeout(r, 120));
     }
     S.done();

@@ -6,6 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.32.2 · Same Size
+- Relationship page: she fills the top now. In every pose she is about equally big and begins equally close to the top edge, whatever her body or hair. Arms stretched out wide make her a little smaller, so they stay on the page.
+- Code: beta/cover-shot.js, beta/profile.js. Test: beta/tests/profile.mjs. Branch: beta-v6.32.2-same-size. To go back: V6.32.1.
+
 ## V6.32.1 · New Poses
 - Relationship page: six new poses by Sam (7, 8, 9, 10, 12 and 13 from My poses) join the daily ones.
 - The pose with the tilted head and a hand on her hip is gone, for every character. It didn't suit some bodies. Pictures already taken in it aren't shown any more.

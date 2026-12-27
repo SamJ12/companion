@@ -24,6 +24,10 @@ test('poses from low down are only for grown characters, also in kept pictures',
   window.__betaAdult = id => id === 'my_eve'; for (const id of ['my_eve', 'shibu']) { m.set('cover4_' + id, { day: '2026-12-27', pose: GROWN[0], cut: true, blob: new Blob(['x']) }); assert.equal(!!kept('cover4_' + id), id === 'my_eve'); m.delete('cover4_' + id); }
   window.__betaAdult = was;
 });
+test('every cover: the same distance from the top, on the page, and never much smaller', async () => {
+  const { cut } = await import('../cover-shot.js'), slim = cut({ top: 150, high: 150, left: 90, right: 90 }, 171), tall = cut({ top: 210, high: 210, left: 90, right: 90 }, 171), wide = cut({ top: 150, high: 150, left: 330, right: 300 }, 171);
+  assert.equal(slim.k, 1); assert.equal(slim.y - 150, tall.y - 210); assert.equal(wide.k, .8); assert.ok(Math.abs(wide.y - 150 * .8 - (slim.y - 150)) < 1e-9); assert.ok(slim.x > 200 && slim.x < 320);
+});
 test('a pose that was taken out never comes back, not even in a picture that is still kept', () => {
   globalThis.window ??= {}; const m = window.__betaMem ||= new Map(), t = pose => ({ day: '2026-12-27', pose, cut: true, blob: new Blob(['x']) });
   for (const p of RETIRED) { assert.ok(!POSES[p]); m.set('cover4_z', t(p)); assert.equal(kept('cover4_z'), null); assert.equal(due('z', '2026-12-27'), 'cover'); }

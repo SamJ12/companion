@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.22 · Advanced Animations
+- Text to Animation: "Grab and throw" can now be chosen like any other motion, under "Advanced: Grab throw": in the list, and as a start in Poses and My poses. The pose editor opens it on its last keyframe; "Moment" goes to any other.
+- Same rule as in the scene: the part on the bed is only there for characters set to adult. For the others the last keyframe is where she stands at the bed.
+- It is the stored movement: she stays on her spot, what happens on the bed is brought down to the floor, and what the scene works out on top (fingers, hand on her own hip, hands and knees on the bed) is not in it.
+- The scene itself is unchanged.
+- Tested in a browser with Shibu, with both endings. Not tested: Sam's characters, any phone.
+- Code: beta/text-motion.js, beta/pose-editor.js (other files: version only). Branch: beta-v6.28.22-advanced-animations. To go back: V6.28.21.
+
 ## V6.28.21 · Hand Meets Hip
 - "Grab and throw", the pose after the throw: her hand now lies on her own hip, on every character. Before, it stopped at the same place for everyone: inside wide hips, in the air beside slim ones.
 - The body decides, not the clothes. Only clothes that lie close (jeans, a sweater, up to about 3.5 cm) count as her, so the hand doesn't sink into them; skirts and coats don't.

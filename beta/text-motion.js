@@ -8,13 +8,16 @@
 // make the movement between them; it starts and ends exactly in those positions. Text is optional there.
 // Finished motions, the key and anything still being made live in the beta's database on this device.
 import { records } from './storage.js?v=535';
-import { editPose, BONES } from './pose-editor.js?v=6220';
+import { editPose, BONES } from './pose-editor.js?v=62822';
 
 const REPO = 'SamJ12/companion', API = 'https://api.github.com/repos/' + REPO;
 const FILE = 'text-to-motion.yml', DB = 'settings/motions', MAX = 24, LIMIT = 25 * 60e3;
 const STARTERS = [
   ['mstarter1wave', 'Big wave'], ['mstarter1dance', 'Happy dance'], ['mstarter1jump', 'Jump and cheer'], ['mstarter1bow', 'Bow'],
 ].map(([id, label]) => ({ id, prompt: label, starter: true }));
+// V6.28.22 Advanced animations: whole moves from the first person scenes (scenes.js), to choose like any other motion.
+// at: the moment the pose editor opens it on (1 = its last keyframe).
+STARTERS.unshift({ id: 'advgrabthrow', prompt: 'Advanced: Grab throw', starter: true, scene: 'toss', at: 1 });
 
 let data = { key: '', list: [], wait: null, sec: 4, tab: 'text', psec: 2, first: null, last: null, made: 0, mine: [] }, busy = false, timer = 0, playing = null, note = '';
 const cache = new Map();   // clip json by id
@@ -61,7 +64,22 @@ function build(a, c) {
   const clip = new Clip('tm_' + c.name, c.duration, tracks); clip.userData = { once: true };
   return clip;
 }
+// A scene's take as a clip. Same rule as in the scene: the part on the bed only for characters set to adult; for the others it ends
+// where she stands at the bed. She stays on her spot, and there is no bed here, so what happens on it is brought down to the floor.
+export function sceneClip(film, name, adult) {
+  const K = film.takes.walk, fps = film.fps, n = K.stay && !adult ? K.stay : K.n, times = Array.from({ length: n }, (_, i) => i / fps), tracks = [];
+  const soft = (a, size, i, k) => (a[Math.max(0, i - 1) * size + k] + 4 * a[i * size + k] + a[Math.min(K.n - 1, i + 1) * size + k]) / 6e4;   // smoothed as the scene plays it
+  for (const b of film.bones) tracks.push({ b, p: 'q', t: times, v: times.flatMap((_, i) => [0, 1, 2, 3].map(k => soft(K.q[b], 4, i, k))) });
+  const BED = .646, down = t => { const x = Math.min(1, Math.max(0, (t - (K.stay - 1) / fps - 1.1) / .9)); return BED * x * x * (3 - 2 * x); };   // the mattress, in hip heights
+  tracks.push({ b: 'hips', p: 'p', t: times, v: times.flatMap((t, i) => [0, soft(K.p, 3, i, 1) - (K.stay ? down(t) : 0), 0]) });
+  return { name, duration: (n - 1) / fps + .001, once: true, tracks };
+}
 async function clipOf(m) {
+  if (m.scene) {
+    const adult = window.__betaAdult?.() === true, id = m.id + (adult ? '_full' : ''); if (cache.has(id)) return cache.get(id);
+    const r = await fetch(new URL('./scenes/' + m.scene + '.json?v=62810', import.meta.url)); if (!r.ok) throw Error('Motion missing');
+    const c = sceneClip(await r.json(), id, adult); if (!validClip(c)) throw Error('Motion missing'); cache.set(id, c); return c;
+  }
   if (cache.has(m.id)) return cache.get(m.id);
   let c = m.starter ? null : await records('readonly', s => s.get('motion/' + m.id)).catch(() => null);
   if (!c) { const r = await fetch(new URL('./motions/' + m.id + '.json', import.meta.url)); if (r.ok) c = await r.json(); }
@@ -212,7 +230,7 @@ async function pose(which) {
   if (isFirst && !data.last) return pose('last');
 }
 function sources(a) {   // the motions a position can be taken from
-  const own = [...data.list, ...STARTERS].map(m => ({ label: m.prompt, clip: async () => build(a, await clipOf(m)) }));
+  const own = [...data.list, ...STARTERS].map(m => ({ label: m.prompt, at: m.at, clip: async () => build(a, await clipOf(m)) }));
   const app = [['Idle', 'idle_default'], ['Hip hop', 'hiphop'], ['Rumba', 'rumba'], ['Northern soul', 'northern_soul'], ['Praying', 'praying'], ['Push-up', 'pushup_down'], ['Yawn', 'idle_yawn'], ['Blow a kiss', 'gesture_blow_kiss']]
     .filter(([, k]) => a.clips?.[k]).map(([label, k]) => ({ label, clip: async () => a.clips[k] }));
   return [...own, ...app];

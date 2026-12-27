@@ -251,14 +251,14 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
     let refAt = null; $('.ref').onpointerdown = e => { const b = $('.ref img').getBoundingClientRect(), k = Math.min(b.width / img.width, b.height / img.height); refAt = { k, x: e.clientX - b.left - (b.width - img.width * k) / 2 }; };
     $('input[type=file]').onchange = async e => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return; $('.wait').hidden = false;
-      try { img = await (await import('./picture-pose.js?v=6220')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
+      try { img = await (await import('./picture-pose.js?v=62822')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
       $('.ref img').src = img.toDataURL('image/jpeg', 0.8); $('.ref').hidden = false; $('.ref').classList.remove('big'); read();
     };
     async function read(at) {
       $('.wait').hidden = false; $('.hint').textContent = '';
       let msg = 'Could not read the pose. Try again.';
       try {
-        const m = await import('./picture-pose.js?v=6220'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
+        const m = await import('./picture-pose.js?v=62822'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
         const got = await m.detect(img, at); if (closed) return;
         if (!got) { msg = 'No person found. Try a picture with the whole body.'; throw 0; }
         const { pose, missing } = m.poseFrom(got.world, got.flat);
@@ -274,7 +274,7 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
     for (const [label, p, stick] of froms) chip(label, b => { settle(); snap(); clip = null; cue = !!stick || (label === 'First position' && !!opts.cueFirst); if (stick) hint('The stick follows her two hands.', 5000); $('.scrub').hidden = true; mark(b); go(structuredClone(p())); });
     for (const m of opts.motions || []) chip(m.label, async b => {
       let c; try { c = await m.clip(); } catch { } if (!c || closed) return hint('That motion could not be opened.', 2500);
-      settle(); snap(); clip = c; cue = false; mark(b); $('.scrub').hidden = false; const at = c.duration * 0.4; $('.scrub input').value = 0.4; go(rig.sample(c, at)); hint('Slide to the moment you want.', 4000);
+      settle(); snap(); clip = c; cue = false; mark(b); $('.scrub').hidden = false; const k = m.at ?? 0.4, at = c.duration * k; $('.scrub input').value = k; go(rig.sample(c, at)); hint('Slide to the moment you want.', 4000);
     });
     $('.scrub input').oninput = e => { if (clip) { if (!scrubbed) { settle(); scrubbed = true; snap(); } go(rig.sample(clip, clip.duration * e.target.value), true); } };
     $('.scrub input').onchange = () => scrubbed = false;

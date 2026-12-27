@@ -27,7 +27,7 @@ export const RETIRED = ['tilt', 'lookout'];   // taken out by Sam (V6.32.1, head
 export const LOWER = ['reach', 'soft'];   // these two are further down on the page: her dare, and how she feels
 // seen from low down, or lying: only for characters whose 18+ switch is on (never Shibu, see __betaAdult in start.js)
 export const GROWN = ['shade', 'tall', 'pose9', 'pose12', 'pose13'];
-export const daily = adult => Object.keys(POSES).filter(p => !LOWER.includes(p) && (adult || !GROWN.includes(p)));
+const daily = adult => Object.keys(POSES).filter(p => !LOWER.includes(p) && (adult || !GROWN.includes(p)));
 export const poseFor = slot => slot === 'dare' ? 'reach' : slot === 'feel' ? 'soft' : null;
 // a new pose every day, the same one all day, and each comes round once before one repeats. Everybody starts at another one
 export const poseOfDay = (id, day, adult = false) => { const DAILY = daily(adult), n = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) >>> 0; return DAILY[(Math.round(Date.parse(day) / 864e5) + n) % DAILY.length]; };

@@ -9,7 +9,7 @@ import { Rig, BONES, FACES } from './pose-editor.js?v=62822';
 import * as acting from './performance.js?v=6210';
 import { surface } from './cover-glow.js?v=6230';
 import { develop, keepsake } from './cover-develop.js?v=6230';
-import { LOWER, POSES } from './cover-poses.js?v=6323';
+import { LOWER, POSES } from './cover-poses.js?v=6324';
 
 const VISEMES = ['aa', 'ih', 'ou', 'ee', 'oh'], CURL = { Index: 12, Middle: 16, Ring: 20, Little: 24 }, R = 180 / Math.PI;
 const SIZE = 900, PAGE = 390, SQUARE = 560;   // the page's width and her picture on it (profile.js)

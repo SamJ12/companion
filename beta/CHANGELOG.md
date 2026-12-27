@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.33.1 · Steady Aim
+- Pool: the moment you touch the cue to pull it, the aim is locked until you let go. Before, a thumb that slipped sideways or up turned the shot, and the last soft bit of your aiming could still arrive during the pull.
+- To aim, swipe anywhere on the table left of the cue, or tap a ball, as before. Sliding back up still cancels the shot.
+- Code: src/pool/game.js, src/pool/grip.js (built into beta/pool/pool.js), beta/pool-host.js. Test: beta/tests/pool-grip.mjs. Branch: beta-v6.33.1-steady-aim. To go back: V6.33.0.
+
 ## V6.33.0 · Playful No
 - Tap a character too often who knows you well (level 8 and up), and she no longer kicks you. She leans in, wags her finger and says a playful "no, no, no", annoyed but not angry. Ten lines, never the same twice in a row. The finger starts together with her voice.
 - Below level 8 she still kicks. Being really rude in the chat can still end in a kick at any level.

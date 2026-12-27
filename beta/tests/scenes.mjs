@@ -43,3 +43,12 @@ test('your head: a neck has an end in every direction, it follows the finger, st
   h.up(1); let low = 99, last = s.x; for (let i = 0; i < 240; i++) { h.step(1 / 60); assert.ok(Math.abs(s.x - last) < .6); last = s.x; low = Math.min(low, s.x); } assert.ok(low <= 0 && low > -.5); assert.equal(s.x, 0); assert.equal(s.vy, 0);
   h.down(3, 0, 0); h.move(3, 5000, 0); h.move(3, 4800, 0); run(2); neck(s.x, s.y, o); assert.ok(o[0] < 22.6);   // turning round at the end answers at once
 });
+test('hand on hip: her body is read as it is, close clothes count, loose ones and gaps do not', async () => {
+  const { makeMap } = await import('../scene-hip.js');
+  const ring = (m, kind, r, step = 4) => { for (let y = -.2; y <= .34; y += .012) for (let a = -120; a <= 120; a += step) { const x = a * Math.PI / 180; m.put(kind, r * Math.cos(x), y, r * Math.sin(x)); } };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < .002, a + ' is not ' + b);
+  const bare = makeMap(-.2, .34); ring(bare, 2, .18, 25); assert.ok(bare.done()); near(bare.at(0, .1), .18); near(bare.at(.6, 0), .18); near(bare.gap(.2, .1, 0, .01), .01); assert.ok(bare.gap(.17, .1, 0, .01) < 0); const n = bare.normal(.5, .1, []); near(n[0], Math.cos(.5)); near(n[2], Math.sin(.5));
+  const jeans = makeMap(-.2, .34); ring(jeans, 2, .18); ring(jeans, 0, .19); jeans.done(); near(jeans.at(0, .1), .19);
+  const skirt = makeMap(-.2, .34); ring(skirt, 2, .18); ring(skirt, 0, .28); skirt.done(); near(skirt.at(0, .1), .18);
+  const only = makeMap(-.2, .34); ring(only, 0, .21); only.done(); near(only.at(0, .1), .21); assert.equal(makeMap(-.2, .34).done(), false);
+});

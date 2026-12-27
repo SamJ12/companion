@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.21 · Hand Meets Hip
+- "Grab and throw", the pose after the throw: her hand now lies on her own hip, on every character. Before, it stopped at the same place for everyone: inside wide hips, in the air beside slim ones.
+- The body decides, not the clothes. Only clothes that lie close (jeans, a sweater, up to about 3.5 cm) count as her, so the hand doesn't sink into them; skirts and coats don't.
+- The pose, its timing and its height are the same. The whole arm goes to the new place in one movement, the palm lies flat, every finger bends until it touches, and coming and going the hand passes around a wide hip instead of through it.
+- Measured once while the picture is still black. Afterwards it is one arm and twelve finger joints per picture (0.02 ms on the test computer).
+- Tested in a browser with Shibu, five smooth dummies (slim, wide, very wide, tall, short arms) and one of them as an imported GLB: the wrist and fingers have no jolt the old movement didn't have. Not tested: Sam's characters, any phone. "Thrown", the older scene, is unchanged.
+- Code: beta/scene-hip.js (new), beta/scenes.js, beta/scene-contact.js. Test: beta/tests/scenes.mjs. Branch: beta-v6.28.21-hand-meets-hip. To go back: V6.28.20.
+
 ## V6.28.20 · Own Bones
 - Fixed: Body shape changed the skeleton of the upper body. It moved the shoulder joints to where a scanned person has them and lifted the collarbones, so slim characters built with their arms straight out (Eve) got broad shoulders and arms standing off. It now only reads the bones and never moves one.
 - The skin is measured from her own shoulder joint too, not from the scan's: right bones alone still left the skin broad.

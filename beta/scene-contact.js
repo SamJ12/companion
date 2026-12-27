@@ -68,5 +68,5 @@ export function contact(V, Q) {
     if (lean > 0) for (let i = 0; i < 6; i++) { goal('left', v[8]); const c = goal('right', v[9]).add(v[8]).multiplyScalar(.5), a = at(N.leftUpperArm, 0).add(at(N.rightUpperArm, 1)).multiplyScalar(.5), far = .012 * Math.log(1 + Math.exp((a.distanceTo(c) - M.arm * .95) / .012)), r = Math.max(.2, a.distanceTo(at(N.spine, 1))); q[2].setFromAxisAngle(SIDE, -Math.min(.30, far * 1.3 / r) * lean); N.spine.getWorldQuaternion(q[4]); put(N.spine, q[2].multiply(q[4])); }
     for (const s of ['left', 'right']) { const w = s === 'left' ? wl : wr; if (w <= 0) continue; goal(s, v[12]); limb(N[s + 'UpperArm'], N[s + 'LowerArm'], N[s + 'Hand'], v[16].copy(v[12]), w); const h = N[s + 'Hand']; h.getWorldQuaternion(q[0]); const X = v[8].set(s === 'right' ? -S.sign : S.sign, 0, 0).applyQuaternion(q[0]), want = v[9].copy(BACK).multiplyScalar(-1).addScaledVector(SIDE, s === 'right' ? .28 : -.28).setY(-.20); swing(h, X, want, w); h.getWorldQuaternion(q[0]); const palm = v[8].set(0, -1, 0).applyQuaternion(q[0]), ax = v[9].set(s === 'right' ? -S.sign : S.sign, 0, 0).applyQuaternion(q[0]), dn = v[10].set(0, -1, 0).addScaledVector(ax, ax.y).normalize(), ang = Math.atan2(v[11].crossVectors(palm, dn).dot(ax), palm.dot(dn)); q[2].setFromAxisAngle(ax, ang * w); put(h, q[2].multiply(q[0])); }
   }
-  return { hold };
+  return { hold, limb };
 }

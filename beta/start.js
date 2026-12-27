@@ -15,6 +15,7 @@ import * as body from './conversation.js?v=61013';
 import * as motion from './performance.js?v=6210';
 import './blow-kiss.js?v=61204';
 import './kiss-sync.js?v=61204';
+import './playful-no.js?v=6330';
 import { connect } from './keep.js?v=61205';
 import './daily.js?v=61331';
 import './game-hub.js?v=6311';
@@ -257,7 +258,12 @@ async function launch() {
   replace('window.__av=we;', 'window.__av=we;we.kit={Mesh:nn,Plane:Gi,Shader:li,Geo:Dt,Attr:Et,Points:Vs,Std:Ur,Tex:Ei,Env:Ya,Scene:tc};we.studioId=()=>_e;we.studioHome=()=>Rn("home");we.studioLoading=()=>Rr;');
   replace('var m2="1797109190"','var m2="beta-1"');
   // V6.12.4: Sam's own blown kiss (blow-kiss.js): the clip, her hands fitted to her face, and the pucker on its own moment
-  replace('.map(r=>"anims/"+r+".json")', '.map(r=>r==="gesture_blow_kiss"?"beta/gestures/blow-kiss.json":"anims/"+r+".json")');
+  replace('.map(r=>"anims/"+r+".json")', '.map(r=>r==="gesture_blow_kiss"?"beta/gestures/blow-kiss.json":r==="gesture_no"?"beta/gestures/no.json":"anims/"+r+".json")');
+  // V6.33.0 Playful No (playful-no.js): tapped too often, she kicks; who knows you well (level 8 and up) only wags her finger
+  replace('"test_kiss_cam","test_kick_cam"].map(', '"test_kiss_cam","test_kick_cam","gesture_no"].map(');
+  replace('gesture_blow_kiss:"blowing a kiss"', 'gesture_blow_kiss:"blowing a kiss",gesture_no:"saying no"');
+  replace('Qo("anger").v=0,Le.persist(),lh="anger",ar.n=0;', 'Qo("anger").v=0,Le.persist(),ar.n=0;if(s==="close"&&window.__playfulNo)return window.__playfulNo(Fn);lh="anger";');
+  replace('function ZR(i){if(_l()||', 'function ZR(i){if(window.__playfulNoOn||_l()||');
   replace('this.updateBaseIdle(),this.idleClip&&this.play(this.idleClip,0)', 'window.__blowKiss?.fit(this),this.updateBaseIdle(),this.idleClip&&this.play(this.idleClip,0)');
   replace('I=T(.18,.32,M)*(1-T(.5,.62,M)),F=T(.55,.7,M)*(1-T(.85,1,M))', 'I=T(.03,.13,M)*(1-T(.24,.34,M)),F=T(.32,.44,M)*(1-T(.85,1,M))');
   // V6.32.5: in the two big kisses her eyes close while the camera is on its way, not when it is already at her face. Where it goes dark
@@ -490,7 +496,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.32.7 · No Buttons';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.33.0 · Playful No';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

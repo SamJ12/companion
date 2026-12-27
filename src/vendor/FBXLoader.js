@@ -1,4 +1,4 @@
-// three.js FBXLoader (r170), with one fix marked 'Companion patch' below.
+// three.js FBXLoader (r170), with the fixes marked 'Companion patch' below.
 import {
 	AmbientLight,
 	AnimationClip,
@@ -144,7 +144,7 @@ class FBXLoader extends Loader {
 
 		const textureLoader = new TextureLoader( this.manager ).setPath( this.resourcePath || path ).setCrossOrigin( this.crossOrigin );
 
-		return new FBXTreeParser( textureLoader, this.manager ).parse( fbxTree );
+		return new FBXTreeParser( textureLoader, this.manager, this.motionOnly ).parse( fbxTree );   // Companion patch: motionOnly
 
 	}
 
@@ -153,10 +153,11 @@ class FBXLoader extends Loader {
 // Parse the FBXTree object returned by the BinaryParser or TextParser and return a Group
 class FBXTreeParser {
 
-	constructor( textureLoader, manager ) {
+	constructor( textureLoader, manager, motionOnly ) {
 
 		this.textureLoader = textureLoader;
 		this.manager = manager;
+		this.motionOnly = motionOnly;
 
 	}
 
@@ -168,7 +169,8 @@ class FBXTreeParser {
 		const textures = this.parseTextures( images );
 		const materials = this.parseMaterials( textures );
 		const deformers = this.parseDeformers();
-		const geometryMap = new GeometryParser().parse( deformers );
+		// Companion patch: for a movement the body around the skeleton is not worked out: quicker, and a broken mesh can't spoil it
+		const geometryMap = this.motionOnly ? new Map() : new GeometryParser().parse( deformers );
 
 		this.parseScene( deformers, geometryMap, materials );
 
@@ -1270,6 +1272,8 @@ class FBXTreeParser {
 			}
 
 		} );
+
+		if ( geometry === null && this.motionOnly ) return new Group();   // Companion patch
 
 		if ( materials.length > 1 ) {
 

@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.29.0 · FBX Preview
+- Text to Animation: "+ Upload FBX", first in the list. Choose a file and whoever is on stage plays its movement at once. It stays in the list like any other motion, so the pose editor can open it too and "Moment" goes to any place in it.
+- Works with skeletons from Mixamo, Unreal, Blender, 3ds Max, VRoid and SMPL, whichever way is up and however big. A walk becomes a walk on the spot. The first 59 seconds of a longer one. Only the movement is used, not the body, clothes or face in the file.
+- The file is read next to the app, on its own core, and never leaves the phone.
+- Tested with two real Mixamo files and with made-up skeletons for the other kinds. Not tested: any phone.
+- Code: beta/fbx-motion.js, beta/fbx/worker.js, src/fbxmotion (new), beta/text-motion.js, src/vendor/FBXLoader.js. Test: tests/fbxmotion.mjs. Branch: beta-v6.29.0-fbx-preview. To go back: V6.28.23.
+
 ## V6.28.23 · Clean Notes
 - "Grab and throw" is a fight move. Notes around it that made it read as something else are gone, from the code and from this list. One walk of "Thrown" is now called "extra" inside too, as on its button.
 - Only words changed: every scene moves as before, and plays its part on the bed for the same characters as before.

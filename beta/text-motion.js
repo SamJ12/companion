@@ -9,6 +9,7 @@
 // Finished motions, the key and anything still being made live in the beta's database on this device.
 import { records } from './storage.js?v=535';
 import { editPose, BONES } from './pose-editor.js?v=62822';
+import { readFbx, titleOf } from './fbx-motion.js?v=6290';
 
 const REPO = 'SamJ12/companion', API = 'https://api.github.com/repos/' + REPO;
 const FILE = 'text-to-motion.yml', DB = 'settings/motions', MAX = 24, LIMIT = 25 * 60e3;
@@ -149,6 +150,21 @@ async function done(w, c) {
   save(); draw(); if (card) $('.tmlist').scrollLeft = 0;
   if (card?.classList.contains('open')) play(m); else openCard().then(() => play(m));
 }
+// V6.29.0 A movement from an FBX file: read, kept like any other motion (so the pose editor has it too) and played at once.
+let reading = false;
+async function upload(file) {
+  if (!file || reading) return;
+  if (data.list.length >= MAX) return say('Your list is full. Remove a motion first (×).');   // a file never pushes out something she made
+  reading = true; shown = ''; say('Reading ' + file.name + '…');
+  try {
+    const m = { id: newId(), prompt: titleOf(file.name), say: '', fbx: true }, { clip, takes, cut } = await readFbx(file, m.id);
+    if (!validClip(clip)) throw 0;
+    cache.set(m.id, clip); data.list = [m, ...data.list]; let kept = true; try { await saveClip(m.id, clip); } catch { kept = false; }
+    save(); reading = false; shown = '';
+    say(!kept ? 'No space left to keep it, but you can watch it now.' : cut ? 'It is long: she shows the first 59 seconds.' : takes > 1 ? `The file holds ${takes} movements. This is the main one.` : '');
+    $('.tmlist').scrollLeft = 0; if (card.classList.contains('open')) play(m);
+  } catch (e) { reading = false; shown = ''; say(e?.friendly ? e.message : 'The movement in this file could not be read.'); }
+}
 function stop(msg) { clearTimeout(timer); data.wait = null; save(); say(msg); }
 
 // ---------- The card
@@ -194,7 +210,7 @@ function make() {
   const keyUrl = 'https://github.com/settings/personal-access-tokens/new?name=Companion+motions&description=Lets+Companion+start+Text+to+Animation&actions=write';
   card.innerHTML = `<div class="tmc glass" role="dialog" aria-label="Text to Animation">
 <div class="tmh"><b>Text to Animation</b><button type="button" class="tmx">Done</button></div>
-<div class="tmlist" role="group" aria-label="Motions"></div>
+<div class="tmlist" role="group" aria-label="Motions"></div><input type="file" class="tmfile" hidden>
 <div class="seg tmtabs" role="group" aria-label="How to make a motion"><button type="button" data-tab="text">Text</button><button type="button" data-tab="pose">Poses</button><button type="button" data-tab="mine">My poses</button></div>
 <div class="tmmine" hidden><div class="tmgrid"></div><a class="tmmake tmsend" target="_blank" rel="noopener"></a></div>
 <div class="tmposes"><button type="button" class="tmp" data-p="first"><i></i><span><b>First position</b><small></small></span></button><button type="button" class="tmp" data-p="last"><i></i><span><b>Last position</b><small></small></span></button></div>
@@ -207,6 +223,7 @@ function make() {
 <div class="tmrow"><input class="tmkin" type="password" placeholder="Paste the key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button" class="tmmake tmksave" style="flex:none;padding:0 18px">Save</button></div></div></div>`;
   document.body.append(card); new ResizeObserver(aim).observe($('.tmc'));
   $('.tmx').onclick = closeCard;
+  $('.tmfile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; upload(f); };   // no `accept`: iPhones grey out .fbx with it
   $('.tmrow .tmmake').onclick = () => {
     const t = $('.tmdo').value.trim(); document.activeElement?.blur?.();
     if (data.tab === 'pose') { if (data.first && data.last) create(t, $('.tmsay').value.trim(), [data.first.pose, data.last.pose]); return; }
@@ -267,7 +284,8 @@ function draw() {
   const all = [...data.list, ...STARTERS], sig = all.map(m => m.id).join();
   if (sig !== shown) {   // the list is rebuilt only when it changes
     shown = sig;
-    $('.tmlist').replaceChildren(...all.map(m => {
+    const add = document.createElement('div'), pick = document.createElement('button'); add.className = 'tmm'; pick.type = 'button'; pick.className = 'p'; pick.textContent = reading ? 'Reading…' : '+ Upload FBX'; pick.disabled = reading; pick.onclick = () => $('.tmfile').click(); add.append(pick);
+    $('.tmlist').replaceChildren(add, ...all.map(m => {
       const d = document.createElement('div'); d.className = 'tmm'; d.dataset.id = m.id;
       const p = document.createElement('button'); p.type = 'button'; p.className = 'p'; p.textContent = m.prompt; p.title = m.prompt;
       p.onclick = () => play(m, $('.tmsay').value.trim() || m.say || ''); d.append(p);
@@ -294,7 +312,7 @@ function draw() {
   if (w) {
     const s = (Date.now() - w.at) / 1000, need = NEED(w);
     if (!st.querySelector('.tmb')) { st.innerHTML = '<span></span><div class="tmb"><i></i></div><button type="button" class="lnk">Cancel</button>'; st.querySelector('button').onclick = () => stop(''); }
-    st.querySelector('span').textContent = (w.issue && s < 90 ? 'Tap Create on GitHub, then come back. ' : 'Making "' + w.prompt + '". ') + (s < need ? 'About ' + Math.max(1, Math.ceil((need - s) / 60)) + ' min left.' : 'Almost there.');
+    st.querySelector('span').textContent = (note ? note + ' ' : '') + (w.issue && s < 90 ? 'Tap Create on GitHub, then come back. ' : 'Making "' + w.prompt + '". ') + (s < need ? 'About ' + Math.max(1, Math.ceil((need - s) / 60)) + ' min left.' : 'Almost there.');
     st.querySelector('i').style.width = Math.min(95, s / need * 95) + '%';
   } else st.textContent = note;
 }

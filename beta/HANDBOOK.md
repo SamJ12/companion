@@ -145,6 +145,8 @@ Making it look plainer is not on the list.
 
 **Pool, menu objects, live face:** built from `src/`. `beta/pool/pool.js`, `beta/hub/objects.js` and `beta/live-face.js` are results; change the source and run `npm run build:pool`, `build:hub` or `build:face`.
 
+**FBX files** (`fbx-motion.js`, `src/fbxmotion`): `beta/fbx/worker.js` is a result too (`npm run build:fbx`). `retarget.js` turns any human skeleton into the format of `anims/*.json`; a file whose bones aren't found needs a word in `LIMBS`, `NOISE` or `NOT` there, and a line in `tests/fbxmotion.mjs`.
+
 **Characters:** anything goes, from drawn to lifelike, VRM or GLB, with other bones and face shapes. Never write a number that only fits Shibu. Measure from the bones.
 
 ---

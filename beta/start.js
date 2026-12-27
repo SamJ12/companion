@@ -15,6 +15,7 @@ import * as body from './conversation.js?v=61013';
 import * as motion from './performance.js?v=6210';
 import './blow-kiss.js?v=61204';
 import './kiss-sync.js?v=61204';
+import './kiss-test.js?v=6325';   // for testing only, comes out again
 import { connect } from './keep.js?v=61205';
 import './daily.js?v=61331';
 import './game-hub.js?v=6311';
@@ -260,6 +261,10 @@ async function launch() {
   replace('.map(r=>"anims/"+r+".json")', '.map(r=>r==="gesture_blow_kiss"?"beta/gestures/blow-kiss.json":"anims/"+r+".json")');
   replace('this.updateBaseIdle(),this.idleClip&&this.play(this.idleClip,0)', 'window.__blowKiss?.fit(this),this.updateBaseIdle(),this.idleClip&&this.play(this.idleClip,0)');
   replace('I=T(.18,.32,M)*(1-T(.5,.62,M)),F=T(.55,.7,M)*(1-T(.85,1,M))', 'I=T(.03,.13,M)*(1-T(.24,.34,M)),F=T(.32,.44,M)*(1-T(.85,1,M))');
+  // V6.32.5: in the two big kisses her eyes close while the camera is on its way, not when it is already at her face. Where it goes dark
+  // (closeCam) the camera sets off a second before her movement; where she takes the camera, her hands have it from about .6 s. They open as before.
+  replace('K=M?I(1.8,2.6,T)*(1-I(3.35,3.7,T)):0', 'K=M?(this.closeCam?I(.2,.85,T):I(.5,1.1,T))*(1-I(3.35,3.7,T)):0');
+  replace('window.__runStage=i=>U2(i);', 'window.__runStage=(i,e)=>U2(i,e);');
   // V6.6 In Sync: the kiss sound comes from the animation's own clock, and big moments never cut each other off.
   replace('De=new Nd(we);','De=new Nd(we);window.__voice=De;');
   replace('var Ms=null;function Bv(){','window.__reply=Fn;window.__levelUp=O2;var Ms=null;function Bv(){');
@@ -483,7 +488,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.32.4 · Daily Again';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.32.5 · Eyes First';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

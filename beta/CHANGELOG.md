@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.32.5 · Eyes First
+- The two big kisses: her eyes close while the camera is coming closer. Before, they stayed open until it was almost at her face. Everything else about them is the same, also when they open again.
+- FOR TESTING, comes out again: the buttons "Kiss 1" (it goes dark) and "Kiss 2" (she takes the camera), only for characters whose 18+ switch is on, like the kisses. To take them out: beta/kiss-test.js and its import in beta/start.js.
+- Code: beta/start.js, beta/kiss-test.js. Branch: beta-v6.32.5-eyes-first. To go back: V6.32.4.
+
 ## V6.32.4 · Daily Again
 - Relationship page: the tap for testing poses is out again. A tap on her shows the next thing she says, as before, and her pose changes once a day.
 - Code: beta/profile.js. Branch: beta-v6.32.4-daily-again. To go back: V6.32.3.

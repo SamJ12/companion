@@ -1,6 +1,6 @@
 // Carrying the scanned shoulders over to one character (runs in a worker, see scanshoulder.js). Plain numbers in, plain numbers out.
-//   1. lay       MHR's upper body goes into the pose she was built in and its surface is laid onto hers (ICP, then non-rigid ICP). Rigs often
-//                have the shoulder joint a few centimetres off; the right place comes out of this fit.
+//   1. lay       MHR's upper body goes into the pose she was built in and its surface is laid onto hers (ICP, then non-rigid ICP). Only the
+//                surface is laid on: her joints stay exactly where they are.
 //   2. transfer  every point of skin and clothes takes weights and corrections from the nearest places that face the same way; both are
 //                then smoothed along her mesh.
 // Models come in pieces (chest, arms, neck, each layer of clothes), with their own points along every cut. All pieces are therefore handled as
@@ -47,8 +47,10 @@ export function fit(T, coreJson, json, parts) {
         const a = R.nor[i * 3], b = R.nor[i * 3 + 1], c = R.nor[i * 3 + 2]; q.set(m[0] * a + m[1] * b + m[2] * c, m[3] * a + m[4] * b + m[5] * c, m[6] * a + m[7] * b + m[8] * c).normalize().toArray(MN, i * 3);
       }
       const near = i => Math.hypot(R.pos[i * 3] - R.arm.x, R.pos[i * 3 + 1] - R.arm.y, R.pos[i * 3 + 2] - R.arm.z) < .1, f = register(MP, MN, g, sc, i => { const x = all.pos[i * 3] * g, y = all.pos[i * 3 + 1]; return x > -.2 * sc && y > hip.y - .05 * sc && y < J0.y + .3 * sc && all.top[i] < .3; }, J, near);
-      out = { g, J, hip, L, d, C, sc, GB, sB, hB: bones(sB, C, J, L), MP, MN, off: f.off }; if (round < 2) { J = f.joint; S = S.clone().multiply(f.scale); C = R.clav.clone().sub(R.arm).multiply(S).add(J); }
+      out = { g, J, hip, L, d, C, sc, GB, sB, hB: bones(sB, C, J, L), MP, MN, off: f.off }; if (round < 2) { S = S.clone().multiply(f.scale); C = R.clav.clone().sub(R.arm).multiply(S).add(J); }
     }
+    // The surfaces lie on each other now. From here on it's her own skeleton again: the skin turns around her joints, wherever the artist put them.
+    { J = J0; C = H.C ? fl(H.C) : R.clav.clone().sub(R.arm).multiply(S).add(J0); const L = J.distanceTo(E), d = E.clone().sub(J).normalize(), GB = new Q().setFromUnitVectors(X, d).multiply(R.GT), sB = solve(GB, 0, 0); Object.assign(out, { J, C, L, d, GB, sB, hB: bones(sB, C, J, L) }); }
     return out;
   }
   function register(MP, MN, g, sc, use, J, near) {
@@ -56,7 +58,7 @@ export function fit(T, coreJson, json, parts) {
     const nearest = (i, rad) => { const x = MP[i * 3], y = MP[i * 3 + 1], z = MP[i * 3 + 2], a = MN[i * 3], b = MN[i * 3 + 1], c = MN[i * 3 + 2], X = Math.floor(x / cell), Y = Math.floor(y / cell), Z = Math.floor(z / cell); let best = ((rad + .5) * cell) ** 2, at = -1; for (let q = -rad; q <= rad; q++) for (let r = -rad; r <= rad; r++) for (let t = -rad; t <= rad; t++) { const l = G.get(k3(X + q, Y + r, Z + t)); if (l) for (const j of l) { const d = (pos[j * 3] * g - x) ** 2 + (pos[j * 3 + 1] - y) ** 2 + (pos[j * 3 + 2] - z) ** 2; if (d < best && a * nor[j * 3] * g + b * nor[j * 3 + 1] + c * nor[j * 3 + 2] >= .5) { best = d; at = j; } } } return at; };
     for (let it = 0; it < 14; it++) {   // as a whole: size and place
       const rows = [[], [], []]; for (let i = 0; i < N; i += 3) { const at = nearest(i, 3); if (at >= 0) for (let e = 0; e < 3; e++) if (Math.abs(MN[i * 3 + e]) > .35) rows[e].push([MP[i * 3 + e], pos[at * 3 + e] * (e ? 1 : g)]); }
-      const ft = rows.map((r, e) => { if (r.length < 30) return [1, 0]; let mx = 0, my = 0; for (const [x, y] of r) { mx += x; my += y; } mx /= r.length; my /= r.length; let a = 0, b = 0; for (const [x, y] of r) { a += (x - mx) * (y - my); b += (x - mx) ** 2; } const k = e === 0 ? 1 : clamp(a / b, .93, 1.07); return [k, my - k * mx]; });
+      const ft = rows.map((r, e) => { if (r.length < 30) return [1, 0]; let mx = 0, my = 0; for (const [x, y] of r) { mx += x; my += y; } mx /= r.length; my /= r.length; let a = 0, b = 0; for (const [x, y] of r) { a += (x - mx) * (y - my); b += (x - mx) ** 2; } const k = e === 0 ? 1 : clamp(a / b, .93, 1.07); const c = J.getComponent(e); return [k, e === 0 ? 0 : clamp(my - k * mx + (k - 1) * c, -.02 * sc, .02 * sc) - (k - 1) * c]; });   // sized around her own shoulder joint: where the arm begins is up to her skeleton, not to the scan
       for (let i = 0; i < N * 3; i++) { const [k, t] = ft[i % 3]; MP[i] = k * MP[i] + t; } ft.forEach(([k, t], e) => { joint.setComponent(e, k * joint.getComponent(e) + t); scale.setComponent(e, scale.getComponent(e) * k); });
     }
     const base = MP.slice(), move = new Float32Array(N * 3), want = new Float32Array(N * 3), hit = new Uint8Array(N);   // then point by point, held together by their neighbours
@@ -64,8 +66,7 @@ export function fit(T, coreJson, json, parts) {
       hit.fill(0); for (let i = 0; i < N; i++) { const at = nearest(i, rad); if (at >= 0) { hit[i] = 1; want[i * 3] = pos[at * 3] * g - base[i * 3]; want[i * 3 + 1] = pos[at * 3 + 1] - base[i * 3 + 1]; want[i * 3 + 2] = pos[at * 3 + 2] - base[i * 3 + 2]; for (let e = 0; e < 3; e++) move[i * 3 + e] = want[i * 3 + e]; } }
       for (let r = 0; r < times; r++) { const b = move.slice(); for (let i = 0; i < N; i++) { const l = links[i]; if (l.length) for (let e = 0; e < 3; e++) { let q = 0; for (const j of l) q += b[j * 3 + e]; move[i * 3 + e] = .4 * b[i * 3 + e] + .6 * q / l.length; } } } for (let i = 0; i < N * 3; i++) MP[i] = base[i] + move[i];
     }
-    const a = new V(); let c = 0, off = 0, h = 0; for (let i = 0; i < N; i++) { if (near(i)) { a.x += move[i * 3]; a.y += move[i * 3 + 1]; a.z += move[i * 3 + 2]; c++; } if (hit[i]) { off += Math.hypot(want[i * 3] - move[i * 3], want[i * 3 + 1] - move[i * 3 + 1], want[i * 3 + 2] - move[i * 3 + 2]); h++; } } joint.add(a.divideScalar(c || 1));
-    return { off: [off / (h || 1) / sc, h / N], joint, scale };
+    const a = new V(); let c = 0, off = 0, h = 0; for (let i = 0; i < N; i++) { if (near(i)) { a.x += move[i * 3]; a.y += move[i * 3 + 1]; a.z += move[i * 3 + 2]; c++; } if (hit[i]) { off += Math.hypot(want[i * 3] - move[i * 3], want[i * 3 + 1] - move[i * 3 + 1], want[i * 3 + 2] - move[i * 3 + 2]); h++; } }     return { off: [off / (h || 1) / sc, h / N], joint, scale };
   }
 
   function transfer(p) {

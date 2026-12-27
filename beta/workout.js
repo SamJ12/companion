@@ -5,7 +5,7 @@
 // where they are, her hips go where the legs allow. Like any other clip they are handed to the engine, once per character.
 // In the studio its own cameras stay in charge. Anywhere else the camera glides around to her side on an arc, because from the
 // front you can't see a bend, and hands itself back.
-import { adult } from './hip-shape.js?v=62819';
+import { adult } from './hip-shape.js?v=62820';
 
 const D = Math.PI / 180, FPS = 20, ez = x => (x = Math.min(1, Math.max(0, x)), x * x * x * (x * (6 * x - 15) + 10));
 const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];

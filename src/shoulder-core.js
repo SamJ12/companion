@@ -21,8 +21,8 @@ export function makeCore(T, json) {   // T: { Vector3, Quaternion, Matrix4, Eule
   }
   const joint = (s, c, j) => j.clone().sub(c).applyQuaternion(s.rot[0]).add(c);   // where the shoulder joint goes when the collarbone moves
   // the seven bones as matrices from MHR's zero pose, on her joints c (collarbone) and j (shoulder), upper arm of length L
-  function bones(s, c, j, L) {
-    const J = joint(s, c, j), out = [], mk = (q, a, b) => new M4().makeRotationFromQuaternion(q).setPosition(b.clone().sub(a.clone().applyQuaternion(q))).elements, dir = dir0.clone().applyQuaternion(s.rot[6]); out.push(mk(s.rot[0], c, c));
+  function bones(s, c, j, L, at) {   // at: where the shoulder joint is now, if known
+    const J = at || joint(s, c, j), out = [], mk = (q, a, b) => new M4().makeRotationFromQuaternion(q).setPosition(b.clone().sub(a.clone().applyQuaternion(q))).elements, dir = dir0.clone().applyQuaternion(s.rot[6]); out.push(mk(s.rot[0], c, c));
     for (let k = 0; k < 6; k++) { const f = Math.min(1, k / 4) * L; out.push(mk(s.rot[k + 1], j.clone().addScaledVector(dir0, f), J.clone().addScaledVector(dir, f))); } return out;
   }
   return { R, K, Lm, rhythm, solve, bones, joint, eul, GC0, GC0i, GA0i, dir0 };

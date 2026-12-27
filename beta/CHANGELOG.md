@@ -6,6 +6,15 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.28.20 · Own Bones
+- Fixed: Body shape changed the skeleton of the upper body. It moved the shoulder joints to where a scanned person has them and lifted the collarbones, so slim characters built with their arms straight out (Eve) got broad shoulders and arms standing off. It now only reads the bones and never moves one.
+- The skin is measured from her own shoulder joint too, not from the scan's: right bones alone still left the skin broad.
+- With her arms hanging (up to 25 degrees) she looks exactly as the artist made her. The improvement comes in as she lifts them, fully from 70 degrees, and the learned corrections are gentler (a third) because they dented slim chests.
+- Gone with it: the elbow that made up for the lifted shoulder. Her hands are always exactly where the animation puts them.
+- What it costs: with the arms straight up, the shoulders don't lift by themselves any more. The hips are not touched.
+- Tested in a browser with test characters (athletic, slim, slim with arms straight out and shoulder joints 2.5 and 5.5 cm off, one cut in pieces): every bone the same with the switch on and off, and the same width standing. Not tested: Sam's characters (Eve only from his pictures), any phone. No speed check, as Sam asked.
+- Code: src/scanshoulder.js, src/shoulder-core.js, src/shoulder-fit.js, beta/shoulder/worker.js, beta/hip-shape.js. Branch: beta-v6.28.20-own-bones. To go back: V6.28.19.
+
 ## V6.28.19 · Clean Front
 - Fixed: the hip shaping stretched the crotch. The front and the crotch now move exactly as they did before the hip shaping existed (V6.28.12).
 - The glutes and the outer hips are not touched: every measured point there has the same numbers as in V6.28.15 (checked on two versions of the test character). The blend between the two sits in the strip between the legs.

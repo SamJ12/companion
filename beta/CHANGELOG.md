@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.29.1 · On Repeat
+- Text to Animation: a small repeat button beside "Done". On (as it is at first), a motion plays round and round; tap the motion again to stop it. Off, it plays once, as before. Switched off in the middle, she finishes her round. "Done" does the same.
+- Where the end of a motion isn't its beginning, she moves back to the start in a short, soft way instead of jumping. The motion itself is unchanged.
+- Code: beta/text-motion.js. Test: beta/tests/my-poses.mjs. Branch: beta-v6.29.1-on-repeat. To go back: V6.29.0.
+
 ## V6.29.0 · FBX Preview
 - Text to Animation: "+ Upload FBX", first in the list. Choose a file and whoever is on stage plays its movement at once. It stays in the list like any other motion, so the pose editor can open it too and "Moment" goes to any place in it.
 - Works with skeletons from Mixamo, Unreal, Blender, 3ds Max, VRoid and SMPL, whichever way is up and however big. A walk becomes a walk on the spot. The first 59 seconds of a longer one. Only the movement is used, not the body, clothes or face in the file.

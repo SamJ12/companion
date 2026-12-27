@@ -20,7 +20,7 @@ const STARTERS = [
 // at: the moment the pose editor opens it on (1 = its last keyframe).
 STARTERS.unshift({ id: 'advgrabthrow', prompt: 'Advanced: Grab throw', starter: true, scene: 'toss', at: 1 });
 
-let data = { key: '', list: [], wait: null, sec: 4, tab: 'text', psec: 2, first: null, last: null, made: 0, mine: [] }, busy = false, timer = 0, playing = null, note = '';
+let data = { key: '', list: [], wait: null, sec: 4, loop: true, tab: 'text', psec: 2, first: null, last: null, made: 0, mine: [] }, busy = false, timer = 0, playing = null, note = '';
 const cache = new Map();   // clip json by id
 const loaded = records('readonly', s => s.get(DB)).then(d => { if (d && typeof d === 'object') data = { ...data, ...d }; }).catch(() => { });
 const save = () => records('readwrite', s => s.put(data, DB)).catch(() => { });
@@ -87,15 +87,46 @@ async function clipOf(m) {
   if (!validClip(c)) throw Error('Motion missing');
   cache.set(m.id, c); return c;
 }
+// V6.29.1 On Repeat: a clip that can go round and round. Where its end isn't its beginning, a short way back is added (longer when it is
+// further), so she never jumps. The movement itself stays as it is.
+export function loopClip(c) {
+  const T = Math.max(...c.tracks.map(t => t.t[t.t.length - 1])); let gap = 0;
+  const pair = t => { const n = t.p === 'q' ? 4 : 3, a = t.v.slice(-n), b = t.v.slice(0, n); if (n === 4 && a.reduce((s, x, i) => s + x * b[i], 0) < 0) for (let i = 0; i < 4; i++) b[i] = -b[i]; return [a, b]; };
+  for (const t of c.tracks) { const [a, b] = pair(t); gap = Math.max(gap, t.p === 'q' ? 2 * Math.acos(Math.min(1, a.reduce((s, x, i) => s + x * b[i], 0))) : 3 * Math.hypot(...a.map((x, i) => x - b[i]))); }
+  const way = gap < .1 ? 0 : Math.min(.7, .2 + gap * .35), steps = Math.ceil(way * 30);
+  return { ...c, name: c.name + '_loop', once: false, duration: T + way, tracks: !way ? c.tracks : c.tracks.map(t => {
+    const [a, b] = pair(t), time = [...t.t], v = [...t.v]; if (time[time.length - 1] < T - 1e-3) { time.push(T); v.push(...a); }
+    for (let i = 1; i <= steps; i++) { const x = i / steps, k = x * x * (3 - 2 * x), q = a.map((y, j) => y + (b[j] - y) * k), l = t.p === 'q' ? Math.hypot(...q) || 1 : 1; time.push(T + way * x); v.push(...q.map(y => y / l)); }
+    return { ...t, t: time, v };
+  }) };
+}
+let round = '';   // the clip that goes round right now
+function repeat(a, c, at = 0) {
+  const name = 'tm_' + c.name + '_loop'; if (!a.clips[name]) { const k = build(a, loopClip(c)); if (!k) return false; a.clips[name] = k; }
+  if (!a.danceTo(name, 1, at ? .15 : .6)) return false;
+  a.perfStay = false; if (at) a.action.time = at; else a.setFraming('full'); round = name; return true;
+}
+const lastRound = () => { const a = window.__av; if (round && a?.performing === round) a.perfLoops = 1; };   // she finishes the round she is in
+function setLoop(on) {
+  data.loop = on; save(); const a = window.__av, c = playing && cache.get(playing);
+  if (!on) lastRound();
+  else if (round && a?.performing === round) a.perfLoops = Infinity;
+  else if (c && a?.performing === 'tm_' + c.name) { clearTimeout(play.t); repeat(a, c, a.action.time); }
+  draw();
+}
 export async function play(m, line) {
   const a = window.__av; if (!a?.vrm || !a.mixer) { say('She is still loading. Try again in a moment.'); return false; }
   if (document.body.matches('.dance,.dancepick')) return false;
   let c; try { c = await clipOf(m); } catch { say('That motion could not be opened.'); return false; }
   const name = 'tm_' + c.name;
-  if (!a.clips[name]) { const k = build(a, c); if (!k) return false; a.clips[name] = k; }
-  if (a.performing === name) a.stopPerform();
-  if (!a.perform(name, 1)) return false;
-  playing = m.id; draw(); clearTimeout(play.t); play.t = setTimeout(() => { playing = null; draw(); }, c.duration * 1000);
+  if (a.performing === name || (round && a.performing === round)) a.stopPerform();
+  clearTimeout(play.t); round = '';
+  if (data.loop && document.body.classList.contains('tm-on')) { if (!repeat(a, c)) return false; playing = m.id; draw(); }   // until she is stopped; the card's clock notices
+  else {
+    if (!a.clips[name]) { const k = build(a, c); if (!k) return false; a.clips[name] = k; }
+    if (!a.perform(name, 1)) return false;
+    playing = m.id; draw(); play.t = setTimeout(() => { playing = null; draw(); }, c.duration * 1000);
+  }
   const text = (line ?? m.say ?? '').trim();
   if (text) { try { Promise.resolve(window.__perform?.(text)).catch(() => { }); } catch { } }
   return true;
@@ -169,6 +200,7 @@ function stop(msg) { clearTimeout(timer); data.wait = null; save(); say(msg); }
 
 // ---------- The card
 const ICON = '<svg viewBox="0 0 24 24"><path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/></svg>';   // Lucide clapperboard (ISC)
+const LOOP = '<svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';   // Lucide repeat (ISC)
 const CSS = `
 #tmgo{flex:none;width:38px;height:38px;margin-left:-10px;border-radius:50%;display:grid;place-items:center;color:var(--ink);opacity:.75}
 #tmgo svg,#tmcard .tmmake svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -179,6 +211,7 @@ const CSS = `
 #tmcard.open .tmc{transform:none;opacity:1}
 #tmcard .tmh{display:flex;align-items:center;justify-content:space-between}#tmcard .tmh b{font-size:16px;font-weight:600}
 #tmcard .tmh button,#tmcard .lnk{min-height:36px;font-size:15px;font-weight:600;color:var(--ink)}
+#tmcard .tmh span{display:flex;align-items:center;gap:14px}#tmcard .tmh .tmloop{width:44px;border-radius:18px;display:grid;place-items:center;color:var(--dim)}#tmcard .tmloop svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#tmcard .tmh .tmloop[aria-pressed=true]{background:rgba(127,127,127,.3);color:var(--ink)}
 #tmcard .lnk{justify-self:start;font-size:13px;font-weight:500;color:var(--dim);text-decoration:underline;text-underline-offset:3px}
 #tmcard .tmrow{display:flex;gap:8px}#tmcard .seg{flex:1}
 #tmcard .tmmake{flex:1.2;min-height:48px;border-radius:14px;background:#fff;color:#111;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
@@ -209,7 +242,7 @@ function make() {
   card = document.createElement('div'); card.id = 'tmcard'; card.hidden = true;
   const keyUrl = 'https://github.com/settings/personal-access-tokens/new?name=Companion+motions&description=Lets+Companion+start+Text+to+Animation&actions=write';
   card.innerHTML = `<div class="tmc glass" role="dialog" aria-label="Text to Animation">
-<div class="tmh"><b>Text to Animation</b><button type="button" class="tmx">Done</button></div>
+<div class="tmh"><b>Text to Animation</b><span><button type="button" class="tmloop" aria-label="Play on repeat">${LOOP}</button><button type="button" class="tmx">Done</button></span></div>
 <div class="tmlist" role="group" aria-label="Motions"></div><input type="file" class="tmfile" hidden>
 <div class="seg tmtabs" role="group" aria-label="How to make a motion"><button type="button" data-tab="text">Text</button><button type="button" data-tab="pose">Poses</button><button type="button" data-tab="mine">My poses</button></div>
 <div class="tmmine" hidden><div class="tmgrid"></div><a class="tmmake tmsend" target="_blank" rel="noopener"></a></div>
@@ -222,7 +255,7 @@ function make() {
 <div class="tmk" hidden><p class="note">With a GitHub key, one tap makes a motion without leaving the app. <a href="${keyUrl}" target="_blank" rel="noopener">Make a key</a>: choose only the companion repository, with Actions on "Read and write". It stays on this phone and goes only to GitHub.</p>
 <div class="tmrow"><input class="tmkin" type="password" placeholder="Paste the key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button" class="tmmake tmksave" style="flex:none;padding:0 18px">Save</button></div></div></div>`;
   document.body.append(card); new ResizeObserver(aim).observe($('.tmc'));
-  $('.tmx').onclick = closeCard;
+  $('.tmx').onclick = closeCard; $('.tmloop').onclick = () => setLoop(!data.loop);
   $('.tmfile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; upload(f); };   // no `accept`: iPhones grey out .fbx with it
   $('.tmrow .tmmake').onclick = () => {
     const t = $('.tmdo').value.trim(); document.activeElement?.blur?.();
@@ -288,13 +321,14 @@ function draw() {
     $('.tmlist').replaceChildren(add, ...all.map(m => {
       const d = document.createElement('div'); d.className = 'tmm'; d.dataset.id = m.id;
       const p = document.createElement('button'); p.type = 'button'; p.className = 'p'; p.textContent = m.prompt; p.title = m.prompt;
-      p.onclick = () => play(m, $('.tmsay').value.trim() || m.say || ''); d.append(p);
+      p.onclick = () => playing === m.id && round && window.__av?.performing === round ? window.__av.stopPerform() || (playing = null, round = '', draw()) : play(m, $('.tmsay').value.trim() || m.say || ''); d.append(p);
       if (!m.starter) { const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + m.prompt);
         x.onclick = () => { data.list = data.list.filter(y => y.id !== m.id); cache.delete(m.id); records('readwrite', s => s.delete('motion/' + m.id)).catch(() => { }); save(); draw(); }; d.append(x); }
       return d;
     }));
   }
   for (const d of $('.tmlist').children) d.classList.toggle('on', d.dataset.id === playing);
+  $('.tmloop').setAttribute('aria-pressed', String(!!data.loop));
   const own = data.tab === 'mine', posing = data.tab === 'pose', key = posing ? 'psec' : 'sec', lens = posing ? [2, 4, 6] : [4, 6, 10];
   if (segs !== key) {
     segs = key; $('.tmrow .seg').replaceChildren(...lens.map(n => { const b = document.createElement('button'); b.type = 'button'; b.dataset.s = n; b.textContent = n + ' s'; b.onclick = () => { data[key] = n; save(); draw(); }; return b; }));
@@ -324,7 +358,8 @@ export async function openCard() {
   requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('open')));
   try { window.__av?.setFraming('full'); } catch { }
   aim();
-  clearInterval(tick); tick = setInterval(() => data.wait && draw(), 1000);
+  clearInterval(tick); tick = setInterval(() => { const a = window.__av; if (round && a?.performing === round && a.action?.getClip().name !== round) a.stopPerform();   // something else moves her now: let go
+    if (round && a?.performing !== round) { round = ''; playing = null; draw(); } else if (data.wait) draw(); }, 500);
 }
 // she always fits in the space above the card, however tall it is
 function aim() {
@@ -332,7 +367,7 @@ function aim() {
   const c = ($('.tmc').offsetHeight + 10) / innerHeight; try { window.__av?.setLift(c / 2, Math.max(.36, 1 - c)); } catch { }
 }
 export function closeCard() {
-  if (!card) return; card.classList.remove('open'); document.body.classList.remove('tm-on'); clearInterval(tick); document.activeElement?.blur?.();
+  if (!card) return; lastRound(); if (round) { round = ''; playing = null; } card.classList.remove('open'); document.body.classList.remove('tm-on'); clearInterval(tick); document.activeElement?.blur?.();
   try { window.__av?.setLift(0, 1); if (!window.__av?.performing) window.__av?.setFraming('upper'); } catch { }
   setTimeout(() => { if (!card.classList.contains('open')) card.hidden = true; }, 420);
 }

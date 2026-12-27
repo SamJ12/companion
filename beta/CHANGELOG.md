@@ -8,7 +8,7 @@ Newest first. Every release gets a line here, and its branch. Building something
 
 ## V6.32.0 · Last Chorus
 - The dancing game does much less work, above all in the last part of a song. It looks and sounds the same.
-- The three built-in songs are recordings now. Before, a synthesizer made them live, note by note, during the whole song (about a quarter of a processor core on a computer), most of all in the last chorus, on every quality setting. The recordings come from that same synthesizer, without loss. The first time a song is played it is loaded (about 9 MB, then it stays on the phone); until it is there the live one plays.
+- The three built-in songs are recordings now. Before, a synthesizer made them live, note by note, during the whole song, on every quality setting: 8 % of a processor core at the start, 14 % in the last chorus (measured on a computer; now 1 to 2 %). The page itself has about a third less to work out in the last chorus. The recordings come from that same synthesizer, without loss. The first time a song is played it is loaded (about 9 MB, then it stays on the phone); until it is there the live one plays.
 - The light beams are only drawn where there is light. The mirror ball and the fever glitter no longer make over a thousand objects in every picture, which the phone had to clean up.
 - Her photo in the middle of a song stays on the graphics chip and is developed afterwards.
 - The rest of the app, already faded out, no longer blurs the picture behind it during a song.

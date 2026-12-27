@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.30.0 · Clear View
+- Text to Animation: as soon as a motion plays, the card folds into one slim bar and she has the whole screen; the buttons at the top step aside too. In the bar: stop or play, the motion's name, one back, one on, and the arrow that brings the card back.
+- By hand: swipe down on the top of the card to fold it, swipe up on the bar or tap the name to open it.
+- Between two motions the picture stays whole: the camera no longer comes closer each time one ends.
+- Code: beta/text-motion.js. Branch: beta-v6.30.0-clear-view. To go back: V6.29.1.
+
 ## V6.29.1 · On Repeat
 - Text to Animation: a small repeat button beside "Done". On (as it is at first), a motion plays round and round; tap the motion again to stop it. Off, it plays once, as before. Switched off in the middle, she finishes her round. "Done" does the same.
 - Where the end of a motion isn't its beginning, she moves back to the start in a short, soft way instead of jumping. The motion itself is unchanged.

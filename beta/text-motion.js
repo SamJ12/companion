@@ -104,7 +104,7 @@ let round = '';   // the clip that goes round right now
 function repeat(a, c, at = 0) {
   const name = 'tm_' + c.name + '_loop'; if (!a.clips[name]) { const k = build(a, loopClip(c)); if (!k) return false; a.clips[name] = k; }
   if (!a.danceTo(name, 1, at ? .15 : .6)) return false;
-  a.perfStay = false; if (at) a.action.time = at; else a.setFraming('full'); round = name; return true;
+  a.perfStay = document.body.classList.contains('tm-on'); if (at) a.action.time = at; else a.setFraming('full'); round = name; return true;
 }
 const lastRound = () => { const a = window.__av; if (round && a?.performing === round) a.perfLoops = 1; };   // she finishes the round she is in
 function setLoop(on) {
@@ -125,8 +125,10 @@ export async function play(m, line) {
   else {
     if (!a.clips[name]) { const k = build(a, c); if (!k) return false; a.clips[name] = k; }
     if (!a.perform(name, 1)) return false;
+    a.perfStay = document.body.classList.contains('tm-on');   // the picture stays whole between two motions
     playing = m.id; draw(); play.t = setTimeout(() => { playing = null; draw(); }, c.duration * 1000);
   }
+  cur = m.id; if (document.body.classList.contains('tm-on')) fold(true); draw();
   const text = (line ?? m.say ?? '').trim();
   if (text) { try { Promise.resolve(window.__perform?.(text)).catch(() => { }); } catch { } }
   return true;
@@ -208,7 +210,13 @@ const CSS = `
 #tmcard[hidden]{display:none}
 #tmcard .tmc{pointer-events:auto;width:100%;max-width:440px;max-height:68dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:24px;padding:12px 16px 14px;display:grid;gap:10px;transform:translateY(calc(100% + 30px));opacity:0;transition:transform .45s cubic-bezier(.2,1.1,.3,1),opacity .3s;box-shadow:0 10px 40px rgba(0,0,0,.35)}
 #tmcard .tmc.glass{--frost:rgba(30,30,34,.62)}[data-tone=light] #tmcard .tmc.glass{--frost:rgba(255,255,255,.7)}
-#tmcard.open .tmc{transform:none;opacity:1}
+#tmcard.open:not(.mini) .tmc{transform:none;opacity:1}#tmcard.mini .tmc{pointer-events:none}
+#tmcard .tmh{touch-action:none;position:relative}#tmcard .tmh::before{content:'';position:absolute;left:50%;top:-6px;width:36px;height:4px;margin-left:-18px;border-radius:4px;background:var(--ink);opacity:.25}
+#tmcard .tmbar{position:absolute;left:0;right:0;bottom:calc(10px + var(--sb));width:min(calc(100% - 20px),380px);margin:0 auto;height:56px;border-radius:28px;padding:0 6px;display:flex;align-items:center;touch-action:none;pointer-events:none;transform:translateY(90px);opacity:0;transition:transform .45s cubic-bezier(.2,1.1,.3,1),opacity .25s;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#tmcard.open.mini .tmbar{transform:none;opacity:1;pointer-events:auto}
+#tmcard .tmbar button{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--ink)}#tmcard .tmbar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tmcard .tmbar .tmnm{flex:1 1 0;width:0;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:stretch;overflow:hidden;padding:0 6px;text-align:left}#tmcard .tmbar .tmnm b,#tmcard .tmbar .tmnm small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tmcard .tmbar .tmnm b{font-size:15px;font-weight:600}#tmcard .tmbar .tmnm small{font-size:12px;color:var(--dim)}#tmcard .tmbar .tmnm small:empty{display:none}
+@media (prefers-reduced-motion:reduce){#tmcard .tmc,#tmcard .tmbar{transition:opacity .2s}}
 #tmcard .tmh{display:flex;align-items:center;justify-content:space-between}#tmcard .tmh b{font-size:16px;font-weight:600}
 #tmcard .tmh button,#tmcard .lnk{min-height:36px;font-size:15px;font-weight:600;color:var(--ink)}
 #tmcard .tmh span{display:flex;align-items:center;gap:14px}#tmcard .tmh .tmloop{width:44px;border-radius:18px;display:grid;place-items:center;color:var(--dim)}#tmcard .tmloop svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#tmcard .tmh .tmloop[aria-pressed=true]{background:rgba(127,127,127,.3);color:var(--ink)}
@@ -232,7 +240,27 @@ const CSS = `
 #tmcard .tmst{display:grid;gap:7px;font-size:13px;color:var(--dim)}#tmcard .tmst:empty{display:none}
 #tmcard .tmb{height:4px;border-radius:4px;background:rgba(127,127,127,.3);overflow:hidden}#tmcard .tmb i{display:block;height:100%;background:var(--ink);border-radius:4px;transition:width 1s linear}
 #tmcard .tmk{display:grid;gap:8px}#tmcard .tmk[hidden]{display:none}#tmcard .tmk a{color:var(--ink)}
-body.tm-on :is(#caption){bottom:calc(var(--sb) + 68dvh)}body.tm-on :is(nav,#composer,#wardbtn,#gplay,#gmenu){opacity:0!important;pointer-events:none!important}`;
+body.tm-on :is(#caption){bottom:calc(var(--sb) + 68dvh)}body.tm-on.tm-mini #caption{bottom:calc(var(--sb) + 84px)}body.tm-on>:is(header,#redbtn,#chips){transition:opacity .3s}body.tm-mini>:is(header,#redbtn,#chips){opacity:0!important;pointer-events:none!important}body.tm-on :is(nav,#composer,#wardbtn,#gplay,#gmenu){opacity:0!important;pointer-events:none!important}`;
+// V6.30.0 Clear View: as soon as a motion plays, the card folds into one slim bar and she has the whole screen: stop or play, one back, one
+// on, and the way back to the card. A swipe down on the card's top folds it by hand, a swipe up on the bar (or a tap on its name) opens it.
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>', STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>', way = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+let cur = '', mini = false, high = 0;   // the motion the bar speaks of; folded; height of the open card
+const everything = () => [...data.list, ...STARTERS], current = () => { const l = everything(); return l.find(m => m.id === (playing || cur)) || l[0]; };
+function halt() { clearTimeout(play.t); const a = window.__av; if (playing && a?.performing) a.stopPerform(); playing = null; round = ''; draw(); }
+function step(d) { const l = everything(), i = l.indexOf(current()); play(l[(i + d + l.length) % l.length]); }
+function fold(on) {
+  if (!card || mini === on) return; mini = on; document.activeElement?.blur?.();
+  card.classList.toggle('mini', on); document.body.classList.toggle('tm-mini', on); $('.tmc').inert = on; $('.tmbar').inert = !on; $('.tmc').style.transform = ''; draw(); aim();
+}
+// follow the finger from `el`; dir 1: down, -1: up; `move` is what comes along
+function swipe(el, dir, move, go) {
+  let y0 = 0, t0 = 0, on = false, id = null, d = 0;
+  el.addEventListener('pointerdown', e => { if (e.isPrimary === false || e.button) return; id = e.pointerId; y0 = e.clientY; t0 = e.timeStamp; on = false; d = 0; });
+  el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; d = (e.clientY - y0) * dir; if (!on) { if (d < 8) return; on = true; try { el.setPointerCapture(id); } catch { } if (move) move.style.transition = 'none'; } if (move) move.style.transform = `translateY(${Math.max(0, d)}px)`; });
+  const end = e => { if (e.pointerId !== id) return; id = null; if (!on) return; if (move) { move.style.transition = ''; move.style.transform = ''; } if (e.type === 'pointerup' && (d > 70 || (d > 20 && d / (e.timeStamp - t0) > .4))) go(); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', e => { if (on) { on = false; e.stopPropagation(); e.preventDefault(); } }, true);   // a swipe that ends on a button isn't a tap
+}
 let card = null, tick = 0;
 const $ = s => card.querySelector(s);
 function say(t) { note = t || ''; draw(); }
@@ -253,8 +281,11 @@ function make() {
 <div class="tmst" role="status"></div>
 <button type="button" class="lnk tmkey"></button>
 <div class="tmk" hidden><p class="note">With a GitHub key, one tap makes a motion without leaving the app. <a href="${keyUrl}" target="_blank" rel="noopener">Make a key</a>: choose only the companion repository, with Actions on "Read and write". It stays on this phone and goes only to GitHub.</p>
-<div class="tmrow"><input class="tmkin" type="password" placeholder="Paste the key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button" class="tmmake tmksave" style="flex:none;padding:0 18px">Save</button></div></div></div>`;
-  document.body.append(card); new ResizeObserver(aim).observe($('.tmc'));
+<div class="tmrow"><input class="tmkin" type="password" placeholder="Paste the key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button" class="tmmake tmksave" style="flex:none;padding:0 18px">Save</button></div></div></div>
+<div class="tmbar glass" role="group" aria-label="Now playing" inert><button type="button" class="go"></button><button type="button" class="tmnm" aria-label="Open the options"><b data-noi18n></b><small></small></button><button type="button" class="pv" aria-label="Previous motion">${way('m15 18-6-6 6-6')}</button><button type="button" class="nx" aria-label="Next motion">${way('m9 18 6-6-6-6')}</button><button type="button" class="up" aria-label="Open the options">${way('m18 15-6-6-6 6')}</button></div>`;
+  document.body.append(card); new ResizeObserver(e => { high = e[0].borderBoxSize?.[0]?.blockSize || $('.tmc').offsetHeight; aim(); }).observe($('.tmc'));
+  $('.tmbar .go').onclick = () => playing ? halt() : play(current()); $('.tmbar .pv').onclick = () => step(-1); $('.tmbar .nx').onclick = () => step(1); $('.tmbar .tmnm').onclick = $('.tmbar .up').onclick = () => fold(false);
+  swipe($('.tmh'), 1, $('.tmc'), () => fold(true)); swipe($('.tmbar'), -1, null, () => fold(false));
   $('.tmx').onclick = closeCard; $('.tmloop').onclick = () => setLoop(!data.loop);
   $('.tmfile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; upload(f); };   // no `accept`: iPhones grey out .fbx with it
   $('.tmrow .tmmake').onclick = () => {
@@ -321,7 +352,7 @@ function draw() {
     $('.tmlist').replaceChildren(add, ...all.map(m => {
       const d = document.createElement('div'); d.className = 'tmm'; d.dataset.id = m.id;
       const p = document.createElement('button'); p.type = 'button'; p.className = 'p'; p.textContent = m.prompt; p.title = m.prompt;
-      p.onclick = () => playing === m.id && round && window.__av?.performing === round ? window.__av.stopPerform() || (playing = null, round = '', draw()) : play(m, $('.tmsay').value.trim() || m.say || ''); d.append(p);
+      p.onclick = () => playing === m.id && round && window.__av?.performing === round ? halt() : play(m, $('.tmsay').value.trim() || m.say || ''); d.append(p);
       if (!m.starter) { const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + m.prompt);
         x.onclick = () => { data.list = data.list.filter(y => y.id !== m.id); cache.delete(m.id); records('readwrite', s => s.delete('motion/' + m.id)).catch(() => { }); save(); draw(); }; d.append(x); }
       return d;
@@ -329,6 +360,7 @@ function draw() {
   }
   for (const d of $('.tmlist').children) d.classList.toggle('on', d.dataset.id === playing);
   $('.tmloop').setAttribute('aria-pressed', String(!!data.loop));
+  if (mini) { const g = $('.tmbar .go'), s = playing ? 'Stop' : 'Play'; if (g.title !== s) { g.title = s; g.setAttribute('aria-label', s); g.innerHTML = playing ? STOP : PLAY; } $('.tmbar b').textContent = current().prompt; $('.tmbar small').textContent = note; }
   const own = data.tab === 'mine', posing = data.tab === 'pose', key = posing ? 'psec' : 'sec', lens = posing ? [2, 4, 6] : [4, 6, 10];
   if (segs !== key) {
     segs = key; $('.tmrow .seg').replaceChildren(...lens.map(n => { const b = document.createElement('button'); b.type = 'button'; b.dataset.s = n; b.textContent = n + ' s'; b.onclick = () => { data[key] = n; save(); draw(); }; return b; }));
@@ -354,7 +386,7 @@ const NEED = w => 110 + w.seconds * 14;   // measured on GitHub: about 3 min for
 export async function openCard() {
   await loaded; make();
   if (document.body.classList.contains('typing')) document.querySelector('nav button[data-t=type]')?.click();
-  card.hidden = false; shown = segs = mine = ''; draw(); document.body.classList.add('tm-on');
+  fold(false); card.hidden = false; shown = segs = mine = ''; draw(); document.body.classList.add('tm-on');
   requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('open')));
   try { window.__av?.setFraming('full'); } catch { }
   aim();
@@ -364,10 +396,10 @@ export async function openCard() {
 // she always fits in the space above the card, however tall it is
 function aim() {
   if (!card?.classList.contains('open') && !document.body.classList.contains('tm-on')) return;
-  const c = ($('.tmc').offsetHeight + 10) / innerHeight; try { window.__av?.setLift(c / 2, Math.max(.36, 1 - c)); } catch { }
+  const c = (mini ? 76 : high + 10) / innerHeight; try { window.__av?.setLift(c / 2, Math.max(.36, 1 - c)); } catch { }
 }
 export function closeCard() {
-  if (!card) return; lastRound(); if (round) { round = ''; playing = null; } card.classList.remove('open'); document.body.classList.remove('tm-on'); clearInterval(tick); document.activeElement?.blur?.();
+  if (!card) return; if (window.__av?.performing) window.__av.perfStay = false; lastRound(); if (round) { round = ''; playing = null; } card.classList.remove('open'); document.body.classList.remove('tm-on', 'tm-mini'); clearInterval(tick); document.activeElement?.blur?.();
   try { window.__av?.setLift(0, 1); if (!window.__av?.performing) window.__av?.setFraming('upper'); } catch { }
   setTimeout(() => { if (!card.classList.contains('open')) card.hidden = true; }, 420);
 }

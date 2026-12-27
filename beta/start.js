@@ -265,6 +265,10 @@ async function launch() {
   // (closeCam) the camera sets off a second before her movement; where she takes the camera, her hands have it from about .6 s. They open as before.
   replace('K=M?I(1.8,2.6,T)*(1-I(3.35,3.7,T)):0', 'K=M?(this.closeCam?I(.2,.85,T):I(.5,1.1,T))*(1-I(3.35,3.7,T)):0');
   replace('window.__runStage=i=>U2(i);', 'window.__runStage=(i,e)=>U2(i,e);');
+  // V6.32.6: the kiss where it goes dark has her "Mwah" too, the moment it is black (.94: a sound takes a few hundredths to come out).
+  // It is loaded when the kiss begins, so nothing has to wait; without one in her voice it is the soft smack, as in the other kiss.
+  replace('r||GC()', 'GC()');
+  replace('i>.97?p2=!0:p2&&i<.85', 'i<.1?we.betaMwah=!1:i>.94&&!we.betaMwah&&aa==="kiss close"&&(we.betaMwah=!0,pf?De.playNow(pf):De.smack()),i>.97?p2=!0:p2&&i<.85');
   // V6.6 In Sync: the kiss sound comes from the animation's own clock, and big moments never cut each other off.
   replace('De=new Nd(we);','De=new Nd(we);window.__voice=De;');
   replace('var Ms=null;function Bv(){','window.__reply=Fn;window.__levelUp=O2;var Ms=null;function Bv(){');
@@ -488,7 +492,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.32.5 · Eyes First';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.32.6 · Mwah';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

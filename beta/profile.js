@@ -15,7 +15,7 @@
 // - Her pictures (cover-shot.js): a new cover every day, the two further down every week. Taken here, while the page covers her and your
 //   finger is off the screen, and developed on another core. Kept as files in the database; no work while you look at them.
 // - The objects are prepared pictures, filled by moving a window over them. A real 3D one exists only while you look at it up close.
-import { daily, GROWN, poseFor, poseOfDay, RETIRED } from './cover-poses.js?v=6322';
+import { daily, GROWN, poseFor, poseOfDay, RETIRED } from './cover-poses.js?v=6323';
 import { said as herOwn, refresh } from './her-lines.js?v=6240';
 
 const HERE = new URL('./', import.meta.url).href, WEEK = 7 * 864e5;
@@ -42,7 +42,7 @@ export function due(id, now = today(), get = kept) {
   return ['dare', 'feel'].find(s => { const r = get(SLOTS[s] + id); return !r || Date.parse(now) - Date.parse(r.day) >= WEEK; }) || null;
 }
 const here = x => { const a = window.__av; return x.loaded === x.id && !x.switching && a?.vrm && a.texOK && !a.ctxLost && !window.__redRoom?.on ? a : null; };   // no pictures in the red room: its light would be in them
-const studio = () => import('./cover-shot.js?v=6322');
+const studio = () => import('./cover-shot.js?v=6323');
 // The pictures that are due, in one go: her full textures are borrowed once for all of them. She rests underneath, and the page covers her.
 let shooting = false;
 async function shoot(slots, { pose, full = true, trial = false, still = () => open && !moving && !P } = {}) {

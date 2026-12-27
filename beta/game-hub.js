@@ -310,19 +310,24 @@ function layout() {
 
 /* ---------- the 3D objects: loaded once, their graphics memory given back when a game starts ---------- */
 let lib = null, world = null, drop = 0;
-const load = () => lib ||= import('./hub/objects.js?v=6310').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
+const load = () => lib ||= import('./hub/objects.js?v=6311').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
 if (typeof window !== 'undefined') window.__hubObjects = load;   // the relationship page shows one of them up close (profile.js)
+let making = null, round = 0;
+async function make(m, want) {
+  const mine = round; let w = null;
+  try { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); canvas.replaceWith(c); canvas = c; w = m.createWorld(c, [2, 1.5, 1][power.tier], want); await w.ready(); if (mine !== round) { w.dispose(); return; } w.warm(); } catch (e) { console.warn('game menu 3D', e); try { w?.dispose(); } catch { } return; }
+  world = w; O.forEach((o, i) => { o.it = world.items[i] || null; if (!o.it) return; o.q ||= o.it.rest.clone(); o.w ||= new T_.V(); }); flip.set(0); fan.set(1);
+}
 async function wake() {
   clearTimeout(drop); const m = await load(); if (!m) return;
   if (!T_.Q) { T_.Q = m.Quaternion; T_.V = m.Vector3; T_.C = m.Color; tools(); }
   const want = G.some(g => g.kind === 5); if (world && (world.lost() || want && !world.items[5])) sleep();   // the lock is only made for those who have it
   if (!world) {
-    try { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); canvas.replaceWith(c); canvas = c; world = m.createWorld(c, [2, 1.5, 1][power.tier], want); world.warm(); } catch (e) { console.warn('game menu 3D', e); world = null; return; }
-    O.forEach((o, i) => { o.it = world.items[i] || null; if (!o.it) return; o.q ||= o.it.rest.clone(); o.w ||= new T_.V(); }); flip.set(0); fan.set(1);
+    making ||= make(m, want).finally(() => { making = null; }); await making; if (!world) return;
   }
   layout();
 }
-function sleep() { clearTimeout(drop); if (!world) return; try { world.dispose(); } catch { } world = null; O.forEach(o => { o.it = null; }); }
+function sleep() { clearTimeout(drop); round++; if (!world) return; try { world.dispose(); } catch { } world = null; O.forEach(o => { o.it = null; }); }
 
 /* ---------- one blurred picture of her instead of a live blur ---------- */
 let snap = null;
@@ -531,16 +536,19 @@ function tools() { const { Q, V, C } = T_; [err, qa, qb, qd] = [0, 0, 0, 0].map(
 function physics(h) {
   for (const s of springs) s.step(h); key.v = key.to > key.v ? Math.min(1, key.v + h / 2.6) : Math.max(0, key.v - h / 1.1);
   for (const o of O) {
-    if (o.hold || !o.it) continue; o.free += h;
+    if (o.hold || !o.it) continue; o.free += h; if (o.rested) { if (o.w.x || o.w.y || o.w.z || o.free < 2 || !o.q.equals(o.it.rest)) o.rested = false; else continue; }
     if (o.it.spin) { // the mirror ball keeps turning on its own axis
       o.w.multiplyScalar(Math.exp(-h * 1.15)); axisY.copy(Y).applyQuaternion(o.q); qa.setFromAxisAngle(axisY, o.it.spin * h); o.q.premultiply(qa); axisR.copy(Y).applyQuaternion(o.it.rest); o.w.addScaledVector(ax.copy(axisY).cross(axisR), h * 7);
     } else { // the others roll on, then settle facing you
       const e = ease(clamp((o.free - .35) / 1.5)), k = o.it.stiff ? 26 : 15 * e, c = o.it.stiff ? 5.2 : 1.1 + 5 * e;
+      if (o.free > 2 && o.w.lengthSq() < 1e-8 && Math.abs(o.q.dot(o.it.rest)) > 1 - 1e-10) { o.q.copy(o.it.rest); o.w.set(0, 0, 0); o.rested = true; continue; }   // it has arrived: nothing to work out until it is touched
       err.copy(o.it.rest).multiply(qb.copy(o.q).invert()); if (err.w < 0) err.set(-err.x, -err.y, -err.z, -err.w); const s = Math.hypot(err.x, err.y, err.z), a = 2 * Math.atan2(s, err.w); if (s > 1e-6) o.w.addScaledVector(ax.set(err.x, err.y, err.z), a / s * k * h); o.w.multiplyScalar(Math.exp(-c * h));
     }
     const a = o.w.length() * h; if (a > 1e-7) { qa.setFromAxisAngle(ax.copy(o.w).normalize(), a); o.q.premultiply(qa).normalize(); }
   }
 }
+// V6.31.1: the page is only told what changed. `put` remembers the last value, so a resting menu writes nothing
+const put = (e, k, v) => { const c = e.was ||= {}; if (c[k] !== v) { c[k] = v; e.style[k] = v; } };
 const vis = (e, on) => { const v = on ? 'visible' : 'hidden'; if (e.style.visibility !== v) e.style.visibility = v; };
 function paint(t) {
   const p = open.v, p1 = clamp(p), d = clamp(dark.v), still = calm.matches ? 0 : 1, lx = lookX.v + Math.sin(t * .31) * .16 * still, ly = lookY.v + Math.cos(t * .24) * .16 * still, front = Math.round(clamp(pos.v, 0, G.length - 1)), sv = clamp(show.v), first = O[G[0].kind];
@@ -551,22 +559,23 @@ function paint(t) {
     const o = O[G[i].kind], en = o.enter.v, pr = o.press.v, me = i === front, gl = fly.on ? ease(clamp((fly.t - i * .025) / .3)) : 0, dx = offX(i) + (fly.x - s.x - s.w / 2) * gl * .1, op = clamp(en * 1.6) * (1 - away) * (1 - gl), sc = (1 - gl * .16) * (1 - pr * .018) * mix(1, me ? 1.03 : .93, p1) * mix(.94, 1, en), on = op > .004;
     vis(backs[i], on); vis(lips[i], on); if (!on) return;
     const tf = `perspective(900px) translate3d(${(dx + lx * 2.5).toFixed(2)}px,${((1 - en) * 70 + ly * 2.5 + (fly.y - s.y - s.h / 2) * gl * .1).toFixed(2)}px,0) rotateX(${(-o.ty.v * 5.5).toFixed(2)}deg) rotateY(${(o.tx.v * 6.5).toFixed(2)}deg) scale(${sc.toFixed(4)})`;
-    for (const e of [backs[i], lips[i]]) { e.style.transform = tf; e.style.opacity = op.toFixed(3); }
+    const opt = op.toFixed(3);
+    for (const e of [backs[i], lips[i]]) { put(e, 'transform', tf); put(e, 'opacity', opt); }
     const shine = clamp(pr * .9 + (1 - en)).toFixed(2); if (shine !== '0.00' || backs[i].shone) { backs[i].style.setProperty('--sheen', (o.tx.v * 34 + (1 - en) * 60).toFixed(0) + '%'); backs[i].style.setProperty('--shine', shine); backs[i].shone = shine !== '0.00'; }
   });
   // the pressed card grows into the whole screen
   const s = slots[front], pv = clamp(p * 5) * (1 - d * ease(clamp(p1 * 1.6 - .6))) * clamp(O[G[front].kind].enter.v); vis(pane, pv > .004);
-  if (pv > .004) { const x0 = mix(s.x + offX(front), -14, p1), y0 = mix(s.y, -14, p1), w = mix(s.w, W + 28, p1), h = mix(s.h, H + 28, p1); pane.style.transform = `translate3d(${x0.toFixed(1)}px,${y0.toFixed(1)}px,0) scale(${(w / W).toFixed(4)},${(h / H).toFixed(4)})`; pane.style.opacity = pv.toFixed(3); }
-  const ev = clamp(p * 2 - 1) * sv; edges.forEach(e => { vis(e, ev > .01); e.style.opacity = ev.toFixed(3); });
+  if (pv > .004) { const x0 = mix(s.x + offX(front), -14, p1), y0 = mix(s.y, -14, p1), w = mix(s.w, W + 28, p1), h = mix(s.h, H + 28, p1); pane.style.transform = `translate3d(${x0.toFixed(1)}px,${y0.toFixed(1)}px,0) scale(${(w / W).toFixed(4)},${(h / H).toFixed(4)})`; put(pane, 'opacity', pv.toFixed(3)); }
+  const ev = clamp(p * 2 - 1) * sv; edges.forEach(e => { vis(e, ev > .01); put(e, 'opacity', ev.toFixed(3)); });
   if (world) objects(t, p, p1, d, lx, ly, still, front);
   // words
   panels.forEach((e, i) => {
-    const k = i - pos.v, on = p1 > .2 && Math.abs(k) < .95 && sv > .02; vis(e, on); e.classList.toggle('on', i === front && open.to > .5); if (!on) return;
-    const en = clamp(O[G[i].kind].enter.v * 1.3 - .3); [...e.children].forEach((c, n) => { const a = ease(clamp((p1 - .38 - n * .07) / .34)) * en; c.style.opacity = (a * clamp(1 - Math.abs(k) * 2.1)).toFixed(3); c.style.transform = `translate3d(${(k * (70 + n * 26)).toFixed(1)}px,${((1 - a) * 26).toFixed(1)}px,0)`; });
+    const k = i - pos.v, on = p1 > .2 && Math.abs(k) < .95 && sv > .02; vis(e, on); const live = i === front && open.to > .5; if (e.live !== live) { e.live = live; e.classList.toggle('on', live); } if (!on) return;
+    const en = clamp(O[G[i].kind].enter.v * 1.3 - .3); (e.kids ||= [...e.children]).forEach((c, n) => { const a = ease(clamp((p1 - .38 - n * .07) / .34)) * en; put(c, 'opacity', (a * clamp(1 - Math.abs(k) * 2.1)).toFixed(3)); put(c, 'transform', `translate3d(${(k * (70 + n * 26)).toFixed(1)}px,${((1 - a) * 26).toFixed(1)}px,0)`); });
   });
-  const da = clamp(p1 * 2 - 1) * clamp(first.enter.v); vis(dotBox, da > .02); dotBox.style.opacity = da.toFixed(3);
-  dots.forEach((e, i) => { const n = 1 - clamp(Math.abs(i - pos.v)); e.style.opacity = (.22 + n * .7).toFixed(2); e.style.transform = `scaleX(${(1 + n * 1.6).toFixed(2)})`; });
-  bar.style.opacity = clamp(sv * 1.4 - .3).toFixed(3);
+  const da = clamp(p1 * 2 - 1) * clamp(first.enter.v); vis(dotBox, da > .02); put(dotBox, 'opacity', da.toFixed(3));
+  if (da > .02) dots.forEach((e, i) => { const n = 1 - clamp(Math.abs(i - pos.v)); put(e, 'opacity', (.22 + n * .7).toFixed(2)); put(e, 'transform', `scaleX(${(1 + n * 1.6).toFixed(2)})`); });
+  put(bar, 'opacity', clamp(sv * 1.4 - .3).toFixed(3));
 }
 function objects(t, p, p1, d, lx, ly, still, front) {
   O[3].it.fill.value = clamp(heart.v); O[3].it.wave.value = t * 1.3 * still + heart.d * 2;

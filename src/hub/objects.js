@@ -5,6 +5,7 @@ import * as T from 'three';
 export { Vector3, Quaternion, Color } from 'three';
 export { createOne } from './path-objects.js';
 import { secret } from './secret.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export function createWorld(canvas, most = 2, lock = false) {
   const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -113,6 +114,8 @@ export function createWorld(canvas, most = 2, lock = false) {
     lathe([[.29, .2], [.302, .15], [.292, .02], [.262, -.35], [.228, -.72], [.212, -.93], [.19, -1.005], [.13, -1.035], [0, -1.04]].reverse(), paint);
     const low = add(new T.TorusGeometry(.222, .013, 10, 64), steel, -.8); low.rotation.x = Math.PI / 2;
     const sw = new T.Mesh(new T.CapsuleGeometry(.036, .1, 8, 20), steel); sw.position.set(0, -.12, .272); sw.rotation.x = .085; sw.scale.z = .55; g.add(sw);
+    // the steel parts never move against each other: one mesh instead of five, the same picture
+    const parts = g.children.filter(o => o.material === steel), one = mergeGeometries(parts.map(o => { o.updateMatrix(); return o.geometry.clone().applyMatrix4(o.matrix); })); parts.forEach(o => { g.remove(o); o.geometry.dispose(); }); add(one, steel);
     // turned about its own length, so the head comes a little toward you
     return { g, M, head: V(0, hy, 0), loud: v => { core.emissiveIntensity = .1 + v * 3.2; }, rest: new T.Quaternion().setFromEuler(new T.Euler(.5, -.12, -.62)) };
   }
@@ -121,6 +124,8 @@ export function createWorld(canvas, most = 2, lock = false) {
   // soft shadow under each object
   const blob = tex(board(128, 128, c => { const r = c.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.62)'); r.addColorStop(.7, 'rgba(255,255,255,.14)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); }));
   if (items[5]) items[5].glow.map = blob;
+  // parts that sit still inside their object: their place is worked out once, not in every picture
+  for (const it of items) it.g.traverse(o => { if (o.isMesh && o.material !== it.glow) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   for (const it of items) { it.shadow = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: blob, color: 0x1d1640, transparent: true, depthWrite: false, toneMapped: false })); it.shadow.renderOrder = -2; scene.add(it.shadow, it.g); }
   // light the mirror ball throws around the room
   const N = 110, dots = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, toneMapped: false }), N), dirs = [], mtx = new T.Matrix4(), v = V(0, 0, 0);
@@ -145,7 +150,7 @@ export function createWorld(canvas, most = 2, lock = false) {
   function whisper(it, R, power, t) {
     loves.forEach((m, i) => { const k = (t * (.2 + i % 3 * .035) + i * .37) % 1, on = m.visible = power > .01 && it.g.visible; if (!on) return; const p = it.g.position; m.position.set(p.x + R * (.3 + Math.sin(i * 2.4) * .75 + Math.sin(t * 1.3 + i) * .07), p.y + R * (-.35 + k * 1.75), p.z + R * (i % 2 ? .75 : -.6)); m.rotation.z = Math.sin(t + i * 1.7) * .35; m.scale.setScalar(R * (.03 + i % 4 * .014) * Math.min(1, k * 5)); m.material.opacity = power * Math.min(1, k * 5) * (1 - k) ** .8; });
   }
-  let W = 1, H = 1;
+  let W = 1, H = 1, gone = false;
   return {
     items, throwLight, hum, whisper, renderer,
     size(w, h) { W = w; H = h; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, most)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.position.z = h / 2 / Math.tan(camera.fov * Math.PI / 360); camera.updateProjectionMatrix(); },
@@ -154,10 +159,12 @@ export function createWorld(canvas, most = 2, lock = false) {
     dim(it, k) { if (it.k === k) return; it.k = k; for (const [m, b] of it.M) m.envMapIntensity = b * k; },
     draw() { renderer.render(scene, camera); },
     sharp(n) { most = n; },
+    // V6.31.1: the graphics chip makes its programs beside the page (iPhones can), so the menu keeps moving while it opens
+    async ready() { renderer.compile(scene, camera); const end = performance.now() + 900; while (!gone && performance.now() < end && !renderer.info.programs.every(p => p.isReady())) await new Promise(ok => setTimeout(ok, 12)); },
     // everything drawn once, out of sight: the graphics chip prepares it before the first animation, not during it
-    warm() { renderer.setSize(8, 8, false); camera.position.z = 100; camera.updateProjectionMatrix(); for (const it of items) { it.g.visible = it.shadow.visible = true; it.g.position.set(0, 0, 0); } dots.visible = true; rings.forEach(m => { m.visible = true; }); loves.forEach(m => { m.visible = true; }); renderer.compile(scene, camera); renderer.render(scene, camera); },
+    warm() { items[5]?.pose(1, 0, 0, 0, 0);   /* open, so what is inside is ready too and unlocking never waits */ renderer.setSize(8, 8, false); camera.position.z = 100; camera.updateProjectionMatrix(); for (const it of items) { it.g.visible = it.shadow.visible = true; it.g.position.set(0, 0, 0); } dots.visible = true; rings.forEach(m => { m.visible = true; }); loves.forEach(m => { m.visible = true; }); renderer.compile(scene, camera); scene.traverse(o => { if (o.isMesh) { o.culls = o.frustumCulled; o.frustumCulled = false; } }); renderer.render(scene, camera); scene.traverse(o => { if (o.isMesh) o.frustumCulled = o.culls; }); items[5]?.pose(0, 0, 0, 0, 0); },
     lost: () => renderer.getContext().isContextLost(),
     // give the graphics memory back (a game needs it)
-    dispose() { scene.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const t of Object.values(m)) if (t?.isTexture) t.dispose(); m.dispose(); } o.isInstancedMesh && o.dispose(); }); keep.forEach(k => k.dispose()); renderer.dispose(); renderer.forceContextLoss(); }
+    dispose() { gone = true; scene.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const t of Object.values(m)) if (t?.isTexture) t.dispose(); m.dispose(); } o.isInstancedMesh && o.dispose(); }); keep.forEach(k => k.dispose()); renderer.dispose(); renderer.forceContextLoss(); }
   };
 }

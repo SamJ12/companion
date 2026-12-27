@@ -6,9 +6,9 @@ const V = (x, y, z) => new T.Vector3(x, y, z), cl = v => Math.min(1, Math.max(0,
 
 // the heart's outline as a radius for every angle: r1 the outline itself, r0 a much softer one for the middle of the cushion
 const N = 200, r1 = [], r0 = [];
-{
-  const raw = Array(N).fill(0), pts = []; for (let i = 0; i < 4000; i++) { const t = i / 4000 * 6.28318, x = Math.sin(t) ** 3 * .83, y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16 * .8 + .1; pts.push([Math.atan2(y, x), Math.hypot(x, y)]); }
-  for (let i = 0; i < N; i++) { const a = i / N * 6.28318; let best = 9; for (const [b, r] of pts) { const d = Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); if (d < best) { best = d; raw[i] = r; } } }
+function outline() {   // only worked out for someone who has the lock
+  if (r1.length) return;
+  const raw = Array(N).fill(0), far = Array(N).fill(9); for (let i = 0; i < 4000; i++) { const t = i / 4000 * 6.28318, x = Math.sin(t) ** 3 * .83, y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16 * .8 + .1; const k = Math.atan2(y, x) / 6.28318 * N, n = Math.round(k), d = Math.abs(k - n), m = (n + N) % N; if (d < far[m]) { far[m] = d; raw[m] = Math.hypot(x, y); } }
   const soft = (s, out) => { for (let i = 0; i < N; i++) { let v = 0, w = 0; for (let k = -N / 2; k < N / 2; k++) { const g = Math.exp(-((k / N * 6.28318 / s) ** 2) / 2); v += raw[(i + k + N) % N] * g; w += g; } out.push(v / w); } };
   soft(.055, r1); soft(.42, r0);
 }
@@ -31,6 +31,7 @@ const round = (w, h, z = 0, k = 14, e = 2.8) => Array.from({ length: k }, (_, j)
 const plate = (s, z, back) => { const g = grid([all(i => [...at(i, 1).map(v => v * s), z])], false, [0, 0, z]); if (back) flipSides(g); return g; };
 
 export function secret({ phys, env, tex, board }) {
+  outline();
   const g = new T.Group(), M = [], b = new T.Group(), lid = new T.Group(), hinge = V(-.80, 0, 0); g.add(b); b.add(lid); lid.position.copy(hinge);
   const add = (to, geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); to.add(o); return o; };
   const gold = phys({ color: 0xffc98a, metalness: 1, roughness: .17 }, M, env, 1.35), rose = phys({ color: 0xe8004f, emissive: 0xb00040, emissiveIntensity: .14, roughness: .26, clearcoat: 1, clearcoatRoughness: .035 }, M, env, 1);

@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.31.1 · Light Key
+- The games menu does less work, and looks and moves the same.
+- Opening: the graphics chip prepares its programs beside the page instead of holding it up. Unlocking the heart: everything inside is ready beforehand, nothing is loaded in the middle of it.
+- In every picture: springs and objects that have come to rest cost nothing, and the page is only told what changed. The lock and the microphone are drawn in fewer pieces. The lock's shape is only worked out for those who have it.
+- Not tested: any phone.
+- Code: beta/game-hub.js, src/hub/objects.js, src/hub/secret.js. Branch: beta-v6.31.1-light-key. To go back: V6.31.0.
+
 ## V6.31.0 · Her Key
 - Games menu: a new card, "Eve's Secret" (always with her own name). A heart-shaped lock in 3D with a key on a chain. "Unlock it": the key turns, the heart opens like a locket, inside is a note for you.
 - It is only there with characters whose own 18+ switch (Cast) is on. With everyone else, and always with Shibu, the menu is exactly as before.

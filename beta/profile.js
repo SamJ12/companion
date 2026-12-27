@@ -15,7 +15,7 @@
 // - Her pictures (cover-shot.js): a new cover every day, the two further down every week. Taken here, while the page covers her and your
 //   finger is off the screen, and developed on another core. Kept as files in the database; no work while you look at them.
 // - The objects are prepared pictures, filled by moving a window over them. A real 3D one exists only while you look at it up close.
-import { poseFor, poseOfDay } from './cover-poses.js?v=6220';
+import { daily, GROWN, poseFor, poseOfDay, RETIRED } from './cover-poses.js?v=6321';
 import { said as herOwn, refresh } from './her-lines.js?v=6240';
 
 const HERE = new URL('./', import.meta.url).href, WEEK = 7 * 864e5;
@@ -28,8 +28,10 @@ let root = null, sheet = null, d = null, line = 0, drawn = {};
 const FADE = { cover: [.68, .92], dare: [.7, .96], feel: [.7, .96] };   // where she melts into the page: part of the picture since V6.23.0, so moving it costs less
 const SLOTS = { cover: 'cover4_', dare: 'cdare4_', feel: 'cfeel4_' };
 const mem = () => window.__betaMem || (window.__betaMem = new Map()), parsed = new Map();
-function kept(key) {
+const grown = id => { try { return window.__betaAdult?.(id) === true; } catch { return false; } };
+export function kept(key) {
   const t = mem().get(key), p = parsed.get(key); if (p && p.t === t) return p.r; if (p?.url) setTimeout(() => URL.revokeObjectURL(p.url), 4000);
+  if (RETIRED.includes(t?.pose) || (GROWN.includes(t?.pose) && !grown(key.slice(key.indexOf('_') + 1)))) { parsed.delete(key); return null; }   // V6.32.1: a new one is taken as soon as she is here
   if (t?.blob) { const url = URL.createObjectURL(t.blob), r = { day: t.day, cut: t.cut, img: url }; parsed.set(key, { t, r, url }); return r; }   // V6.23.0: a file, not a long text
   if (typeof t !== 'string') { parsed.delete(key); return null; }
   let r = null; try { r = JSON.parse(t); } catch { } parsed.set(key, { t, r }); return r?.img ? r : null;
@@ -40,16 +42,16 @@ export function due(id, now = today(), get = kept) {
   return ['dare', 'feel'].find(s => { const r = get(SLOTS[s] + id); return !r || Date.parse(now) - Date.parse(r.day) >= WEEK; }) || null;
 }
 const here = x => { const a = window.__av; return x.loaded === x.id && !x.switching && a?.vrm && a.texOK && !a.ctxLost && !window.__redRoom?.on ? a : null; };   // no pictures in the red room: its light would be in them
-const studio = () => import('./cover-shot.js?v=62822');
+const studio = () => import('./cover-shot.js?v=6321');
 // The pictures that are due, in one go: her full textures are borrowed once for all of them. She rests underneath, and the page covers her.
 let shooting = false;
-async function shoot(slots, { pose, full = true, still = () => open && !moving && !P } = {}) {
+async function shoot(slots, { pose, full = true, trial = false, still = () => open && !moving && !P } = {}) {
   const x = window.__profileData?.(), a = x && here(x); if (!a || shooting) return false; shooting = true; let back = null, ok = false;
   try {
     const S = await studio(), same = () => { const n = window.__profileData(); return n.id === x.id && here(n) === a; }; if (full) back = await S.sharp(a, x.id, () => still() && same());
     for (const slot of [].concat(slots)) {
-      if (!still() || !same()) break; const name = pose || poseFor(slot) || poseOfDay(x.id, today()); let blob = null; try { blob = await S.take(a, name, x.color, FADE[slot], () => still() && same()); } catch (e) { console.warn('her picture', e); }
-      if (!blob) continue; ok = true; const k = SLOTS[slot] + x.id, t = { day: today(), pose: name, cut: true, blob }; mem().set(k, t); window.__heroKeep?.(k, t);
+      if (!still() || !same()) break; const name = pose || poseFor(slot) || poseOfDay(x.id, today(), grown(x.id)); let blob = null; try { blob = await S.take(a, name, x.color, FADE[slot], () => still() && same()); } catch (e) { console.warn('her picture', e); }
+      if (!blob) continue; ok = true; const k = SLOTS[slot] + x.id, t = { day: today(), pose: name, cut: true, blob }; mem().set(k, t); if (!trial) window.__heroKeep?.(k, t);
       if (root && open && d?.id === x.id) pictures(true); await new Promise(r => setTimeout(r, 120));
     }
     S.done();
@@ -326,6 +328,15 @@ export function show() {
   catch (e) { console.warn('new profile, the old one takes over', e); try { drawn = {}; sheet?.classList.remove('pf'); document.querySelector('#sh-bond .sbody').append(document.querySelector('#resetbrain')); window.__covered = false; if (rests) { rests = false; window.__av.paused = false; } } catch { } return false; }
 }
 
+/* ---------- TEST, only for Sam's look at the new poses: a tap on her takes the next pose. To take it out: this block and `TEST` in `up` ---------- */
+const TEST = true, OLD = ['open', 'lookout', 'shoulder', 'shade', 'tall', 'offer', 'tilt', 'laugh', 'easy', 'soft', 'reach', 'talk', 'wave', 'invite', 'back'], at_ = new Map();   // OLD: the numbers on his sheet
+function badge(t) { let b = root.querySelector('.pf-test'); if (!b) { b = document.createElement('div'); b.className = 'pf-test'; b.style.cssText = 'position:absolute;left:16px;top:calc(var(--st,0px) + 16px);z-index:9;padding:7px 12px;border-radius:20px;background:rgba(0,0,0,.55);color:#fff;font:600 13px/1.2 inherit;pointer-events:none'; $('.pf-top').append(b); } b.textContent = t; }
+async function nextPose() {
+  const x = window.__profileData(); if (shooting) return; if (!here(x)) return badge('Close this page once, then she is ready');
+  const L = daily(grown(x.id)).sort((a, b) => /^pose/.test(b) - /^pose/.test(a)), i = ((at_.get(x.id) ?? -1) + 1) % L.length, p = L[i], n = /^pose/.test(p) ? 'New ' + p.slice(4) : 'Old ' + (OLD.indexOf(p) + 1); badge('…');
+  const ok = await shoot('cover', { pose: p, full: false, trial: true }); if (ok) at_.set(x.id, i); badge(ok ? `${n}  ·  ${i + 1} of ${L.length}` : 'Tap again');
+}
+
 /* ---------- touch ---------- */
 let P = null;
 // the engine changes the character (and the lower half with her), the top does its own movement
@@ -333,7 +344,7 @@ async function flip(dir, ms = 920) {
   if (moving || d.ids.length < 2) return; const to = beside(dir), low = $('#pf-low'); dress(layer(to), d.peek(to)); moving = true; float(true); hush(150); low.style.opacity = low.style.transition = '';
   if (T && Math.sign(T) !== dir) place(0); const end = glide(dir, ms, !T); document.querySelector(dir < 0 ? '#hprev' : '#hnext').click();
   const free = await Promise.race([end, new Promise(ok => setTimeout(ok, ms + 400))]); await new Promise(ok => setTimeout(ok, Math.max(0, 760 - ms)));   // the engine takes the next one after .71 s
-  moving = false; cur = d.id; pair = ''; T = 0; line = first(); dress(layer(cur), here_()); place(0); free?.(); float(false); if (open) { write(30); freshWords(); clearTimeout(besides); besides = setTimeout(neighbours, 350); }
+  root.querySelector('.pf-test')?.remove(); moving = false; cur = d.id; pair = ''; T = 0; line = first(); dress(layer(cur), here_()); place(0); free?.(); float(false); if (open) { write(30); freshWords(); clearTimeout(besides); besides = setTimeout(neighbours, 350); }
 }
 const float = on => root.firstChild.classList.toggle('go', on);   // graphics memory of their own only while they move
 async function backHome() { const low = $('#pf-low'); low.style.opacity = low.style.transition = ''; moving = true; const free = await glide(0, 340); moving = false; place(0); free?.(); float(false); write(60); }
@@ -346,7 +357,7 @@ function touch(el) {
   });
   const up = e => {
     if (!P || e.pointerId !== P.id) return; const q = P; P = null; moved = Date.now();
-    if (!q.on) { if (e.type === 'pointerup') { line++; hush(110); setTimeout(() => open && !moving && write(0), calm.matches ? 0 : 110); } return; }
+    if (!q.on) { if (e.type === 'pointerup') { if (TEST) return void nextPose(); line++; hush(110); setTimeout(() => open && !moving && write(0), calm.matches ? 0 : 110); } return; }
     if (!T) return backHome(); if (e.type === 'pointerup' && (Math.abs(T) > .3 || Math.abs(q.v) > .45 && Math.sign(-q.v) === Math.sign(T))) flip(Math.sign(T), 560); else backHome();
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);

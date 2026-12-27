@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.matchMedia ??= () => ({ matches: false });
-const { due, lines, reach, setRows, scene } = await import('../profile.js'), { soften } = await import('../cover-glow.js'), { POSES, poseOfDay, poseFor } = await import('../cover-poses.js');
+const { due, kept, lines, reach, setRows, scene } = await import('../profile.js'), { soften } = await import('../cover-glow.js'), { GROWN, POSES, RETIRED, poseOfDay, poseFor } = await import('../cover-poses.js');
 const GATES = [0, 14, 38, 75, 125, 190];
 
 test('how far a way is filled follows the engine: whole steps, then the part of the next', () => {
@@ -15,8 +15,19 @@ test('one picture at a time: the cover every day, the other two every week', () 
   assert.equal(due('a', '2026-12-25', get), null); has.cover4_a = { day: '2026-12-31' }; assert.equal(due('a', '2026-12-31', get), null); has.cover4_a = { day: '2027-01-01' }; assert.equal(due('a', '2027-01-01', get), 'dare');
 });
 test('a pose stays all day, and every pose comes round before one repeats', () => {
-  assert.equal(poseOfDay('eve', '2026-12-25'), poseOfDay('eve', '2026-12-25')); const all = Object.keys(POSES).length - 2, seen = new Set(); for (let i = 0; i < all; i++) seen.add(poseOfDay('eve', new Date(Date.UTC(2026, 11, 25 + i)).toISOString().slice(0, 10)));
+  assert.equal(poseOfDay('eve', '2026-12-25'), poseOfDay('eve', '2026-12-25')); const all = Object.keys(POSES).length - 2 - GROWN.length, seen = new Set(); for (let i = 0; i < all; i++) seen.add(poseOfDay('eve', new Date(Date.UTC(2026, 11, 25 + i)).toISOString().slice(0, 10)));
   assert.equal(seen.size, all); for (const s of ['dare', 'feel']) { assert.ok(POSES[poseFor(s)]); assert.ok(!seen.has(poseFor(s))); }
+});
+test('poses from low down are only for grown characters, also in kept pictures', () => {
+  globalThis.window ??= {}; const m = window.__betaMem ||= new Map(), was = window.__betaAdult, days = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2026, 11, 25 + i)).toISOString().slice(0, 10));
+  for (const p of GROWN) { assert.ok(POSES[p]); assert.ok(!days.some(x => poseOfDay('eve', x) === p)); assert.ok(days.some(x => poseOfDay('eve', x, true) === p)); }
+  window.__betaAdult = id => id === 'my_eve'; for (const id of ['my_eve', 'shibu']) { m.set('cover4_' + id, { day: '2026-12-27', pose: GROWN[0], cut: true, blob: new Blob(['x']) }); assert.equal(!!kept('cover4_' + id), id === 'my_eve'); m.delete('cover4_' + id); }
+  window.__betaAdult = was;
+});
+test('a pose that was taken out never comes back, not even in a picture that is still kept', () => {
+  globalThis.window ??= {}; const m = window.__betaMem ||= new Map(), t = pose => ({ day: '2026-12-27', pose, cut: true, blob: new Blob(['x']) });
+  for (const p of RETIRED) { assert.ok(!POSES[p]); m.set('cover4_z', t(p)); assert.equal(kept('cover4_z'), null); assert.equal(due('z', '2026-12-27'), 'cover'); }
+  m.set('cover4_z', t('laugh')); assert.ok(kept('cover4_z').img); m.delete('cover4_z');
 });
 test('what she says fits how things stand', () => {
   const x = (rel, more = {}) => ({ bond: { rel: { trust: 50, streak: 1, nickname: '', ...rel }, stage: 5 }, ...more });

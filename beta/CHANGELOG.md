@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.32.1 · New Poses
+- Relationship page: six new poses by Sam (7, 8, 9, 10, 12 and 13 from My poses) join the daily ones.
+- The pose with the tilted head and a hand on her hip is gone, for every character. It didn't suit some bodies. Pictures already taken in it aren't shown any more.
+- Poses seen from low down or lying (new 9, 12 and 13, and two older ones) are only for characters whose 18+ switch is on. Never Shibu.
+- FOR TESTING, comes out again: a tap on her picture shows the next pose, with its number. Test pictures aren't kept. To take it out: the TEST block in beta/profile.js.
+- Code: beta/cover-poses.js, beta/profile.js, beta/start.js. Test: beta/tests/profile.mjs. Branch: beta-v6.32.1-new-poses. To go back: V6.32.0.
+
 ## V6.32.0 · Last Chorus
 - The dancing game does much less work, above all in the last part of a song. It looks and sounds the same.
 - The three built-in songs are recordings now. Before, a synthesizer made them live, note by note, during the whole song, on every quality setting: 8 % of a processor core at the start, 14 % in the last chorus (measured on a computer; now 1 to 2 %). The page itself has about a third less to work out in the last chorus. The recordings come from that same synthesizer, without loss. The first time a song is played it is loaded (about 9 MB, then it stays on the phone); until it is there the live one plays.

@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.31.0 · Her Key
+- Games menu: a new card, "Eve's Secret" (always with her own name). A heart-shaped lock in 3D with a key on a chain. "Unlock it": the key turns, the heart opens like a locket, inside is a note for you.
+- It is only there with characters whose own 18+ switch (Cast) is on. With everyone else, and always with Shibu, the menu is exactly as before.
+- It works in both layouts (all games on one screen, and your two latest sharing the big place) and in light and dark. New, it has the big place until you opened it once with her; then it is a small card.
+- "Go to her" closes the menu for now. Its scene comes later: window.__hubSecret = { open() }. Who gets the card is decided in one place, secretOn() in beta/game-hub.js.
+- Not tested: any phone.
+- Code: beta/game-hub.js, src/hub/secret.js (new), src/hub/objects.js. Test: beta/tests/game-hub.mjs. Branch: beta-v6.31.0-her-key. To go back: V6.30.0.
+
 ## V6.30.0 · Clear View
 - Text to Animation: as soon as a motion plays, the card folds into one slim bar and she has the whole screen; the buttons at the top step aside too. In the bar: stop or play, the motion's name, one back, one on, and the arrow that brings the card back.
 - By hand: swipe down on the top of the card to fold it, swipe up on the bar or tap the name to open it.

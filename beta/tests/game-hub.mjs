@@ -24,5 +24,11 @@ assert.deepEqual(arrange(all, L(['dance', 1], ['pool', 30])), ['dance', 'pool', 
 assert.deepEqual(arrange(all, L(['cards', 1], ['dance', 20]), [], true), ['cards', 'dance', 'pool', 'karaoke']);
 assert.deepEqual(arrange(all, L(['cards', 1]), ['karaoke'], true), ['cards', 'karaoke', 'pool', 'dance']);
 assert.deepEqual(arrange(['pool', 'dance', 'cards'], L(['karaoke', 1], ['cards', 40])), ['cards', 'pool', 'dance']);   // a game that isn't there doesn't count
+// her secret: first until you opened it once, behind your latest game when two share the big place, and never changing the order without it
+const six = [...all, 'secret'];
+assert.equal(arrange(six, L(['dance', 1]), ['karaoke', 'secret'])[0], 'secret');
+assert.deepEqual(arrange(six, L(['dance', 1]), []), ['dance', 'pool', 'cards', 'karaoke', 'secret']);
+assert.deepEqual(arrange(six, L(['cards', 1], ['dance', 20]), ['secret'], true), ['cards', 'dance', 'pool', 'karaoke', 'secret']);
+assert.deepEqual(arrange(six, L(['cards', 1]), ['secret'], true).slice(0, 2), ['cards', 'secret']);
 assert.deepEqual(addPlay(L(['pool', 1], ['dance', 2]), 'dance', now).map(p => p.id), ['dance', 'pool']);
 console.log('Game menu checks passed');

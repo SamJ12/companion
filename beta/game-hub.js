@@ -17,6 +17,10 @@
 
 import { read, record, write } from './keep.js?v=61205';
 const T_ = { Q: null, V: null, C: null };   // three's small math classes, once the objects are loaded
+// V6.31.0 HER SECRET: one more card, a heart-shaped lock you have the key to. It is only there with a character whose own 18+ switch
+// (Cast) is on; with everyone else the menu is exactly what it was, and the lock isn't even made. When it opens is decided in secretOn()
+// alone: a level or a relationship step goes there. What comes after "Go to her" plugs in here, until then the menu closes and you're with her:
+//   window.__hubSecret = { open() }
 const $ = (s, r = hub) => r.querySelector(s), $$ = (s, r = hub) => [...r.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,6 +98,9 @@ body.ghub :is(header,nav,#chips,#caption,#gplay,#wardbtn) *{animation-play-state
 .gh-facts em{font-style:normal;font-weight:500;color:var(--gi);font-variant-numeric:tabular-nums;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .gh-facts em small{font-size:14.5px;font-weight:400;color:var(--gs);margin-right:9px}
 .gh-row em{position:absolute;right:18px;top:50%;transform:translateY(-50%);display:flex;gap:5px}.gh-row em i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(30,24,60,.28)}.gh-row em i.on{background:#d80f2c;box-shadow:none}
+#ghub .gh-secret{background:radial-gradient(circle var(--or,160px) at var(--ox,50%) var(--oy,45%),rgba(255,92,146,.34),rgba(255,120,160,.1) 58%,transparent),linear-gradient(150deg,rgba(255,250,251,.95),rgba(255,232,239,.62) 62%,rgba(255,243,246,.8))}
+#ghub.night .gh-secret{background:radial-gradient(circle var(--or,160px) at var(--ox,50%) var(--oy,45%),rgba(255,70,130,.36),rgba(200,40,95,.12) 58%,transparent),linear-gradient(150deg,rgba(96,52,70,.66),rgba(40,24,33,.66) 58%,rgba(66,36,49,.66))}
+#ghub .gh-secret h3{right:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gh-sub{margin:5px 0 14px!important;font-size:15px;color:var(--gs)}
 .gh-tasks{margin:0!important;padding:3px 14px!important;border-radius:24px;background:var(--gf);list-style:none;transition:background .5s;text-align:left}
 .gh-tasks li{margin:0;padding:0}.gh-tasks li+li{box-shadow:0 -.5px var(--gl)}
@@ -170,11 +177,14 @@ export function addPlay(log, id, t = Date.now()) { return [{ id, t }, ...log.fil
 let session = false;   // have you played since the app started? Kept nowhere on purpose: a refresh brings everything back on one screen
 // The order of the games. two: your two latest share the big place
 export function arrange(ids, log, never = [], two = false) {
-  const past = [...new Set(log.map(p => p.id))].filter(id => ids.includes(id));
+  const past = [...new Set(log.map(p => p.id))].filter(id => ids.includes(id)); if (never.includes('secret')) never = ['secret'];   // her secret comes first, once
   const fresh = never.filter(id => !past.includes(id)), big = two ? [...new Set([...past, ...fresh, ...ids])].slice(0, 2) : [fresh[0] || past[0] || ids[0]];
   return [...big, ...ids.filter(id => !big.includes(id))];
 }
 
+const secretOn = () => { try { return window.__betaAdult?.() === true; } catch { return false; } };   // never with Shibu, see start.js
+const peeked = () => !!read('cmp_hub_secret_' + charId(), 0);   // have you opened hers before?
+const secretCard = who => ({ id: 'secret', kind: 5, name: who + (/s$/i.test(who) ? "'" : "'s") + ' Secret', cta: 'Unlock it', stats: [], lip: peeked() ? ['Yours', 'Only for you'] : ['New', 'She gave you the key'], facts: null, note: `You're the only one ${who} gave a key to.` });
 function games() {
   const who = charName(), mem = read('cmp_beta_together_' + charId(), {}), f = { you: 0, her: 0, ...JSON.parse(record('pool:v1:' + charId()) || '{}').frames }, n = f.you + f.her, p = poolLog(mem, n), B = read('cmp_rh_best', {}), c = cardsWon(mem), cl = cardsLog(mem), q = today();
   const L = songs().map(s => ({ ...s, b: bestOf(s.id, B) })), did = L.filter(s => s.b).sort((x, y) => RANK.indexOf(y.b.g) - RANK.indexOf(x.b.g) || y.b.s - x.b.s), top = did[0];
@@ -187,6 +197,7 @@ function games() {
     { id: 'cards', kind: 2, name: 'Mind Cards', cta: 'Play', stats: [[c.you, 'You'], [c.her, who]], lip: c.you + c.her ? [`${c.you} to ${c.her}`, c.you === c.her ? 'All even' : c.you > c.her ? "You're ahead" : `${who} is ahead`] : ['New', 'Your first game'],
       facts: cl.last ? [['Last game', cl.last.winner === 'you' || cl.last.winner === 'her' ? won(cl.last.winner) : 'A draw', `${cl.last.you} to ${cl.last.her}`], cl.best ? ['Your best score', plural(cl.best, 'point')] : ['Games played', mem.cardsEver || 1]] : mem.cardsEver ? [['Games played', mem.cardsEver]] : null, note: 'Guess her card with yes-or-no questions.' },
     karaoke(K, who),
+    secretOn() && secretCard(who),
     q && { id: 'quest', kind: 3, name: 'Today', today: q, stats: [], lip: [`${q.done} of ${q.tasks.length}`, 'Tasks done'], row: ["Today's tasks", q.all ? 'All done. See you tomorrow' : `${q.done} of ${q.tasks.length} done`] }
   ].filter(Boolean), by = id => all.find(g => g.id === id), ids = all.filter(g => g.id !== 'quest').map(g => g.id), log = plays(mem.events);
   swipes = session; const order = arrange(ids, log, ids.filter(id => by(id).lip[0] === 'New'), swipes);
@@ -208,14 +219,14 @@ function upgradeButton() {
 function refreshDot() {
   const q = today(), dot = btn?.querySelector('.gdot');
   if (dot) dot.hidden = !(q && !q.all);
-  const m = btn?.querySelector('.gtx .m'), t = 4 + !!q + ' to choose'; if (m && m.textContent !== t) m.textContent = t;
+  const m = btn?.querySelector('.gtx .m'), t = 4 + !!q + secretOn() + ' to choose'; if (m && m.textContent !== t) m.textContent = t;
 }
 
 /* ---------- springs: everything that moves, moves on one of these ---------- */
 const springs = [];
 class Spring {
   constructor(v, k = 170, z = 1) { this.v = this.to = v; this.d = 0; this.k = k; this.c = 2 * z * Math.sqrt(k); this.held = false; springs.push(this); }
-  step(h) { if (this.held) return; this.d += ((this.to - this.v) * this.k - this.d * this.c) * h; this.v += this.d * h; if (Math.abs(this.to - this.v) < 1e-4 && Math.abs(this.d) < 1e-3) { this.v = this.to; this.d = 0; } }
+  step(h) { if (this.held || !this.d && this.v === this.to) return; this.d += ((this.to - this.v) * this.k - this.d * this.c) * h; this.v += this.d * h; if (Math.abs(this.to - this.v) < 1e-4 && Math.abs(this.d) < 1e-3) { this.v = this.to; this.d = 0; } }
   set(v) { this.v = this.to = v; this.d = 0; this.held = false; }
 }
 const open = new Spring(0, 92, .9);     // 0 cards, 1 one game up close
@@ -226,7 +237,8 @@ const lookX = new Spring(0, 40, 1), lookY = new Spring(0, 40, 1); // the whole m
 const heart = new Spring(0, 26, .8);   // how full it is
 const fan = new Spring(1, 120, .55), flip = new Spring(0, 62, .82), glint = new Spring(0, 14, 1);
 const hero = new Spring(0, 130, .9), voice = new Spring(0, 30, 1);   // the big place's page, how loud the microphone is
-const O = [0, 1, 2, 3, 4].map(i => ({
+const sway = new Spring(0, 34, .16), rattle = new Spring(0, 420, .14), key = { v: 0, to: 0 };   // the lock: its key swings, its bow rattles, and how far it is open
+const O = [0, 1, 2, 3, 4, 5].map(i => ({
   i, enter: new Spring(0, 62 - i * 4, .88), press: new Spring(0, 260, .8), tx: new Spring(0, 170, .72), ty: new Spring(0, 170, .72), up: new Spring(0, 80, .86), z: new Spring(0, 150, .55), pulse: new Spring(1, 210, .38),
   it: null, q: null, w: null, free: 9, hold: false, R: 60
 }));
@@ -251,9 +263,9 @@ let swipes = false;   // two games share the big place. Decided as the menu open
 const bigs = () => swipes ? 2 : 1;
 function fill() {
   G = games();
-  $('#ghbacks').innerHTML = G.map((g, i) => `<button class="gh-card" data-i="${i}" aria-label="${esc(g.name)}">${g.row ? '' : `<h3>${esc(g.name)}</h3>`}${swipes && i < 2 ? `<span class="gh-two"><i${i ? '' : ' class="on"'}></i><i${i ? ' class="on"' : ''}></i></span>` : ''}</button>`).join('');
+  $('#ghbacks').innerHTML = G.map((g, i) => `<button class="gh-card${g.id === 'secret' ? ' gh-secret' : ''}" data-i="${i}" aria-label="${esc(g.name)}">${g.row ? '' : `<h3>${esc(g.name)}</h3>`}${swipes && i < 2 ? `<span class="gh-two"><i${i ? '' : ' class="on"'}></i><i${i ? ' class="on"' : ''}></i></span>` : ''}</button>`).join('');
   $('#ghlips').innerHTML = G.map((g, i) => g.row ? `<div class="gh-lip gh-row"><span><b>${esc(g.row[0])}</b><p>${esc(g.row[1])}</p></span><em>${g.today.tasks.map(t => `<i${t.done ? ' class="on"' : ''}></i>`).join('')}</em></div>` : `<div class="gh-lip"><div><span><b>${esc(g.lip[0])}</b><p>${esc(g.lip[1])}</p></span>${g.today ? `<em>${g.today.tasks.map(t => `<i${t.done ? ' class="on"' : ''}></i>`).join('')}</em>` : i < bigs() ? PLAY : ''}</div></div>`).join('');
-  $('#ghpanels').innerHTML = G.map((g, i) => g.today ? tasks(g, i) : `<section class="gh-panel" data-i="${i}" aria-label="${esc(g.name)}"><h2>${esc(g.name)}</h2><div class="gh-stats">${stats(g)}</div>${g.facts ? `<ul class="gh-facts">${g.facts.map(([a, b, small]) => `<li><span>${esc(a)}</span><em>${small ? `<small>${esc(small)}</small>` : ''}${esc(b)}</em></li>`).join('')}</ul>` : `<p class="gh-note">${esc(g.note)}</p>`}<button class="gh-cta"${g.soon ? ' data-soon' : ''}>${esc(g.cta)}</button></section>`).join('');
+  $('#ghpanels').innerHTML = G.map((g, i) => g.today ? tasks(g, i) : `<section class="gh-panel" data-i="${i}" aria-label="${esc(g.name)}"><h2>${esc(g.name)}</h2>${g.stats.length ? `<div class="gh-stats">${stats(g)}</div>` : '<div style="height:8px"></div>'}${g.facts ? `<ul class="gh-facts">${g.facts.map(([a, b, small]) => `<li><span>${esc(a)}</span><em>${small ? `<small>${esc(small)}</small>` : ''}${esc(b)}</em></li>`).join('')}</ul>` : `<p class="gh-note">${esc(g.note)}</p>`}<button class="gh-cta"${g.soon ? ' data-soon' : ''}>${esc(g.cta)}</button></section>`).join('');
   dotBox.innerHTML = G.map((g, i) => `<button data-i="${i}" aria-label="${esc(g.name)}"><i></i></button>`).join('');
   backs = $$('.gh-card'); lips = $$('.gh-lip'); panels = $$('.gh-panel'); dots = $$('.gh-dots i');
   const lv = (document.querySelector('#lv')?.textContent || '').trim(); $('.gh-lv').textContent = lv ? 'Level ' + lv : charName();
@@ -288,8 +300,8 @@ function layout() {
   const R0 = Math.min(big * .41, W * .27), R1 = Math.min(half * .36, (small - 118) * .5 + 16);
   slots.forEach((s, i) => {
     const k = G[i].kind;
-    s.o = i >= n + pairs * 2 ? [s.x + 48, s.y + s.h / 2, row * .33] : i < n ? k === 4 ? [s.x + s.w - Math.min(s.w * .34, R0 * 1.3), s.y + big * .48, Math.min(big * .52, W * .33)] : [s.x + s.w - R0 * 1.02 - 10, s.y + big * .43, R0]
-      : [s.x + half / 2, s.y + (pairs > 1 ? 42 : 46) + R1, R1 * [1, 1, 1.13, .92, 1.16][k]];
+    s.o = i >= n + pairs * 2 ? [s.x + 48, s.y + s.h / 2, row * .33] : i < n ? k === 5 ? [s.x + s.w - Math.min(big * .54, W * .3) - 4, s.y + big * .44, Math.min(big * .54, W * .3)] : k === 4 ? [s.x + s.w - Math.min(s.w * .34, R0 * 1.3), s.y + big * .48, Math.min(big * .52, W * .33)] : [s.x + s.w - R0 * 1.02 - 10, s.y + big * .43, R0]
+      : [s.x + half / 2, s.y + (pairs > 1 ? 42 : 46) + R1 + (k === 5 ? 5 : 0), R1 * [1, 1, 1.13, .92, 1.16, 1.1][k]];
   });
   slots.forEach((s, i) => glow(i, s.o));
   // each object gets the room its own words leave
@@ -298,15 +310,15 @@ function layout() {
 
 /* ---------- the 3D objects: loaded once, their graphics memory given back when a game starts ---------- */
 let lib = null, world = null, drop = 0;
-const load = () => lib ||= import('./hub/objects.js?v=6180').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
+const load = () => lib ||= import('./hub/objects.js?v=6310').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
 if (typeof window !== 'undefined') window.__hubObjects = load;   // the relationship page shows one of them up close (profile.js)
 async function wake() {
   clearTimeout(drop); const m = await load(); if (!m) return;
   if (!T_.Q) { T_.Q = m.Quaternion; T_.V = m.Vector3; T_.C = m.Color; tools(); }
-  if (world && world.lost()) sleep();
+  const want = G.some(g => g.kind === 5); if (world && (world.lost() || want && !world.items[5])) sleep();   // the lock is only made for those who have it
   if (!world) {
-    try { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); canvas.replaceWith(c); canvas = c; world = m.createWorld(c, [2, 1.5, 1][power.tier]); world.warm(); } catch (e) { console.warn('game menu 3D', e); world = null; return; }
-    O.forEach((o, i) => { o.it = world.items[i]; o.q ||= o.it.rest.clone(); o.w ||= new T_.V(); }); flip.set(0); fan.set(1);
+    try { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); canvas.replaceWith(c); canvas = c; world = m.createWorld(c, [2, 1.5, 1][power.tier], want); world.warm(); } catch (e) { console.warn('game menu 3D', e); world = null; return; }
+    O.forEach((o, i) => { o.it = world.items[i] || null; if (!o.it) return; o.q ||= o.it.rest.clone(); o.w ||= new T_.V(); }); flip.set(0); fan.set(1);
   }
   layout();
 }
@@ -342,7 +354,7 @@ const veil = () => { const on = show.to > 0; veilL.style.opacity = room.style.op
 const say = t => { $('.gh-sr').textContent = t; };
 async function openMenu(byKey) {
   if (hub.classList.contains('on') || document.body.matches('.game,.dance,.dancepick,.karaoke,.paged,.carded,.poolgo')) return;
-  after = null; const prev = was; fill(); was = G;
+  key.v = key.to = 0; after = null; const prev = was; fill(); was = G;
   isDark = sceneDark();
   hub.style.setProperty('--white', sceneDark() && document.querySelector('#scene')?.dataset.s === 'custom' ? .84 : .42);
   hub.classList.toggle('night', isDark); hub.classList.add('on'); hub.setAttribute('aria-hidden', 'false'); btn.setAttribute('aria-expanded', 'true');
@@ -420,11 +432,21 @@ function poke(i, hx = .3, hy = .1, f = 1) {
   if (o.i === 1) { o.w.y += 9 * f; o.z.d -= 260 * f; glint.d += 6; }
   if (o.i === 2) { if (o.it) flip.to = o.it.show(deck = (deck + 1) % 4); fan.d += 9 * f; o.w.y += hx * 5; o.w.x += -hy * 5; o.z.d += 300 * f; }
   if (o.i === 4) { voice.d += 9 * f; o.pulse.d += 1.6 * f; o.w.x += -hy * 6 * f; o.w.y += hx * 7 * f; o.w.z += (hx > 0 ? -2.4 : 2.4) * f; }
+  if (o.i === 5) { sway.d += (hx > 0 ? -3.4 : 3.4) * f; rattle.d += 26 * f; o.pulse.d += 1.7 * f; o.w.y += hx * 5 * f; o.w.x += -hy * 4 * f; }
   if (o.i === 3) { o.pulse.d += 4.2 * f; setTimeout(() => o.pulse.d += 3 * f, 170); o.w.y += hx * 3; }
 }
 /* ---------- starting a game: its object takes off, the menu clears, and you're in ---------- */
 let busy = false;
+// the key goes in, turns, the bow springs up and the heart opens. The second tap goes to her
+function words(i, name, note, cta) { const p = panels[i]; [[p.querySelector('h2'), name], [p.querySelector('.gh-note'), note], [p.querySelector('.gh-cta'), cta]].forEach(([e, v], k) => setTimeout(() => roll(e, v), k * 70)); }
+let turnOf = 0;
+function unlock(i) {
+  const o = O[5]; key.to = 1; o.free = 1.2; o.w?.set(0, 0, 0); write('cmp_hub_secret_' + charId(), 1); say('It opens'); const mine = ++turnOf; panels[i].querySelector('.gh-cta').dataset.soon = '';
+  [[620, () => { rattle.d += 9; }], [1130, () => { rattle.d += 14; o.pulse.d += .7; }], [1420, () => { rattle.d += 34; o.pulse.d += 2.2; o.z.d += 260; try { navigator.vibrate?.(12); } catch { } }], [1900, () => { if (!key.to) return; delete panels[i]?.querySelector('.gh-cta').dataset.soon; words(i, 'Only for you', '“I kept this for you. Don’t tell anyone.”', 'Go to her'); }]].forEach(([ms, f]) => setTimeout(() => { if (mine === turnOf && key.to && show.to) f(); }, calm.matches ? 0 : ms));
+}
+function lockUp(i) { if (!key.to) return; key.to = 0; turnOf++; const g = G[i], b = panels[i]?.querySelector('.gh-cta'); if (b) { delete b.dataset.soon; words(i, g.name, g.note, g.cta); const l = lips[i].querySelector('b'), p = lips[i].querySelector('p'); l.textContent = 'Yours'; p.textContent = 'Only for you'; } }
 function start(i) {
+  if (G[i].id === 'secret' && !busy) { if (!key.to) return unlock(i); if (key.v < .98) return; }
   if (busy) return; if (G[i].soon) { poke(i, .2, .1, 1); say('Karaoke is coming soon'); return; }   // the microphone answers, nothing opens
   busy = true; const g = G[i], o = O[g.kind];
   try { window.__voice?.unlock?.(); } catch { }   // inside your tap: iPhones only let sound start from one
@@ -438,6 +460,7 @@ function doTask(i, k) {
   busy = true; try { window.__voice?.unlock?.(); } catch { } poke(i, 0, 0, .6); setTimeout(() => closeMenu(() => launch({ id: t.go, hint: t.t, song: t.song })), calm.matches ? 0 : 260);
 }
 function launch(g) {
+  if (g.id === 'secret') { window.__hubSecret?.open?.(); return; }
   if (g.id === 'karaoke') { window.__hubKaraoke?.open?.(g.song); return; }
   if (g.id === 'talk') { const m = document.querySelector('#msg'); if (!m) return; const was = m.placeholder; if (g.hint) { m.placeholder = g.hint; m.addEventListener('blur', () => { if (m.placeholder === g.hint) m.placeholder = was; }, { once: true }); } m.focus(); return; }
   if (g.id === 'wardrobe') { document.querySelector('#wardbtn')?.click(); return; }
@@ -506,7 +529,7 @@ function touch() {
 let err, qa, qb, X, Y, Z, axisY, axisR, shL, shD;
 function tools() { const { Q, V, C } = T_; [err, qa, qb, qd] = [0, 0, 0, 0].map(() => new Q()); [ax, axisY, axisR] = [0, 0, 0].map(() => new V()); X = new V(1, 0, 0); Y = new V(0, 1, 0); Z = new V(0, 0, 1); shL = new C(0x1d1640); shD = new C(0); }
 function physics(h) {
-  for (const s of springs) s.step(h);
+  for (const s of springs) s.step(h); key.v = key.to > key.v ? Math.min(1, key.v + h / 2.6) : Math.max(0, key.v - h / 1.1);
   for (const o of O) {
     if (o.hold || !o.it) continue; o.free += h;
     if (o.it.spin) { // the mirror ball keeps turning on its own axis
@@ -548,12 +571,18 @@ function paint(t) {
 function objects(t, p, p1, d, lx, ly, still, front) {
   O[3].it.fill.value = clamp(heart.v); O[3].it.wave.value = t * 1.3 * still + heart.d * 2;
   O[2].it.pose(fan.v + O[2].press.v * .3 + p1 * .12, flip.v);
+  const si = G.findIndex(g => g.kind === 5);
+  if (si >= 0 && O[5].it) {   // it beats, like a heart: two soft thumps, and the light behind the keyhole with them
+    const me = clamp(1 - Math.abs(si - pos.v) * 1.6) * p1, b = t % 2.3, th = (Math.exp(-(((b - .2) / .09) ** 2)) + .65 * Math.exp(-(((b - .5) / .1) ** 2))) * still * (1 - key.v); if (key.to && (open.to < .5 || Math.round(pos.to) !== si)) lockUp(si);
+    O[5].beat = 1 + th * .022; O[5].it.pose(key.v, clamp(sway.v + O[5].w.y * -.03 + Math.sin(t * 1.25) * .035 * still, -.5, .5), rattle.v, .16 + th * .7 + clamp(Math.abs(rattle.v) * 2), t);
+    world.whisper(O[5].it, O[5].R, clamp(key.v * 3 - 2) * me, t * (still || .0001));
+  }
   const dg = G.findIndex(g => g.id === 'dance');
   O.forEach(o => {
-    const i = G.findIndex(g => g.kind === o.i), sh = o.it.shadow; if (i < 0) { o.it.g.visible = sh.visible = false; return; }
+    if (!o.it) return; const i = G.findIndex(g => g.kind === o.i), sh = o.it.shadow; if (i < 0) { o.it.g.visible = sh.visible = false; return; }
     const F = Fs[i], [sx, gy, gR] = slots[i].o, gx = sx + offX(i), k = i - pos.v, ak = Math.abs(k), near = 1 - clamp(ak), me = i === front, en = o.gone ? 1 : o.enter.v;   // the one that flew off for its game stays away: closing must not pull it back down
-    const fx = F.x + Math.sign(k) * (1 - Math.exp(-ak * 1.5)) * W * .66, fR = F.R * mix(.5, o.i === 2 ? 1.1 : o.i === 4 ? 1.2 : 1, ease(near)), arc = me ? Math.sin(p1 * Math.PI) : 0, bob = Math.sin(t * .9 + i * 1.7) * still;
-    let R = Math.max(1, mix(gR, fR, p) * (1 + o.press.v * .045) * o.pulse.v * mix(.6, 1, clamp(en, 0, 1.1)) * (me ? 1 : 1 - Math.sin(p1 * Math.PI) * .6));
+    const fx = F.x + Math.sign(k) * (1 - Math.exp(-ak * 1.5)) * W * (.66 + (si >= 0 && k ? ease(key.v) * .3 : 0)), fR = F.R * mix(.5, o.i === 2 ? 1.1 : o.i === 4 ? 1.2 : o.i === 5 ? 1.14 : 1, ease(near)), arc = me ? Math.sin(p1 * Math.PI) : 0, bob = Math.sin(t * .9 + i * 1.7) * still;
+    let R = Math.max(1, mix(gR, fR, p) * (1 + o.press.v * .045) * o.pulse.v * (o.beat || 1) * mix(.6, 1, clamp(en, 0, 1.1)) * (me ? 1 : 1 - Math.sin(p1 * Math.PI) * .6));
     let x = mix(gx, fx, p) + lx * mix(5, 9, p1) + o.tx.v * 5, y = mix(gy, F.y + (1 - near) * F.R * .1, p) + ly * mix(5, 7, p1) + o.ty.v * 5 + bob * mix(1.3, 3.2, p1) - arc * 12 + (1 - en) * mix(150, H * .8, p1) + o.up.v;
     let f = 0;
     if (fly.on) {   // a gentle curve to the badge; the object keeps its shape and only gets smaller, as if it moved away from you
@@ -581,7 +610,7 @@ function objects(t, p, p1, d, lx, ly, still, front) {
 function step(dt, t) {
   if (fly.on && (fly.t += dt) > fly.end) return closed();
   if (calm.matches) for (const s of springs) if (!s.held) s.set(s.to); const n = Math.max(1, Math.ceil(dt / .004)); for (let k = 0; k < n; k++) physics(dt / n); if (slots.length) paint(t); }
-const still = () => !P && !fly.on && springs.every(s => !s.held && Math.abs(s.to - s.v) < .002 && Math.abs(s.d) < .01) && O.every(o => !o.w || o.w.lengthSq() < .02);
+const still = () => !P && key.v === key.to && !fly.on && springs.every(s => !s.held && Math.abs(s.to - s.v) < .002 && Math.abs(s.d) < .01) && O.every(o => !o.w || o.w.lengthSq() < .02);
 function frame(ms) {
   raf = requestAnimationFrame(frame); const t = ms / 1000;
   // nothing is moving but the slow floating: 30 pictures a second are plenty, and the phone stays cool

@@ -4,8 +4,9 @@
 import * as T from 'three';
 export { Vector3, Quaternion, Color } from 'three';
 export { createOne } from './path-objects.js';
+import { secret } from './secret.js';
 
-export function createWorld(canvas, most = 2) {
+export function createWorld(canvas, most = 2, lock = false) {
   const V = (x, y, z) => new T.Vector3(x, y, z);
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0, 0);
@@ -116,9 +117,10 @@ export function createWorld(canvas, most = 2) {
     return { g, M, head: V(0, hy, 0), loud: v => { core.emissiveIntensity = .1 + v * 3.2; }, rest: new T.Quaternion().setFromEuler(new T.Euler(.5, -.12, -.62)) };
   }
 
-  const items = [ball(), disco(), cards(), heart(), mic()];
+  const items = [ball(), disco(), cards(), heart(), mic()]; if (lock) items.push(secret({ phys, env, tex, board }));
   // soft shadow under each object
   const blob = tex(board(128, 128, c => { const r = c.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.62)'); r.addColorStop(.7, 'rgba(255,255,255,.14)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); }));
+  if (items[5]) items[5].glow.map = blob;
   for (const it of items) { it.shadow = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: blob, color: 0x1d1640, transparent: true, depthWrite: false, toneMapped: false })); it.shadow.renderOrder = -2; scene.add(it.shadow, it.g); }
   // light the mirror ball throws around the room
   const N = 110, dots = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, toneMapped: false }), N), dirs = [], mtx = new T.Matrix4(), v = V(0, 0, 0);
@@ -137,9 +139,15 @@ export function createWorld(canvas, most = 2) {
     v.copy(it.head).applyQuaternion(it.g.quaternion).multiplyScalar(R).add(it.g.position);
     rings.forEach((m, i) => { const k = (t * .42 + i / 4) % 1, on = m.visible = power > .01 && it.g.visible; if (!on) return; m.position.set(v.x, v.y, it.g.position.z - R * .9); m.scale.setScalar(R * (.5 + k * 1.75)); m.material.opacity = power * (1 - k) ** 1.5 * Math.min(1, k * 6) * (dark ? .6 : .5); m.material.color.set(dark ? 0xff7a45 : 0xff6a33); });
   }
+  // little hearts that rise out of the open lock
+  const loveTex = lock && tex(board(64, 64, c => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(32, 56); c.bezierCurveTo(-8, 30, 8, 4, 32, 20); c.bezierCurveTo(56, 4, 72, 30, 32, 56); c.fill(); }));
+  const loves = Array.from({ length: lock ? 9 : 0 }, () => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: loveTex, color: 0xff4f86, transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = 3; scene.add(m); return m; });
+  function whisper(it, R, power, t) {
+    loves.forEach((m, i) => { const k = (t * (.2 + i % 3 * .035) + i * .37) % 1, on = m.visible = power > .01 && it.g.visible; if (!on) return; const p = it.g.position; m.position.set(p.x + R * (.3 + Math.sin(i * 2.4) * .75 + Math.sin(t * 1.3 + i) * .07), p.y + R * (-.35 + k * 1.75), p.z + R * (i % 2 ? .75 : -.6)); m.rotation.z = Math.sin(t + i * 1.7) * .35; m.scale.setScalar(R * (.03 + i % 4 * .014) * Math.min(1, k * 5)); m.material.opacity = power * Math.min(1, k * 5) * (1 - k) ** .8; });
+  }
   let W = 1, H = 1;
   return {
-    items, throwLight, hum, renderer,
+    items, throwLight, hum, whisper, renderer,
     size(w, h) { W = w; H = h; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, most)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.position.z = h / 2 / Math.tan(camera.fov * Math.PI / 360); camera.updateProjectionMatrix(); },
     // x, y in screen pixels
     put(it, x, y, z, R) { it.g.position.set(x - W / 2, H / 2 - y, z); it.g.scale.setScalar(R); },
@@ -147,7 +155,7 @@ export function createWorld(canvas, most = 2) {
     draw() { renderer.render(scene, camera); },
     sharp(n) { most = n; },
     // everything drawn once, out of sight: the graphics chip prepares it before the first animation, not during it
-    warm() { renderer.setSize(8, 8, false); camera.position.z = 100; camera.updateProjectionMatrix(); for (const it of items) { it.g.visible = it.shadow.visible = true; it.g.position.set(0, 0, 0); } dots.visible = true; rings.forEach(m => { m.visible = true; }); renderer.compile(scene, camera); renderer.render(scene, camera); },
+    warm() { renderer.setSize(8, 8, false); camera.position.z = 100; camera.updateProjectionMatrix(); for (const it of items) { it.g.visible = it.shadow.visible = true; it.g.position.set(0, 0, 0); } dots.visible = true; rings.forEach(m => { m.visible = true; }); loves.forEach(m => { m.visible = true; }); renderer.compile(scene, camera); renderer.render(scene, camera); },
     lost: () => renderer.getContext().isContextLost(),
     // give the graphics memory back (a game needs it)
     dispose() { scene.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const t of Object.values(m)) if (t?.isTexture) t.dispose(); m.dispose(); } o.isInstancedMesh && o.dispose(); }); keep.forEach(k => k.dispose()); renderer.dispose(); renderer.forceContextLoss(); }

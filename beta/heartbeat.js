@@ -127,7 +127,7 @@ export function makeHeartbeat(k) {
   // her bones, as the engine names them
   function begin(floorY) {
     build(); const h = A.vrm.humanoid; N = {}; bones = []; for (const b of ALL) { const n = h.getNormalizedBoneNode(b); if (!n) continue; N[b] = n; const f = /^(left|right)(Index|Middle|Ring|Little)/.exec(b); bones.push({ b, n, curl: f ? (f[1] === 'left' ? -1 : 1) * CURL[f[2]] : 0, was: new Q(), now: new Q() }); }
-    floor = floorY; box.hidden = false; clearTimeout(held); held = 0; G = newGame(); t = 0; rate = 1; jolt = 9; live = false; show = null; edit = -1; mode = ''; rest = new Map(); thick = 0; moves?.close(); to(stage(0)); fade = shot = 1; box.classList.remove('won', 'on', 'edit'); say(''); paint(0); run?.cancel(); tint?.cancel(); run = null; W = 0; burst?.hide(); room.flare?.(0); lib().then(() => { if (N && !burst && k.A.kit) try { burst = hearts(A.kit, A.scene); } catch (err) { console.warn('Hearts', err); } });
+    floor = floorY; box.hidden = false; clearTimeout(held); held = 0; G = newGame(); t = 0; rate = 1; jolt = 9; live = false; show = null; edit = -1; mode = ''; rest = new Map(); thick = 0; moves?.close(); to(stage(0)); fade = shot = 1; box.classList.remove('won', 'on', 'edit'); say(''); paint(0); run?.cancel(); tint?.cancel(); run = null; W = 0; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); lib().then(() => { if (N && !burst && k.A.kit) try { burst = hearts(A.kit, A.scene); } catch (err) { console.warn('Hearts', err); } });
     return bones.map(b => b.n);
   }
   function go() { if (!N) return; live = true; box.classList.add('on'); start(); say('Tap when the bar is red'); }
@@ -193,6 +193,6 @@ export function makeHeartbeat(k) {
     v.set(pos(i, k, 0), pos(i, k, 1), pos(i, k, 2)); if (tail) v.lerp(aim.set(pos(i2, k2, 0), pos(i2, k2, 1), pos(i2, k2, 2)), tail); lay.setFromAxisAngle(AX[1], -c.yaw); if (c.upright) lay.multiply(q.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2));
     q.set(lay.x * s, lay.y, lay.z * s, lay.w); N.hips.quaternion.premultiply(q); v.x -= c.mx; v.z -= c.mz; if (c.upright) v.y -= 1; v.applyQuaternion(lay); hips.set(at.x + v.x * u, v.y * u, at.z + v.z * u);
   }
-  function end() { if (!N) return; N = null; burst?.hide(); room.flare?.(0); edit = -1; mode = ''; moves?.close(); live = false; clearTimeout(held); held = 0; run?.cancel(); tint?.cancel(); run = null; if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
+  function end() { if (!N) return; N = null; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); edit = -1; mode = ''; moves?.close(); live = false; clearTimeout(held); held = 0; run?.cancel(); tint?.cancel(); run = null; if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
   return { load: fetchOwn, refresh() { if (N) { to(stage(0)); fade = shot = 1; } }, begin, go, frame, end, tap, get game() { return G; }, get run() { return run; } };
 }

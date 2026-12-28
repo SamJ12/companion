@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.39.2 · Morning
+- Heartbeat has an ending. After the last hit the room holds its breath, then the heart beats: a wave runs through the silk of the bed, the red gives way to morning light behind it, and rose petals fly up, hang in the air and fall. The eyes open.
+- Then the camera turns slowly to the window and your eyes close from above and below. Again and Done come on the black.
+- Nothing is laid over the picture: the bed itself moves, and the room's own light changes. For people who ask their phone for less motion the camera stays where it is.
+- Tried in a browser with an adult test character and with Shibu. Not tested: a phone.
+- Code: beta/petals.js (new), beta/red-room.js (`alive`), beta/heartbeat.js (`ending`), beta/scenes.js. Branch: beta-v6.39.2-hearts. To go back: V6.39.1.
+
 ## V6.39.1 · Clear View
 - "Animations" in Heartbeat no longer covers the picture. The stages are at the top; at the bottom there is one slider, for the one thing you are changing, with − and + for exact steps, and a thin bar. While you move something, everything but that slider disappears; while you turn the camera, everything does.
 - The chain beside A1 to A4: on, what you change in one stage changes in all four; off, only in this one. On at first for the character, off for the camera, and remembered.

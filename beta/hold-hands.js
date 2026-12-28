@@ -1,0 +1,198 @@
+// V6.34.0 Hold Hands (TEST): take her left or right hand and pull. Only her hands can be held; a drag anywhere else still turns the camera,
+// and a short tap on a hand is still a tap.
+// - One more layer on her pose, after her animation, gestures and stance and before body contact (start.js calls frame()). So she goes on
+//   talking and gesturing with the rest of her body, and contact still keeps the held arm out of her body.
+// - No physics engine: her hand is a weight on two springs, your finger and her own muscles. How strong her muscles are is up to her (feel()):
+//   someone who knows you well comes along and leans in; a stranger, or anyone angry, soon holds back; a yank startles everyone.
+// - Her feet stay exactly where her animation has them. Hips shift, knees give way, the back follows: she never sways from the floor.
+// - Nothing is measured from Shibu: every length is taken from the character's own arm and legs.
+// - While no hand is held it costs nothing: frame() returns at once.
+export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+export const smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
+export const ease = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
+
+// What she makes of it. pull: how far your finger is from where her hand would be, in arm lengths. speed: of your finger, in arm lengths a second.
+export const fresh = () => ({ trust: 0, resist: 0, startle: 0, strain: 0 });
+export function feel(m, { held, pull, speed, close, angry = 0 }, dt) {
+  const calm = held && speed < 1.6;
+  m.startle = held && speed > 2.1 ? Math.min(1, m.startle + dt * (speed - 1.2) * 6) : ease(m.startle, 0, 1.5, dt);
+  m.trust = held ? clamp(m.trust + dt * (calm ? .25 + .45 * close : 0) - dt * m.startle * 2.2) : ease(m.trust, 0, 1.2, dt);
+  const give = (.16 + .34 * close + .22 * m.trust * (.4 + .6 * close)) * (1 - .5 * angry);   // how far she lets you go before she holds back
+  const want = held ? clamp(smooth((pull - give) / .45) * (1 - .35 * close) + .55 * m.startle + .3 * angry * smooth(pull / .2)) : 0;
+  m.resist = ease(m.resist, want, 6, dt);
+  m.strain = held && pull > .8 + .35 * close ? m.strain + dt : 0;
+  return m;
+}
+// One moment of the hand: h and v are place and speed on one axis, t your finger, a where her muscles want it
+export const muscle = (resist, startle) => 26 + 330 * resist + 160 * startle;
+export function spring(h, v, t, a, kf, kh, dt) { const c = 1.35 * Math.sqrt(kf + kh); v += ((t - h) * kf + (a - h) * kh - c * v) * dt; return [h + v * dt, v]; }
+
+let S = null, press = null, swallow = 0, M = null, warned = false;
+const off = /[?&]nohold/.test(typeof location === 'undefined' ? '' : location.search);
+const busy = /(^| )(dancepick|dance|songon|kara-on|paged|fp-on)( |$)/;
+const may = a => !!a?.vrm && !!a.mixer && a.animActive && !a.paused && !a.performing && !a.kickCam && !a.kissCam && !(a.kissing > .01) && !a.studioDraft && !a.previewMood && !a.labFace && !a.card &&
+  !window.__poseEdit?.on && !window.__poolOn && !window.__fp?.on && !window.__covered && !busy.test(document.body.className);
+
+function memory(a) {   // everything is made once and used again
+  if (M?.vrm === a.vrm) return M;
+  const V = a.gaze.position.constructor, Q = a.vrm.scene.quaternion.constructor, X = a.vrm.scene.matrix.constructor, H = a.vrm.humanoid, v = () => new V(), q = () => new Q();
+  M = { vrm: a.vrm, v: Array.from({ length: 26 }, v), q: Array.from({ length: 14 }, q), x: [new X(), new X()], up: new V(0, 1, 0), hips: v(), moved: false, arms: {}, legs: [] };
+  for (const side of ['left', 'right']) {
+    const [u, e, w] = ['UpperArm', 'LowerArm', 'Hand'].map(n => a.bones[side + n]), [t, k, f] = ['UpperLeg', 'LowerLeg', 'Foot'].map(n => a.bones[side + n]);
+    if (u && e && w) {
+      const fingers = [];
+      for (const n of ['Index', 'Middle', 'Ring', 'Little']) ['Proximal', 'Intermediate', 'Distal'].forEach((p, i) => {
+        const b = H.getNormalizedBoneNode(side + n + p), next = i < 2 && H.getNormalizedBoneNode(side + n + ['Intermediate', 'Distal'][i]); if (!b) return;
+        const d = next ? next.position.clone().normalize() : fingers.at(-1)?.d; if (!d) return;
+        fingers.push({ b, d, own: !(side + n + p in a.bones), was: q(), curl: new Q().setFromAxisAngle(d.clone().cross(new V(0, -1, 0)).normalize(), [.55, .75, .4][i]) });   // toward the palm
+      });
+      M.arms[side] = { u, e, w, fingers, knuckle: H.getNormalizedBoneNode(side + 'MiddleProximal') };
+    }
+    if (t && k && f) M.legs.push({ u: t, e: k, w: f, at: v(), rot: q() });
+  }
+  return M;
+}
+const place = (b, out) => out.setFromMatrixPosition(b.matrixWorld);
+// Turn a bone by a rotation given in the room; its children come along
+function turn(m, b, r) { const p = m.q[12], i = m.q[13]; b.parent.getWorldQuaternion(p); i.copy(p).invert(); b.quaternion.premultiply(p).premultiply(r).premultiply(i).normalize(); }
+function frameOf(m, out, dir, n) { const z = m.v[24].crossVectors(dir, n); return out.setFromRotationMatrix(m.x[0].makeBasis(dir, n, z)); }
+
+// Upper arm and forearm (or thigh and shin) reach for a point. The joint in the middle keeps bending the way it bends now.
+// If the point is where the hand already is, nothing changes.
+function reach(m, L, to, hint, lean) {
+  const [s, e, w, ray, pole, d0, d1, n0, n1, e1, w1] = m.v, [r, f0, f1, r2] = m.q;
+  place(L.u, s); place(L.e, e); place(L.w, w); const A = s.distanceTo(e), B = e.distanceTo(w);
+  ray.subVectors(to, s); const far = ray.length(), d = clamp(far, Math.abs(A - B) + .02 * A, (A + B) * .998); ray.multiplyScalar(1 / Math.max(far, 1e-6));
+  d0.subVectors(e, s).multiplyScalar(1 / A); pole.copy(d0).addScaledVector(hint, lean); pole.addScaledVector(ray, -pole.dot(ray)); if (pole.lengthSq() < 1e-8) return; pole.normalize();
+  const along = (A * A + d * d - B * B) / (2 * d), high = Math.sqrt(Math.max(0, A * A - along * along));
+  e1.copy(s).addScaledVector(ray, along).addScaledVector(pole, high); d1.subVectors(e1, s).normalize();
+  // the elbow is a hinge: the upper arm turns around itself too, so the forearm still folds the right way
+  w1.subVectors(w, e).multiplyScalar(1 / B); n0.crossVectors(d0, w1); const bend = n0.length(); r.setFromUnitVectors(d0, d1);
+  if (bend > .03 && high > 1e-5) { n0.multiplyScalar(1 / bend); n1.crossVectors(pole, ray).normalize(); if (n1.lengthSq() > .5) { if (n0.dot(m.v[11].copy(n1).applyQuaternion(f0.copy(r).invert())) < 0) n1.negate(); n1.addScaledVector(d1, -n1.dot(d1)).normalize(); frameOf(m, f0, d0, n0); frameOf(m, f1, d1, n1); f1.multiply(f0.invert()); r.slerp(f1, smooth(bend * 3)); } }
+  turn(m, L.u, r); L.u.updateWorldMatrix(false, true);
+  place(L.e, e); place(L.w, w); d0.subVectors(w, e).normalize(); d1.copy(s).addScaledVector(ray, d).sub(e).normalize();
+  turn(m, L.e, r2.setFromUnitVectors(d0, d1)); L.e.updateWorldMatrix(false, true);
+}
+
+// ---------- your finger ----------
+const mine = (a, x, y) => {   // is a hand under the finger, and which one? Measured on the screen, from where she was drawn last
+  const m = memory(a), [p, k, c] = m.v, W = innerWidth, H = innerHeight; let best = null, near = 1e9;
+  a.camera.getWorldDirection(c); const body = place(a.bones.hips, p).sub(a.camera.position).dot(c);
+  for (const side in m.arms) {
+    const L = m.arms[side]; place(L.w, p); if (L.knuckle) place(L.knuckle, k); else k.copy(p); k.lerp(p, -.35);   // to the middle of her fingers
+    if (p.clone().sub(a.camera.position).dot(c) > body + .1 * m.arms[side].u.position.length() + .12) continue;   // behind her back
+    p.project(a.camera); k.project(a.camera); const px = (p.x + 1) / 2 * W, py = (1 - p.y) / 2 * H, dx = (k.x + 1) / 2 * W - px, dy = (1 - k.y) / 2 * H - py, len = dx * dx + dy * dy;
+    const t = len ? clamp(((x - px) * dx + (y - py) * dy) / len) : 0, d = Math.hypot(x - px - dx * t, y - py - dy * t);
+    if (d < Math.max(24, Math.sqrt(len) * .6) && d < near) { near = d; best = side; }
+  }
+  return best;
+};
+function take(side, e) {
+  const a = window.__av, m = memory(a), L = m.arms[side], V = m.hips.constructor, Q = m.q[0].constructor;
+  if (S && S.side !== side) S = null;   // the other hand was still on its way back
+  const again = S; place(L.w, m.v[0]);
+  S = again || { side, m: fresh(), h: m.v[0].clone(), v: new V(), calm: new V(), wrist: new Q(), lean: 0, leanV: 0, dir: new V(1, 0, 0), sit: 0, sitV: 0, w: 1, grip: 0, look: 0, age: 0, n: 0, first: true };
+  Object.assign(S, { a, vrm: a.vrm, id: e.pointerId, held: true, w: 1, first: S.first, t0: performance.now(), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, look: 1, speed: 0,
+    normal: new V(), at: S.h.clone(), from: new V(), to: S.h.clone(), last: S.h.clone() });
+  a.camera.getWorldDirection(S.normal); aim(a, S.x0, S.y0, S.from);
+}
+// where on the sheet through her hand, facing you, the finger points
+function aim(a, x, y, out) {
+  const c = a.camera, d = M.v[23]; out.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, .5).unproject(c); d.copy(out).sub(c.position).normalize();
+  return out.copy(c.position).addScaledVector(d, M.v[22].copy(S.at).sub(c.position).dot(S.normal) / Math.max(.05, d.dot(S.normal)));
+}
+function letGo() { if (S) { S.held = false; if (performance.now() - S.t0 > 260 || S.moved) swallow = performance.now(); } }
+
+if (typeof window !== 'undefined' && window.addEventListener && !off) {
+  const on = (n, f) => window.addEventListener(n, f, { capture: true });
+  on('pointerdown', e => {
+    if (S?.held || !e.isPrimary || e.button > 0 || e.target?.id !== 'stage') return;
+    try { const a = window.__av; if (!may(a)) return; const side = mine(a, e.clientX, e.clientY); if (!side) return; take(side, e); press = e.pointerId; a.activity?.(); } catch (x) { oops(x); }
+  });
+  // the engine never hears about this finger moving, so the camera stays where it is
+  on('pointermove', e => { if (press !== e.pointerId) return; e.stopImmediatePropagation(); if (!S) return; S.x = e.clientX; S.y = e.clientY; if (Math.hypot(S.x - S.x0, S.y - S.y0) > 9) S.moved = true; });
+  for (const n of ['pointerup', 'pointercancel']) on(n, e => { if (press !== e.pointerId) return; if (S?.held) letGo(); else swallow = performance.now(); press = null; });   // also when her hand slipped out earlier: until then this finger does nothing else
+  on('click', e => { if (swallow && performance.now() - swallow < 400 && e.target?.id === 'stage') { e.stopImmediatePropagation(); e.preventDefault(); } swallow = 0; });   // letting go isn't a tap
+  window.addEventListener('blur', () => { if (S?.held) letGo(); press = null; });
+}
+function oops(e) { if (!warned) console.warn('hold hands', e); warned = true; S = null; press = null; }
+
+// ---------- once per picture ----------
+// Before her animation moves on: hips and fingers back to where the other layers left them (the engine puts back the rest itself)
+export function undo() {
+  if (!M?.moved) return; M.moved = false; try { M.bodyHips.position.copy(M.hips); for (const s in M.arms) for (const f of M.arms[s].fingers) if (f.own && f.set) { f.b.quaternion.copy(f.was); f.set = false; } } catch { }
+}
+export function frame(a, dt) {
+  if (!S) return;
+  if (S.vrm !== a.vrm || !(dt > 0)) { if (S.vrm !== a.vrm) { S = null; press = null; } return; }
+  try { work(a, Math.min(dt, .05)); } catch (e) { undo(); oops(e); }
+}
+function work(a, dt) {
+  const s = S, m = memory(a), L = m.arms[s.side], v = m.v, q = m.q, hips = a.bones.hips; s.age += dt;
+  if (s.held && !may(a)) { letGo(); s.quick = true; }   // a dance, a kiss or a scene begins: she needs her hand back
+  hips.updateWorldMatrix(true, true);
+  m.bodyHips = hips; m.hips.copy(hips.position); m.moved = true;
+  for (const g of m.legs) { place(g.w, g.at); g.w.getWorldQuaternion(g.rot); }
+
+  // 1. what your finger wants, and what she makes of it
+  const arm = place(L.u, v[12]).distanceTo(place(L.e, v[13])) + v[13].distanceTo(place(L.w, v[14])), rest = v[15].copy(v[14]);
+  if (s.held) {
+    aim(a, s.x, s.y, v[16]); s.to.copy(s.at).add(v[16]).sub(s.from);
+    v[17].subVectors(s.to, s.at); s.to.addScaledVector(s.normal, -Math.min(.22 * arm, .3 * v[17].length()));   // a little toward you, so the arm comes around her body, not through it
+    s.speed = ease(s.speed, s.to.distanceTo(s.last) / arm / dt, 16, dt); s.last.copy(s.to);
+  }
+  const close = clamp(((window.__bond?.stage || 1) - 1) / 6), angry = clamp(a.emoW?.angry || 0);
+  if (s.first) { s.first = false; s.calm.subVectors(rest, v[12]); s.wrist.copy(L.w.quaternion); s.h.copy(rest); }
+  s.calm.lerp(v[18].subVectors(rest, v[12]), 1 - Math.exp(-(s.held ? .7 : 6) * dt));   // a held hand doesn't join in every gesture
+  const home = v[19].copy(v[12]).add(s.calm), pull = v[16].subVectors(s.to, home), size = pull.length() / arm;
+  feel(s.m, { held: s.held, pull: size, speed: s.speed, close, angry }, dt);
+  if (s.held && s.m.strain > .55) { letGo(); s.slipped = 1; }   // too far for too long: her hand slips out
+
+  // 2. her back and hips: a few springs. With you when she likes it, against you when she doesn't, always a little along with the tug itself
+  const flat = v[17].copy(pull).setY(0), side = flat.length() / arm;
+  if (s.held && side > .03) s.dir.lerp(flat.normalize(), 1 - Math.exp(-7 * dt)).setY(0).normalize();
+  const go = s.held ? smooth(side / .6) : 0, R = s.m.resist, T = s.m.trust;
+  const lean = go * (.05 + (.05 + .12 * close) * T * (1 - R) - .15 * R) - .05 * s.m.startle, sit = go * (.35 * T * (1 - R) - .75 * R);
+  const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n, kf = s.held ? 240 : 0, kh = s.held ? muscle(R, s.m.startle) : 95;
+  for (let i = 0; i < n; i++) {
+    [s.lean, s.leanV] = spring(s.lean, s.leanV, 0, lean, 0, 60, h); [s.sit, s.sitV] = spring(s.sit, s.sitV, 0, sit, 0, 42, h);
+    for (const k of ['x', 'y', 'z']) [s.h[k], s.v[k]] = spring(s.h[k], s.v[k], s.to[k], home[k], kf, kh, h);
+  }
+  s.w = s.held ? 1 : ease(s.w, 0, s.quick ? 12 : 3.4, dt);
+  s.grip = ease(s.grip, s.held ? .45 + .4 * T * close + .15 * R : 0, 7, dt); s.look = ease(s.look, s.held && (s.age < 1.4 || R > .5) ? 1 : .0, 3.5, dt); s.slipped = ease(s.slipped || 0, 0, 1.5, dt);
+  if (!s.held && s.w < .004 && Math.abs(s.lean) + Math.abs(s.leanV) + Math.abs(s.sit) + Math.abs(s.sitV) < .004) { S = null; return; }
+
+  // 3. hips shift and sink, feet stay
+  const move = v[18].copy(s.dir).multiplyScalar(s.sit * .13 * arm); move.y = -Math.abs(s.sit) * .035 * arm - .02 * arm * Math.max(0, R) * go;
+  hips.parent.getWorldQuaternion(q[4]).invert(); const scale = hips.parent.getWorldScale(v[20]).x || 1;
+  hips.position.add(move.applyQuaternion(q[4]).multiplyScalar(1 / scale)); hips.updateWorldMatrix(false, true);
+  for (const g of m.legs) {   // knees point where the toes point
+    reach(m, g, g.at, v[21].set(0, 0, a.S || 1).applyQuaternion(g.rot), .15 * Math.min(1, Math.abs(s.sit) * 3));
+    g.w.quaternion.copy(q[4].copy(g.e.getWorldQuaternion(q[5])).invert().multiply(g.rot)); g.w.updateWorldMatrix(false, true);
+  }
+  // 4. the back bends toward your hand and turns a little with it; the neck takes half of it back, so she keeps looking at you
+  const axis = v[21].crossVectors(m.up, s.dir).normalize(), back = [a.bones.spine, a.bones.chest, a.bones.upperChest].filter(Boolean), twist = clamp(s.lean * 1.4, -.2, .2);
+  q[6].setFromAxisAngle(axis, s.lean / (back.length || 1));
+  const out = v[20].subVectors(place(L.u, v[13]), place(hips, v[14])).setY(0), spin = Math.sign(m.up.dot(v[14].crossVectors(out, s.dir))) || 0; q[7].setFromAxisAngle(m.up, twist * spin * .6 / (back.length || 1));
+  for (const b of back) { turn(m, b, q[6]); b.updateWorldMatrix(false, false); turn(m, b, q[7]); b.updateWorldMatrix(false, false); }
+  if (a.bones.neck) turn(m, a.bones.neck, q[6].setFromAxisAngle(axis, -s.lean * .5));
+  back[0]?.updateWorldMatrix(false, true);
+
+  // 5. the arm: from where her own animation has it now, to where the pull has it
+  place(L.w, v[14]); place(L.u, v[13]); const to = v[16].copy(v[14]).lerp(s.h, s.w); v[17].subVectors(to, v[13]).clampLength(0, arm * .985); to.copy(v[13]).add(v[17]);
+  const changed = smooth(to.distanceTo(v[14]) / arm / .4); v[21].set(0, -1, 0).addScaledVector(s.normal, .35);
+  s.wrist.slerp(L.w.quaternion, 1 - Math.exp(-(s.held ? .7 : 6) * dt));
+  reach(m, L, to, v[21], .45 * changed); L.w.quaternion.slerp(s.wrist, s.w);
+  if (s.grip > .01) for (const f of L.fingers) { if (f.own) { f.was.copy(f.b.quaternion); f.set = true; } f.b.quaternion.slerp(f.curl, s.grip * .8); }
+  hips.updateWorldMatrix(false, true); s.n++;
+  if (s.held) a.nextMomentAt = Math.max(a.nextMomentAt || 0, performance.now() / 1000 + 4);   // no yawning in the middle of it
+}
+// Her face: on top of what she already feels
+export function face(a, b) {
+  if (!S) return; const m = S.m, close = clamp(((window.__bond?.stage || 1) - 1) / 6), w = S.held ? 1 : S.w, add = (n, v) => { if (v > .001) b[n] = Math.min(1, (b[n] || 0) + v); };
+  if (a.has('surprised')) add('surprised', .55 * Math.max(m.startle, S.slipped || 0)); else add('oh', .3 * m.startle);
+  add('angry', .5 * m.resist * (1 - .6 * close) * w); add('happy', .4 * m.trust * close * (1 - m.resist) * w);
+}
+// Her eyes: down to your hand when you take it, then back to you
+export function gaze(a) { if (S && S.look > .01) a.gaze.position.lerp(S.h, S.look * .55); }
+if (typeof window !== 'undefined') window.__hold = { undo, frame, face, gaze, get state() { return S; }, off };

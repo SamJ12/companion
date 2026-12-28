@@ -16,6 +16,7 @@ import * as motion from './performance.js?v=6210';
 import './blow-kiss.js?v=61204';
 import './kiss-sync.js?v=61204';
 import './playful-no.js?v=6330';
+import './hold-hands.js?v=6340';
 import { connect } from './keep.js?v=61205';
 import './daily.js?v=61331';
 import './game-hub.js?v=6311';
@@ -343,7 +344,7 @@ async function launch() {
     'this.headY=this.bones.head.getWorldPosition(new D).y,betaContact.prepare(this)');
   replace('this.clips[a.name]=new Ti(a.name,a.duration,l)',
     'betaBody.normalizeTracks(l),a.name==="idle_yawn"&&window.__yawn?.(l,b=>n.getNormalizedBoneNode(b)?.name+".quaternion",r),this.clips[a.name]=new Ti(a.name,a.duration,l)');
-  replace('this.mixer.update(e),this.cleanQ=', 'window.__karaoke?.undo?.(),window.__fp?.undo(),betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
+  replace('this.mixer.update(e),this.cleanQ=', 'window.__hold?.undo(),window.__karaoke?.undo?.(),window.__fp?.undo(),betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
   // Keep the pinned rig's coordinate transforms and neck/head split.
   // Compute one continuous camera correction after every animation layer.
   replace('t.getWorldQuaternion(c);let f=l.clone().invert()',
@@ -360,9 +361,9 @@ async function launch() {
   replace('this.emotion=e,this.intensity=t,!this.clips','this.emotion=e,this.intensity=t,this.flow||!this.clips');
   replace('if(u>.01){let b=this.mouth','if(!this.flow&&u>.01){let b=this.mouth');
   replace('this.planNextMoment(4,9),this._idleTick()', 'this.planNextMoment(4,9),this.flow&&(this.talkTarget||this.listenTarget)||this._idleTick()');
-  replace('this._lookAtYou(e);let f=n.expressionManager','betaStance.update(this,e),betaMotion.animate(this,e,o),betaBody.update(this,e),betaContact.update(this,e),this._lookAtYou(e),window.__karaoke?.frame(e),window.__fp?.frame(e);let f=n.expressionManager');
-  replace('this.blinkT-=e,this.blinkT<=0','betaMotion.expression(this,b),this.blinkT-=e,this.blinkT<=0');
-  replace('this.gazeOff&&this.gaze.position.add(this.gazeOff)','betaMotion.gaze(this),betaBody.gaze(this),this.gazeOff&&this.gaze.position.add(this.gazeOff)');
+  replace('this._lookAtYou(e);let f=n.expressionManager','betaStance.update(this,e),betaMotion.animate(this,e,o),betaBody.update(this,e),window.__hold?.frame(this,e),betaContact.update(this,e),this._lookAtYou(e),window.__karaoke?.frame(e),window.__fp?.frame(e);let f=n.expressionManager');
+  replace('this.blinkT-=e,this.blinkT<=0','betaMotion.expression(this,b),window.__hold?.face(this,b),this.blinkT-=e,this.blinkT<=0');
+  replace('this.gazeOff&&this.gaze.position.add(this.gazeOff)','betaMotion.gaze(this),betaBody.gaze(this),this.gazeOff&&this.gaze.position.add(this.gazeOff),window.__hold?.gaze(this)');
   replace('this.renderer.render(this.scene,this.camera)}setQuality','window.__covered?(this.scene.updateMatrixWorld(),this.q&&(this.q.n=0,this.q.good=0,this.q.t0=performance.now())):betaMotion.draw(this,(cam=this.camera)=>this.renderer.render(this.scene,cam))}setQuality');
   const begin = code.indexOf('var Sn=(i,e)=>new Promise');
   const end = code.indexOf(';De.store=',begin);
@@ -496,7 +497,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.33.1 · Steady Aim';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.34.0 · Hold Hands';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

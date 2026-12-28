@@ -6,6 +6,15 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.34.0 · Hold Hands (TEST)
+- Take her left or right hand with your finger and pull. Pull gently and she comes along and leans in; pull hard and she holds back; yank it and she is startled; pull much too far and her hand slips out. Let go and she returns to what she was doing.
+- How far she comes along depends on how well you know each other. A stranger holds back early, someone close leans in. Anger makes her hold back sooner.
+- Her feet stay where they are: her hips shift, her knees give way and her back follows. She goes on talking and moving with the rest of her body.
+- Only her hands. A drag anywhere else still turns the camera, a short tap on a hand is still a tap. Off during dances, karaoke, pool, scenes and big moves.
+- Not in it yet: words about it, taking a step when you pull far, holding both hands at once.
+- Tested in a browser with Shibu. Not tested: Sam's own characters, any phone. With `?nohold` in the address it is off.
+- Code: beta/hold-hands.js, beta/start.js. Test: beta/tests/hold-hands.mjs. Branch: beta-v6.34.0-hold-hands. To go back: V6.33.1.
+
 ## V6.33.1 · Steady Aim
 - Pool: the moment you touch the cue to pull it, the aim is locked until you let go. Before, a thumb that slipped sideways or up turned the shot, and the last soft bit of your aiming could still arrive during the pull.
 - To aim, swipe anywhere on the table left of the cue, or tap a ball, as before. Sliding back up still cancels the shot.

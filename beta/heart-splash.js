@@ -7,7 +7,7 @@
 // The body's own textures are never touched, so it works with every character, and nothing has to be cleaned up.
 const N = 640, G = 9.8, CELL = .06, REACH = .034, HIP = 90, PI = Math.PI;   // HIP: centimetres on the sliders for one hip height
 export const BONES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'];
-export const COLORS = { red: ['Red', '#c4101c', [.50, .006, .014]], gold: ['Gold', '#f0a818', [.90, .42, .012]], green: ['Green', '#52b52a', [.10, .44, .025]] };
+export const COLORS = { red: ['Red', '#c4101c', [.50, .006, .014]], white: ['White', '#ffffff', [.86, .87, .90]], cream: ['Off-white', '#f1e3c6', [.80, .67, .46]], pink: ['Pink', '#ff6fa3', [.90, .15, .33]] };
 export const MAX = 4, rnd = (a, b) => a + Math.random() * (b - a), lim = (x, a, b, d = a) => Number.isFinite(+x) && x !== null ? Math.min(b, Math.max(a, +x)) : d;
 // ---------- One splash, as it is kept. The numbers are those of "Movie hit"
 export const movieHit = () => ({ bone: 'chest', p: [0, .1, .12], from: [.4, 1.1, -.4], force: 4.2, amount: 120, size: 1, flow: .5, spread: 20, color: 'red' });

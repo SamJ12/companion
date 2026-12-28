@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.40.1 · Soft Colours
+- Splash: the colours are red, white, off-white and pink. Gold and green are gone; a splash kept in one of them turns red.
+- With four splashes the row of buttons no longer runs out of the picture.
+- Not tested on a phone. Code: beta/heart-splash.js, heart-moves.js. Branch: beta-v6.40.1-soft-colours. To go back: V6.40.0.
+
 ## V6.40.0 · Movie Hit
 - Heartbeat and Heartbeat 2: cartoon blood that Sam places himself. In "Animations" there is a new tab, Splash: a tap on the body says where it hits, the white ball where it is thrown from. It plays again and again meanwhile. Force, amount, drop size, how long it flows, spread, three colours, up to four splashes a stage.
 - In the game every good tap throws a little, more the fuller the heart. The tap that fills the heart throws all of it. It stays on the body, runs, and the morning at the end washes it away.

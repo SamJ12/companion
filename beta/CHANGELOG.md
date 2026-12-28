@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.34.7 · Smaller Sway (TEST)
+- V6.34.4 again, with 40 % less movement when you push her body.
+- Out: the shoulder push of V6.34.5 (her shoulder bone stuck out) and the test button of V6.34.6.
+- Hands, head and fist as they were.
+- Looked at in a browser with Shibu. Not tested: Sam's own characters, any phone.
+- Code: beta/hold-sway.js. Branch: beta-v6.34.7-smaller-sway. To go back: V6.34.4.
+
 ## V6.34.6 · Shoulder Switch (TEST)
 - A button on the right of the main screen: "Shoulders on / off". It switches the shoulders from body scans (V6.28.14 and later), and only those, to see whether they make her shoulder bone stick out. Kept per character. The hips and everything else stay as they are.
 - It is only there for characters that have this feature: marked 18+, not Shibu, and Body shape on in the studio.

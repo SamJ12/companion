@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.37.1 · Golf Bar
+- Heartbeat: the bar with the jumping yellow zone is gone. Now it is the power bar of golf games: it fills from green to red and empties again; tap it while it is red, from 80 %. No words, numbers or outlines.
+- Three stages with three hits each. The red always stays in the same place, only the bar gets faster with every hit. A miss goes back to the first hit of the stage you are in, never to an earlier stage.
+- Not final: the look will be worked on. Not tested on a phone. Code: beta/heartbeat.js. Branch: beta-v6.37.1-golf-bar. To go back: V6.37.0.
+
 ## V6.37.0 · Heartbeat (first version)
 - The first playable scene. After "Grab and throw" your eyes open again: the character lies on the bed and the heart is stopping. Also on its own: Animation test, Play "Heartbeat".
 - A light runs up and down a bar. Press the heart while it is in the gold. Three stages, A1, A2, A3, each a loop of 6 seconds; three hits in a row lead on, every hit makes the animation and the light faster. A miss drops you to the first speed of the same stage. After A3: back to life.

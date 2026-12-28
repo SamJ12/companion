@@ -82,15 +82,15 @@ export function mount(A) {
 
 
   const usual = () => { if (room?.usual) { A.scene.environment = room.usual; room.usual = null; } };
-  const SOFT = { lamp: 1.5, edge: 1.1, back: .5, sides: .22, env: .34, sky: .35, all: .10 }, to = [0, 1]; let aimed = false, lift = 1.35;
+  const SOFT = { lamp: 1.5, edge: 1.1, back: .5, sides: .22, env: .34, sky: .35, all: .10 }, to = [0, 1]; let aimed = false, lift = 1.35, flare = 0, shine = 0;   // flare: the window burns brighter or darker for a while; shine: the lamp on her does (heartbeat.js)
   function studio(cam, set, s, w, R) {
     const e = cam.position; let x = e.x - at0[0], z = e.z - at0[1]; const d = Math.hypot(x, z); if (d > .15) { const k = aimed ? .12 : 1; aimed = true; to[0] += (x / d - to[0]) * k; to[1] += (z / d - to[1]) * k; }
     const at = (n, side, y, front) => { const q = A[n]; q.position.set(at0[0] + to[0] * front + to[1] * side, y, at0[1] + to[1] * front - to[0] * side); if (!q.isSpotLight) { q.target.position.set(at0[0], 0, at0[1]); q.target.updateMatrixWorld(); } q.updateMatrixWorld(); }, a = R ? 1 : 1.15;
-    set('heroFill', SOFT.lamp * a * w, [1, .66, .52]); at('heroFill', .85, lift, 2.2);   // the big lamp beside the lens
+    set('heroFill', SOFT.lamp * a * w * Math.max(.12, 1 + shine), [1, .66, .52]); at('heroFill', .85, lift, 2.2);   // the big lamp beside the lens
     set('rim', SOFT.edge * w, [1, .16, .12]); at('rim', -1.3, 1.5, -2.1);                // the red outline, from behind
     set('key', SOFT.back * s, [1, .20, .14]);                                            // the window: only a glow now, and her shadow on the floor
     A.heroK1.intensity *= SOFT.sides; A.heroK2.intensity *= SOFT.sides;
-    set('hemi', SOFT.sky * w, [1, .62, .52]); A.hemi.groundColor.setRGB(.75, .22, .18); set('amb', SOFT.all * w, [1, .5, .42]);
+    set('hemi', SOFT.sky * w * Math.max(.2, 1 + .7 * Math.min(0, shine)), [1, .62, .52]); A.hemi.groundColor.setRGB(.75, .22, .18); set('amb', SOFT.all * w, [1, .5, .42]);
   }
   // Right before the engine draws: the window takes the place of the usual lights
   function light(gl, scene, cam) {
@@ -106,7 +106,7 @@ export function mount(A) {
     if (R && room.env) { if (scene.environment !== room.env) { room.usual = scene.environment; scene.environment = room.env; } }
     if (away) studio(cam, set, s, w, R);
     if (A.stageSpot) A.stageSpot.intensity = 0; A.faceFill.value = 0; scene.environmentIntensity = R && room.env ? .15 * w + .68 * s : .02; gl.toneMappingExposure = 1; if (A.keyArtU) { A.keyArtU.cRim.value = .45 * w; A.keyArtU.cRimL.value.setRGB(1, .12, .08); A.keyArtU.cRimR.value.setRGB(1, .12, .08); }
-    if (away) { if (R) { usual(); scene.environmentIntensity = SOFT.env * w; } if (A.keyArtU) A.keyArtU.cRim.value = .25 * w; }
+    if (away) { if (R) { usual(); scene.environmentIntensity = SOFT.env * w * Math.max(.2, 1 + .7 * Math.min(0, shine)); } if (A.keyArtU) A.keyArtU.cRim.value = .25 * w; }
     if (A.floor) { A.floor.visible = !!A.key.castShadow; A.floor.material.opacity = .86 * s; } room.drawn.value = A.key.castShadow ? 0 : 1;
   }
   let cam0 = null; const deep = on => { const c = A.key.shadow?.camera; if (!c) return; if (on && !cam0) { cam0 = [c.left, c.right, c.top, c.bottom, c.far]; [c.left, c.right, c.top, c.bottom, c.far] = [-1.3, 1.3, 2.1, -1.5, 11]; } else if (!on && cam0) { [c.left, c.right, c.top, c.bottom, c.far] = cam0; cam0 = null; } else return; c.updateProjectionMatrix(); };   // her shadow is long in here
@@ -116,7 +116,7 @@ export function mount(A) {
     // first the window glows up out of the dark, then its light reaches the floor. After that it breathes, and now and then something passes outside
     const pass = calm.matches ? 0 : sm(0, 1.6, T % 19 - 12) * (1 - sm(2.2, 4.4, T % 19 - 12)), breath = calm.matches ? 1 : .95 + .05 * Math.sin(T * .55); lamp[1] = sm(.6, 3.2, P) * breath * (1 - .45 * pass); lamp[0] = sm(1.8, 5, P) * breath * (1 - .72 * pass);
     const dim = document.getElementById('stagedim'); if (dim) dim.style.opacity = sm(0, .45, P).toFixed(3); if (A.bd?.meshes) for (const m of A.bd.meshes) m.visible = P < .45;
-    const go = calm.matches || P < 6 ? -1 : (T % 14 - 5) / 3.2; lamp[3].x = clamp(go); lamp[3].k = go > 0 && go < 1 ? Math.sin(go * PI) ** 2 : 0; const u = room.u; u.lamp.value[0] = lamp[0]; u.lamp.value[1] = lamp[1]; u.on.value = sm(.35, .5, P); u.time.value = T; room.du.lit.value = .6 * lamp[0]; room.du.px.value = A.renderer.domElement.height / (2 * Math.tan(A.camera.fov * PI / 360));
+    const go = calm.matches || P < 6 ? -1 : (T % 14 - 5) / 3.2; lamp[3].x = clamp(go); lamp[3].k = go > 0 && go < 1 ? Math.sin(go * PI) ** 2 : 0; const u = room.u; u.lamp.value[0] = lamp[0] * (1 + flare); u.lamp.value[1] = lamp[1] * (1 + .7 * flare); u.on.value = sm(.35, .5, P); u.time.value = T; room.du.lit.value = .6 * lamp[0]; room.du.px.value = A.renderer.domElement.height / (2 * Math.tan(A.camera.fov * PI / 360));
   }
   function start() {
     if (!P) { base = snap(); homes = Object.fromEntries(Object.keys(PLACES).map(k => [k, A[k]?.position.clone()])); homes.rim_ = [A.keyArtU?.cRimL.value.clone(), A.keyArtU?.cRimR.value.clone()]; homes.floor_ = A.floor?.visible; tone = document.documentElement.dataset.tone; A.scene.onBeforeRender = light; T = 0; }
@@ -133,6 +133,6 @@ export function mount(A) {
   // For scenes: into the room at once, behind a black screen, and out again (or stay, if it was on before)
   async function enter() { want = true; room ||= await (loading ||= build()); if (!want) return; start(); P = Math.max(P, 5); }
   function follow(x, z, high = 1.35) { away = true; lift = high; at0[0] = x; at0[1] = z; }
-  function leave(stay) { away = aimed = false; at0[0] = at0[1] = 0; for (const n in PLACES) if (A[n]?.target && !A[n].isSpotLight) { A[n].target.position.set(0, 0, 0); A[n].target.updateMatrixWorld(); } if (!stay) { want = false; if (P) P = .001; } }
-  return { get on() { return want; }, get at() { return P; }, lamp, enter, follow, leave };
+  function leave(stay) { away = aimed = false; flare = shine = 0; at0[0] = at0[1] = 0; for (const n in PLACES) if (A[n]?.target && !A[n].isSpotLight) { A[n].target.position.set(0, 0, 0); A[n].target.updateMatrixWorld(); } if (!stay) { want = false; if (P) P = .001; } }
+  return { get on() { return want; }, get at() { return P; }, lamp, enter, follow, leave, flare(v, l = 0) { flare = Math.max(-.95, v); shine = l; } };
 }

@@ -11,7 +11,7 @@
 import { records } from './storage.js?v=535';
 import { readFbx, titleOf } from './fbx-motion.js?v=6290';
 export const SLOTS = ['a1', 'a2', 'a3', 'a4'];
-const API = 'https://api.github.com/repos/SamJ12/companion', BRANCH = 'main', DIR = 'beta/scenes/heart/', KEYDB = 'settings/heartkey', PI = Math.PI;
+const API = 'https://api.github.com/repos/SamJ12/companion', BRANCH = 'main', KEYDB = 'settings/heartkey', PI = Math.PI;
 const oops = m => Object.assign(Error(m), { friendly: true }), i4 = x => Math.round(x * 1e4);
 
 // ---------- One movement: frames of whole numbers (/ 1e4), as in the other scenes. q: four per bone and frame, p: her hips in hip heights
@@ -45,17 +45,19 @@ export function moveCam(c, dx, dy, high) {   // what you touch stays under your 
 
 // ---------- What there is
 const put = (k, v) => records('readwrite', s => v === undefined ? s.delete(k) : s.put(v, k)), get = k => records('readonly', s => s.get(k)).catch(() => null);
-let list = null, seen = null, index = {}, loading = null;
+let list = null, seen = null, index = {}, loading = null, home = 'heart';
+// V6.39.12: every level of Heartbeat has its own four animations, places and cameras, in its own folder: beta/scenes/heart, heart2, ...
+export function level(n) { const h = n > 1 ? 'heart' + n : 'heart'; if (h === home) return; home = h; list = seen = loading = null; index = {}; }
 async function one(name, ok) {   // the one on this phone, unless what was saved from here has arrived in the app
-  const own = await get('heart/' + name); if (own && !(own.saved && index[name] >= own.saved) && ok(own.m)) return { m: own.m, trial: true, saved: own.saved || 0 };
-  if (own) put('heart/' + name).catch(() => { }); if (!index[name]) return null;
-  try { const r = await fetch(new URL('./scenes/heart/' + name + '.json?v=' + index[name], import.meta.url)), m = r.ok && await r.json(); return ok(m) ? { m, trial: false, saved: index[name] } : null; } catch { return null; }
+  const own = await get(home + '/' + name); if (own && !(own.saved && index[name] >= own.saved) && ok(own.m)) return { m: own.m, trial: true, saved: own.saved || 0 };
+  if (own) put(home + '/' + name).catch(() => { }); if (!index[name]) return null;
+  try { const r = await fetch(new URL('./scenes/' + home + '/' + name + '.json?v=' + index[name], import.meta.url)), m = r.ok && await r.json(); return ok(m) ? { m, trial: false, saved: index[name] } : null; } catch { return null; }
 }
 export function load() {   // -> for every slot { m, trial, saved } or null
-  return loading ||= (async () => {
-    try { const r = await fetch(new URL('./scenes/heart/index.json', import.meta.url), { cache: 'no-cache' }); if (r.ok) index = await r.json(); } catch { }
-    [list, seen] = await Promise.all([Promise.all(SLOTS.map(s => one(s, sound))), Promise.all(SLOTS.map(s => one(s + 'v', m => !!m?.place)))]);
-    seen = seen.map((x, i) => x ? { ...x, m: cleanView(x.m) } : { m: cleanView({ place: list[i]?.m.place }), trial: false, saved: 0 }); return list;
+  const h = home; return loading ||= (async () => {
+    let ix = {}; try { const r = await fetch(new URL('./scenes/' + h + '/index.json', import.meta.url), { cache: 'no-cache' }); if (r.ok) ix = await r.json(); } catch { }
+    if (h !== home) return load(); index = ix; const [l, e] = await Promise.all([Promise.all(SLOTS.map(s => one(s, sound))), Promise.all(SLOTS.map(s => one(s + 'v', m => !!m?.place)))]);
+    if (h !== home) return load(); list = l; seen = e; seen = seen.map((x, i) => x ? { ...x, m: cleanView(x.m) } : { m: cleanView({ place: list[i]?.m.place }), trial: false, saved: 0 }); return list;
   })();
 }
 export const views = () => seen.map(x => x.m);
@@ -63,9 +65,9 @@ export async function add(i, file) {
   const { clip, cut } = await readFbx(file, 'heart'), m = pack(clip, titleOf(file.name)); if (!sound(m)) throw oops('The movement in this file could not be read.');
   list[i] = { m, trial: true, saved: 0 }; if (!link.body) Object.assign(seen[i].m.place, plain().place); let kept = true; try { await keep(i); await keepView(i); } catch { kept = false; } return !kept ? 'No space left to keep it on this phone.' : cut ? 'It is long: the first 59 seconds are used.' : '';
 }
-const keep = i => put('heart/' + SLOTS[i], { m: list[i].m, saved: list[i].saved }), holdView = i => put('heart/' + SLOTS[i] + 'v', { m: seen[i].m, saved: seen[i].saved });
+const keep = i => put(home + '/' + SLOTS[i], { m: list[i].m, saved: list[i].saved }), holdView = i => put(home + '/' + SLOTS[i] + 'v', { m: seen[i].m, saved: seen[i].saved });
 export const keepView = i => { seen[i].trial = true; seen[i].saved = 0; return holdView(i); };
-export async function drop(i) { await put('heart/' + SLOTS[i]); list[i] = await one(SLOTS[i], sound); }
+export async function drop(i) { await put(home + '/' + SLOTS[i]); list[i] = await one(SLOTS[i], sound); }
 const fresh = a => a.map((x, i) => x?.trial && !x.saved ? i : -1).filter(i => i >= 0);
 
 // ---------- Into the app
@@ -83,11 +85,11 @@ export async function push(files, token, message, call = fetch) {   // files: { 
   }
 }
 export async function save(token) {
-  const stamp = Date.now(), files = {}, mine = fresh(list), eyes = fresh(seen); if (!mine.length && !eyes.length) throw oops('Everything is saved already.');
+  const h = home, DIR = 'beta/scenes/' + h + '/', list_ = list, seen_ = seen, stamp = Date.now(), files = {}, mine = fresh(list), eyes = fresh(seen); if (!mine.length && !eyes.length) throw oops('Everything is saved already.');
   const r = await fetch(`${API}/contents/${DIR}index.json?ref=${BRANCH}`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json', Authorization: 'Bearer ' + token } }); if (r.status === 401) throw Object.assign(oops('GitHub says this key is wrong or expired.'), { key: true }); if (!r.ok) throw oops('GitHub could not be read. Try again.');
-  const now = await r.json(); for (const [which, a, end] of [[mine, list, ''], [eyes, seen, 'v']]) for (const i of which) { now[SLOTS[i] + end] = stamp; files[DIR + SLOTS[i] + end + '.json'] = JSON.stringify(a[i].m); } files[DIR + 'index.json'] = JSON.stringify(now) + '\n';
-  await push(files, token, 'Heartbeat from the app: ' + [...mine.map(i => SLOTS[i].toUpperCase() + ' ' + list[i].m.name), ...eyes.map(i => SLOTS[i].toUpperCase() + ' place and camera')].join(', '));
-  for (const i of mine) { list[i].saved = stamp; keep(i).catch(() => { }); } for (const i of eyes) { seen[i].saved = stamp; holdView(i).catch(() => { }); }
+  const now = await r.json(); for (const [which, a, end] of [[mine, list_, ''], [eyes, seen_, 'v']]) for (const i of which) { now[SLOTS[i] + end] = stamp; files[DIR + SLOTS[i] + end + '.json'] = JSON.stringify(a[i].m); } files[DIR + 'index.json'] = JSON.stringify(now) + '\n';
+  await push(files, token, 'Heartbeat' + h.replace('heart', h === 'heart' ? '' : ' ') + ' from the app: ' + [...mine.map(i => SLOTS[i].toUpperCase() + ' ' + list_[i].m.name), ...eyes.map(i => SLOTS[i].toUpperCase() + ' place and camera')].join(', '));
+  if (h !== home) return; for (const i of mine) { list[i].saved = stamp; keep(i).catch(() => { }); } for (const i of eyes) { seen[i].saved = stamp; holdView(i).catch(() => { }); }
 }
 
 // ---------- The tools. V6.39.1 Clear View: they lie round the picture, not over it: the stages on top, below one slider for the one thing you are

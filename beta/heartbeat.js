@@ -16,15 +16,15 @@
 // Own animations, places and cameras are only for characters marked 18+ in the Cast, never for the built-in Shibu: the same rule as everywhere
 // (hip-shape.js). A free camera round somebody on a bed is not for a schoolgirl. With everyone else: the placeholders, the scripted camera, no button.
 import { makeGrip } from './scene-grip.js?v=63911';
-let moves = null, hearts = null, makeSwell = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911')]); makeSwell = w.makeSwell; grown = h.adult; hearts = b.makePetals; moves = m; } };
-export const LOOP = 6, GOOD = 10, BAD = 5, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)
+let moves = null, hearts = null, makeSwell = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w] = await Promise.all([import('./heart-moves.js?v=63912'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911')]); makeSwell = w.makeSwell; grown = h.adult; hearts = b.makePetals; moves = m; } };
+export const LOOP = 6, GOOD = 10, BAD = 5, LAST_GOOD = 20, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
 // ---------- The rules, without any picture (tests/heartbeat.mjs)
 export const newGame = () => ({ stage: 0, full: 0, won: false });                   // full: percent
 export function press(g, hit) {   // -> 'hit' | 'stage' | 'won' | 'miss'
   if (g.won) return 'won'; if (!hit) { g.full = Math.max(0, g.full - BAD); return 'miss'; }
-  g.full = Math.min(100, g.full + GOOD); if (g.full < 100) return 'hit'; if (g.stage === STAGES.length - 1) { g.won = true; return 'won'; } g.stage++; g.full = 0; return 'stage';
+  g.full = Math.min(100, g.full + (g.stage === 3 ? LAST_GOOD : GOOD)); if (g.full < 100) return 'hit'; if (g.stage === STAGES.length - 1) { g.won = true; return 'won'; } g.stage++; g.full = 0; return 'stage';
 }
 export const speed = g => g.stage === 3 ? 1 : 1 + .15 * g.stage + .10 * g.full / 100;   // of the animation: 1 to 1.1, 1.15 to 1.25, 1.3 to 1.4, and 1
 
@@ -86,6 +86,7 @@ export function makeHeartbeat(k) {
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(n, ev => { const f = faults.get(ev.pointerId); faults.delete(ev.pointerId); if (n === 'pointerup' && f && live && performance.now() - f.t < 250) { slip = f.t; lost(); } if (grip.id === ev.pointerId) grip.up(ev.pointerId); }); addEventListener('blur', () => grip.up());
     addEventListener('resize', () => { if (N) swell?.place(); });
   }
+  let level = 1;   // Heartbeat, Heartbeat 2, ...: the same game with its own animations and cameras (heart-moves.js)
   const grip = makeGrip({ A, V, Q }); const faults = new Map(); let slip = -1e9;
   const $ = s => box.querySelector(s);
   const say = text => { $('.say').textContent = text; };   // for screen readers only: the bar speaks for itself
@@ -107,7 +108,7 @@ export function makeHeartbeat(k) {
   function to(s) { show = s; fade = 0; for (const b of bones) b.was.copy(b.now); wasHips.copy(nowHips); p = 0; swing(); }
   const swing = () => { shot = 0; eye1.copy(eye0); look1.copy(look0); lens1 = lens; tip1 = tip; };   // the camera glides from where it is to where it has to be
   const stage = i => ({ name: STAGES[i].name, beats: STAGES[i].beats, pose: STAGES[i].pose, clip: own[i], i }), LAST = { ...BACK, i: 3, clip: null };
-  const fetchOwn = async () => { own = [null, null, null, null]; views = []; try { await lib(); box.classList.toggle('grown', grown()); if (!grown()) return; own = (await moves.load()).map(l => l && moves.ready(l.m)); views = moves.views(); } catch { } };
+  const fetchOwn = async () => { own = [null, null, null, null]; views = []; const n = level; try { await lib(); box.classList.toggle('grown', grown()); if (!grown()) return; moves.level(n); const l = await moves.load(); if (n !== level) return; own = l.map(l => l && moves.ready(l.m)); views = moves.views(); } catch { } };
   // "Animations": the game stands still, the chosen stage goes round, and the card of heart-moves.js is open. `mode`: 'body' looks from above and
   // is never saved, 'cam' is the picture of the game
   async function change() {
@@ -188,5 +189,5 @@ export function makeHeartbeat(k) {
     q.set(lay.x * s, lay.y, lay.z * s, lay.w); N.hips.quaternion.premultiply(q); v.x -= c.mx; v.z -= c.mz; if (c.upright) v.y -= 1; v.applyQuaternion(lay); hips.set(at.x + v.x * u, v.y * u, at.z + v.z * u);
   }
   function end() { if (!N) return; N = null; grip.reset(); burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); edit = -1; mode = ''; moves?.close(); live = false; quit(); if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
-  return { load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches, k.song, k.kick); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; } }, begin, go, frame, end, tap, touch: (id, x, y) => !!N && edit < 0 && !closing && box.classList.contains('on') && grown() && grip.down(N, id, x, y), grip, get game() { return G; }, get swell() { return swell; } };
+  return { set level(n) { if (n !== level) { level = n; own = [null, null, null, null]; views = []; } }, get level() { return level; }, load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches, k.song, k.kick); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; } }, begin, go, frame, end, tap, touch: (id, x, y) => !!N && edit < 0 && !closing && box.classList.contains('on') && grown() && grip.down(N, id, x, y), grip, get game() { return G; }, get swell() { return swell; } };
 }

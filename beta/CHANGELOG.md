@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.39.12 · Heartbeat 2
+- New button "Heartbeat 2" in the menu: the same game with its own four animations, places and cameras, and all the same tools. Saved apart from the first one.
+- A4 fills with 5 good taps instead of 10.
+- Not tested. Code: beta/heart-moves.js (level), heartbeat.js, scenes.js, beta/scenes/heart2. Branch: beta-v6.39.12-heartbeat-2. To go back: V6.39.11.
+
 ## V6.39.11 · Free View
 - Heartbeat: your view can be moved from anywhere on the screen, also while another finger taps the heart. The head, arms and legs take only fingers that are really on them.
 - Moving the view never costs water: a wrong tap counts only when the finger is off again quickly without having moved.

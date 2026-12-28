@@ -2,10 +2,12 @@
 // the room and lands on the body. He sets both ends himself, in the card "Animations" under Splash (heart-moves.js): a pointer shows them.
 //   When: once, with the tap that fills the heart in A4 (V6.40.3, Sam). It stays while you look at each other, then the morning washes it away.
 //   Where: `from` is a place in the room, in hip heights from the point on the mattress. The hit is a bone and a place on it, so it stays on a moving body.
-// How it stays light: where a drop lands is worked out ONCE, when it is thrown, against a few thousand points of the skin. From then on a drop is a formula in the
-// vertex shader: flight, splat and run. Nothing is calculated per picture but the clock and 20 bone matrices, and it is one draw call. No drops: no work at all.
+// V6.40.4 On the Skin: a drop lands on the real triangle it meets, and keeps that point of the skin with its own bones and weights (fingers too), so it goes
+// wherever the skin goes. The points of the skin only tell which triangles are worth asking. Bed and pillows are read from the bed itself (bedMap).
+// How it stays light: where a drop lands is worked out ONCE, when it is thrown. From then on a drop is a formula in the
+// vertex shader: flight, splat and run. Nothing is calculated per picture but the clock and the matrices of the bones that carry drops, and it is one draw call. No drops: no work at all.
 // The body's own textures are never touched, so it works with every character, and nothing has to be cleaned up.
-const N = 640, G = 9.8, CELL = .06, REACH = .034, HIP = 90, PI = Math.PI;   // HIP: centimetres on the sliders for one hip height
+const N = 640, G = 9.8, CELL = .06, REACH = .04, SLOTS = 56, ROUND = [.14, .14, .14, .14, .055, .085, .07, .07, .042, .042, .034, .034, .011, .011, .075, .075, .05, .05, .04, .04], HIP = 90, PI = Math.PI;   // ROUND: how round the body is at each of BONES, in metres. HIP: centimetres on the sliders for one hip height
 export const BONES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'];
 export const COLORS = { red: ['Red', '#c4101c', [.50, .006, .014]], white: ['White', '#ffffff', [.86, .87, .90]], cream: ['Off-white', '#f1e3c6', [.80, .67, .46]], pink: ['Pink', '#ff6fa3', [.90, .15, .33]] };
 export const MAX = 4, rnd = (a, b) => a + Math.random() * (b - a), lim = (x, a, b, d = a) => Number.isFinite(+x) && x !== null ? Math.min(b, Math.max(a, +x)) : d;
@@ -28,14 +30,16 @@ export const shown = (k, x) => k === 'force' || k === 'flow' ? (x / 10).toFixed(
 // the speed with which something thrown from a reaches b, and not a place below it. -> [x, y, z, seconds]
 export function aim(a, b, force) { const d = b.map((x, i) => x - a[i]), t = Math.max(.05, Math.hypot(...d) / Math.max(2.5, force)); return [d[0] / t, d[1] / t + .5 * G * t, d[2] / t, t]; }
 
-const VERT = `attribute vec4 a,b,c,d,e;uniform float T,wash;uniform mat4 B[20];varying vec3 n,w,k;
+const VERT = `attribute vec4 a,b,c,d,e,f,g;uniform float T,wash;uniform vec4 B[${SLOTS * 3}];varying vec3 n,w,k;
+vec3 one(float i,vec4 p){int j=int(i+.5)*3;return vec3(dot(B[j],p),dot(B[j+1],p),dot(B[j+2],p));}
+vec3 skin(vec4 p){return one(f.x,p)*g.x+one(f.y,p)*g.y+one(f.z,p)*g.z+one(f.w,p)*g.w;}
 void main(){float t=T-a.w;vec3 p=position,o=vec3(0.);k=e.rgb;gl_Position=vec4(2.,2.,2.,1.);if(t<0.||b.w<=0.)return;
  if(t<b.w){vec3 v=b.xyz-vec3(0.,${G.toFixed(1)}*t,0.);float s=length(v);vec3 x=v/max(s,1e-4),y=normalize(cross(x,abs(x.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.))),z=cross(x,y);
-  float l=1.+min(s*.34,2.2),r=mix(.25,1.,smoothstep(-1.,.35,p.x))/sqrt(sqrt(l));vec3 q=vec3(p.x*l,p.yz*r);o=a.xyz+b.xyz*t-vec3(0.,${(G / 2).toFixed(2)}*t*t,0.)+(x*q.x+y*q.y+z*q.z)*d.w*smoothstep(0.,.05,t);n=normalize(x*p.x/l+y*p.y/r+z*p.z/r);}
- else{float g=t-b.w;vec3 m=d.xyz,at=c.xyz;if(c.w>=0.){mat4 M=B[int(c.w+.5)];at=(M*vec4(at,1.)).xyz;m=mat3(M)*m;}m=normalize(m);
-  vec3 f=vec3(0.,-1.,0.)-m*dot(vec3(0.,-1.,0.),m);float s=length(f);vec3 x=s>.12?f/s:normalize(cross(m,vec3(cos(e.w*40.),.2,sin(e.w*40.)))),z=cross(m,x);
-  float h=atan(p.z,p.x),u=1.-exp(-g*16.),wob=1.+.17*sin(h*3.+e.w*50.)+.12*sin(h*5.+e.w*91.),r=d.w*mix(.8,1.95,u)*wob*(1.-wash),run=s>.12&&c.w>=0.?s*smoothstep(.25,3.5,g)*(.8+1.6*e.w):0.;
-  float along=p.x*(1.+.25*e.w)+run*max(p.x,0.)*1.7;vec3 q=vec3(along*r,p.y*d.w*mix(.8,.34,u)*(1.-wash),p.z*r*(1.-.30*run*max(p.x,0.)*.5));o=at+x*q.x+m*(q.y+.0012)+z*q.z;n=normalize(x*p.x*.95+m*(p.y*.85+.05)+z*p.z*.95);}
+  float l=1.+min(s*.34,2.2),r=mix(.25,1.,smoothstep(-1.,.35,p.x))/sqrt(sqrt(l));vec3 q=vec3(p.x*l,p.yz*r);o=a.xyz+b.xyz*t-vec3(0.,${(G / 2).toFixed(2)}*t*t,0.)+(x*q.x+y*q.y+z*q.z)*d.w*smoothstep(0.,.05,t);if(c.w>0.){float y=t/b.w;o+=(skin(vec4(c.xyz,1.))-a.xyz-b.xyz*b.w+vec3(0.,${(G / 2).toFixed(2)}*b.w*b.w,0.))*y*y;}n=normalize(x*p.x/l+y*p.y/r+z*p.z/r);}
+ else{float age=t-b.w;vec3 m=d.xyz,at=c.xyz;float R=9.;if(c.w>0.){R=c.w;at=skin(vec4(at,1.));m=skin(vec4(m,0.));}m=normalize(m);
+  vec3 dn=vec3(0.,-1.,0.)-m*dot(vec3(0.,-1.,0.),m);float s=length(dn);vec3 x=s>.12?dn/s:normalize(cross(m,vec3(cos(e.w*40.),.2,sin(e.w*40.)))),z=cross(m,x);
+  float h=atan(p.z,p.x),u=1.-exp(-age*16.),wob=1.+.17*sin(h*3.+e.w*50.)+.12*sin(h*5.+e.w*91.),r=d.w*mix(.8,1.95,u)*wob*(1.-wash)*min(1.,.55*R/d.w),run=s>.12&&c.w>0.?s*smoothstep(.25,3.5,age)*smoothstep(.02,.08,R)*(.8+1.6*e.w):0.;
+  float along=p.x*(1.+.25*e.w)+run*max(p.x,0.)*1.7;vec3 q=vec3(along*r,p.y*d.w*mix(.8,.34,u)*(1.-wash),p.z*r*(1.-.30*run*max(p.x,0.)*.5));q.y-=min(dot(q.xz,q.xz)/(2.*R),.8*R);o=at+x*q.x+m*(q.y+.0006)+z*q.z;n=normalize(x*p.x*.95+m*(p.y*.85+.05)+z*p.z*.95);}
  w=o;gl_Position=projectionMatrix*viewMatrix*vec4(o,1.);}`;
 // glossy and drawn: two flat tones, a bright spot from the window and a small one from the lamp beside the lens
 const FRAG = `uniform float day;varying vec3 n,w,k;void main(){vec3 N=normalize(n),V=normalize(cameraPosition-w),L=normalize(vec3(.35,1.,-.55));if(dot(N,V)<0.)N=-N;
@@ -53,15 +57,27 @@ function pointer() {
 }
 
 // A: the engine's character, V: its vector. o: { calm } -> see the last lines
-export function makeSplash({ A, V, calm }) {
-  const { Mesh, Geo, Attr, Shader } = A.kit, bones = new Float32Array(320), u = { T: { value: 0 }, wash: { value: 0 }, day: { value: 0 }, B: { value: bones } }, v = Array.from({ length: 8 }, () => new V());
+// The bed as heights, once: 2.5 cm squares, the highest silk in each. g: its geometry
+let bedOf = null, map = null; const BC = .025;
+export function bedMap(g) {
+  if (!g || bedOf === g) return map; const P = g.attributes.position, I = g.index, lo = [9, 9], hi = [-9, -9]; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); lo[0] = Math.min(lo[0], x); hi[0] = Math.max(hi[0], x); lo[1] = Math.min(lo[1], z); hi[1] = Math.max(hi[1], z); }
+  const X = Math.ceil((hi[0] - lo[0]) / BC) + 1, Z = Math.ceil((hi[1] - lo[1]) / BC) + 1, h = new Float32Array(X * Z).fill(-1);
+  for (let t = 0; t < I.count; t += 3) { const a = I.getX(t), b = I.getX(t + 1), c = I.getX(t + 2), ax = (P.getX(a) - lo[0]) / BC, az = (P.getZ(a) - lo[1]) / BC, bx = (P.getX(b) - lo[0]) / BC, bz = (P.getZ(b) - lo[1]) / BC, cx = (P.getX(c) - lo[0]) / BC, cz = (P.getZ(c) - lo[1]) / BC, d = (bx - ax) * (cz - az) - (cx - ax) * (bz - az); if (Math.abs(d) < 1e-9) continue;
+    const ya = P.getY(a), yb = P.getY(b), yc = P.getY(c); for (let z = Math.ceil(Math.min(az, bz, cz)); z <= Math.max(az, bz, cz); z++) for (let x = Math.ceil(Math.min(ax, bx, cx)); x <= Math.max(ax, bx, cx); x++) { const v = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / d, w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / d; if (v < -1e-6 || w < -1e-6 || v + w > 1.000001) continue; const y = ya + v * (yb - ya) + w * (yc - ya), i = x + X * z; if (y > h[i]) h[i] = y; } }
+  bedOf = g; return map = (x, z) => { const u = (x - lo[0]) / BC, w = (z - lo[1]) / BC, i = Math.floor(u), j = Math.floor(w); if (i < 0 || j < 0 || i >= X - 1 || j >= Z - 1) return -1; const a = h[i + X * j], b = h[i + 1 + X * j], c = h[i + X * (j + 1)], d = h[i + 1 + X * (j + 1)], f = u - i, k = w - j; return Math.min(a, b, c, d) < 0 ? -1 : (a + (b - a) * f) * (1 - k) + (c + (d - c) * f) * k; };
+}
+export function makeSplash({ A, V, calm, room }) {
+  const { Mesh, Geo, Attr, Shader } = A.kit, bones = new Float32Array(SLOTS * 12), u = { T: { value: 0 }, wash: { value: 0 }, day: { value: 0 }, B: { value: bones } }, v = Array.from({ length: 8 }, () => new V());
   let mesh = null, at = {}, next = 0, T = 0, dirty = false, queue = [], NODES = null, floor = 0, org = [0, 0, 0], size = .9, sign = 1, skin = null, skinOf = null, snap = null, snapT = -9, dots = null;
   let demo = null, wait = 0, warm = 0, hold = false, arrow = null, AU = null, cur = null;
-  for (let i = 0; i < 20; i++) for (let j = 0; j < 4; j++) bones[i * 16 + j * 5] = 1;
+  let slots = [], bed = null, tick = 0; const HIT = { t: 9, k: null, a: 0, b: 0, c: 0, g: 0, f: 0 };
   function build() {
-    if (mesh) return; const s = ball(18, 6), g = new Geo(); g.setAttribute('position', new Attr(new Float32Array(s.pos), 3)); g.setIndex(s.ix); for (const k of 'abcde') { const x = at[k] = new Attr(new Float32Array(N * 4), 4); x.isInstancedBufferAttribute = true; x.meshPerAttribute = 1; g.setAttribute(k, x); }
-    g.isInstancedBufferGeometry = true; g.instanceCount = 1; mesh = new Mesh(g, new Shader({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, side: 2 })); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 1; A.scene.add(mesh);
+    if (mesh) return; const s = ball(18, 6), g = new Geo(); g.setAttribute('position', new Attr(new Float32Array(s.pos), 3)); g.setIndex(s.ix); for (const k of 'abcdefg') { const x = at[k] = new Attr(new Float32Array(N * 4), 4); x.isInstancedBufferAttribute = true; x.meshPerAttribute = 1; g.setAttribute(k, x); }
+    g.isInstancedBufferGeometry = true; g.instanceCount = 1; mesh = new Mesh(g, new Shader({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, side: 2 })); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 1; mesh.onBeforeRender = carry; A.scene.add(mesh);
   }
+  // the bones that carry drops, right before the drops are drawn: exactly as the skin in the same picture
+  function carry() { slots.forEach(({ b, inv }, i) => { const m = b.matrixWorld.elements, q = inv.elements; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) bones[i * 12 + r * 4 + c] = m[r] * q[c * 4] + m[r + 4] * q[c * 4 + 1] + m[r + 8] * q[c * 4 + 2] + m[r + 12] * q[c * 4 + 3]; }); }
+  function slot(sk, j) { const b = sk.bones[j], inv = sk.boneInverses[j]; let i = slots.findIndex(s => s.b === b && (s.inv === inv || s.inv.elements.every((x, n) => Math.abs(x - inv.elements[n]) < 1e-5))); if (i < 0 && slots.length < SLOTS) i = slots.push({ b, inv }) - 1; return i; }
   const node = b => NODES?.[b] || (b === 'upperChest' || b === 'chest' ? NODES?.chest || NODES?.upperChest || NODES?.spine : b.endsWith('Shoulder') ? NODES?.chest || NODES?.spine : null) || NODES?.hips;
   // ---------- The skin. Which bone of the humanoid every point hangs on (hair and eyes: none), once per character
   function wear() {
@@ -69,12 +85,32 @@ export function makeSplash({ A, V, calm }) {
     A.vrm.scene.traverseVisible(m => {
       if (!m.isSkinnedMesh || !m.geometry.attributes.skinIndex) return; const { position: P, skinIndex: I, skinWeight: W } = m.geometry.attributes, of = m.skeleton.bones.map(b => { let q = b; while (q && !raw.has(q)) q = q.parent; const i = q ? raw.get(q) : -1; return i === 5 && q !== b ? -1 : i; });
       const lead = new Uint16Array(P.count), hang = new Int8Array(P.count); for (let i = 0; i < P.count; i++) { let w = -1, x = 0; for (let j = 0; j < 4; j++) { const y = W.getComponent(i, j); if (y > w) { w = y; x = I.getComponent(i, j); } } lead[i] = x; hang[i] = of[x]; }
-      if (hang.some(x => x >= 0)) skin.push({ m, P, I, W, lead, hang });
+      if (hang.some(x => x >= 0)) skin.push(cells({ m, P, I, W, lead, hang }));
     });
     const all = skin.reduce((s, k) => s + k.P.count, 0); const hop = Math.max(1, Math.floor(all / 3600));
     // a few thousand of them for the drops, each fixed to the bone that carries it most: worked out here, behind the black, so that a throw only has to move them
-    const p = [], n = [], b = [], h = [], list = []; for (const { m, P, hang, lead } of skin) { const Z = m.geometry.attributes.normal; if (!Z) continue; for (let i = 0; i < P.count && h.length < 4200; i += hop) { if (hang[i] < 0) continue; const x = m.skeleton.bones[lead[i]], inv = m.skeleton.boneInverses[lead[i]]; let k = list.indexOf(x); if (k < 0) k = list.push(x) - 1; const q = v[0].fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix).applyMatrix4(inv); p.push(q.x, q.y, q.z); q.fromBufferAttribute(Z, i).transformDirection(m.bindMatrix).transformDirection(inv); n.push(q.x, q.y, q.z); b.push(k); h.push(hang[i]); } }
-    dots = { p: new Float32Array(p), n: new Float32Array(n), b: new Uint16Array(b), h: new Int8Array(h), list };
+    const p = [], n = [], b = [], h = [], f = [], from = [], list = []; for (const [mi, { m, P, hang, lead }] of skin.entries()) { const Z = m.geometry.attributes.normal; if (!Z) continue; for (let i = 0; i < P.count && h.length < 4200; i += hop) { if (hang[i] < 0) continue; const x = m.skeleton.bones[lead[i]], inv = m.skeleton.boneInverses[lead[i]]; let k = list.indexOf(x); if (k < 0) k = list.push(x) - 1; const q = v[0].fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix).applyMatrix4(inv); p.push(q.x, q.y, q.z); q.fromBufferAttribute(Z, i).transformDirection(m.bindMatrix).transformDirection(inv); n.push(q.x, q.y, q.z); b.push(k); h.push(hang[i]); f.push(i); from.push(mi); } }
+    dots = { p: new Float32Array(p), n: new Float32Array(n), b: new Uint16Array(b), h: new Int8Array(h), f: new Uint32Array(f), m: new Uint8Array(from), list };
+  }
+  // the triangles of a mesh in its rest shape, sorted into boxes of about 4 cm
+  function cells(k) {
+    const { m, P } = k, n = P.count, R = k.R = new Float32Array(n * 3), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], q = v[0]; for (let i = 0; i < n; i++) { q.fromBufferAttribute(P, i).applyMatrix4(m.bindMatrix); const a = [q.x, q.y, q.z]; for (let j = 0; j < 3; j++) { R[i * 3 + j] = a[j]; lo[j] = Math.min(lo[j], a[j]); hi[j] = Math.max(hi[j], a[j]); } }
+    const j = Math.max(0, k.hang.findIndex(x => x >= 0)), len = e => Math.hypot(e[0], e[1], e[2]), s = len(m.skeleton.bones[k.lead[j]].matrixWorld.elements) * len(m.skeleton.boneInverses[k.lead[j]].elements) || 1, c = k.c = Math.max(.04 / s, ...lo.map((x, i) => (hi[i] - x) / 63)), D = k.D = lo.map((x, i) => Math.floor((hi[i] - x) / c) + 1), I = k.T = m.geometry.index, N = I ? I.count : n; k.lo = lo; k.X = new Float32Array(n * 3); k.when = new Int32Array(n); k.seen = new Int32Array(N / 3 | 0);
+    const start = new Int32Array(D[0] * D[1] * D[2] + 1), each = f => { for (let t = 0; t + 2 < N; t += 3) { const a = I ? I.getX(t) : t, b = I ? I.getX(t + 1) : t + 1, e = I ? I.getX(t + 2) : t + 2; if (k.hang[a] < 0) continue; const x = [0, 1, 2].map(i => [Math.floor((Math.min(R[a * 3 + i], R[b * 3 + i], R[e * 3 + i]) - lo[i]) / c), Math.floor((Math.max(R[a * 3 + i], R[b * 3 + i], R[e * 3 + i]) - lo[i]) / c)]); for (let z = x[2][0]; z <= x[2][1]; z++) for (let y = x[1][0]; y <= x[1][1]; y++) for (let w = x[0][0]; w <= x[0][1]; w++) f(w + D[0] * (y + D[1] * z), t); } };
+    each(i => { start[i + 1]++; }); for (let i = 1; i < start.length; i++) start[i] += start[i - 1]; const put = start.slice(), list = k.list = new Uint32Array(start[start.length - 1]); each((i, t) => { list[put[i]++] = t; }); k.start = start; return k;
+  }
+  // a corner of a triangle where the skin is now; asked for once per throw and picture
+  function corner(k, i) { if (k.when[i] !== tick) { k.when[i] = tick; const p = place(k, i); k.X[i * 3] = p.x; k.X[i * 3 + 1] = p.y; k.X[i * 3 + 2] = p.z; } return i * 3; }
+  let asked = 0;
+  // does the way from p along d (its whole length) go through the skin near point i of mesh k? The nearest one goes into HIT
+  function pierce(k, i, px, py, pz, dx, dy, dz) {
+    const { R, lo, c, D, X, T: I } = k, a = Math.floor((R[i * 3] - lo[0]) / c), b = Math.floor((R[i * 3 + 1] - lo[1]) / c), e = Math.floor((R[i * 3 + 2] - lo[2]) / c); asked++;
+    for (let z = Math.max(0, e - 1); z <= Math.min(D[2] - 1, e + 1); z++) for (let y = Math.max(0, b - 1); y <= Math.min(D[1] - 1, b + 1); y++) for (let x = Math.max(0, a - 1); x <= Math.min(D[0] - 1, a + 1); x++) { const cell = x + D[0] * (y + D[1] * z); for (let n = k.start[cell]; n < k.start[cell + 1]; n++) {
+      const t = k.list[n]; if (k.seen[t / 3] === asked) continue; k.seen[t / 3] = asked; const A1 = I ? I.getX(t) : t, B1 = I ? I.getX(t + 1) : t + 1, C1 = I ? I.getX(t + 2) : t + 2, o = corner(k, A1), q = corner(k, B1), l = corner(k, C1);
+      const ax = X[q] - X[o], ay = X[q + 1] - X[o + 1], az = X[q + 2] - X[o + 2], bx = X[l] - X[o], by = X[l + 1] - X[o + 1], bz = X[l + 2] - X[o + 2], qx = dy * bz - dz * by, qy = dz * bx - dx * bz, qz = dx * by - dy * bx, det = ax * qx + ay * qy + az * qz; if (Math.abs(det) < 1e-14) continue;
+      const sx = px - X[o], sy = py - X[o + 1], sz = pz - X[o + 2], g = (sx * qx + sy * qy + sz * qz) / det; if (g < 0 || g > 1) continue; const rx = sy * az - sz * ay, ry = sz * ax - sx * az, rz = sx * ay - sy * ax, f = (dx * rx + dy * ry + dz * rz) / det; if (f < 0 || g + f > 1) continue; const s = (bx * rx + by * ry + bz * rz) / det; if (s < 0 || s > 1 || s >= HIT.t) continue;
+      HIT.t = s; HIT.k = k; HIT.a = A1; HIT.b = B1; HIT.c = C1; HIT.g = g; HIT.f = f;
+    } }
   }
   // point i of a mesh where it is in the picture now, into v[0]
   const mat = new Float32Array(12);
@@ -86,29 +122,40 @@ export function makeSplash({ A, V, calm }) {
   const ready = k => { const m = k.m; if (!m.skeleton.boneMatrices) return false; (k.out ||= m.matrixWorld.clone()).multiplyMatrices(m.matrixWorld, m.bindMatrixInverse); return true; };
   // a few thousand points of the skin as they lie now, in a grid, so that a drop only looks at its neighbours. Good for a third of a second
   function look() {
-    if (snap && Math.abs(T - snapT) < .33) return snap; wear(); snapT = T; const D = dots, c = D.h.length, s = snap ||= { p: new Float32Array(c * 3), n: new Float32Array(c * 3), b: D.h, next: new Int32Array(c), head: null, dim: [0, 0, 0], lo: null, count: c }, lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9];
+    if (snap && Math.abs(T - snapT) < .33) return snap; wear(); snapT = T; tick++; for (const k of skin) k.ok = k.m.visible && ready(k); const D = dots, c = D.h.length, s = snap ||= { p: new Float32Array(c * 3), n: new Float32Array(c * 3), b: D.h, next: new Int32Array(c), head: null, dim: [0, 0, 0], lo: null, count: c }, lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9];
     for (let i = 0; i < c; i++) { const e = D.list[D.b[i]].matrixWorld.elements, o = i * 3, x = D.p[o], y = D.p[o + 1], z = D.p[o + 2], a = D.n[o], b = D.n[o + 1], d = D.n[o + 2]; for (let j = 0; j < 3; j++) { const w = s.p[o + j] = e[j] * x + e[j + 4] * y + e[j + 8] * z + e[j + 12]; if (w < lo[j]) lo[j] = w; if (w > hi[j]) hi[j] = w; } const nx = e[0] * a + e[4] * b + e[8] * d, ny = e[1] * a + e[5] * b + e[9] * d, nz = e[2] * a + e[6] * b + e[10] * d, l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); s.n[o] = nx * l; s.n[o + 1] = ny * l; s.n[o + 2] = nz * l; }
     s.lo = lo; s.dim = lo.map((x, j) => c ? Math.min(80, Math.floor((hi[j] - x) / CELL) + 1) : 0); const cells = s.dim[0] * s.dim[1] * s.dim[2]; if (!s.head || s.head.length < cells) s.head = new Int32Array(cells); s.head.fill(-1);
     for (let i = 0; i < c; i++) { const o = i * 3, X = s.dim[0], Y = s.dim[1], h = Math.min(X - 1, (s.p[o] - lo[0]) / CELL | 0) + X * (Math.min(Y - 1, (s.p[o + 1] - lo[1]) / CELL | 0) + Y * Math.min(s.dim[2] - 1, (s.p[o + 2] - lo[2]) / CELL | 0)); s.next[i] = s.head[h]; s.head[h] = i; } return s;
   }
-  function touch(s, x, y, z, vx, vy, vz) {   // -> the nearest point of the skin that faces the drop, or -1
-    const a = Math.floor((x - s.lo[0]) / CELL), b = Math.floor((y - s.lo[1]) / CELL), c = Math.floor((z - s.lo[2]) / CELL), [X, Y, Z] = s.dim; if (a < -1 || b < -1 || c < -1 || a > X || b > Y || c > Z) return -1; let best = -1, d = REACH * REACH;
-    for (let k = Math.max(0, c - 1); k <= Math.min(Z - 1, c + 1); k++) for (let j = Math.max(0, b - 1); j <= Math.min(Y - 1, b + 1); j++) for (let i = Math.max(0, a - 1); i <= Math.min(X - 1, a + 1); i++) for (let q = s.head[i + X * (j + Y * k)]; q >= 0; q = s.next[q]) { const o = q * 3, e = (s.p[o] - x) ** 2 + (s.p[o + 1] - y) ** 2 + (s.p[o + 2] - z) ** 2; if (e < d && s.n[o] * vx + s.n[o + 1] * vy + s.n[o + 2] * vz < 0) { d = e; best = q; } }
-    return best;
+  // the points of the skin near x, y, z: for each mesh the nearest one, and there the triangles themselves
+  const best = new Int32Array(32), dist = new Float32Array(32);
+  function touch(s, x, y, z, dx, dy, dz) {
+    const a = Math.floor((x - s.lo[0]) / CELL), b = Math.floor((y - s.lo[1]) / CELL), c = Math.floor((z - s.lo[2]) / CELL), [X, Y, Z] = s.dim; if (a < -1 || b < -1 || c < -1 || a > X || b > Y || c > Z) return false; const n = Math.min(32, skin.length); let any = false; for (let i = 0; i < n; i++) { best[i] = -1; dist[i] = REACH * REACH; }
+    for (let k = Math.max(0, c - 1); k <= Math.min(Z - 1, c + 1); k++) for (let j = Math.max(0, b - 1); j <= Math.min(Y - 1, b + 1); j++) for (let i = Math.max(0, a - 1); i <= Math.min(X - 1, a + 1); i++) for (let q = s.head[i + X * (j + Y * k)]; q >= 0; q = s.next[q]) { const o = q * 3, m = dots.m[q]; if (m >= n) continue; const e = (s.p[o] - x) ** 2 + (s.p[o + 1] - y) ** 2 + (s.p[o + 2] - z) ** 2; if (e < dist[m] && s.n[o] * dx + s.n[o + 1] * dy + s.n[o + 2] * dz < 0) { dist[m] = e; best[m] = q; any = true; } }
+    if (!any) return false; HIT.t = 9; for (let i = 0; i < n; i++) if (best[i] >= 0 && skin[i].ok) pierce(skin[i], dots.f[best[i]], x - dx, y - dy, z - dz, dx * 2, dy * 2, dz * 2); return HIT.t <= 1;
+  }
+  // the skin point of HIT for the shader: where it is at rest, and the four bones that carry it most. -> false: no room for its bones
+  const share = new Map();
+  function stick(q, r) {
+    const { k, a, b, c, g, f } = HIT, { R, I, W, m } = k, h = 1 - g - f, Z = m.geometry.attributes.normal; share.clear(); for (const [i, w] of [[a, h], [b, g], [c, f]]) for (let j = 0; j < 4; j++) { const y = W.getComponent(i, j) * w; if (y > 0) { const n = I.getComponent(i, j); share.set(n, (share.get(n) || 0) + y); } }
+    const four = [...share].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([n, w]) => [slot(m.skeleton, n), w]).filter(x => x[0] >= 0), sum = four.reduce((s, x) => s + x[1], 0); if (!sum) return false;
+    for (let j = 0; j < 4; j++) { at.f.array[q + j] = four[j]?.[0] || 0; at.g.array[q + j] = four[j] ? four[j][1] / sum : 0; } const n = v[2].set(0, 0, 0); for (const [i, w] of [[a, h], [b, g], [c, f]]) n.addScaledVector(v[3].fromBufferAttribute(Z, i), w); n.transformDirection(m.bindMatrix);
+    const C = at.c.array, N1 = at.d.array; for (let j = 0; j < 3; j++) C[q + j] = R[a * 3 + j] * h + R[b * 3 + j] * g + R[c * 3 + j] * f; C[q + 3] = ROUND[k.hang[a]] * size / .9; N1[q] = n.x; N1[q + 1] = n.y; N1[q + 2] = n.z; N1[q + 3] = r; return true;
   }
   // ---------- One drop: its whole life is worked out here
   function drop(x, y, z, vx, vy, vz, r, col, t0, again) {
-    const s = look(), bed = floor + .612, q = next * 4; if (next >= mesh.geometry.instanceCount) mesh.geometry.instanceCount = next + 1; let t = again ? .05 : .02, hit = -1, px = x, py = y, pz = z, bone = -1, nx = 0, ny = 1, nz = 0; next = (next + 1) % N;
-    for (; t < 1.8; t += .022) {
-      px = x + vx * t; py = y + vy * t - G / 2 * t * t; pz = z + vz * t; const wy = vy - G * t; hit = touch(s, px, py, pz, vx, wy, vz);
-      if (hit >= 0) { const o = hit * 3; nx = s.n[o]; ny = s.n[o + 1]; nz = s.n[o + 2]; const e = (px - s.p[o]) * nx + (py - s.p[o + 1]) * ny + (pz - s.p[o + 2]) * nz; px -= nx * e; py -= ny * e; pz -= nz * e; bone = s.b[hit]; break; }
-      const on = Math.abs(px + .05) < 1.30 && pz > -3.93 && pz < -.57; if (wy < 0 && on && py < bed && py > bed - .3) { py = bed; break; } if (wy < 0 && py < floor + .006) { py = floor + .006; break; }
+    const s = look(), q = next * 4, gap = .028; if (next >= mesh.geometry.instanceCount) mesh.geometry.instanceCount = next + 1; let t = again ? .012 : 0, hit = false, px = x, py = y, pz = z, nx = 0, ny = 1, nz = 0; next = (next + 1) % N;
+    for (let i = 0; i < 160 && t < 1.8; i++) {   // on its way in steps of 3 cm
+      const wy = vy - G * t, l = Math.hypot(vx, wy, vz) || 1; px = x + vx * t; py = y + vy * t - G / 2 * t * t; pz = z + vz * t;
+      if (touch(s, px, py, pz, vx / l * gap, wy / l * gap, vz / l * gap)) { const e = (HIT.t * 2 - 1) * gap / l; t = Math.max(.01, t + e); const { X } = HIT.k, h = 1 - HIT.g - HIT.f, a = HIT.a * 3, b = HIT.b * 3, c = HIT.c * 3; px = X[a] * h + X[b] * HIT.g + X[c] * HIT.f; py = X[a + 1] * h + X[b + 1] * HIT.g + X[c + 1] * HIT.f; pz = X[a + 2] * h + X[b + 2] * HIT.g + X[c + 2] * HIT.f; hit = true; nx = -vx / l; ny = -wy / l; nz = -vz / l; break; }
+      if (wy < 0) { const b = bed ? bed(px, pz) : -1, y0 = b < 0 ? floor + .006 : Math.max(floor + .006, b); if (py <= y0) { if (y0 - py < .09) py = y0; if (b > 0) { const d = .02, X1 = bed(px + d, pz), X0 = bed(px - d, pz), Z1 = bed(px, pz + d), Z0 = bed(px, pz - d); if (Math.min(X0, X1, Z0, Z1) > 0) { nx = (X0 - X1) / (2 * d); nz = (Z0 - Z1) / (2 * d); const m = Math.hypot(nx, 1, nz); nx /= m; ny = 1 / m; nz /= m; } } break; } }
+      t += gap / l;
     }
     const W = (k, a, b, c, d) => { const w = at[k].array; w[q] = a; w[q + 1] = b; w[q + 2] = c; w[q + 3] = d; }, c = COLORS[col][2], j = rnd(.82, 1.14);
-    if (hit >= 0) { const b = node(BONES[bone]), p = v[2].set(px, py, pz), m = v[3].set(px + nx * .1, py + ny * .1, pz + nz * .1); b.worldToLocal(p); b.worldToLocal(m).sub(p).normalize(); W('c', p.x, p.y, p.z, BONES.indexOf(NODES[BONES[bone]] ? BONES[bone] : BONES.find(n => NODES[n] === b))); W('d', m.x, m.y, m.z, r); } else { W('c', px, py, pz, -1); W('d', 0, 1, 0, r); }
+    if (hit) { if (!stick(q, r)) return W('b', 0, 0, 0, 0); } else { W('c', px, py, pz, -1); W('d', nx, ny, nz, r); W('f', 0, 0, 0, 0); W('g', 0, 0, 0, 0); }
     const start = calm.matches ? T - t : t0; W('a', x, y, z, start); W('b', vx, vy, vz, t); W('e', c[0] * j, c[1] * j, c[2] * j, Math.random()); dirty = true;
     // a big one splashes: two or three small ones jump off the skin
-    if (hit >= 0 && !again && r > .010 && Math.random() < .5) { const sp = Math.hypot(vx, vy, vz) * .22; for (let i = 0; i < 2; i++) drop(px + nx * .01, py + ny * .01, pz + nz * .01, (nx + rnd(-.8, .8)) * sp, (ny + rnd(-.8, .8)) * sp + .4, (nz + rnd(-.8, .8)) * sp, r * rnd(.25, .45), col, start + t, true); }
+    if (hit && !again && r > .010 && Math.random() < .5) { const sp = Math.hypot(vx, vy, vz) * .22; for (let i = 0; i < 2; i++) drop(px + nx * .01, py + ny * .01, pz + nz * .01, (nx + rnd(-.8, .8)) * sp, (ny + rnd(-.8, .8)) * sp + .4, (nz + rnd(-.8, .8)) * sp, r * rnd(.25, .45), col, start + t, true); }
   }
   const world = s => { const b = node(s.bone); b.updateWorldMatrix(true, false); const e = b.matrixWorld.elements, k = size / (Math.hypot(e[0], e[1], e[2]) || 1); return b.localToWorld(v[4].set(s.p[0] * sign * k, s.p[1] * k, s.p[2] * sign * k)); };
   const start = s => s.from.map((x, i) => org[i] + x * size);
@@ -118,12 +165,11 @@ export function makeSplash({ A, V, calm }) {
   }
   // part: 1 throws all of it; less throws a little, at once
   function fire(list, part = 1) { if (!NODES || !list?.length) return; build(); snapT = -9; for (const s of list) queue.push({ s, n: Math.max(4, Math.round(s.amount * part)), done: 0, t: 0, flow: part < 1 ? 0 : s.flow }); }
-  function clear() { queue = []; next = 0; u.wash.value = 0; if (mesh) { at.b.array.fill(0); at.b.needsUpdate = true; mesh.geometry.instanceCount = 1; mesh.visible = false; } }
+  function clear() { queue = []; next = 0; u.wash.value = 0; if (mesh) { at.b.array.fill(0); at.b.needsUpdate = true; mesh.geometry.instanceCount = 1; slots = []; mesh.visible = false; } }
   function step(dt) {
     if (!NODES) return; if (warm && !--warm && !queue.length) mesh.visible = false; if (demo && !hold && (wait -= dt) < 0) { clear(); fire(demo()); wait = 3 + Math.max(0, ...demo().map(s => s.flow)); } if (cur && arrow) aimAt(); if (!queue.length && !mesh?.visible) return; T += dt; u.T.value = T;
     if (queue.length) { const at0 = performance.now(); for (const q of queue) { q.t += dt; const x = q.flow ? Math.min(1, q.t / q.flow) : 1, due = Math.round(q.n * (1 - (1 - x) ** 1.7)); while (q.done < due && (q === queue[0] && !q.now || performance.now() - at0 < 1)) { throwOne(q.s); q.done++; q.now = true; } q.now = false; } queue = queue.filter(q => q.done < q.n); }   // about a thousandth of a second in one picture, no more: the rest leaves in the next
-    if (dirty) { dirty = false; for (const k of 'abcde') at[k].needsUpdate = true; mesh.visible = true; }
-    if (mesh.visible) for (let i = 0; i < 20; i++) { const b = NODES[BONES[i]]; if (b) bones.set(b.matrixWorld.elements, i * 16); }
+    if (dirty) { dirty = false; for (const k of 'abcdefg') at[k].needsUpdate = true; mesh.visible = true; }
   }
   // ---------- For the card: the pointer, and what is under a finger
   function aimAt() { const s = cur(); arrow.visible = !!s; if (!s) return; const a = start(s); AU.A.value.set(...a); AU.B.value.copy(world(s)); }
@@ -138,7 +184,7 @@ export function makeSplash({ A, V, calm }) {
   function pick(x, y) {   // the skin under the finger -> { bone, p, from } or null
     wear(); const o = A.camera.position, d = v[5].set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, .5).unproject(A.camera).sub(o).normalize(), D = [d.x, d.y, d.z], O = [o.x, o.y, o.z]; let best = 1e9, bone = -1; const nor = [0, 1, 0];
     for (const k of skin) {
-      if (!k.m.visible || !ready(k)) continue; const near = k.m.skeleton.bones.map(b => { const q = v[2].setFromMatrixPosition(b.matrixWorld).sub(o); return q.addScaledVector(d, -q.dot(d)).length() < .42 * size; }), n = k.P.count, X = k.X ||= new Float32Array(n * 3), done = new Uint8Array(n), I = k.m.geometry.index, c = I ? I.count : n;
+      if (!k.m.visible || !ready(k)) continue; const near = k.m.skeleton.bones.map(b => { const q = v[2].setFromMatrixPosition(b.matrixWorld).sub(o); return q.addScaledVector(d, -q.dot(d)).length() < .42 * size; }), n = k.P.count, X = k.Y ||= new Float32Array(n * 3), done = new Uint8Array(n), I = k.m.geometry.index, c = I ? I.count : n;
       const get = i => { if (!done[i]) { done[i] = 1; const p = place(k, i); X[i * 3] = p.x; X[i * 3 + 1] = p.y; X[i * 3 + 2] = p.z; } return i * 3; };
       for (let t = 0; t < c; t += 3) {
         const a = I ? I.getX(t) : t, b = I ? I.getX(t + 1) : t + 1, e = I ? I.getX(t + 2) : t + 2; if (k.hang[a] < 0 || !near[k.lead[a]]) continue; const i = get(a), j = get(b), l = get(e);
@@ -152,7 +198,7 @@ export function makeSplash({ A, V, calm }) {
     const f = nor.map(x => x / l * side); f[0] += .36; f[2] += .22; f[1] = Math.max(.45, f[1]); const m = Math.hypot(...f), W = [w.x, w.y, w.z]; b.updateWorldMatrix(true, false); const e = b.matrixWorld.elements, z = (Math.hypot(e[0], e[1], e[2]) || 1) / size, p = b.worldToLocal(w); return { bone: name, p: [p.x * sign * z, p.y * z, p.z * sign * z], from: f.map((x, i) => (W[i] + x / m - org[i]) / size) };
   }
   return {
-    begin(nodes, at_, floorY) { NODES = nodes; org = at_; floor = floorY; size = A.hipsWorldH || .9; sign = A.S || 1; clear(); /* its shader is made now, behind the black, and not at the first good tap */ snap = null; build(); look(); mesh.visible = true; warm = 3; }, fire, clear, step, mark, ends, pull, bring, pick,
+    begin(nodes, at_, floorY) { NODES = nodes; org = at_; floor = floorY; size = A.hipsWorldH || .9; sign = A.S || 1; clear(); /* its shader is made now, behind the black, and not at the first good tap */ snap = null; build(); try { bed = bedMap(room?.bed); } catch (err) { console.warn('Bed', err); } look(); try { for (let i = 0; i < 60; i++) throwOne(movieHit()); } catch (err) { console.warn('Splash', err); } clear();   /* a few nobody sees: the browser has this code ready then, and the real throw doesn't stumble */ mesh.visible = true; warm = 3; }, fire, clear, step, mark, ends, pull, bring, pick,
     // the end: the wave of the morning takes it all away. x: seconds since the beat
     wash(x, dawn) { u.day.value = dawn; if (!mesh?.visible) return; u.wash.value = lim((x - 3.2) / 1.3, 0, 1); if (u.wash.value >= 1) clear(); },
     show(get) { demo = get; wait = .3; hold = false; mark(get && (() => get.cur())); if (!get) clear(); }, again() { wait = Math.min(wait, .35); }, rest(on) { hold = on; if (!on) wait = .15; else clear(); },

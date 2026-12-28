@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.40.4 · On the Skin
+- Splash: drops no longer hang in the air. Each one lands on the real skin or clothes it meets, stays on that very spot and moves with it, fingers included. What misses flies on.
+- Bed and pillows are followed as they are; before, drops also lay on an invisible flat plane beside the mattress.
+- Not tested on a phone. Code: beta/heart-splash.js, red-room.js (`bed`), heartbeat.js. Branch: beta-v6.40.4-on-the-skin. To go back: V6.40.3.
+
 ## V6.40.3 · Last Beat
 - Splash: it is thrown once, by the tap that fills the heart in A4. Nothing on the other beats, nothing in A1, A2 and A3.
 - It stays about three seconds before the morning washes it away. The tab Splash goes to A4 by itself.

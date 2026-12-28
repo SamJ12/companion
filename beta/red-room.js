@@ -140,5 +140,5 @@ export function mount(A) {
   async function enter() { want = true; room ||= await (loading ||= build()); if (!want) return; start(); P = Math.max(P, 5); }
   function follow(x, z, high = 1.35) { away = true; lift = high; at0[0] = x; at0[1] = z; }
   function leave(stay) { away = aimed = false; flare = shine = day = 0; if (room) { room.u.dawn.value = 0; room.u.beat.value = -1; room.du.day.value = 0; } at0[0] = at0[1] = 0; for (const n in PLACES) if (A[n]?.target && !A[n].isSpotLight) { A[n].target.position.set(0, 0, 0); A[n].target.updateMatrixWorld(); } if (!stay) { want = false; if (P) P = .001; } }
-  return { get on() { return want; }, get at() { return P; }, lamp, enter, follow, leave, flare(v, l = 0) { flare = Math.max(-.95, v); shine = l; }, alive(t, hub, dawn, d) { if (!room) return; const u = room.u; u.beat.value = t; u.dawn.value = dawn; u.hub.value.copy(hub); room.du.day.value = day = d; } };
+  return { get on() { return want; }, get at() { return P; }, get bed() { return room?.all[2].geometry; }, lamp, enter, follow, leave, flare(v, l = 0) { flare = Math.max(-.95, v); shine = l; }, alive(t, hub, dawn, d) { if (!room) return; const u = room.u; u.beat.value = t; u.dawn.value = dawn; u.hub.value.copy(hub); room.du.day.value = day = d; } };
 }

@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.39.3 · Swell
+- The golf bar in Heartbeat is replaced by Sam's own design, Swell: waves close in on a glass heart in the corner by bending the live picture behind it. Tap anywhere as one reaches the heart: it beats, sends the wave back out and fills with red water. Full, it releases and the next stage begins.
+- The rules stay: four stages, three taps each. The waves come faster from A1 to A3 (1.1 to 0.66 seconds apart), A4 is calm again. A wave that goes by empties the heart, back to the first tap of the stage you are in. A tap where no wave is costs nothing, so a finger can still turn your head.
+- The hint is only there for the first three good taps. The only sound is the heartbeat.
+- Left out of the design: the double waves and the fail state, because a stage can't be lost here.
+- Not tested on a phone. This draws part of the picture a second time while you play, so watch for stutter.
+- Code: beta/swell.js (new), beta/swell/, beta/heartbeat.js. Test: beta/tests/swell.mjs. Branch: beta-v6.39.3-swell. To go back: V6.39.2.
+
 ## V6.39.2 · Morning
 - Heartbeat has an ending. After the last hit the room holds its breath, then the heart beats: a wave runs through the silk of the bed, the red gives way to morning light behind it, and rose petals fly up, hang in the air and fall. The eyes open.
 - Then the camera turns slowly to the window and your eyes close from above and below. Again and Done come on the black.

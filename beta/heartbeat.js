@@ -1,21 +1,19 @@
 // V6.37.0 Heartbeat: the first playable scene. When your eyes open again after "Grab and throw", she lies on the bed and her heart is stopping.
-// A power bar as in golf games fills up and empties again, green, yellow, red. Tap it while it is red (from 80 %) and her heart gets one push.
-// The red never changes, only the speed does. V6.37.1 Golf Bar: Sam's choice after many others. No words, numbers or outlines on it.
+// The tapping is Sam's design "Swell" (swell.js): waves close in on a glass heart; tap as one reaches it. V6.39.3: it took the place of the golf bar.
 //
-//   A1 -> A2 -> A3 -> A4 -> she is back. Each stage is a loop of LOOP seconds and needs HITS presses in a row. Every hit makes the loop and the bar
-//   faster; HITS of them lead to the next stage. A miss drops you to the first speed of the stage you are in, never to an earlier stage.
-//   V6.38.1: A1 begins at normal speed, A2 is a little faster, A3 a little more, and A4 is calm again: normal speed, and the bar as slow as in A1.
+//   A1 -> A2 -> A3 -> A4 -> she is back. Each stage is a loop of LOOP seconds and needs HITS taps in a row. Every hit makes the loop and the waves
+//   faster; HITS of them lead to the next stage. A wave that goes by drops you to the first speed of the stage you are in, never to an earlier stage.
+//   V6.38.1: A1 begins at normal speed, A2 is a little faster, A3 a little more, and A4 is calm again: normal speed, and the waves as slow as in A1.
 //
 // The four animations are PLACEHOLDERS, written as formulas in STAGES[i].pose, until a recorded one takes their place. V6.38.0: Sam does that
 // himself, with the button "Animations" (heart-moves.js); there a file is tried, fitted and saved into the app.
 // V6.39.0 Own Camera: each stage also has a view (heart-moves.js): where the character lies and where the camera stands, set by Sam in the same card.
 // Without one the camera is the scripted one below. Before all that, `settle` measures the back of this character and the lowest joint of every
 // animation, so that whoever lies there lies ON the mattress; one fixed height let some sink in and others float.
-// scenes.js owns the camera, the room and the black; it calls frame() instead of its own scene while the game is on. The bar runs on
-// its own (Web Animations), so it stays smooth when the 3D picture doesn't, and a press is judged by where the bar really is.
+// scenes.js owns the camera, the room and the black; it calls frame() instead of its own scene while the game is on.
 // Own animations, places and cameras are only for characters marked 18+ in the Cast, never for the built-in Shibu: the same rule as everywhere
 // (hip-shape.js). A free camera round somebody on a bed is not for a schoolgirl. With everyone else: the placeholders, the scripted camera, no button.
-let moves = null, hearts = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392')]); grown = h.adult; hearts = b.makePetals; moves = m; } };
+let moves = null, hearts = null, makeSwell = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=6393')]); makeSwell = w.makeSwell; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, HITS = 3;
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -27,8 +25,7 @@ export function press(g, hit) {   // -> 'hit' | 'stage' | 'won' | 'miss'
 }
 const step = g => (g.stage === 3 ? 0 : g.stage * HITS) + g.hits;                   // how far up the ladder; A4 starts it anew
 export const speed = g => g.stage === 3 ? 1 : 1 + .05 * step(g);                  // of the animation: 1 to 1.1, 1.15 to 1.25, 1.3 to 1.4, and 1
-export const sweep = g => 1500 * .885 ** step(g);                                  // ms from empty to full: 1.5 s at first, about 0.6 s at the end of A3
-export const inRed = at => at >= .79;
+export const gap = g => 1.10 - .055 * step(g);                                     // seconds from wave to wave: 1.1 at first, 0.66 at the end of A3
 
 // ---------- The placeholder animations. beat(): one heartbeat, a quick push and a slow fall
 export const beat = x => { x -= Math.floor(x); return x < .09 ? sm(0, .09, x) : 1 - sm(.09, .42, x); };
@@ -64,60 +61,50 @@ const ALL = [...BONES, 'leftToes', 'rightToes', ...FINGERS], CURL = { Index: 22,
 export const emptyPose = () => Object.fromEntries(BONES.map(b => [b, [0, 0, 0]]));
 
 const CSS = `#hb{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}#hb.on{opacity:1}#hb[hidden]{display:none}
-#hb .hit{pointer-events:auto;touch-action:none;position:absolute;right:0;bottom:0;width:132px;height:calc(var(--sb) + min(320px,42vh) + 110px);padding:0;background:none;-webkit-tap-highlight-color:transparent}
-#hb .bar{background:none;overflow:visible;border-radius:34px;position:absolute;right:28px;bottom:calc(var(--sb) + 62px);width:68px;height:min(300px,40vh)}
-#hb .pill{position:absolute;inset:0;border-radius:34px;overflow:hidden;background:rgba(20,4,8,.5);transform:translateZ(0)}
-#hb .fill{position:absolute;inset:0;transform:translateY(100%);background:#34d378;will-change:transform}
-#hb .red{position:absolute;left:0;right:0;top:0;height:20%;background:rgba(255,255,255,.18)}
-#hb .hit svg{position:absolute;left:19px;bottom:20px;width:30px;height:30px;fill:#fff}
-#hb .top{position:absolute;right:28px;bottom:calc(var(--sb) + 34px);width:68px;display:flex;justify-content:center;gap:11px}
-#hb .top i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.3);transition:background .25s,transform .35s cubic-bezier(.2,1.8,.4,1)}#hb .top i.y{background:#fff;transform:scale(1.35)}
+#hb .hit{position:absolute;right:0;bottom:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#hb .how{position:absolute;right:176px;left:24px;bottom:calc(var(--sb) + 82px);margin:0;text-align:right;font-size:17px;line-height:1.3;font-weight:600;text-shadow:0 1px 14px rgba(0,0,0,.6);opacity:0;transition:opacity .5s}#hb .how.y{opacity:1}
 #hb .say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#hb .own{pointer-events:auto;position:absolute;left:15px;top:calc(var(--st) + 14px);min-height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}#hb:not(.grown) .own,#hb.edit :is(.hit,.top,.own),#hb.won .own{display:none}
-#hb .glow{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 90px 10px rgba(255,40,55,.75)}
-#hb.won :is(.hit,.top){opacity:0;pointer-events:none;transition:opacity .4s .5s}`;
+#hb .own{pointer-events:auto;position:absolute;left:15px;top:calc(var(--st) + 14px);min-height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}#hb:not(.grown) .own,#hb.edit :is(.hit,.how,.own),#hb.won .own{display:none}
+`.replace(/\s+$/, '');
 // after the last hit, in seconds: the wave runs, she has opened her eyes, the camera leaves her for the window, your eyes close
 const END = { burst: .62, turn: 5.2, there: 9.0, shut: 7.8, close: 2900 };
-const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.700S3 15.400 3 9.100A4.900 4.900 0 0 1 12 6.500 4.900 4.900 0 0 1 21 9.100c0 6.300-9 11.600-9 11.600z"/></svg>';
 
 // k: what scenes.js lends: { A, V, Q, eye, look, cam, ui, room, over }
 export function makeHeartbeat(k) {
   const { A, V, Q, eye, look, cam, ui, room } = k, at = { x: -.55, z: -2.12 }, q = new Q(), e = [new Q(), new Q(), new Q()], AX = [new V(1, 0, 0), new V(0, 1, 0), new V(0, 0, 1)], v = new V(), hips = new V(), chest = new V(), head = new V(), aim = new V();
-  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(), eye1 = new V(), look1 = new V(), eye0 = new V(), look0 = new V(), hub = new V(); let G = newGame(), N = null, bones = [], own = [null, null, null, null], edit = -1, views = [], mode = '', work = null, rest = new Map(), thick = 0, shot = 1, lens = 47, lens1 = 47, tip = 0, tip1 = 0, W = 0, burst = null, fired = false, closing = false, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, run = null, live = false, box = null, floor = 0; let lastBeat = 0;
+  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(), eye1 = new V(), look1 = new V(), eye0 = new V(), look0 = new V(), hub = new V(); let G = newGame(), N = null, bones = [], own = [null, null, null, null], edit = -1, views = [], mode = '', work = null, rest = new Map(), thick = 0, shot = 1, lens = 47, lens1 = 47, tip = 0, tip1 = 0, W = 0, burst = null, fired = false, closing = false, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, live = false, box = null, floor = 0;
   function build() {
     if (box) return; document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hb';
-    box.innerHTML = `<div class="glow"></div><div class="top" aria-hidden="true"><i></i><i></i><i></i></div><div class="say" role="status"></div><button type="button" class="own">Animations</button><button type="button" class="hit" aria-label="Tap when the bar is red"><span class="bar"><span class="pill"><span class="fill"></span><span class="red"></span>${HEART}</span></span></button>`;
-    ui.insertBefore(box, ui.querySelector('.lid')); $('.own').onclick = change; $('.hit').addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); tap(); }); $('.hit').addEventListener('keydown', ev => { if ((ev.key === ' ' || ev.key === 'Enter') && !ev.repeat) { ev.preventDefault(); tap(); } });
+    box.innerHTML = '<div class="say" role="status"></div><p class="how" aria-hidden="true">Tap as each wave reaches the heart</p><button type="button" class="own">Animations</button><button type="button" class="hit" aria-label="Tap as each wave reaches the heart"></button>';
+    ui.insertBefore(box, ui.querySelector('.lid')); $('.own').onclick = change; $('.hit').addEventListener('keydown', ev => { if ((ev.key === ' ' || ev.key === 'Enter') && !ev.repeat) { ev.preventDefault(); tap(innerWidth, innerHeight); } });
+    // the whole screen is the button. The finger may go on to turn your head (scenes.js): a tap where no wave is costs nothing
+    ui.addEventListener('pointerdown', ev => { if (N && live && !ev.button && !ev.target.closest('button')) tap(ev.clientX, ev.clientY); }); addEventListener('resize', () => { if (N) swell?.place(); });
   }
   const $ = s => box.querySelector(s);
   const say = text => { $('.say').textContent = text; };   // for screen readers only: the bar speaks for itself
-  const paint = n => [...$('.top').children].forEach((d, i) => d.classList.toggle('y', i < n));
-  // the bar: up and down, for ever, on its own. After every tap it stands still for a moment, so you see where you hit it, and begins at the bottom
-  const COLOURS = [[0, '#34d378'], [.42, '#bedc46'], [.62, '#ffce3c'], [.78, '#ff8c32'], [.84, '#ff3b40'], [1, '#ff2d46']].map(([offset, backgroundColor]) => ({ offset, backgroundColor }));
-  let held = 0, tint = null;
+  let swell = null, learned = 0, after = null; const how = on => $('.how').classList.toggle('y', !!on && learned < 3);
+  // the waves begin. The engine's picture goes through swell.draw() from here on
   function start() {
-    held = 0; run?.cancel(); tint?.cancel(); paint(G.hits); const o = { duration: 1000, iterations: Infinity, direction: 'alternate', easing: 'linear' }, f = $('.fill');
-    run = f.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], o); tint = f.animate(COLOURS, o); for (const a of [run, tint]) a.updatePlaybackRate(1000 / sweep(G));
+    if (!swell) return; swell.start(gap(G)); swell.fill(0); how(true); const s = A.scene; if (s.onAfterRender !== after) s.onAfterRender = after = (gl, scene, c) => { if (c === A.camera && !gl.getRenderTarget()) try { swell.draw(); } catch (err) { console.warn('Swell', err); quit(); } };
   }
-  function tap() {
-    if (!live || G.won || !run || held) return; const r = press(G, inRed(run.effect.getComputedTiming().progress ?? 0)), bar = $('.bar'); run.pause(); tint.pause();
-    if (r === 'miss') { say('Missed'); paint(0); bar.animate([0, -10, 9, -6, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 340 }); }
-    else {
-      jolt = 0; paint(r === 'hit' ? G.hits : HITS); $('.glow').animate([{ opacity: .9 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' }); bar.animate([{ transform: 'scale(1.14,1.06)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.5,.4,1)' });
-      if (r === 'won') { if (!own[3]) to(LAST); live = false; box.classList.add('won'); say('Back to life'); W = 0; fired = closing = false; return; }
-      if (r === 'stage') to(stage(G.stage)); say(r === 'stage' ? 'Stage ' + (G.stage + 1) : 'Good');
-    }
-    const me = held = setTimeout(() => { if (held === me && live && N) start(); }, r === 'stage' ? 850 : 480);
+  function quit() { swell?.stop(true); swell?.quiet(); if (after && A.scene.onAfterRender === after) delete A.scene.onAfterRender; after = null; }
+  function tap(x, y) {
+    if (!live || G.won || !swell) return; if (swell.tap(x, y) === null) return; const r = press(G, true); jolt = 0; learned++; if (learned >= 3) how(false); swell.gap = gap(G);
+    if (r === 'hit') { swell.fill(G.hits / HITS); say('Good'); return; }
+    swell.release(r === 'won'); if (r === 'stage') { to(stage(G.stage)); say('Stage ' + (G.stage + 1)); return; }
+    if (!own[3]) to(LAST); live = false; swell.stop(); box.classList.add('won'); how(false); say('Back to life'); W = 0; fired = closing = false;
   }
+  // a wave went by
+  function lost() { if (G.hits) say('Missed'); press(G, false); swell.lost(); swell.gap = gap(G); }
   // the next animation, blended over from whatever is on screen
-  function to(s) { show = s; fade = 0; for (const b of bones) b.was.copy(b.now); wasHips.copy(nowHips); p = 0; lastBeat = 0; swing(); }
+  function to(s) { show = s; fade = 0; for (const b of bones) b.was.copy(b.now); wasHips.copy(nowHips); p = 0; swing(); }
   const swing = () => { shot = 0; eye1.copy(eye0); look1.copy(look0); lens1 = lens; tip1 = tip; };   // the camera glides from where it is to where it has to be
   const stage = i => ({ name: STAGES[i].name, beats: STAGES[i].beats, pose: STAGES[i].pose, clip: own[i], i }), LAST = { ...BACK, i: 3, clip: null };
   const fetchOwn = async () => { own = [null, null, null, null]; views = []; try { await lib(); box.classList.toggle('grown', grown()); if (!grown()) return; own = (await moves.load()).map(l => l && moves.ready(l.m)); views = moves.views(); } catch { } };
   // "Animations": the game stands still, the chosen stage goes round, and the card of heart-moves.js is open. `mode`: 'body' looks from above and
   // is never saved, 'cam' is the picture of the game
   async function change() {
-    if (!N || edit >= 0) return; const me = N; live = false; clearTimeout(held); held = 0; run?.cancel(); tint?.cancel(); run = null; edit = G.stage; box.classList.add('edit'); await fetchOwn(); if (N !== me) return; if (!moves || !grown() || !views.length) { edit = -1; box.classList.remove('edit'); live = true; start(); return; }
+    if (!N || edit >= 0) return; const me = N; live = false; quit(); edit = G.stage; box.classList.add('edit'); await fetchOwn(); if (N !== me) return; if (!moves || !grown() || !views.length) { edit = -1; box.classList.remove('edit'); live = true; start(); return; }
     work = { t: [0, 0, .16], yaw: 0, pitch: 76, dist: 3.1, fov: 47, roll: 0 };
     moves.open({ ui, slot(i) { edit = i; moves.load().then(l => { if (N !== me || edit !== i) return; own[i] = l[i] && moves.ready(l[i].m); to(stage(i)); }); }, mode(m) { mode = m; swing(); }, swing, work: () => work,
       here: () => moves.camOf([eye0.x, eye0.y, eye0.z], [look0.x, look0.y, look0.z], lens, tip, origin(), A.hipsWorldH), done() { if (N !== me) return; edit = -1; mode = ''; box.classList.remove('edit'); G = newGame(); to(stage(0)); live = true; start(); } });
@@ -127,7 +114,7 @@ export function makeHeartbeat(k) {
   // her bones, as the engine names them
   function begin(floorY) {
     build(); const h = A.vrm.humanoid; N = {}; bones = []; for (const b of ALL) { const n = h.getNormalizedBoneNode(b); if (!n) continue; N[b] = n; const f = /^(left|right)(Index|Middle|Ring|Little)/.exec(b); bones.push({ b, n, curl: f ? (f[1] === 'left' ? -1 : 1) * CURL[f[2]] : 0, was: new Q(), now: new Q() }); }
-    floor = floorY; box.hidden = false; clearTimeout(held); held = 0; G = newGame(); t = 0; rate = 1; jolt = 9; live = false; show = null; edit = -1; mode = ''; rest = new Map(); thick = 0; moves?.close(); to(stage(0)); fade = shot = 1; box.classList.remove('won', 'on', 'edit'); say(''); paint(0); run?.cancel(); tint?.cancel(); run = null; W = 0; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); lib().then(() => { if (N && !burst && k.A.kit) try { burst = hearts(A.kit, A.scene); } catch (err) { console.warn('Hearts', err); } });
+    floor = floorY; box.hidden = false; quit(); G = newGame(); t = 0; rate = 1; jolt = 9; live = false; show = null; edit = -1; mode = ''; rest = new Map(); thick = 0; moves?.close(); to(stage(0)); fade = shot = 1; box.classList.remove('won', 'on', 'edit'); say(''); how(false); W = 0; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); lib().then(() => { if (N && !burst && k.A.kit) try { burst = hearts(A.kit, A.scene); } catch (err) { console.warn('Hearts', err); } });
     return bones.map(b => b.n);
   }
   function go() { if (!N) return; live = true; box.classList.add('on'); start(); say('Tap when the bar is red'); }
@@ -149,7 +136,7 @@ export function makeHeartbeat(k) {
     if (!mode) { eye.y += .008 * breath; eye.addScaledVector(v.copy(look).sub(eye).normalize(), .03 * J * calm); }   // you breathe, and flinch with the push
     if (G.won && !mode) ending(dt, calm, u);
     cam.roll = (tip + (mode ? 0 : .6 * breath)) * RAD; cam.fov = lens - (mode ? 0 : 2.5 * J * calm); cam.near = .05; cam.blur = 0; cam.lids = 0; room.follow(chest.x, chest.z, 3.1);
-    const n = Math.floor(p * show.beats); if (n !== lastBeat && live && run) { lastBeat = n; $('.hit svg').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .25 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); }
+    if (swell?.step(dt) && live) lost();
     // eyes: shut, flickering in A3, open at the end. The engine blinks with blinkW: half a sine, so .5 is shut
     const shut = G.won ? 1 - sm(1.35, 2.5, W) : st >= 2 ? 1 - (st === 2 ? .35 : .2) * w * Math.max(0, wave(p, 2)) : 1; A.blinkT = 2; A.blinkW = shut > .02 ? .5 * shut + dt * 7 : 0;   // (it takes dt * 7 off before it uses it)
   }
@@ -193,6 +180,6 @@ export function makeHeartbeat(k) {
     v.set(pos(i, k, 0), pos(i, k, 1), pos(i, k, 2)); if (tail) v.lerp(aim.set(pos(i2, k2, 0), pos(i2, k2, 1), pos(i2, k2, 2)), tail); lay.setFromAxisAngle(AX[1], -c.yaw); if (c.upright) lay.multiply(q.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2));
     q.set(lay.x * s, lay.y, lay.z * s, lay.w); N.hips.quaternion.premultiply(q); v.x -= c.mx; v.z -= c.mz; if (c.upright) v.y -= 1; v.applyQuaternion(lay); hips.set(at.x + v.x * u, v.y * u, at.z + v.z * u);
   }
-  function end() { if (!N) return; N = null; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); edit = -1; mode = ''; moves?.close(); live = false; clearTimeout(held); held = 0; run?.cancel(); tint?.cancel(); run = null; if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
-  return { load: fetchOwn, refresh() { if (N) { to(stage(0)); fade = shot = 1; } }, begin, go, frame, end, tap, get game() { return G; }, get run() { return run; } };
+  function end() { if (!N) return; N = null; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); edit = -1; mode = ''; moves?.close(); live = false; quit(); if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
+  return { load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; } }, begin, go, frame, end, tap, get game() { return G; }, get swell() { return swell; } };
 }

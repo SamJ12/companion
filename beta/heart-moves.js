@@ -11,7 +11,7 @@
 // Saving needs a GitHub key with Contents "Read and write" for this one repository. It stays in the app's database on this phone and goes to
 // api.github.com only. If somebody else saved meanwhile, main is read again and the commit is made anew; nothing is ever forced.
 import { records } from './storage.js?v=535';
-import { COLORS, MAX, TOOLS as SPLASH, clean as cleanSplash, movieHit, read as readS, write as writeS, shown } from './heart-splash.js?v=6404';
+import { COLORS, MAX, TOOLS as SPLASH, clean as cleanSplash, movieHit, read as readS, write as writeS, shown } from './heart-splash.js?v=6405';
 import { readFbx, titleOf } from './fbx-motion.js?v=6290';
 export const SLOTS = ['a1', 'a2', 'a3', 'a4'];
 const API = 'https://api.github.com/repos/SamJ12/companion', BRANCH = 'main', KEYDB = 'settings/heartkey', PI = Math.PI;

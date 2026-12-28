@@ -1,6 +1,6 @@
 // V6.40.0 Movie Hit: cartoon blood in Heartbeat (heartbeat.js). Sam's own effect, "Movie hit, thrown onto him" from his Splash lab: it is thrown from a place in
 // the room and lands on the body. He sets both ends himself, in the card "Animations" under Splash (heart-moves.js): a pointer shows them.
-//   When: once, with the tap that fills the heart in A4 (V6.40.3, Sam). It stays while you look at each other, then the morning washes it away.
+//   When: with every good tap in A4, five times (V6.40.5, Sam). It stays while you look at each other, then the morning washes it away.
 //   Where: `from` is a place in the room, in hip heights from the point on the mattress. The hit is a bone and a place on it, so it stays on a moving body.
 // V6.40.4 On the Skin: a drop lands on the real triangle it meets, and keeps that point of the skin with its own bones and weights (fingers too), so it goes
 // wherever the skin goes. The points of the skin only tell which triangles are worth asking. Bed and pillows are read from the bed itself (bedMap).

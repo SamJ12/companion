@@ -10,6 +10,7 @@
 import { records } from './storage.js?v=535';
 import { editPose, BONES } from './pose-editor.js?v=62822';
 import { readFbx, titleOf } from './fbx-motion.js?v=6290';
+import { free } from './free-cam.js?v=6362';
 
 const REPO = 'SamJ12/companion', API = 'https://api.github.com/repos/' + REPO;
 const FILE = 'text-to-motion.yml', DB = 'settings/motions', MAX = 24, LIMIT = 25 * 60e3;
@@ -240,7 +241,7 @@ const CSS = `
 #tmcard .tmst{display:grid;gap:7px;font-size:13px;color:var(--dim)}#tmcard .tmst:empty{display:none}
 #tmcard .tmb{height:4px;border-radius:4px;background:rgba(127,127,127,.3);overflow:hidden}#tmcard .tmb i{display:block;height:100%;background:var(--ink);border-radius:4px;transition:width 1s linear}
 #tmcard .tmk{display:grid;gap:8px}#tmcard .tmk[hidden]{display:none}#tmcard .tmk a{color:var(--ink)}
-body.tm-on :is(#caption){bottom:calc(var(--sb) + 68dvh)}body.tm-on.tm-mini #caption{bottom:calc(var(--sb) + 84px)}body.tm-on>:is(header,#redbtn,#chips){transition:opacity .3s}body.tm-mini>:is(header,#redbtn,#chips){opacity:0!important;pointer-events:none!important}body.tm-on :is(nav,#composer,#wardbtn,#gplay,#gmenu){opacity:0!important;pointer-events:none!important}`;
+body.tm-on :is(#caption){bottom:calc(var(--sb) + 68dvh)}body.tm-on.tm-mini #caption{bottom:calc(var(--sb) + 84px)}body.tm-on>:is(header,#redbtn,#chips){transition:opacity .3s}body.tm-mini #stage{touch-action:none}body.tm-mini>:is(header,#redbtn,#chips){opacity:0!important;pointer-events:none!important}body.tm-on :is(nav,#composer,#wardbtn,#gplay,#gmenu){opacity:0!important;pointer-events:none!important}`;
 // V6.30.0 Clear View: as soon as a motion plays, the card folds into one slim bar and she has the whole screen: stop or play, one back, one
 // on, and the way back to the card. A swipe down on the card's top folds it by hand, a swipe up on the bar (or a tap on its name) opens it.
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>', STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>', way = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
@@ -250,7 +251,7 @@ function halt() { clearTimeout(play.t); const a = window.__av; if (playing && a?
 function step(d) { const l = everything(), i = l.indexOf(current()); play(l[(i + d + l.length) % l.length]); }
 function fold(on) {
   if (!card || mini === on) return; mini = on; document.activeElement?.blur?.();
-  card.classList.toggle('mini', on); document.body.classList.toggle('tm-mini', on); $('.tmc').inert = on; $('.tmbar').inert = !on; $('.tmc').style.transform = ''; draw(); aim();
+  card.classList.toggle('mini', on); document.body.classList.toggle('tm-mini', on); $('.tmc').inert = on; $('.tmbar').inert = !on; $('.tmc').style.transform = ''; draw(); aim(); free(on);   // folded: the camera is yours (free-cam.js)
 }
 // follow the finger from `el`; dir 1: down, -1: up; `move` is what comes along
 function swipe(el, dir, move, go) {
@@ -399,7 +400,7 @@ function aim() {
   const c = (mini ? 76 : high + 10) / innerHeight; try { window.__av?.setLift(c / 2, Math.max(.36, 1 - c)); } catch { }
 }
 export function closeCard() {
-  if (!card) return; if (window.__av?.performing) window.__av.perfStay = false; lastRound(); if (round) { round = ''; playing = null; } card.classList.remove('open'); document.body.classList.remove('tm-on', 'tm-mini'); clearInterval(tick); document.activeElement?.blur?.();
+  if (!card) return; free(false); if (window.__av?.performing) window.__av.perfStay = false; lastRound(); if (round) { round = ''; playing = null; } card.classList.remove('open'); document.body.classList.remove('tm-on', 'tm-mini'); clearInterval(tick); document.activeElement?.blur?.();
   try { window.__av?.setLift(0, 1); if (!window.__av?.performing) window.__av?.setFraming('upper'); } catch { }
   setTimeout(() => { if (!card.classList.contains('open')) card.hidden = true; }, 420);
 }

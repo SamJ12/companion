@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>HKX Animation Viewer V1.7</title>
+<title>HKX Animation Viewer V1.8</title>
 <style>
 :root{color-scheme:dark;--bg:#14171a;--panel:#1c2125;--line:#2c3338;--ink:#eef1ee;--dim:#98a39f;--acc:#f0b35a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -43,7 +43,7 @@ svg{width:20px;height:20px;fill:currentColor}
 @media(min-width:800px){body{grid-template:"list view" minmax(0,1fr) "list bar" auto/340px minmax(0,1fr)}#list{border-right:1px solid var(--line)}}
 </style></head><body>
 <div id="view"><canvas id="c" aria-label="Animation preview"></canvas><div id="title"></div><button id="fbx" hidden>Save FBX</button><button id="kind" hidden></button>
-<div id="ver">V1.7 No Jitter</div>
+<div id="ver">V1.8 Calm Hips</div>
 <div id="empty" class="wait"><h1>HKX Animation Viewer</h1><p>Open a zip of Fallout 4 .hkx files to list and preview every animation, and save any of them as FBX. Files stay on your device.</p>
 <label class="btn main">Open zip<input type="file" class="f" accept=".zip,.hkx,application/zip,application/octet-stream" multiple></label></div></div>
 <div id="bar"><button id="prev" aria-label="Previous animation"><svg viewBox="0 0 20 20"><path d="M4 4h2v12H4zM16 4v12L7 10z"/></svg></button><button id="play" aria-label="Play or pause"><svg viewBox="0 0 20 20"><path id="pi" d="M5 3l12 7-12 7z"/></svg></button><button id="next" aria-label="Next animation"><svg viewBox="0 0 20 20"><path d="M14 4h2v12h-2zM4 4l9 6-9 6z"/></svg></button>
@@ -470,8 +470,10 @@ for(const [S,s] of [['Left','l'],['Right','r']]){
 //   6  as 5, and a foot that stands on the ground stays on that spot (settle) until it is lifted; hips and knees follow it. Small shakes are smoothed as in 3.
 //   7  as 6, and X, Y and Z of a bone always get the same number of keys. three.js reads the three together: with two keys on a still axis it
 //      dropped the rest of the turn, so the hips froze while the back and legs went on balancing them, and everything shook.
-const KINDS=[[1,'V1 Original'],[2,'V2 Aligned'],[3,'V3 Smooth'],[4,'V4 Same as preview'],[5,'V5 With travel'],[6,'V6 Feet fixed'],[7,'V7 No jitter']];
-let kind=7;try{kind=KINDS.some(k=>k[0]===+localStorage.hkxExport7)?+localStorage.hkxExport7:7}catch(e){} // a new version is chosen for you once
+//   8  as 7, and calm: some animations jerk the pelvis to and fro (26 degrees in a frame). The preview can't show it, its lines start on the very axis
+//      the pelvis turns around, but on a body it shakes everything. Chest and feet keep their places, so the movement stays.
+const KINDS=[[1,'V1 Original'],[2,'V2 Aligned'],[3,'V3 Smooth'],[4,'V4 Same as preview'],[5,'V5 With travel'],[6,'V6 Feet fixed'],[7,'V7 No jitter'],[8,'V8 Calm hips']];
+let kind=8;try{kind=KINDS.some(k=>k[0]===+localStorage.hkxExport8)?+localStorage.hkxExport8:8}catch(e){} // a new version is chosen for you once
 const conj=q=>[-q[0],-q[1],-q[2],q[3]],unit=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l)},sub=(a,b)=>a.map((v,k)=>v-b[k]);
 const arc=(a,b)=>unit([a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0],1+a[0]*b[0]+a[1]*b[1]+a[2]*b[2]]); // shortest turn from a to b
 // turn lay so that v (seen after lay) lies along want, only around axis; a skeleton built quite differently is left alone
@@ -482,21 +484,32 @@ function roll(lay,v,want,axis){
 const bell=(n,i,s)=>{const w=Math.min(Math.ceil(s*2.5),i,n-1-i),o=[];for(let k=-w;k<=w;k++)o.push([i+k,Math.exp(-k*k/(2*s*s))]);return o}; // narrower at both ends, so the first and last pose stay
 function smooth(Q,s){return Q.map((q,i)=>{const r=[0,0,0,0];for(const [j,w] of bell(Q.length,i,s)){const p=Q[j],d=(p[0]*q[0]+p[1]*q[1]+p[2]*q[2]+p[3]*q[3]<0?-1:1)*w;for(let k=0;k<4;k++)r[k]+=p[k]*d}
   const e=unit(r),off=2*Math.acos(Math.min(1,Math.abs(e[0]*q[0]+e[1]*q[1]+e[2]*q[2]+e[3]*q[3]))),c=off>.035?.035/off:1;return unit(q.map((v,k)=>v+(e[k]-v)*c))})} // two degrees at most: a shake goes, a punch stays
+// Version 8: a bone that jerks to and fro from frame to frame is calmed, as much as it jerks and no more. A quick turn or a punch goes one way, or turns back once, and stays.
+function jerks(Q){ // for every frame, how far to look around it: 0 where nothing jerks
+  const n=Q.length,d=Q.map((q,i)=>{if(!i)return[0,0,0];const z=mul(q,conj(Q[i-1])),k=z[3]<0?-114.6:114.6;return[z[0]*k,z[1]*k,z[2]*k]}); // the turn since the frame before, in degrees
+  const back=d.map((v,i)=>{if(!i||i>n-2)return 0;const w=d[i+1],a=size(v),b=size(w);return a&&b?Math.max(0,-dot(v,w)/Math.max(a,b)):0});
+  return Q.map((q,i)=>{let e=0,t=0;for(let k=-8;k<=8;k++)if(i+k>=0&&i+k<n){const w=Math.exp(-k*k/18);e+=back[i+k]*w;t+=w}const s=Math.min(1.7,(e/t-.5)/1.2);return s<.3?0:s});
+}
+// blur, and give back what the blur took from the slow part: the tremble goes, the swing keeps its size
+function even(P,S){const n=P.length,blur=X=>X.map((x,i)=>{if(!S[i])return x;const o=x.map(()=>0);let t=0;const c=Math.ceil(S[i]*2.5);for(let j=Math.max(0,i-c);j<=Math.min(n-1,i+c);j++){const w=Math.exp(-((j-i)**2)/(2*S[i]*S[i]));t+=w;for(let k=0;k<o.length;k++)o[k]+=X[j][k]*w}return o.map(v=>v/t)});
+  const a=blur(P),b=blur(P.map((p,i)=>sub(p,a[i])));return P.map((p,i)=>S[i]?add(a[i],b[i]):p)}
+function calm(Q,S=jerks(Q)){if(!S.some(Boolean))return Q;const C=[];Q.forEach((q,i)=>{const p=i?C[i-1]:q;C.push(p[0]*q[0]+p[1]*q[1]+p[2]*q[2]+p[3]*q[3]<0?q.map(v=>-v):q)});return even(C,S).map(unit)}
 const around=(ax,g)=>[ax[0]*Math.sin(g/2),ax[1]*Math.sin(g/2),ax[2]*Math.sin(g/2),Math.cos(g/2)];
 const twist=(q,ax,near=0)=>{const g=2*Math.atan2(q[0]*ax[0]+q[1]*ax[1]+q[2]*ax[2],q[3]);return g+2*Math.PI*Math.round((near-g)/(2*Math.PI))};
 // where Mixamo's body has its joints, in centimetres; the left side, the right one is its mirror image
 const BODY={Hips:[0,104,0],Spine:[0,114,-1],Spine1:[0,125,-2],Spine2:[0,137,-3],Neck:[0,150,-3],Head:[0,159.6,-1],Shoulder:[6,144,-3],Arm:[18.5,143.8,-5],ForeArm:[45,143.8,-5],Hand:[72,143.8,-5],UpLeg:[9,97.5,0],Leg:[9,54.5,0],Foot:[9,10.4,-2],ToeBase:[9,.5,9]};
 const add=(p,q,k=1)=>p.map((v,i)=>v+q[i]*k),dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2],cross=(p,q)=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]],size=v=>Math.hypot(...v);
 // Fallout's movement on that body. D: turns, W: Fallout's joints for every frame, R: how he stands. Changes D and gives the place of the hips.
-function plant(D,W,R,at,index){
+function plant(D,W,R,at,index,S){ // S: where the pelvis jerks; its path is calmed there too
   const G=[['Left','l',1],['Right','r',-1]].map(([S,g,d])=>{const m=k=>[BODY[k][0]*d,BODY[k][1],BODY[k][2]],T=k=>R.T[at[g+'leg_'+k]];
     return{hip:at[g+'leg_thigh'],ank:at[g+'leg_foot'],U:index.get(S+'UpLeg'),L:index.get(S+'Leg'),off:sub(m('UpLeg'),BODY.Hips),a:size(sub(m('UpLeg'),m('Leg'))),b:size(sub(m('Leg'),m('Foot'))),down1:unit(sub(m('Leg'),m('UpLeg'))),down2:unit(sub(m('Foot'),m('Leg'))),own:size(sub(T('thigh'),T('calf')))+size(sub(T('calf'),T('foot')))}});
   const s=(G[0].a+G[0].b+G[1].a+G[1].b)/(G[0].own+G[1].own),floor=(R.T[G[0].ank][1]+R.T[G[1].ank][1])/2,to=p=>[p[0]*s,(p[1]-floor)*s+BODY.Foot[1],p[2]*s];
   const mid=T=>add(T[G[0].hip],T[G[1].hip]).map(v=>v/2),off=add(G[0].off,G[1].off).map(v=>v/2);
   // the chest: over the hips as far as in Fallout, also where his hips move and his back doesn't
   const H=index.get('Hips'),A=index.get('Spine'),B=index.get('Spine1'),chest=at.chest,own=sub(R.T[chest],mid(R.T)),mine=sub(BODY.Spine2,add(BODY.Hips,off)),big=size(mine)/size(own),lean=arc(unit(own),unit(mine)),near=[null,null];
+  const path=S?even(W.map(mid),S):W.map(mid);
   return W.map((T,f)=>{
-    const m=to(mid(T)),q=D[H][f],hips=sub(m,rot(q,off));
+    const m=to(path[f]),q=D[H][f],hips=sub(m,rot(q,off));
     if(A!==undefined&&B!==undefined&&chest!==undefined){const base=add(hips,rot(q,sub(BODY.Spine,BODY.Hips))),is=add(rot(D[A][f],sub(BODY.Spine1,BODY.Spine)),rot(D[B][f],sub(BODY.Spine2,BODY.Spine1)));
       const v=rot(q,rot(lean,rot(conj(q),sub(T[chest],mid(T))))).map(c=>c*big),t=arc(unit(is),unit(sub(add(m,v),base)));D[A][f]=unit(mul(t,D[A][f]));D[B][f]=unit(mul(t,D[B][f]))}
     G.forEach((g,k)=>{ // each leg: from its joint to where the ankle has to be, the knee to the side it was on
@@ -618,8 +631,9 @@ function toMixamo(x,a,map,rig,kind,travel){
     }
     hip=hip.map((_,f)=>{const o=[0,0,0];let t=0;for(const [j,w] of bell(hip.length,f,1.1)){t+=w;for(let k=0;k<3;k++)o[k]+=hip[j][k]*w}const c=o.map((v,k)=>v/t-hip[f][k]),l=Math.hypot(...c),m=l>1?1/l:1;return hip[f].map((v,k)=>v+c[k]*m)});
   }
+  const wild=kind>7?jerks(D[index.get('Hips')]):null;if(kind>7)for(let k=0;k<D.length;k++)D[k]=calm(D[k]);
   if(kind>5)for(let k=0;k<D.length;k++)D[k]=smooth(D[k],1.1);
-  if(kind>3){hip=plant(D,W,R,at,index);if(kind>5){hip=hip.map((_,f)=>{const o=[0,0,0];let t=0;for(const [j,w] of bell(hip.length,f,1.1)){t+=w;for(let k=0;k<3;k++)o[k]+=hip[j][k]*w}const c=o.map((v,k)=>v/t-hip[f][k]),l=Math.hypot(...c),m=l>1?1/l:1;return hip[f].map((v,k)=>v+c[k]*m)});hip=settle(D,hip,index,a.frameDuration)}
+  if(kind>3){hip=plant(D,W,R,at,index,wild);if(kind>5){hip=hip.map((_,f)=>{const o=[0,0,0];let t=0;for(const [j,w] of bell(hip.length,f,1.1)){t+=w;for(let k=0;k<3;k++)o[k]+=hip[j][k]*w}const c=o.map((v,k)=>v/t-hip[f][k]),l=Math.hypot(...c),m=l>1?1/l:1;return hip[f].map((v,k)=>v+c[k]*m)});hip=settle(D,hip,index,a.frameDuration)}
     const J=n=>{const m=/^(Left|Right)(.+)/.exec(n),b=BODY[m?m[2]:n];return b&&[b[0]*(m&&m[1]==='Right'?-1:1),b[1],b[2]]};
     names.forEach((n,k)=>{const p=up(n),b=J(n);if(b)rest[k].t=p?sub(b,J(p)):b})} // fingers keep the length they have
   if(kind>1)for(const [S,d] of [['Left',1],['Right',-1]]){const A=index.get(S+'ForeArm'),H=index.get(S+'Hand'),ax=[d,0,0];let g=0;
@@ -687,7 +701,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012)
 document.querySelectorAll('.f').forEach(f=>f.onchange=()=>{openFiles(f.files);f.value=''});
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openFiles(e.dataTransfer.files)});
 $('q').oninput=list;$('fbx').onclick=saveFbx;const showKind=()=>$('kind').textContent='Export: '+KINDS.find(k=>k[0]===kind)[1];showKind();
-$('kind').onclick=()=>{kind=KINDS[(KINDS.findIndex(k=>k[0]===kind)+1)%KINDS.length][0];try{localStorage.hkxExport7=kind}catch(e){}showKind()};
+$('kind').onclick=()=>{kind=KINDS[(KINDS.findIndex(k=>k[0]===kind)+1)%KINDS.length][0];try{localStorage.hkxExport8=kind}catch(e){}showKind()};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('play').onclick=()=>setPlay(!playing);
 $('seek').oninput=()=>{if(clip){setPlay(false);time=$('seek').value/1000*clip.dur;dirty=true}};
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:speed===.25?2:1;$('speed').textContent=speed+'x'};

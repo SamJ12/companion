@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>HKX Animation Viewer V1.5</title>
+<title>HKX Animation Viewer V1.6</title>
 <style>
 :root{color-scheme:dark;--bg:#14171a;--panel:#1c2125;--line:#2c3338;--ink:#eef1ee;--dim:#98a39f;--acc:#f0b35a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -43,7 +43,7 @@ svg{width:20px;height:20px;fill:currentColor}
 @media(min-width:800px){body{grid-template:"list view" minmax(0,1fr) "list bar" auto/340px minmax(0,1fr)}#list{border-right:1px solid var(--line)}}
 </style></head><body>
 <div id="view"><canvas id="c" aria-label="Animation preview"></canvas><div id="title"></div><button id="fbx" hidden>Save FBX</button><button id="kind" hidden></button>
-<div id="ver">V1.5 Same As Preview</div>
+<div id="ver">V1.6 Feet Fixed</div>
 <div id="empty" class="wait"><h1>HKX Animation Viewer</h1><p>Open a zip of Fallout 4 .hkx files to list and preview every animation, and save any of them as FBX. Files stay on your device.</p>
 <label class="btn main">Open zip<input type="file" class="f" accept=".zip,.hkx,application/zip,application/octet-stream" multiple></label></div></div>
 <div id="bar"><button id="prev" aria-label="Previous animation"><svg viewBox="0 0 20 20"><path d="M4 4h2v12H4zM16 4v12L7 10z"/></svg></button><button id="play" aria-label="Play or pause"><svg viewBox="0 0 20 20"><path id="pi" d="M5 3l12 7-12 7z"/></svg></button><button id="next" aria-label="Next animation"><svg viewBox="0 0 20 20"><path d="M14 4h2v12h-2zM4 4l9 6-9 6z"/></svg></button>
@@ -467,8 +467,9 @@ for(const [S,s] of [['Left','l'],['Right','r']]){
 //      above them, and the legs are shorter for the same hip height. With turns alone, every tilt or drop of the hips dragged the feet along.
 //      Extra keys go in wherever blending the three angles between two frames would leave the true turn; many programs blend them that way.
 //   5  as 4, and with the travel, which the preview doesn't show: how far he goes and turns lies in a part of its own in Fallout's files. Left out, he steps and turns on one spot and his feet slide.
-const KINDS=[[1,'V1 Original'],[2,'V2 Aligned'],[3,'V3 Smooth'],[4,'V4 Same as preview'],[5,'V5 With travel']];
-let kind=4;try{kind=KINDS.some(k=>k[0]===+localStorage.hkxExport4)?+localStorage.hkxExport4:4}catch(e){} // a new version is chosen for you once
+//   6  as 5, and a foot that stands on the ground stays on that spot (settle) until it is lifted; hips and knees follow it. Small shakes are smoothed as in 3.
+const KINDS=[[1,'V1 Original'],[2,'V2 Aligned'],[3,'V3 Smooth'],[4,'V4 Same as preview'],[5,'V5 With travel'],[6,'V6 Feet fixed']];
+let kind=6;try{kind=KINDS.some(k=>k[0]===+localStorage.hkxExport6)?+localStorage.hkxExport6:6}catch(e){} // a new version is chosen for you once
 const conj=q=>[-q[0],-q[1],-q[2],q[3]],unit=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l)},sub=(a,b)=>a.map((v,k)=>v-b[k]);
 const arc=(a,b)=>unit([a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0],1+a[0]*b[0]+a[1]*b[1]+a[2]*b[2]]); // shortest turn from a to b
 // turn lay so that v (seen after lay) lies along want, only around axis; a skeleton built quite differently is left alone
@@ -505,6 +506,67 @@ function plant(D,W,R,at,index){
     return hips;
   });
 }
+// Version 6: the feet of the finished body. A foot counts as standing while its heel or the ball of the foot is low and hardly moves. For that long
+// that point stays where it is, a foot that is flat keeps its angle, and between two stands the correction fades, so nothing jumps.
+const ease=t=>t*t*(3-2*t);
+const soft=(d,l)=>{const s=l*.98,r=l*.0185;return d<s?d:s+r*(1-Math.exp((s-d)/r))}; // the last stretch of a leg comes slower and slower, that is where a knee snaps
+function settle(D,hips,index,dt){
+  const F=hips.length,step=Math.max(1,Math.round(.2/dt)),short=Math.max(3,Math.round(.1/dt)),need=Array(F).fill(0),legs=[];
+  // stretches of standing: [first, last]. Slow and low to begin, clearly moving or lifted to end
+  const stands=(P,rest)=>{
+    const v=P.map((_,f)=>{const a=Math.max(0,f-1),b=Math.min(F-1,f+1);return b>a?size(sub(P[b],P[a]))/((b-a)*dt):0}),out=[];let from=-1;
+    for(let f=0;f<=F;f++){const on=f<F&&(from<0?v[f]<22&&P[f][1]<rest+4:v[f]<40&&P[f][1]<rest+6);if(on&&from<0)from=f;else if(!on&&from>=0){out.push([from,f-1]);from=-1}}
+    return out.filter(([a,b])=>b-a+1>=short).map(([a,b])=>{const m=[0,0,0];for(let f=a;f<=b;f++)for(let k=0;k<3;k++)m[k]+=P[f][k]/(b-a+1);
+      if(Math.abs(m[1]-rest)<1.2)m[1]=rest; // on the floor, not a little above or in it
+      return{a,b,m}}).filter(s=>{for(let f=s.a;f<=s.b;f++)if(size(sub(P[f],s.m))>8)return false;return true}); // a foot that is dragged along is left alone
+  };
+  // values for the frames of the stands; the frames between fade from one to the next, or to nothing and back
+  const fade=(set,zero,mix)=>{const o=Array(F),on=[];set.forEach((v,f)=>{if(v)on.push(f)});if(!on.length)return set.map(()=>zero);
+    for(let f=0,n=0;f<F;f++){if(set[f]){o[f]=set[f];continue}while(n<on.length&&on[n]<f)n++;const p=n?on[n-1]:-1,q=n<on.length?on[n]:-1;
+      if(p>=0&&q>=0&&q-p<=2*step)o[f]=mix(set[p],set[q],ease((f-p)/(q-p)));
+      else if(p>=0&&f-p<step)o[f]=mix(set[p],zero,ease((f-p)/step));else if(q>=0&&q-f<step)o[f]=mix(set[q],zero,ease((q-f)/step));else o[f]=zero}
+    return o};
+  const lerp=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t),turn=(a,b,t)=>{const s=a.reduce((c,v,k)=>c+v*b[k],0)<0?-1:1;return unit(a.map((v,k)=>v*(1-t)+b[k]*s*t))};
+  for(const [S,d] of [['Left',1],['Right',-1]]){
+    const U=index.get(S+'UpLeg'),L=index.get(S+'Leg'),N=index.get(S+'Foot'),O=index.get(S+'ToeBase'),m=k=>[BODY[k][0]*d,BODY[k][1],BODY[k][2]];
+    const off=sub(m('UpLeg'),BODY.Hips),t1=sub(m('Leg'),m('UpLeg')),t2=sub(m('Foot'),m('Leg')),ball=sub(m('ToeBase'),m('Foot')),H=index.get('Hips');
+    const A=hips.map((h,f)=>add(add(add(h,rot(D[H][f],off)),rot(D[U][f],t1)),rot(D[L][f],t2))),B=A.map((p,f)=>add(p,rot(D[N][f],ball)));
+    const heel=stands(A,BODY.Foot[1]),toe=stands(B,BODY.ToeBase[1]),inside=(l,f)=>l.find(s=>f>=s.a&&f<=s.b);
+    // flat on the ground: one angle for the whole stand
+    const flat=Array(F).fill(null);
+    for(let f=0;f<F;f++)if(inside(heel,f)&&inside(toe,f)){let e=f;while(e+1<F&&inside(heel,e+1)===inside(heel,f)&&inside(toe,e+1)===inside(toe,f))e++;
+      const q0=D[N][f],w=[0,0,0,0];for(let i=f;i<=e;i++){const q=D[N][i],s=q.reduce((c,v,k)=>c+v*q0[k],0)<0?-1:1;for(let k=0;k<4;k++)w[k]+=q[k]*s}
+      const q=unit(w);for(let i=f;i<=e;i++){const z=mul(q,conj(D[N][i]));if(2*Math.acos(Math.min(1,Math.abs(z[3])))<.2)flat[i]=z[3]<0?z.map(v=>-v):z} f=e}
+    const zs=fade(flat,[0,0,0,1],turn);for(let f=0;f<F;f++){D[N][f]=unit(mul(zs[f],D[N][f]));if(O!==undefined)D[O][f]=unit(mul(zs[f],D[O][f]))}
+    // where the ankle has to be moved to: by the ball of the foot, which stands longest, otherwise by the heel. One spot per step: a heel that
+    // comes down before the ball is put where the ball will hold it, and a heel that stays down after the ball keeps the place it had
+    const move=Array(F).fill(null),spot=new Map();
+    for(const s of heel){const t=toe.find(t=>t.a<=s.b&&t.b>=s.a);let c=null,k=0;if(t){c=[0,0,0];for(let f=Math.max(s.a,t.a);f<=Math.min(s.b,t.b);f++){const p=sub(t.m,rot(D[N][f],ball));c=c.map((v,i)=>v+p[i]);k++}c=c.map(v=>v/k)}spot.set(s,c||s.m)}
+    for(let f=0;f<F;f++){const t=inside(toe,f),s=inside(heel,f);if(t)move[f]=sub(sub(t.m,rot(D[N][f],ball)),A[f]);else if(s)move[f]=sub(spot.get(s),A[f])}
+    const mv=fade(move,[0,0,0],lerp),goal=A.map((p,f)=>add(p,mv[f]));
+    legs.push({U,L,off,t1,t2,a:size(t1),b:size(t2),goal,H});
+  }
+  // a leg that can't reach lowers the hips, early and gently; the knee never snaps straight
+  for(const g of legs)for(let f=0;f<F;f++){const J=add(hips[f],rot(D[g.H][f],g.off)),e=sub(g.goal[f],J),max=(g.a+g.b)*.99,flatway=Math.hypot(e[0],e[2]);
+    if(flatway<max){const y=Math.sqrt(max*max-flatway*flatway);need[f]=Math.max(need[f],Math.min(4,-e[1]-y))}}
+  const w=Math.max(1,Math.round(.13/dt)),top=need.map((_,f)=>{let v=0;for(let i=Math.max(0,f-w);i<=Math.min(F-1,f+w);i++)v=Math.max(v,need[i]);return v});
+  const low=top.map((_,f)=>{let s=0,n=0;for(let i=-w;i<=w;i++){s+=top[Math.max(0,Math.min(F-1,f+i))];n++}return s/n});
+  const out=hips.map((h,f)=>[h[0],h[1]-low[f],h[2]]);
+  for(const g of legs)for(let f=0;f<F;f++){
+    const J=add(out[f],rot(D[g.H][f],g.off)),e=sub(g.goal[f],J),far=Math.max(Math.abs(g.a-g.b)+.1,soft(size(e),g.a+g.b)),dir=unit(e),u=unit(rot(D[g.U][f],g.t1)),l=unit(rot(D[g.L][f],g.t2));
+    const hinge=rot(D[g.U][f],[1,0,0]);let n=add(cross(u,l),hinge,.08);if(dot(n,hinge)<0)n=hinge;n=unit(add(n,dir,-dot(n,dir)));
+    const ca=(g.a*g.a+far*far-g.b*g.b)/(2*g.a*far),cb=(g.b*g.b+far*far-g.a*g.a)/(2*g.b*far),to=(c,s)=>add(dir.map(v=>v*c),cross(n,dir),s*Math.sqrt(Math.max(0,1-c*c)));
+    D[g.U][f]=unit(mul(arc(u,to(ca,-1)),D[g.U][f]));D[g.L][f]=unit(mul(arc(l,to(cb,1)),D[g.L][f]));
+  }
+  return out;
+}
+// does it end as it begins?
+function loops(a,rig,t2b){
+  const p=HKX.sample(a,0),q=HKX.sample(a,(a.frames-1)*a.frameDuration);
+  for(const [i,k] of t2b){const n=String(rig.N[i]).toLowerCase();if(!/^(com|pelvis|spine|chest|[lr]leg_(thigh|calf|foot))/.test(n))continue;
+    if(2*Math.acos(Math.min(1,Math.abs(p[k].r.reduce((s,v,j)=>s+v*q[k].r[j],0))))>.07||/^(com|pelvis)/.test(n)&&size(sub(p[k].t,q[k].t))>1.5)return false}
+  return true;
+}
 function toMixamo(x,a,map,rig,kind,travel){
   const at={};rig.N.forEach((n,i)=>{const k=String(n).toLowerCase();if(!(k in at))at[k]=i});
   const NEED=['pelvis','spine1','head','larm_upperarm','larm_forearm1','larm_hand','rarm_upperarm','rarm_forearm1','rarm_hand','lleg_thigh','lleg_calf','lleg_foot','rleg_thigh','rleg_calf','rleg_foot'];
@@ -535,9 +597,14 @@ function toMixamo(x,a,map,rig,kind,travel){
   for(const [S,d] of [['Left',1],['Right',-1]]){tip(S+'Toe_End',S+'ToeBase',[0,0,8]);for(const f of ['Thumb','Index','Middle','Ring','Pinky'])if(index.has(S+'Hand'+f+3)){const l=rest[index.get(S+'Hand'+f+3)].t;tip(S+'Hand'+f+4,S+'Hand'+f+3,l.some(Boolean)?l.map(v=>v*.8):[2*d,0,0])}}
   const t2b=new Map();for(let i=0;i<a.tracks;i++)t2b.set(map.length?map[i]:i,i);
   const trip=u=>{const x=u*(travel.length-1),i=Math.floor(x),p=travel[i],q=travel[Math.min(i+1,travel.length-1)];return p.map((v,k)=>v+(q[k]-v)*(x-i))};
-  const count=Math.max(1,a.frames),D=list.map(()=>[]),W=[];let hip=[]; // D: how far each bone is turned from the T-pose, in the world
+  const real=Math.max(1,a.frames),D=list.map(()=>[]),W=[];let hip=[]; // D: how far each bone is turned from the T-pose, in the world
+  // version 6: a movement that ends as it begins is played on at both ends while the feet are worked out, so they don't jump where it repeats
+  const pad=kind>5&&real>8&&loops(a,rig,t2b)?Math.min(real-1,Math.ceil(1.2/a.frameDuration)):0,count=real+2*pad;
+  const spin=(p,g)=>{const c=Math.cos(g),s=Math.sin(g);return[p[0]*c-p[1]*s,p[0]*s+p[1]*c]},go=n=>{ // where he is at frame n, also before the first and after the last
+    const L=real-1,k=n<0?-1:n>L?1:0,p=trip(Math.max(0,Math.min(1,(n-k*L)/Math.max(1,L))));if(!k)return p;const a=trip(0),b=trip(1),[A,B]=k>0?[b,a]:[a,b],g=A[3]-B[3],m=spin([p[0]-B[0],p[1]-B[1]],g);
+    return[A[0]+m[0],A[1]+m[1],p[2]+A[2]-B[2],p[3]+g]};
   for(let f=0;f<count;f++){
-    const S=HKX.sample(a,f*a.frameDuration),w=world(i=>t2b.has(i)?S[t2b.get(i)]:stand(i),kind>4&&travel?trip(f/Math.max(1,count-1)):null);
+    const n=f-pad,S=HKX.sample(a,(n<0?n+real-1:n>=real?n-real+1:n)*a.frameDuration),w=world(i=>t2b.has(i)?S[t2b.get(i)]:stand(i),kind>4&&travel?go(n):null);
     list.forEach((m,k)=>D[k].push(unit(mul(w.Q[at[m[2]]],back[k]))));hip.push(w.T[src.get('Hips')]);W.push(w.T);
   }
   if(kind===3){ // small shakes; and the spin of a limb around itself, which a stretched arm or leg does in jumps, a little more
@@ -549,11 +616,13 @@ function toMixamo(x,a,map,rig,kind,travel){
     }
     hip=hip.map((_,f)=>{const o=[0,0,0];let t=0;for(const [j,w] of bell(hip.length,f,1.1)){t+=w;for(let k=0;k<3;k++)o[k]+=hip[j][k]*w}const c=o.map((v,k)=>v/t-hip[f][k]),l=Math.hypot(...c),m=l>1?1/l:1;return hip[f].map((v,k)=>v+c[k]*m)});
   }
-  if(kind>3){hip=plant(D,W,R,at,index);
+  if(kind>5)for(let k=0;k<D.length;k++)D[k]=smooth(D[k],1.1);
+  if(kind>3){hip=plant(D,W,R,at,index);if(kind>5){hip=hip.map((_,f)=>{const o=[0,0,0];let t=0;for(const [j,w] of bell(hip.length,f,1.1)){t+=w;for(let k=0;k<3;k++)o[k]+=hip[j][k]*w}const c=o.map((v,k)=>v/t-hip[f][k]),l=Math.hypot(...c),m=l>1?1/l:1;return hip[f].map((v,k)=>v+c[k]*m)});hip=settle(D,hip,index,a.frameDuration)}
     const J=n=>{const m=/^(Left|Right)(.+)/.exec(n),b=BODY[m?m[2]:n];return b&&[b[0]*(m&&m[1]==='Right'?-1:1),b[1],b[2]]};
     names.forEach((n,k)=>{const p=up(n),b=J(n);if(b)rest[k].t=p?sub(b,J(p)):b})} // fingers keep the length they have
   if(kind>1)for(const [S,d] of [['Left',1],['Right',-1]]){const A=index.get(S+'ForeArm'),H=index.get(S+'Hand'),ax=[d,0,0];let g=0;
     for(let f=0;f<count;f++){g=twist(mul(conj(D[A][f]),D[H][f]),ax,g);D[A][f]=unit(mul(D[A][f],around(ax,g/2)))}}
+  if(pad){hip=hip.slice(pad,pad+real);D.forEach((d,k)=>D[k]=d.slice(pad,pad+real))}
   const frames=hip.map((t,f)=>bones.map((b,k)=>k>=list.length?rest[k]:b.parent<0?{t,r:D[k][f],s:none.s}:{t:rest[k].t,r:unit(mul(conj(D[b.parent][f]),D[k][f])),s:none.s}));
   return FBX.writeFbx({name:'mixamo.com',bones,frames,frameDuration:a.frameDuration,rest,still:true,fine:kind>3}); // Mixamo's own name for a take: some previews look for it
 }
@@ -616,7 +685,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012)
 document.querySelectorAll('.f').forEach(f=>f.onchange=()=>{openFiles(f.files);f.value=''});
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openFiles(e.dataTransfer.files)});
 $('q').oninput=list;$('fbx').onclick=saveFbx;const showKind=()=>$('kind').textContent='Export: '+KINDS.find(k=>k[0]===kind)[1];showKind();
-$('kind').onclick=()=>{kind=KINDS[(KINDS.findIndex(k=>k[0]===kind)+1)%KINDS.length][0];try{localStorage.hkxExport4=kind}catch(e){}showKind()};
+$('kind').onclick=()=>{kind=KINDS[(KINDS.findIndex(k=>k[0]===kind)+1)%KINDS.length][0];try{localStorage.hkxExport6=kind}catch(e){}showKind()};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('play').onclick=()=>setPlay(!playing);
 $('seek').oninput=()=>{if(clip){setPlay(false);time=$('seek').value/1000*clip.dur;dirty=true}};
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:speed===.25?2:1;$('speed').textContent=speed+'x'};

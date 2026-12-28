@@ -6,6 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.39.10 · Soft Limbs
+- Heartbeat: arms and legs can be moved by touch as well, only a little and heavily, and settle back. Same rules as for the head.
+- Not tested on a phone. Code: beta/scene-grip.js. Branch: beta-v6.39.10-soft-limbs. To go back: V6.39.9.
+
 ## V6.39.9 · Soft Head
 - Heartbeat: put a finger on the head and move it. It follows softly, ends where a neck ends, and springs back, as on the home screen. Beside the head a finger still turns your own view.
 - Moving the head never costs water. A quick tap on it counts like a tap anywhere else.

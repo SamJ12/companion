@@ -233,14 +233,14 @@ svg{width:20px;height:20px;fill:currentColor}
     const d = q => q.reduce((s, v, i) => s + Math.abs(v - p[i]), 0); return d(b) < d(a) - 1e-6 ? b : a;
   }
   // bones: [{name,parent}] parents first; frames[f][bone] = {t,r,s}; rest[bone] the same, optional
-  function writeFbx({ name, bones, frames, frameDuration, rest }) {
+  function writeFbx({ name, bones, frames, frameDuration, rest, still }) { // still: leave out places that never change, as Mixamo does
     const K = 46186158000, F = frames.length, times = frames.map((_, f) => Math.round(f * frameDuration * K)), end = times[F - 1];
     let id = 1000000; const nid = () => ++id, obj = [], con = [], cn = (k, a, b, p) => con.push(n('C', p ? [S(k), L(a), L(b), S(p)] : [S(k), L(a), L(b)]));
     const nm = (a, b) => S(a + '\0\x01' + b), t70 = (...k) => n('Properties70', [], ...k);
     const stack = nid(), layer = nid(), count = { Model: 0, NodeAttribute: 0, AnimationCurveNode: 0, AnimationCurve: 0 };
     const tk = t => P(t[0], 'KTime', 'Time', '', L(t[1]));
     obj.push(n('AnimationStack', [L(stack), nm(name, 'AnimStack'), S('')], t70(tk(['LocalStart', 0]), tk(['LocalStop', end]), tk(['ReferenceStart', 0]), tk(['ReferenceStop', end]))));
-    obj.push(n('AnimationLayer', [L(layer), nm('BaseLayer', 'AnimLayer'), S('')])); cn('OO', layer, stack);
+    obj.push(n('AnimationLayer', [L(layer), nm('BaseLayer', 'AnimLayer'), S('')], t70(P('Weight', 'Number', '', 'A', D(100))))); cn('OO', layer, stack);
     const ids = bones.map(nid);
     bones.forEach((b, i) => {
       const at = nid(), r0 = rest ? rest[i] : frames[0][i], e0 = euler(r0.r);
@@ -250,7 +250,7 @@ svg{width:20px;height:20px;fill:currentColor}
       cn('OO', at, ids[i]); cn('OO', ids[i], b.parent < 0 ? 0 : ids[b.parent]); count.Model++; count.NodeAttribute++;
       let p = e0; const rot = frames.map(f => p = follow(euler(f[i].r), p));
       for (const [prop_, short, vals, base] of [['Lcl Translation', 'T', frames.map(f => f[i].t), r0.t], ['Lcl Rotation', 'R', rot, e0], ['Lcl Scaling', 'S', frames.map(f => f[i].s), r0.s]]) {
-        if (vals.every(v => v.every((x, k) => Math.abs(x - base[k]) < 1e-5)) && short === 'S') continue;
+        if (vals.every(v => v.every((x, k) => Math.abs(x - base[k]) < 1e-5)) && (short === 'S' || still && short === 'T')) continue;
         const c = nid(); count.AnimationCurveNode++;
         obj.push(n('AnimationCurveNode', [L(c), nm(short, 'AnimCurveNode'), S('')], t70(...['X', 'Y', 'Z'].map((a, k) => P('d|' + a, 'Number', '', 'A', D(vals[0][k]))))));
         cn('OO', c, layer); cn('OP', c, ids[i], prop_);
@@ -357,12 +357,12 @@ function dog(){
   const N=['Root','COM','Pelvis'];[[5,'Spine1','Spine2','Chest','Neck1','Neck2','Head'],[11,'LLeg_Thigh','LLeg_Calf','LLeg_Foot','LLeg_Toe'],[15,'RLeg_Thigh','RLeg_Calf','RLeg_Foot','RLeg_Toe'],[19,'LArm_Collarbone','LArm_UpperArm','LArm_ForeArm','LArm_Hand','LArm_Finger'],[24,'RArm_Collarbone','RArm_UpperArm','RArm_ForeArm','RArm_Hand','RArm_Finger'],[29,'Tail1','Tail2','Tail3','Tail4','Tail5']].forEach(([a,...l])=>l.forEach((x,i)=>N[a+i]=x));
   return {P,R,L,N,head:[10,[8,0,0],6]};
 }
-const RIGS={95:human(95,26,46,48,63),93:human(93,25,45,47,62),65:dog()};
+const RIGS={95:human(95,26,46,48,63),94:human(94,26,46,48,63),93:human(93,25,45,47,62),65:dog()};
 const HELP=/weapon|camera|cam_|animobject|pipboy|helper|target|_ik|ik_|attach|look|twist|skin/i;
 function rigFor(x,a,map){
   const need=map.length?Math.max(...map)+1:a.tracks,fit=skels.filter(s=>s.parents.length>=need&&(map.length||s.parents.length===need));
   const top=x.name.split('/'),near=s=>{const q=s.file.split('/');let n=0;while(q[n]===top[n]&&n<q.length)n++;return n};
-  const s=fit.sort((p,q)=>near(q)-near(p))[0],std=!map.length&&RIGS[a.tracks];
+  const s=fit.sort((p,q)=>near(q)-near(p))[0],std=map.every((b,i)=>b===i)&&RIGS[a.tracks];
   if(!s)return std||null;
   if(std)return {...std,P:s.parents,N:s.names,ref:s.ref,full:true};
   const R={},L=new Set();s.names.forEach((n,i)=>{const p=s.parents[i];if(p>0&&!HELP.test(n)){const l=Math.hypot(...(s.ref[i]?s.ref[i].t:[0,0,0]));R[i]=Math.max(1,Math.min(8,l*.18))}if(/^l(eft)?[_A-Z]/.test(n)||/^L/.test(n)&&/arm|leg|hand/i.test(n))L.add(i)});
@@ -393,6 +393,7 @@ function build(x,r){
 const UP=[0,Math.SQRT1_2,Math.SQRT1_2,0],CM=1.42875;
 function toFbx(x,r){
   const a=r.animations[0],map=r.binding?r.binding.trackToBone:[],rig=rigFor(x,a,map);if(!rig)throw Error('This body type needs its skeleton.hkx.');
+  const person=toMixamo(x,a,map,rig);if(person)return person;
   const order=[],at=new Map(),visit=i=>{if(at.has(i))return;if(rig.P[i]>=0)visit(rig.P[i]);at.set(i,order.length);order.push(i)};
   rig.P.forEach((p,i)=>{if(rig.full||rig.N[i])visit(i)});
   const used=new Set(),bones=order.map(i=>{let n=rig.N[i]||'Bone_'+i;while(used.has(n))n+='_'+i;used.add(n);return{name:n,parent:rig.P[i]<0?-1:at.get(rig.P[i])}});
@@ -401,6 +402,49 @@ function toFbx(x,r){
   const refOf=i=>rig.ref&&rig.ref[i]||id,frames=[];
   for(let f=0;f<Math.max(1,a.frames);f++){const S=HKX.sample(a,f*a.frameDuration);frames.push(order.map(i=>fix(t2b.has(i)?S[t2b.get(i)]:refOf(i),i)))}
   return FBX.writeFbx({name:x.label,bones,frames,frameDuration:a.frameDuration,rest:rig.ref&&rig.ref.length?order.map(i=>fix(refOf(i),i)):null});
+}
+// ---- People are saved the way Mixamo saves them, because that is what FBX previews and characters expect: Mixamo's bone names, standing in
+// a T-pose facing +Z, every bone in line with the world while at rest, and only the hips change place. Animals keep their own bones (toFbx).
+// STAND is how Fallout's human stands (bone, place, turn), for when there is no skeleton.hkx: arms hanging, elbows and fingers a little bent.
+const STAND=Object.fromEntries('root 0 0 0 0 0 0 1|com 0 0 68.91 0 -.7071 0 .7071|pelvis 0 0 0 0 0 0 1|lleg_thigh 0 0 6.62 .0098 -.9871 -.1458 .0659|lleg_calf 31.6 0 0 0 -.0131 -.0615 .998|lleg_foot 31.94 0 0 -.0116 -.0525 .5203 .8523|rleg_thigh 0 0 -6.62 -.006 .9875 -.1462 .0586|rleg_calf 31.6 0 0 -.0007 0 -.0668 .9978|rleg_foot 31.94 0 0 .0145 .0568 .5226 .8506|spine1 3.79 0 0 0 0 .0614 .9981|spine2 8.7 0 0 0 0 -.0877 .9962|chest 9.96 0 0 0 0 .0092 1|neck 22.08 -3.77 0 0 0 .2089 .9779|head 8.22 0 0 0 0 -.1601 .9871|larm_collarbone 19.15 -.51 1.7 .0814 -.8295 -.1196 .5394|larm_upperarm 12.54 0 0 -.0008 -.1588 .1293 .9788|larm_forearm1 17.97 0 0 -.007 -.0307 .2674 .9631|larm_forearm2 6.15 0 0 .0027 0 0 1|larm_forearm3 6.15 0 0 .0027 0 0 1|larm_hand 6.15 0 0 -.7032 -.0665 -.0369 .7069|rarm_collarbone 19.15 -.51 -1.7 -.0814 .8296 -.1196 .5393|rarm_upperarm 12.53 0 0 .0008 .1586 .1294 .9788|rarm_forearm1 17.97 0 0 .0071 .031 .2672 .9631|rarm_forearm2 6.15 0 0 -.0027 0 0 1|rarm_forearm3 6.15 0 0 -.0027 0 0 1|rarm_hand 6.15 0 0 .7032 .0665 -.0369 .7069|lleg_toe1 10.66 0 0 -.0005 -.0017 .2949 .9555|rleg_toe1 10.66 0 0 .0022 -.0075 .2842 .9587|larm_finger11 1.58 -1.26 1.85 .5783 -.432 .1468 .6763|larm_finger12 3.57 0 0 .0228 -.0367 -.3758 .9257|larm_finger13 2.4 0 0 -.0063 .0236 -.2567 .9662|larm_finger21 7.5 .43 2.28 -.0269 -.0553 -.287 .956|larm_finger22 3.02 0 0 0 0 -.3629 .9318|larm_finger23 1.85 0 0 0 0 -.2428 .9701|larm_finger31 7.6 .62 .46 -.0783 .0064 -.3367 .9383|larm_finger32 3.09 0 0 .0006 .0014 -.3923 .9198|larm_finger33 2.19 0 0 .0006 -.0014 -.2946 .9556|larm_finger41 7.46 .35 -1.44 -.1177 .0447 -.355 .9264|larm_finger42 2.66 0 0 0 0 -.4389 .8985|larm_finger43 1.9 0 0 0 0 -.2859 .9583|larm_finger51 6.64 -.36 -3.02 -.1383 .0495 -.387 .9103|larm_finger52 2.24 0 0 0 .0004 -.361 .9325|larm_finger53 1.67 0 0 .0001 -.0002 -.4222 .9065|rarm_finger11 1.58 -1.26 -1.85 -.5783 .432 .1468 .6763|rarm_finger12 3.57 0 0 -.0228 .0367 -.3758 .9257|rarm_finger13 2.4 0 0 .0063 -.0236 -.2567 .9662|rarm_finger21 7.5 .43 -2.28 .0269 .0553 -.287 .956|rarm_finger22 3.02 0 0 0 0 -.3629 .9318|rarm_finger23 1.85 0 0 0 0 -.2428 .9701|rarm_finger31 7.6 .62 -.46 .0783 -.0064 -.3367 .9383|rarm_finger32 3.09 0 0 -.0006 -.0014 -.3923 .9198|rarm_finger33 2.19 0 0 -.0006 .0014 -.2946 .9556|rarm_finger41 7.46 .35 1.44 .1177 -.0447 -.355 .9264|rarm_finger42 2.66 0 0 0 0 -.4389 .8985|rarm_finger43 1.9 0 0 0 0 -.2859 .9583|rarm_finger51 6.64 -.36 3.02 .1383 -.0495 -.387 .9103|rarm_finger52 2.24 0 0 0 -.0004 -.361 .9325|rarm_finger53 1.67 0 0 -.0001 .0002 -.4222 .9065'.split('|').map(l=>{const [n,...v]=l.split(' '),q=v.map(Number);return[n,{t:q.slice(0,3),r:q.slice(3),s:[1,1,1]}]}));
+// [Mixamo bone, its parent, Fallout bone, the bone it points to]
+const MIX=[['Hips','','pelvis'],['Spine','Hips','spine1'],['Spine1','Spine','spine2'],['Spine2','Spine1','chest'],['Neck','Spine2','neck'],['Head','Neck','head']];
+for(const [S,s] of [['Left','l'],['Right','r']]){
+  const A=s+'arm_',G=s+'leg_';MIX.push([S+'Shoulder','Spine2',A+'collarbone'],[S+'Arm',S+'Shoulder',A+'upperarm',A+'forearm1'],[S+'ForeArm',S+'Arm',A+'forearm1',A+'hand'],[S+'Hand',S+'ForeArm',A+'hand',A+'finger31']);
+  ['Thumb','Index','Middle','Ring','Pinky'].forEach((f,k)=>{for(let j=1;j<4;j++)MIX.push([S+'Hand'+f+j,S+'Hand'+(j>1?f+(j-1):''),A+'finger'+(k+1)+j,k&&j<3?A+'finger'+(k+1)+(j+1):''])});
+  MIX.push([S+'UpLeg','Hips',G+'thigh',G+'calf'],[S+'Leg',S+'UpLeg',G+'calf',G+'foot'],[S+'Foot',S+'Leg',G+'foot'],[S+'ToeBase',S+'Foot',G+'toe1']);
+}
+const conj=q=>[-q[0],-q[1],-q[2],q[3]],unit=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l)},sub=(a,b)=>a.map((v,k)=>v-b[k]);
+const arc=(a,b)=>unit([a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0],1+a[0]*b[0]+a[1]*b[1]+a[2]*b[2]]); // shortest turn from a to b
+function toMixamo(x,a,map,rig){
+  const at={};rig.N.forEach((n,i)=>{const k=String(n).toLowerCase();if(!(k in at))at[k]=i});
+  const NEED=['pelvis','spine1','head','larm_upperarm','larm_forearm1','larm_hand','rarm_upperarm','rarm_forearm1','rarm_hand','lleg_thigh','lleg_calf','lleg_foot','rleg_thigh','rleg_calf','rleg_foot'];
+  if(NEED.some(k=>at[k]===undefined))return null;
+  const list=MIX.filter(m=>at[m[2]]!==undefined),order=[],seen=new Set(),visit=i=>{if(i<0||seen.has(i))return;visit(rig.P[i]);seen.add(i);order.push(i)};list.forEach(m=>visit(at[m[2]]));
+  const own=rig.ref&&rig.ref.length,none={t:[0,0,0],r:[0,0,0,1],s:[1,1,1]},stand=i=>own&&rig.ref[i]||STAND[String(rig.N[i]).toLowerCase()]||none;
+  const world=local=>{const T=[],Q=[],Z=[];for(const i of order){const l=local(i),p=rig.P[i];
+    if(p<0){T[i]=rot(UP,l.t).map(v=>v*CM);Q[i]=mul(UP,l.r);Z[i]=l.s[0]}else{const v=rot(Q[p],l.t);T[i]=T[p].map((c,k)=>c+v[k]*Z[p]*CM);Q[i]=unit(mul(Q[p],l.r));Z[i]=Z[p]*l.s[0]}}return{T,Q}};
+  // from how he stands to a T-pose: limbs and fingers are laid out straight, the rest stays as it is built
+  const R=world(stand),lay={},parent=new Map(list.map(m=>[m[0],m[1]])),src=new Map(list.map(m=>[m[0],at[m[2]]]));
+  const up=n=>{let p=parent.get(n);while(p&&!src.has(p))p=parent.get(p);return p||''};
+  for(const [n,,b,to] of list){
+    const i=at[b],arm=/^(Left|Right)(Arm|ForeArm|Hand)/.test(n),before=/^(Left|Right)(ForeArm|Hand|Leg$)/.test(n)&&lay[up(n)]||none.r;lay[n]=before;
+    if(to&&at[to]!==undefined){const d=unit(rot(before,sub(R.T[at[to]],R.T[i])));lay[n]=unit(mul(arc(d,arm?[n[0]==='L'?1:-1,0,0]:[0,-1,0]),before))}
+  }
+  const names=list.map(m=>m[0]),index=new Map(names.map((n,k)=>[n,k])),back=list.map(([n,,b])=>conj(mul(lay[n],R.Q[at[b]])));
+  const bones=names.map(n=>({name:'mixamorig:'+n,parent:up(n)?index.get(up(n)):-1}));
+  const rest=names.map((n,k)=>{const p=up(n),i=src.get(n);return{t:p?rot(lay[p],sub(R.T[i],R.T[src.get(p)])):R.T[i],r:none.r,s:none.s}});
+  // the tips, where Mixamo has them: they never move by themselves
+  const tip=(n,p,t)=>{if(index.has(p)){bones.push({name:'mixamorig:'+n,parent:index.get(p)});rest.push({t,r:none.r,s:none.s})}};
+  tip('HeadTop_End','Head',[0,18,0]);
+  for(const [S,d] of [['Left',1],['Right',-1]]){tip(S+'Toe_End',S+'ToeBase',[0,0,8]);for(const f of ['Thumb','Index','Middle','Ring','Pinky'])if(index.has(S+'Hand'+f+3)){const l=rest[index.get(S+'Hand'+f+3)].t;tip(S+'Hand'+f+4,S+'Hand'+f+3,l.some(Boolean)?l.map(v=>v*.8):[2*d,0,0])}}
+  const t2b=new Map();for(let i=0;i<a.tracks;i++)t2b.set(map.length?map[i]:i,i);
+  const frames=[],count=Math.max(1,a.frames);
+  for(let f=0;f<count;f++){
+    const S=HKX.sample(a,f*a.frameDuration),w=world(i=>t2b.has(i)?S[t2b.get(i)]:stand(i)),D=list.map((m,k)=>unit(mul(w.Q[at[m[2]]],back[k])));
+    frames.push(bones.map((b,k)=>k>=list.length?rest[k]:b.parent<0?{t:w.T[src.get('Hips')],r:D[k],s:none.s}:{t:rest[k].t,r:unit(mul(conj(D[b.parent]),D[k])),s:none.s}));
+  }
+  return FBX.writeFbx({name:'mixamo.com',bones,frames,frameDuration:a.frameDuration,rest,still:true}); // Mixamo's own name for a take: some previews look for it
 }
 async function saveFbx(){
   const x=cur,b=$('fbx');if(!x||b.disabled)return;b.disabled=true;b.textContent='Working...';await new Promise(r=>setTimeout(r,30));

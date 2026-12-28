@@ -28,7 +28,7 @@ import { settings as smallStorage, records, openBrainStore } from './storage.js?
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
 import { mount as redRoom } from './red-room.js?v=6392';
-import { mount as firstPerson } from './scenes.js?v=6395';
+import { mount as firstPerson } from './scenes.js?v=6396';
 import { create as danceFloor } from './dance-floor.js?v=6160';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6150';
@@ -304,6 +304,9 @@ async function launch() {
   replace('_l=()=>!!wl?.on||!!Tl?.on', '_l=()=>!!wl?.on||!!Tl?.on||!!window.__poolOn||document.body.classList.contains("kara-on")||!!window.__fp?.on');   // V6.13.28: and nothing talks over a duet
   replace('try{await NR(i)}catch(e){console.warn(e),Tn=!1,kn("")}finally{if(Tn=!1', 'let betaPool=!!window.__poolOn;betaPool&&(xl=!0);try{await NR(i)}catch(e){console.warn(e),Tn=!1,kn("")}finally{betaPool&&(xl=!1);if(Tn=!1');
   replace('function U2(i,e){return new Promise(', 'function U2(i,e){if(window.__poolOn)return Promise.resolve();return new Promise(');
+  // V6.39.6: nothing starts the background music while a section plays its own song; and two calls at once no longer make two players
+  replace('function S4(){let i=an;','function S4(){if(window.__betaSolo?.())return;let i=an;');
+  replace('!e?.blob||_e!==i||(an.el=','!e?.blob||_e!==i||an.el||(an.el=');
   replace('e=M4()*(we.talkTarget', 'e=M4()*(window.__poolMute?0:1)*(window.__betaHush?.()??1)*(we.talkTarget');   // V6.39.5: __betaHush, a scene with its own song (heart-song.js)
   // V6.13.34: __betaAsk is a plain question to the brain chosen in Settings, without her character (karaoke-lyrics.js)
   replace('window.__game=wl;', 'window.__game=wl;window.__betaAsk=(sys,text,n)=>dt.provider==="demo"?Promise.reject(Error("no brain")):ui(dt,sys,[{role:"user",content:text}],n);window.__betaXP=i=>_h(i);window.__betaGlad=n=>{let l=oi.s?.need,c=oi.bump(n*(["fun","share","tease"].includes(l)?1:.5));c&&ta(!0);c==="done"&&H2();Le.rel.affection=Math.min(100,(Le.rel.affection||0)+1);Le.persist()};window.__poolApp={heard:()=>{const txt=m=>typeof m?.content==="string"?m.content:m?.content?.text||"",u=on.filter(m=>m.role==="user"),h=on.filter(m=>m.role==="assistant");return{n:u.length,text:txt(u.at(-1)),her:txt(h.at(-1)),fresh:Date.now()-Be.get("lastTalk_"+_e,0)<36e5*3}},topics:()=>{const s=un.s,o=[],ok=betaWelcome.usable,now=Date.now(),add=(k,t,lead)=>{t=String(t||"").replace(/\s+/g," ").trim().slice(0,200);if(t&&ok(t))o.push({id:k+":"+t.toLowerCase().slice(0,60),text:lead+t+(/[.!?]$/.test(t)?"":".")})};const u=on.filter(m=>m.role==="user").map(m=>typeof m.content==="string"?m.content:m.content?.text||"").filter(t=>t.split(" ").length>4);for(const t of u.slice(-7,-1).reverse())add("chat",t,"earlier they told you: ");for(const x of (s.hooks||[]).slice(-4))if(now-x.t<14*864e5)add("hook",x.text,"from an earlier talk: ");for(const x of (s.jokes||[]).slice(-6).reverse())add("joke",x.text,"a joke you two share: ");for(const x of (s.picked||[]).slice(-4).reverse())add("pick",x.text,"something they introduced you to: ");for(const x of (s.follow||[]).filter(f=>!f.done).slice(-3))add("plan",x.text,"something they have going on: ");for(const x of (Le.mem||[]).slice(-14).reverse())add("know",x.text,"something you know about them: ");return o},think:ev=>Sd(dt,bt,[...on,{role:"user",content:ev}],{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult}),say:async t=>{xl=!0;try{await Fn(t)}finally{xl=!1}},send:t=>ea(t),mic:()=>G2(),home:()=>Rn("home"),brain:()=>dt.provider,busy:()=>Tn,music:()=>an,stopMic:()=>{try{bn==="talk"&&Rn("home")}catch{}}};window.__betaQuest=()=>{try{return co().quest(Le.stage,Yn())}catch{return null}};');
@@ -500,7 +503,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.39.5 · Closer';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.39.6 · One Song';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

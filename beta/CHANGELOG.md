@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.39.6 · One Song
+- "Closer" begins with the section, at "Grab and throw", and runs through Heartbeat to the end without starting again in between.
+- Only one song at a time: the background music sinks and is really stopped before "Closer" rises, and nothing can start it until the section is over. Then it goes on where it was.
+- Fixed: the background music could be loaded twice at once, and the second one played on at its own volume.
+- Not tested on a phone. Code: beta/heart-song.js, scenes.js, start.js. Branch: beta-v6.39.6-one-song. To go back: V6.39.5.
+
 ## V6.39.5 · Closer
 - Heartbeat has its own song, made by Sam. When the scene begins the background music sinks away while the song rises, every time, also after "Again".
 - It repeats until the eyes shut and sinks away with them. When the scene is closed, the background music rises again.

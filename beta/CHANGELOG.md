@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.36.5 · Soft Light
+- The first person scenes ("Grab and throw" and the other three in Animation test): she is lit as in a photo studio. One big warm lamp beside your eyes and soft light all round, so skin looks like skin and bumps are smoothed; the red only draws her outline. Before, hard red light from the sides showed every flaw.
+- The room, the window and the Red Dream button are as they were. No extra lights: the same ones, set differently.
+- Seen in a browser with the drawn starting character only. Not tested: lifelike characters, a phone. No speed check.
+- Code: beta/red-room.js (numbers in SOFT). Branch: beta-v6.36.5-soft-light. To go back: V6.36.4.
+
 ## V6.36.4 · Closing Eyes
 - "Grab and throw" (Animation test): the fade of V6.36.3 came too early and is gone. Now the picture closes like eyelids, black from the top and the bottom, starting when she crouches to jump on the bed and shut as she pushes off. Then Again and Done.
 - For characters not marked 18+ there is no jump onto the bed, as before: there the lids close as she stops in front of it.

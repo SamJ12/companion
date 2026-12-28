@@ -6,6 +6,10 @@
 // of the window itself, so both can still rise, fade and breathe. The bed is a real thing with 42,000 small faces and no lights.
 // She is lit by the lights the app already has, placed where the window is, so none of her materials has to be built anew. Where the
 // quality level has shadows, the bars of the window lie on her and her shadow falls along the floor; elsewhere a drawn one does.
+// V6.36.5 "Soft Light": in the first person scenes she is lit as in a photo studio (studio() below), not by the hard red lights of the window.
+// Light from the side draws every bump of a body; light from beside the lens smooths it. So one big warm lamp goes with the viewer's eyes, a
+// little higher and to one side, soft light fills the rest, and the red only draws her outline. The room itself and Red Dream stay as they were.
+// The same lights with other numbers: nothing more to draw.
 const PI = Math.PI, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const V = '6171', Z = -7.4, WIN = [-.93, .93, 1.1, 4.3], BAR = .042, SUN = [.03, -.275, 1];   // the same numbers as in bake.py
 // In a real room light comes back from everywhere. Here that is one tiny picture of the glowing room, made once, that lights lifelike skin
@@ -78,6 +82,16 @@ export function mount(A) {
 
 
   const usual = () => { if (room?.usual) { A.scene.environment = room.usual; room.usual = null; } };
+  const SOFT = { lamp: 1.5, edge: 1.1, back: .5, sides: .22, env: .34, sky: .35, all: .10 }, to = [0, 1]; let aimed = false;
+  function studio(cam, set, s, w, R) {
+    const e = cam.position; let x = e.x - at0[0], z = e.z - at0[1]; const d = Math.hypot(x, z); if (d > .15) { const k = aimed ? .12 : 1; aimed = true; to[0] += (x / d - to[0]) * k; to[1] += (z / d - to[1]) * k; }
+    const at = (n, side, y, front) => { const q = A[n]; q.position.set(at0[0] + to[0] * front + to[1] * side, y, at0[1] + to[1] * front - to[0] * side); if (!q.isSpotLight) { q.target.position.set(at0[0], 0, at0[1]); q.target.updateMatrixWorld(); } q.updateMatrixWorld(); }, a = R ? 1 : 1.15;
+    set('heroFill', SOFT.lamp * a * w, [1, .66, .52]); at('heroFill', .85, 1.35, 2.2);   // the big lamp beside the lens
+    set('rim', SOFT.edge * w, [1, .16, .12]); at('rim', -1.3, 1.5, -2.1);                // the red outline, from behind
+    set('key', SOFT.back * s, [1, .20, .14]);                                            // the window: only a glow now, and her shadow on the floor
+    A.heroK1.intensity *= SOFT.sides; A.heroK2.intensity *= SOFT.sides;
+    set('hemi', SOFT.sky * w, [1, .62, .52]); A.hemi.groundColor.setRGB(.75, .22, .18); set('amb', SOFT.all * w, [1, .5, .42]);
+  }
   // Right before the engine draws: the window takes the place of the usual lights
   function light(gl, scene, cam) {
     if (!P || !room) return; const own = cam === A.camera && !gl.getRenderTarget(); for (const m of room.all) m.visible = own && P > .4; room.hall.visible &&= away; room.wide.value = away ? 1 : 0; if (!own) { usual(); A.applyLight(); return; }   // her profile picture is taken in her usual light
@@ -90,7 +104,9 @@ export function mount(A) {
     // what comes back from the floor and the walls. A little more than red, so skin still looks like skin
     set('heroFill', R ? .46 * s + .20 * w : .44 * s + .16 * w, [1, .17, .13]); set('hemi', R ? .30 * w : .08 * w + .26 * s, [.62, .05, .09]); A.hemi.groundColor.setRGB(1, .16, .11); set('amb', R ? .04 * w : .04 + .15 * w, [1, .10, .11]);
     if (R && room.env) { if (scene.environment !== room.env) { room.usual = scene.environment; scene.environment = room.env; } }
+    if (away) studio(cam, set, s, w, R);
     if (A.stageSpot) A.stageSpot.intensity = 0; A.faceFill.value = 0; scene.environmentIntensity = R && room.env ? .15 * w + .68 * s : .02; gl.toneMappingExposure = 1; if (A.keyArtU) { A.keyArtU.cRim.value = .45 * w; A.keyArtU.cRimL.value.setRGB(1, .12, .08); A.keyArtU.cRimR.value.setRGB(1, .12, .08); }
+    if (away) { if (R) { usual(); scene.environmentIntensity = SOFT.env * w; } if (A.keyArtU) A.keyArtU.cRim.value = .25 * w; }
     if (A.floor) { A.floor.visible = !!A.key.castShadow; A.floor.material.opacity = .86 * s; } room.drawn.value = A.key.castShadow ? 0 : 1;
   }
   let cam0 = null; const deep = on => { const c = A.key.shadow?.camera; if (!c) return; if (on && !cam0) { cam0 = [c.left, c.right, c.top, c.bottom, c.far]; [c.left, c.right, c.top, c.bottom, c.far] = [-1.3, 1.3, 2.1, -1.5, 11]; } else if (!on && cam0) { [c.left, c.right, c.top, c.bottom, c.far] = cam0; cam0 = null; } else return; c.updateProjectionMatrix(); };   // her shadow is long in here
@@ -117,6 +133,6 @@ export function mount(A) {
   // For scenes: into the room at once, behind a black screen, and out again (or stay, if it was on before)
   async function enter() { want = true; room ||= await (loading ||= build()); if (!want) return; start(); P = Math.max(P, 5); }
   function follow(x, z) { away = true; at0[0] = x; at0[1] = z; }
-  function leave(stay) { away = false; at0[0] = at0[1] = 0; for (const n in PLACES) if (A[n]?.target && !A[n].isSpotLight) { A[n].target.position.set(0, 0, 0); A[n].target.updateMatrixWorld(); } if (!stay) { want = false; if (P) P = .001; } }
+  function leave(stay) { away = aimed = false; at0[0] = at0[1] = 0; for (const n in PLACES) if (A[n]?.target && !A[n].isSpotLight) { A[n].target.position.set(0, 0, 0); A[n].target.updateMatrixWorld(); } if (!stay) { want = false; if (P) P = .001; } }
   return { get on() { return want; }, get at() { return P; }, lamp, enter, follow, leave };
 }

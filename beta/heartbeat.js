@@ -13,7 +13,7 @@
 // scenes.js owns the camera, the room and the black; it calls frame() instead of its own scene while the game is on.
 // Own animations, places and cameras are only for characters marked 18+ in the Cast, never for the built-in Shibu: the same rule as everywhere
 // (hip-shape.js). A free camera round somebody on a bed is not for a schoolgirl. With everyone else: the placeholders, the scripted camera, no button.
-let moves = null, hearts = null, makeSwell = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=6393')]); makeSwell = w.makeSwell; grown = h.adult; hearts = b.makePetals; moves = m; } };
+let moves = null, hearts = null, makeSwell = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=6394')]); makeSwell = w.makeSwell; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, HITS = 3;
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -62,7 +62,7 @@ export const emptyPose = () => Object.fromEntries(BONES.map(b => [b, [0, 0, 0]])
 
 const CSS = `#hb{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}#hb.on{opacity:1}#hb[hidden]{display:none}
 #hb .hit{position:absolute;right:0;bottom:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#hb .how{position:absolute;right:176px;left:24px;bottom:calc(var(--sb) + 82px);margin:0;text-align:right;font-size:17px;line-height:1.3;font-weight:600;text-shadow:0 1px 14px rgba(0,0,0,.6);opacity:0;transition:opacity .5s}#hb .how.y{opacity:1}
+#hb .how{position:absolute;right:132px;left:24px;bottom:calc(var(--sb) * .6 + 58px);margin:0;text-align:right;font-size:17px;line-height:1.3;font-weight:600;text-shadow:0 1px 14px rgba(0,0,0,.6);opacity:0;transition:opacity .5s}#hb .how.y{opacity:1}
 #hb .say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #hb .own{pointer-events:auto;position:absolute;left:15px;top:calc(var(--st) + 14px);min-height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}#hb:not(.grown) .own,#hb.edit :is(.hit,.how,.own),#hb.won .own{display:none}
 `.replace(/\s+$/, '');

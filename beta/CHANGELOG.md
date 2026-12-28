@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.39.4 · Softer Swell
+- Heartbeat: the picture ripples only when a tap succeeds, no longer at every tap, and about half as strongly. The waves coming in bend it a little less too.
+- The glass heart is 30 % smaller.
+- Not tested on a phone. Code: beta/swell.js. Branch: beta-v6.39.4-softer. To go back: V6.39.3.
+
 ## V6.39.3 · Swell
 - The golf bar in Heartbeat is replaced by Sam's own design, Swell: waves close in on a glass heart in the corner by bending the live picture behind it. Tap anywhere as one reaches the heart: it beats, sends the wave back out and fills with red water. Full, it releases and the next stage begins.
 - The rules stay: four stages, three taps each. The waves come faster from A1 to A3 (1.1 to 0.66 seconds apart), A4 is calm again. A wave that goes by empties the heart, back to the first tap of the stage you are in. A tap where no wave is costs nothing, so a finger can still turn your head.

@@ -6,6 +6,8 @@
 // How it sits on the engine: right after the engine has drawn (scene.onAfterRender) the part of its picture that is touched is copied into a texture and
 // drawn again through the shader, in the same WebGL context; renderer.resetState() then tells the engine to trust nothing it remembers. Only a box
 // round the heart is copied, or as far as a wave going out has got. Hidden, it does nothing at all.
+// V6.39.4, Sam: the picture ripples only when a tap succeeds, not at every tap, and more softly (SOFT); the heart is 30 % smaller. The waves coming in
+// start as far out as before (reach), so there is as much time to see them.
 // The heart's surface (256 x 256), the water's height and the three little hearts were worked out once from the design and are files in beta/swell:
 // solving them on the phone at every start would take it seconds.
 const FS = `#version 300 es
@@ -35,7 +37,7 @@ void main(){
     float D=E*hr,li=dot(n,L);vec2 d=vec2(0.);float glint=0.;vec3 tint=vec3(0.);
     for(int i=0;i<5;i++){             // narrow swells closing in, clearer the nearer they get
       float s=come[i].y;if(s<=0.)continue;float f=come[i].x,w=mix(7.5,13.,clamp(f/150.,0.,1.)),x=(D-f)/w;if(abs(x)>4.)continue;
-      float g=exp(-x*x),sl=-2.*x*g;d+=n*sl*s*8.;glint+=s*(sl*li*.20+g*(.22+.20*max(li,0.)+.14*max(-li,0.)));
+      float g=exp(-x*x),sl=-2.*x*g;d+=n*sl*s*5.5;glint+=s*(sl*li*.20+g*(.22+.20*max(li,0.)+.14*max(-li,0.)));
     }
     for(int i=0;i<6;i++){             // and the ones you send back: wide, soft, across the whole scene
       float t=wave[i].x,s=wave[i].y;if(s<=0.)continue;float f=500.*t-105.*t*t,w=18.+62.*t,x=(D-f)/w,y=x+2.05;
@@ -90,7 +92,7 @@ void main(){
 const VS = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}', LEVEL = [-0.7031,-0.5843,-0.5256,-0.4804,-0.4414,-0.4075,-0.3766,-0.3479,-0.3212,-0.2964,-0.2728,-0.2502,-0.2286,-0.2077,-0.1878,-0.1686,-0.15,-0.132,-0.1144,-0.0972,-0.0804,-0.0638,-0.0475,-0.0314,-0.0156,0.0001,0.0156,0.0309,0.0461,0.0613,0.0763,0.0913,0.1063,0.1211,0.1359,0.1507,0.1655,0.1803,0.195,0.2098,0.2246,0.2394,0.2542,0.269,0.2838,0.2986,0.3136,0.3286,0.3437,0.3589,0.3741,0.3896,0.4052,0.4208,0.4368,0.4528,0.4692,0.486,0.5029,0.5204,0.5506,0.5958,0.6474,0.6981,0.7562];
 const { PI, sin, cos, min, max, abs, exp, round, hypot } = Math, cl = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }, rnd = i => { const q = sin(i * 127.1 + 3.7) * 43758.5; return q - Math.floor(q); };
 export const OK = .17, SWEET = .07, SPAN = 1.75;                                          // seconds either side that count, and count as perfect; how many beats ahead you can see
-const SLOW = .18, FULL = .70, trip = u => { const w = min(1, u / FULL); return SLOW * min(u, FULL) + (1 - SLOW) * FULL * (w ** 3 - w ** 4 / 2) + max(0, u - FULL); }, TRIP = trip(1);   // a wave comes in slowly and is at full speed 70 % of the way
+const SOFT = .55, SLOW = .18, FULL = .70, trip = u => { const w = min(1, u / FULL); return SLOW * min(u, FULL) + (1 - SLOW) * FULL * (w ** 3 - w ** 4 / 2) + max(0, u - FULL); }, TRIP = trip(1);   // a wave comes in slowly and is at full speed 70 % of the way
 export const level = v => { const x = cl(v) * (LEVEL.length - 1), i = min(LEVEL.length - 2, Math.floor(x)); return mix(LEVEL[i], LEVEL[i + 1], x - i); };
 class Spring { constructor(x, k, c) { this.x = this.g = x; this.v = 0; this.k = k; this.c = c; } step(d) { this.v += ((this.g - this.x) * this.k - this.v * this.c) * d; this.x += this.v * d; } }
 
@@ -108,7 +110,7 @@ export function makeTide() {
 const at = f => new URL('./swell/' + f + '?v=6393', import.meta.url).href;
 export function makeSwell(renderer, ui, calmer) {
   const calm = calmer ? .3 : 1, cv = renderer.domElement, gl = renderer.getContext(), tide = makeTide(), beat = new Spring(1, 250, 10), sq = new Spring(0, 320, 10.5), lx = new Spring(0, 90, 7), ly = new Spring(0, 90, 7), ink = new Spring(0, 70, 13), life = new Spring(1, 50, 13), press = new Spring(0, 520, 26), flash = new Spring(0, 90, 17), slosh = new Spring(0, 62, 2.6), all = [beat, sq, lx, ly, ink, life, press, flash, slosh];
-  let prog = null, u = null, vao = null, pic = null, form = null, size = [0, 0], loading = null, W = 1, H = 1, K = 1, hx = 0, hy = 0, hr = 66, T = 0, stir = 0, turn = 0, health = 1, waves = [], later = [], fx = [], over = null, small = [], shown = 0, want = 0, playing = false, last = 0, touch = [0, 0];
+  let prog = null, u = null, vao = null, pic = null, form = null, size = [0, 0], loading = null, W = 1, H = 1, K = 1, hx = 0, hy = 0, hr = 46, reach = 107, T = 0, stir = 0, turn = 0, health = 1, waves = [], later = [], fx = [], over = null, small = [], shown = 0, want = 0, playing = false, last = 0, touch = [0, 0];
   const out = new Float32Array(24), come = new Float32Array(20);
   // once, while the screen is black: files, shader, textures
   const load = () => loading ||= (async () => {
@@ -121,7 +123,7 @@ export function makeSwell(renderer, ui, calmer) {
     form = tex(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 256, 256, 0, gl.RED, gl.FLOAT, Float32Array.from(new Int16Array(bin), v => v / 16000)); pic = tex(); size = [0, 0]; prog = pr; renderer.resetState();
   })();
   // sizes are asked for here, once, never while it runs
-  function place() { const r = cv.getBoundingClientRect(), z = min(r.width, r.height) > 640 ? 1.3 : cl(min(r.width / 390, r.height / 400), .8, 1), sb = parseFloat(getComputedStyle(ui).getPropertyValue('--sb')) || 0; W = r.width || 1; H = r.height || 1; hr = 66 * z; hx = W - 94 * z; hy = 104 * z + sb * .6; if (over) { const q = min(devicePixelRatio || 1, 2); over.width = W * q; over.height = H * q; over.getContext('2d').setTransform(q, 0, 0, q, 0, 0); } }
+  function place() { const r = cv.getBoundingClientRect(), z = min(r.width, r.height) > 640 ? 1.3 : cl(min(r.width / 390, r.height / 400), .8, 1), sb = parseFloat(getComputedStyle(ui).getPropertyValue('--sb')) || 0; W = r.width || 1; H = r.height || 1; hr = 46 * z; reach = 66 * z * 1.62; hx = W - 70 * z; hy = 80 * z + sb * .6; if (over) { const q = min(devicePixelRatio || 1, 2); over.width = W * q; over.height = H * q; over.getContext('2d').setTransform(q, 0, 0, q, 0, 0); } }
   const send = (s, after = 0, c = 0) => later.push([after, s, c]);
   // sound: only the heart
   let ac = null, bus = null; const wake = () => { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = ac.createDynamicsCompressor(); const m = ac.createGain(); m.gain.value = .6; bus.connect(m).connect(ac.destination); } if (ac.state !== 'running') ac.resume().catch(() => { }); } catch { ac = null; } };
@@ -137,7 +139,7 @@ export function makeSwell(renderer, ui, calmer) {
     start(g) { place(); tide.start(g); waves = []; later = []; fx = []; ink.x = ink.v = 0; ink.g = .06; health = life.x = 1; stir = 0; playing = true; want = 1; last = performance.now(); },
     stop(now) { playing = false; want = 0; if (now) { shown = 0; waves = []; later = []; fx = []; if (over) over.getContext('2d').clearRect(0, 0, W, H); } },
     // a finger anywhere. The picture is a moment old when it comes, and that moment counts for you. -> how well, or null
-    tap(x, y) { touched(x, y); const p = playing ? tide.tap(min(.05, (performance.now() - last) / 1000)) : null; if (p === null) { send(.12, .02); return null; } turn++; beat.v += 1.6 + 1.7 * p; sq.v += 2.4 + 2.4 * p; flash.v += 6 + 8 * p; stir = min(1.25, stir + .45 + .35 * p); slosh.v += (turn % 2 ? 1 : -1) * (.75 + .65 * p) * calm; send(.45 + .55 * p, .02, .35); send(.24 + .24 * p, .17, .2); health = min(1, health + .3); tone(88, 0, .30, .7, 41); tone(72, .15, .26, .42, 37); try { navigator.vibrate?.(p > .6 ? [16, 95, 9] : 9); } catch { } return p; },
+    tap(x, y) { touched(x, y); const p = playing ? tide.tap(min(.05, (performance.now() - last) / 1000)) : null; if (p === null) return null; turn++; beat.v += 1.6 + 1.7 * p; sq.v += 2.4 + 2.4 * p; flash.v += 6 + 8 * p; stir = min(1.25, stir + .45 + .35 * p); slosh.v += (turn % 2 ? 1 : -1) * (.75 + .65 * p) * calm; send(.45 + .55 * p, .02, .35); send(.24 + .24 * p, .17, .2); health = min(1, health + .3); tone(88, 0, .30, .7, 41); tone(72, .15, .26, .42, 37); try { navigator.vibrate?.(p > .6 ? [16, 95, 9] : 9); } catch { } return p; },
     fill(v) { ink.g = .06 + .94 * v; }, release, lost() { ink.g = .06; health = max(.12, health - .24); beat.v -= 1.1; stir = min(1, stir + .3); slosh.v += .5 * calm; },
     // -> true when a wave went by without a tap
     step(d) {
@@ -149,10 +151,10 @@ export function makeSwell(renderer, ui, calmer) {
     },
     // the engine has just drawn
     draw() {
-      if (!prog || (!shown && !waves.length) || gl.isContextLost()) return; const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; K = w / W; let far = SPAN * hr * 1.62 + 60; if (!shown) far = 0; out.fill(0); waves.forEach((v, i) => { out[i * 4] = v.t; out[i * 4 + 1] = v.s * mix(.5, 1, calm); out[i * 4 + 2] = v.c; far = max(far, 500 * v.t - 105 * v.t * v.t + 3.2 * (18 + 62 * v.t)); });
+      if (!prog || (!shown && !waves.length) || gl.isContextLost()) return; const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; K = w / W; let far = SPAN * reach + 60; if (!shown) far = 0; out.fill(0); waves.forEach((v, i) => { out[i * 4] = v.t; out[i * 4 + 1] = v.s * mix(.5, 1, calm) * SOFT; out[i * 4 + 2] = v.c; far = max(far, 500 * v.t - 105 * v.t * v.t + 3.2 * (18 + 62 * v.t)); });
       far += hr * 1.3; const x0 = max(0, Math.floor((hx - far) * K)), y0 = max(0, Math.floor((hy - far) * K)), x1 = min(w, Math.ceil((hx + far) * K)), y1 = min(h, Math.ceil((hy + far) * K)); if (x1 <= x0 || y1 <= y0) return;
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pic); if (size[0] !== w || size[1] !== h) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); size = [w, h]; } gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x0, y0, x1 - x0, y1 - y0);
-      const live = playing && !tide.resting; come.fill(0); if (live) tide.ahead().forEach((q, i) => { if (q > SPAN || q < -.2) return; come[i * 4] = max(-6, (1 - trip(1 - q / SPAN) / TRIP) * SPAN * hr * 1.62); come[i * 4 + 1] = sm(SPAN, SPAN - .75, q) * mix(.55, 1.15, sm(1.2, .1, q)) * (q < 0 ? 1 + q * 5 : 1) * shown; });
+      const live = playing && !tide.resting; come.fill(0); if (live) tide.ahead().forEach((q, i) => { if (q > SPAN || q < -.2) return; come[i * 4] = max(-6, (1 - trip(1 - q / SPAN) / TRIP) * SPAN * reach); come[i * 4 + 1] = sm(SPAN, SPAN - .75, q) * mix(.55, 1.15, sm(1.2, .1, q)) * (q < 0 ? 1 + q * 5 : 1) * shown; });
       gl.useProgram(prog); gl.bindVertexArray(vao); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, form); gl.uniform1i(u.pic, 0); gl.uniform1i(u.form, 1); gl.uniform4fv(u['wave[0]'], out); gl.uniform4fv(u['come[0]'], come);
       const q0 = tide.off; for (const [k, v] of [['K', K], ['T', T], ['shown', shown], ['beat', cl(beat.x * (1 + .010 * sin(T * 2.2) * calm), .8, 1.35)], ['squash', cl(sq.x, -.3, .3)], ['ink', cl(ink.x, 0, 1.1)], ['now', live ? exp(-q0 * q0 * 70) : 0], ['flash', cl(flash.x, 0, 1.6)], ['dentA', cl(press.x)], ['life', cl(life.x)]]) gl.uniform1f(u[k], v);
       gl.uniform2f(u.res, W, H); gl.uniform3f(u.heart, hx, hy, hr); gl.uniform2f(u.lean, cl(lx.x, -1, 1) + .35 * sin(T * .7) * calm, cl(ly.x, -1, 1) + .25 * sin(T * .9 + 1) * calm); gl.uniform2f(u.dent, touch[0], touch[1]); gl.uniform3f(u.water, level(ink.x), cl(slosh.x, -.32, .32), stir + .12 * cl(abs(slosh.v)));

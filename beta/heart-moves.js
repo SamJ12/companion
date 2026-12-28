@@ -6,9 +6,12 @@
 // Which one plays: the one on trial on this phone, else the one in the app, else the placeholder in heartbeat.js.
 // V6.39.0 Own Camera: for each stage also a view, a1v.json: where the character lies (cm and degrees, round the hips) and where the camera stands: what
 // it looks at, from which side, how far, in hip heights, so the same picture fits a tall and a small character. No camera: the scripted one of the game.
+// V6.40.0 Movie Hit: for each stage also the splashes, a1s.json (heart-splash.js). In the tab Splash a tap on the body says where it hits, a finger on the
+// ball where it is thrown from. It plays again and again meanwhile. "Send to code" asks once more, then commits only the splashes.
 // Saving needs a GitHub key with Contents "Read and write" for this one repository. It stays in the app's database on this phone and goes to
 // api.github.com only. If somebody else saved meanwhile, main is read again and the commit is made anew; nothing is ever forced.
 import { records } from './storage.js?v=535';
+import { COLORS, MAX, TOOLS as SPLASH, clean as cleanSplash, movieHit, read as readS, write as writeS, shown } from './heart-splash.js?v=6400';
 import { readFbx, titleOf } from './fbx-motion.js?v=6290';
 export const SLOTS = ['a1', 'a2', 'a3', 'a4'];
 const API = 'https://api.github.com/repos/SamJ12/companion', BRANCH = 'main', KEYDB = 'settings/heartkey', PI = Math.PI;
@@ -45,9 +48,9 @@ export function moveCam(c, dx, dy, high) {   // what you touch stays under your 
 
 // ---------- What there is
 const put = (k, v) => records('readwrite', s => v === undefined ? s.delete(k) : s.put(v, k)), get = k => records('readonly', s => s.get(k)).catch(() => null);
-let list = null, seen = null, index = {}, loading = null, home = 'heart';
+let list = null, seen = null, drops = null, index = {}, loading = null, home = 'heart';
 // V6.39.12: every level of Heartbeat has its own four animations, places and cameras, in its own folder: beta/scenes/heart, heart2, ...
-export function level(n) { const h = n > 1 ? 'heart' + n : 'heart'; if (h === home) return; home = h; list = seen = loading = null; index = {}; }
+export function level(n) { const h = n > 1 ? 'heart' + n : 'heart'; if (h === home) return; home = h; list = seen = drops = loading = null; index = {}; }
 async function one(name, ok) {   // the one on this phone, unless what was saved from here has arrived in the app
   const own = await get(home + '/' + name); if (own && !(own.saved && index[name] >= own.saved) && ok(own.m)) return { m: own.m, trial: true, saved: own.saved || 0 };
   if (own) put(home + '/' + name).catch(() => { }); if (!index[name]) return null;
@@ -56,11 +59,12 @@ async function one(name, ok) {   // the one on this phone, unless what was saved
 export function load() {   // -> for every slot { m, trial, saved } or null
   const h = home; return loading ||= (async () => {
     let ix = {}; try { const r = await fetch(new URL('./scenes/' + h + '/index.json', import.meta.url), { cache: 'no-cache' }); if (r.ok) ix = await r.json(); } catch { }
-    if (h !== home) return load(); index = ix; const [l, e] = await Promise.all([Promise.all(SLOTS.map(s => one(s, sound))), Promise.all(SLOTS.map(s => one(s + 'v', m => !!m?.place)))]);
-    if (h !== home) return load(); list = l; seen = e; seen = seen.map((x, i) => x ? { ...x, m: cleanView(x.m) } : { m: cleanView({ place: list[i]?.m.place }), trial: false, saved: 0 }); return list;
+    if (h !== home) return load(); index = ix; const [l, e, d] = await Promise.all([Promise.all(SLOTS.map(s => one(s, sound))), Promise.all(SLOTS.map(s => one(s + 'v', m => !!m?.place))), Promise.all(SLOTS.map(s => one(s + 's', Array.isArray)))]);
+    if (h !== home) return load(); list = l; seen = e; drops = d.map(x => x ? { ...x, m: cleanSplash(x.m) } : { m: [], trial: false, saved: 0 }); seen = seen.map((x, i) => x ? { ...x, m: cleanView(x.m) } : { m: cleanView({ place: list[i]?.m.place }), trial: false, saved: 0 }); return list;
   })();
 }
-export const views = () => seen.map(x => x.m);
+export const views = () => seen.map(x => x.m), splashes = () => drops.map(x => x.m);
+const holdDrops = i => put(home + '/' + SLOTS[i] + 's', { m: drops[i].m, saved: drops[i].saved }), keepDrops = i => { drops[i].trial = true; drops[i].saved = 0; return holdDrops(i); };
 export async function add(i, file) {
   const { clip, cut } = await readFbx(file, 'heart'), m = pack(clip, titleOf(file.name)); if (!sound(m)) throw oops('The movement in this file could not be read.');
   list[i] = { m, trial: true, saved: 0 }; if (!link.body) Object.assign(seen[i].m.place, plain().place); let kept = true; try { await keep(i); await keepView(i); } catch { kept = false; } return !kept ? 'No space left to keep it on this phone.' : cut ? 'It is long: the first 59 seconds are used.' : '';
@@ -84,12 +88,12 @@ export async function push(files, token, message, call = fetch) {   // files: { 
     try { await api('/git/refs/heads/' + BRANCH, { sha: commit, force: false }, 'PATCH'); return commit; } catch (e) { if (go > 2 || ![409, 422].includes(e.status)) throw e; }   // main has moved on: once more, on top of it
   }
 }
-export async function save(token) {
-  const h = home, DIR = 'beta/scenes/' + h + '/', list_ = list, seen_ = seen, stamp = Date.now(), files = {}, mine = fresh(list), eyes = fresh(seen); if (!mine.length && !eyes.length) throw oops('Everything is saved already.');
+export async function save(token, wet = false) {   // wet: only the splashes, else all but them
+  const h = home, DIR = 'beta/scenes/' + h + '/', list_ = list, seen_ = seen, drops_ = drops, stamp = Date.now(), files = {}, mine = wet ? [] : fresh(list), eyes = wet ? [] : fresh(seen), blood = wet ? fresh(drops) : []; if (!mine.length && !eyes.length && !blood.length) throw oops('Everything is saved already.');
   const r = await fetch(`${API}/contents/${DIR}index.json?ref=${BRANCH}`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json', Authorization: 'Bearer ' + token } }); if (r.status === 401) throw Object.assign(oops('GitHub says this key is wrong or expired.'), { key: true }); if (!r.ok) throw oops('GitHub could not be read. Try again.');
-  const now = await r.json(); for (const [which, a, end] of [[mine, list_, ''], [eyes, seen_, 'v']]) for (const i of which) { now[SLOTS[i] + end] = stamp; files[DIR + SLOTS[i] + end + '.json'] = JSON.stringify(a[i].m); } files[DIR + 'index.json'] = JSON.stringify(now) + '\n';
-  await push(files, token, 'Heartbeat' + h.replace('heart', h === 'heart' ? '' : ' ') + ' from the app: ' + [...mine.map(i => SLOTS[i].toUpperCase() + ' ' + list_[i].m.name), ...eyes.map(i => SLOTS[i].toUpperCase() + ' place and camera')].join(', '));
-  if (h !== home) return; for (const i of mine) { list[i].saved = stamp; keep(i).catch(() => { }); } for (const i of eyes) { seen[i].saved = stamp; holdView(i).catch(() => { }); }
+  const now = await r.json(); for (const [which, a, end] of [[mine, list_, ''], [eyes, seen_, 'v'], [blood, drops_, 's']]) for (const i of which) { now[SLOTS[i] + end] = stamp; files[DIR + SLOTS[i] + end + '.json'] = JSON.stringify(a[i].m); } files[DIR + 'index.json'] = JSON.stringify(now) + '\n';
+  await push(files, token, 'Heartbeat' + h.replace('heart', h === 'heart' ? '' : ' ') + ' from the app: ' + [...mine.map(i => SLOTS[i].toUpperCase() + ' ' + list_[i].m.name), ...eyes.map(i => SLOTS[i].toUpperCase() + ' place and camera'), ...blood.map(i => SLOTS[i].toUpperCase() + ' splash')].join(', '));
+  if (h !== home) return; for (const i of mine) { list[i].saved = stamp; keep(i).catch(() => { }); } for (const i of eyes) { seen[i].saved = stamp; holdView(i).catch(() => { }); } for (const i of blood) { drops[i].saved = stamp; holdDrops(i).catch(() => { }); }
 }
 
 // ---------- The tools. V6.39.1 Clear View: they lie round the picture, not over it: the stages on top, below one slider for the one thing you are
@@ -103,60 +107,79 @@ const CSS = `#hm{position:absolute;inset:0;pointer-events:none;color:#fff;font-s
 #hm .one{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 52px;align-items:center;gap:6px;padding:0 12px}#hm .one button{padding:0;font-size:22px;font-weight:400}#hm .one output{font-size:15px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px #000}#hm .one input{width:100%;height:44px;margin:0;accent-color:#fff}
 #hm .act{display:flex;gap:6px;padding:0 12px}#hm .act button{flex:1 1 auto;padding:0 8px}
 #hm .more{margin:0 12px;padding:12px;border-radius:24px;background:rgba(20,8,11,.88);display:grid;gap:8px}#hm .more button,#hm .more a.b{background:rgba(255,255,255,.13)}#hm .r{display:flex;gap:8px;align-items:center}#hm .r>*{flex:1;min-width:0}#hm .n{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}#hm .r .rm{flex:0 0 44px;font-size:20px;padding:0}
-#hm input[type=password]{width:100%;min-height:46px;border-radius:14px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}#hm .s{font-size:13px;line-height:1.4;padding:0 16px;text-shadow:0 1px 6px #000}#hm .s:empty{display:none}#hmpad{position:absolute;inset:0;pointer-events:auto;touch-action:none}#hmpad[hidden]{display:none}`;
-const TOOLS = { body: [['up', 'Up, down', 60, ' cm'], ['side', 'Left, right', 80, ' cm'], ['along', 'Along the bed', 100, ' cm'], ['turn', 'Turn', 180, '°'], ['tilt', 'Tilt', 180, '°'], ['roll', 'Roll', 180, '°']], cam: [['fov', 'Lens', 90, '°', 18], ['roll', 'Tilt', 180, '°']] }, tool = { body: 'up', cam: 'fov' };
+#hm input[type=password]{width:100%;min-height:46px;border-radius:14px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}#hm .s{font-size:13px;line-height:1.4;padding:0 16px;text-shadow:0 1px 6px #000}#hm .s:empty{display:none}#hm .num{position:absolute;left:12px;right:12px;top:calc(var(--st) + 66px);display:flex;gap:6px;pointer-events:none}#hm .num button{pointer-events:auto;width:44px;padding:0}#hm .num .gap{flex:1}#hm .num i{width:22px;height:22px;border-radius:50%;display:block}#hm .parts{display:flex;padding:0 12px;gap:6px}#hm .parts button{flex:1;min-height:40px}#hm .go{display:flex;gap:6px;padding:0 12px}#hm .go button{flex:1}
+#hm.wet .one{grid-template-columns:44px minmax(0,1fr) 44px 62px}#hm.wet .one output{white-space:nowrap}#hm.wet :is(.mo,.save),#hm:not(.wet) :is(.num,.parts,.go),#hm.none :is(.parts,.tools,.one){display:none}#hmpad{position:absolute;inset:0;pointer-events:auto;touch-action:none}#hmpad[hidden]{display:none}`;
+const TOOLS = { body: [['up', 'Up, down', 60, ' cm'], ['side', 'Left, right', 80, ' cm'], ['along', 'Along the bed', 100, ' cm'], ['turn', 'Turn', 180, '°'], ['tilt', 'Tilt', 180, '°'], ['roll', 'Roll', 180, '°']], cam: [['fov', 'Lens', 90, '°', 18], ['roll', 'Tilt', 180, '°']] }, tool = { body: 'up', cam: 'fov', from: 'f1', hit: 'p1', look: 'amount' };
+let part = 'from', sel = 0, asked = false; const wetNow = () => tab === 'splash', group = () => wetNow() ? part : tab, one1 = () => drops?.[at].m[sel] || null;   // which splash of this stage, and which part of it the slider changes
+export const demo = Object.assign(() => drops?.[at].m || [], { cur: one1 });
 let box = null, pad = null, tab = 'body', at = 0, host = null, busy = false; const $ = s => box.querySelector(s);
 function build(ui) {
   document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hm'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Animations');
-  box.innerHTML = `<div class="t">${SLOTS.map((s, i) => `<button type="button" data-i="${i}">${s.toUpperCase()}</button>`).join('')}<button type="button" class="link" aria-label="Change all four together"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.500a4.500 4.500 0 0 0 6.600.4l2.600-2.600a4.500 4.500 0 0 0-6.400-6.400L11.500 6.200"/><path d="M14 10.500a4.500 4.500 0 0 0-6.600-.4l-2.600 2.600a4.500 4.500 0 0 0 6.400 6.400l1.300-1.300"/></svg></button></div><input type="file" hidden><div class="low">
+  box.innerHTML = `<div class="t">${SLOTS.map((s, i) => `<button type="button" data-i="${i}">${s.toUpperCase()}</button>`).join('')}<button type="button" class="link" aria-label="Change all four together"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.500a4.500 4.500 0 0 0 6.600.4l2.600-2.600a4.500 4.500 0 0 0-6.400-6.400L11.500 6.200"/><path d="M14 10.500a4.500 4.500 0 0 0-6.600-.4l-2.600 2.600a4.500 4.500 0 0 0 6.400 6.400l1.300-1.300"/></svg></button></div><div class="num"></div><input type="file" hidden><div class="low">
 <div class="more" hidden><div class="r"><span class="n" data-noi18n></span><button type="button" class="rm" aria-label="Take it out">×</button><button type="button" class="up">Upload FBX</button></div><div class="r"><button type="button" class="re2">Reset</button><button type="button" class="all">Use for all four</button></div>
 <div class="k" hidden><div class="s" style="padding:4px">To save into the app, GitHub needs a key. Make one, choose only the companion repository, and paste it here. It stays on this phone.</div><div class="r" style="margin:8px 0"><a class="b" href="${key.url}" target="_blank" rel="noopener">Make a key</a><button type="button" class="ks">Use key</button></div><input type="password" placeholder="Paste the key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"></div></div>
-<div class="s st" role="status"></div><div class="tools"></div><div class="one"><button type="button" data-by="-1" aria-label="Less">−</button><input type="range" step="1"><button type="button" data-by="1" aria-label="More">+</button><output></output></div>
-<div class="act"><button type="button" data-tab="body">Character</button><button type="button" data-tab="cam">Camera</button><button type="button" class="mo" aria-expanded="false">More</button><button type="button" class="play">Play</button><button type="button" class="w save">Save</button></div></div>`;
+<div class="s st" role="status"></div><div class="parts"><button type="button" data-part="from">Thrown from</button><button type="button" data-part="hit">Hits</button><button type="button" data-part="look">Splash</button></div><div class="tools"></div><div class="one"><button type="button" data-by="-1" aria-label="Less">−</button><input type="range" step="1"><button type="button" data-by="1" aria-label="More">+</button><output></output></div>
+<div class="go"><button type="button" class="test">Test</button><button type="button" class="w code">Send to code</button></div><div class="act"><button type="button" data-tab="body">Character</button><button type="button" data-tab="cam">Camera</button><button type="button" data-tab="splash">Splash</button><button type="button" class="mo" aria-expanded="false" aria-label="More">…</button><button type="button" class="play">Play</button><button type="button" class="w save">Save</button></div></div>`;
   pad = document.createElement('div'); pad.id = 'hmpad'; ui.append(pad, box); fingers(); box.addEventListener('pointerdown', e => e.stopPropagation()); const file = $('input[type=file]');
   for (const b of box.querySelectorAll('[data-i]')) b.onclick = () => pick(+b.dataset.i); $('.up').onclick = () => file.click();   // no `accept`: iPhones grey out .fbx with it
   file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f || busy) return; busy = true; draw(); say('Reading ' + f.name + '…'); const i = at; try { const n = await add(i, f); busy = false; pick(i); say(n); } catch (e) { busy = false; draw(); say(e?.friendly ? e.message : 'The movement in this file could not be read.'); } };
   $('.rm').onclick = async () => { if (busy) return; await drop(at); pick(at); };
-  for (const b of box.querySelectorAll('[data-tab]')) b.onclick = () => { if (tab === b.dataset.tab) return; tab = b.dataset.tab; host.mode(tab); $('.tools').textContent = ''; draw(); brief(tab === 'cam' ? 'One finger turns the camera, two move it and zoom.' : ''); };
+  for (const b of box.querySelectorAll('[data-tab]')) b.onclick = () => { if (tab === b.dataset.tab) return; tab = b.dataset.tab; more(false); ask(false); host.mode(tab); $('.tools').textContent = ''; draw(); brief(tab === 'cam' ? 'One finger turns the camera, two move it and zoom.' : ''); };
+  for (const b of box.querySelectorAll('[data-part]')) b.onclick = () => { part = b.dataset.part; $('.tools').textContent = ''; draw(); };
+  $('.test').onclick = () => { if (asked) ask(false); else host.splash()?.again(); }; $('.code').onclick = () => { if (busy) return; if (!asked) ask(true); else { ask(false); send(true); } };
   for (const k in link) get('settings/heartlink_' + k).then(x => { if (typeof x === 'boolean') { link[k] = x; draw(); } });
-  $('.link').onclick = () => { link[tab] = !link[tab]; put('settings/heartlink_' + tab, link[tab]).catch(() => { }); draw(); brief(link[tab] ? 'All four change together.' : 'Only ' + SLOTS[at].toUpperCase() + ' changes.'); };
-  const range = $('.one input'), set = x => { const t = now(); x = Math.min(+range.max, Math.max(+range.min, x)); if (tab === 'cam') mine()[t[0]] = x; else for (const i of all()) seen[i].m.place[t[0]] = x; show(); };
+  $('.link').onclick = () => { link[tab] = !link[tab]; put('settings/heartlink_' + tab, link[tab]).catch(() => { }); draw(); if (wetNow() && link.splash) kept(); brief(link[tab] ? 'All four change together.' : 'Only ' + SLOTS[at].toUpperCase() + ' changes.'); };
+  const range = $('.one input'), set = x => { const t = now(); x = Math.min(+range.max, Math.max(+range.min, x)); if (wetNow()) { const s = one1(); if (s) writeS(s, t[0], x); } else if (tab === 'cam') mine()[t[0]] = x; else for (const i of all()) seen[i].m.place[t[0]] = x; show(); };
   range.oninput = () => { box.classList.add('slide'); set(+range.value); }; range.onchange = () => { box.classList.remove('slide'); kept(); }; for (const n of ['pointerup', 'pointercancel', 'touchend', 'blur']) range.addEventListener(n, () => box.classList.remove('slide'));
   for (const b of box.querySelectorAll('[data-by]')) b.onclick = () => { set(Math.round(+range.value) + +b.dataset.by); kept(); };
   $('.mo').onclick = () => more($('.more').hidden);
   $('.re2').onclick = () => { host.swing(); for (const i of all()) if (tab === 'cam') seen[i].m.cam = null; else Object.assign(seen[i].m.place, plain().place); kept(); };
   $('.all').onclick = () => { const v = seen[at].m; SLOTS.forEach((s, i) => { if (i === at) return; if (tab === 'cam') seen[i].m.cam = v.cam && { ...v.cam, t: [...v.cam.t] }; else Object.assign(seen[i].m.place, v.place); keepView(i).catch(() => { }); }); kept(); say(tab === 'cam' ? 'All four have this camera now.' : 'All four lie like this now.'); };
-  $('.play').onclick = () => { if (!busy) { more(false); box.hidden = pad.hidden = true; host.done(); } }; $('.save').onclick = send;
-  $('.ks').onclick = async () => { const i = $('input[type=password]'), k = i.value.trim(); if (!key.looks(k)) return say('That does not look like a GitHub key. It starts with github_pat_.'); await key.set(k); i.value = ''; $('.k').hidden = true; more(false); send(); };
+  $('.play').onclick = () => { if (!busy) { more(false); box.hidden = pad.hidden = true; host.done(); } }; $('.save').onclick = () => send();
+  $('.ks').onclick = async () => { const i = $('input[type=password]'), k = i.value.trim(); if (!key.looks(k)) return say('That does not look like a GitHub key. It starts with github_pat_.'); await key.set(k); i.value = ''; $('.k').hidden = true; more(false); send(wetNow()); };
 }
-let hush = 0; const link = { body: true, cam: false }, all = () => link[tab] ? SLOTS.map((s, i) => i) : [at];   // which stages a change goes to
+let hush = 0; const link = { body: true, cam: false, splash: true }, all = () => link[tab] ? SLOTS.map((s, i) => i) : [at];   // which stages a change goes to
 const brief = t => { say(t); clearTimeout(hush); hush = setTimeout(() => say(''), 3500); };
-const now = () => TOOLS[tab].find(t => t[0] === tool[tab]), more = on => { $('.more').hidden = !on; $('.mo').setAttribute('aria-expanded', String(on)); if (!on) $('.k').hidden = true; };
-function show() { const [k, n, big, unit, small = -big] = now(), v = seen[at].m, x = Math.round(tab === 'body' ? v.place[k] : v.cam ? v.cam[k] : k === 'fov' ? 47 : 0), r = $('.one input'); r.min = small; r.max = big; r.value = x; r.setAttribute('aria-label', n); $('.one output').textContent = x + unit; }
+const tools = () => wetNow() ? SPLASH[part] : TOOLS[tab], now = () => tools().find(t => t[0] === tool[group()]), more = on => { $('.more').hidden = !on; $('.mo').setAttribute('aria-expanded', String(on)); if (!on) $('.k').hidden = true; };
+function show() { if (wetNow() && !one1()) return; const [k, n, big, unit, small = -big] = now(), v = seen[at].m, x = wetNow() ? readS(one1(), k) : Math.round(tab === 'body' ? v.place[k] : v.cam ? v.cam[k] : k === 'fov' ? 47 : 0), r = $('.one input'); r.min = small; r.max = big; r.value = x; r.setAttribute('aria-label', n); $('.one output').textContent = shown(k, x) + unit; }
 // what was changed is kept on this phone; a linked camera goes to the others now, as a copy
-function kept() { const c = seen[at].m.cam; for (const i of all()) { if (tab === 'cam' && i !== at) seen[i].m.cam = c && { ...c, t: [...c.t] }; keepView(i).catch(() => say('No space left to keep it on this phone.')); } draw(); }
-const mine = () => tab === 'body' ? host.work() : seen[at].m.cam ||= host.here();   // the first touch takes the picture that is there
+function kept() {
+  if (wetNow()) { for (const i of all()) { if (i !== at) drops[i].m = cleanSplash(drops[at].m); keepDrops(i).catch(() => say('No space left to keep it on this phone.')); } host.splash()?.again(); draw(); return; }
+  const c = seen[at].m.cam; for (const i of all()) { if (tab === 'cam' && i !== at) seen[i].m.cam = c && { ...c, t: [...c.t] }; keepView(i).catch(() => say('No space left to keep it on this phone.')); } draw(); }
+const mine = () => tab !== 'cam' ? host.work() : seen[at].m.cam ||= host.here();   // the first touch takes the picture that is there
 // one finger turns the camera round the character, two move it and zoom. The tools are gone meanwhile
 function fingers() {
-  const f = new Map(); let high = 800, moved = false; const mid = () => { const p = [...f.values()].slice(0, 2); return p.length < 2 ? null : { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 }; };
-  pad.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); more(false); try { pad.setPointerCapture(e.pointerId); } catch { } if (!f.size) { high = innerHeight; moved = false; } f.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  const f = new Map(); let high = 800, moved = false, grip = '', x0 = 0, y0 = 0, last = null, raf = 0; const mid = () => { const p = [...f.values()].slice(0, 2); return p.length < 2 ? null : { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 }; };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); more(false); try { pad.setPointerCapture(e.pointerId); } catch { } if (!f.size) { high = innerHeight; moved = false; x0 = e.clientX; y0 = e.clientY; grip = wetNow() ? near(x0, y0) : ''; } f.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
   pad.addEventListener('pointermove', e => {
-    const p = f.get(e.pointerId); if (!p || !host) return; if (!moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) return; if (!moved) { moved = true; box.classList.add('away'); } const c = mine(), a = mid(), dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    const p = f.get(e.pointerId); if (!p || !host) return; if (!moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) return; if (!moved) { moved = true; box.classList.add('away'); if (grip) host.splash()?.rest(true); }
+    if (grip) { if (f.keys().next().value !== e.pointerId) return; const s = one1(), h = host.splash(); if (!s || !h) return; if (grip === 'from') h.pull(s, e.clientX - p.x, e.clientY - p.y); else { last = [e.clientX, e.clientY]; raf ||= requestAnimationFrame(() => { raf = 0; const g = last && one1() && h.pick(...last); if (g) Object.assign(one1(), { bone: g.bone, p: g.p }); }); } p.x = e.clientX; p.y = e.clientY; return; } const c = mine(), a = mid(), dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (!a) turnCam(c, dx, dy); else { const b = mid(); c.dist *= a.d / b.d; moveCam(c, b.x - a.x, b.y - a.y, high); }
   });
-  const up = e => { if (!f.delete(e.pointerId) || f.size) return; box.classList.remove('away'); if (moved && tab === 'cam') kept(); }; pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+  const up = e => { if (!f.delete(e.pointerId) || f.size) return; box.classList.remove('away'); if (moved && tab === 'cam') kept(); if (!wetNow()) return; if (moved) { if (grip) { host.splash()?.rest(false); kept(); } } else if (e.type === 'pointerup') hitAt(x0, y0); }; pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
 }
-const say = t => { $('.st').textContent = t || ''; };
+// which end of the pointer is under the finger
+function near(x, y) { const e = host?.splash()?.ends(); if (!e) return ''; const d = k => Math.hypot(e[k][0] - x, e[k][1] - y), a = d('from'), b = d('hit'); return Math.min(a, b) > 34 ? '' : a <= b ? 'from' : 'hit'; }
+// a tap on the body: the splash hits there. The first one is made by it
+function hitAt(x, y) { const g = host.splash()?.pick(x, y), s = one1(); if (!g) return brief('Tap on the body.'); if (s) Object.assign(s, { bone: g.bone, p: g.p }); else { drops[at].m.push({ ...movieHit(), ...g }); sel = drops[at].m.length - 1; host.splash().bring(one1()); brief('Pull the white ball to where it is thrown from.'); } $('.tools').textContent = ''; kept(); }
+function ask(on) { asked = on; $('.test').textContent = on ? 'Not yet' : 'Test'; $('.code').textContent = on ? 'Yes, send it' : 'Send to code'; say(on ? 'Put this splash into the game, for everyone?' : ''); }
+function chips() {
+  const l = drops[at].m, row = $('.num'), b = (text, name, run, on) => { const n = document.createElement('button'); n.type = 'button'; n.innerHTML = text; n.setAttribute('aria-label', name); if (on !== undefined) n.setAttribute('aria-pressed', String(on)); n.onclick = run; row.append(n); }; row.textContent = ''; if (!l.length) return;
+  l.forEach((s, i) => b(i + 1, 'Splash ' + (i + 1), () => { sel = i; draw(); }, i === sel)); if (l.length < MAX) b('+', 'One more splash', () => { const s = cleanSplash([one1() || movieHit()])[0]; s.from[0] = -s.from[0]; l.push(s); sel = l.length - 1; kept(); brief('Tap on the body where it hits.'); });
+  row.append(Object.assign(document.createElement('span'), { className: 'gap' })); for (const c in COLORS) b(`<i style="background:${COLORS[c][1]}"></i>`, COLORS[c][0], () => { one1().color = c; kept(); }, one1()?.color === c); b('×', 'Take this splash out', () => { l.splice(sel, 1); sel = Math.max(0, sel - 1); kept(); });
+}
+const say = t => { clearTimeout(hush); $('.st').textContent = t || ''; };
 function draw() {
+  const wet = wetNow(); if (wet) { sel = Math.min(sel, Math.max(0, drops[at].m.length - 1)); chips(); } box.classList.toggle('wet', wet); box.classList.toggle('none', wet && !one1()); for (const b of box.querySelectorAll('[data-part]')) b.setAttribute('aria-pressed', String(b.dataset.part === part)); $('.code').disabled = busy || !fresh(drops).length; for (const n of box.querySelectorAll('.more>.r')) n.hidden = wet;
   const l = list[at]; for (const b of box.querySelectorAll('[data-i]')) b.setAttribute('aria-pressed', String(+b.dataset.i === at)); for (const b of box.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
   $('.t').classList.toggle('all', link[tab]); $('.link').setAttribute('aria-pressed', String(link[tab])); $('.n').textContent = l ? l.m.name : 'Placeholder'; $('.rm').hidden = !l?.trial;
-  const row = $('.tools'); if (!row.childElementCount) for (const [k, n] of TOOLS[tab]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = n; b.onclick = () => { tool[tab] = k; draw(); }; row.append(b); } for (const b of row.children) b.setAttribute('aria-pressed', String(b.dataset.k === tool[tab])); show();
+  const row = $('.tools'); if (!row.childElementCount) for (const [k, n] of tools()) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = n; b.onclick = () => { tool[group()] = k; draw(); }; row.append(b); } for (const b of row.children) b.setAttribute('aria-pressed', String(b.dataset.k === tool[group()])); show();
   $('.save').disabled = busy || !(fresh(list).length || fresh(seen).length); $('.up').disabled = busy;
 }
-function pick(i) { at = i; host.slot(i); draw(); say(''); }
-async function send() {
+function pick(i) { at = i; host.slot(i); if (asked) ask(false); draw(); say(''); if (wetNow()) { host.splash()?.again(); if (!one1()) say('Tap on the body where the splash hits.'); } }
+async function send(wet = false) {
   if (busy) return; const k = await key.get(); if (!k) { more(true); $('.k').hidden = false; return say(''); } busy = true; draw(); say('Saving…');
-  try { await save(k); busy = false; draw(); say('Saved. It is in the app in one or two minutes.'); } catch (e) { busy = false; draw(); if (e?.key) { await key.set(''); more(true); $('.k').hidden = false; } say(e?.friendly ? e.message : 'No connection to GitHub. Try again.'); }
+  try { await save(k, wet); busy = false; draw(); say(wet ? 'Sent. It is in the game in one or two minutes.' : 'Saved. It is in the app in one or two minutes.'); } catch (e) { busy = false; draw(); if (e?.key) { await key.set(''); more(true); $('.k').hidden = false; } say(e?.friendly ? e.message : 'No connection to GitHub. Try again.'); }
 }
 export function open(h) { host = h; if (!box) build(h.ui); else if (box.parentNode !== h.ui) h.ui.append(pad, box); box.hidden = pad.hidden = false; box.classList.remove('away', 'slide'); more(false); host.mode(tab); pick(at); }
 export function close() { if (box) box.hidden = pad.hidden = true; }

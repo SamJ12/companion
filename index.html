@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>HKX Animation Viewer V1.2</title>
+<title>HKX Animation Viewer V1.4</title>
 <style>
 :root{color-scheme:dark;--bg:#14171a;--panel:#1c2125;--line:#2c3338;--ink:#eef1ee;--dim:#98a39f;--acc:#f0b35a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -12,10 +12,12 @@ body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #ver{position:absolute;left:12px;bottom:10px;z-index:2;padding:3px 9px;border:1px solid var(--acc);border-radius:99px;background:var(--bg);color:var(--acc);font-size:13px;pointer-events:none}
 #fbx{position:absolute;right:12px;top:10px;color:var(--acc)}
+#kind{position:absolute;right:12px;top:62px;font-size:14px}
 #title{position:absolute;left:14px;top:10px;right:130px;pointer-events:none;font-weight:600;overflow-wrap:anywhere}
 #title small{display:block;color:var(--dim);font-weight:400;font-size:13px}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:var(--bg)}
 #empty p{margin:0;color:var(--dim);max-width:34ch}
+#empty.wait>*{visibility:hidden}
 #empty h1{margin:0;font-size:22px}
 button,label.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 label.main{background:var(--acc);border-color:var(--acc);color:#201505;font-weight:600;padding:0 22px}
@@ -40,13 +42,13 @@ svg{width:20px;height:20px;fill:currentColor}
 [hidden]{display:none!important}
 @media(min-width:800px){body{grid-template:"list view" minmax(0,1fr) "list bar" auto/340px minmax(0,1fr)}#list{border-right:1px solid var(--line)}}
 </style></head><body>
-<div id="view"><canvas id="c" aria-label="Animation preview"></canvas><div id="title"></div><button id="fbx" hidden>Save FBX</button>
-<div id="ver">V1.2 Mixamo Ready</div>
-<div id="empty"><h1>HKX Animation Viewer</h1><p>Open a zip of Fallout 4 .hkx files to list and preview every animation, and save any of them as FBX. Files stay on your device.</p>
+<div id="view"><canvas id="c" aria-label="Animation preview"></canvas><div id="title"></div><button id="fbx" hidden>Save FBX</button><button id="kind" hidden></button>
+<div id="ver">V1.4 Keeps Files</div>
+<div id="empty" class="wait"><h1>HKX Animation Viewer</h1><p>Open a zip of Fallout 4 .hkx files to list and preview every animation, and save any of them as FBX. Files stay on your device.</p>
 <label class="btn main">Open zip<input type="file" class="f" accept=".zip,.hkx,application/zip,application/octet-stream" multiple></label></div></div>
 <div id="bar"><button id="prev" aria-label="Previous animation"><svg viewBox="0 0 20 20"><path d="M4 4h2v12H4zM16 4v12L7 10z"/></svg></button><button id="play" aria-label="Play or pause"><svg viewBox="0 0 20 20"><path id="pi" d="M5 3l12 7-12 7z"/></svg></button><button id="next" aria-label="Next animation"><svg viewBox="0 0 20 20"><path d="M14 4h2v12h-2zM4 4l9 6-9 6z"/></svg></button>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position"><span id="time">0.0 / 0.0 s</span><button id="speed" aria-label="Playback speed">1x</button></div>
-<div id="list"><div id="tools"><input id="q" type="search" placeholder="Search animations" aria-label="Search animations"><label class="btn">Open<input type="file" class="f" accept=".zip,.hkx,application/zip,application/octet-stream" multiple></label></div><div id="msg" role="status"></div><div id="rows"></div></div>
+<div id="list"><div id="tools"><input id="q" type="search" placeholder="Search animations" aria-label="Search animations"><label class="btn">Re-upload<input type="file" class="f" accept=".zip,.hkx,application/zip,application/octet-stream" multiple></label></div><div id="msg" role="status"></div><div id="rows"></div></div>
 <script>// Havok 2014 (Fallout 4, 64-bit little-endian) packfile reader: spline-compressed animations and skeletons.
 (function (root) {
   'use strict';
@@ -309,7 +311,25 @@ async function openZip(f){
   }
   return out;
 }
-async function openFiles(files){
+// ---- the files stay on this device (IndexedDB) until others are chosen. A skeleton.hkx on its own is added to them, anything else replaces them.
+const store=(mode,job)=>new Promise((ok,no)=>{const q=indexedDB.open('hkx-viewer',1);q.onupgradeneeded=()=>q.result.createObjectStore('files',{autoIncrement:true});q.onerror=()=>no(q.error);
+  q.onsuccess=()=>{const db=q.result;try{const t=db.transaction('files',mode),r=job(t.objectStore('files'));t.oncomplete=()=>{db.close();ok(r&&r.result)};t.onabort=t.onerror=()=>{db.close();no(t.error)}}catch(e){db.close();no(e)}}});
+const isBone=n=>/skeleton[^/]*\.hkx$/i.test(n);
+async function keep(files,add){
+  const put=list=>store('readwrite',s=>{ // all or nothing: if it doesn't fit, the files from before are still there
+    const write=()=>list.forEach(x=>s.add(x));if(add)return void write();
+    const c=s.openCursor();c.onsuccess=()=>{const k=c.result;if(!k)return write();if(!k.value.bone)k.delete();k.continue()}});
+  try{await put(files.map(f=>({name:f.name,bone:isBone(f.name),data:f.slice(0,f.size)})))}
+  catch(e){await put(await Promise.all(files.map(async f=>({name:f.name,bone:isBone(f.name),data:await f.arrayBuffer()}))))} // some iPhones refuse to keep a Blob
+  try{navigator.storage.persist().catch(()=>{})}catch(e){}
+}
+async function restore(){
+  let l=[];try{l=await store('readonly',s=>s.getAll())||[]}catch(e){}
+  if(items.length||token)return; // something was chosen meanwhile
+  if(l.length)await openFiles(l.map(x=>new File([x.data],x.name)),true);
+  $('empty').classList.remove('wait');
+}
+async function openFiles(files,again){
   files=[...files];if(!files.length)return;const my=++token;$('msg').textContent='Reading...';
   try{
     let got=[];
@@ -323,13 +343,15 @@ async function openFiles(files){
     if(!got.length)throw Error('No .hkx files in there.');
     const isSk=x=>/skeleton[^/]*\.hkx$/i.test(x.name),sk=got.filter(isSk);got=got.filter(x=>!isSk(x));
     for(const x of sk)try{for(const s of HKX.parseHkx(await x.read()).skeletons)skels.push({...s,file:x.name})}catch(e){}
+    const saved=again?null:keep(files,!got.length).then(()=>'',()=>'No room to keep these files. Next time you need to choose them again.');
     if(!got.length){$('msg').textContent=skels.length?'Skeleton loaded.':'No skeleton found in that file.';if(cur)select(cur);return}
     items=got.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
     items.forEach(x=>{const p=x.name.split('/');x.label=p.pop().replace(/\.hkx$/i,'');x.dir=p.join(' / ')});
-    $('empty').hidden=true;cur=null;clip=null;draw();list();$('msg').textContent='';select(items[0]);
+    $('empty').hidden=true;cur=null;clip=null;draw();list();$('msg').textContent='';let was='';if(again)try{was=localStorage.hkxLast}catch(e){}select(items.find(x=>x.name===was)||items[0]);
     let bad=0;
     for(const x of items){if(my!==token)return;if(!x.info)await load(x).catch(()=>{});if(x.err)bad++;await new Promise(r=>setTimeout(r))}
-    $('msg').textContent=bad?bad+' of '+items.length+' files are not readable animations.':'';
+    const note=await saved;if(my!==token)return;
+    $('msg').textContent=[bad?bad+' of '+items.length+' files are not readable animations.':'',note].filter(Boolean).join(' ');
   }catch(e){if(my===token){$('msg').textContent=e.message;if(!items.length)$('empty').querySelector('p').textContent=e.message}}
 }
 async function load(x){
@@ -393,9 +415,9 @@ function build(x,r){
 }
 // ---- FBX: every bone whose place in the body is known, baked frame by frame
 const UP=[0,Math.SQRT1_2,Math.SQRT1_2,0],CM=1.42875;
-function toFbx(x,r){
+function toFbx(x,r,kind=1){
   const a=r.animations[0],map=r.binding?r.binding.trackToBone:[],rig=rigFor(x,a,map);if(!rig)throw Error('This body type needs its skeleton.hkx.');
-  const person=toMixamo(x,a,map,rig);if(person)return person;
+  const person=toMixamo(x,a,map,rig,kind);if(person)return person;
   const order=[],at=new Map(),visit=i=>{if(at.has(i))return;if(rig.P[i]>=0)visit(rig.P[i]);at.set(i,order.length);order.push(i)};
   rig.P.forEach((p,i)=>{if(rig.full||rig.N[i])visit(i)});
   const used=new Set(),bones=order.map(i=>{let n=rig.N[i]||'Bone_'+i;while(used.has(n))n+='_'+i;used.add(n);return{name:n,parent:rig.P[i]<0?-1:at.get(rig.P[i])}});
@@ -416,9 +438,26 @@ for(const [S,s] of [['Left','l'],['Right','r']]){
   ['Thumb','Index','Middle','Ring','Pinky'].forEach((f,k)=>{for(let j=1;j<4;j++)MIX.push([S+'Hand'+f+j,S+'Hand'+(j>1?f+(j-1):''),A+'finger'+(k+1)+j,k&&j<3?A+'finger'+(k+1)+(j+1):''])});
   MIX.push([S+'UpLeg','Hips',G+'thigh',G+'calf'],[S+'Leg',S+'UpLeg',G+'calf',G+'foot'],[S+'Foot',S+'Leg',G+'foot'],[S+'ToeBase',S+'Foot',G+'toe1']);
 }
+// ---- Export versions. The preview is the same for all of them; a new idea gets a new number and the old ones stay as they are.
+//   1  the bones where Fallout has them
+//   2  also how each limb is rolled: Fallout stands with feet, knees, elbows and hands a little turned (12 to 20 degrees), Mixamo stands
+//      straight. Without that, every character got those turns on top. And the forearm takes half of the wrist's twist.
+//   3  as 2, with small shakes smoothed out
+const KINDS=[[1,'V1 Original'],[2,'V2 Aligned'],[3,'V3 Smooth']];
+let kind=2;try{kind=KINDS.some(k=>k[0]===+localStorage.hkxExport)?+localStorage.hkxExport:2}catch(e){}
 const conj=q=>[-q[0],-q[1],-q[2],q[3]],unit=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l)},sub=(a,b)=>a.map((v,k)=>v-b[k]);
 const arc=(a,b)=>unit([a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0],1+a[0]*b[0]+a[1]*b[1]+a[2]*b[2]]); // shortest turn from a to b
-function toMixamo(x,a,map,rig){
+// turn lay so that v (seen after lay) lies along want, only around axis; a skeleton built quite differently is left alone
+function roll(lay,v,want,axis){
+  const flat=u=>{const d=u[0]*axis[0]+u[1]*axis[1]+u[2]*axis[2];return u.map((c,k)=>c-d*axis[k])},p=flat(v),q=flat(want);if(Math.hypot(...p)<.3)return lay;
+  const t=arc(unit(p),unit(q));return 2*Math.acos(Math.min(1,Math.abs(t[3])))>.9?lay:unit(mul(t,lay));
+}
+const bell=(n,i,s)=>{const w=Math.min(Math.ceil(s*2.5),i,n-1-i),o=[];for(let k=-w;k<=w;k++)o.push([i+k,Math.exp(-k*k/(2*s*s))]);return o}; // narrower at both ends, so the first and last pose stay
+function smooth(Q,s){return Q.map((q,i)=>{const r=[0,0,0,0];for(const [j,w] of bell(Q.length,i,s)){const p=Q[j],d=(p[0]*q[0]+p[1]*q[1]+p[2]*q[2]+p[3]*q[3]<0?-1:1)*w;for(let k=0;k<4;k++)r[k]+=p[k]*d}
+  const e=unit(r),off=2*Math.acos(Math.min(1,Math.abs(e[0]*q[0]+e[1]*q[1]+e[2]*q[2]+e[3]*q[3]))),c=off>.035?.035/off:1;return unit(q.map((v,k)=>v+(e[k]-v)*c))})} // two degrees at most: a shake goes, a punch stays
+const around=(ax,g)=>[ax[0]*Math.sin(g/2),ax[1]*Math.sin(g/2),ax[2]*Math.sin(g/2),Math.cos(g/2)];
+const twist=(q,ax,near=0)=>{const g=2*Math.atan2(q[0]*ax[0]+q[1]*ax[1]+q[2]*ax[2],q[3]);return g+2*Math.PI*Math.round((near-g)/(2*Math.PI))};
+function toMixamo(x,a,map,rig,kind){
   const at={};rig.N.forEach((n,i)=>{const k=String(n).toLowerCase();if(!(k in at))at[k]=i});
   const NEED=['pelvis','spine1','head','larm_upperarm','larm_forearm1','larm_hand','rarm_upperarm','rarm_forearm1','rarm_hand','lleg_thigh','lleg_calf','lleg_foot','rleg_thigh','rleg_calf','rleg_foot'];
   if(NEED.some(k=>at[k]===undefined))return null;
@@ -432,6 +471,12 @@ function toMixamo(x,a,map,rig){
   for(const [n,,b,to] of list){
     const i=at[b],arm=/^(Left|Right)(Arm|ForeArm|Hand)/.test(n),before=/^(Left|Right)(ForeArm|Hand|Leg$)/.test(n)&&lay[up(n)]||none.r;lay[n]=before;
     if(to&&at[to]!==undefined){const d=unit(rot(before,sub(R.T[at[to]],R.T[i])));lay[n]=unit(mul(arc(d,arm?[n[0]==='L'?1:-1,0,0]:[0,-1,0]),before))}
+    if(kind>1){const S=n.replace(/^(Left|Right).*/,'$1'),d=S==='Left'?1:-1,g=S[0].toLowerCase(),z=(k,l)=>rot(mul(l,R.Q[at[k]]),[0,0,1]),L=lay[n];
+      if(/^(Left|Right)(UpLeg|Leg)$/.test(n))lay[n]=roll(L,z(g+'leg_calf',L),[-1,0,0],[0,-1,0]); // knees bend straight back
+      else if(/^(Left|Right)(Arm|ForeArm)$/.test(n))lay[n]=roll(L,z(g+'arm_forearm1',L),[0,-d,0],[d,0,0]); // elbows bend straight forward
+      else if(/Foot$/.test(n)&&at[g+'leg_toe1']!==undefined)lay[n]=roll(L,unit(sub(R.T[at[g+'leg_toe1']],R.T[i])),[0,0,1],[0,1,0]); // feet point ahead
+      else if(/ToeBase$/.test(n))lay[n]=lay[S+'Foot']||L;
+      else if(/Hand$/.test(n)&&at[g+'arm_finger21']!==undefined&&at[g+'arm_finger51']!==undefined)lay[n]=roll(L,rot(L,unit(sub(R.T[at[g+'arm_finger51']],R.T[at[g+'arm_finger21']]))),[0,0,-1],[d,0,0])} // palms down
   }
   const names=list.map(m=>m[0]),index=new Map(names.map((n,k)=>[n,k])),back=list.map(([n,,b])=>conj(mul(lay[n],R.Q[at[b]])));
   const bones=names.map(n=>({name:'mixamorig:'+n,parent:up(n)?index.get(up(n)):-1}));
@@ -441,27 +486,39 @@ function toMixamo(x,a,map,rig){
   tip('HeadTop_End','Head',[0,18,0]);
   for(const [S,d] of [['Left',1],['Right',-1]]){tip(S+'Toe_End',S+'ToeBase',[0,0,8]);for(const f of ['Thumb','Index','Middle','Ring','Pinky'])if(index.has(S+'Hand'+f+3)){const l=rest[index.get(S+'Hand'+f+3)].t;tip(S+'Hand'+f+4,S+'Hand'+f+3,l.some(Boolean)?l.map(v=>v*.8):[2*d,0,0])}}
   const t2b=new Map();for(let i=0;i<a.tracks;i++)t2b.set(map.length?map[i]:i,i);
-  const frames=[],count=Math.max(1,a.frames);
+  const count=Math.max(1,a.frames),D=list.map(()=>[]);let hip=[]; // D: how far each bone is turned from the T-pose, in the world
   for(let f=0;f<count;f++){
-    const S=HKX.sample(a,f*a.frameDuration),w=world(i=>t2b.has(i)?S[t2b.get(i)]:stand(i)),D=list.map((m,k)=>unit(mul(w.Q[at[m[2]]],back[k])));
-    frames.push(bones.map((b,k)=>k>=list.length?rest[k]:b.parent<0?{t:w.T[src.get('Hips')],r:D[k],s:none.s}:{t:rest[k].t,r:unit(mul(conj(D[b.parent]),D[k])),s:none.s}));
+    const S=HKX.sample(a,f*a.frameDuration),w=world(i=>t2b.has(i)?S[t2b.get(i)]:stand(i));
+    list.forEach((m,k)=>D[k].push(unit(mul(w.Q[at[m[2]]],back[k]))));hip.push(w.T[src.get('Hips')]);
   }
+  if(kind>2){ // small shakes; and the spin of a limb around itself, which a stretched arm or leg does in jumps, a little more
+    for(let k=0;k<D.length;k++){D[k]=smooth(D[k],1.1);
+      const m=/^(Left|Right)(UpLeg|Leg|Arm|ForeArm)$/.exec(names[k]);if(!m)continue;
+      const ax=/Leg/.test(m[2])?[0,-1,0]:[m[1]==='Left'?1:-1,0,0],swing=[],tw=[];let up=none.r,g=0; // carried along from frame to frame, so there is no pose where it can flip
+      D[k].forEach((q,f)=>{const dir=rot(q,ax);up=f?unit(mul(arc(rot(up,ax),dir),up)):q;swing.push(up);g=twist(mul(conj(up),q),ax,g);tw.push(g)});
+      D[k]=swing.map((q,f)=>{let s=0,t=0;for(const [j,w] of bell(tw.length,f,2.5)){s+=tw[j]*w;t+=w}return unit(mul(q,around(ax,s/t)))});
+    }
+    hip=hip.map((_,f)=>{const o=[0,0,0];let t=0;for(const [j,w] of bell(hip.length,f,1.1)){t+=w;for(let k=0;k<3;k++)o[k]+=hip[j][k]*w}const c=o.map((v,k)=>v/t-hip[f][k]),l=Math.hypot(...c),m=l>1?1/l:1;return hip[f].map((v,k)=>v+c[k]*m)});
+  }
+  if(kind>1)for(const [S,d] of [['Left',1],['Right',-1]]){const A=index.get(S+'ForeArm'),H=index.get(S+'Hand'),ax=[d,0,0];let g=0;
+    for(let f=0;f<count;f++){g=twist(mul(conj(D[A][f]),D[H][f]),ax,g);D[A][f]=unit(mul(D[A][f],around(ax,g/2)))}}
+  const frames=hip.map((t,f)=>bones.map((b,k)=>k>=list.length?rest[k]:b.parent<0?{t,r:D[k][f],s:none.s}:{t:rest[k].t,r:unit(mul(conj(D[b.parent][f]),D[k][f])),s:none.s}));
   return FBX.writeFbx({name:'mixamo.com',bones,frames,frameDuration:a.frameDuration,rest,still:true}); // Mixamo's own name for a take: some previews look for it
 }
 async function saveFbx(){
   const x=cur,b=$('fbx');if(!x||b.disabled)return;b.disabled=true;b.textContent='Working...';await new Promise(r=>setTimeout(r,30));
-  try{const u=URL.createObjectURL(new Blob([toFbx(x,await load(x))],{type:'application/octet-stream'})),l=document.createElement('a');l.href=u;l.download=x.label+'.fbx';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);$('msg').textContent=''}
+  try{const u=URL.createObjectURL(new Blob([toFbx(x,await load(x),kind)],{type:'application/octet-stream'})),l=document.createElement('a');l.href=u;l.download=x.label+'_V'+kind+'.fbx';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);$('msg').textContent=''}
   catch(e){$('msg').textContent='FBX not saved: '+e.message}
   b.disabled=false;b.textContent='Save FBX';
 }
 async function select(x){
-  cur=x;if(x.row){document.querySelectorAll('.row[aria-current]').forEach(e=>e.removeAttribute('aria-current'));x.row.setAttribute('aria-current','true');x.row.scrollIntoView({block:'nearest'})}
+  cur=x;try{localStorage.hkxLast=x.name}catch(e){}if(x.row){document.querySelectorAll('.row[aria-current]').forEach(e=>e.removeAttribute('aria-current'));x.row.setAttribute('aria-current','true');x.row.scrollIntoView({block:'nearest'})}
   let n='';clip=null;
   try{const r=await load(x);if(cur!==x)return;clip=build(x,r);time=0;
     if(clip){cam.c=clip.c;cam.dist=clip.size*2.1;n=r.animations[0].tracks+' bones, '+clip.F+' frames'}
-    else n='This body type needs its skeleton.hkx. Open it with the Open button.'}
+    else n='This body type needs its skeleton.hkx. Add it with the Re-upload button.'}
   catch(e){if(cur!==x)return;n=e.message}
-  $('fbx').hidden=!clip;$('title').textContent=x.label;const s=document.createElement('small');s.textContent=n;$('title').append(s);dirty=true;
+  $('fbx').hidden=$('kind').hidden=!clip;$('title').textContent=x.label;const s=document.createElement('small');s.textContent=n;$('title').append(s);dirty=true;
 }
 function list(){
   const q=$('q').value.trim().toLowerCase(),box=$('rows');box.textContent='';let dir=null;const fr=document.createDocumentFragment();
@@ -506,8 +563,10 @@ const zoom=k=>{cam.dist=Math.max(40,Math.min(2500,cam.dist*k));dirty=true};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012))},{passive:false});
 document.querySelectorAll('.f').forEach(f=>f.onchange=()=>{openFiles(f.files);f.value=''});
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openFiles(e.dataTransfer.files)});
-$('q').oninput=list;$('fbx').onclick=saveFbx;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('play').onclick=()=>setPlay(!playing);
+$('q').oninput=list;$('fbx').onclick=saveFbx;const showKind=()=>$('kind').textContent='Export: '+KINDS.find(k=>k[0]===kind)[1];showKind();
+$('kind').onclick=()=>{kind=KINDS[(KINDS.findIndex(k=>k[0]===kind)+1)%KINDS.length][0];try{localStorage.hkxExport=kind}catch(e){}showKind()};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('play').onclick=()=>setPlay(!playing);
 $('seek').oninput=()=>{if(clip){setPlay(false);time=$('seek').value/1000*clip.dur;dirty=true}};
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:speed===.25?2:1;$('speed').textContent=speed+'x'};
-setPlay(true);requestAnimationFrame(loop);
+setPlay(true);requestAnimationFrame(loop);restore();
 </script></body></html>

@@ -8,6 +8,7 @@
 // - Nothing is measured from Shibu: every length is taken from the character's own arm and legs.
 // - V6.34.2 pulled toward her body, her hand lifts a little over her and stops in front of her middle. That is as far as it goes (path()): one
 //   fixed curve in lengths of her own arm. Nothing about her body is measured or worked out.
+// - V6.34.3 her hand never goes above her shoulder (under()).
 // - V6.34.1 pull and hold for over three seconds and her hand closes to a fist (the app's own, thumb laid over the fingers).
 // - Only where she stands and talks with you (may()). In no game, room, scene or menu.
 // - While no hand is held it costs nothing: frame() returns at once.
@@ -87,6 +88,10 @@ function inside(F, p, out) {   // a point in the room -> x to her left, y along 
   F.d.copy(p).sub(F.o); const y = F.d.dot(F.up) / F.len; F.x.copy(F.x0).lerp(F.x1, clamp((y - .3) / .5)); F.x.addScaledVector(F.up, -F.x.dot(F.up)).normalize(); F.z.crossVectors(F.x, F.up);
   return out.set(F.d.dot(F.x), y, F.d.dot(F.z));
 }
+// Never above her shoulder: up is how far the hand is over it, in arm lengths. It slows down and stops just below
+export const TOP = -.1;
+export const under = up => { const d = TOP - up; return TOP - (d + Math.sqrt(d * d + .004)) / 2; };
+function low(m, p, shoulder, arm, part) { const up = (p.y - shoulder.y) / arm; p.y += (under(up) - up) * arm * part; }
 // Keeps a hand on that curve, by part (0..1). Returns how far it had to lift
 function guide(F, m, p, own, arm, part) { const o = inside(F, p, m.v[25]), w = path(o.x * own / arm), up = Math.max(0, w.lift * arm - o.z) * part; p.addScaledVector(F.x, (w.out * arm - o.x * own) * own * part).addScaledVector(F.z, up); return up; }
 const place = (b, out) => out.setFromMatrixPosition(b.matrixWorld);
@@ -177,7 +182,7 @@ function work(a, dt) {
     aim(a, s.x, s.y, v[16]); s.to.copy(s.at).add(v[16]).sub(s.from);
     v[17].subVectors(s.to, s.at); s.to.addScaledVector(s.normal, -Math.min(.22 * arm, .3 * v[17].length()));   // a little toward you, so the arm comes around her body, not through it
     s.speed = ease(s.speed, s.to.distanceTo(s.last) / arm / dt, 16, dt); s.last.copy(s.to);
-    guide(axes(a, m), m, s.to, s.side === 'left' ? 1 : -1, arm, 1); s.solid = ease(s.solid, 1, 6, dt);
+    low(m, s.to, v[12], arm, 1); guide(axes(a, m), m, s.to, s.side === 'left' ? 1 : -1, arm, 1); s.solid = ease(s.solid, 1, 6, dt);
   }
   const close = clamp(((window.__bond?.stage || 1) - 1) / 6), angry = clamp(a.emoW?.angry || 0);
   if (s.first) { s.first = false; s.calm.subVectors(rest, v[12]); s.wrist.copy(L.w.quaternion); s.h.copy(rest); }
@@ -221,6 +226,7 @@ function work(a, dt) {
   place(L.w, v[14]); place(L.u, v[13]); const to = v[16].copy(v[14]).lerp(s.h, s.w); v[17].subVectors(to, v[13]).clampLength(0, arm * .985); to.copy(v[13]).add(v[17]);
   const changed = smooth(to.distanceTo(v[14]) / arm / .4); v[21].set(0, -1, 0).addScaledVector(s.normal, .35);
   s.wrist.slerp(L.w.quaternion, 1 - Math.exp(-(s.held ? .7 : 6) * dt));
+  low(m, to, v[13], arm, s.w * s.solid);
   const on = s.w * s.solid, F = axes(a, m), own = s.side === 'left' ? 1 : -1, up = on > .001 ? guide(F, m, to, own, arm, on) : 0; inside(F, to, v[26]);
   s.out = ease(s.out, smooth(up / arm * 5), 9, dt); if (s.out > .001) v[21].addScaledVector(F.x, own * s.out);   // the elbow makes room, out to her side
   v[17].subVectors(to, v[13]).clampLength(0, arm * .97); to.copy(v[13]).add(v[17]);

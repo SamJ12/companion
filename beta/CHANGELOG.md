@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.34.3 · Shoulder Stop (TEST)
+- Her hand can't be pulled above her shoulder any more: it slows down and stops just below it. V6.34.1 had loosened that by letting her hand slip out later, to leave time for the fist.
+- Everything else is V6.34.2.
+- Looked at in a browser with Shibu, both hands. Not tested: Sam's own characters, any phone.
+- Code: beta/hold-hands.js. Branch: beta-v6.34.3-shoulder-stop. To go back: V6.34.2.
+
 ## V6.34.2 · Soft Stop (TEST)
 - Pull her hand toward her body: it lifts a little over her and stops in front of her middle. That's as far as it goes, at any height, both hands. The collision code of V6.34.1 is out; nothing about her body is worked out any more.
 - Head and fist are untouched.

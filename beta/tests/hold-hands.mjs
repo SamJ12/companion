@@ -13,3 +13,5 @@ test('the hand comes to rest between finger and muscles, without shaking', () =>
 });
 const { path, STOP, LIFT } = await import('../hold-hands.js');
 test('toward her body the hand lifts, stops at her middle, and never jumps', () => { let last = null; for (let x = 1; x > -2; x -= .01) { const p = path(x); assert.ok(p.out >= STOP); if (last) { assert.ok(Math.abs(p.out - last.out) < .011); assert.ok(Math.abs(p.lift - last.lift) < .025); } last = p; } assert.ok(last.out < STOP + .01); assert.ok(last.lift > LIFT * .99); assert.ok(path(.6).lift < 1e-9); assert.ok(Math.abs(path(.6).out - .6) < .01); });
+const { under, TOP } = await import('../hold-hands.js');
+test('her hand never goes above her shoulder', () => { for (let u = -1; u < 3; u += .05) assert.ok(under(u) < TOP); assert.ok(Math.abs(under(-.9) + .9) < .01); });

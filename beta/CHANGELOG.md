@@ -6,6 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.39.8 · Slow Glide
+- Heartbeat: between the stages the camera glides over in 3 seconds, starting and stopping softly, instead of 0.8. In "Animations" it stays quick.
+- Not tested on a phone. Code: beta/heartbeat.js. Branch: beta-v6.39.8-slow-glide. To go back: V6.39.7.
+
 ## V6.39.7 · On the Kick
 - Heartbeat plays to the drums: every wave arrives exactly on a kick of "Closer", and the sound of the heart is placed on the kick (or, for a late tap, on the next sixteenth).
 - Longer: a good tap fills the heart by 10 %, a mistake (a tap at the wrong moment, or a wave that goes by) takes 5 %. A miss no longer empties it.

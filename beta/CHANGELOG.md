@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.34.9 · Shoulders Back (TEST)
+- An exact copy of V6.34.5: pushing her body moves her 40 % less, and pushing a shoulder turns her a little.
+- Known: on Sam's characters the shoulder bone may stick out while she turns.
+- Branch: beta-v6.34.9-shoulders-back. To go back: V6.34.8.
+
 ## V6.34.8 · Sway Again (TEST)
 - An exact copy of V6.34.4: pushing her body and hips, at full size. Sam: arms and hips didn't work in V6.34.7.
 - Branch: beta-v6.34.8-sway-again. To go back: V6.34.3.

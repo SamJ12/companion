@@ -15,7 +15,8 @@
 // scenes.js owns the camera, the room and the black; it calls frame() instead of its own scene while the game is on.
 // Own animations, places and cameras are only for characters marked 18+ in the Cast, never for the built-in Shibu: the same rule as everywhere
 // (hip-shape.js). A free camera round somebody on a bed is not for a schoolgirl. With everyone else: the placeholders, the scripted camera, no button.
-let moves = null, hearts = null, makeSwell = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=6397')]); makeSwell = w.makeSwell; grown = h.adult; hearts = b.makePetals; moves = m; } };
+import { makeGrip } from './scene-grip.js?v=6399';
+let moves = null, hearts = null, makeSwell = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=6399')]); makeSwell = w.makeSwell; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, GOOD = 10, BAD = 5, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -78,8 +79,13 @@ export function makeHeartbeat(k) {
     box.innerHTML = '<div class="say" role="status"></div><p class="how" aria-hidden="true">Tap as each wave reaches the heart</p><button type="button" class="own">Animations</button><button type="button" class="hit" aria-label="Tap as each wave reaches the heart"></button>';
     ui.insertBefore(box, ui.querySelector('.lid')); $('.own').onclick = change; $('.hit').addEventListener('keydown', ev => { if ((ev.key === ' ' || ev.key === 'Enter') && !ev.repeat) { ev.preventDefault(); tap(innerWidth, innerHeight); } });
     // the whole screen is the button. The finger may go on to turn your head (scenes.js)
-    ui.addEventListener('pointerdown', ev => { if (N && live && !ev.button && !ev.target.closest('button')) tap(ev.clientX, ev.clientY); }); addEventListener('resize', () => { if (N) swell?.place(); });
+    // A finger on the head moves the head (scene-grip.js). It may still be a tap: a good one counts at once, a wrong one only if the finger is off again
+    // quickly without having moved. So moving the head never costs anything, and drumming on it wins nothing.
+    ui.addEventListener('pointerdown', ev => { if (!N || !live || ev.button || ev.target.closest('button')) return; if (grip.id === ev.pointerId) { const g = swell?.peek(); if (g !== 'good') { fault = g ? performance.now() : 0; return; } fault = 0; } tap(ev.clientX, ev.clientY); });
+    ui.addEventListener('pointermove', ev => grip.move(ev.pointerId, ev.clientX, ev.clientY)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(n, ev => { if (grip.id !== ev.pointerId) return; const t = fault; fault = 0; if (n === 'pointerup' && t && live && !grip.moved && performance.now() - t < 250) lost(); grip.up(ev.pointerId); }); addEventListener('blur', () => grip.up());
+    addEventListener('resize', () => { if (N) swell?.place(); });
   }
+  const grip = makeGrip({ A, V, Q }); let fault = 0;
   const $ = s => box.querySelector(s);
   const say = text => { $('.say').textContent = text; };   // for screen readers only: the bar speaks for itself
   let swell = null, learned = 0, after = null; const how = on => $('.how').classList.toggle('y', !!on && learned < 3);
@@ -104,7 +110,7 @@ export function makeHeartbeat(k) {
   // "Animations": the game stands still, the chosen stage goes round, and the card of heart-moves.js is open. `mode`: 'body' looks from above and
   // is never saved, 'cam' is the picture of the game
   async function change() {
-    if (!N || edit >= 0) return; const me = N; live = false; quit(); edit = G.stage; box.classList.add('edit'); await fetchOwn(); if (N !== me) return; if (!moves || !grown() || !views.length) { edit = -1; box.classList.remove('edit'); live = true; start(); return; }
+    if (!N || edit >= 0) return; const me = N; live = false; quit(); grip.reset(); edit = G.stage; box.classList.add('edit'); await fetchOwn(); if (N !== me) return; if (!moves || !grown() || !views.length) { edit = -1; box.classList.remove('edit'); live = true; start(); return; }
     work = { t: [0, 0, .16], yaw: 0, pitch: 76, dist: 3.1, fov: 47, roll: 0 };
     moves.open({ ui, slot(i) { edit = i; moves.load().then(l => { if (N !== me || edit !== i) return; own[i] = l[i] && moves.ready(l[i].m); to(stage(i)); }); }, mode(m) { mode = m; swing(); }, swing, work: () => work,
       here: () => moves.camOf([eye0.x, eye0.y, eye0.z], [look0.x, look0.y, look0.z], lens, tip, origin(), A.hipsWorldH), done() { if (N !== me) return; edit = -1; mode = ''; box.classList.remove('edit'); G = newGame(); to(stage(0)); live = true; start(); } });
@@ -114,7 +120,7 @@ export function makeHeartbeat(k) {
   // her bones, as the engine names them
   function begin(floorY) {
     build(); const h = A.vrm.humanoid; N = {}; bones = []; for (const b of ALL) { const n = h.getNormalizedBoneNode(b); if (!n) continue; N[b] = n; const f = /^(left|right)(Index|Middle|Ring|Little)/.exec(b); bones.push({ b, n, curl: f ? (f[1] === 'left' ? -1 : 1) * CURL[f[2]] : 0, was: new Q(), now: new Q() }); }
-    floor = floorY; box.hidden = false; quit(); G = newGame(); t = 0; rate = 1; jolt = 9; live = false; show = null; edit = -1; mode = ''; rest = new Map(); thick = 0; moves?.close(); to(stage(0)); fade = shot = 1; box.classList.remove('won', 'on', 'edit'); say(''); how(false); W = 0; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); lib().then(() => { if (N && !burst && k.A.kit) try { burst = hearts(A.kit, A.scene); } catch (err) { console.warn('Hearts', err); } });
+    floor = floorY; box.hidden = false; quit(); grip.reset(); closing = false; G = newGame(); t = 0; rate = 1; jolt = 9; live = false; show = null; edit = -1; mode = ''; rest = new Map(); thick = 0; moves?.close(); to(stage(0)); fade = shot = 1; box.classList.remove('won', 'on', 'edit'); say(''); how(false); W = 0; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); lib().then(() => { if (N && !burst && k.A.kit) try { burst = hearts(A.kit, A.scene); } catch (err) { console.warn('Hearts', err); } });
     return bones.map(b => b.n);
   }
   function go() { if (!N) return; live = true; box.classList.add('on'); start(); say('Tap when the bar is red'); }
@@ -128,7 +134,7 @@ export function makeHeartbeat(k) {
     }
     const trunk = N.chest || N.spine; if (J > .001) { trunk.quaternion.multiply(kick.setFromAxisAngle(AX[0], -9 * J * RAD * s)); hips.y += .012 * J; }   // the push you gave
     for (const b of bones) { if (w < 1) { one.copy(b.n.quaternion); b.n.quaternion.copy(b.was).slerp(one, w); } b.now.copy(b.n.quaternion); } if (w < 1) hips.lerpVectors(wasHips, hips, w); nowHips.copy(hips);
-    N.hips.position.copy(N.hips.parent.worldToLocal(v.copy(hips))); N.hips.updateWorldMatrix(true, true); (N.upperChest || N.chest || N.spine).getWorldPosition(chest); N.head.getWorldPosition(head);
+    N.hips.position.copy(N.hips.parent.worldToLocal(v.copy(hips))); N.hips.updateWorldMatrix(true, true); (N.upperChest || N.chest || N.spine).getWorldPosition(chest); N.head.getWorldPosition(head); grip.step(N, dt);
     // the camera. Its own: you sit on the edge of the bed beside her shoulder; face, chest and hands are what you see
     const calm = k.calm.matches ? 0 : 1, breath = Math.sin(t * 1.3) * calm, C = mode === 'body' ? work : view?.cam; aim.copy(chest).lerp(head, .85); if (t <= dt * 1.5) seen.copy(aim); else seen.lerp(aim, 1 - Math.exp(-dt * 5));
     if (C) { const o = moves.eyeOf(C, origin(), u); eye.fromArray(o.eye); look.fromArray(o.look); lens = C.fov; tip = C.roll; } else { look.copy(seen); look.x += .06; eye.set(at.x + .34, floor + 1.92, at.z - .02); eye.addScaledVector(v.copy(look).sub(eye).normalize(), .10 * st / 3); lens = 47; tip = 0; }
@@ -180,6 +186,6 @@ export function makeHeartbeat(k) {
     v.set(pos(i, k, 0), pos(i, k, 1), pos(i, k, 2)); if (tail) v.lerp(aim.set(pos(i2, k2, 0), pos(i2, k2, 1), pos(i2, k2, 2)), tail); lay.setFromAxisAngle(AX[1], -c.yaw); if (c.upright) lay.multiply(q.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2));
     q.set(lay.x * s, lay.y, lay.z * s, lay.w); N.hips.quaternion.premultiply(q); v.x -= c.mx; v.z -= c.mz; if (c.upright) v.y -= 1; v.applyQuaternion(lay); hips.set(at.x + v.x * u, v.y * u, at.z + v.z * u);
   }
-  function end() { if (!N) return; N = null; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); edit = -1; mode = ''; moves?.close(); live = false; quit(); if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
-  return { load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches, k.song, k.kick); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; } }, begin, go, frame, end, tap, get game() { return G; }, get swell() { return swell; } };
+  function end() { if (!N) return; N = null; grip.reset(); burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); edit = -1; mode = ''; moves?.close(); live = false; quit(); if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
+  return { load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches, k.song, k.kick); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; } }, begin, go, frame, end, tap, touch: (id, x, y) => !!N && edit < 0 && !closing && box.classList.contains('on') && grown() && grip.down(N, id, x, y), grip, get game() { return G; }, get swell() { return swell; } };
 }

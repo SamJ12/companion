@@ -24,7 +24,7 @@ import { contact, makeBody } from './scene-contact.js?v=62821';
 import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';
 import { makeSong, kick } from './heart-song.js?v=6397';   // V6.39.5: the section's own song, from the grab to the end of Heartbeat
-import { makeHeartbeat } from './heartbeat.js?v=6398';   // V6.37.0: what comes when your eyes open again
+import { makeHeartbeat } from './heartbeat.js?v=6399';   // V6.37.0: what comes when your eyes open again
 export const SHUT = { crouch: .5, stop: .5, ms: 800 };   // seconds of the climb at which the lids start; without it, seconds before she stands still; how long they take
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
@@ -289,7 +289,7 @@ export function mount(A, room) {
   function stage() {
     if (ui) return; ui = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fp', hidden: true })); ui.innerHTML = '<div class="lid t"></div><div class="lid b"></div><div class="black"></div><button type="button" class="x">Close</button><div class="end"><button type="button" class="again">Again</button><button type="button" class="done">Done</button></div>';
     ui.querySelector('.x').onclick = ui.querySelector('.done').onclick = () => close(); ui.querySelector('.again').onclick = again;
-    ui.addEventListener('pointerdown', e => { if (!S || S.off || S.leaving || e.target.closest('button')) return; if (head.down(e.pointerId, e.clientX, e.clientY)) try { ui.setPointerCapture(e.pointerId); } catch { } });
+    ui.addEventListener('pointerdown', e => { if (!S || S.off || S.leaving || e.target.closest('button')) return; if (S.game?.touch(e.pointerId, e.clientX, e.clientY) || head.down(e.pointerId, e.clientX, e.clientY)) try { ui.setPointerCapture(e.pointerId); } catch { } });
     ui.addEventListener('pointermove', e => head.move(e.pointerId, e.clientX, e.clientY)); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(k, e => head.up(e.pointerId)); addEventListener('blur', () => head.up());
   }
   function rewind() { S.t = 0; openEyes(); S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = S.foot = S.body = S.lay = null; if (lying) lying.visible = false; ui.classList.remove('over'); }

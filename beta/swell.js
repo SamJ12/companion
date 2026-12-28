@@ -116,9 +116,9 @@ export function makeTide(kick = () => 1, half = 1 / 3) {
       if (now < until || !items.length || items[0].t - now >= -PLAN[stage].ok) return false; items.shift(); more(now); passed = now; return true;
     },
     // -> { p: how well, 0 to 1; t: its kick }, { p: null } for a wrong tap, or null: a tap that is nobody's fault. A wrong tap near a wave uses it up, so that it costs once
-    tap(late = 0) {
-      const at = now + late, ok = PLAN[stage].ok; if (at < until || !items.length) return null; const e = items[0].t - at, far = SPAN * items[0].pace; if (abs(e) <= ok) { const { t } = items.shift(); more(at); return { p: 1 - sm(SWEET, ok, abs(e)), t }; }
-      if (at - passed < .3 && e > .25) return null; if (e > far && passed < until) return null; if (e < .3) { items.shift(); more(at); } return { p: null };
+    tap(late = 0, look = false) {   // look: only tell, change nothing
+      const at = now + late, ok = PLAN[stage].ok; if (at < until || !items.length) return null; const e = items[0].t - at, far = SPAN * items[0].pace; if (abs(e) <= ok) { const { t } = items[0]; if (!look) { items.shift(); more(at); } return { p: 1 - sm(SWEET, ok, abs(e)), t }; }
+      if (at - passed < .3 && e > .25) return null; if (e > far && passed < until) return null; if (e < .3 && !look) { items.shift(); more(at); } return { p: null };
     },
     ahead: () => items.map(i => (i.t - now) / i.pace), get off() { return items.length ? items[0].t - now : 9; },
   };
@@ -156,6 +156,8 @@ export function makeSwell(renderer, ui, calmer, song = null, kick) {   // song: 
     start(stage) { place(); tide.start(stage, song?.pos() ?? null); waves = []; later = []; fx = []; ink.x = ink.v = 0; ink.g = .06; health = life.x = 1; stir = 0; playing = true; want = 1; last = performance.now(); },
     stop(now) { playing = false; want = 0; if (now) { shown = 0; waves = []; later = []; fx = []; if (over) over.getContext('2d').clearRect(0, 0, W, H); } },
     // a finger anywhere. The picture is a moment old when it comes, and that moment counts for you. -> how well, or null
+    // what a tap would be now: 'good', 'wrong' or null
+    peek() { const pos = song?.pos() ?? null, r = playing ? tide.tap(cl(pos === null ? (performance.now() - last) / 1000 : pos - tide.now, 0, .1), true) : null; return r && (r.p === null ? 'wrong' : 'good'); },
     // V6.39.7: the sound of the heart belongs to the drums. Early: its first beat waits for the kick. Up to 30 ms late the ear still hears one sound. Later the
     // kick itself was the first beat, and only the second one comes. That one always falls on the next sixteenth that is still to come.
     tap(x, y) {

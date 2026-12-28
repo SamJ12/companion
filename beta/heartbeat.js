@@ -15,7 +15,7 @@
 // its own (Web Animations), so it stays smooth when the 3D picture doesn't, and a press is judged by where the bar really is.
 // Own animations, places and cameras are only for characters marked 18+ in the Cast, never for the built-in Shibu: the same rule as everywhere
 // (hip-shape.js). A free camera round somebody on a bed is not for a schoolgirl. With everyone else: the placeholders, the scripted camera, no button.
-let moves = null, hearts = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./heart-burst.js?v=6392')]); grown = h.adult; hearts = b.makeBurst; moves = m; } };
+let moves = null, hearts = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392')]); grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, HITS = 3;
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -76,14 +76,14 @@ const CSS = `#hb{position:absolute;inset:0;pointer-events:none;opacity:0;transit
 #hb .own{pointer-events:auto;position:absolute;left:15px;top:calc(var(--st) + 14px);min-height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}#hb:not(.grown) .own,#hb.edit :is(.hit,.top,.own),#hb.won .own{display:none}
 #hb .glow{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 90px 10px rgba(255,40,55,.75)}
 #hb.won :is(.hit,.top){opacity:0;pointer-events:none;transition:opacity .4s .5s}`;
-// after the last hit, in seconds: the hearts burst out, she has opened her eyes, the camera leaves her for the window, your eyes close
-const END = { burst: .62, turn: 5.0, there: 8.8, shut: 7.6, close: 2900 };
+// after the last hit, in seconds: the wave runs, she has opened her eyes, the camera leaves her for the window, your eyes close
+const END = { burst: .62, turn: 5.2, there: 9.0, shut: 7.8, close: 2900 };
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.700S3 15.400 3 9.100A4.900 4.900 0 0 1 12 6.500 4.900 4.900 0 0 1 21 9.100c0 6.300-9 11.600-9 11.600z"/></svg>';
 
 // k: what scenes.js lends: { A, V, Q, eye, look, cam, ui, room, over }
 export function makeHeartbeat(k) {
   const { A, V, Q, eye, look, cam, ui, room } = k, at = { x: -.55, z: -2.12 }, q = new Q(), e = [new Q(), new Q(), new Q()], AX = [new V(1, 0, 0), new V(0, 1, 0), new V(0, 0, 1)], v = new V(), hips = new V(), chest = new V(), head = new V(), aim = new V();
-  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(), eye1 = new V(), look1 = new V(), eye0 = new V(), look0 = new V(), eye2 = new V(), mid = new V(), e1 = new V(), e2 = new V(); let innerHigh = 1600; let G = newGame(), N = null, bones = [], own = [null, null, null, null], edit = -1, views = [], mode = '', work = null, rest = new Map(), thick = 0, shot = 1, lens = 47, lens1 = 47, tip = 0, tip1 = 0, W = 0, burst = null, fired = false, closing = false, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, run = null, live = false, box = null, floor = 0; let lastBeat = 0;
+  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(), eye1 = new V(), look1 = new V(), eye0 = new V(), look0 = new V(), hub = new V(); let G = newGame(), N = null, bones = [], own = [null, null, null, null], edit = -1, views = [], mode = '', work = null, rest = new Map(), thick = 0, shot = 1, lens = 47, lens1 = 47, tip = 0, tip1 = 0, W = 0, burst = null, fired = false, closing = false, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, run = null, live = false, box = null, floor = 0; let lastBeat = 0;
   function build() {
     if (box) return; document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hb';
     box.innerHTML = `<div class="glow"></div><div class="top" aria-hidden="true"><i></i><i></i><i></i></div><div class="say" role="status"></div><button type="button" class="own">Animations</button><button type="button" class="hit" aria-label="Tap when the bar is red"><span class="bar"><span class="pill"><span class="fill"></span><span class="red"></span>${HEART}</span></span></button>`;
@@ -104,7 +104,7 @@ export function makeHeartbeat(k) {
     if (r === 'miss') { say('Missed'); paint(0); bar.animate([0, -10, 9, -6, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 340 }); }
     else {
       jolt = 0; paint(r === 'hit' ? G.hits : HITS); $('.glow').animate([{ opacity: .9 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' }); bar.animate([{ transform: 'scale(1.14,1.06)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.5,.4,1)' });
-      if (r === 'won') { if (!own[3]) to(LAST); live = false; box.classList.add('won'); say('Back to life'); W = 0; fired = closing = false; innerHigh = A.renderer.domElement.height; return; }
+      if (r === 'won') { if (!own[3]) to(LAST); live = false; box.classList.add('won'); say('Back to life'); W = 0; fired = closing = false; return; }
       if (r === 'stage') to(stage(G.stage)); say(r === 'stage' ? 'Stage ' + (G.stage + 1) : 'Good');
     }
     const me = held = setTimeout(() => { if (held === me && live && N) start(); }, r === 'stage' ? 850 : 480);
@@ -151,15 +151,15 @@ export function makeHeartbeat(k) {
     cam.roll = (tip + (mode ? 0 : .6 * breath)) * RAD; cam.fov = lens - (mode ? 0 : 2.5 * J * calm); cam.near = .05; cam.blur = 0; cam.lids = 0; room.follow(chest.x, chest.z, 3.1);
     const n = Math.floor(p * show.beats); if (n !== lastBeat && live && run) { lastBeat = n; $('.hit svg').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .25 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); }
     // eyes: shut, flickering in A3, open at the end. The engine blinks with blinkW: half a sine, so .5 is shut
-    const shut = G.won ? 1 - sm(2.15, 3.2, W) : st >= 2 ? 1 - (st === 2 ? .35 : .2) * w * Math.max(0, wave(p, 2)) : 1; A.blinkT = 2; A.blinkW = shut > .02 ? .5 * shut + dt * 7 : 0;   // (it takes dt * 7 off before it uses it)
+    const shut = G.won ? 1 - sm(1.35, 2.5, W) : st >= 2 ? 1 - (st === 2 ? .35 : .2) * w * Math.max(0, wave(p, 2)) : 1; A.blinkT = 2; A.blinkW = shut > .02 ? .5 * shut + dt * 7 : 0;   // (it takes dt * 7 off before it uses it)
   }
-  // the end: one deep beat, the hearts, a moment to look at each other; then the camera turns slowly to the window while your eyes fall shut
+  // the end: one deep beat, the morning, a moment to look at each other; then the camera turns slowly to the window while your eyes fall shut
   function ending(dt, calm, u) {
     W += dt; const x = W - END.burst; if (!fired && x >= 0) { fired = true; jolt = 0; }
-    const turn = sm(END.turn, END.there, W), g = sm(0, 1.3, W), dark = sm(0, .55, W) * (1 - sm(3.6, 5.2, x)), shine = x > 0 && burst ? burst.light(x) : 0;
-    aim.copy(head).sub(chest).normalize().multiplyScalar(.095 * u).add(head); look.lerp(aim, g); v.copy(look).sub(eye).normalize(); eye.addScaledVector(v, -.17 * u * g); tip *= 1 - .7 * g; mid.copy(aim);   // the face comes to the middle, a little further away
-    if (W < END.burst) burst?.fire(v.copy(chest)); v.set(1, 0, 0).applyQuaternion(A.camera.quaternion); eye2.copy(eye); e1.set(0, 1, 0).applyQuaternion(A.camera.quaternion); e2.set(0, 0, 1).applyQuaternion(A.camera.quaternion); burst?.frame(x, eye2, mid.addScaledVector(e1, .015 * u), v, e1, e2, lens, A.camera.aspect, innerHigh);
-    room.flare?.(-.90 * dark + .34 * shine + .55 * turn, -1.05 * dark + 1.5 * shine);   // the room falls dark and the heart is the light
+    const turn = sm(END.turn, END.there, W), g = sm(0, 1.5, W), o = Math.max(0, x), dawn = x < 0 ? 0 : 1.15 * o + .62 * o * o, held = sm(0, .5, W) * (1 - sm(0, .5, x));
+    aim.copy(head).sub(chest).normalize().multiplyScalar(.05 * u).add(head); look.lerp(aim, g); v.copy(look).sub(eye).normalize(); eye.addScaledVector(v, -.42 * u * g); tip *= 1 - .6 * g;   // the face comes to the middle, and there is room round it
+    if (W < END.burst) burst?.fire(chest, u); room.alive?.(x < 0 ? -1 : x, hub.copy(W < END.burst ? chest : hub), dawn, sm(.10, 1.5, x)); burst?.frame(x, dawn, head);
+    room.flare?.(-.45 * held + .35 * sm(.6, 2.4, x), -.45 * held + .10 * sm(.3, 1.6, x));   // the room holds its breath, then the morning comes
     v.copy(look).sub(eye); const far = v.length(); v.normalize();
     aim.set(0, floor + 2.55, -7.4).sub(eye); const away = aim.length(); aim.normalize(); if (calm) { v.lerp(aim, turn).normalize(); look.copy(eye).addScaledVector(v, mix(far, away, turn)); lens = mix(lens, 44, turn); tip *= 1 - turn; }
     if (!closing && W >= END.shut) { closing = true; const me = N; k.shut(END.close).then(ok => { if (ok && N === me && G.won) k.over(); }); }

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>HKX Animation Viewer</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#14181b;color:#aaa;font:16px system-ui}</style></head>
+<body><p id="m">Loading the latest version...</p>
+<script>
+// Always opens the newest index.html of this branch. raw.githack.com keeps old copies of a branch for a long time, GitHub itself only for minutes.
+// This page never needs to change, so it doesn't matter how long it is kept.
+fetch('https://raw.githubusercontent.com/SamJ12/companion/hkx-viewer/index.html?t=' + Date.now(), { cache: 'no-store' })
+  .then(r => { if (!r.ok) throw Error(r.status); return r.text(); })
+  .then(t => { document.open(); document.write(t); document.close(); })
+  .catch(() => { document.getElementById('m').textContent = 'Could not load it. Check your connection and reload.'; });
+</script></body></html>

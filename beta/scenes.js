@@ -17,12 +17,13 @@
 // she throws you onto the bed behind her. You look at her all the way, bounce, and see her as one sees from a pillow: lying on your side.
 // V6.28.5 "Pinned": when she has stopped at the bed, a fighter's full mount: a knee up, the other leg over you, her weight comes down, both hands
 // hold you. `pins` decides whether this part plays; without it the scene ends where she stands at the bed. The bed is as high for everyone, so her height over it is worked out on her own body (settle).
-// V6.36.3 "Fade Out": "Grab and throw" now sinks into black on her last steps to the bed, before she is close to you, and ends there.
-// The part on the bed is kept: with FADE = null it plays again.
+// V6.36.4 "Closing Eyes": "Grab and throw" ends as your eyes close, a black lid from the top and one from the bottom. They begin when she
+// crouches to come onto the bed and are shut as she pushes off; there the scene stops. Two layers that only slide, so they stay smooth when
+// the 3D picture doesn't. Without the part on the bed they close as she stops in front of it. The rest of the climb is kept: SHUT = null plays it.
 import { contact, makeBody } from './scene-contact.js?v=62821';
 import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';
-export const FADE = [1.5, .15];   // the black: begins and is complete so many seconds before she stops at the bed
+export const SHUT = { crouch: .5, stop: .5, ms: 800 };   // seconds of the climb at which the lids start; without it, seconds before she stands still; how long they take
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
 
@@ -82,6 +83,7 @@ body:is(.paged,.carded,.typing,.game,.jstudio-on,.wardopen,.gmenu,.ghub,.dance,.
 #fpmenu .seg{grid-template-columns:1fr 1fr}#fpmenu b{font-size:15px;font-weight:600}#fpmenu .fpgo{min-height:48px;border-radius:14px;background:#fff;color:#111;font-size:15px;font-weight:600}[data-tone=light] #fpmenu .fpgo{background:#0d0d10;color:#fff}#fpmenu .fpgo.two,[data-tone=light] #fpmenu .fpgo.two{background:rgba(127,127,127,.25);color:var(--ink)}
 #fp{position:fixed;inset:0;z-index:95;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;color:#fff}#fp[hidden]{display:none}
 #fp .black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+#fp .lid{position:absolute;left:0;right:0;height:76%;pointer-events:none;visibility:hidden}#fp .lid.t{top:0;transform:translateY(-100%);background:radial-gradient(ellipse 78% 30% at 50% 100%,transparent 55%,#000 100%)}#fp .lid.b{bottom:0;transform:translateY(100%);background:radial-gradient(ellipse 78% 30% at 50% 0,transparent 55%,#000 100%)}
 #fp .x{position:absolute;right:15px;top:calc(var(--st) + 14px);min-width:44px;height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}
 #fp .end{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 26px);display:flex;justify-content:center;gap:10px;opacity:0;pointer-events:none;transition:opacity .5s}#fp.over .end{opacity:1;pointer-events:auto}#fp.over .x{opacity:0;pointer-events:none}
 #fp .end button{min-height:48px;padding:0 24px;border-radius:24px;font-size:15px;font-weight:600;background:rgba(255,255,255,.14);color:#fff}#fp .end .again{background:#fff;color:#111}
@@ -179,7 +181,7 @@ export function mount(A, room) {
   function settle(c) { const x = c - S.climb; if (!S.pins || x <= 0) return; const K = S.take, e = K.stay * 3 - 3, k = sm(K.touch.lift[0], K.touch.lift[1] + .4, x) * (S.u - .9136); hips.x -= k * (num(K.p, 3, 0) - K.p[e] / 1e4); hips.z -= k * (num(K.p, 3, 2) - K.p[e + 2] / 1e4); }   // on the floor she goes as far as her legs are long, on the bed everyone ends in the same place
   function walk(dt) {
     if (!S.n) {
-      const h = A.vrm.humanoid, N = {}; for (const b of S.film.bones) N[b] = h.getNormalizedBoneNode(b); const take = S.film.takes.walk, T = take.grab, pins = !FADE && !!take.stay && window.__betaAdult?.() === true, hands = T ? SIDES.map((x, i) => ({ side: i ? -1 : 1, ...digits(b => h.getNormalizedBoneNode(b), x), curves: fingerCurves([...(i ? RIGHT : LEFT).filter(k => k[0] === 'T' && !(take.ready && k[1] > 4.5)), ...(take.ready ? [['T', take.ready - .25, 'fan', 1], ['T', take.ready + .15, i ? 'hip' : 'rest', -1], ['T', take.go - .75, i ? 'hip' : 'rest', 0], ['T', take.go - .05, 'silk', 1]] : []), ...(pins ? pinned((take.stay - 1) / S.film.fps - T, i) : [])], T, 99) })) : [], nodes = [...Object.values(N), ...hands.flatMap(x => [...x.bones.flat(), ...x.thumb])].filter(Boolean);
+      const h = A.vrm.humanoid, N = {}; for (const b of S.film.bones) N[b] = h.getNormalizedBoneNode(b); const take = S.film.takes.walk, T = take.grab, pins = !!take.stay && window.__betaAdult?.() === true, hands = T ? SIDES.map((x, i) => ({ side: i ? -1 : 1, ...digits(b => h.getNormalizedBoneNode(b), x), curves: fingerCurves([...(i ? RIGHT : LEFT).filter(k => k[0] === 'T' && !(take.ready && k[1] > 4.5)), ...(take.ready ? [['T', take.ready - .25, 'fan', 1], ['T', take.ready + .15, i ? 'hip' : 'rest', -1], ['T', take.go - .75, i ? 'hip' : 'rest', 0], ['T', take.go - .05, 'silk', 1]] : []), ...(pins ? pinned((take.stay - 1) / S.film.fps - T, i) : [])], T, 99) })) : [], nodes = [...Object.values(N), ...hands.flatMap(x => [...x.bones.flat(), ...x.thumb])].filter(Boolean);
       S.T = T; S.hands = hands; S.end = WALK.end; S.k = A.headY / 1.4; S.zero = T ? take.p[Math.round(take.meet * S.film.fps) * 3 + 2] / 1e4 : take.p[take.n * 3 - 1] / 1e4; Object.assign(S, { n: N, take, u: A.hipsWorldH, stride: 1, pins, climb: take.stay ? (take.stay - 1) / S.film.fps : 1e9, dur: ((take.stay && !pins ? take.stay : take.n) - 1) / S.film.fps, came: T || (take.n - 1) / S.film.fps, far: (S.zero - take.p[2] / 1e4) * A.hipsWorldH, floor: A.vrm.scene.getWorldPosition(new V()).y, saved: nodes.map(n => [n, new Q(), n === N.hips ? new V() : null]) });
       // once, before the picture opens: her legs aren't the recording's legs, so see how far the standing foot carries her on this body
       const toe = SIDES.map(x => N[x + 'Toes'] || N[x + 'Foot']); save(); let run = 0, went = 0, last = null; for (let c = take.cue[0]; c < take.cue[1]; c += 1 / 60) { step(c, 0); N.hips.updateWorldMatrix(true, true); const y = toe.map(n => n.getWorldPosition(v[0]).y), z = toe.map(n => n.getWorldPosition(v[0]).z - hips.z), lo = y[0] < y[1] ? 0 : 1; if (last && last.lo === lo) { run += last.z[lo] - z[lo]; went += hips.z - last.h; } last = { z, lo, h: hips.z }; } if (went > 0) S.stride = clamp(run / went, .85, 1.15);
@@ -200,11 +202,11 @@ export function mount(A, room) {
       l1.copy(face).lerp(hand, .22 * sm(.6, 1, g) * (1 - sm(1.2, 1.6, g))); look.lerp(l1, sm(-1.5, .5, g)); if (on > 0) eye.lerp(hang(e1, up), on); cam.near = on > 0 ? .03 : .1; cam.fov = mix(cam.fov, 68, sm(.35, 1.35, g));
       if (S.clock && g > 2.4) toss(g, x - S.freeAt);
     }
-    if (FADE && S.clock && S.run && !S.leaving && !S.busy) { const dark = sm(D - FADE[0], D - FADE[1], x); if (dark !== S.dark) { S.dark = dark; if (dark > 0) ui.querySelector('.black').style.opacity = dark; } }
+    if (SHUT && S.clock && S.run && !S.shut && (S.pins ? c >= S.climb + SHUT.crouch : x >= D - SHUT.stop)) shutEyes();
     S.eyed = true;
     if (S.fresh) { S.fresh = false; try { A.vrm.humanoid.update(); A.vrm.scene.updateMatrixWorld(true); A.vrm.springBoneManager?.reset(); } catch { } }
     if (lying) { const x = c - S.climb, m = lying.material.uniforms; lying.visible = !!S.pins && x > .1; m.on.value = sm(.1, .9, x); m.lit.value = .55 * room.lamp[0] + .45 * room.lamp[1]; }   // you: your own body comes into view as you roll onto your back
-    room.follow(hips.x, hips.z); if (S.run && !S.over && rest > .8) { S.over = true; ui.classList.add('over'); }
+    room.follow(hips.x, hips.z); if (S.run && !S.shut && !S.over && rest > .8) { S.over = true; ui.classList.add('over'); }
   }
   // ---------- where your eyes are while she holds you: just behind and above her hand, seen from her
   function held(p) { v[0].copy(hand).sub(chest).setY(0).normalize(); return p.copy(hand).addScaledVector(v[0], .15 * S.k).addScaledVector(UP, .20 * S.k); }
@@ -263,14 +265,21 @@ export function mount(A, room) {
 
   // ---------- in and out
   const black = (to, ms) => { const b = ui.querySelector('.black'), from = getComputedStyle(b).opacity; b.style.opacity = to; return b.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing: 'ease-in-out' }).finished.catch(() => { }); };
+  // your eyes close: the lids slide in on their own, whatever the 3D picture does. Shut, the scene stands still behind them
+  let lids = [];
+  function shutEyes() {
+    const me = S; S.shut = true; lids = [...ui.querySelectorAll('.lid')].map(n => { n.style.visibility = 'visible'; return n.animate([{ transform: `translateY(${n.matches('.t') ? '-' : ''}100%)` }, { transform: 'none' }], { duration: SHUT.ms, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }); }); const mine = lids;
+    Promise.all(mine.map(a => a.finished)).then(() => wait(350)).then(() => { if (S !== me || lids !== mine || me.leaving) return; me.run = false; me.over = true; ui.classList.add('over'); }).catch(() => { });
+  }
+  function openEyes() { if (S) S.shut = false; for (const a of lids) a.cancel(); lids = []; for (const n of ui.querySelectorAll('.lid')) n.style.visibility = ''; }
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function stage() {
-    if (ui) return; ui = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fp', hidden: true })); ui.innerHTML = '<div class="black"></div><button type="button" class="x">Close</button><div class="end"><button type="button" class="again">Again</button><button type="button" class="done">Done</button></div>';
+    if (ui) return; ui = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fp', hidden: true })); ui.innerHTML = '<div class="lid t"></div><div class="lid b"></div><div class="black"></div><button type="button" class="x">Close</button><div class="end"><button type="button" class="again">Again</button><button type="button" class="done">Done</button></div>';
     ui.querySelector('.x').onclick = ui.querySelector('.done').onclick = () => close(); ui.querySelector('.again').onclick = again;
     ui.addEventListener('pointerdown', e => { if (!S || S.off || S.leaving || e.target.closest('button')) return; if (head.down(e.pointerId, e.clientX, e.clientY)) try { ui.setPointerCapture(e.pointerId); } catch { } });
     ui.addEventListener('pointermove', e => head.move(e.pointerId, e.clientX, e.clientY)); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(k, e => head.up(e.pointerId)); addEventListener('blur', () => head.up());
   }
-  function rewind() { S.t = 0; S.dark = 0; S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = S.foot = S.body = S.lay = null; if (lying) lying.visible = false; ui.classList.remove('over'); }
+  function rewind() { S.t = 0; openEyes(); S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = S.foot = S.body = S.lay = null; if (lying) lying.visible = false; ui.classList.remove('over'); }
   async function again() { if (!S || S.busy) return; const me = S; S.busy = true; await black(1, 260); if (S !== me) return; back(); rewind(); await wait(450); if (S !== me) return; S.busy = false; S.run = true; black(0, 900); }
   async function play(name = style, scene = 'throw') {
     if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true };
@@ -282,7 +291,7 @@ export function mount(A, room) {
     await wait(900); if (S !== me) return false; S.busy = false; S.run = true; black(0, 1100); return true;
   }
   async function close(now) {
-    const me = S; if (!me || me.leaving) return; me.leaving = true; if (!now) await black(1, 320); back(); S = null; head.reset(); if (lying) lying.visible = false; if (A.camHook === hook) A.camHook = null; if (A.performing === 'fp_scene') A.performing = null;
+    const me = S; if (!me || me.leaving) return; me.leaving = true; if (!now) await black(1, 320); openEyes(); back(); S = null; head.reset(); if (lying) lying.visible = false; if (A.camHook === hook) A.camHook = null; if (A.performing === 'fp_scene') A.performing = null;
     const c = A.camera; c.up.set(0, 1, 0); c.fov = 28; if (me.near) c.near = me.near; c.updateProjectionMatrix(); A.renderer.domElement.style.filter = ''; try { A.onLids?.(0); A.setEmotion('neutral', 1); if (me.lift) A.setLift(...me.lift); if (me.frame) A.setFraming(me.frame); A.backToIdle?.(.1); } catch { }
     room.leave(!!me.lit); requestAnimationFrame(() => { try { A.vrm?.springBoneManager?.reset(); } catch { } }); document.body.classList.remove('fp-on'); if (!now) { await wait(350); await black(0, 500); } else ui.querySelector('.black').style.opacity = 0; if (!S) ui.hidden = true;
   }

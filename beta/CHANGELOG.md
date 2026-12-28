@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.39.1 · Clear View
+- "Animations" in Heartbeat no longer covers the picture. The stages are at the top; at the bottom there is one slider, for the one thing you are changing, with − and + for exact steps, and a thin bar. While you move something, everything but that slider disappears; while you turn the camera, everything does.
+- The chain beside A1 to A4: on, what you change in one stage changes in all four; off, only in this one. On at first for the character, off for the camera, and remembered.
+- Upload, Reset, "Use for all four" and the key are behind "More".
+- Not tested on a phone. Code: beta/heart-moves.js. Branch: beta-v6.39.1-clear-view. To go back: V6.39.0.
+
 ## V6.39.0 · Own Camera
 - "Animations" in Heartbeat has two halves now, for each of the four stages. Character: up and down, left and right, along the bed, turn, tilt, roll. Camera: drag to turn it, two fingers move it and zoom, plus lens and tilt. "Use for all four", "Reset". It is all kept on the phone, and "Save to app" writes it into the code together with the animations (a1v.json and so on).
 - Characters no longer sink into the bed or float above it: the thickness of each body and the lowest moment of each animation are measured, and the body is laid on the mattress by itself.

@@ -61,7 +61,7 @@ export function load() {   // -> for every slot { m, trial, saved } or null
 export const views = () => seen.map(x => x.m);
 export async function add(i, file) {
   const { clip, cut } = await readFbx(file, 'heart'), m = pack(clip, titleOf(file.name)); if (!sound(m)) throw oops('The movement in this file could not be read.');
-  list[i] = { m, trial: true, saved: 0 }; Object.assign(seen[i].m.place, plain().place); let kept = true; try { await keep(i); await keepView(i); } catch { kept = false; } return !kept ? 'No space left to keep it on this phone.' : cut ? 'It is long: the first 59 seconds are used.' : '';
+  list[i] = { m, trial: true, saved: 0 }; if (!link.body) Object.assign(seen[i].m.place, plain().place); let kept = true; try { await keep(i); await keepView(i); } catch { kept = false; } return !kept ? 'No space left to keep it on this phone.' : cut ? 'It is long: the first 59 seconds are used.' : '';
 }
 const keep = i => put('heart/' + SLOTS[i], { m: list[i].m, saved: list[i].saved }), holdView = i => put('heart/' + SLOTS[i] + 'v', { m: seen[i].m, saved: seen[i].saved });
 export const keepView = i => { seen[i].trial = true; seen[i].saved = 0; return holdView(i); };
@@ -90,56 +90,71 @@ export async function save(token) {
   for (const i of mine) { list[i].saved = stamp; keep(i).catch(() => { }); } for (const i of eyes) { seen[i].saved = stamp; holdView(i).catch(() => { }); }
 }
 
-// ---------- The card. host, from heartbeat.js: { ui, slot(i), mode(m), swing(), work(): the camera of 'body', here(): the picture as a camera, done() }
-const CSS = `#hm{position:absolute;left:10px;right:10px;bottom:calc(var(--sb) + 10px);max-width:440px;margin:0 auto;padding:14px;border-radius:24px;background:rgba(22,12,15,.9);display:grid;gap:12px;pointer-events:auto;touch-action:manipulation;color:#fff}#hm[hidden],#hm [hidden]{display:none!important}
-#hm .t{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#hm button,#hm a.b{min-height:46px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font-size:15px;font-weight:600;padding:0 12px;display:grid;place-items:center;text-decoration:none}#hm .t [aria-pressed=true],#hm .w{background:#fff;color:#1a0a0d}
-#hm .r{display:flex;gap:8px;align-items:center}#hm .r>*{flex:1;min-width:0}#hm .n{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}#hm .r .rm{flex:0 0 46px;font-size:20px;padding:0}
-#hm .two{grid-template-columns:1fr 1fr}#hm .fit,#hm .lens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}#hm label{display:grid;font-size:13px;padding:0 4px}#hm .r .re{flex:0 0 auto}#hm{transition:opacity .18s}#hm.away{opacity:.08}#hmpad{position:absolute;inset:0;pointer-events:auto;touch-action:none}#hmpad[hidden]{display:none}
-#hm input[type=range]{width:100%;height:32px;margin:0;accent-color:#fff}#hm input[type=password]{width:100%;min-height:46px;border-radius:14px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}
-#hm .s{font-size:13px;line-height:1.4;color:rgba(255,255,255,.75);padding:0 4px}#hm .s:empty{display:none}#hm :disabled{opacity:.45}`;
+// ---------- The tools. V6.39.1 Clear View: they lie round the picture, not over it: the stages on top, below one slider for the one thing you are
+// changing, and a thin bar. The chain beside the stages: linked, what you change in one is changed in all four, only that one thing, so what
+// already differs stays different. It is remembered, for the character (linked at first) and for the camera (not) apart. While a finger moves something, all the rest is gone. What is rarely needed waits behind "More". host, from heartbeat.js: { ui, slot(i), mode(m), swing(), work(): the camera of 'body', here(): the picture as a camera, done() }
+const CSS = `#hm{position:absolute;inset:0;pointer-events:none;color:#fff;font-size:14px}#hm[hidden],#hm [hidden]{display:none!important}#hm>*{pointer-events:auto;transition:opacity .16s}#hm.away>*,#hm.slide>:not(.low),#hm.slide .low>:not(.one){opacity:0}#hm .low>*{transition:opacity .16s}
+#hm button,#hm a.b{border:0;box-shadow:none;min-height:44px;border-radius:22px;background:rgba(20,8,11,.55);color:#fff;font-size:14px;font-weight:600;padding:0 13px;display:grid;place-items:center;text-decoration:none;white-space:nowrap}#hm [aria-pressed=true],#hm .w{background:#fff;color:#1a0a0d}#hm :disabled{opacity:.45}
+#hm .t{position:absolute;left:12px;top:calc(var(--st) + 12px);display:flex;gap:6px}#hm .t button{width:46px;padding:0}#hm .t.all [data-i][aria-pressed=false]{background:rgba(255,255,255,.34)}#hm .t svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#hm .low{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 8px);max-width:480px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;pointer-events:none}#hm .low>*{pointer-events:auto}
+#hm .tools{display:flex;gap:6px;overflow-x:auto;padding:0 12px;scrollbar-width:none;touch-action:pan-x}#hm .tools::-webkit-scrollbar{display:none}#hm .tools button{flex:none;min-height:40px}
+#hm .one{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 52px;align-items:center;gap:6px;padding:0 12px}#hm .one button{padding:0;font-size:22px;font-weight:400}#hm .one output{font-size:15px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px #000}#hm .one input{width:100%;height:44px;margin:0;accent-color:#fff}
+#hm .act{display:flex;gap:6px;padding:0 12px}#hm .act button{flex:1 1 auto;padding:0 8px}
+#hm .more{margin:0 12px;padding:12px;border-radius:24px;background:rgba(20,8,11,.88);display:grid;gap:8px}#hm .more button,#hm .more a.b{background:rgba(255,255,255,.13)}#hm .r{display:flex;gap:8px;align-items:center}#hm .r>*{flex:1;min-width:0}#hm .n{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}#hm .r .rm{flex:0 0 44px;font-size:20px;padding:0}
+#hm input[type=password]{width:100%;min-height:46px;border-radius:14px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}#hm .s{font-size:13px;line-height:1.4;padding:0 16px;text-shadow:0 1px 6px #000}#hm .s:empty{display:none}#hmpad{position:absolute;inset:0;pointer-events:auto;touch-action:none}#hmpad[hidden]{display:none}`;
+const TOOLS = { body: [['up', 'Up, down', 60, ' cm'], ['side', 'Left, right', 80, ' cm'], ['along', 'Along the bed', 100, ' cm'], ['turn', 'Turn', 180, '°'], ['tilt', 'Tilt', 180, '°'], ['roll', 'Roll', 180, '°']], cam: [['fov', 'Lens', 90, '°', 18], ['roll', 'Tilt', 180, '°']] }, tool = { body: 'up', cam: 'fov' };
 let box = null, pad = null, tab = 'body', at = 0, host = null, busy = false; const $ = s => box.querySelector(s);
 function build(ui) {
-  document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hm'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Animations');
-  box.innerHTML = `<div class="t">${SLOTS.map((s, i) => `<button type="button" data-i="${i}">${s.toUpperCase()}</button>`).join('')}</div><div class="t two"><button type="button" data-tab="body">Character</button><button type="button" data-tab="cam">Camera</button></div><div class="r file"><span class="n" data-noi18n></span><button type="button" class="rm" aria-label="Take it out">×</button><button type="button" class="up">Upload FBX</button></div><input type="file" hidden>
-<div class="fit">${[['up', 'Up, down', 60], ['side', 'Left, right', 80], ['along', 'Along the bed', 100], ['turn', 'Turn', 180], ['tilt', 'Tilt', 180], ['roll', 'Roll', 180]].map(([k, n, a]) => `<label>${n}<input type="range" data-k="${k}" min="${-a}" max="${a}" step="1"></label>`).join('')}</div>
-<div class="cam"><div class="s" style="padding-bottom:8px">Drag to turn the camera. Two fingers move it and zoom.</div><div class="lens"><label>Lens<input type="range" data-c="fov" min="18" max="90" step="1"></label><label>Tilt<input type="range" data-c="roll" min="-180" max="180" step="1"></label></div></div>
-<div class="r"><button type="button" class="re2">Reset</button><button type="button" class="all">Use for all four</button></div>
-<div class="k" hidden><div class="s">To save into the app, GitHub needs a key. Make one, choose only the companion repository, and paste it here. It stays on this phone.</div><div class="r" style="margin-top:10px"><a class="b" href="${key.url}" target="_blank" rel="noopener">Make a key</a><button type="button" class="ks">Use key</button></div><input type="password" style="margin-top:8px" placeholder="Paste the key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
-<div class="r"><button type="button" class="play">Play</button><button type="button" class="w save">Save to app</button></div><div class="s st" role="status"></div>`;
+  document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hm'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Animations');
+  box.innerHTML = `<div class="t">${SLOTS.map((s, i) => `<button type="button" data-i="${i}">${s.toUpperCase()}</button>`).join('')}<button type="button" class="link" aria-label="Change all four together"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.500a4.500 4.500 0 0 0 6.600.4l2.600-2.600a4.500 4.500 0 0 0-6.400-6.400L11.500 6.200"/><path d="M14 10.500a4.500 4.500 0 0 0-6.600-.4l-2.600 2.600a4.500 4.500 0 0 0 6.400 6.400l1.300-1.300"/></svg></button></div><input type="file" hidden><div class="low">
+<div class="more" hidden><div class="r"><span class="n" data-noi18n></span><button type="button" class="rm" aria-label="Take it out">×</button><button type="button" class="up">Upload FBX</button></div><div class="r"><button type="button" class="re2">Reset</button><button type="button" class="all">Use for all four</button></div>
+<div class="k" hidden><div class="s" style="padding:4px">To save into the app, GitHub needs a key. Make one, choose only the companion repository, and paste it here. It stays on this phone.</div><div class="r" style="margin:8px 0"><a class="b" href="${key.url}" target="_blank" rel="noopener">Make a key</a><button type="button" class="ks">Use key</button></div><input type="password" placeholder="Paste the key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"></div></div>
+<div class="s st" role="status"></div><div class="tools"></div><div class="one"><button type="button" data-by="-1" aria-label="Less">−</button><input type="range" step="1"><button type="button" data-by="1" aria-label="More">+</button><output></output></div>
+<div class="act"><button type="button" data-tab="body">Character</button><button type="button" data-tab="cam">Camera</button><button type="button" class="mo" aria-expanded="false">More</button><button type="button" class="play">Play</button><button type="button" class="w save">Save</button></div></div>`;
   pad = document.createElement('div'); pad.id = 'hmpad'; ui.append(pad, box); fingers(); box.addEventListener('pointerdown', e => e.stopPropagation()); const file = $('input[type=file]');
   for (const b of box.querySelectorAll('[data-i]')) b.onclick = () => pick(+b.dataset.i); $('.up').onclick = () => file.click();   // no `accept`: iPhones grey out .fbx with it
   file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f || busy) return; busy = true; draw(); say('Reading ' + f.name + '…'); const i = at; try { const n = await add(i, f); busy = false; pick(i); say(n); } catch (e) { busy = false; draw(); say(e?.friendly ? e.message : 'The movement in this file could not be read.'); } };
   $('.rm').onclick = async () => { if (busy) return; await drop(at); pick(at); };
-  for (const b of box.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; host.mode(tab); draw(); say(''); };
-  const kept = () => { keepView(at).catch(() => say('No space left to keep it on this phone.')); draw(); };
-  for (const r of box.querySelectorAll('[data-k]')) { r.oninput = () => { seen[at].m.place[r.dataset.k] = +r.value; }; r.onchange = kept; }
-  for (const r of box.querySelectorAll('[data-c]')) { r.oninput = () => { mine()[r.dataset.c] = +r.value; }; r.onchange = kept; }
-  $('.re2').onclick = () => { host.swing(); if (tab === 'cam') seen[at].m.cam = null; else Object.assign(seen[at].m.place, plain().place); kept(); };
+  for (const b of box.querySelectorAll('[data-tab]')) b.onclick = () => { if (tab === b.dataset.tab) return; tab = b.dataset.tab; host.mode(tab); $('.tools').textContent = ''; draw(); brief(tab === 'cam' ? 'One finger turns the camera, two move it and zoom.' : ''); };
+  for (const k in link) get('settings/heartlink_' + k).then(x => { if (typeof x === 'boolean') { link[k] = x; draw(); } });
+  $('.link').onclick = () => { link[tab] = !link[tab]; put('settings/heartlink_' + tab, link[tab]).catch(() => { }); draw(); brief(link[tab] ? 'All four change together.' : 'Only ' + SLOTS[at].toUpperCase() + ' changes.'); };
+  const range = $('.one input'), set = x => { const t = now(); x = Math.min(+range.max, Math.max(+range.min, x)); if (tab === 'cam') mine()[t[0]] = x; else for (const i of all()) seen[i].m.place[t[0]] = x; show(); };
+  range.oninput = () => { box.classList.add('slide'); set(+range.value); }; range.onchange = () => { box.classList.remove('slide'); kept(); }; for (const n of ['pointerup', 'pointercancel', 'touchend', 'blur']) range.addEventListener(n, () => box.classList.remove('slide'));
+  for (const b of box.querySelectorAll('[data-by]')) b.onclick = () => { set(Math.round(+range.value) + +b.dataset.by); kept(); };
+  $('.mo').onclick = () => more($('.more').hidden);
+  $('.re2').onclick = () => { host.swing(); for (const i of all()) if (tab === 'cam') seen[i].m.cam = null; else Object.assign(seen[i].m.place, plain().place); kept(); };
   $('.all').onclick = () => { const v = seen[at].m; SLOTS.forEach((s, i) => { if (i === at) return; if (tab === 'cam') seen[i].m.cam = v.cam && { ...v.cam, t: [...v.cam.t] }; else Object.assign(seen[i].m.place, v.place); keepView(i).catch(() => { }); }); kept(); say(tab === 'cam' ? 'All four have this camera now.' : 'All four lie like this now.'); };
-  $('.play').onclick = () => { if (!busy) { box.hidden = pad.hidden = true; host.done(); } }; $('.save').onclick = send;
-  $('.ks').onclick = async () => { const i = $('input[type=password]'), k = i.value.trim(); if (!key.looks(k)) return say('That does not look like a GitHub key. It starts with github_pat_.'); await key.set(k); i.value = ''; $('.k').hidden = true; send(); };
+  $('.play').onclick = () => { if (!busy) { more(false); box.hidden = pad.hidden = true; host.done(); } }; $('.save').onclick = send;
+  $('.ks').onclick = async () => { const i = $('input[type=password]'), k = i.value.trim(); if (!key.looks(k)) return say('That does not look like a GitHub key. It starts with github_pat_.'); await key.set(k); i.value = ''; $('.k').hidden = true; more(false); send(); };
 }
+let hush = 0; const link = { body: true, cam: false }, all = () => link[tab] ? SLOTS.map((s, i) => i) : [at];   // which stages a change goes to
+const brief = t => { say(t); clearTimeout(hush); hush = setTimeout(() => say(''), 3500); };
+const now = () => TOOLS[tab].find(t => t[0] === tool[tab]), more = on => { $('.more').hidden = !on; $('.mo').setAttribute('aria-expanded', String(on)); if (!on) $('.k').hidden = true; };
+function show() { const [k, n, big, unit, small = -big] = now(), v = seen[at].m, x = Math.round(tab === 'body' ? v.place[k] : v.cam ? v.cam[k] : k === 'fov' ? 47 : 0), r = $('.one input'); r.min = small; r.max = big; r.value = x; r.setAttribute('aria-label', n); $('.one output').textContent = x + unit; }
+// what was changed is kept on this phone; a linked camera goes to the others now, as a copy
+function kept() { const c = seen[at].m.cam; for (const i of all()) { if (tab === 'cam' && i !== at) seen[i].m.cam = c && { ...c, t: [...c.t] }; keepView(i).catch(() => say('No space left to keep it on this phone.')); } draw(); }
 const mine = () => tab === 'body' ? host.work() : seen[at].m.cam ||= host.here();   // the first touch takes the picture that is there
-// one finger turns the camera round the character, two move it and zoom. The card steps back meanwhile
+// one finger turns the camera round the character, two move it and zoom. The tools are gone meanwhile
 function fingers() {
   const f = new Map(); let high = 800, moved = false; const mid = () => { const p = [...f.values()].slice(0, 2); return p.length < 2 ? null : { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 }; };
-  pad.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { pad.setPointerCapture(e.pointerId); } catch { } if (!f.size) { high = innerHeight; moved = false; } f.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); more(false); try { pad.setPointerCapture(e.pointerId); } catch { } if (!f.size) { high = innerHeight; moved = false; } f.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
   pad.addEventListener('pointermove', e => {
     const p = f.get(e.pointerId); if (!p || !host) return; if (!moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) return; if (!moved) { moved = true; box.classList.add('away'); } const c = mine(), a = mid(), dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (!a) turnCam(c, dx, dy); else { const b = mid(); c.dist *= a.d / b.d; moveCam(c, b.x - a.x, b.y - a.y, high); }
   });
-  const up = e => { if (!f.delete(e.pointerId) || f.size) return; box.classList.remove('away'); if (moved && tab === 'cam') { keepView(at).catch(() => { }); draw(); } }; pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+  const up = e => { if (!f.delete(e.pointerId) || f.size) return; box.classList.remove('away'); if (moved && tab === 'cam') kept(); }; pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
 }
 const say = t => { $('.st').textContent = t || ''; };
 function draw() {
-  const l = list[at], v = seen[at].m, body = tab === 'body'; for (const b of box.querySelectorAll('[data-i]')) b.setAttribute('aria-pressed', String(+b.dataset.i === at)); for (const b of box.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
-  $('.n').textContent = l ? l.m.name : 'Placeholder'; $('.rm').hidden = !l?.trial; $('.file').hidden = $('.fit').hidden = !body; $('.cam').hidden = body; for (const r of box.querySelectorAll('[data-k]')) r.value = v.place[r.dataset.k]; for (const r of box.querySelectorAll('[data-c]')) r.value = v.cam ? v.cam[r.dataset.c] : r.dataset.c === 'fov' ? 47 : 0;
+  const l = list[at]; for (const b of box.querySelectorAll('[data-i]')) b.setAttribute('aria-pressed', String(+b.dataset.i === at)); for (const b of box.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+  $('.t').classList.toggle('all', link[tab]); $('.link').setAttribute('aria-pressed', String(link[tab])); $('.n').textContent = l ? l.m.name : 'Placeholder'; $('.rm').hidden = !l?.trial;
+  const row = $('.tools'); if (!row.childElementCount) for (const [k, n] of TOOLS[tab]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = n; b.onclick = () => { tool[tab] = k; draw(); }; row.append(b); } for (const b of row.children) b.setAttribute('aria-pressed', String(b.dataset.k === tool[tab])); show();
   $('.save').disabled = busy || !(fresh(list).length || fresh(seen).length); $('.up').disabled = busy;
 }
 function pick(i) { at = i; host.slot(i); draw(); say(''); }
 async function send() {
-  if (busy) return; const k = await key.get(); if (!k) { $('.k').hidden = false; return say(''); } busy = true; draw(); say('Saving…');
-  try { await save(k); busy = false; draw(); say('Saved. It is in the app in one or two minutes.'); } catch (e) { busy = false; draw(); if (e?.key) { await key.set(''); $('.k').hidden = false; } say(e?.friendly ? e.message : 'No connection to GitHub. Try again.'); }
+  if (busy) return; const k = await key.get(); if (!k) { more(true); $('.k').hidden = false; return say(''); } busy = true; draw(); say('Saving…');
+  try { await save(k); busy = false; draw(); say('Saved. It is in the app in one or two minutes.'); } catch (e) { busy = false; draw(); if (e?.key) { await key.set(''); more(true); $('.k').hidden = false; } say(e?.friendly ? e.message : 'No connection to GitHub. Try again.'); }
 }
-export function open(h) { host = h; if (!box) build(h.ui); else if (box.parentNode !== h.ui) h.ui.append(pad, box); box.hidden = pad.hidden = false; box.classList.remove('away'); $('.k').hidden = true; host.mode(tab); pick(at); }
+export function open(h) { host = h; if (!box) build(h.ui); else if (box.parentNode !== h.ui) h.ui.append(pad, box); box.hidden = pad.hidden = false; box.classList.remove('away', 'slide'); more(false); host.mode(tab); pick(at); }
 export function close() { if (box) box.hidden = pad.hidden = true; }

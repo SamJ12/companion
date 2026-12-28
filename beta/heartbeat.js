@@ -15,7 +15,7 @@
 // its own (Web Animations), so it stays smooth when the 3D picture doesn't, and a press is judged by where the bar really is.
 // Own animations, places and cameras are only for characters marked 18+ in the Cast, never for the built-in Shibu: the same rule as everywhere
 // (hip-shape.js). A free camera round somebody on a bed is not for a schoolgirl. With everyone else: the placeholders, the scripted camera, no button.
-let moves = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h] = await Promise.all([import('./heart-moves.js?v=6390'), import('./hip-shape.js?v=62820')]); grown = h.adult; moves = m; } };
+let moves = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h] = await Promise.all([import('./heart-moves.js?v=6391'), import('./hip-shape.js?v=62820')]); grown = h.adult; moves = m; } };
 export const LOOP = 6, HITS = 3;
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -116,7 +116,7 @@ export function makeHeartbeat(k) {
   // is never saved, 'cam' is the picture of the game
   async function change() {
     if (!N || edit >= 0) return; const me = N; live = false; clearTimeout(held); held = 0; run?.cancel(); tint?.cancel(); run = null; edit = G.stage; box.classList.add('edit'); await fetchOwn(); if (N !== me) return; if (!moves || !grown() || !views.length) { edit = -1; box.classList.remove('edit'); live = true; start(); return; }
-    work = { t: [0, 0, .74], yaw: 0, pitch: 78, dist: 4.3, fov: 47, roll: 0 };
+    work = { t: [0, 0, .16], yaw: 0, pitch: 76, dist: 3.1, fov: 47, roll: 0 };
     moves.open({ ui, slot(i) { edit = i; moves.load().then(l => { if (N !== me || edit !== i) return; own[i] = l[i] && moves.ready(l[i].m); to(stage(i)); }); }, mode(m) { mode = m; swing(); }, swing, work: () => work,
       here: () => moves.camOf([eye0.x, eye0.y, eye0.z], [look0.x, look0.y, look0.z], lens, tip, origin(), A.hipsWorldH), done() { if (N !== me) return; edit = -1; mode = ''; box.classList.remove('edit'); G = newGame(); to(stage(0)); live = true; start(); } });
   }

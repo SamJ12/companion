@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.34.5 · Shoulder Turn (TEST)
+- Pushing her chest or waist moves her 40 % less than before.
+- Push one of her shoulders and she turns: that shoulder goes back, the other comes forward. Pull it outward or toward you and it comes forward. Her feet stay planted, she keeps looking at you, and she turns back when you let go.
+- Hands, head and fist are untouched.
+- Looked at in a browser with Shibu. Not tested: Sam's own characters, any phone.
+- Code: beta/hold-sway.js. Test: beta/tests/hold-sway.mjs. Branch: beta-v6.34.5-shoulder-turn. To go back: V6.34.4.
+
 ## V6.34.4 · Sway (TEST)
 - New: push her shoulder, chest or waist with your finger. Her upper body gives way, her hips shift, her knees bend a little, and she swings back. Her feet stay where they are. However hard you push, it ends at a soft limit.
 - Push sideways, up the screen (away from you) or down (toward you). High up her back bends more, low down her hips go more. Her torso is one piece: anywhere on it pushes her upper body.

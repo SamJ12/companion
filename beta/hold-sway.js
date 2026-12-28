@@ -4,10 +4,16 @@
 //   her feet, so she never needs a step.
 // - Where you push decides how: high up her back bends more, low down her hips go more, off to one side she turns. Her torso is one piece: a touch
 //   anywhere on it pushes her upper body, never a single part of it.
+// - V6.34.5: 40 % less movement (REACH). A shoulder doesn't make her lean, it turns her: that shoulder goes back, the other comes forward, and
+//   her neck takes the turn back so she keeps looking at you. One movement, one limit (TURN).
 // - It runs before the hand rule and before body contact, on top of whatever she is doing. Same places as the rest (may()), no cost while untouched.
 import { may, clamp, smooth, ease, rig, reach, turn, place } from './hold-hands.js?v=6344';
 export const soft = (x, y) => { const d = Math.hypot(x, y), k = d > 1e-6 ? Math.tanh(d) / d : 1; return [x * k, y * k]; };   // never further than 1, in any direction
 export function swing(x, v, to, k, damp, dt) { v += ((to - x) * k - 2 * damp * Math.sqrt(k) * v) * dt; return [x + v * dt, v]; }
+
+export const REACH = .6, TURN = .38;   // how far she goes: 1 was V6.34.4; and how far a shoulder turns her, in radians
+// A shoulder: away from you or in toward her neck pushes it back (1), toward you or outward brings it forward (-1). side: 1 on the right of the screen
+export const shoulder = (dx, up, side) => side * Math.tanh(up - dx * side);
 
 let C = null, press = null, swallow = 0, saved = null, warned = false;
 const off = /[?&]nohold/.test(typeof location === 'undefined' ? '' : location.search);
@@ -19,7 +25,7 @@ function hit(a, x, y) {
   const h = at(b.hips), n = at(top), L = at(l), R = at(r), w = Math.hypot(L[0] - R[0], L[1] - R[1]) / 2, tall = Math.hypot(n[0] - h[0], n[1] - h[1]), half = Math.max(w, tall * .26);
   const ux = (n[0] - h[0]) / tall, uy = (n[1] - h[1]) / tall, up = ((x - h[0]) * ux + (y - h[1]) * uy) / tall, side = (x - h[0]) * -uy + (y - h[1]) * ux;   // side: to the right on the screen
   if (up < -.14 || up > 1.02 || Math.abs(side) > half * (up > .62 ? 1.3 : 1)) return null;
-  return { high: clamp(up), side: clamp(side / half, -1.2, 1.2) };
+  return { high: clamp(up), side: clamp(side / half, -1.2, 1.2), shoulder: up > .6 && Math.abs(side) > w * .55 };
 }
 if (typeof window !== 'undefined' && window.addEventListener && !off) {
   const on = (n, f) => window.addEventListener(n, f, { capture: true });
@@ -27,7 +33,7 @@ if (typeof window !== 'undefined' && window.addEventListener && !off) {
     if (C?.held || window.__hold?.state?.held || window.__holdHead?.state?.held || !e.isPrimary || e.button > 0 || e.target?.id !== 'stage') return;
     try {
       const a = window.__av; if (!may(a)) return; const t = hit(a, e.clientX, e.clientY); if (!t) return;
-      C = { a: [0, 0], s: [0, 0], b: [0, 0], q: [0, 0], turn: 0, tv: 0, high: t.high, side: t.side, ...C, vrm: a.vrm, held: true, moved: false, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), th: t.high, ts: t.side };
+      C = { a: [0, 0], s: [0, 0], b: [0, 0], q: [0, 0], turn: 0, tv: 0, high: t.high, side: t.side, ...C, vrm: a.vrm, held: true, moved: false, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), th: t.high, ts: t.side, sh: t.shoulder };
       const V = a.gaze.position.constructor; C.right = new V(1, 0, 0).transformDirection(a.camera.matrixWorld).setY(0).normalize(); C.away = new V(0, 1, 0).cross(C.right).normalize();
       C.px = place(a.bones.head, new V()).distanceTo(a.camera.position) * 2 * Math.tan(a.camera.fov * Math.PI / 360) / a.camera.zoom / innerHeight; press = e.pointerId; a.activity?.();
     } catch (x) { oops(x); }
@@ -48,7 +54,9 @@ function work(a, dt) {
   const arm = m.arms.left ? place(m.arms.left.u, v[12]).distanceTo(place(m.arms.left.e, v[13])) + v[13].distanceTo(place(m.arms.left.w, v[14])) : .5;
   // your finger: sideways pushes sideways, up the screen pushes away from you, down pulls toward you
   let to = [0, 0], spin = 0;
-  if (c.held && c.moved) { const k = c.px / (.42 * arm); to = soft((c.x - c.x0) * k, (c.y0 - c.y) * k * .8); spin = clamp(c.ts, -1, 1) * to[1] - .25 * to[0] * smooth(Math.abs(c.ts)); a.nextMomentAt = Math.max(a.nextMomentAt || 0, performance.now() / 1000 + 3); }
+  if (c.held && c.moved) { const k = c.px / (.42 * arm), dx = (c.x - c.x0) * k, up = (c.y0 - c.y) * k * .8;
+    if (c.sh) spin = TURN * shoulder(dx, up, Math.sign(c.ts)); else { to = soft(dx, up).map(x => x * REACH); spin = .3 * (clamp(c.ts, -1, 1) * to[1] - .25 * to[0] * smooth(Math.abs(c.ts))); }
+    a.nextMomentAt = Math.max(a.nextMomentAt || 0, performance.now() / 1000 + 3); }
   c.high = ease(c.high, c.th, 8, dt);
   const n = Math.ceil(dt / .008), h = dt / n, k = c.held ? 70 : 42, damp = c.held ? .8 : .36;
   for (let i = 0; i < n; i++) {
@@ -65,8 +73,8 @@ function work(a, dt) {
   // back: bends away from your finger and turns; the neck takes part of it back
   const back = [b.spine, b.chest, b.upperChest].filter(Boolean), bend = (.07 + .15 * c.high) / (back.length || 1), fwd = v[16].copy(c.away), side = v[17].copy(c.right);
   const lean = (o, s) => { turn(m, o, q[6].setFromAxisAngle(fwd, c.a[0] * s)); turn(m, o, q[6].setFromAxisAngle(side, -c.a[1] * s)); };
-  for (const o of back) { lean(o, bend); turn(m, o, q[6].setFromAxisAngle(m.up, c.turn * .3 / back.length)); o.updateWorldMatrix(false, false); }
-  if (b.neck) { b.neck.updateWorldMatrix(true, false); lean(b.neck, -bend * back.length * .45); }
+  for (const o of back) { lean(o, bend); turn(m, o, q[6].setFromAxisAngle(m.up, c.turn / back.length)); o.updateWorldMatrix(false, false); }
+  if (b.neck) { b.neck.updateWorldMatrix(true, false); lean(b.neck, -bend * back.length * .45); turn(m, b.neck, q[6].setFromAxisAngle(m.up, -c.turn * .8)); }
   hips.updateWorldMatrix(false, true);
 }
 if (typeof window !== 'undefined') window.__holdSway = { undo, frame, get state() { return C; } };

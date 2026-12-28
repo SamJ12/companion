@@ -5,7 +5,7 @@
 // - It is added after the engine has turned her head to you, so she keeps her eyes on you, talks on, and her hair swings by itself.
 // - Someone close closes her eyes and leans into it; a friend smiles; a stranger, or anyone angry, moves her head away from your finger.
 // - Same rules as for her hands (hold-hands.js): only where she stands and talks with you, a tap is still a tap, no cost while nobody touches her.
-import { may, clamp, smooth, ease } from './hold-hands.js?v=6343';
+import { may, clamp, smooth, ease } from './hold-hands.js?v=6344';
 export const STICK = .8, LIMIT = { yaw: .42, down: .34, up: .24, roll: .3 };
 export const soft = (x, l) => l * Math.tanh(x / l);
 export const pose = (yaw, pitch, roll) => [soft(yaw, LIMIT.yaw), soft(pitch, pitch > 0 ? LIMIT.down : LIMIT.up), soft(roll, LIMIT.roll)];
@@ -30,7 +30,7 @@ function aim(a, m, out) { const d = ray(a, C.x, C.y, m), c = a.camera.position; 
 if (typeof window !== 'undefined' && window.addEventListener && !off) {
   const on = (n, f) => window.addEventListener(n, f, { capture: true });
   on('pointerdown', e => {
-    if (C?.held || window.__hold?.state?.held || !e.isPrimary || e.button > 0 || e.target?.id !== 'stage') return;
+    if (C?.held || window.__hold?.state?.held || window.__holdSway?.state?.held || !e.isPrimary || e.button > 0 || e.target?.id !== 'stage') return;
     try {
       const a = window.__av; if (!may(a) || !a.bones.head) return; const m = skull(a, memory(a)), c = a.camera.position, d = ray(a, e.clientX, e.clientY, m), to = m.v[7].copy(m.at).sub(c), t = to.dot(d), miss = to.lengthSq() - t * t, r = m.r * 1.12;
       if (t < 0 || miss > r * r) return;

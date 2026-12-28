@@ -54,6 +54,7 @@ function wrap(four, thumb, sets, ax, sg) {
   const pole = vec(.35, -.8, .5); pole.addScaledVector(ray, -pole.dot(ray)).normalize(); const along = (b * b + d * d - c * c) / (2 * d), d1 = ray.clone().multiplyScalar(along).addScaledVector(pole, Math.sqrt(Math.max(0, b * b - along * along))), d2 = ray.multiplyScalar(d).sub(d1).normalize(); d1.normalize();
   const up = sets[4][0].clone().identity(); [d0, d1, d2].forEach((dir, i) => { const rest = thumb[Math.min(i + 1, 2)].position.clone().normalize(), q = up.clone().identity().setFromUnitVectors(rest, dir.applyQuaternion(up.clone().invert())); up.multiply(q); sets[4][i] = q; });
 }
+export { memory as rig };
 function memory(a) {   // everything is made once and used again
   if (M?.vrm === a.vrm) return M;
   const V = a.gaze.position.constructor, Q = a.vrm.scene.quaternion.constructor, X = a.vrm.scene.matrix.constructor, H = a.vrm.humanoid, v = () => new V(), q = () => new Q();
@@ -94,14 +95,14 @@ export const under = up => { const d = TOP - up; return TOP - (d + Math.sqrt(d *
 function low(m, p, shoulder, arm, part) { const up = (p.y - shoulder.y) / arm; p.y += (under(up) - up) * arm * part; }
 // Keeps a hand on that curve, by part (0..1). Returns how far it had to lift
 function guide(F, m, p, own, arm, part) { const o = inside(F, p, m.v[25]), w = path(o.x * own / arm), up = Math.max(0, w.lift * arm - o.z) * part; p.addScaledVector(F.x, (w.out * arm - o.x * own) * own * part).addScaledVector(F.z, up); return up; }
-const place = (b, out) => out.setFromMatrixPosition(b.matrixWorld);
+export const place = (b, out) => out.setFromMatrixPosition(b.matrixWorld);
 // Turn a bone by a rotation given in the room; its children come along
-function turn(m, b, r) { const p = m.q[12], i = m.q[13]; b.parent.getWorldQuaternion(p); i.copy(p).invert(); b.quaternion.premultiply(p).premultiply(r).premultiply(i).normalize(); }
+export function turn(m, b, r) { const p = m.q[12], i = m.q[13]; b.parent.getWorldQuaternion(p); i.copy(p).invert(); b.quaternion.premultiply(p).premultiply(r).premultiply(i).normalize(); }
 function frameOf(m, out, dir, n) { const z = m.v[24].crossVectors(dir, n); return out.setFromRotationMatrix(m.x[0].makeBasis(dir, n, z)); }
 
 // Upper arm and forearm (or thigh and shin) reach for a point. The joint in the middle keeps bending the way it bends now.
 // If the point is where the hand already is, nothing changes.
-function reach(m, L, to, hint, lean) {
+export function reach(m, L, to, hint, lean) {
   const [s, e, w, ray, pole, d0, d1, n0, n1, e1, w1] = m.v, [r, f0, f1, r2] = m.q;
   place(L.u, s); place(L.e, e); place(L.w, w); const A = s.distanceTo(e), B = e.distanceTo(w);
   ray.subVectors(to, s); const far = ray.length(), d = clamp(far, Math.abs(A - B) + .02 * A, (A + B) * .998); ray.multiplyScalar(1 / Math.max(far, 1e-6));
@@ -148,7 +149,7 @@ function letGo() { if (S) { S.held = false; if (performance.now() - S.t0 > 260 |
 if (typeof window !== 'undefined' && window.addEventListener && !off) {
   const on = (n, f) => window.addEventListener(n, f, { capture: true });
   on('pointerdown', e => {
-    if (S?.held || window.__holdHead?.state?.held || !e.isPrimary || e.button > 0 || e.target?.id !== 'stage') return;
+    if (S?.held || window.__holdHead?.state?.held || window.__holdSway?.state?.held || !e.isPrimary || e.button > 0 || e.target?.id !== 'stage') return;
     try { const a = window.__av; if (!may(a)) return; const side = mine(a, e.clientX, e.clientY); if (!side) return; take(side, e); press = e.pointerId; a.activity?.(); } catch (x) { oops(x); }
   });
   // the engine never hears about this finger moving, so the camera stays where it is

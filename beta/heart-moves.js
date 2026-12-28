@@ -1,9 +1,11 @@
 // V6.38.0 Own Moves: Sam's own animations for Heartbeat (heartbeat.js), without a programmer in between.
 //   try    an FBX is read by the app's own reader (fbx-motion.js) and plays at once on whoever lies there, in A1, A2, A3 or A4. It stays on this phone
-//   fit    height, turn and place on the bed, because no two recordings lie the same way
+//   fit    where and how the body lies, because no two recordings lie the same way
 //   save   one tap writes it into the app itself: beta/scenes/heart/a1.json (a2, a3, a4) and index.json, as one commit on `main`. The website has it a
 //          minute or two later, for everyone, and no version has to change: index.json is asked for fresh, and names the file's stamp
 // Which one plays: the one on trial on this phone, else the one in the app, else the placeholder in heartbeat.js.
+// V6.39.0 Own Camera: for each stage also a view, a1v.json: where the character lies (cm and degrees, round the hips) and where the camera stands: what
+// it looks at, from which side, how far, in hip heights, so the same picture fits a tall and a small character. No camera: the scripted one of the game.
 // Saving needs a GitHub key with Contents "Read and write" for this one repository. It stays in the app's database on this phone and goes to
 // api.github.com only. If somebody else saved meanwhile, main is read again and the commit is made anew; nothing is ever forced.
 import { records } from './storage.js?v=535';
@@ -15,7 +17,7 @@ const oops = m => Object.assign(Error(m), { friendly: true }), i4 = x => Math.ro
 // ---------- One movement: frames of whole numbers (/ 1e4), as in the other scenes. q: four per bone and frame, p: her hips in hip heights
 export function pack(clip, name) {
   const t = clip.tracks[0].t, n = t.length, q = {}; let p = null; for (const k of clip.tracks) { if (k.t.length !== n) throw oops('The movement in this file could not be read.'); if (k.p === 'q') q[k.b] = k.v.map(i4); else if (k.b === 'hips') p = k.v.map(i4); }
-  return { v: 1, name, fps: Math.round((n - 1) / t[n - 1] * 1e3) / 1e3, n, place: { up: 0, turn: 0, along: 0 }, p, q };
+  return { v: 1, name, fps: Math.round((n - 1) / t[n - 1] * 1e3) / 1e3, n, p, q };
 }
 export const sound = m => !!m && m.n > 1 && m.fps > 0 && m.p?.length === m.n * 3 && m.q?.hips?.length === m.n * 4 && Object.values(m.q).every(a => a.length === m.n * 4 && a.every(Number.isFinite)) && m.p.every(Number.isFinite);
 // What heartbeat.js needs to play it: how long a round is, how its end goes over into its beginning, and how she comes to lie with her head on the pillow
@@ -27,23 +29,44 @@ export function ready(m) {
   return { ...m, len: T - seam, seam, upright, yaw: Math.atan2(x, z) + PI, mx: mx / m.n, mz: mz / m.n };   // yaw: the turn (backwards) that brings her head to the pillow side, -z
 }
 
+// ---------- A view
+const PLACE = { up: 60, side: 80, along: 100, turn: 180, tilt: 180, roll: 180 }, RAD = PI / 180, lim = (x, a, b) => Math.min(b, Math.max(a, +x || 0));
+export const plain = () => ({ place: { up: 0, side: 0, along: 0, turn: 0, tilt: 0, roll: 0 }, cam: null });
+export const tame = c => { c.t = [0, 1, 2].map(i => lim(c.t[i], -3, 3)); c.yaw = ((+c.yaw || 0) + 540) % 360 - 180; c.pitch = lim(c.pitch, 6, 88); c.dist = lim(c.dist, .3, 6); c.fov = lim(c.fov, 18, 90); c.roll = lim(c.roll, -180, 180); return c; };
+export function cleanView(o) { const v = plain(); for (const k in PLACE) v.place[k] = lim(o?.place?.[k], -PLACE[k], PLACE[k]); if (Array.isArray(o?.cam?.t) && o.cam.dist > 0) v.cam = tame({ ...o.cam, t: [...o.cam.t] }); return v; }
+// o: the point on the mattress everything is measured from; u: her hip height
+export function eyeOf(c, o, u) { const y = c.yaw * RAD, p = c.pitch * RAD, look = c.t.map((x, i) => o[i] + x * u), d = c.dist * u; return { look, eye: [look[0] + Math.sin(y) * Math.cos(p) * d, look[1] + Math.sin(p) * d, look[2] + Math.cos(y) * Math.cos(p) * d] }; }
+export function camOf(eye, look, fov, roll, o, u) { const d = eye.map((x, i) => x - look[i]), n = Math.hypot(...d); return tame({ t: look.map((x, i) => (x - o[i]) / u), yaw: Math.atan2(d[0], d[2]) / RAD, pitch: Math.asin(d[1] / n) / RAD, dist: n / u, fov, roll }); }
+export const turnCam = (c, dx, dy) => { c.yaw -= dx * .35; c.pitch += dy * .3; return tame(c); };
+export function moveCam(c, dx, dy, high) {   // what you touch stays under your fingers
+  const y = c.yaw * RAD, p = c.pitch * RAD, r = c.roll * RAD, k = 2 * c.dist * Math.tan(c.fov * RAD / 2) / high, a = dx * Math.cos(r) + dy * Math.sin(r), b = -dx * Math.sin(r) + dy * Math.cos(r);
+  c.t[0] += (-Math.cos(y) * a - Math.sin(y) * Math.sin(p) * b) * k; c.t[1] += Math.cos(p) * b * k; c.t[2] += (Math.sin(y) * a - Math.cos(y) * Math.sin(p) * b) * k; return tame(c);
+}
+
 // ---------- What there is
 const put = (k, v) => records('readwrite', s => v === undefined ? s.delete(k) : s.put(v, k)), get = k => records('readonly', s => s.get(k)).catch(() => null);
-let list = null;
-export async function load() {   // -> for every slot { m, trial } or null
-  if (list) return list; let index = {}; try { const r = await fetch(new URL('./scenes/heart/index.json', import.meta.url), { cache: 'no-cache' }); if (r.ok) index = await r.json(); } catch { }
-  return list = await Promise.all(SLOTS.map(async s => {
-    const own = await get('heart/' + s); if (own && !(own.saved && index[s] >= own.saved) && sound(own.m)) return { m: own.m, trial: true, saved: own.saved || 0 };
-    if (own) put('heart/' + s).catch(() => { });   // what was saved from here is in the app now
-    if (!index[s]) return null; try { const r = await fetch(new URL('./scenes/heart/' + s + '.json?v=' + index[s], import.meta.url)), m = r.ok && await r.json(); return sound(m) ? { m, trial: false, saved: index[s] } : null; } catch { return null; }
-  }));
+let list = null, seen = null, index = {}, loading = null;
+async function one(name, ok) {   // the one on this phone, unless what was saved from here has arrived in the app
+  const own = await get('heart/' + name); if (own && !(own.saved && index[name] >= own.saved) && ok(own.m)) return { m: own.m, trial: true, saved: own.saved || 0 };
+  if (own) put('heart/' + name).catch(() => { }); if (!index[name]) return null;
+  try { const r = await fetch(new URL('./scenes/heart/' + name + '.json?v=' + index[name], import.meta.url)), m = r.ok && await r.json(); return ok(m) ? { m, trial: false, saved: index[name] } : null; } catch { return null; }
 }
+export function load() {   // -> for every slot { m, trial, saved } or null
+  return loading ||= (async () => {
+    try { const r = await fetch(new URL('./scenes/heart/index.json', import.meta.url), { cache: 'no-cache' }); if (r.ok) index = await r.json(); } catch { }
+    [list, seen] = await Promise.all([Promise.all(SLOTS.map(s => one(s, sound))), Promise.all(SLOTS.map(s => one(s + 'v', m => !!m?.place)))]);
+    seen = seen.map((x, i) => x ? { ...x, m: cleanView(x.m) } : { m: cleanView({ place: list[i]?.m.place }), trial: false, saved: 0 }); return list;
+  })();
+}
+export const views = () => seen.map(x => x.m);
 export async function add(i, file) {
   const { clip, cut } = await readFbx(file, 'heart'), m = pack(clip, titleOf(file.name)); if (!sound(m)) throw oops('The movement in this file could not be read.');
-  list[i] = { m, trial: true, saved: 0 }; let kept = true; try { await keep(i); } catch { kept = false; } return !kept ? 'No space left to keep it on this phone.' : cut ? 'It is long: the first 59 seconds are used.' : '';
+  list[i] = { m, trial: true, saved: 0 }; Object.assign(seen[i].m.place, plain().place); let kept = true; try { await keep(i); await keepView(i); } catch { kept = false; } return !kept ? 'No space left to keep it on this phone.' : cut ? 'It is long: the first 59 seconds are used.' : '';
 }
-export const keep = i => put('heart/' + SLOTS[i], { m: list[i].m, saved: list[i].saved });
-export async function drop(i) { await put('heart/' + SLOTS[i]); list = null; return load(); }
+const keep = i => put('heart/' + SLOTS[i], { m: list[i].m, saved: list[i].saved }), holdView = i => put('heart/' + SLOTS[i] + 'v', { m: seen[i].m, saved: seen[i].saved });
+export const keepView = i => { seen[i].trial = true; seen[i].saved = 0; return holdView(i); };
+export async function drop(i) { await put('heart/' + SLOTS[i]); list[i] = await one(SLOTS[i], sound); }
+const fresh = a => a.map((x, i) => x?.trial && !x.saved ? i : -1).filter(i => i >= 0);
 
 // ---------- Into the app
 export const key = { get: () => get(KEYDB), set: k => put(KEYDB, k || undefined), looks: k => /^(github_pat_|gh[a-z]_)\w{20,}$/.test(k), url: 'https://github.com/settings/personal-access-tokens/new?name=Companion+animations&description=Lets+Companion+save+animations&contents=write' };
@@ -60,42 +83,63 @@ export async function push(files, token, message, call = fetch) {   // files: { 
   }
 }
 export async function save(token) {
-  const stamp = Date.now(), files = {}, mine = SLOTS.map((s, i) => list[i]?.trial && !list[i].saved ? i : -1).filter(i => i >= 0); if (!mine.length) throw oops('Everything is saved already.');
+  const stamp = Date.now(), files = {}, mine = fresh(list), eyes = fresh(seen); if (!mine.length && !eyes.length) throw oops('Everything is saved already.');
   const r = await fetch(`${API}/contents/${DIR}index.json?ref=${BRANCH}`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json', Authorization: 'Bearer ' + token } }); if (r.status === 401) throw Object.assign(oops('GitHub says this key is wrong or expired.'), { key: true }); if (!r.ok) throw oops('GitHub could not be read. Try again.');
-  const index = await r.json(); for (const i of mine) { index[SLOTS[i]] = stamp; files[DIR + SLOTS[i] + '.json'] = JSON.stringify(list[i].m); } files[DIR + 'index.json'] = JSON.stringify(index) + '\n';
-  await push(files, token, 'Heartbeat animations from the app: ' + mine.map(i => SLOTS[i].toUpperCase() + ' ' + list[i].m.name).join(', ')); for (const i of mine) { list[i].saved = stamp; keep(i).catch(() => { }); } return mine.length;
+  const now = await r.json(); for (const [which, a, end] of [[mine, list, ''], [eyes, seen, 'v']]) for (const i of which) { now[SLOTS[i] + end] = stamp; files[DIR + SLOTS[i] + end + '.json'] = JSON.stringify(a[i].m); } files[DIR + 'index.json'] = JSON.stringify(now) + '\n';
+  await push(files, token, 'Heartbeat from the app: ' + [...mine.map(i => SLOTS[i].toUpperCase() + ' ' + list[i].m.name), ...eyes.map(i => SLOTS[i].toUpperCase() + ' place and camera')].join(', '));
+  for (const i of mine) { list[i].saved = stamp; keep(i).catch(() => { }); } for (const i of eyes) { seen[i].saved = stamp; holdView(i).catch(() => { }); }
 }
 
-// ---------- The card. host: { ui, slot(i), refresh(), done() } from heartbeat.js
+// ---------- The card. host, from heartbeat.js: { ui, slot(i), mode(m), swing(), work(): the camera of 'body', here(): the picture as a camera, done() }
 const CSS = `#hm{position:absolute;left:10px;right:10px;bottom:calc(var(--sb) + 10px);max-width:440px;margin:0 auto;padding:14px;border-radius:24px;background:rgba(22,12,15,.9);display:grid;gap:12px;pointer-events:auto;touch-action:manipulation;color:#fff}#hm[hidden],#hm [hidden]{display:none!important}
 #hm .t{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#hm button,#hm a.b{min-height:46px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font-size:15px;font-weight:600;padding:0 12px;display:grid;place-items:center;text-decoration:none}#hm .t [aria-pressed=true],#hm .w{background:#fff;color:#1a0a0d}
 #hm .r{display:flex;gap:8px;align-items:center}#hm .r>*{flex:1;min-width:0}#hm .n{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}#hm .r .rm{flex:0 0 46px;font-size:20px;padding:0}
-#hm label{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:10px;font-size:14px}#hm input[type=range]{width:100%;height:34px;accent-color:#fff}#hm input[type=password]{width:100%;min-height:46px;border-radius:14px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}
+#hm .two{grid-template-columns:1fr 1fr}#hm .fit,#hm .lens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}#hm label{display:grid;font-size:13px;padding:0 4px}#hm .r .re{flex:0 0 auto}#hm{transition:opacity .18s}#hm.away{opacity:.08}#hmpad{position:absolute;inset:0;pointer-events:auto;touch-action:none}#hmpad[hidden]{display:none}
+#hm input[type=range]{width:100%;height:32px;margin:0;accent-color:#fff}#hm input[type=password]{width:100%;min-height:46px;border-radius:14px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}
 #hm .s{font-size:13px;line-height:1.4;color:rgba(255,255,255,.75);padding:0 4px}#hm .s:empty{display:none}#hm :disabled{opacity:.45}`;
-let box = null, at = 0, host = null, busy = false; const $ = s => box.querySelector(s), tell = t => { $('.s').textContent = t || ''; };
+let box = null, pad = null, tab = 'body', at = 0, host = null, busy = false; const $ = s => box.querySelector(s);
 function build(ui) {
   document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hm'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Animations');
-  box.innerHTML = `<div class="t">${SLOTS.map((s, i) => `<button type="button" data-i="${i}">${s.toUpperCase()}</button>`).join('')}</div><div class="r"><span class="n" data-noi18n></span><button type="button" class="rm" aria-label="Take it out">×</button><button type="button" class="up">Upload FBX</button></div><input type="file" hidden>
-<div class="fit">${[['up', 'Height', -40, 40], ['turn', 'Turn', -180, 180], ['along', 'Place', -60, 60]].map(([k, n, a, b]) => `<label>${n}<input type="range" data-k="${k}" min="${a}" max="${b}" step="1"></label>`).join('')}</div>
-<div class="k" hidden><div class="s2 s">To save into the app, GitHub needs a key. Make one, choose only the companion repository, and paste it here. It stays on this phone.</div><div class="r" style="margin-top:10px"><a class="b" href="${key.url}" target="_blank" rel="noopener">Make a key</a><button type="button" class="ks">Use key</button></div><input type="password" style="margin-top:8px" placeholder="Paste the key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+  box.innerHTML = `<div class="t">${SLOTS.map((s, i) => `<button type="button" data-i="${i}">${s.toUpperCase()}</button>`).join('')}</div><div class="t two"><button type="button" data-tab="body">Character</button><button type="button" data-tab="cam">Camera</button></div><div class="r file"><span class="n" data-noi18n></span><button type="button" class="rm" aria-label="Take it out">×</button><button type="button" class="up">Upload FBX</button></div><input type="file" hidden>
+<div class="fit">${[['up', 'Up, down', 60], ['side', 'Left, right', 80], ['along', 'Along the bed', 100], ['turn', 'Turn', 180], ['tilt', 'Tilt', 180], ['roll', 'Roll', 180]].map(([k, n, a]) => `<label>${n}<input type="range" data-k="${k}" min="${-a}" max="${a}" step="1"></label>`).join('')}</div>
+<div class="cam"><div class="s" style="padding-bottom:8px">Drag to turn the camera. Two fingers move it and zoom.</div><div class="lens"><label>Lens<input type="range" data-c="fov" min="18" max="90" step="1"></label><label>Tilt<input type="range" data-c="roll" min="-180" max="180" step="1"></label></div></div>
+<div class="r"><button type="button" class="re2">Reset</button><button type="button" class="all">Use for all four</button></div>
+<div class="k" hidden><div class="s">To save into the app, GitHub needs a key. Make one, choose only the companion repository, and paste it here. It stays on this phone.</div><div class="r" style="margin-top:10px"><a class="b" href="${key.url}" target="_blank" rel="noopener">Make a key</a><button type="button" class="ks">Use key</button></div><input type="password" style="margin-top:8px" placeholder="Paste the key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
 <div class="r"><button type="button" class="play">Play</button><button type="button" class="w save">Save to app</button></div><div class="s st" role="status"></div>`;
-  ui.append(box); box.addEventListener('pointerdown', e => e.stopPropagation()); const file = $('input[type=file]');
+  pad = document.createElement('div'); pad.id = 'hmpad'; ui.append(pad, box); fingers(); box.addEventListener('pointerdown', e => e.stopPropagation()); const file = $('input[type=file]');
   for (const b of box.querySelectorAll('[data-i]')) b.onclick = () => pick(+b.dataset.i); $('.up').onclick = () => file.click();   // no `accept`: iPhones grey out .fbx with it
   file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f || busy) return; busy = true; draw(); say('Reading ' + f.name + '…'); const i = at; try { const n = await add(i, f); busy = false; pick(i); say(n); } catch (e) { busy = false; draw(); say(e?.friendly ? e.message : 'The movement in this file could not be read.'); } };
   $('.rm').onclick = async () => { if (busy) return; await drop(at); pick(at); };
-  for (const r of box.querySelectorAll('[data-k]')) { r.oninput = () => { const m = list[at]?.m; if (!m) return; m.place[r.dataset.k] = +r.value; host.refresh(at); }; r.onchange = () => { const l = list[at]; if (!l) return; l.trial = true; l.saved = 0; keep(at).catch(() => { }); draw(); }; }
-  $('.play').onclick = () => { if (!busy) { box.hidden = true; host.done(); } }; $('.save').onclick = send;
+  for (const b of box.querySelectorAll('[data-tab]')) b.onclick = () => { tab = b.dataset.tab; host.mode(tab); draw(); say(''); };
+  const kept = () => { keepView(at).catch(() => say('No space left to keep it on this phone.')); draw(); };
+  for (const r of box.querySelectorAll('[data-k]')) { r.oninput = () => { seen[at].m.place[r.dataset.k] = +r.value; }; r.onchange = kept; }
+  for (const r of box.querySelectorAll('[data-c]')) { r.oninput = () => { mine()[r.dataset.c] = +r.value; }; r.onchange = kept; }
+  $('.re2').onclick = () => { host.swing(); if (tab === 'cam') seen[at].m.cam = null; else Object.assign(seen[at].m.place, plain().place); kept(); };
+  $('.all').onclick = () => { const v = seen[at].m; SLOTS.forEach((s, i) => { if (i === at) return; if (tab === 'cam') seen[i].m.cam = v.cam && { ...v.cam, t: [...v.cam.t] }; else Object.assign(seen[i].m.place, v.place); keepView(i).catch(() => { }); }); kept(); say(tab === 'cam' ? 'All four have this camera now.' : 'All four lie like this now.'); };
+  $('.play').onclick = () => { if (!busy) { box.hidden = pad.hidden = true; host.done(); } }; $('.save').onclick = send;
   $('.ks').onclick = async () => { const i = $('input[type=password]'), k = i.value.trim(); if (!key.looks(k)) return say('That does not look like a GitHub key. It starts with github_pat_.'); await key.set(k); i.value = ''; $('.k').hidden = true; send(); };
+}
+const mine = () => tab === 'body' ? host.work() : seen[at].m.cam ||= host.here();   // the first touch takes the picture that is there
+// one finger turns the camera round the character, two move it and zoom. The card steps back meanwhile
+function fingers() {
+  const f = new Map(); let high = 800, moved = false; const mid = () => { const p = [...f.values()].slice(0, 2); return p.length < 2 ? null : { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 }; };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { pad.setPointerCapture(e.pointerId); } catch { } if (!f.size) { high = innerHeight; moved = false; } f.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  pad.addEventListener('pointermove', e => {
+    const p = f.get(e.pointerId); if (!p || !host) return; if (!moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) return; if (!moved) { moved = true; box.classList.add('away'); } const c = mine(), a = mid(), dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (!a) turnCam(c, dx, dy); else { const b = mid(); c.dist *= a.d / b.d; moveCam(c, b.x - a.x, b.y - a.y, high); }
+  });
+  const up = e => { if (!f.delete(e.pointerId) || f.size) return; box.classList.remove('away'); if (moved && tab === 'cam') { keepView(at).catch(() => { }); draw(); } }; pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
 }
 const say = t => { $('.st').textContent = t || ''; };
 function draw() {
-  const l = list[at]; for (const b of box.querySelectorAll('[data-i]')) b.setAttribute('aria-pressed', String(+b.dataset.i === at)); $('.n').textContent = l ? l.m.name : 'Placeholder'; $('.rm').hidden = !l?.trial; $('.fit').hidden = !l; if (l) for (const r of box.querySelectorAll('[data-k]')) r.value = l.m.place[r.dataset.k] || 0;
-  $('.save').disabled = busy || !list.some(x => x?.trial && !x.saved); $('.up').disabled = busy;
+  const l = list[at], v = seen[at].m, body = tab === 'body'; for (const b of box.querySelectorAll('[data-i]')) b.setAttribute('aria-pressed', String(+b.dataset.i === at)); for (const b of box.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+  $('.n').textContent = l ? l.m.name : 'Placeholder'; $('.rm').hidden = !l?.trial; $('.file').hidden = $('.fit').hidden = !body; $('.cam').hidden = body; for (const r of box.querySelectorAll('[data-k]')) r.value = v.place[r.dataset.k]; for (const r of box.querySelectorAll('[data-c]')) r.value = v.cam ? v.cam[r.dataset.c] : r.dataset.c === 'fov' ? 47 : 0;
+  $('.save').disabled = busy || !(fresh(list).length || fresh(seen).length); $('.up').disabled = busy;
 }
 function pick(i) { at = i; host.slot(i); draw(); say(''); }
 async function send() {
   if (busy) return; const k = await key.get(); if (!k) { $('.k').hidden = false; return say(''); } busy = true; draw(); say('Saving…');
   try { await save(k); busy = false; draw(); say('Saved. It is in the app in one or two minutes.'); } catch (e) { busy = false; draw(); if (e?.key) { await key.set(''); $('.k').hidden = false; } say(e?.friendly ? e.message : 'No connection to GitHub. Try again.'); }
 }
-export function open(h) { host = h; if (!box) build(h.ui); else if (box.parentNode !== h.ui) h.ui.append(box); box.hidden = false; $('.k').hidden = true; pick(at); }
-export function close() { if (box) box.hidden = true; }
+export function open(h) { host = h; if (!box) build(h.ui); else if (box.parentNode !== h.ui) h.ui.append(pad, box); box.hidden = pad.hidden = false; box.classList.remove('away'); $('.k').hidden = true; host.mode(tab); pick(at); }
+export function close() { if (box) box.hidden = pad.hidden = true; }

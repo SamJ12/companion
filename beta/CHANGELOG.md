@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.39.0 · Own Camera
+- "Animations" in Heartbeat has two halves now, for each of the four stages. Character: up and down, left and right, along the bed, turn, tilt, roll. Camera: drag to turn it, two fingers move it and zoom, plus lens and tilt. "Use for all four", "Reset". It is all kept on the phone, and "Save to app" writes it into the code together with the animations (a1v.json and so on).
+- Characters no longer sink into the bed or float above it: the thickness of each body and the lowest moment of each animation are measured, and the body is laid on the mattress by itself.
+- Own animations, places and cameras are only for characters marked 18+ in the Cast, never for Shibu. With everyone else Heartbeat plays with the placeholders and its own camera, and the button isn't there.
+- With a recorded A4, that one goes on after the last hit, instead of the placeholder ending. Mended: the camera's little flinch at every hit, missing since V6.38.0.
+- Tried in a browser with one adult test character and a made-up GitHub. Not tested: a phone, a real key, a recording made lying down. No speed check.
+- Code: beta/heart-moves.js, beta/heartbeat.js. Branch: beta-v6.39.0-own-camera. To go back: V6.38.1.
+
 ## V6.38.1 · A4
 - Heartbeat has a fourth stage, A4, with its own place under "Animations" for an FBX.
 - Speeds: A1 begins at normal speed, A2 is a little faster, A3 a little more (at most 1.4 times). A4 goes back to normal, and its bar begins as slow as in A1. The rules are the same.

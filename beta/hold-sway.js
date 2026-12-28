@@ -4,13 +4,11 @@
 //   her feet, so she never needs a step.
 // - Where you push decides how: high up her back bends more, low down her hips go more, off to one side she turns. Her torso is one piece: a touch
 //   anywhere on it pushes her upper body, never a single part of it.
-// - V6.34.7: 40 % less movement (REACH). A shoulder that turned her (V6.34.5) made the shoulder bone stick out on Sam's characters: taken out.
 // - It runs before the hand rule and before body contact, on top of whatever she is doing. Same places as the rest (may()), no cost while untouched.
 import { may, clamp, smooth, ease, rig, reach, turn, place } from './hold-hands.js?v=6344';
 export const soft = (x, y) => { const d = Math.hypot(x, y), k = d > 1e-6 ? Math.tanh(d) / d : 1; return [x * k, y * k]; };   // never further than 1, in any direction
 export function swing(x, v, to, k, damp, dt) { v += ((to - x) * k - 2 * damp * Math.sqrt(k) * v) * dt; return [x + v * dt, v]; }
 
-export const REACH = .6;   // how far she goes: 1 was V6.34.4
 let C = null, press = null, swallow = 0, saved = null, warned = false;
 const off = /[?&]nohold/.test(typeof location === 'undefined' ? '' : location.search);
 const oops = e => { if (!warned) console.warn('sway', e); warned = true; undo(); C = null; press = null; };
@@ -50,7 +48,7 @@ function work(a, dt) {
   const arm = m.arms.left ? place(m.arms.left.u, v[12]).distanceTo(place(m.arms.left.e, v[13])) + v[13].distanceTo(place(m.arms.left.w, v[14])) : .5;
   // your finger: sideways pushes sideways, up the screen pushes away from you, down pulls toward you
   let to = [0, 0], spin = 0;
-  if (c.held && c.moved) { const k = c.px / (.42 * arm); to = soft((c.x - c.x0) * k, (c.y0 - c.y) * k * .8).map(x => x * REACH); spin = clamp(c.ts, -1, 1) * to[1] - .25 * to[0] * smooth(Math.abs(c.ts)); a.nextMomentAt = Math.max(a.nextMomentAt || 0, performance.now() / 1000 + 3); }
+  if (c.held && c.moved) { const k = c.px / (.42 * arm); to = soft((c.x - c.x0) * k, (c.y0 - c.y) * k * .8); spin = clamp(c.ts, -1, 1) * to[1] - .25 * to[0] * smooth(Math.abs(c.ts)); a.nextMomentAt = Math.max(a.nextMomentAt || 0, performance.now() / 1000 + 3); }
   c.high = ease(c.high, c.th, 8, dt);
   const n = Math.ceil(dt / .008), h = dt / n, k = c.held ? 70 : 42, damp = c.held ? .8 : .36;
   for (let i = 0; i < n; i++) {

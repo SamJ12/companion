@@ -7,7 +7,7 @@
 import { STICK, pose, swing } from './hold-head.js?v=6344';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // how far (radians), how thick the parts are for a finger (hip heights), how far the finger takes it along, how the joints share it
-export const LIMB = [...['left', 'right'].map(s => ({ j: ['UpperArm', 'LowerArm', 'Hand'].map(n => s + n), max: .30, r: [.085, .08], reach: .16, share: [.7, .45] })), ...['left', 'right'].map(s => ({ j: ['UpperLeg', 'LowerLeg', 'Foot'].map(n => s + n), max: .17, r: [.13, .10], reach: .15, share: [.75, .4] }))];
+export const LIMB = [...['left', 'right'].map(s => ({ j: ['UpperArm', 'LowerArm', 'Hand'].map(n => s + n), max: .30, r: [.055, .045], reach: .16, share: [.7, .45] })), ...['left', 'right'].map(s => ({ j: ['UpperLeg', 'LowerLeg', 'Foot'].map(n => s + n), max: .17, r: [.09, .06], reach: .15, share: [.75, .4] }))];
 export function makeGrip({ A, V, Q }) {
   const v = Array.from({ length: 12 }, () => new V()), q = [new Q(), new Q(), new Q()], at = new V(), grab = new V(), normal = new V(), anchor = new V(), lever = new V(), a = [0, 0, 0], s = [0, 0, 0], want = [0, 0, 0]; let N = null, R = .12, id = null, x = 0, y = 0, x0 = 0, y0 = 0, moved = false, busy = false, part = -1; const p1 = new V(), p2 = new V(), hit = new V(), limbs = LIMB.map(o => ({ o, a: new V(), s: new V(), want: new V(), busy: false }));
   const ray = (px, py) => { const c = A.camera; return v[5].set(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2, .5).unproject(c).sub(c.position).normalize(); };
@@ -41,7 +41,7 @@ export function makeGrip({ A, V, Q }) {
     limbs, get part() { return part; }, get id() { return id; }, get moved() { return moved; }, get busy() { return busy; }, get turned() { return a; },
     // -> true: this finger has the head
     down(bones, pid, px, py) {
-      if (id !== null || !bones?.head) return false; N = bones; skull(); const c = A.camera.position, d = ray(px, py), to = v[7].copy(at).sub(c), t = to.dot(d), miss = to.lengthSq() - t * t, r = R * 1.12, on = t > 0 && miss < r * r, l = limb(px, py); if (l && (!on || l < t - R)) { id = pid; x = x0 = px; y = y0 = py; moved = false; limbs[part].busy = true; grab.copy(hit); anchor.copy(hit); A.camera.getWorldDirection(normal); lever.copy(hit).sub(v[0].setFromMatrixPosition(N[LIMB[part].j[0]].matrixWorld)); return true; }
+      if (id !== null || !bones?.head) return false; N = bones; skull(); const c = A.camera.position, d = ray(px, py), to = v[7].copy(at).sub(c), t = to.dot(d), miss = to.lengthSq() - t * t, r = R, on = t > 0 && miss < r * r, l = limb(px, py); if (l && (!on || l < t - R)) { id = pid; x = x0 = px; y = y0 = py; moved = false; limbs[part].busy = true; grab.copy(hit); anchor.copy(hit); A.camera.getWorldDirection(normal); lever.copy(hit).sub(v[0].setFromMatrixPosition(N[LIMB[part].j[0]].matrixWorld)); return true; }
       part = -1; if (!on) return false; ray(px, py); id = pid; x = x0 = px; y = y0 = py; moved = false; busy = true; grab.copy(c).addScaledVector(d, t - Math.sqrt(r * r - miss)); A.camera.getWorldDirection(normal); lever.copy(grab).sub(v[0]); anchor.copy(grab); return true;
     },
     move(pid, px, py) { if (pid !== id) return; x = px; y = py; if (Math.hypot(x - x0, y - y0) > 9) moved = true; },

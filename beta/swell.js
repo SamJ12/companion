@@ -101,7 +101,7 @@ class Spring { constructor(x, k, c) { this.x = this.g = x; this.v = 0; this.k = 
 // song (seconds since its first kick), not a distance from each other. PLAN: which half beats of a bar bring a wave, for [the first half of the water, the
 // second], and only where the song really has a kick; how long a wave travels (seconds a "beat" of SPAN); how exact the tap has to be.
 const TWO = [0, 4], ALL = [0, 2, 4, 6], EVERY = [0, 1, 2, 3, 4, 5, 6, 7];
-export const PLAN = [{ beats: [TWO, ALL], pace: [1.25, .8], ok: .16 }, { beats: [ALL, EVERY], pace: [.8, .7], ok: .14 }, { beats: [EVERY, EVERY], pace: [.7, .62], ok: .13 }, { beats: [TWO, ALL], pace: [1.25, .8], ok: .16 }];
+export const PLAN = [{ beats: [TWO, ALL], pace: [1.25, .8], ok: .16 }, { beats: [ALL, EVERY], pace: [.8, .7], ok: .14 }, { beats: [EVERY, EVERY], pace: [.7, .62], ok: .13 }, { beats: [TWO, TWO], pace: [1.25, 1.25], ok: .24 }];
 export function makeTide(kick = () => 1, half = 1 / 3) {
   let now = 0, items = [], stage = 0, fast = 0, until = 0, passed = -9;
   const more = from => { let n = Math.ceil((items.length ? items[items.length - 1].t + .01 : from) / half - 1e-6); const p = PLAN[stage]; while (items.length < 6) { if (p.beats[fast].includes(((n % 8) + 8) % 8) && kick(n)) items.push({ t: n * half, pace: p.pace[fast] }); n++; } };
@@ -156,6 +156,7 @@ export function makeSwell(renderer, ui, calmer, song = null, kick) {   // song: 
     start(stage) { place(); tide.start(stage, song?.pos() ?? null); waves = []; later = []; fx = []; ink.x = ink.v = 0; ink.g = .06; health = life.x = 1; stir = 0; playing = true; want = 1; last = performance.now(); },
     stop(now) { playing = false; want = 0; if (now) { shown = 0; waves = []; later = []; fx = []; if (over) over.getContext('2d').clearRect(0, 0, W, H); } },
     // a finger anywhere. The picture is a moment old when it comes, and that moment counts for you. -> how well, or null
+    touch: touched,   // the heart feels every finger
     // what a tap would be now: 'good', 'wrong' or null
     peek() { const pos = song?.pos() ?? null, r = playing ? tide.tap(cl(pos === null ? (performance.now() - last) / 1000 : pos - tide.now, 0, .1), true) : null; return r && (r.p === null ? 'wrong' : 'good'); },
     // V6.39.7: the sound of the heart belongs to the drums. Early: its first beat waits for the kick. Up to 30 ms late the ear still hears one sound. Later the

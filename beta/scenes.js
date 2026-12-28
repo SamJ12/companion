@@ -24,7 +24,7 @@ import { contact, makeBody } from './scene-contact.js?v=62821';
 import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';
 import { makeSong, kick } from './heart-song.js?v=6397';   // V6.39.5: the section's own song, from the grab to the end of Heartbeat
-import { makeHeartbeat } from './heartbeat.js?v=63910';   // V6.37.0: what comes when your eyes open again
+import { makeHeartbeat } from './heartbeat.js?v=63911';   // V6.37.0: what comes when your eyes open again
 export const SHUT = { crouch: .5, stop: .5, ms: 800 };   // seconds of the climb at which the lids start; without it, seconds before she stands still; how long they take
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
@@ -289,8 +289,12 @@ export function mount(A, room) {
   function stage() {
     if (ui) return; ui = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fp', hidden: true })); ui.innerHTML = '<div class="lid t"></div><div class="lid b"></div><div class="black"></div><button type="button" class="x">Close</button><div class="end"><button type="button" class="again">Again</button><button type="button" class="done">Done</button></div>';
     ui.querySelector('.x').onclick = ui.querySelector('.done').onclick = () => close(); ui.querySelector('.again').onclick = again;
-    ui.addEventListener('pointerdown', e => { if (!S || S.off || S.leaving || e.target.closest('button')) return; if (S.game?.touch(e.pointerId, e.clientX, e.clientY) || head.down(e.pointerId, e.clientX, e.clientY)) try { ui.setPointerCapture(e.pointerId); } catch { } });
-    ui.addEventListener('pointermove', e => head.move(e.pointerId, e.clientX, e.clientY)); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(k, e => head.up(e.pointerId)); addEventListener('blur', () => head.up());
+    // V6.39.11: every finger that is not on the head, an arm or a leg can turn your view, wherever it is. The first one that really moves has it, so a
+    // thumb that taps the heart, or rests there, no longer keeps the other hand from looking around
+    const free = new Map(); let looks = false;
+    ui.addEventListener('pointerdown', e => { if (!S || S.off || S.leaving || e.target.closest('button')) return; if (!S.game?.touch(e.pointerId, e.clientX, e.clientY)) { free.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (head.down(e.pointerId, e.clientX, e.clientY)) looks = false; } try { ui.setPointerCapture(e.pointerId); } catch { } });
+    ui.addEventListener('pointermove', e => { const f = free.get(e.pointerId); if (f && !looks && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 4) { if (head.state.id !== e.pointerId) { head.up(); head.down(e.pointerId, f.x, f.y); } looks = true; } head.move(e.pointerId, e.clientX, e.clientY); });
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(k, e => { free.delete(e.pointerId); if (head.state.id === e.pointerId) { looks = false; head.up(e.pointerId); } }); addEventListener('blur', () => { free.clear(); looks = false; }); addEventListener('blur', () => head.up());
   }
   function rewind() { S.t = 0; openEyes(); S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = S.foot = S.body = S.lay = null; if (lying) lying.visible = false; ui.classList.remove('over'); }
   async function again() { if (!S || S.busy) return; const me = S; if (S.game) { S.busy = true; await black(1, 260); if (S === me) { openEyes(); heart(true); } return; } S.busy = true; await black(1, 260); if (S !== me) return; back(); rewind(); await wait(450); if (S !== me) return; S.busy = false; S.run = true; black(0, 900); }

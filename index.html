@@ -10,7 +10,8 @@ html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif;display:grid;grid-template:"view" minmax(0,52fr) "bar" auto "list" minmax(0,48fr)/minmax(0,1fr);height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 #view{grid-area:view;position:relative;min-height:0;overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#title{position:absolute;left:14px;top:10px;right:14px;pointer-events:none;font-weight:600;overflow-wrap:anywhere}
+#fbx{position:absolute;right:12px;top:10px;color:var(--acc)}
+#title{position:absolute;left:14px;top:10px;right:130px;pointer-events:none;font-weight:600;overflow-wrap:anywhere}
 #title small{display:block;color:var(--dim);font-weight:400;font-size:13px}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:var(--bg)}
 #empty p{margin:0;color:var(--dim);max-width:34ch}
@@ -38,8 +39,8 @@ svg{width:20px;height:20px;fill:currentColor}
 [hidden]{display:none!important}
 @media(min-width:800px){body{grid-template:"list view" minmax(0,1fr) "list bar" auto/340px minmax(0,1fr)}#list{border-right:1px solid var(--line)}}
 </style></head><body>
-<div id="view"><canvas id="c" aria-label="Animation preview"></canvas><div id="title"></div>
-<div id="empty"><h1>HKX Animation Viewer</h1><p>Open a zip of Fallout 4 .hkx files to list and preview every animation. Files stay on your device.</p>
+<div id="view"><canvas id="c" aria-label="Animation preview"></canvas><div id="title"></div><button id="fbx" hidden>Save FBX</button>
+<div id="empty"><h1>HKX Animation Viewer</h1><p>Open a zip of Fallout 4 .hkx files to list and preview every animation, and save any of them as FBX. Files stay on your device.</p>
 <label class="btn main">Open zip<input type="file" class="f" accept=".zip,.hkx,application/zip,application/octet-stream" multiple></label></div></div>
 <div id="bar"><button id="prev" aria-label="Previous animation"><svg viewBox="0 0 20 20"><path d="M4 4h2v12H4zM16 4v12L7 10z"/></svg></button><button id="play" aria-label="Play or pause"><svg viewBox="0 0 20 20"><path id="pi" d="M5 3l12 7-12 7z"/></svg></button><button id="next" aria-label="Next animation"><svg viewBox="0 0 20 20"><path d="M14 4h2v12h-2zM4 4l9 6-9 6z"/></svg></button>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position"><span id="time">0.0 / 0.0 s</span><button id="speed" aria-label="Playback speed">1x</button></div>
@@ -191,6 +192,96 @@ svg{width:20px;height:20px;fill:currentColor}
   if (typeof module !== 'undefined') module.exports = api; else root.HKX = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script>// Binary FBX 7.4 writer: one skeleton and one baked animation, Y up, centimetres, facing +Z.
+(function (root) {
+  'use strict';
+  const I = v => ['I', v], L = v => ['L', v], D = v => ['D', v], S = v => ['S', v], C = v => ['C', v];
+  const n = (name, props, ...kids) => ({ name, props: props || [], kids });
+  const P = (name, type, label, flag, ...v) => n('P', [S(name), S(type), S(label), S(flag), ...v]);
+  class W {
+    constructor() { this.b = new Uint8Array(1 << 20); this.v = new DataView(this.b.buffer); this.p = 0; }
+    need(k) { if (this.p + k <= this.b.length) return; let l = this.b.length * 2; while (l < this.p + k) l *= 2; const b = new Uint8Array(l); b.set(this.b); this.b = b; this.v = new DataView(b.buffer); }
+    u8(x) { this.need(1); this.b[this.p++] = x; } u32(x) { this.need(4); this.v.setUint32(this.p, x, true); this.p += 4; }
+    i64(x) { this.need(8); this.v.setBigInt64(this.p, BigInt(x), true); this.p += 8; }
+    f32(x) { this.need(4); this.v.setFloat32(this.p, x, true); this.p += 4; } f64(x) { this.need(8); this.v.setFloat64(this.p, x, true); this.p += 8; }
+    raw(a) { this.need(a.length); this.b.set(a, this.p); this.p += a.length; }
+  }
+  const enc = s => new TextEncoder().encode(s);
+  function prop(w, [t, v]) {
+    w.u8(t.charCodeAt(0));
+    if (t === 'I') w.u32(v >>> 0); else if (t === 'L') w.i64(v); else if (t === 'D') w.f64(v); else if (t === 'C') w.u8(v ? 1 : 0);
+    else if (t === 'S' || t === 'R') { const b = typeof v === 'string' ? enc(v) : v; w.u32(b.length); w.raw(b); }
+    else { const s = t === 'l' ? 8 : 4; w.u32(v.length); w.u32(0); w.u32(v.length * s); for (const x of v) t === 'l' ? w.i64(x) : t === 'f' ? w.f32(x) : w.u32(x >>> 0); }
+  }
+  function node(w, x) {
+    const h = w.p; w.u32(0); w.u32(x.props.length); w.u32(0); const nm = enc(x.name); w.u8(nm.length); w.raw(nm);
+    const a = w.p; x.props.forEach(p => prop(w, p)); w.v.setUint32(h + 8, w.p - a, true);
+    if (x.kids.length || !x.props.length) { x.kids.forEach(k => node(w, k)); w.raw(new Uint8Array(13)); }
+    w.v.setUint32(h, w.p, true);
+  }
+  const HEX = s => Uint8Array.from(s.match(/../g).map(x => parseInt(x, 16)));
+  function euler(q) { // degrees, FBX order XYZ (X applied first)
+    const [x, y, z, w] = q, s = Math.max(-1, Math.min(1, 2 * (w * y - x * z)));
+    let a, b = Math.asin(s), c;
+    if (Math.abs(s) < 0.9999999) { a = Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)); c = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)); }
+    else { a = Math.atan2(-2 * (y * z - w * x), 1 - 2 * (x * x + z * z)); c = 0; }
+    return [a, b, c].map(r => r * 180 / Math.PI);
+  }
+  const near = (v, p) => v + 360 * Math.round((p - v) / 360);
+  function follow(e, p) { // the same rotation, written closest to the frame before
+    const a = e.map((v, i) => near(v, p[i])), b = [e[0] + 180, 180 - e[1], e[2] + 180].map((v, i) => near(v, p[i]));
+    const d = q => q.reduce((s, v, i) => s + Math.abs(v - p[i]), 0); return d(b) < d(a) - 1e-6 ? b : a;
+  }
+  // bones: [{name,parent}] parents first; frames[f][bone] = {t,r,s}; rest[bone] the same, optional
+  function writeFbx({ name, bones, frames, frameDuration, rest }) {
+    const K = 46186158000, F = frames.length, times = frames.map((_, f) => Math.round(f * frameDuration * K)), end = times[F - 1];
+    let id = 1000000; const nid = () => ++id, obj = [], con = [], cn = (k, a, b, p) => con.push(n('C', p ? [S(k), L(a), L(b), S(p)] : [S(k), L(a), L(b)]));
+    const nm = (a, b) => S(a + '\0\x01' + b), t70 = (...k) => n('Properties70', [], ...k);
+    const stack = nid(), layer = nid(), count = { Model: 0, NodeAttribute: 0, AnimationCurveNode: 0, AnimationCurve: 0 };
+    const tk = t => P(t[0], 'KTime', 'Time', '', L(t[1]));
+    obj.push(n('AnimationStack', [L(stack), nm(name, 'AnimStack'), S('')], t70(tk(['LocalStart', 0]), tk(['LocalStop', end]), tk(['ReferenceStart', 0]), tk(['ReferenceStop', end]))));
+    obj.push(n('AnimationLayer', [L(layer), nm('BaseLayer', 'AnimLayer'), S('')])); cn('OO', layer, stack);
+    const ids = bones.map(nid);
+    bones.forEach((b, i) => {
+      const at = nid(), r0 = rest ? rest[i] : frames[0][i], e0 = euler(r0.r);
+      obj.push(n('NodeAttribute', [L(at), nm(b.name, 'NodeAttribute'), S('LimbNode')], n('TypeFlags', [S('Skeleton')]), t70(P('Size', 'double', 'Number', '', D(3)))));
+      const v3 = (k, v) => P(k, k, '', 'A', D(v[0]), D(v[1]), D(v[2]));
+      obj.push(n('Model', [L(ids[i]), nm(b.name, 'Model'), S('LimbNode')], n('Version', [I(232)]), t70(P('RotationActive', 'bool', '', '', I(1)), P('InheritType', 'enum', '', '', I(1)), v3('Lcl Translation', r0.t), v3('Lcl Rotation', e0), v3('Lcl Scaling', r0.s)), n('Shading', [C(true)]), n('Culling', [S('CullingOff')])));
+      cn('OO', at, ids[i]); cn('OO', ids[i], b.parent < 0 ? 0 : ids[b.parent]); count.Model++; count.NodeAttribute++;
+      let p = e0; const rot = frames.map(f => p = follow(euler(f[i].r), p));
+      for (const [prop_, short, vals, base] of [['Lcl Translation', 'T', frames.map(f => f[i].t), r0.t], ['Lcl Rotation', 'R', rot, e0], ['Lcl Scaling', 'S', frames.map(f => f[i].s), r0.s]]) {
+        if (vals.every(v => v.every((x, k) => Math.abs(x - base[k]) < 1e-5)) && short === 'S') continue;
+        const c = nid(); count.AnimationCurveNode++;
+        obj.push(n('AnimationCurveNode', [L(c), nm(short, 'AnimCurveNode'), S('')], t70(...['X', 'Y', 'Z'].map((a, k) => P('d|' + a, 'Number', '', 'A', D(vals[0][k]))))));
+        cn('OO', c, layer); cn('OP', c, ids[i], prop_);
+        for (let k = 0; k < 3; k++) {
+          let keep = times.map((_, f) => f); const v0 = vals[0][k]; if (vals.every(v => Math.abs(v[k] - v0) < 1e-6)) keep = F > 1 ? [0, F - 1] : [0];
+          const u = nid(); count.AnimationCurve++;
+          obj.push(n('AnimationCurve', [L(u), nm('', 'AnimCurve'), S('')], n('Default', [D(v0)]), n('KeyVer', [I(4008)]), n('KeyTime', [['l', keep.map(f => times[f])]]), n('KeyValueFloat', [['f', keep.map(f => vals[f][k])]]), n('KeyAttrFlags', [['i', [24836]]]), n('KeyAttrDataFloat', [['f', [0, 0, 9.419963346924634e-30, 0]]]), n('KeyAttrRefCount', [['i', [keep.length]]])));
+          cn('OP', u, c, 'd|' + 'XYZ'[k]);
+        }
+      }
+    });
+    const pi = (k, v) => P(k, 'int', 'Integer', '', I(v)), ot = (k, c) => n('ObjectType', [S(k)], n('Count', [I(c)]));
+    const d = new Date(), stamp = n('CreationTimeStamp', [], ...[['Version', 1000], ['Year', d.getFullYear()], ['Month', d.getMonth() + 1], ['Day', d.getDate()], ['Hour', d.getHours()], ['Minute', d.getMinutes()], ['Second', d.getSeconds()], ['Millisecond', 0]].map(([k, v]) => n(k, [I(v)])));
+    const top = [
+      n('FBXHeaderExtension', [], n('FBXHeaderVersion', [I(1003)]), n('FBXVersion', [I(7400)]), n('EncryptionType', [I(0)]), stamp, n('Creator', [S('HKX Animation Viewer')])),
+      n('FileId', [['R', HEX('28b32aebb624ccc2bfc8b02aa92bfcf1')]]), n('CreationTime', [S('1970-01-01 10:00:00:000')]), n('Creator', [S('HKX Animation Viewer')]),
+      n('GlobalSettings', [], n('Version', [I(1000)]), t70(pi('UpAxis', 1), pi('UpAxisSign', 1), pi('FrontAxis', 2), pi('FrontAxisSign', 1), pi('CoordAxis', 0), pi('CoordAxisSign', 1), pi('OriginalUpAxis', -1), pi('OriginalUpAxisSign', 1), P('UnitScaleFactor', 'double', 'Number', '', D(1)), P('OriginalUnitScaleFactor', 'double', 'Number', '', D(1)), P('TimeMode', 'enum', '', '', I(6)), tk(['TimeSpanStart', 0]), tk(['TimeSpanStop', end]), P('CustomFrameRate', 'double', 'Number', '', D(-1)))),
+      n('Documents', [], n('Count', [I(1)]), n('Document', [L(nid()), S('Scene'), S('Scene')], t70(P('SourceObject', 'object', '', ''), P('ActiveAnimStackName', 'KString', '', '', S(name))), n('RootNode', [L(0)]))),
+      n('References', []),
+      n('Definitions', [], n('Version', [I(100)]), n('Count', [I(3 + Object.values(count).reduce((a, b) => a + b))]), ot('GlobalSettings', 1), ot('AnimationStack', 1), ot('AnimationLayer', 1), ...Object.entries(count).map(([k, c]) => ot(k, c))),
+      n('Objects', [], ...obj), n('Connections', [], ...con),
+      n('Takes', [], n('Current', [S(name)]), n('Take', [S(name)], n('FileName', [S(name + '.tak')]), n('LocalTime', [L(0), L(end)]), n('ReferenceTime', [L(0), L(end)])))
+    ];
+    const w = new W(); w.raw(enc('Kaydara FBX Binary  \0')); w.raw([0x1a, 0]); w.u32(7400);
+    top.forEach(x => node(w, x)); w.raw(new Uint8Array(13));
+    w.raw(HEX('fabcab09d0c8d466b176fb831cf7267e')); w.raw(new Uint8Array(4)); w.raw(new Uint8Array(16 - w.p % 16)); w.u32(7400); w.raw(new Uint8Array(120)); w.raw(HEX('f85a8c6adef5d97eece90ce3758f290b'));
+    return w.b.slice(0, w.p);
+  }
+  const api = { writeFbx }; if (typeof module !== 'undefined') module.exports = api; else root.FBX = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <script>
 'use strict';
 const $=i=>document.getElementById(i), cv=$('c'), g=cv.getContext('2d');
@@ -253,14 +344,18 @@ function human(n,rh,toe,lf,rf){
   const R={2:0,3:7,4:7,5:5,[toe]:4,6:7,7:7,8:5,[toe+1]:4,9:9,10:10,11:11,12:6,13:5,14:6,15:5,16:4.2,17:3.6,18:3.2,19:3,20:6,21:5,22:4.2,23:3.6,24:3.2,[rh]:3};
   for(let k=0;k<15;k++){R[lf+k]=1.2;R[rf+k]=1.2}
   const L=new Set([3,4,5,toe,14,15,16,17,18,19]);for(let k=0;k<15;k++)L.add(lf+k);
-  return {P,R,L,head:[13,[7,2,0],8.5]};
+  const N=[];['Root','COM','Pelvis','LLeg_Thigh','LLeg_Calf','LLeg_Foot','RLeg_Thigh','RLeg_Calf','RLeg_Foot','SPINE1','SPINE2','Chest','Neck','Head','LArm_Collarbone','LArm_UpperArm','LArm_ForeArm1','LArm_ForeArm2','LArm_ForeArm3','LArm_Hand','RArm_Collarbone','RArm_UpperArm','RArm_ForeArm1','RArm_ForeArm2','RArm_ForeArm3'].forEach((x,i)=>N[i]=x);
+  N[rh]='RArm_Hand';N[toe]='LLeg_Toe1';N[toe+1]='RLeg_Toe1';for(let k=0;k<15;k++){const f='Arm_Finger'+(1+(k/3|0))+(1+k%3);N[lf+k]='L'+f;N[rf+k]='R'+f}
+  return {P,R,L,N,head:[13,[7,2,0],8.5]};
 }
 function dog(){
   const P=Array(65).fill(-1),R={},L=new Set();chain(P,0,1,2);chain(P,1,5,6,7,8,9,10);
   chain(P,2,11,12,13,14);chain(P,2,15,16,17,18);chain(P,7,19,20,21,22,23);chain(P,7,24,25,26,27,28);chain(P,2,29,30,31,32,33);
   Object.assign(R,{5:8,6:9,7:10,8:8,9:7,10:6,29:3,30:2.5,31:2.2,32:2,33:1.5});
   [11,15].forEach(b=>[6,5,3.5,2.5].forEach((r,i)=>R[b+i]=r));[19,24].forEach(b=>[6,5,4,3,2.5].forEach((r,i)=>R[b+i]=r));
-  [11,12,13,14,19,20,21,22,23].forEach(i=>L.add(i));return {P,R,L,head:[10,[8,0,0],6]};
+  [11,12,13,14,19,20,21,22,23].forEach(i=>L.add(i));
+  const N=['Root','COM','Pelvis'];[[5,'Spine1','Spine2','Chest','Neck1','Neck2','Head'],[11,'LLeg_Thigh','LLeg_Calf','LLeg_Foot','LLeg_Toe'],[15,'RLeg_Thigh','RLeg_Calf','RLeg_Foot','RLeg_Toe'],[19,'LArm_Collarbone','LArm_UpperArm','LArm_ForeArm','LArm_Hand','LArm_Finger'],[24,'RArm_Collarbone','RArm_UpperArm','RArm_ForeArm','RArm_Hand','RArm_Finger'],[29,'Tail1','Tail2','Tail3','Tail4','Tail5']].forEach(([a,...l])=>l.forEach((x,i)=>N[a+i]=x));
+  return {P,R,L,N,head:[10,[8,0,0],6]};
 }
 const RIGS={95:human(95,26,46,48,63),93:human(93,25,45,47,62),65:dog()};
 const HELP=/weapon|camera|cam_|animobject|pipboy|helper|target|_ik|ik_|attach|look|twist|skin/i;
@@ -269,9 +364,9 @@ function rigFor(x,a,map){
   const top=x.name.split('/'),near=s=>{const q=s.file.split('/');let n=0;while(q[n]===top[n]&&n<q.length)n++;return n};
   const s=fit.sort((p,q)=>near(q)-near(p))[0],std=!map.length&&RIGS[a.tracks];
   if(!s)return std||null;
-  if(std)return {...std,P:s.parents};
+  if(std)return {...std,P:s.parents,N:s.names,ref:s.ref,full:true};
   const R={},L=new Set();s.names.forEach((n,i)=>{const p=s.parents[i];if(p>0&&!HELP.test(n)){const l=Math.hypot(...(s.ref[i]?s.ref[i].t:[0,0,0]));R[i]=Math.max(1,Math.min(8,l*.18))}if(/^l(eft)?[_A-Z]/.test(n)||/^L/.test(n)&&/arm|leg|hand/i.test(n))L.add(i)});
-  return {P:s.parents,R,L,ref:s.ref};
+  return {P:s.parents,R,L,N:s.names,ref:s.ref,full:true};
 }
 const rot=(q,v)=>{const[x,y,z,w]=q,a=2*(y*v[2]-z*v[1]),b=2*(z*v[0]-x*v[2]),c=2*(x*v[1]-y*v[0]);return[v[0]+w*a+y*c-z*b,v[1]+w*b+z*a-x*c,v[2]+w*c+x*b-y*a]};
 const mul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
@@ -294,6 +389,25 @@ function build(x,r){
   }
   return {F,M,N,pos,segs,head:rig.head?rig.head[2]:0,dur:a.duration,c:lo.map((l,k)=>(l+hi[k])/2),size:Math.max(40,Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]))};
 }
+// ---- FBX: every bone whose place in the body is known, baked frame by frame
+const UP=[0,Math.SQRT1_2,Math.SQRT1_2,0],CM=1.42875;
+function toFbx(x,r){
+  const a=r.animations[0],map=r.binding?r.binding.trackToBone:[],rig=rigFor(x,a,map);if(!rig)throw Error('This body type needs its skeleton.hkx.');
+  const order=[],at=new Map(),visit=i=>{if(at.has(i))return;if(rig.P[i]>=0)visit(rig.P[i]);at.set(i,order.length);order.push(i)};
+  rig.P.forEach((p,i)=>{if(rig.full||rig.N[i])visit(i)});
+  const used=new Set(),bones=order.map(i=>{let n=rig.N[i]||'Bone_'+i;while(used.has(n))n+='_'+i;used.add(n);return{name:n,parent:rig.P[i]<0?-1:at.get(rig.P[i])}});
+  const id={t:[0,0,0],r:[0,0,0,1],s:[1,1,1]},fix=(l,i)=>{let t=l.t.map(v=>v*CM),q=l.r;if(rig.P[i]<0){t=rot(UP,t);q=mul(UP,q)}return{t,r:q,s:l.s}};
+  const t2b=new Map();for(let i=0;i<a.tracks;i++)t2b.set(map.length?map[i]:i,i);
+  const refOf=i=>rig.ref&&rig.ref[i]||id,frames=[];
+  for(let f=0;f<Math.max(1,a.frames);f++){const S=HKX.sample(a,f*a.frameDuration);frames.push(order.map(i=>fix(t2b.has(i)?S[t2b.get(i)]:refOf(i),i)))}
+  return FBX.writeFbx({name:x.label,bones,frames,frameDuration:a.frameDuration,rest:rig.ref&&rig.ref.length?order.map(i=>fix(refOf(i),i)):null});
+}
+async function saveFbx(){
+  const x=cur,b=$('fbx');if(!x||b.disabled)return;b.disabled=true;b.textContent='Working...';await new Promise(r=>setTimeout(r,30));
+  try{const u=URL.createObjectURL(new Blob([toFbx(x,await load(x))],{type:'application/octet-stream'})),l=document.createElement('a');l.href=u;l.download=x.label+'.fbx';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);$('msg').textContent=''}
+  catch(e){$('msg').textContent='FBX not saved: '+e.message}
+  b.disabled=false;b.textContent='Save FBX';
+}
 async function select(x){
   cur=x;if(x.row){document.querySelectorAll('.row[aria-current]').forEach(e=>e.removeAttribute('aria-current'));x.row.setAttribute('aria-current','true');x.row.scrollIntoView({block:'nearest'})}
   let n='';clip=null;
@@ -301,7 +415,7 @@ async function select(x){
     if(clip){cam.c=clip.c;cam.dist=clip.size*2.1;n=r.animations[0].tracks+' bones, '+clip.F+' frames'}
     else n='This body type needs its skeleton.hkx. Open it with the Open button.'}
   catch(e){if(cur!==x)return;n=e.message}
-  $('title').textContent=x.label;const s=document.createElement('small');s.textContent=n;$('title').append(s);dirty=true;
+  $('fbx').hidden=!clip;$('title').textContent=x.label;const s=document.createElement('small');s.textContent=n;$('title').append(s);dirty=true;
 }
 function list(){
   const q=$('q').value.trim().toLowerCase(),box=$('rows');box.textContent='';let dir=null;const fr=document.createDocumentFragment();
@@ -346,7 +460,7 @@ const zoom=k=>{cam.dist=Math.max(40,Math.min(2500,cam.dist*k));dirty=true};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012))},{passive:false});
 document.querySelectorAll('.f').forEach(f=>f.onchange=()=>{openFiles(f.files);f.value=''});
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openFiles(e.dataTransfer.files)});
-$('q').oninput=list;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('play').onclick=()=>setPlay(!playing);
+$('q').oninput=list;$('fbx').onclick=saveFbx;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('play').onclick=()=>setPlay(!playing);
 $('seek').oninput=()=>{if(clip){setPlay(false);time=$('seek').value/1000*clip.dur;dirty=true}};
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:speed===.25?2:1;$('speed').textContent=speed+'x'};
 setPlay(true);requestAnimationFrame(loop);

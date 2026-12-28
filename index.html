@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>HKX Animation Viewer V1.6</title>
+<title>HKX Animation Viewer V1.7</title>
 <style>
 :root{color-scheme:dark;--bg:#14171a;--panel:#1c2125;--line:#2c3338;--ink:#eef1ee;--dim:#98a39f;--acc:#f0b35a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -43,7 +43,7 @@ svg{width:20px;height:20px;fill:currentColor}
 @media(min-width:800px){body{grid-template:"list view" minmax(0,1fr) "list bar" auto/340px minmax(0,1fr)}#list{border-right:1px solid var(--line)}}
 </style></head><body>
 <div id="view"><canvas id="c" aria-label="Animation preview"></canvas><div id="title"></div><button id="fbx" hidden>Save FBX</button><button id="kind" hidden></button>
-<div id="ver">V1.6 Feet Fixed</div>
+<div id="ver">V1.7 No Jitter</div>
 <div id="empty" class="wait"><h1>HKX Animation Viewer</h1><p>Open a zip of Fallout 4 .hkx files to list and preview every animation, and save any of them as FBX. Files stay on your device.</p>
 <label class="btn main">Open zip<input type="file" class="f" accept=".zip,.hkx,application/zip,application/octet-stream" multiple></label></div></div>
 <div id="bar"><button id="prev" aria-label="Previous animation"><svg viewBox="0 0 20 20"><path d="M4 4h2v12H4zM16 4v12L7 10z"/></svg></button><button id="play" aria-label="Play or pause"><svg viewBox="0 0 20 20"><path id="pi" d="M5 3l12 7-12 7z"/></svg></button><button id="next" aria-label="Next animation"><svg viewBox="0 0 20 20"><path d="M14 4h2v12h-2zM4 4l9 6-9 6z"/></svg></button>
@@ -256,7 +256,7 @@ svg{width:20px;height:20px;fill:currentColor}
     const d = q => q.reduce((s, v, i) => s + Math.abs(v - p[i]), 0); return d(b) < d(a) - 1e-6 ? b : a;
   }
   // bones: [{name,parent}] parents first; frames[f][bone] = {t,r,s}; rest[bone] the same, optional
-  function writeFbx({ name, bones, frames, frameDuration, rest, still, fine }) { // still: leave out places that never change, as Mixamo does
+  function writeFbx({ name, bones, frames, frameDuration, rest, still, fine, even }) { // still: leave out places that never change, as Mixamo does
     const K = 46186158000, F = frames.length, times = frames.map((_, f) => Math.round(f * frameDuration * K)), end = times[F - 1];
     let id = 1000000; const nid = () => ++id, obj = [], con = [], cn = (k, a, b, p) => con.push(n('C', p ? [S(k), L(a), L(b), S(p)] : [S(k), L(a), L(b)]));
     const nm = (a, b) => S(a + '\0\x01' + b), t70 = (...k) => n('Properties70', [], ...k);
@@ -279,7 +279,7 @@ svg{width:20px;height:20px;fill:currentColor}
         obj.push(n('AnimationCurveNode', [L(c), nm(short, 'AnimCurveNode'), S('')], t70(...['X', 'Y', 'Z'].map((a, k) => P('d|' + a, 'Number', '', 'A', D(vals[0][k]))))));
         cn('OO', c, layer); cn('OP', c, ids[i], prop_);
         for (let k = 0; k < 3; k++) {
-          let keep = when.map((_, f) => f); const v0 = vals[0][k]; if (vals.every(v => Math.abs(v[k] - v0) < 1e-6)) keep = F > 1 ? [0, F - 1] : [0];
+          let keep = when.map((_, f) => f); const v0 = vals[0][k]; if (vals.every(v => even ? v.every((x, j) => Math.abs(x - vals[0][j]) < 1e-6) : Math.abs(v[k] - v0) < 1e-6)) keep = F > 1 ? [0, F - 1] : [0];
           const u = nid(); count.AnimationCurve++;
           obj.push(n('AnimationCurve', [L(u), nm('', 'AnimCurve'), S('')], n('Default', [D(v0)]), n('KeyVer', [I(4008)]), n('KeyTime', [['l', keep.map(f => when[f])]]), n('KeyValueFloat', [['f', keep.map(f => vals[f][k])]]), n('KeyAttrFlags', [['i', [24836]]]), n('KeyAttrDataFloat', [['f', [0, 0, 9.419963346924634e-30, 0]]]), n('KeyAttrRefCount', [['i', [keep.length]]])));
           cn('OP', u, c, 'd|' + 'XYZ'[k]);
@@ -445,7 +445,7 @@ function toFbx(x,r,kind=1){
   const t2b=new Map();for(let i=0;i<a.tracks;i++)t2b.set(map.length?map[i]:i,i);
   const refOf=i=>rig.ref&&rig.ref[i]||id,frames=[];
   for(let f=0;f<Math.max(1,a.frames);f++){const S=HKX.sample(a,f*a.frameDuration);frames.push(order.map(i=>fix(t2b.has(i)?S[t2b.get(i)]:refOf(i),i)))}
-  return FBX.writeFbx({name:x.label,bones,frames,frameDuration:a.frameDuration,rest:rig.ref&&rig.ref.length?order.map(i=>fix(refOf(i),i)):null});
+  return FBX.writeFbx({name:x.label,bones,frames,frameDuration:a.frameDuration,rest:rig.ref&&rig.ref.length?order.map(i=>fix(refOf(i),i)):null,even:kind>6});
 }
 // ---- People are saved the way Mixamo saves them, because that is what FBX previews and characters expect: Mixamo's bone names, standing in
 // a T-pose facing +Z, every bone in line with the world while at rest, and only the hips change place. Animals keep their own bones (toFbx).
@@ -468,8 +468,10 @@ for(const [S,s] of [['Left','l'],['Right','r']]){
 //      Extra keys go in wherever blending the three angles between two frames would leave the true turn; many programs blend them that way.
 //   5  as 4, and with the travel, which the preview doesn't show: how far he goes and turns lies in a part of its own in Fallout's files. Left out, he steps and turns on one spot and his feet slide.
 //   6  as 5, and a foot that stands on the ground stays on that spot (settle) until it is lifted; hips and knees follow it. Small shakes are smoothed as in 3.
-const KINDS=[[1,'V1 Original'],[2,'V2 Aligned'],[3,'V3 Smooth'],[4,'V4 Same as preview'],[5,'V5 With travel'],[6,'V6 Feet fixed']];
-let kind=6;try{kind=KINDS.some(k=>k[0]===+localStorage.hkxExport6)?+localStorage.hkxExport6:6}catch(e){} // a new version is chosen for you once
+//   7  as 6, and X, Y and Z of a bone always get the same number of keys. three.js reads the three together: with two keys on a still axis it
+//      dropped the rest of the turn, so the hips froze while the back and legs went on balancing them, and everything shook.
+const KINDS=[[1,'V1 Original'],[2,'V2 Aligned'],[3,'V3 Smooth'],[4,'V4 Same as preview'],[5,'V5 With travel'],[6,'V6 Feet fixed'],[7,'V7 No jitter']];
+let kind=7;try{kind=KINDS.some(k=>k[0]===+localStorage.hkxExport7)?+localStorage.hkxExport7:7}catch(e){} // a new version is chosen for you once
 const conj=q=>[-q[0],-q[1],-q[2],q[3]],unit=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l)},sub=(a,b)=>a.map((v,k)=>v-b[k]);
 const arc=(a,b)=>unit([a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0],1+a[0]*b[0]+a[1]*b[1]+a[2]*b[2]]); // shortest turn from a to b
 // turn lay so that v (seen after lay) lies along want, only around axis; a skeleton built quite differently is left alone
@@ -624,7 +626,7 @@ function toMixamo(x,a,map,rig,kind,travel){
     for(let f=0;f<count;f++){g=twist(mul(conj(D[A][f]),D[H][f]),ax,g);D[A][f]=unit(mul(D[A][f],around(ax,g/2)))}}
   if(pad){hip=hip.slice(pad,pad+real);D.forEach((d,k)=>D[k]=d.slice(pad,pad+real))}
   const frames=hip.map((t,f)=>bones.map((b,k)=>k>=list.length?rest[k]:b.parent<0?{t,r:D[k][f],s:none.s}:{t:rest[k].t,r:unit(mul(conj(D[b.parent][f]),D[k][f])),s:none.s}));
-  return FBX.writeFbx({name:'mixamo.com',bones,frames,frameDuration:a.frameDuration,rest,still:true,fine:kind>3}); // Mixamo's own name for a take: some previews look for it
+  return FBX.writeFbx({name:'mixamo.com',bones,frames,frameDuration:a.frameDuration,rest,still:true,fine:kind>3,even:kind>6}); // Mixamo's own name for a take: some previews look for it
 }
 async function saveFbx(){
   const x=cur,b=$('fbx');if(!x||b.disabled)return;b.disabled=true;b.textContent='Working...';await new Promise(r=>setTimeout(r,30));
@@ -685,7 +687,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012)
 document.querySelectorAll('.f').forEach(f=>f.onchange=()=>{openFiles(f.files);f.value=''});
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openFiles(e.dataTransfer.files)});
 $('q').oninput=list;$('fbx').onclick=saveFbx;const showKind=()=>$('kind').textContent='Export: '+KINDS.find(k=>k[0]===kind)[1];showKind();
-$('kind').onclick=()=>{kind=KINDS[(KINDS.findIndex(k=>k[0]===kind)+1)%KINDS.length][0];try{localStorage.hkxExport6=kind}catch(e){}showKind()};
+$('kind').onclick=()=>{kind=KINDS[(KINDS.findIndex(k=>k[0]===kind)+1)%KINDS.length][0];try{localStorage.hkxExport7=kind}catch(e){}showKind()};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('play').onclick=()=>setPlay(!playing);
 $('seek').oninput=()=>{if(clip){setPlay(false);time=$('seek').value/1000*clip.dur;dirty=true}};
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:speed===.25?2:1;$('speed').textContent=speed+'x'};

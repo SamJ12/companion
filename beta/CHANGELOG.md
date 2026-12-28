@@ -6,6 +6,16 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.36.1 · Body Studio Fast
+- Fixed: the app became very slow with a changed body. The page measured her and mixed the shapes itself, in script, and did it all again at every start.
+- Now a second processor core does it, in compiled code. The page only copies the finished points. Measuring a character of 60,000 points went from seconds to a quarter of a second here, one mix takes 2 ms, and the page doesn't wait for either.
+- The finished body is saved. At the next start she simply has it, at once, with nothing to calculate. A few seconds after the studio closes, the worker ends and its memory is free again.
+- Only the part of her that can change goes to the graphics chip again. Dials and camera make nothing new in every picture.
+- Same bodies as before: compared point by point on two characters. Only the light on mixed shapes is slightly more exact.
+- The first start with a character shaped in V6.36.0 makes her body once more, in the background, and then keeps it.
+- Tried at phone speed in a browser with characters of 60,000 and 234,000 points, also without compiled code. Not on a phone.
+- Code: beta/body-studio.js, beta/body/worker.js, tools/body. Branch: beta-v6.36.1-body-studio-fast. To go back: V6.36.0.
+
 ## V6.36.0 · Body Studio (TEST)
 - New in the wardrobe, right under Jiggle physics: **Body Studio**. Shape her body while you look at her: nine dials (weight, muscle, hips, glutes, thighs, legs, calves, waist, bust) and seven looks, from Athletic to Squat season to Heavy. Her clothes move along.
 - She keeps most of the screen: one low card with a row of dials and a ruler to slide. Pick a dial and the camera glides to that part. One finger turns her all the way round, two fingers zoom and move, a double tap goes back to the start. Hold "Before" to see her as she was.

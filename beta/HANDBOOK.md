@@ -46,6 +46,7 @@ These run next to it, on their own:
 | Track, notes, flashes, combo and score of the dancing game | own processor core, painted by the graphics chip in about 5 calls | `note-core.js` (page), `note-core-worker.js`, `note-paint.js` |
 | Making a song ready | between her opening line and the first beat | `song-ready.js` |
 | Body Mass and Smart Jiggle, live | own core, compiled (WASM) | `body-core.js`, `dance-ahead-worker.js`, `src/flesh-kernel.js` |
+| Body Studio: measuring and shaping her | own core, compiled, only while she is being shaped | `body-studio.js`, `body/worker.js` |
 | Developing her pictures for the relationship page | own core, only while pictures are made | `cover-develop.js`, `cover-develop-worker.js` |
 | Preparing dances ahead | the same second core, in quiet moments | `dance-ahead.js` |
 | Song shelf movement | the phone's graphics part (compositor) | `dance-floor.js`, `fly()` |
@@ -150,7 +151,7 @@ Making it look plainer is not on the list.
 
 **FBX files** (`fbx-motion.js`, `src/fbxmotion`): `beta/fbx/worker.js` is a result too (`npm run build:fbx`). `retarget.js` turns any human skeleton into the format of `anims/*.json`; a file whose bones aren't found needs a word in `LIMBS`, `NOISE` or `NOT` there, and a line in `tests/fbxmotion.mjs`.
 
-**Body Studio** (`body-studio.js`, `body/fit.js`, `body/shapes.json`): changes the points of her meshes in place, never her skeleton. `fit()` measures her once in her rest pose, `layer()` prepares one shape, `mix()` adds them up. A new dial is an entry in `DIALS`, `PART` (its camera) and a shape in `shapes.json`. Body physics is still measured on her original shape.
+**Body Studio** (`body-studio.js`, `body/worker.js`, `tools/body/fit.c`): changes the points of her meshes in place, never her skeleton. The page must not calculate anything here: the worker measures her once in her rest pose and puts any mix of shapes on her, the page copies the finished points in one go. The finished body is kept in the database (`bodyshape_<character>`), so a start needs neither the worker nor any arithmetic, and the worker ends a few seconds after the studio closes. A new dial is an entry in `DIALS`, `PART` (its camera) and a shape in `body/shapes.json`. `body/kernel.js` and `kernel-plain.js` are results: change `fit.c`, run `node tools/body/build.mjs`, and raise `REV` in `body-studio.js` so kept bodies are made anew. Body physics is still measured on her original shape.
 
 **Holding her hand** (`hold-hands.js`): a layer after gestures and stance and before body contact, called from the engine through `window.__hold`. `feel()` is her character (how soon she holds back), the numbers in `work()` are her body. `undo()` runs before the mixer and puts back hips and fingers; the engine restores the other bones itself. A new thing that takes over her body must be known to `may()`. Toward her body the hand follows one fixed curve and stops at her middle (`path()`). Don't bring back body measuring or collision there: it glitched twice (V6.35.0, V6.34.1). While a hand is held `contact.js` leaves that arm alone. Her head is `hold-head.js`, added after the engine turned it to you. Pushing her torso is `hold-sway.js`: before the hand rule, feet planted, no steps.
 
@@ -207,6 +208,7 @@ One feature per release. If it turns out badly, it can be taken back without los
 | Took `will-change` off something that reaches above the start of a scrolling page (V6.23.0) | Safari cut it off when the page was pulled down; Chrome showed nothing wrong | It needs a layer of its own, always. Only his phone can show it |
 | Left `will-change` on hidden layers | Graphics memory for nothing | Only while they move |
 | Looked only at the picture for a stutter late in a song | It was also the sound: a live synthesizer, busiest in the last chorus | Count sound sources as well (`_danceGroups`), and play the whole song, with taps |
+| Measured her body on the page in small bites of 7 ms, again at every start (V6.36.0) | Bites follow each other without a gap: 1 to 16 pictures a second at phone speed, for as long as it took | A worker, compiled, and keep the finished result |
 | Looked at an old version from the cache | Hours lost | Change `?v=`, clear the cache |
 
 Add to this table when you learn something the hard way.

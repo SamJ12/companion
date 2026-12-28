@@ -1,12 +1,14 @@
 // V6.36.0 Body Studio (TEST): shape her body while you look at her. In the wardrobe, under Jiggle physics.
 // - She keeps the screen. One low card: a row of dials, and one ruler for the dial you picked. Pick a dial and the camera glides to that part;
 //   one finger turns her (all the way round), two fingers zoom and move, a double tap goes back. "Before" shows her as she was while you hold it.
-// - The shapes are those of real bodies (body/shapes.json, from the Anny model) and are fitted to each character once, in small bites (body/fit.js).
-//   After that a slider only adds prepared numbers up. Nothing of this runs in a picture unless a value is changing or the studio is open.
+// - The shapes are those of real bodies (body/shapes.json, from the Anny model). V6.36.1: she is measured and shaped on a second processor core, in
+//   compiled code (body/worker.js); the page only copies finished points. The finished body is kept in the database, so it is worked out once and never
+//   again. With her shape set and the studio closed nothing of this runs, and the worker is gone. (V6.36.0 did all of it on the page, at every start: slow.)
 // - Kept per character, and put back a moment after she is on stage. Same rule as the body physics: only for characters marked 18+, never Shibu.
 import { adult } from './hip-shape.js?v=62820';
 import { read, write } from './keep.js?v=61205';
-const V = '?v=6360', at = f => new URL('./body/' + f + V, import.meta.url).href, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+import { records } from './storage.js?v=535';
+const REV = 1 /* raise it when the arithmetic changes: kept bodies are made anew */, V = '?v=6361', at = f => new URL('./body/' + f + V, import.meta.url).href, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const DIALS = [['weight', 'Weight'], ['muscle', 'Muscle'], ['hips', 'Hips'], ['glutes', 'Glutes'], ['thighs', 'Thighs'], ['quads', 'Legs'], ['calves', 'Calves'], ['waist', 'Waist'], ['bust', 'Bust']];
 export const LOOKS = { Original: {}, Athletic: { weight: -.15, muscle: .6, glutes: .35, quads: .4, calves: .3, waist: -.25 }, 'Squat season': { weight: .05, muscle: .5, hips: .45, glutes: 1, thighs: .45, quads: .9, calves: .5, waist: -.4 }, Curvy: { weight: .3, hips: .75, glutes: .75, thighs: .55, waist: -.35, bust: .4 }, Strong: { weight: .3, muscle: 1, glutes: .4, quads: .7, calves: .6 }, Slim: { weight: -.55, muscle: .1, waist: -.2 }, Heavy: { weight: .95, muscle: -.2, hips: .3, thighs: .4 } };
 const lin = v => v < 0 ? [-v, 1 + v, 0] : [0, 1 - v, v], AX = ['min', 'average', 'max'];
@@ -16,49 +18,87 @@ export function amounts(v) {
   for (const [k] of DIALS.slice(2)) if (v[k]) o[k + (v[k] < 0 ? '-' : '+')] = Math.abs(v[k]); return o;
 }
 const zero = () => Object.fromEntries(DIALS.map(d => [d[0], 0])), id = () => { try { return window.__betaChar?.() || ''; } catch { return ''; } }, buzz = n => { try { navigator.vibrate?.(n); } catch { } };
-let data = null, F = null, vrm = null, who = '', val = zero(), now = zero(), hold = false, moving = false, making = null, pick = 'glutes', tab = 'looks', cam = null, card = null, seen = 0, failed = '';
+let vrm = null, who = '', val = zero(), now = zero(), hold = false, moving = false, pick = 'glutes', tab = 'looks', cam = null, card = null, seen = 0, failed = '', dirty = false;
 
-// ---------- her shape
-async function shapes() {
-  return data ||= (async () => {
-    const [m, B] = await Promise.all([import(at('fit.js')), fetch(at('shapes.json')).then(r => { if (!r.ok) throw Error('shapes ' + r.status); return r.json(); })]);
-    const bin = Uint8Array.from(atob(B.data), c => c.charCodeAt(0)), raw = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = B.n;
-    const get = name => { const i = B.names.indexOf(name), q = new Int16Array(raw, i * n * 6, n * 3), f = new Float32Array(n * 3), s = B.scale[i] / 10; for (let k = 0; k < n; k++) for (let a = 0; a < 3; a++) f[k * 3 + a] = q[a * n + k] * s; return f; };
-    const one = (name, k) => { const f = get(name), o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = f[i * 3 + k] * 10; return o; };
-    return { fit: m.fit, body: { n, neutral: get('base'), arm: one('arm', 0), head: one('arm', 1), ends: one('arm', 2), joints: B.joints, shape: get } };
-  })().catch(e => { data = null; throw e; });
+// ---------- her shape. The page only copies finished points; everything is worked out in body/worker.js, and the finished body is kept in the
+// database. So a character who has a shape is put on stage with it like one who never had any: nothing is measured, nothing is calculated
+let her = null, W = null;   // her: the pieces of the character on stage. W: the worker, only while something is being shaped
+const same = (a, b) => DIALS.every(([k]) => Math.abs((a?.[k] || 0) - (b?.[k] || 0)) < .004), any = v => DIALS.some(([k]) => Math.abs(v[k] || 0) > .004), tidy = v => Object.fromEntries(Object.entries(v).filter(e => Math.abs(e[1]) > .004).map(([k, x]) => [k, Math.round(x * 100) / 100]));
+const simple = a => !!a && !a.isInterleavedBufferAttribute && a.array instanceof Float32Array && !a.normalized && a.itemSize === 3;
+function pieces(v) {
+  const by = new Map(); v.scene.traverse(o => { if (!o.isSkinnedMesh || !o.skeleton || !o.geometry?.attributes.position || !o.geometry.attributes.skinWeight) return; const k = o.geometry.attributes.position; by.has(k) ? by.get(k).by.push(o) : by.set(k, { by: [o], pos: k, nor: o.geometry.attributes.normal || null }); });
+  const list = [...by.values()]; let sum = 0; for (const p of list) { p.whole = !simple(p.pos) || p.nor && !simple(p.nor); const q = p.pos.array ?? p.pos.data.array, n = q.length; for (let i = 0; i < 24; i++) sum = (sum * 31 + (q[(i * 9973 + 7) % n] * 65536 | 0)) | 0; }   // enough to know her again
+  return { list, sig: list.map(p => p.pos.count).join() + ':' + sum };
 }
+// finished points onto her. Only the stretch that can change goes to the graphics chip; her own points are set aside the first time
+function dress(out) {
+  out.forEach((o, i) => {
+    const p = her.list[i]; if (!o || !p) return;
+    if (p.whole && !p.put) { p.put = true; p.own = [p.pos, p.nor]; const Plain = base(); p.pos = new Plain(new Float32Array(p.pos.count * 3), 3); if (p.nor) p.nor = new Plain(new Float32Array(p.nor.count * 3), 3); for (const m of p.by) { m.geometry.setAttribute('position', p.pos); if (p.nor) m.geometry.setAttribute('normal', p.nor); } }
+    const at = o.from * 3, end = at + o.pos.length; if (!p.whole) p.kept ||= { at, pos: p.pos.array.slice(at, end), nor: o.nor && p.nor ? p.nor.array.slice(at, end) : null };
+    for (const [a, q] of [[p.pos, o.pos], [p.nor, o.nor]]) if (a && q) { a.array.set(q, at); a.clearUpdateRanges?.(); a.addUpdateRange?.(at, q.length); a.needsUpdate = true; }
+  });
+}
+let Base = null; function base() { if (!Base) { let C = her.list.find(p => p.by[0].geometry.index)?.by[0].geometry.index.constructor || her.list[0].pos.constructor; while (Object.getPrototypeOf(C).prototype?.isBufferAttribute) C = Object.getPrototypeOf(C); Base = C; } return Base; }
+const numbers = (a, k) => { if (!a) return null; const d = a.isInterleavedBufferAttribute ? a.data : null, array = (d ? d.array : a.array).slice(); return { array, count: a.count, stride: d ? d.stride : a.itemSize, offset: d ? a.offset : 0, normalized: !!a.normalized, plain: !d && !a.normalized && a.itemSize === k }; };
 // her rest pose, for one moment between two pictures
 function rest(v, f) {
   const H = v.humanoid, keep = Object.keys(H.humanBones).map(n => H.getRawBoneNode(n)).filter(Boolean).map(b => [b, b.position.clone(), b.quaternion.clone()]);
-  try { H.resetRawPose(); v.scene.updateMatrixWorld(true); f(); } finally { for (const [b, p, q] of keep) { b.position.copy(p); b.quaternion.copy(q); } v.scene.updateMatrixWorld(true); }
+  try { H.resetRawPose(); v.scene.updateMatrixWorld(true); return f(); } finally { for (const [b, p, q] of keep) { b.position.copy(p); b.quaternion.copy(q); } v.scene.updateMatrixWorld(true); }
 }
-function ready() {   // measured once per character
-  if (F || failed) return Promise.resolve(F); if (making) return making; const a = window.__av, v = a.vrm, me = who;
-  return making = (async () => {
-    const { fit, body } = await shapes(); if (me !== who || v !== a.vrm) return null; let ba = null, m3 = null; v.scene.traverse(o => { if (o.isMesh && o.geometry?.attributes.position && !ba) { let C = (o.geometry.index || o.geometry.attributes.position).constructor; while (Object.getPrototypeOf(C).prototype?.isBufferAttribute) C = Object.getPrototypeOf(C); if (C.prototype.isBufferAttribute) ba = C; m3 = o.normalMatrix.constructor; } });
-    const T = { Vector3: a.camera.position.constructor, Matrix4: a.camera.matrixWorld.constructor, Matrix3: m3, BufferAttribute: ba };
-    const f = await fit(T, { root: v.scene, bone: n => v.humanoid.getRawBoneNode(n) }, body, p => note(`Getting to know her body… ${p} %`), g => rest(v, g)); if (me !== who || v !== a.vrm) return null; F = f; return f;
-  })().catch(e => { console.warn('body studio', e); if (me === who) failed = { bones: 'Her main bones weren’t found, so her body can’t be shaped.', skin: 'Her skin isn’t connected to her bones, so her body can’t be shaped.' }[e.message] || 'Her body couldn’t be measured.'; note(failed, true); return null; }).finally(() => { making = null; });
+const PART_OF = { hips: 0, spine: 0, chest: 0, upperChest: 0, neck: 0, leftShoulder: 0, rightShoulder: 0, leftUpperLeg: 1, leftLowerLeg: 2, rightUpperLeg: 3, rightLowerLeg: 4, leftUpperArm: 5, leftLowerArm: 6, rightUpperArm: 7, rightLowerArm: 8, head: 9, leftHand: 10, rightHand: 11, leftFoot: 12, rightFoot: 13 };   // in the order of the worker's PARTS
+function handover(v) {   // copies of her points as the artist made them, and where her bones stand
+  const bone = n => v.humanoid.getRawBoneNode(n), M4 = window.__av.camera.matrixWorld.constructor, V3 = window.__av.camera.position.constructor, part = new Map(), joints = {}; for (const n in PART_OF) { const b = bone(n); if (b) part.set(b, PART_OF[n]); }
+  const of = b => { const from = b; while (b && !part.has(b)) b = b.parent; const s = b ? part.get(b) : 0; part.set(from, s); return s; };
+  return rest(v, () => {
+    for (const n in PART_OF) { const b = bone(n); if (b) joints[n] = new V3().setFromMatrixPosition(b.matrixWorld).toArray(); } joints.neck ||= joints.head; if (!joints.leftUpperLeg || !joints.rightUpperLeg || !joints.leftUpperArm || !joints.rightUpperArm || !joints.head) throw Error('bones'); if (!her.list.length) throw Error('skin');
+    const known = [], m = new M4(), mats = o => {   // pieces on the same skeleton share this
+      const sk = o.skeleton, k = known.find(k => k.sk === sk && k.bind.equals(o.bindMatrix)); if (k) return k; const mats = new Float64Array(sk.bones.length * 16); sk.bones.forEach((b, i) => { if (b) mats.set(m.multiplyMatrices(b.matrixWorld, sk.boneInverses[i]).multiply(o.bindMatrix).elements, i * 16); }); const q = { sk, bind: o.bindMatrix.clone(), mats, ok: Uint8Array.from(sk.bones, b => b ? 1 : 0), seg: Uint8Array.from(sk.bones, b => b ? of(b) : 0) }; known.push(q); return q;
+    };
+    return { joints, pieces: her.list.map(p => {
+      const o = p.by[0], g = o.geometry.attributes, k = mats(o), [P, N] = p.own || [p.pos, p.nor], pos = numbers(P, 3), nor = numbers(N, 3); if (p.kept) { pos.array.set(p.kept.pos, p.kept.at); if (p.kept.nor) nor.array.set(p.kept.nor, p.kept.at); }
+      return { pos, nor, si: numbers(g.skinIndex, 4), sw: numbers(g.skinWeight, 4), whole: p.whole, index: p.by.map(m => m.geometry.index ? m.geometry.index.array.slice() : null), mats: k.mats, ok: k.ok, seg: k.seg, own: Float64Array.from(o.matrixWorld.elements) };
+    }) };
+  });
 }
-let queue = Promise.resolve();
-function need(v) { const names = Object.keys(amounts(v)); return queue = queue.then(async () => { const f = await ready(); if (!f) return; for (const n of names) if (!f.has(n)) { await f.layer(n); if (f !== F) return; } moving = true; }).catch(e => console.warn('body studio', e)); }
-const both = k => { need({ ...val, [k]: 1 }); need({ ...val, [k]: -1 }); };
-let saveT = 0; function save() { clearTimeout(saveT); const i = who, v = Object.fromEntries(Object.entries(val).filter(e => e[1]).map(([k, x]) => [k, Math.round(x * 100) / 100])); saveT = setTimeout(() => write('bodyshape_' + i, v), 300); }
+const WHY = { bones: 'Her main bones weren’t found, so her body can’t be shaped.', skin: 'Her skin isn’t connected to her bones, so her body can’t be shaped.', torso: 'Her skin isn’t connected to her bones, so her body can’t be shaped.' };
+function stop() { if (!W) return; clearTimeout(W.end); W.core?.terminate(); W = null; }
+function fail(e) { console.warn('body studio', e); failed = WHY[e?.message || e] || 'Her body couldn’t be measured.'; stop(); moving = false; note(failed, true); }
+function work() {   // start the worker for her, if it isn't there
+  if (W || failed || !vrm) return; const w = W = { core: null, ready: false, busy: false, got: null, spare: null, sent: null, end: 0 };
+  try {
+    w.core = new Worker(at('worker.js'), { type: 'module' }); w.core.onerror = e => W === w && fail(e.message || 'worker');
+    w.core.onmessage = e => {
+      if (W !== w) return; const m = e.data; if (m.error) return fail(m.error);
+      if (m.up) try { her ||= pieces(vrm); const h = handover(vrm), out = []; for (const p of h.pieces) out.push(...[p.pos, p.nor, p.si, p.sw].filter(Boolean).map(a => a.array.buffer), ...p.index.filter(Boolean).map(a => a.buffer)); w.core.postMessage({ ...h, plain: window.__bodyPlain }, [...new Set(out)]); } catch (x) { fail(x); }
+      else if (m.ready) { w.ready = true; w.info = m; moving = true; note(''); } else if (m.out) { w.got = m; w.ms = m.ms; }
+    };
+  } catch (e) { fail(e); }
+}
+function rush() { if (W || any(val) || any(now)) { moving = true; work(); } }
+// the finished body into the database, under a name that is cleared away together with the character
+let keepT = 0; const record = () => 'bodyshape_' + who;
+function keepBody(out) { clearTimeout(keepT); const k = record(), rec = any(val) ? { rev: REV, sig: her.sig, v: tidy(val), out } : null, w = W; keepT = setTimeout(() => { keepT = 0; if (rec && w) w.spare = null; records('readwrite', s => rec ? s.put(rec, k) : s.delete(k)).catch(e => console.warn('body studio', e)); if (!cam) rest_(); }, 900); }
+function rest_() { if (W) { clearTimeout(W.end); W.end = setTimeout(() => { if (!cam && !moving) stop(); }, 4000); } }   // finished: give the memory and the processor back
+async function fromKept(last) {
+  const v = vrm, me = who; if (!v || !adult() || W || cam) return; Object.assign(val, zero(), read('bodyshape_' + me, {})); if (!any(val)) return; let r = null; try { r = await records('readonly', s => s.get('bodyshape_' + me)); } catch { }
+  if (v !== vrm || me !== who || W || same(now, val)) return; her ||= pieces(v); if (r?.rev === REV && r.sig === her.sig && same(r.v, val)) { dress(r.out); Object.assign(now, val); moving = false; draw(); } else if (last) rush();
+}
+let saveT = 0; function save() { clearTimeout(saveT); const i = who, v = tidy(val); saveT = setTimeout(() => write('bodyshape_' + i, v), 300); }
 function character(a) {
-  vrm = a.vrm; who = id(); F = null; failed = ''; making = null; val = zero(); now = zero(); hold = false; moving = false; seen = performance.now(); if (cam) close();
-  if (vrm && adult()) Object.assign(val, read('bodyshape_' + who, {})); draw();
+  stop(); clearTimeout(keepT); keepT = 0; vrm = a.vrm; who = id(); her = null; failed = ''; val = zero(); now = zero(); hold = false; moving = false; seen = performance.now(); if (cam) close(); if (vrm) fromKept(false); draw();
 }
-// once per picture, from the engine
+// once per picture, from the engine. Her shape set and the studio closed: two comparisons, nothing else
 function tick(a, dt) {
-  if (a.vrm !== vrm || seen && performance.now() - seen > 1500) {
-    if (a.vrm !== vrm) character(a); else { const again = who !== id(); seen = 0; if (again) character(a); else if (adult() && Object.values(val).some(Boolean)) need(val); }
+  if (a.vrm !== vrm) character(a); else if (seen && performance.now() - seen > 1500) { seen = 0; if (who !== id()) { character(a); seen = 0; } fromKept(true); }   // the app names the character a moment after she is on stage
+  if (moving && W?.ready) {
+    if (W.got) { const g = W.got; W.got = null; W.busy = false; dress(g.out); W.spare = g.out; if (g.tag === 'end') { if (!hold && same(now, val)) { moving = false; if (!W.kept || !same(W.kept, val)) { W.kept = { ...val }; keepBody(g.out); } } } }
+    if (moving) {
+      const to = hold ? zero() : val, k = 1 - Math.exp(-dt * 16); let far = 0; for (const n in now) { const d = to[n] - now[n]; now[n] = Math.abs(d) < .004 ? to[n] : now[n] + d * k; far = Math.max(far, Math.abs(to[n] - now[n])); }
+      if (!W.busy && !(hold && !far && W.sent === 'hold')) { W.busy = true; W.sent = hold && !far ? 'hold' : ''; const spare = W.spare; W.spare = null; if (keepT) { clearTimeout(keepT); keepT = 0; W.kept = null; }   /* changed again before it was saved: save the next one */ W.core.postMessage({ want: amounts(now), tag: far ? '' : 'end', spare }, (spare || []).flatMap(o => o ? [o.pos.buffer, o.nor?.buffer].filter(Boolean) : [])); }
+    }
   }
-  if (moving && F) {
-    const to = hold ? zero() : val, k = 1 - Math.exp(-dt * 16); let far = 0; for (const n in now) { const d = to[n] - now[n]; far = Math.max(far, Math.abs(d)); now[n] = Math.abs(d) < .004 ? to[n] : now[n] + d * k; }
-    try { F.mix(amounts(now), far < .004); } catch (e) { console.warn('body studio', e); moving = false; } if (far < .004) moving = false;
-  }
-  if (cam) try { fly(a, dt); } catch (e) { console.warn('body studio camera', e); cam = null; }
+  if (cam) { if (dirty) { dirty = false; paint(); } try { fly(a, dt); } catch (e) { console.warn('body studio camera', e); cam = null; } }
 }
 
 // ---------- the camera: free, but it always knows where she is
@@ -72,7 +112,7 @@ function fly(a, dt) {
   const at = v[4]; if (c.y >= 0) at.copy(v[0]).lerp(v[1], c.y); else { v[2].add(v[3]).multiplyScalar(.5); at.copy(v[0]).lerp(v[2], -c.y); } if (!c.look) c.look = at.clone(); c.look.lerp(at, 1 - Math.exp(-dt * 6));
   const free = 1 - c.cover, d = Math.max(.32, c.tall * leg / free / (2 * Math.tan(a.camera.fov * Math.PI / 360)) / Math.min(1, a.camera.aspect * 2.2) / c.zoom), look = v[5].copy(c.look), right = v[6].set(Math.cos(c.yaw), 0, -Math.sin(c.yaw));
   look.addScaledVector(right, c.px * leg); look.y += c.py * leg; const pos = v[7].set(Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch)).multiplyScalar(d).add(look); pos.y = Math.max(.04, pos.y);
-  if (a.orbit) a.orbit.yaw = a.orbit.pitch = a.orbit.vy = a.orbit.vp = 0; a.camTarget = { pos: pos.clone(), look: look.clone() }; (a.camBase ||= pos.clone()).copy(pos); a.camLook.copy(look);
+  if (a.orbit) a.orbit.yaw = a.orbit.pitch = a.orbit.vy = a.orbit.vp = 0; a.camTarget = c.target; c.target.pos.copy(pos); c.target.look.copy(look); (a.camBase ||= pos.clone()).copy(pos); a.camLook.copy(look);
 }
 const fingers = new Map(); let gap = 0, mid = null, tapAt = 0, gone = 0;
 function grip() { const p = [...fingers.values()]; if (p.length < 2) { mid = null; gap = 0; return; } mid = [(p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2]; gap = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); }
@@ -115,36 +155,39 @@ function draw() {
   const now = JSON.stringify(Object.entries(val).filter(e => Math.abs(e[1]) > .004).sort()); card.querySelectorAll('.bl').forEach(b => b.setAttribute('aria-pressed', JSON.stringify(Object.entries(LOOKS[b.dataset.l]).sort()) === now));
   const v = val[pick]; $('.bticks').style.transform = `translate3d(${-v * 300}px,0,0)`; const r = $('.bruler'); r.setAttribute('aria-valuenow', Math.round(v * 100)); r.setAttribute('aria-label', DIALS.find(d => d[0] === pick)[1]); $('.bhold').classList.toggle('on', now !== '[]');
 }
-function set(k, v) { v = clamp(Math.round(v * 100) / 100, -1, 1); if (v === val[k]) return; if (!v || Math.round(v * 5) !== Math.round(val[k] * 5)) buzz(v ? 4 : 10); val[k] = v; moving = true; draw(); save(); need(val); }
+// while a finger slides: only this dial and the ruler, at most once per picture
+function paint() { const n = Math.round(val[pick] * 100), i = card.dial[pick]; i.style.setProperty('--v', n); i.textContent = n > 0 ? '+' + n : n || '0'; card.ticks.style.transform = `translate3d(${-val[pick] * 300}px,0,0)`; }
+function set(k, v) { v = clamp(Math.round(v * 100) / 100, -1, 1); if (v === val[k]) return; if (!v || Math.round(v * 5) !== Math.round(val[k] * 5)) buzz(v ? 4 : 10); val[k] = v; if (k === pick && cam) dirty = true; else draw(); save(); rush(); }
 function build() {
   document.head.appendChild(document.createElement('style')).textContent = CSS; card = document.createElement('div'); card.id = 'bstudio'; card.hidden = true;
   card.innerHTML = `<div style="position:relative;width:100%;max-width:460px"><button type="button" class="bhold glass">Before</button><div class="bc glass"><div class="bt" role="tablist"><button type="button" role="tab" data-tab="looks">Looks</button><button type="button" role="tab" data-tab="shape">Shape</button><button type="button" class="bdone">Done</button></div>
 <div class="bp plooks"><div class="bscroll">${Object.keys(LOOKS).map(l => `<button type="button" class="bl" data-l="${l}">${l}</button>`).join('')}</div><p class="bn" aria-live="polite"></p></div>
 <div class="bp pshape"><div class="bscroll bdials" role="tablist">${DIALS.map(([k, l]) => `<button type="button" class="bd" role="tab" data-k="${k}"><i>0</i>${l}</button>`).join('')}</div><div class="bruler" role="slider" tabindex="0" aria-valuemin="-100" aria-valuemax="100"><div class="bticks"></div></div></div></div></div>`;
-  document.body.appendChild(card); note('');
+  document.body.appendChild(card); note(''); card.ticks = $('.bticks'); card.dial = Object.fromEntries(DIALS.map(([k]) => [k, $(`[data-k=${k}]`).firstChild]));
   card.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('bdone')) return close();
-    if (b.dataset.tab) { tab = b.dataset.tab; buzz(6); draw(); go(tab === 'shape' ? pick : 'all'); if (tab === 'shape') { both(pick); requestAnimationFrame(() => $(`[data-k=${pick}]`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })); } }
-    else if (b.dataset.k) { pick = b.dataset.k; buzz(6); draw(); go(pick); both(pick); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }
-    else if (b.dataset.l) { const l = LOOKS[b.dataset.l]; for (const k in val) val[k] = l[k] || 0; buzz(8); moving = true; draw(); save(); need(val).then(() => note(failed)); go('all'); }
+    if (b.dataset.tab) { tab = b.dataset.tab; buzz(6); draw(); go(tab === 'shape' ? pick : 'all'); if (tab === 'shape') { requestAnimationFrame(() => $(`[data-k=${pick}]`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })); } }
+    else if (b.dataset.k) { pick = b.dataset.k; buzz(6); draw(); go(pick); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }
+    else if (b.dataset.l) { const l = LOOKS[b.dataset.l]; for (const k in val) val[k] = l[k] || 0; buzz(8); draw(); save(); rush(); go('all'); }
   });
   const r = $('.bruler'); let g = null; r.addEventListener('pointerdown', e => { g = { id: e.pointerId, x: e.clientX, v: val[pick] }; try { r.setPointerCapture(e.pointerId); } catch { } });
-  r.addEventListener('pointermove', e => { if (g?.id !== e.pointerId) return; let v = g.v - (e.clientX - g.x) / 300; if (Math.abs(v) < .025) v = 0; set(pick, v); }); for (const n of ['pointerup', 'pointercancel']) r.addEventListener(n, () => g = null);
-  r.addEventListener('dblclick', () => set(pick, 0)); r.addEventListener('keydown', e => { const d = { ArrowRight: .05, ArrowUp: .05, ArrowLeft: -.05, ArrowDown: -.05 }[e.key]; if (d) { e.preventDefault(); set(pick, val[pick] + d); } });
-  const h = $('.bhold'), was = x => { hold = x; moving = true; }; h.addEventListener('pointerdown', e => { e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch { } was(true); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) h.addEventListener(n, () => hold && was(false)); h.addEventListener('contextmenu', e => e.preventDefault());
+  r.addEventListener('pointermove', e => { if (g?.id !== e.pointerId) return; let v = g.v - (e.clientX - g.x) / 300; if (Math.abs(v) < .025) v = 0; set(pick, v); }); for (const n of ['pointerup', 'pointercancel']) r.addEventListener(n, () => { if (g) { g = null; draw(); } });
+  r.addEventListener('dblclick', () => { set(pick, 0); draw(); }); r.addEventListener('keydown', e => { const d = { ArrowRight: .05, ArrowUp: .05, ArrowLeft: -.05, ArrowDown: -.05 }[e.key]; if (d) { e.preventDefault(); set(pick, val[pick] + d); draw(); } });
+  const h = $('.bhold'), was = x => { hold = x; rush(); }; h.addEventListener('pointerdown', e => { e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch { } was(true); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) h.addEventListener(n, () => hold && was(false)); h.addEventListener('contextmenu', e => e.preventDefault());
 }
+let opening = 0;
 export function open() {
   const a = window.__av, sh = document.getElementById('wardsheet'); if (!a?.vrm || !adult() || cam) return; const fc = sh ? getComputedStyle(sh).getPropertyValue('--fc').trim() : '', wait = sh && !sh.hidden ? 380 : 0; if (wait) sh.click();
   if (!card) build(); if (fc) card.style.setProperty('--fc', fc);
-  setTimeout(() => {
+  clearTimeout(opening); opening = setTimeout(() => {
     if (a.vrm !== vrm || cam) return; const V3 = a.camera.position.constructor, p = a.camera.position, l = a.camLook, dx = p.x - l.x, dz = p.z - l.z, yaw = Math.atan2(dx, dz);
     card.hidden = false; document.body.classList.add('jstudio-on', 'bstudio-on'); const cover = Math.min(.5, ($('.bc').offsetHeight + 16) / innerHeight);   // read once, before anything moves
-    cam = { v: Array.from({ length: 8 }, () => new V3()), look: l.clone(), cover, touch: false, part: 'all', yaw, yaw1: yaw, pitch: 0, pitch1: 0, zoom: 1, zoom1: 1, px: 0, px1: 0, py: 0, py1: 0, y: .12, y1: .12, tall: 2.6, tall1: 2.6 };
-    go(tab === 'shape' ? pick : 'all'); try { a.setLift(cover / 2, 1); } catch { } draw(); requestAnimationFrame(() => card.classList.add('open')); ready().then(() => { note(failed); if (tab === 'shape') both(pick); });
+    cam = { v: Array.from({ length: 8 }, () => new V3()), target: { pos: new V3(), look: new V3() }, look: l.clone(), cover, touch: false, part: 'all', yaw, yaw1: yaw, pitch: 0, pitch1: 0, zoom: 1, zoom1: 1, px: 0, px1: 0, py: 0, py1: 0, y: .12, y1: .12, tall: 2.6, tall1: 2.6 };
+    go(tab === 'shape' ? pick : 'all'); try { a.setLift(cover / 2, 1); } catch { } draw(); requestAnimationFrame(() => card.classList.add('open')); note(failed || (W?.ready ? '' : 'Getting to know her body…')); if (W) clearTimeout(W.end); work();
   }, wait);
 }
 export function close() {
-  if (!cam) return; cam = null; fingers.clear(); hold = false; moving = true; card.classList.remove('open'); document.body.classList.remove('jstudio-on', 'bstudio-on'); const a = window.__av; try { a.setLift(0, 1); a.frame(); } catch { } setTimeout(() => { if (!cam) card.hidden = true; }, 420);
+  clearTimeout(opening); if (!cam) return; cam = null; fingers.clear(); hold = false; if (!same(now, val)) moving = true; else rest_(); card.classList.remove('open'); document.body.classList.remove('jstudio-on', 'bstudio-on'); const a = window.__av; try { a.setLift(0, 1); a.frame(); } catch { } setTimeout(() => { if (!cam) card.hidden = true; }, 420);
 }
 // the row in the wardrobe, under Jiggle physics. The engine redraws that list, so it is put back
 function mount() {
@@ -152,4 +195,7 @@ function mount() {
   let row = list.querySelector('.bsx'); const j = list.querySelector('.jx'), ok = adult(); if (!row) { if (!j) return; if (!card) build(); row = document.createElement('div'); row.innerHTML = '<h5>Body</h5><div class="bsx"><p>Shape her body and see it on her right away.</p><button type="button">Body Studio</button></div>'; row.className = 'bsrow'; row.querySelector('button').addEventListener('click', open); list.appendChild(row); row = row.lastChild; }
   row.parentElement.hidden = !ok; if (j && j.nextElementSibling !== row.parentElement) j.after(row.parentElement);
 }
-if (typeof document !== 'undefined' && document.body) { setInterval(() => { const s = document.getElementById('wardsheet'); if (s && !s.hidden) mount(); }, 400); window.__bodyStudio = { tick, open, close, set, amounts, get state() { return { F, val, now, cam, failed, moving, tab, pick }; } }; }
+if (typeof document !== 'undefined' && document.body) {
+  const look = () => { const s = document.getElementById('wardsheet'); if (!s) return setTimeout(look, 1000); new MutationObserver(() => !s.hidden && mount()).observe(s, { attributes: true, attributeFilter: ['hidden', 'class'] }); if (!s.hidden) mount(); }; look();
+  window.__bodyStudio = { tick, open, close, set, amounts, get state() { return { W, F: W?.ready, val, now, cam, failed, moving, tab, pick, her }; } };
+}

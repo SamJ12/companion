@@ -98,3 +98,6 @@ Singing (tools/sing) runs these on GitHub's machines; nothing of them is include
 
 ## Meta Momentum Human Rig (MHR)
 beta/shoulder/core.json and shape.json hold the shoulder part of MHR (https://github.com/facebookresearch/MHR), Copyright (c) Meta Platforms, Inc. and affiliates, Apache License 2.0 (beta/shoulder/LICENSE.txt). Changed: cut to one shoulder, corrections reduced to 20 shapes. The same data, less reduced, is in tools/shoulder-lab/shoulder.json.
+
+## Anny
+beta/body/shapes.json holds adult body shapes of Anny (https://github.com/naver/anny), Copyright (c) 2025 NAVER Corp., Apache License 2.0 (beta/body/LICENSE-anny.txt). They come from MakeHuman / MPFB2 data (CC0 1.0). Changed: only the adult female shapes, mixed, smoothed where clothes sit, and stored as whole numbers.

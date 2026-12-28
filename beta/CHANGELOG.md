@@ -6,6 +6,16 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.36.0 · Body Studio (TEST)
+- New in the wardrobe, right under Jiggle physics: **Body Studio**. Shape her body while you look at her: nine dials (weight, muscle, hips, glutes, thighs, legs, calves, waist, bust) and seven looks, from Athletic to Squat season to Heavy. Her clothes move along.
+- She keeps most of the screen: one low card with a row of dials and a ruler to slide. Pick a dial and the camera glides to that part. One finger turns her all the way round, two fingers zoom and move, a double tap goes back to the start. Hold "Before" to see her as she was.
+- Kept per character, and put back a moment after she is on stage.
+- Only for characters marked 18+, never Shibu, like Jiggle physics.
+- The shapes come from Anny, an open model of real adult bodies (beta/body/LICENSE-anny.txt). They are fitted to each character the first time (a few seconds).
+- Tried in a browser with a free test character. Not tested: Sam's own characters, any phone. No speed check.
+- Known: Jiggle physics and the hand's distance to her body are still measured on her original shape.
+- Code: beta/body-studio.js, beta/body/. Branch: beta-v6.36.0-body-studio. To go back: V6.34.9.
+
 ## V6.34.9 · Shoulders Back (TEST)
 - An exact copy of V6.34.5: pushing her body moves her 40 % less, and pushing a shoulder turns her a little.
 - Known: on Sam's characters the shoulder bone may stick out while she turns.

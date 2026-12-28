@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.38.0 · Own Moves
+- Heartbeat has a button "Animations", top left: upload an FBX for A1, A2 or A3 and it plays at once on whoever lies there, over and over. Height, Turn and Place fit it to the bed. A recording made standing is laid down by itself. Where its end isn't its beginning, the two are blended.
+- "Save to app" writes the new ones into the code, in one commit, for everyone. It needs a GitHub key once (Contents "Read and write", this repository only); it stays on the phone. Without one, everything can still be tried.
+- Whatever isn't replaced stays the placeholder. The files: beta/scenes/heart.
+- Tried in a browser with one standing FBX and a made-up GitHub. Not tested: a lying recording from Sam, the real GitHub key, a phone. No speed check.
+- Code: beta/heart-moves.js (new), beta/heartbeat.js, beta/scenes.js. Test: beta/tests/heart-moves.mjs. Branch: beta-v6.38.0-own-moves. To go back: V6.37.1.
+
 ## V6.37.1 · Golf Bar
 - Heartbeat: the bar with the jumping yellow zone is gone. Now it is the power bar of golf games: it fills from green to red and empties again; tap it while it is red, from 80 %. No words, numbers or outlines.
 - Three stages with three hits each. The red always stays in the same place, only the bar gets faster with every hit. A miss goes back to the first hit of the stage you are in, never to an earlier stage.

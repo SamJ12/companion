@@ -149,6 +149,8 @@ Making it look plainer is not on the list.
 
 **Pool, menu objects, live face:** built from `src/`. `beta/pool/pool.js`, `beta/hub/objects.js` and `beta/live-face.js` are results; change the source and run `npm run build:pool`, `build:hub` or `build:face`.
 
+**Heartbeat** (`heartbeat.js`, `heart-moves.js`): the playable scene after "Grab and throw". Sam replaces its three animations himself, from his phone; that makes commits on `main` in `beta/scenes/heart`, without a version. Never overwrite those files, and `git fetch` before you release.
+
 **FBX files** (`fbx-motion.js`, `src/fbxmotion`): `beta/fbx/worker.js` is a result too (`npm run build:fbx`). `retarget.js` turns any human skeleton into the format of `anims/*.json`; a file whose bones aren't found needs a word in `LIMBS`, `NOISE` or `NOT` there, and a line in `tests/fbxmotion.mjs`.
 
 **Body Studio** (`body-studio.js`, `body/worker.js`, `tools/body/fit.c`): changes the points of her meshes in place, never her skeleton. The page must not calculate anything here: the worker measures her once in her rest pose and puts any mix of shapes on her, the page copies the finished points in one go. The finished body is kept in the database (`bodyshape_<character>`), so a start needs neither the worker nor any arithmetic, and the worker ends a few seconds after the studio closes. A new dial is an entry in `DIALS`, `PART` (its camera) and a shape in `body/shapes.json`. `body/kernel.js` and `kernel-plain.js` are results: change `fit.c`, run `node tools/body/build.mjs`, and raise `REV` in `body-studio.js` so kept bodies are made anew. Body physics is still measured on her original shape.

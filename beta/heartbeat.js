@@ -5,10 +5,11 @@
 //   A1 -> A2 -> A3 -> she is back. Each stage is a loop of LOOP seconds and needs HITS presses in a row. Every hit makes the loop and the bar
 //   faster; HITS of them lead to the next stage. A miss drops you to the first speed of the stage you are in, never to an earlier stage.
 //
-// The three animations are PLACEHOLDERS, written as formulas in STAGES[i].pose. For motion capture: replace a `pose` by one that reads the clip.
-// It gets p (0..1, where in the loop) and fills `o` (degrees per bone, see `turn` below). Everything else (speed, blending, rules) stays.
+// The three animations are PLACEHOLDERS, written as formulas in STAGES[i].pose, until a recorded one takes their place. V6.38.0: Sam does that
+// himself, with the button "Animations" (heart-moves.js); there a file is tried, fitted and saved into the app.
 // scenes.js owns the camera, the room and the black; it calls frame() instead of its own scene while the game is on. The bar runs on
 // its own (Web Animations), so it stays smooth when the 3D picture doesn't, and a press is judged by where the bar really is.
+let moves = null; const lib = async () => moves ||= await import('./heart-moves.js?v=6380');   // read when the scene opens
 export const LOOP = 6, HITS = 3;
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -47,6 +48,8 @@ export const STAGES = [
 export const BACK = { name: 'back', beats: 5, pose(p, o) {   // awake, breathing, looking at you
   flat(o); const a = wave(p, 2); o.neck[0] = 10; o.head[0] = 9; o.head[1] = 6 + 2 * wave(p); o.chest[0] = 3 - 1.8 * a; o.upperChest[0] = 3 - 1.2 * a; o.rightUpperArm[2] = 58; o.rightUpperArm[0] = 50; o.rightUpperArm[1] = 14; o.rightLowerArm[1] = 116 - a; o.rightHand[1] = 8; o.rightUpperLeg[0] = -14; o.rightLowerLeg[0] = 28;
 } };
+const FINGERS = ['left', 'right'].flatMap(s => ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].flatMap(f => (f === 'Thumb' ? ['Metacarpal', 'Proximal', 'Distal'] : ['Proximal', 'Intermediate', 'Distal']).map(j => s + f + j)));
+const ALL = [...BONES, 'leftToes', 'rightToes', ...FINGERS], CURL = { Index: 22, Middle: 27, Ring: 31, Little: 35 };
 export const emptyPose = () => Object.fromEntries(BONES.map(b => [b, [0, 0, 0]]));
 
 const CSS = `#hb{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}#hb.on{opacity:1}#hb[hidden]{display:none}
@@ -59,6 +62,7 @@ const CSS = `#hb{position:absolute;inset:0;pointer-events:none;opacity:0;transit
 #hb .top{position:absolute;right:28px;bottom:calc(var(--sb) + 34px);width:68px;display:flex;justify-content:center;gap:11px}
 #hb .top i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.3);transition:background .25s,transform .35s cubic-bezier(.2,1.8,.4,1)}#hb .top i.y{background:#fff;transform:scale(1.35)}
 #hb .say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#hb .own{pointer-events:auto;position:absolute;left:15px;top:calc(var(--st) + 14px);min-height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}#hb.edit :is(.hit,.top,.own),#hb.won .own{display:none}
 #hb .glow{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 90px 10px rgba(255,40,55,.75)}
 #hb.won :is(.hit,.top){opacity:0;pointer-events:none;transition:opacity .4s .5s}`;
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.700S3 15.400 3 9.100A4.900 4.900 0 0 1 12 6.500 4.900 4.900 0 0 1 21 9.100c0 6.300-9 11.600-9 11.600z"/></svg>';
@@ -66,11 +70,11 @@ const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.700S3
 // k: what scenes.js lends: { A, V, Q, eye, look, cam, ui, room, over }
 export function makeHeartbeat(k) {
   const { A, V, Q, eye, look, cam, ui, room } = k, at = { x: -.55, z: -2.12 }, q = new Q(), e = [new Q(), new Q(), new Q()], AX = [new V(1, 0, 0), new V(0, 1, 0), new V(0, 0, 1)], v = new V(), hips = new V(), chest = new V(), head = new V(), aim = new V();
-  const poseA = emptyPose(), poseB = emptyPose(); let G = newGame(), N = null, fingers = [], p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, run = null, live = false, box = null, floor = 0, lastBeat = 0;
+  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(); let G = newGame(), N = null, bones = [], own = [null, null, null], edit = -1, far = 0, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, run = null, live = false, box = null, floor = 0; let lastBeat = 0;
   function build() {
     if (box) return; document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hb';
-    box.innerHTML = `<div class="glow"></div><div class="top" aria-hidden="true"><i></i><i></i><i></i></div><div class="say" role="status"></div><button type="button" class="hit" aria-label="Tap when the bar is red"><span class="bar"><span class="pill"><span class="fill"></span><span class="red"></span>${HEART}</span></span></button>`;
-    ui.insertBefore(box, ui.querySelector('.lid')); $('.hit').addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); tap(); }); $('.hit').addEventListener('keydown', ev => { if ((ev.key === ' ' || ev.key === 'Enter') && !ev.repeat) { ev.preventDefault(); tap(); } });
+    box.innerHTML = `<div class="glow"></div><div class="top" aria-hidden="true"><i></i><i></i><i></i></div><div class="say" role="status"></div><button type="button" class="own">Animations</button><button type="button" class="hit" aria-label="Tap when the bar is red"><span class="bar"><span class="pill"><span class="fill"></span><span class="red"></span>${HEART}</span></span></button>`;
+    ui.insertBefore(box, ui.querySelector('.lid')); $('.own').onclick = change; $('.hit').addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); tap(); }); $('.hit').addEventListener('keydown', ev => { if ((ev.key === ' ' || ev.key === 'Enter') && !ev.repeat) { ev.preventDefault(); tap(); } });
   }
   const $ = s => box.querySelector(s);
   const say = text => { $('.say').textContent = text; };   // for screen readers only: the bar speaks for itself
@@ -88,35 +92,51 @@ export function makeHeartbeat(k) {
     else {
       jolt = 0; paint(r === 'hit' ? G.hits : HITS); $('.glow').animate([{ opacity: .9 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' }); bar.animate([{ transform: 'scale(1.14,1.06)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.5,.4,1)' });
       if (r === 'won') { to(BACK); live = false; box.classList.add('won'); say('Back to life'); setTimeout(() => { if (N && G.won) k.over(); }, 1800); return; }
-      if (r === 'stage') to(STAGES[G.stage]); say(r === 'stage' ? 'Stage ' + (G.stage + 1) : 'Good');
+      if (r === 'stage') to(stage(G.stage)); say(r === 'stage' ? 'Stage ' + (G.stage + 1) : 'Good');
     }
     const me = held = setTimeout(() => { if (held === me && live && N) start(); }, r === 'stage' ? 850 : 480);
   }
   // the next animation, blended over from whatever is on screen
-  function to(s) { from = show; show = s; fade = 0; if (from) for (const b of BONES) for (let i = 0; i < 3; i++) poseA[b][i] = poseB[b][i]; p = 0; lastBeat = 0; }
+  function to(s) { show = s; fade = 0; for (const b of bones) b.was.copy(b.now); wasHips.copy(nowHips); p = 0; lastBeat = 0; }
+  const stage = i => own[i] ? { name: STAGES[i].name, beats: STAGES[i].beats, clip: own[i] } : STAGES[i];
+  const fetchOwn = async () => { try { await lib(); own = (await moves.load()).map(l => l && moves.ready(l.m)); } catch { } };
+  // "Animations": the game stands still, the chosen stage goes round, and the card of heart-moves.js is open
+  async function change() {
+    if (!N || edit >= 0) return; const me = N; live = false; clearTimeout(held); held = 0; run?.cancel(); tint?.cancel(); run = null; edit = G.stage; box.classList.add('edit'); await fetchOwn(); if (N !== me || !moves) return;
+    moves.open({ ui, slot(i) { edit = i; moves.load().then(l => { if (N !== me || edit !== i) return; own[i] = l[i] && moves.ready(l[i].m); to(stage(i)); }); }, refresh(i) { if (own[i]) moves.load().then(l => { Object.assign(own[i], { place: l[i].m.place }); }); }, done() { if (N !== me) return; edit = -1; box.classList.remove('edit'); G = newGame(); to(stage(0)); live = true; start(); } });
+  }
 
   // her bones, as the engine names them
   function begin(floorY) {
-    build(); const h = A.vrm.humanoid; N = {}; for (const b of BONES) N[b] = h.getNormalizedBoneNode(b); fingers = []; for (const s of ['left', 'right']) for (const [f, c] of [['Index', 22], ['Middle', 27], ['Ring', 31], ['Little', 35]]) for (const j of ['Proximal', 'Intermediate', 'Distal']) { const n = h.getNormalizedBoneNode(s + f + j); if (n) fingers.push([n, (s === 'left' ? -1 : 1) * c]); }
-    floor = floorY; box.hidden = false; clearTimeout(held); held = 0; G = newGame(); t = 0; rate = 1; jolt = 9; live = false; show = from = null; to(STAGES[0]); fade = 1; box.classList.remove('won', 'on'); say(''); paint(0); run?.cancel(); tint?.cancel(); run = null;
-    return [...Object.values(N), ...fingers.map(f => f[0])].filter(Boolean);
+    build(); const h = A.vrm.humanoid; N = {}; bones = []; for (const b of ALL) { const n = h.getNormalizedBoneNode(b); if (!n) continue; N[b] = n; const f = /^(left|right)(Index|Middle|Ring|Little)/.exec(b); bones.push({ b, n, curl: f ? (f[1] === 'left' ? -1 : 1) * CURL[f[2]] : 0, was: new Q(), now: new Q() }); }
+    floor = floorY; box.hidden = false; clearTimeout(held); held = 0; G = newGame(); t = 0; rate = 1; jolt = 9; live = false; show = null; edit = -1; far = 0; moves?.close(); to(stage(0)); fade = 1; box.classList.remove('won', 'on', 'edit'); say(''); paint(0); run?.cancel(); tint?.cancel(); run = null;
+    return bones.map(b => b.n);
   }
   function go() { if (!N) return; live = true; box.classList.add('on'); start(); say('Tap when the bar is red'); }
   function frame(dt) {
-    const s = A.S; t += dt; jolt += dt; rate += ((G.won ? 1 : speed(G)) - rate) * (1 - Math.exp(-dt * 2.2)); p = (p + dt * rate / LOOP) % 1; fade = Math.min(1, fade + dt / .8); show.pose(p, poseB); const w = sm(0, 1, fade), J = Math.exp(-jolt * 5) * Math.sin(Math.min(PI, jolt * 11));
-    if (w < 1) for (const b of BONES) for (let i = 0; i < 3; i++) poseB[b][i] = mix(poseA[b][i], poseB[b][i], w);
-    poseB.chest[0] -= 7 * J; poseB.upperChest[0] -= 4 * J; poseB.leftLowerArm[1] -= 10 * J; poseB.rightLowerArm[1] += 8 * J;   // the push you gave
-    for (const b of BONES) { const n = N[b]; if (!n) continue; const a = poseB[b]; e[0].setFromAxisAngle(AX[0], a[0] * RAD * s); e[1].setFromAxisAngle(AX[1], a[1] * RAD); e[2].setFromAxisAngle(AX[2], a[2] * RAD * s); n.quaternion.copy(e[2]).multiply(e[1]).multiply(e[0]); }
-    for (const [n, c] of fingers) n.quaternion.setFromAxisAngle(AX[2], c * RAD * s);
-    N.hips.quaternion.premultiply(q.set(-Math.SQRT1_2 * s, 0, 0, Math.SQRT1_2));   // on her back, head to the pillow
-    const u = A.hipsWorldH; hips.set(at.x, floor + .59 + .115 * u + .012 * J, at.z); N.hips.position.copy(N.hips.parent.worldToLocal(v.copy(hips))); N.hips.updateWorldMatrix(true, true); (N.upperChest || N.chest || N.spine).getWorldPosition(chest); N.head.getWorldPosition(head);
+    const s = A.S, clip = show.clip, u = A.hipsWorldH, st = edit >= 0 ? edit : G.stage; t += dt; jolt += dt; rate += ((G.won || edit >= 0 ? 1 : speed(G)) - rate) * (1 - Math.exp(-dt * 2.2)); p = (p + dt * rate / (clip ? clip.len : LOOP)) % 1; fade = Math.min(1, fade + dt / .8); const w = sm(0, 1, fade), J = Math.exp(-jolt * 5) * Math.sin(Math.min(PI, jolt * 11));
+    if (clip) recorded(clip, p * clip.len, s, u); else {
+      show.pose(p, poseB); for (const { b, n, curl } of bones) { const a = poseB[b]; if (!a) { n.quaternion.setFromAxisAngle(AX[2], curl * RAD * s); continue; } e[0].setFromAxisAngle(AX[0], a[0] * RAD * s); e[1].setFromAxisAngle(AX[1], a[1] * RAD); e[2].setFromAxisAngle(AX[2], a[2] * RAD * s); n.quaternion.copy(e[2]).multiply(e[1]).multiply(e[0]); }
+      N.hips.quaternion.premultiply(q.set(-Math.SQRT1_2 * s, 0, 0, Math.SQRT1_2)); hips.set(at.x, floor + .59 + .115 * u, at.z);   // on her back, head to the pillow
+    }
+    const trunk = N.chest || N.spine; if (J > .001) { trunk.quaternion.multiply(kick.setFromAxisAngle(AX[0], -9 * J * RAD * s)); hips.y += .012 * J; }   // the push you gave
+    for (const b of bones) { if (w < 1) { one.copy(b.n.quaternion); b.n.quaternion.copy(b.was).slerp(one, w); } b.now.copy(b.n.quaternion); } if (w < 1) hips.lerpVectors(wasHips, hips, w); nowHips.copy(hips);
+    N.hips.position.copy(N.hips.parent.worldToLocal(v.copy(hips))); N.hips.updateWorldMatrix(true, true); (N.upperChest || N.chest || N.spine).getWorldPosition(chest); N.head.getWorldPosition(head);
     // you sit on the edge of the bed beside her shoulder: face, chest and hands are what you see
-    aim.copy(chest).lerp(head, .85); const calm = k.calm.matches ? 0 : 1, breath = Math.sin(t * 1.3) * calm; eye.set(at.x + .34, floor + 1.92 + .008 * breath, at.z - .02); look.copy(aim); look.x += .06; eye.addScaledVector(v.copy(aim).sub(eye).normalize(), .03 * J * calm + .10 * sm(0, 1, G.stage / 2 * w));
+    aim.copy(chest).lerp(head, .85); if (t <= dt * 1.5) seen.copy(aim); else seen.lerp(aim, 1 - Math.exp(-dt * 5)); aim.copy(seen); const calm = k.calm.matches ? 0 : 1, breath = Math.sin(t * 1.3) * calm; eye.set(at.x + .34, floor + 1.92 + .008 * breath, at.z - .02); look.copy(aim); look.x += .06; far += ((edit >= 0 ? 1 : 0) - far) * (1 - Math.exp(-dt * 6)); if (far > .002) { eye.lerp(v.set(at.x, floor + 3.7, at.z + .98), far); look.lerp(v.set(at.x, floor + .6, at.z + .52), far); }   // while you choose: from straight above, all of her, over the card eye.addScaledVector(v.copy(aim).sub(eye).normalize(), .03 * J * calm + .10 * sm(0, 1, st / 2 * w));
     cam.roll = .6 * RAD * breath; cam.fov = 47 - 2.5 * J * calm; cam.near = .05; cam.blur = 0; cam.lids = 0; room.follow(chest.x, chest.z, 3.1);
-    const n = Math.floor(p * show.beats); if (n !== lastBeat && live) { lastBeat = n; $('.hit svg').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .25 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); }
+    const n = Math.floor(p * show.beats); if (n !== lastBeat && live && run) { lastBeat = n; $('.hit svg').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .25 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); }
     // eyes: shut, flickering in A3, open at the end. The engine blinks with blinkW: half a sine, so .5 is shut
-    const shut = G.won ? 1 - sm(.1, .9, fade) : G.stage === 2 ? 1 - .35 * w * Math.max(0, wave(p, 2)) : 1; A.blinkT = 2; A.blinkW = shut > .02 ? .5 * shut + dt * 7 : 0;   // (it takes dt * 7 off before it uses it)
+    const shut = G.won ? 1 - sm(.1, .9, fade) : st === 2 ? 1 - .35 * w * Math.max(0, wave(p, 2)) : 1; A.blinkT = 2; A.blinkW = shut > .02 ? .5 * shut + dt * 7 : 0;   // (it takes dt * 7 off before it uses it)
   }
-  function end() { if (!N) return; N = null; live = false; clearTimeout(held); held = 0; run?.cancel(); tint?.cancel(); run = null; if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
-  return { begin, go, frame, end, tap, get game() { return G; }, get run() { return run; } };
+  // a recorded movement at `at_` seconds of its round: between two frames, its end blended into its beginning, turned so that her head is on the pillow
+  function recorded(c, sec, s, u) {
+    const f = sec * c.fps, i = Math.min(c.n - 2, Math.floor(f)), k = Math.min(1, f - i), tail = c.seam && sec < c.seam ? 1 - sm(0, c.seam, sec) : 0, f2 = (c.len + sec) * c.fps, i2 = Math.min(c.n - 2, Math.floor(f2)), k2 = Math.min(1, f2 - i2);
+    const at2 = (a, j, y, o) => { const m = j * 4; o.set(a[m], a[m + 1], a[m + 2], a[m + 3]).normalize(); two.set(a[m + 4], a[m + 5], a[m + 6], a[m + 7]).normalize(); return o.slerp(two, y); }, pos = (j, y, d) => (c.p[j * 3 + d] + (c.p[j * 3 + 3 + d] - c.p[j * 3 + d]) * y) / 1e4;
+    for (const { b, n, curl } of bones) { const a = c.q[b]; if (!a) { n.quaternion.setFromAxisAngle(AX[2], curl * RAD * s); continue; } at2(a, i, k, one); if (tail) { at2(a, i2, k2, q); one.slerp(q, tail); } n.quaternion.set(one.x * s, one.y, one.z * s, one.w); }
+    v.set(pos(i, k, 0), pos(i, k, 1), pos(i, k, 2)); if (tail) v.lerp(aim.set(pos(i2, k2, 0), pos(i2, k2, 1), pos(i2, k2, 2)), tail); const yaw = c.place.turn * RAD - c.yaw; lay.setFromAxisAngle(AX[1], yaw); if (c.upright) lay.multiply(q.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2));
+    q.set(lay.x * s, lay.y, lay.z * s, lay.w); N.hips.quaternion.premultiply(q); v.x -= c.mx; v.z -= c.mz; if (c.upright) v.y -= 1; const y = c.upright ? .115 : 0; v.applyQuaternion(lay); hips.set(at.x + v.x * u, floor + .59 + (v.y + y) * u + c.place.up / 100, at.z + v.z * u + c.place.along / 100);
+  }
+  function end() { if (!N) return; N = null; edit = -1; moves?.close(); live = false; clearTimeout(held); held = 0; run?.cancel(); tint?.cancel(); run = null; if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
+  return { load: fetchOwn, refresh() { if (N && own[0]) { to(stage(0)); fade = 1; } }, begin, go, frame, end, tap, get game() { return G; }, get run() { return run; } };
 }

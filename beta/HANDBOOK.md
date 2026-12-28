@@ -150,7 +150,7 @@ Making it look plainer is not on the list.
 
 **FBX files** (`fbx-motion.js`, `src/fbxmotion`): `beta/fbx/worker.js` is a result too (`npm run build:fbx`). `retarget.js` turns any human skeleton into the format of `anims/*.json`; a file whose bones aren't found needs a word in `LIMBS`, `NOISE` or `NOT` there, and a line in `tests/fbxmotion.mjs`.
 
-**Holding her hand** (`hold-hands.js`): a layer after gestures and stance and before body contact, called from the engine through `window.__hold`. `feel()` is her character (how soon she holds back), the numbers in `work()` are her body. `undo()` runs before the mixer and puts back hips and fingers; the engine restores the other bones itself. A new thing that takes over her body must be known to `may()`.
+**Holding her hand** (`hold-hands.js`): a layer after gestures and stance and before body contact, called from the engine through `window.__hold`. `feel()` is her character (how soon she holds back), the numbers in `work()` are her body. `undo()` runs before the mixer and puts back hips and fingers; the engine restores the other bones itself. A new thing that takes over her body must be known to `may()`. `oval()` measures her torso once, `around()` moves a point out of it; `head()` runs after the engine turned her head to you and is her look at your hand.
 
 **Characters:** anything goes, from drawn to lifelike, VRM or GLB, with other bones and face shapes. Never write a number that only fits Shibu. Measure from the bones.
 

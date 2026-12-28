@@ -6,6 +6,15 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.35.0 · Around Her (TEST)
+- Her hand doesn't go into her body any more, it goes around it: in front of her, or behind her back when her hand hangs beside or behind her hip. Her shoulder turns with it and she resists.
+- The second and third time you play with her hand and keep holding it, she looks at it for a moment, then at you, brows up. The first time she just lets it happen; after the third she doesn't look again until you have left her hand alone for 25 seconds. No words yet.
+- The more tension on her arm, and the longer it lasts, the more her hand closes, up to a fist. Her hand slips out later than before, so there is time for it.
+- Only where she stands and talks with you. In no game, room, scene or menu.
+- How it stays light: her torso is measured once per character as a stack of ovals; after that it is a few sums, and nothing at all while you don't hold her hand.
+- Tested in a browser with Shibu. Not tested: Sam's own characters, any phone. No speed check, as Sam asked.
+- Code: beta/hold-hands.js, beta/contact.js (outline), beta/start.js. Test: beta/tests/hold-hands.mjs. Branch: beta-v6.35.0-around-her. To go back: V6.34.0, or V6.33.1 for none of it.
+
 ## V6.34.0 · Hold Hands (TEST)
 - Take her left or right hand with your finger and pull. Pull gently and she comes along and leans in; pull hard and she holds back; yank it and she is startled; pull much too far and her hand slips out. Let go and she returns to what she was doing.
 - How far she comes along depends on how well you know each other. A stranger holds back early, someone close leans in. Anger makes her hold back sooner.

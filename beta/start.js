@@ -7,7 +7,7 @@ import { Voice as BaseVoice } from './voice.js?v=6724';
 import { updateRollingCaption } from './captions.js?v=6712';
 import * as welcome from './welcome.js?v=61328';
 import {install as installWelcome} from './welcome-bridge.js?v=61328';
-import * as contact from './contact.js?v=6141';
+import * as contact from './contact.js?v=6350';
 import * as stance from './stance.js?v=580';
 import * as gestures from './gesture-bank.js?v=631';
 import * as stanceFlow from './stance-flow.js?v=6724';
@@ -16,7 +16,7 @@ import * as motion from './performance.js?v=6210';
 import './blow-kiss.js?v=61204';
 import './kiss-sync.js?v=61204';
 import './playful-no.js?v=6330';
-import './hold-hands.js?v=6340';
+import './hold-hands.js?v=6350';
 import { connect } from './keep.js?v=61205';
 import './daily.js?v=61331';
 import './game-hub.js?v=6311';
@@ -43,7 +43,7 @@ import * as songPress from './song-press.js?v=6320';
 import * as partyLight from './party-light.js?v=6320';
 import * as shotLater from './shot-later.js?v=6320';
 import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6320';
-window.__noteCore = noteCore; window.__songPress = songPress; window.__shotLater = shotLater; window.__songReady = songReady; window.__again = again; smoothTaps();
+window.__noteCore = noteCore; window.__songPress = songPress; window.__shotLater = shotLater; window.__songReady = songReady; window.__again = again; if (window.__hold) window.__hold.outline = contact.outline; smoothTaps();
 import * as physicsCheck from './physics-check.js?v=6172';
 import './hero-keep.js?v=6230';
 import './profile.js?v=6324';
@@ -361,7 +361,7 @@ async function launch() {
   replace('this.emotion=e,this.intensity=t,!this.clips','this.emotion=e,this.intensity=t,this.flow||!this.clips');
   replace('if(u>.01){let b=this.mouth','if(!this.flow&&u>.01){let b=this.mouth');
   replace('this.planNextMoment(4,9),this._idleTick()', 'this.planNextMoment(4,9),this.flow&&(this.talkTarget||this.listenTarget)||this._idleTick()');
-  replace('this._lookAtYou(e);let f=n.expressionManager','betaStance.update(this,e),betaMotion.animate(this,e,o),betaBody.update(this,e),window.__hold?.frame(this,e),betaContact.update(this,e),this._lookAtYou(e),window.__karaoke?.frame(e),window.__fp?.frame(e);let f=n.expressionManager');
+  replace('this._lookAtYou(e);let f=n.expressionManager','betaStance.update(this,e),betaMotion.animate(this,e,o),betaBody.update(this,e),window.__hold?.frame(this,e),betaContact.update(this,e),this._lookAtYou(e),window.__hold?.head(this,e),window.__karaoke?.frame(e),window.__fp?.frame(e);let f=n.expressionManager');
   replace('this.blinkT-=e,this.blinkT<=0','betaMotion.expression(this,b),window.__hold?.face(this,b),this.blinkT-=e,this.blinkT<=0');
   replace('this.gazeOff&&this.gaze.position.add(this.gazeOff)','betaMotion.gaze(this),betaBody.gaze(this),this.gazeOff&&this.gaze.position.add(this.gazeOff),window.__hold?.gaze(this)');
   replace('this.renderer.render(this.scene,this.camera)}setQuality','window.__covered?(this.scene.updateMatrixWorld(),this.q&&(this.q.n=0,this.q.good=0,this.q.t0=performance.now())):betaMotion.draw(this,(cam=this.camera)=>this.renderer.render(this.scene,cam))}setQuality');
@@ -421,7 +421,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
   replace('e=betaWelcome.reply(betaContext(),i,e),','e=betaWelcome.reply(betaContext(),i,e),e=window.__bubbles?window.__bubbles.read(e):e,');
   replace('async function ea(i){if(i=i.trim(),!!i&&!Tl?.on){','async function ea(i){if(i=i.trim(),!!i&&!Tl?.on){if(!wl?.on&&!Tn&&!window.__poolOn&&window.__bubbles?.said(i)){kn("");return}');
   replace('e.classList.add("chosen"),e.dataset.act&&(Jc=e.dataset.act),','e.classList.add("chosen");{let a=e.dataset.act||"",done=window.__bubbles?.tap(a,e.dataset.say,e.dataset.k);if(done){Zn.classList.add("leaving");setTimeout(()=>{Zn.classList.remove("leaving"),na()},440);return}if(a.startsWith("bb:"))delete e.dataset.act}e.dataset.act&&(Jc=e.dataset.act),');
-  replace('window.__dance=Tl;','window.__dance=Tl;window.__betaBub={id:()=>_e,home:()=>bn==="home"&&U("#loading").classList.contains("done")&&!Rr,busy:()=>Tn||fo()||!!we.performing||we.talkTarget>0||!!qn||!!Es,hands:()=>sn.on,playing:()=>_l(),typing:()=>document.activeElement===U("#msg")||!!U("#msg")?.value?.trim(),show:of,hide:na,history:()=>on,asked:()=>jr?.a,choices:()=>Ts,moves:()=>sh,suggest:()=>l6(dt,bt,{mode:cr()},betaWelcome.choiceContext(betaContext())),pool:()=>$R(),need:()=>oi.s&&!oi.s.done?oi.s.need:null,fit:(n,k)=>J3(_e,n,k),demo:()=>dt.provider==="demo",lang:()=>Wn(),level:()=>Le.stage,romance:()=>Yn(),tired:()=>!!we.tired,low:()=>/sad|down|tired|exhaust|sleep|drain|grump|angry|hurt|upset|lonely/i.test(un.s.day?.mood||""),speak:i=>Fn(i)};');
+  replace('window.__dance=Tl;','window.__dance=Tl;window.__betaBub={id:()=>_e,place:()=>(bn==="home"||bn==="talk")&&U("#loading").classList.contains("done")&&!Rr,home:()=>bn==="home"&&U("#loading").classList.contains("done")&&!Rr,busy:()=>Tn||fo()||!!we.performing||we.talkTarget>0||!!qn||!!Es,hands:()=>sn.on,playing:()=>_l(),typing:()=>document.activeElement===U("#msg")||!!U("#msg")?.value?.trim(),show:of,hide:na,history:()=>on,asked:()=>jr?.a,choices:()=>Ts,moves:()=>sh,suggest:()=>l6(dt,bt,{mode:cr()},betaWelcome.choiceContext(betaContext())),pool:()=>$R(),need:()=>oi.s&&!oi.s.done?oi.s.need:null,fit:(n,k)=>J3(_e,n,k),demo:()=>dt.provider==="demo",lang:()=>Wn(),level:()=>Le.stage,romance:()=>Yn(),tired:()=>!!we.tired,low:()=>/sad|down|tired|exhaust|sleep|drain|grump|angry|hurt|upset|lonely/i.test(un.s.day?.mood||""),speak:i=>Fn(i)};');
 
   window.__betaBootStage='Reading saved settings';
   settings = await roomy(smallStorage, records);   // V6.10.12: what doesn't fit in the small storage goes to the database
@@ -497,7 +497,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.34.0 · Hold Hands';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.35.0 · Around Her';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

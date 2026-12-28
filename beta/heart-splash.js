@@ -1,6 +1,6 @@
 // V6.40.0 Movie Hit: cartoon blood in Heartbeat (heartbeat.js). Sam's own effect, "Movie hit, thrown onto him" from his Splash lab: it is thrown from a place in
 // the room and lands on the body. He sets both ends himself, in the card "Animations" under Splash (heart-moves.js): a pointer shows them.
-//   When: every good tap throws a little, more the fuller the heart; the tap that fills it throws all of it. In the end the morning washes it away.
+//   When: once, with the tap that fills the heart in A4 (V6.40.3, Sam). It stays while you look at each other, then the morning washes it away.
 //   Where: `from` is a place in the room, in hip heights from the point on the mattress. The hit is a bone and a place on it, so it stays on a moving body.
 // How it stays light: where a drop lands is worked out ONCE, when it is thrown, against a few thousand points of the skin. From then on a drop is a formula in the
 // vertex shader: flight, splat and run. Nothing is calculated per picture but the clock and 20 bone matrices, and it is one draw call. No drops: no work at all.
@@ -154,7 +154,7 @@ export function makeSplash({ A, V, calm }) {
   return {
     begin(nodes, at_, floorY) { NODES = nodes; org = at_; floor = floorY; size = A.hipsWorldH || .9; sign = A.S || 1; clear(); /* its shader is made now, behind the black, and not at the first good tap */ snap = null; build(); look(); mesh.visible = true; warm = 3; }, fire, clear, step, mark, ends, pull, bring, pick,
     // the end: the wave of the morning takes it all away. x: seconds since the beat
-    wash(x, dawn) { u.day.value = dawn; if (!mesh?.visible) return; u.wash.value = lim((x - .15) / 1.3, 0, 1); if (u.wash.value >= 1) clear(); },
+    wash(x, dawn) { u.day.value = dawn; if (!mesh?.visible) return; u.wash.value = lim((x - 3.2) / 1.3, 0, 1); if (u.wash.value >= 1) clear(); },
     show(get) { demo = get; wait = .3; hold = false; mark(get && (() => get.cur())); if (!get) clear(); }, again() { wait = Math.min(wait, .35); }, rest(on) { hold = on; if (!on) wait = .15; else clear(); },
     end() { demo = null; mark(null); clear(); NODES = null; u.day.value = 0; skin = skinOf = snap = dots = null; }, get flying() { return !!mesh?.visible; },
   };

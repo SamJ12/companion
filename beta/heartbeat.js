@@ -15,9 +15,9 @@
 // scenes.js owns the camera, the room and the black; it calls frame() instead of its own scene while the game is on.
 // Own animations, places and cameras are only for characters marked 18+ in the Cast, never for the built-in Shibu: the same rule as everywhere
 // (hip-shape.js). A free camera round somebody on a bed is not for a schoolgirl. With everyone else: the placeholders, the scripted camera, no button.
-// V6.40.0 Movie Hit: cartoon blood that Sam places himself (heart-splash.js, the tab Splash of the card). A good tap throws a little, a full heart all of it.
+// V6.40.0 Movie Hit: cartoon blood that Sam places himself (heart-splash.js, the tab Splash of the card). V6.40.3, Sam: only once, when the heart is full in A4.
 import { makeGrip } from './scene-grip.js?v=63911';
-let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6402'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6402')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
+let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6403'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6403')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, GOOD = 10, BAD = 5, LAST_GOOD = 20, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -96,12 +96,12 @@ export function makeHeartbeat(k) {
   function start() {
     if (!swell) return; swell.start(G.stage); swell.set(G.stage, G.full / 100); how(true); const s = A.scene; if (s.onAfterRender !== after) s.onAfterRender = after = (gl, scene, c) => { if (c === A.camera && !gl.getRenderTarget()) try { swell.draw(); } catch (err) { console.warn('Swell', err); quit(); } };
   }
-  // the blood of stage i: `part` of it for a good tap, all of it when the heart is full
+  // the blood of stage i, `part` of it. Only A4 has any, and only the tap that fills the heart there throws it
   let splash = null, wet = []; const bleed = (i, part) => { try { splash?.fire(wet[i], part); } catch (err) { console.warn('Splash', err); } };
   function quit() { swell?.stop(true); swell?.quiet(); if (after && A.scene.onAfterRender === after) delete A.scene.onAfterRender; after = null; }
   function tap(x, y) {
-    if (!live || G.won || !swell) return; const good = swell.tap(x, y), was = G.stage; if (good === null) return; if (good === 'wrong') return lost(); const r = press(G, true); jolt = 0; learned++; if (learned >= 3) how(false); if (r !== 'won') swell.set(G.stage, G.full / 100);
-    if (r === 'hit') { bleed(was, .08 + .20 * G.full / 100); say('Good'); return; } bleed(was, 1);
+    if (!live || G.won || !swell) return; const good = swell.tap(x, y); if (good === null) return; if (good === 'wrong') return lost(); const r = press(G, true); jolt = 0; learned++; if (learned >= 3) how(false); if (r !== 'won') swell.set(G.stage, G.full / 100);
+    if (r === 'hit') { say('Good'); return; } if (r === 'won') bleed(3, 1);
     swell.release(r === 'won'); if (r === 'stage') { to(stage(G.stage)); say('Stage ' + (G.stage + 1)); return; }
     if (!own[3]) to(LAST); live = false; swell.stop(); box.classList.add('won'); how(false); say('Back to life'); W = 0; fired = closing = false;
   }

@@ -6,12 +6,12 @@
 // Which one plays: the one on trial on this phone, else the one in the app, else the placeholder in heartbeat.js.
 // V6.39.0 Own Camera: for each stage also a view, a1v.json: where the character lies (cm and degrees, round the hips) and where the camera stands: what
 // it looks at, from which side, how far, in hip heights, so the same picture fits a tall and a small character. No camera: the scripted one of the game.
-// V6.40.0 Movie Hit: for each stage also the splashes, a1s.json (heart-splash.js). In the tab Splash a tap on the body says where it hits, a finger on the
+// V6.40.0 Movie Hit: also the splashes, a4s.json (heart-splash.js). V6.40.3: only A4 has them, so the tab goes there by itself. In the tab Splash a tap on the body says where it hits, a finger on the
 // ball where it is thrown from. It plays again and again meanwhile. "Send to code" asks once more, then commits only the splashes.
 // Saving needs a GitHub key with Contents "Read and write" for this one repository. It stays in the app's database on this phone and goes to
 // api.github.com only. If somebody else saved meanwhile, main is read again and the commit is made anew; nothing is ever forced.
 import { records } from './storage.js?v=535';
-import { COLORS, MAX, TOOLS as SPLASH, clean as cleanSplash, movieHit, read as readS, write as writeS, shown } from './heart-splash.js?v=6402';
+import { COLORS, MAX, TOOLS as SPLASH, clean as cleanSplash, movieHit, read as readS, write as writeS, shown } from './heart-splash.js?v=6403';
 import { readFbx, titleOf } from './fbx-motion.js?v=6290';
 export const SLOTS = ['a1', 'a2', 'a3', 'a4'];
 const API = 'https://api.github.com/repos/SamJ12/companion', BRANCH = 'main', KEYDB = 'settings/heartkey', PI = Math.PI;
@@ -108,7 +108,7 @@ const CSS = `#hm{position:absolute;inset:0;pointer-events:none;color:#fff;font-s
 #hm .act{display:flex;gap:6px;padding:0 12px}#hm .act button{flex:1 1 auto;padding:0 8px}
 #hm .more{margin:0 12px;padding:12px;border-radius:24px;background:rgba(20,8,11,.88);display:grid;gap:8px}#hm .more button,#hm .more a.b{background:rgba(255,255,255,.13)}#hm .r{display:flex;gap:8px;align-items:center}#hm .r>*{flex:1;min-width:0}#hm .n{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}#hm .r .rm{flex:0 0 44px;font-size:20px;padding:0}
 #hm input[type=password]{width:100%;min-height:46px;border-radius:14px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}#hm .s{font-size:13px;line-height:1.4;padding:0 16px;text-shadow:0 1px 6px #000}#hm .s:empty{display:none}#hm .num{position:absolute;left:12px;right:12px;top:calc(var(--st) + 66px);display:flex;gap:6px;pointer-events:none}#hm .num button{pointer-events:auto;flex:0 1 44px;min-width:0;padding:0}#hm .num .gap{flex:1}#hm .num i{width:22px;height:22px;border-radius:50%;display:block}#hm .parts{display:flex;padding:0 12px;gap:6px}#hm .parts button{flex:1;min-height:40px}#hm .go{display:flex;gap:6px;padding:0 12px}#hm .go button{flex:1}
-#hm.wet .one{grid-template-columns:44px minmax(0,1fr) 44px 62px}#hm.wet .one output{white-space:nowrap}#hm.wet :is(.mo,.save),#hm:not(.wet) :is(.num,.parts,.go),#hm.none :is(.parts,.tools,.one){display:none}#hmpad{position:absolute;inset:0;pointer-events:auto;touch-action:none}#hmpad[hidden]{display:none}`;
+#hm.wet .t :is([data-i]:not([data-i="3"]),.link){display:none}#hm.wet .one{grid-template-columns:44px minmax(0,1fr) 44px 62px}#hm.wet .one output{white-space:nowrap}#hm.wet :is(.mo,.save),#hm:not(.wet) :is(.num,.parts,.go),#hm.none :is(.parts,.tools,.one){display:none}#hmpad{position:absolute;inset:0;pointer-events:auto;touch-action:none}#hmpad[hidden]{display:none}`;
 const TOOLS = { body: [['up', 'Up, down', 60, ' cm'], ['side', 'Left, right', 80, ' cm'], ['along', 'Along the bed', 100, ' cm'], ['turn', 'Turn', 180, '°'], ['tilt', 'Tilt', 180, '°'], ['roll', 'Roll', 180, '°']], cam: [['fov', 'Lens', 90, '°', 18], ['roll', 'Tilt', 180, '°']] }, tool = { body: 'up', cam: 'fov', from: 'f1', hit: 'p1', look: 'amount' };
 let part = 'from', sel = 0, asked = false; const wetNow = () => tab === 'splash', group = () => wetNow() ? part : tab, one1 = () => drops?.[at].m[sel] || null;   // which splash of this stage, and which part of it the slider changes
 export const demo = Object.assign(() => drops?.[at].m || [], { cur: one1 });
@@ -124,7 +124,7 @@ function build(ui) {
   for (const b of box.querySelectorAll('[data-i]')) b.onclick = () => pick(+b.dataset.i); $('.up').onclick = () => file.click();   // no `accept`: iPhones grey out .fbx with it
   file.onchange = async () => { const f = file.files[0]; file.value = ''; if (!f || busy) return; busy = true; draw(); say('Reading ' + f.name + '…'); const i = at; try { const n = await add(i, f); busy = false; pick(i); say(n); } catch (e) { busy = false; draw(); say(e?.friendly ? e.message : 'The movement in this file could not be read.'); } };
   $('.rm').onclick = async () => { if (busy) return; await drop(at); pick(at); };
-  for (const b of box.querySelectorAll('[data-tab]')) b.onclick = () => { if (tab === b.dataset.tab) return; tab = b.dataset.tab; more(false); ask(false); host.mode(tab); $('.tools').textContent = ''; draw(); brief(tab === 'cam' ? 'One finger turns the camera, two move it and zoom.' : ''); };
+  for (const b of box.querySelectorAll('[data-tab]')) b.onclick = () => { if (tab === b.dataset.tab) return; tab = b.dataset.tab; more(false); ask(false); if (wetNow() && at !== 3) { at = 3; host.slot(3); } host.mode(tab); $('.tools').textContent = ''; draw(); brief(tab === 'cam' ? 'One finger turns the camera, two move it and zoom.' : ''); };
   for (const b of box.querySelectorAll('[data-part]')) b.onclick = () => { part = b.dataset.part; $('.tools').textContent = ''; draw(); };
   $('.test').onclick = () => { if (asked) ask(false); else host.splash()?.again(); }; $('.code').onclick = () => { if (busy) return; if (!asked) ask(true); else { ask(false); send(true); } };
   for (const k in link) get('settings/heartlink_' + k).then(x => { if (typeof x === 'boolean') { link[k] = x; draw(); } });
@@ -138,7 +138,7 @@ function build(ui) {
   $('.play').onclick = () => { if (!busy) { more(false); box.hidden = pad.hidden = true; host.done(); } }; $('.save').onclick = () => send();
   $('.ks').onclick = async () => { const i = $('input[type=password]'), k = i.value.trim(); if (!key.looks(k)) return say('That does not look like a GitHub key. It starts with github_pat_.'); await key.set(k); i.value = ''; $('.k').hidden = true; more(false); send(wetNow()); };
 }
-let hush = 0; const link = { body: true, cam: false, splash: true }, all = () => link[tab] ? SLOTS.map((s, i) => i) : [at];   // which stages a change goes to
+let hush = 0; const link = { body: true, cam: false, splash: true }, all = () => link[tab] && !wetNow() ? SLOTS.map((s, i) => i) : [at];   // which stages a change goes to
 const brief = t => { say(t); clearTimeout(hush); hush = setTimeout(() => say(''), 3500); };
 const tools = () => wetNow() ? SPLASH[part] : TOOLS[tab], now = () => tools().find(t => t[0] === tool[group()]), more = on => { $('.more').hidden = !on; $('.mo').setAttribute('aria-expanded', String(on)); if (!on) $('.k').hidden = true; };
 function show() { if (wetNow() && !one1()) return; const [k, n, big, unit, small = -big] = now(), v = seen[at].m, x = wetNow() ? readS(one1(), k) : Math.round(tab === 'body' ? v.place[k] : v.cam ? v.cam[k] : k === 'fov' ? 47 : 0), r = $('.one input'); r.min = small; r.max = big; r.value = x; r.setAttribute('aria-label', n); $('.one output').textContent = shown(k, x) + unit; }
@@ -181,5 +181,5 @@ async function send(wet = false) {
   if (busy) return; const k = await key.get(); if (!k) { more(true); $('.k').hidden = false; return say(''); } busy = true; draw(); say('Saving…');
   try { await save(k, wet); busy = false; draw(); say(wet ? 'Sent. It is in the game in one or two minutes.' : 'Saved. It is in the app in one or two minutes.'); } catch (e) { busy = false; draw(); if (e?.key) { await key.set(''); more(true); $('.k').hidden = false; } say(e?.friendly ? e.message : 'No connection to GitHub. Try again.'); }
 }
-export function open(h) { host = h; if (!box) build(h.ui); else if (box.parentNode !== h.ui) h.ui.append(pad, box); box.hidden = pad.hidden = false; box.classList.remove('away', 'slide'); more(false); host.mode(tab); pick(at); }
+export function open(h) { host = h; if (!box) build(h.ui); else if (box.parentNode !== h.ui) h.ui.append(pad, box); box.hidden = pad.hidden = false; box.classList.remove('away', 'slide'); more(false); if (wetNow()) at = 3; host.mode(tab); pick(at); }
 export function close() { if (box) box.hidden = pad.hidden = true; }

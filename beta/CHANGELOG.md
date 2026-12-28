@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.40.3 · Last Beat
+- Splash: it is thrown once, by the tap that fills the heart in A4. Nothing on the other beats, nothing in A1, A2 and A3.
+- It stays about three seconds before the morning washes it away. The tab Splash goes to A4 by itself.
+- Not tested on a phone. Code: beta/heartbeat.js, heart-moves.js, heart-splash.js. Branch: beta-v6.40.3-last-beat. To go back: V6.40.2.
+
 ## V6.40.2 · Fine Drops
 - Splash: "Drop size" goes down to 5 % instead of 40 %, so they look like drops. A new splash starts at 30 %; the ones already placed keep their size.
 - Not tested on a phone. Code: beta/heart-splash.js. Branch: beta-v6.40.2-fine-drops. To go back: V6.40.1.

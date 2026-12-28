@@ -11,9 +11,5 @@ test('letting go brings her back to nothing', () => { const m = run(3, { pull: .
 test('the hand comes to rest between finger and muscles, without shaking', () => {
   for (const [r, st] of [[0, 0], [1, 0], [1, 1]]) { let h = 0, v = 0; const kh = muscle(r, st); for (let i = 0; i < 400; i++) { [h, v] = spring(h, v, 1, 0, 240, kh, .0083); assert.ok(h > -.05 && h < 1.3); } assert.ok(Math.abs(h - 240 / (240 + kh)) < .01); assert.ok(Math.abs(v) < .01); }
 });
-const { hill, ROWS } = await import('../hold-hands.js');
-test('the hill over her front covers her, and has no edge to catch on', () => {
-  const rows = Array.from({ length: ROWS }, (_, i) => ({ w: .14 + .02 * Math.sin(i), f: .11 + .03 * Math.sin(i * 2), c: 0 })); let last = null;
-  for (const y of [.2, .5, .8]) { last = null; for (let x = -.4; x <= .4; x += .002) { const h = hill(rows, x, y, .05), z = h.need * h.on; assert.ok(z >= 0 && h.on <= 1); if (last != null) assert.ok(Math.abs(z - last) < .006, 'no jump'); last = z; } }
-  const top = hill(rows, 0, .5, .05); assert.ok(top.need > .13 && top.on === 1); assert.equal(hill(rows, .5, .5, .05).on, 0);
-});
+const { path, STOP, LIFT } = await import('../hold-hands.js');
+test('toward her body the hand lifts, stops at her middle, and never jumps', () => { let last = null; for (let x = 1; x > -2; x -= .01) { const p = path(x); assert.ok(p.out >= STOP); if (last) { assert.ok(Math.abs(p.out - last.out) < .011); assert.ok(Math.abs(p.lift - last.lift) < .025); } last = p; } assert.ok(last.out < STOP + .01); assert.ok(last.lift > LIFT * .99); assert.ok(path(.6).lift < 1e-9); assert.ok(Math.abs(path(.6).out - .6) < .01); });

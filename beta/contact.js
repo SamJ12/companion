@@ -220,14 +220,6 @@ function apply(arm){
   }
 }
 
-// Hold Hands (hold-hands.js): the outline of her torso as she stands now, in the room. Asked for once per character.
-export function outline(a){
-  const rig=rigs.get(a.vrm);
-  if(!rig)return;
-  a.bones.hips.updateWorldMatrix(true,true);poseBody(rig);
-  return rig.volumes.filter(b=>/^(pelvis|waist|chest)$/.test(b.name)).flatMap(b=>b.vertices.map(v=>v.p));
-}
-
 // Dance Ahead (dance-ahead.js): one picture of a dance, solved off screen with a memory of its own (keep).
 const FIELDS=['previous','lastGap','bounce','speed','cooldown','incoming'];
 export const canAhead=a=>rigs.get(a.vrm)?.arms.length===2;

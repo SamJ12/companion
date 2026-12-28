@@ -1,14 +1,14 @@
 // V6.38.0 Own Moves: Sam's own animations for Heartbeat (heartbeat.js), without a programmer in between.
-//   try    an FBX is read by the app's own reader (fbx-motion.js) and plays at once on whoever lies there, in A1, A2 or A3. It stays on this phone
+//   try    an FBX is read by the app's own reader (fbx-motion.js) and plays at once on whoever lies there, in A1, A2, A3 or A4. It stays on this phone
 //   fit    height, turn and place on the bed, because no two recordings lie the same way
-//   save   one tap writes it into the app itself: beta/scenes/heart/a1.json (a2, a3) and index.json, as one commit on `main`. The website has it a
+//   save   one tap writes it into the app itself: beta/scenes/heart/a1.json (a2, a3, a4) and index.json, as one commit on `main`. The website has it a
 //          minute or two later, for everyone, and no version has to change: index.json is asked for fresh, and names the file's stamp
 // Which one plays: the one on trial on this phone, else the one in the app, else the placeholder in heartbeat.js.
 // Saving needs a GitHub key with Contents "Read and write" for this one repository. It stays in the app's database on this phone and goes to
 // api.github.com only. If somebody else saved meanwhile, main is read again and the commit is made anew; nothing is ever forced.
 import { records } from './storage.js?v=535';
 import { readFbx, titleOf } from './fbx-motion.js?v=6290';
-export const SLOTS = ['a1', 'a2', 'a3'];
+export const SLOTS = ['a1', 'a2', 'a3', 'a4'];
 const API = 'https://api.github.com/repos/SamJ12/companion', BRANCH = 'main', DIR = 'beta/scenes/heart/', KEYDB = 'settings/heartkey', PI = Math.PI;
 const oops = m => Object.assign(Error(m), { friendly: true }), i4 = x => Math.round(x * 1e4);
 
@@ -68,7 +68,7 @@ export async function save(token) {
 
 // ---------- The card. host: { ui, slot(i), refresh(), done() } from heartbeat.js
 const CSS = `#hm{position:absolute;left:10px;right:10px;bottom:calc(var(--sb) + 10px);max-width:440px;margin:0 auto;padding:14px;border-radius:24px;background:rgba(22,12,15,.9);display:grid;gap:12px;pointer-events:auto;touch-action:manipulation;color:#fff}#hm[hidden],#hm [hidden]{display:none!important}
-#hm .t{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#hm button,#hm a.b{min-height:46px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font-size:15px;font-weight:600;padding:0 12px;display:grid;place-items:center;text-decoration:none}#hm .t [aria-pressed=true],#hm .w{background:#fff;color:#1a0a0d}
+#hm .t{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#hm button,#hm a.b{min-height:46px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font-size:15px;font-weight:600;padding:0 12px;display:grid;place-items:center;text-decoration:none}#hm .t [aria-pressed=true],#hm .w{background:#fff;color:#1a0a0d}
 #hm .r{display:flex;gap:8px;align-items:center}#hm .r>*{flex:1;min-width:0}#hm .n{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}#hm .r .rm{flex:0 0 46px;font-size:20px;padding:0}
 #hm label{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:10px;font-size:14px}#hm input[type=range]{width:100%;height:34px;accent-color:#fff}#hm input[type=password]{width:100%;min-height:46px;border-radius:14px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}
 #hm .s{font-size:13px;line-height:1.4;color:rgba(255,255,255,.75);padding:0 4px}#hm .s:empty{display:none}#hm :disabled{opacity:.45}`;

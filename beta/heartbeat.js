@@ -2,14 +2,15 @@
 // A power bar as in golf games fills up and empties again, green, yellow, red. Tap it while it is red (from 80 %) and her heart gets one push.
 // The red never changes, only the speed does. V6.37.1 Golf Bar: Sam's choice after many others. No words, numbers or outlines on it.
 //
-//   A1 -> A2 -> A3 -> she is back. Each stage is a loop of LOOP seconds and needs HITS presses in a row. Every hit makes the loop and the bar
+//   A1 -> A2 -> A3 -> A4 -> she is back. Each stage is a loop of LOOP seconds and needs HITS presses in a row. Every hit makes the loop and the bar
 //   faster; HITS of them lead to the next stage. A miss drops you to the first speed of the stage you are in, never to an earlier stage.
+//   V6.38.1: A1 begins at normal speed, A2 is a little faster, A3 a little more, and A4 is calm again: normal speed, and the bar as slow as in A1.
 //
-// The three animations are PLACEHOLDERS, written as formulas in STAGES[i].pose, until a recorded one takes their place. V6.38.0: Sam does that
+// The four animations are PLACEHOLDERS, written as formulas in STAGES[i].pose, until a recorded one takes their place. V6.38.0: Sam does that
 // himself, with the button "Animations" (heart-moves.js); there a file is tried, fitted and saved into the app.
 // scenes.js owns the camera, the room and the black; it calls frame() instead of its own scene while the game is on. The bar runs on
 // its own (Web Animations), so it stays smooth when the 3D picture doesn't, and a press is judged by where the bar really is.
-let moves = null; const lib = async () => moves ||= await import('./heart-moves.js?v=6380');   // read when the scene opens
+let moves = null; const lib = async () => moves ||= await import('./heart-moves.js?v=6381');   // read when the scene opens
 export const LOOP = 6, HITS = 3;
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -17,10 +18,11 @@ const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Mat
 export const newGame = () => ({ stage: 0, hits: 0, won: false });
 export function press(g, hit) {   // -> 'hit' | 'stage' | 'won' | 'miss'
   if (g.won) return 'won'; if (!hit) { g.hits = 0; return 'miss'; }
-  if (++g.hits < HITS) return 'hit'; if (g.stage === 2) { g.won = true; return 'won'; } g.stage++; g.hits = 0; return 'stage';
+  if (++g.hits < HITS) return 'hit'; if (g.stage === STAGES.length - 1) { g.won = true; return 'won'; } g.stage++; g.hits = 0; return 'stage';
 }
-export const speed = g => 1 + .3 * g.hits;                                         // of the animation
-export const sweep = g => 1500 * .885 ** (g.stage * HITS + g.hits);                // ms from empty to full: 1.5 s at first, about 0.6 s at the last
+const step = g => (g.stage === 3 ? 0 : g.stage * HITS) + g.hits;                   // how far up the ladder; A4 starts it anew
+export const speed = g => g.stage === 3 ? 1 : 1 + .05 * step(g);                  // of the animation: 1 to 1.1, 1.15 to 1.25, 1.3 to 1.4, and 1
+export const sweep = g => 1500 * .885 ** step(g);                                  // ms from empty to full: 1.5 s at first, about 0.6 s at the end of A3
 export const inRed = at => at >= .79;
 
 // ---------- The placeholder animations. beat(): one heartbeat, a quick push and a slow fall
@@ -43,6 +45,10 @@ export const STAGES = [
   { name: 'A3', beats: 10, pose(p, o) {   // coming back: two coughs lift head and shoulders off the pillow, a hand goes to the heart
     const b = beat(p * 10), c = Math.max(sm(.08, .16, p) * (1 - sm(.2, .42, p)), sm(.55, .63, p) * (1 - sm(.68, .94, p))), sh = c * wave(p, 14); flat(o); o.spine[0] = 7 * c; o.chest[0] = 11 * c - 3 * b * (1 - c); o.upperChest[0] = 9 * c + sh; o.neck[0] = 13 * c; o.head[0] = 11 * c + 1.5 * sh; o.head[1] = 9 * wave(p, 1, .1);
     o.rightUpperArm[2] = 58; o.rightUpperArm[0] = 50; o.rightUpperArm[1] = 14; o.rightLowerArm[1] = 116 + 5 * c; o.rightHand[1] = 8; o.leftLowerArm[1] = -22 - 18 * c; o.leftHand[2] = -14 * c; o.leftUpperLeg[0] = -9 * c; o.leftLowerLeg[0] = 17 * c; o.rightUpperLeg[0] = -14; o.rightLowerLeg[0] = 28;
+  } },
+  { name: 'A4', beats: 6, pose(p, o) {   // the storm is over: deep, even breaths, the hand rests on the heart, the head comes to the middle
+    flat(o); const a = wave(p, 2), b = beat(p * 6); o.head[1] = 8 + 3 * wave(p); o.head[0] = 2 * a; o.neck[1] = 3; o.chest[0] = -2.6 * a - 1.2 * b; o.upperChest[0] = -1.8 * a; o.leftShoulder[2] = 1.6 * a; o.rightShoulder[2] = -1.6 * a; o.leftHand[0] = 3 * a;
+    o.rightUpperArm[2] = 58; o.rightUpperArm[0] = 50; o.rightUpperArm[1] = 14; o.rightLowerArm[1] = 116 - a; o.rightHand[1] = 8; o.rightUpperLeg[0] = -9; o.rightLowerLeg[0] = 18;
   } },
 ];
 export const BACK = { name: 'back', beats: 5, pose(p, o) {   // awake, breathing, looking at you
@@ -70,7 +76,7 @@ const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.700S3
 // k: what scenes.js lends: { A, V, Q, eye, look, cam, ui, room, over }
 export function makeHeartbeat(k) {
   const { A, V, Q, eye, look, cam, ui, room } = k, at = { x: -.55, z: -2.12 }, q = new Q(), e = [new Q(), new Q(), new Q()], AX = [new V(1, 0, 0), new V(0, 1, 0), new V(0, 0, 1)], v = new V(), hips = new V(), chest = new V(), head = new V(), aim = new V();
-  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(); let G = newGame(), N = null, bones = [], own = [null, null, null], edit = -1, far = 0, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, run = null, live = false, box = null, floor = 0; let lastBeat = 0;
+  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(); let G = newGame(), N = null, bones = [], own = [null, null, null, null], edit = -1, far = 0, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, run = null, live = false, box = null, floor = 0; let lastBeat = 0;
   function build() {
     if (box) return; document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hb';
     box.innerHTML = `<div class="glow"></div><div class="top" aria-hidden="true"><i></i><i></i><i></i></div><div class="say" role="status"></div><button type="button" class="own">Animations</button><button type="button" class="hit" aria-label="Tap when the bar is red"><span class="bar"><span class="pill"><span class="fill"></span><span class="red"></span>${HEART}</span></span></button>`;
@@ -123,11 +129,11 @@ export function makeHeartbeat(k) {
     for (const b of bones) { if (w < 1) { one.copy(b.n.quaternion); b.n.quaternion.copy(b.was).slerp(one, w); } b.now.copy(b.n.quaternion); } if (w < 1) hips.lerpVectors(wasHips, hips, w); nowHips.copy(hips);
     N.hips.position.copy(N.hips.parent.worldToLocal(v.copy(hips))); N.hips.updateWorldMatrix(true, true); (N.upperChest || N.chest || N.spine).getWorldPosition(chest); N.head.getWorldPosition(head);
     // you sit on the edge of the bed beside her shoulder: face, chest and hands are what you see
-    aim.copy(chest).lerp(head, .85); if (t <= dt * 1.5) seen.copy(aim); else seen.lerp(aim, 1 - Math.exp(-dt * 5)); aim.copy(seen); const calm = k.calm.matches ? 0 : 1, breath = Math.sin(t * 1.3) * calm; eye.set(at.x + .34, floor + 1.92 + .008 * breath, at.z - .02); look.copy(aim); look.x += .06; far += ((edit >= 0 ? 1 : 0) - far) * (1 - Math.exp(-dt * 6)); if (far > .002) { eye.lerp(v.set(at.x, floor + 3.7, at.z + .98), far); look.lerp(v.set(at.x, floor + .6, at.z + .52), far); }   // while you choose: from straight above, all of her, over the card eye.addScaledVector(v.copy(aim).sub(eye).normalize(), .03 * J * calm + .10 * sm(0, 1, st / 2 * w));
+    aim.copy(chest).lerp(head, .85); if (t <= dt * 1.5) seen.copy(aim); else seen.lerp(aim, 1 - Math.exp(-dt * 5)); aim.copy(seen); const calm = k.calm.matches ? 0 : 1, breath = Math.sin(t * 1.3) * calm; eye.set(at.x + .34, floor + 1.92 + .008 * breath, at.z - .02); look.copy(aim); look.x += .06; far += ((edit >= 0 ? 1 : 0) - far) * (1 - Math.exp(-dt * 6)); if (far > .002) { eye.lerp(v.set(at.x, floor + 3.7, at.z + .98), far); look.lerp(v.set(at.x, floor + .6, at.z + .52), far); }   // while you choose: from straight above, all of her, over the card eye.addScaledVector(v.copy(aim).sub(eye).normalize(), .03 * J * calm + .10 * sm(0, 1, st / 3 * w));
     cam.roll = .6 * RAD * breath; cam.fov = 47 - 2.5 * J * calm; cam.near = .05; cam.blur = 0; cam.lids = 0; room.follow(chest.x, chest.z, 3.1);
     const n = Math.floor(p * show.beats); if (n !== lastBeat && live && run) { lastBeat = n; $('.hit svg').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)', offset: .25 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); }
     // eyes: shut, flickering in A3, open at the end. The engine blinks with blinkW: half a sine, so .5 is shut
-    const shut = G.won ? 1 - sm(.1, .9, fade) : st === 2 ? 1 - .35 * w * Math.max(0, wave(p, 2)) : 1; A.blinkT = 2; A.blinkW = shut > .02 ? .5 * shut + dt * 7 : 0;   // (it takes dt * 7 off before it uses it)
+    const shut = G.won ? 1 - sm(.1, .9, fade) : st >= 2 ? 1 - (st === 2 ? .35 : .2) * w * Math.max(0, wave(p, 2)) : 1; A.blinkT = 2; A.blinkW = shut > .02 ? .5 * shut + dt * 7 : 0;   // (it takes dt * 7 off before it uses it)
   }
   // a recorded movement at `at_` seconds of its round: between two frames, its end blended into its beginning, turned so that her head is on the pillow
   function recorded(c, sec, s, u) {

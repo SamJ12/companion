@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.38.1 · A4
+- Heartbeat has a fourth stage, A4, with its own place under "Animations" for an FBX.
+- Speeds: A1 begins at normal speed, A2 is a little faster, A3 a little more (at most 1.4 times). A4 goes back to normal, and its bar begins as slow as in A1. The rules are the same.
+- Not tested on a phone. Code: beta/heartbeat.js, beta/heart-moves.js. Branch: beta-v6.38.1-a4. To go back: V6.38.0.
+
 ## V6.38.0 · Own Moves
 - Heartbeat has a button "Animations", top left: upload an FBX for A1, A2 or A3 and it plays at once on whoever lies there, over and over. Height, Turn and Place fit it to the bed. A recording made standing is laid down by itself. Where its end isn't its beginning, the two are blended.
 - "Save to app" writes the new ones into the code, in one commit, for everyone. It needs a GitHub key once (Contents "Read and write", this repository only); it stays on the phone. Without one, everything can still be tried.

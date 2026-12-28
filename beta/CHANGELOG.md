@@ -6,6 +6,16 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.34.1 · Softer Hands (TEST)
+- Back to V6.34.0; V6.35.0 is out (the arm behind her back, looking at her hand, the early fist). Numbering stays in 6.34.
+- Push her hand toward her body and it slides around the front of her. Never through her, never behind her back.
+- Pull her hand and hold it for over 3 seconds: she makes a fist.
+- New: her head. Move it with your finger; it follows a little, stops softly and springs back. Stroke her: someone close closes her eyes and leans in, a friend smiles, a stranger moves away. A short tap on her head is still a tap.
+- Her hand no longer jumps when you take it: the app's own arm protection and the hold rule worked on the same arm at once.
+- Her eyes don't go to your hand any more. All of it only where she stands and talks with you.
+- Tested in a browser with Shibu. Not tested: Sam's own characters, any phone. No speed check, as Sam asked.
+- Code: beta/hold-hands.js, beta/hold-head.js, beta/contact.js, beta/start.js. Tests: beta/tests/hold-hands.mjs, hold-head.mjs. Branch: beta-v6.34.1-softer-hands. To go back: V6.34.0.
+
 ## V6.35.0 · Around Her (TEST)
 - Her hand doesn't go into her body any more, it goes around it: in front of her, or behind her back when her hand hangs beside or behind her hip. Her shoulder turns with it and she resists.
 - The second and third time you play with her hand and keep holding it, she looks at it for a moment, then at you, brows up. The first time she just lets it happen; after the third she doesn't look again until you have left her hand alone for 25 seconds. No words yet.

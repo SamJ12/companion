@@ -215,7 +215,7 @@ function apply(arm){
   if(arm.offset.every(v=>v.lengthSq()<1e-10))return;
   for(let i=0;i<3;i++)arm.bones[i].parent.getWorldQuaternion(arm.parents[i]);
   for(let i=0;i<3;i++){
-    const parent=arm.parents[i],q=rotation(arm.quat,arm.offset[i]).multiply(parent);
+    const parent=arm.parents[i],q=rotation(arm.quat,arm.gain<1?arm.temp.copy(arm.offset[i]).multiplyScalar(arm.gain):arm.offset[i]).multiply(parent);
     arm.bones[i].quaternion.premultiply(q.premultiply(parent.invert())).normalize();
   }
 }
@@ -269,7 +269,14 @@ export function update(a,dt){
       a.bones.hips.updateWorldMatrix(true,true);
       poseBody(rig);
     }
-    for(const arm of rig.arms)solve(rig,arm,dt,enabled);
+    for(const arm of rig.arms){
+      // V6.34.1: a hand you hold is kept off her body by hold-hands.js. Two rules on one arm made it jump, so this one fades out, and in again after.
+      const held=window.__hold?.side===arm.side&&window.__hold.state.held;
+      solve(rig,arm,dt,enabled&&!held);
+      if(held)arm.away=(arm.away||0)+dt;
+      else if(arm.away){arm.gain=arm.away>.3?0:1;arm.away=0;}
+      else if(arm.gain<1){arm.gain+=(1-arm.gain)*(1-Math.exp(-3.5*dt));if(arm.gain>.995)arm.gain=1;}
+    }
     for(const arm of rig.arms)apply(arm);
     rig.active=rig.arms.some(arm=>arm.offset.some(v=>v.lengthSq()>=1e-10));
   }catch(error){

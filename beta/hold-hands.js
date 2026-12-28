@@ -6,11 +6,10 @@
 //   someone who knows you well comes along and leans in; a stranger, or anyone angry, soon holds back; a yank startles everyone.
 // - Her feet stay exactly where her animation has them. Hips shift, knees give way, the back follows: she never sways from the floor.
 // - Nothing is measured from Shibu: every length is taken from the character's own arm and legs.
-// - V6.35.0 Around Her: a hand never goes into her body, it goes around it. Her torso is a stack of ovals, measured once per character (oval());
-//   after that it is a handful of sums per picture. In front of her, or behind her back when her hand hangs beside or behind her hip.
-// - V6.35.0 the second and third time you play with her hand and keep holding it, she looks at it for a moment, then at you: "hm?" (notice()).
-//   Not the first time and not after the third; leave her alone for a while and it starts again.
-// - V6.35.0 the more tension on her arm, and the longer it lasts, the more her hand closes, up to a real fist (the app's own fist, made for each hand).
+// - V6.34.1 her hand slides around the front of her, never through her and never behind her. A smooth hill lies over her front (hill()), measured
+//   once per character; the nearer to her middle, the more her hand comes toward you. One rule without cases or sides, so nothing can flip.
+//   (V6.35.0 had a way behind her back and a look at her hand. It glitched and looked odd: taken out.)
+// - V6.34.1 pull and hold for over three seconds and her hand closes to a fist (the app's own, thumb laid over the fingers).
 // - Only where she stands and talks with you (may()). In no game, room, scene or menu.
 // - While no hand is held it costs nothing: frame() returns at once.
 import { handLibrary } from './hands.js?v=570';
@@ -34,21 +33,19 @@ export function feel(m, { held, pull, speed, close, angry = 0 }, dt) {
 export const muscle = (resist, startle) => 26 + 330 * resist + 160 * startle;
 export function spring(h, v, t, a, kf, kh, dt) { const c = 1.35 * Math.sqrt(kf + kh); v += ((t - h) * kf + (a - h) * kh - c * v) * dt; return [h + v * dt, v]; }
 
-// ---------- her body as ovals ----------
-// rows: from below her hips (0) to her neck (1); each has half a width w, the front f and the back b, seen from the line hips - neck
-export const ROWS = 9;
-export function rowAt(rows, t, out) { const x = clamp(t) * (ROWS - 1), i = Math.min(ROWS - 2, x | 0), k = x - i, a = rows[i], b = rows[i + 1]; for (const n of ['w', 'f', 'b']) out[n] = a[n] + (b[n] - a[n]) * k; return out; }
-// How far forward (way 1) or back (way -1) a point has to be to lie on the oval; null: it is past her side, where nothing is in the way
-export function skinAt(row, x, way, r) { const w = row.w + r, k = 1 - (x / w) ** 2; if (k <= 0) return null; const c = (row.f + row.b) / 2, d = (row.f - row.b) / 2 + r; return c + way * d * Math.sqrt(k); }
-// When she looks at what you do with her hand: seconds of holding -> 1 at her hand, 2 at you, 0 nothing
-export const LOOK = { 2: 1.1, 3: .7 };
-export function notice(time, visit) { const t = time - (LOOK[visit] ?? 1e9); return t < 0 ? 0 : t < 1.7 ? 1 : t < 3.9 ? 2 : 0; }
+// The hill over her front. rows: from below her hips (0) to her neck (1), each half as wide as w, with its top at f and its foot at c.
+// How far forward a point at x, y has to be. It runs out softly on every side: no edge a hand could catch on
+export const ROWS = 9, WIDE = 1.35;
+export function hill(rows, x, y, r) {
+  const at = clamp(y) * (ROWS - 1), i = Math.min(ROWS - 2, at | 0), k = smooth(at - i), A = rows[i], B = rows[i + 1], w = (A.w + (B.w - A.w) * k) * WIDE + r, f = A.f + (B.f - A.f) * k, c = A.c + (B.c - A.c) * k;
+  const u = clamp(1 - (x / w) ** 2); return { need: c + (f - c + r) * u, on: smooth(u * 5) * smooth((y + .3) / .28) * smooth((1.16 - y) / .16) };
+}
+export const FIST = 3;   // seconds of pulling before her hand closes
 
-let N = null, count = 0, lastHold = -1e9;   // her look; how often you played with her hand
 let S = null, press = null, swallow = 0, M = null, warned = false;
 const off = /[?&]nohold/.test(typeof location === 'undefined' ? '' : location.search);
 const busy = /(^| )(dancepick|dance|songon|songdeep|karaoke|kara-on|paged|fp-on|pe-on|poolgo|ghub|jstudio-on|tm-on|wardopen|game|carded|gmenu|mptray-on|gask-on)( |$)/;
-const may = a => !!a?.vrm && !!a.mixer && a.animActive && !a.paused && !a.performing && !a.kickCam && !a.kissCam && !(a.kissing > .01) && !a.studioDraft && !a.previewMood && !a.labFace && !a.card &&
+export const may = a => !!a?.vrm && !!a.mixer && a.animActive && !a.paused && !a.performing && !a.kickCam && !a.kissCam && !(a.kissing > .01) && !a.studioDraft && !a.previewMood && !a.labFace && !a.card &&
   !window.__poseEdit?.on && !window.__poolOn && !window.__fp?.on && !window.__covered && !!window.__betaBub?.place?.() && !window.__betaBub.playing() && !window.__redRoom?.on && !busy.test(document.body.className);
 
 // The thumb of the fist: across the outside of the bent index and middle finger, worked out from the lengths of this very hand
@@ -64,7 +61,7 @@ function wrap(four, thumb, sets, ax, sg) {
 function memory(a) {   // everything is made once and used again
   if (M?.vrm === a.vrm) return M;
   const V = a.gaze.position.constructor, Q = a.vrm.scene.quaternion.constructor, X = a.vrm.scene.matrix.constructor, H = a.vrm.humanoid, v = () => new V(), q = () => new Q();
-  M = { vrm: a.vrm, v: Array.from({ length: 34 }, v), q: Array.from({ length: 14 }, q), x: [new X(), new X()], up: new V(0, 1, 0), hips: v(), moved: false, arms: {}, legs: [] };
+  M = { vrm: a.vrm, v: Array.from({ length: 32 }, v), q: Array.from({ length: 14 }, q), x: [new X(), new X()], up: new V(0, 1, 0), hips: v(), moved: false, arms: {}, legs: [] };
   for (const side of ['left', 'right']) {
     const [u, e, w] = ['UpperArm', 'LowerArm', 'Hand'].map(n => a.bones[side + n]), [t, k, f] = ['UpperLeg', 'LowerLeg', 'Foot'].map(n => a.bones[side + n]);
     if (u && e && w) {
@@ -85,12 +82,12 @@ function memory(a) {   // everything is made once and used again
   }
   return M;
 }
-// Her outline, once per character, the first time you take her hand
-function oval(a, m) {
-  if (m.rows) return; const pts = window.__hold.outline?.(a) || [], F = axes(a, m), raw = Array.from({ length: ROWS }, () => ({ w: 0, f: -1e9, b: 1e9, n: 0 })), L = F.len, p = m.v[25];
+// Her front, once per character, the first time you take her hand
+function front(a, m) {
+  if (m.rows) return; const pts = window.__hold.outline?.(a) || [], F = axes(a, m), raw = Array.from({ length: ROWS }, () => ({ w: 0, f: -1e9, b: 1e9, n: 0 })), p = m.v[25];
   for (const o of pts) { inside(F, o, p); const i = Math.round(p.y * (ROWS - 1)); for (let j = i - 1; j <= i + 1; j++) { const r = raw[j]; if (!r) continue; r.n++; r.w = Math.max(r.w, Math.abs(p.x)); r.f = Math.max(r.f, p.z); r.b = Math.min(r.b, p.z); } }
-  const sh = m.arms.left && m.arms.right ? place(m.arms.left.u, m.v[14]).distanceTo(place(m.arms.right.u, m.v[15])) / 2 : L * .3;
-  m.rows = raw.map(r => r.n > 3 && r.w > .4 * sh && r.f - r.b > .3 * sh ? { w: Math.min(r.w, sh * 1.25), f: r.f, b: r.b } : { w: sh * .92, f: sh * .7, b: -sh * .6 });   // no outline to be had: a slim body from her shoulders
+  const sh = m.arms.left && m.arms.right ? place(m.arms.left.u, m.v[14]).distanceTo(place(m.arms.right.u, m.v[15])) / 2 : F.len * .23;
+  m.rows = raw.map(r => r.n > 3 && r.w > .4 * sh && r.f - r.b > .3 * sh ? { w: Math.min(r.w, sh * 1.15), f: r.f, c: (r.f + r.b) / 2 } : { w: sh * .92, f: sh * .7, c: 0 });   // no outline to be had: a slim body from her shoulders
 }
 // Where her torso is now: a line from below the hips to the neck, her side and her front along it
 function axes(a, m) {
@@ -102,12 +99,8 @@ function inside(F, p, out) {   // a point in the room -> x to her left, y along 
   F.d.copy(p).sub(F.o); const y = F.d.dot(F.up) / F.len; F.x.copy(F.x0).lerp(F.x1, clamp((y - .3) / .5)); F.x.addScaledVector(F.up, -F.x.dot(F.up)).normalize(); F.z.crossVectors(F.x, F.up);
   return out.set(F.d.dot(F.x), y, F.d.dot(F.z));
 }
-// Moves a point out of her, to the front or the back. Returns how deep it was
-const ROW = { w: 0, f: 0, b: 0 };
-function around(F, m, p, way, r) {
-  const o = inside(F, p, m.v[25]); if (o.y < -.05 || o.y > 1.02) return 0; const z = skinAt(rowAt(m.rows, o.y, ROW), o.x, way, r); if (z == null) return 0;
-  const deep = (z - o.z) * way; if (deep <= 0) return 0; p.addScaledVector(F.z, deep * way); return deep;
-}
+// Moves a point up onto the hill, by part (0..1). Returns how far
+function over(F, m, p, r, part) { const o = inside(F, p, m.v[25]), h = hill(m.rows, o.x, o.y, r), d = Math.max(0, h.need - o.z) * h.on * part; p.addScaledVector(F.z, d); return d; }
 const place = (b, out) => out.setFromMatrixPosition(b.matrixWorld);
 // Turn a bone by a rotation given in the room; its children come along
 function turn(m, b, r) { const p = m.q[12], i = m.q[13]; b.parent.getWorldQuaternion(p); i.copy(p).invert(); b.quaternion.premultiply(p).premultiply(r).premultiply(i).normalize(); }
@@ -147,23 +140,22 @@ function take(side, e) {
   const a = window.__av, m = memory(a), L = m.arms[side], V = m.hips.constructor, Q = m.q[0].constructor;
   if (S && S.side !== side) S = null;   // the other hand was still on its way back
   const again = S; place(L.w, m.v[0]);
-  S = again || { side, m: fresh(), h: m.v[0].clone(), v: new V(), calm: new V(), wrist: new Q(), lean: 0, leanV: 0, dir: new V(1, 0, 0), sit: 0, sitV: 0, w: 1, grip: 0, age: 0, n: 0, first: true, solid: 0, back: 0, push: 0, fist: 0, tense: 0 };
-  Object.assign(S, { a, vrm: a.vrm, id: e.pointerId, held: true, w: 1, first: S.first, t0: performance.now(), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, speed: 0, on: 0, way: 0, counted: false,
+  S = again || { side, m: fresh(), h: m.v[0].clone(), v: new V(), calm: new V(), wrist: new Q(), lean: 0, leanV: 0, dir: new V(1, 0, 0), sit: 0, sitV: 0, w: 1, grip: 0, age: 0, first: true, solid: 0, fist: 0, pulled: 0, mid: 0, out: 0, loose: 0 };
+  Object.assign(S, { a, vrm: a.vrm, id: e.pointerId, held: true, w: 1, first: S.first, t0: performance.now(), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, speed: 0, pickup: 0,
     normal: new V(), at: S.h.clone(), from: new V(), to: S.h.clone(), last: S.h.clone() });
   a.camera.getWorldDirection(S.normal); aim(a, S.x0, S.y0, S.from);
-  if (S.t0 - lastHold > 25000) count = 0; S.visit = count + 1;
 }
 // where on the sheet through her hand, facing you, the finger points
 function aim(a, x, y, out) {
   const c = a.camera, d = M.v[23]; out.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, .5).unproject(c); d.copy(out).sub(c.position).normalize();
   return out.copy(c.position).addScaledVector(d, M.v[22].copy(S.at).sub(c.position).dot(S.normal) / Math.max(.05, d.dot(S.normal)));
 }
-function letGo() { if (S) { S.held = false; if (S.counted) { count = S.visit; lastHold = performance.now(); } if (performance.now() - S.t0 > 260 || S.moved) swallow = performance.now(); } }
+function letGo() { if (S) { S.held = false; if (performance.now() - S.t0 > 260 || S.moved) swallow = performance.now(); } }
 
 if (typeof window !== 'undefined' && window.addEventListener && !off) {
   const on = (n, f) => window.addEventListener(n, f, { capture: true });
   on('pointerdown', e => {
-    if (S?.held || !e.isPrimary || e.button > 0 || e.target?.id !== 'stage') return;
+    if (S?.held || window.__holdHead?.state?.held || !e.isPrimary || e.button > 0 || e.target?.id !== 'stage') return;
     try { const a = window.__av; if (!may(a)) return; const side = mine(a, e.clientX, e.clientY); if (!side) return; take(side, e); press = e.pointerId; a.activity?.(); } catch (x) { oops(x); }
   });
   // the engine never hears about this finger moving, so the camera stays where it is
@@ -195,39 +187,29 @@ function work(a, dt) {
   const arm = place(L.u, v[12]).distanceTo(place(L.e, v[13])) + v[13].distanceTo(place(L.w, v[14])), rest = v[15].copy(v[14]);
   if (s.held) {
     aim(a, s.x, s.y, v[16]); s.to.copy(s.at).add(v[16]).sub(s.from);
-    v[17].subVectors(s.to, s.at); s.to.addScaledVector(s.normal, -Math.min(.22 * arm, .3 * v[17].length()) * (1 - s.back));   // a little toward you, so the arm comes around her body, not through it
+    v[17].subVectors(s.to, s.at); s.to.addScaledVector(s.normal, -Math.min(.22 * arm, .3 * v[17].length()));   // a little toward you, so the arm comes around her body, not through it
     s.speed = ease(s.speed, s.to.distanceTo(s.last) / arm / dt, 16, dt); s.last.copy(s.to);
-    // your finger points into her: the hand goes around, on the side it started from
-    oval(a, m); const F = axes(a, m), own = s.side === 'left' ? 1 : -1, o = inside(F, s.to, v[26]); rowAt(m.rows, o.y, ROW); const w = ROW.w + .1 * arm, out = o.x * own;
-    if (!s.way || out > 1.35 * w) { const h = inside(F, s.h, v[27]); rowAt(m.rows, h.y, ROW); s.way = h.y < .62 && h.z < (ROW.f + ROW.b) / 2 + .55 * (ROW.f - ROW.b) / 2 ? -1 : 1; }
-    s.back = ease(s.back, s.way < 0 ? smooth((1.3 * w - out) / (.5 * w)) : 0, 9, dt);
-    if (s.way < 0 && s.back > .01) {   // behind her back an arm only gets so far: across to the middle, up to the shoulder blade
-      const over = Math.max(0, -.3 * w - out) * s.back, high = Math.max(0, o.y - .62) * F.len * s.back; s.to.addScaledVector(F.x, over * own).addScaledVector(F.up, -high);
-    }
-    s.push = ease(s.push, clamp(around(F, m, s.to, s.way, .09 * arm) / arm / .35), 9, dt);
-    s.solid = ease(s.solid, 1, 7, dt); if (s.moved) { s.on += dt; if (s.on > .25) s.counted = true; }
-  } else s.push = ease(s.push, 0, 6, dt);
+    front(a, m); over(axes(a, m), m, s.to, .13 * arm, 1); s.solid = ease(s.solid, 1, 6, dt);
+  }
   const close = clamp(((window.__bond?.stage || 1) - 1) / 6), angry = clamp(a.emoW?.angry || 0);
   if (s.first) { s.first = false; s.calm.subVectors(rest, v[12]); s.wrist.copy(L.w.quaternion); s.h.copy(rest); }
   s.calm.lerp(v[18].subVectors(rest, v[12]), 1 - Math.exp(-(s.held ? .7 : 6) * dt));   // a held hand doesn't join in every gesture
   const home = v[19].copy(v[12]).add(s.calm), pull = v[16].subVectors(s.to, home), size = pull.length() / arm;
   feel(s.m, { held: s.held, pull: size, speed: s.speed, close, angry }, dt);
-  if (s.held && s.m.strain > 1.8) { letGo(); s.slipped = 1; }   // too far for too long: her hand slips out
+  if (s.held && s.m.strain > 6) { letGo(); s.slipped = 1; }   // too far for too long: her hand slips out
 
   // 2. her back and hips: a few springs. With you when she likes it, against you when she doesn't, always a little along with the tug itself
   const flat = v[17].copy(pull).setY(0), side = flat.length() / arm;
   if (s.held && side > .03) s.dir.lerp(flat.normalize(), 1 - Math.exp(-7 * dt)).setY(0).normalize();
   const go = s.held ? smooth(side / .6) : 0, R = s.m.resist, T = s.m.trust;
-  const lean = -.07 * s.push * (1 - s.back) + go * (.05 + (.05 + .12 * close) * T * (1 - R) - .15 * R) - .05 * s.m.startle, sit = go * (.35 * T * (1 - R) - .75 * R);
-  // tension closes her hand: at once a little, to a fist when it lasts
-  const tight = s.held ? clamp(Math.max(smooth((R - .15) / .6), smooth((size - .4) / .5), smooth((s.push - .2) / .6))) : 0; s.tense = s.held ? clamp(s.tense + dt * (tight > .3 ? tight * .8 : -.8)) : 0;
-  s.fist = ease(s.fist, tight * (.4 + .6 * s.tense), s.held ? 4 : 5, dt);
-  const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n, kf = s.held ? 240 : 0, kh = s.held ? muscle(R, s.m.startle) : 95;
+  const lean = go * (.05 + (.05 + .12 * close) * T * (1 - R) - .15 * R) - .05 * s.m.startle, sit = go * (.35 * T * (1 - R) - .75 * R);
+  s.pulled = s.held && s.moved && size > .1 ? s.pulled + dt : 0; s.fist = ease(s.fist, s.pulled > FIST ? 1 : 0, s.held ? 2.6 : 4, dt);
+  const n = Math.max(1, Math.ceil(dt / .008)), h = dt / n, kf = s.held ? 240 * smooth((s.pickup += dt) / .3) : 0, kh = s.held ? muscle(R, s.m.startle) : 95;
   for (let i = 0; i < n; i++) {
     [s.lean, s.leanV] = spring(s.lean, s.leanV, 0, lean, 0, 60, h); [s.sit, s.sitV] = spring(s.sit, s.sitV, 0, sit, 0, 42, h);
     for (const k of ['x', 'y', 'z']) [s.h[k], s.v[k]] = spring(s.h[k], s.v[k], s.to[k], home[k], kf, kh, h);
   }
-  s.w = s.held ? 1 : ease(s.w, 0, s.quick ? 12 : 3.4, dt);
+  s.loose = s.held ? 0 : s.loose + dt; s.w = 1 - smooth(s.loose / (s.quick ? .3 : 1.05));
   s.grip = ease(s.grip, s.held ? .45 + .4 * T * close + .15 * R : 0, 7, dt); s.slipped = ease(s.slipped || 0, 0, 1.5, dt);
   if (!s.held && s.w < .004 && Math.abs(s.lean) + Math.abs(s.leanV) + Math.abs(s.sit) + Math.abs(s.sitV) < .004) { S = null; return; }
 
@@ -242,61 +224,33 @@ function work(a, dt) {
   // 4. the back bends toward your hand and turns a little with it; the neck takes half of it back, so she keeps looking at you
   const axis = v[21].crossVectors(m.up, s.dir).normalize(), back = [a.bones.spine, a.bones.chest, a.bones.upperChest].filter(Boolean), twist = clamp(s.lean * 1.4, -.2, .2);
   q[6].setFromAxisAngle(axis, s.lean / (back.length || 1));
-  const out = v[20].subVectors(place(L.u, v[13]), place(hips, v[14])).setY(0), spin = Math.sign(m.up.dot(v[14].crossVectors(out, s.dir))) || 0; q[7].setFromAxisAngle(m.up, twist * spin * .6 / (back.length || 1) + s.back * (.06 + .2 * s.push) * (s.side === 'left' ? 1 : -1) / (back.length || 1));   // an arm behind the back takes the shoulder with it
+  const out = v[20].subVectors(place(L.u, v[13]), place(hips, v[14])).setY(0), spin = Math.sign(m.up.dot(v[14].crossVectors(out, s.dir))) || 0; q[7].setFromAxisAngle(m.up, twist * spin * .6 / (back.length || 1));
   for (const b of back) { turn(m, b, q[6]); b.updateWorldMatrix(false, false); turn(m, b, q[7]); b.updateWorldMatrix(false, false); }
   if (a.bones.neck) turn(m, a.bones.neck, q[6].setFromAxisAngle(axis, -s.lean * .5));
   back[0]?.updateWorldMatrix(false, true);
 
   // 5. the arm: from where her own animation has it now, to where the pull has it
   place(L.w, v[14]); place(L.u, v[13]); const to = v[16].copy(v[14]).lerp(s.h, s.w); v[17].subVectors(to, v[13]).clampLength(0, arm * .985); to.copy(v[13]).add(v[17]);
-  const changed = smooth(to.distanceTo(v[14]) / arm / .4); v[21].set(0, -1, 0).addScaledVector(s.normal, .35 * (1 - s.back));
+  const changed = smooth(to.distanceTo(v[14]) / arm / .4); v[21].set(0, -1, 0).addScaledVector(s.normal, .35);
   s.wrist.slerp(L.w.quaternion, 1 - Math.exp(-(s.held ? .7 : 6) * dt));
-  // the last word: wherever the springs have it, wrist, forearm and fingertips stay outside her. The elbow makes room, out to the side
-  const hard = m.rows ? smooth(s.w * 1.4) * s.solid : 0, F = hard > .01 ? axes(a, m) : null, own = s.side === 'left' ? 1 : -1; let deep = 0, bias = .45 * changed;
-  if (F) {
-    v[28].copy(to); deep = around(F, m, v[28], s.way, .07 * arm); to.lerp(v[28], hard); inside(F, to, v[26]);
-    v[21].addScaledVector(F.x, own * 1.3 * (s.back + clamp(deep / arm * 4))).addScaledVector(F.z, -1.1 * s.back); bias = Math.max(bias, .9 * s.back * changed, clamp(deep / arm * 5) * .8);
-  }
-  reach(m, L, to, v[21], bias); L.w.quaternion.slerp(s.wrist, s.w);
-  if (F) for (let k = 0; k < 2; k++) {   // only when the arm itself is still in the way
-    L.w.updateWorldMatrix(false, true); place(L.e, v[26]); place(L.w, v[27]); let most = 0;
-    for (const t of [.45, .75, 1.32]) { v[28].copy(v[26]).lerp(v[27], t); if (t > 1 && L.knuckle) place(L.knuckle, v[28]).lerp(v[27], -.5); most = Math.max(most, around(F, m, v[28], s.way, .05 * arm) / Math.min(1, t)); }
-    if (most < .004 * arm) break; inside(F, v[27], v[25]); to.addScaledVector(F.z, s.way * Math.min(most, .3 * arm) * hard); reach(m, L, to, v[21], bias);
+  // the last word: wherever the springs have it, wrist and forearm stay in front of her
+  const hard = m.rows ? s.w * s.solid : 0, F = axes(a, m); let d = 0;
+  if (hard > .001) { d = over(F, m, to, .11 * arm, hard); inside(F, to, v[26]); }
+  s.out = ease(s.out, smooth(d / arm * 5), 9, dt); if (s.out > .001) v[21].addScaledVector(F.x, (s.side === 'left' ? 1 : -1) * s.out);
+  const reachTo = bias => { v[17].subVectors(to, v[13]).clampLength(0, arm * .97); to.copy(v[13]).add(v[17]); reach(m, L, to, v[21], bias); };
+  reachTo(Math.max(.45 * changed, .5 * s.out)); L.w.quaternion.slerp(s.wrist, s.w);
+  if (hard > .001 || s.mid > .0005) {   // the forearm comes along: as far as its middle is still inside, the wrist moves on, gradually
+    L.w.updateWorldMatrix(false, true); v[26].copy(place(L.e, v[27])).lerp(place(L.w, v[28]), .6); d = hard > .001 ? over(F, m, v[26], .05 * arm, hard) : 0;
+    s.mid = ease(s.mid, Math.min(1.3 * d, .25 * arm), 12, dt); if (s.mid > .0005) { to.addScaledVector(F.z, s.mid); reachTo(0); }
   }
   if (s.grip > .01 || s.fist > .01) for (const f of L.fingers) { if (f.own) { f.was.copy(f.b.quaternion); f.set = true; } if (f.curl) f.b.quaternion.slerp(f.curl, s.grip * .8); if (f.fist) f.b.quaternion.slerp(f.fist, smooth((s.fist * 1.02 - f.lag * (1 - s.fist)) / (1 - f.lag * (1 - s.fist)))); }
-  hips.updateWorldMatrix(false, true); s.n++;
+  hips.updateWorldMatrix(false, true);
   if (s.held) a.nextMomentAt = Math.max(a.nextMomentAt || 0, performance.now() / 1000 + 4);   // no yawning in the middle of it
 }
-// Second and third time: what are you doing with my hand? Her eyes go first, her head follows; then both are back on you, brows up, head a little to the side
-export function head(a, dt) {
-  const s = S, now = s?.held && s.moved && s.vrm === a.vrm ? notice(s.on, s.visit) : 0;
-  if (!N) { if (!now) return; N = { vrm: a.vrm, eye: 0, turn: 0, ask: 0, at: s.h.clone(), side: 1, rest: 0 }; }
-  const n = N; if (n.vrm !== a.vrm || !M) { N = null; return; }
-  if (s && s.vrm === a.vrm) { n.at.lerp(s.h, 1 - Math.exp(-10 * dt)); n.side = s.side === 'left' ? 1 : -1; }
-  if (now === 1) n.seen = true; if (n.seen && now !== 1 && !n.rest) n.rest = now === 2 ? 2.2 : 1.1; if (n.rest) n.rest = Math.max(.001, n.rest - dt);   // let go while she looks at it: she still looks up at you
-  const ask = n.rest > .001 && now !== 1 ? 1 : 0;
-  n.eye = ease(n.eye, now === 1 ? 1 : 0, now === 1 ? 13 : 9, dt); n.turn = ease(n.turn, now === 1 && n.eye > .5 ? 1 : 0, 4.6, dt); n.ask = ease(n.ask, ask, ask ? 5 : 3, dt);
-  if (!now && !ask && n.eye + n.turn + n.ask < .01) { N = null; return; }
-  const { neck, head: h } = a.bones; if (!h) return; const m = M, v = m.v, q = m.q;
-  try {
-    h.updateWorldMatrix(true, false); const f = v[0].set(0, 0, a.S || 1).applyQuaternion(h.getWorldQuaternion(q[4])), d = v[1].subVectors(n.at, place(h, v[2])), fy = Math.atan2(f.x, f.z), dy = Math.atan2(d.x, d.z);
-    let yaw = dy - fy; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); if (Math.abs(yaw) > 1.9) yaw = 1.9 * n.side * Math.sign(yaw * n.side || 1);
-    const down = Math.atan2(-d.y, Math.hypot(d.x, d.z)) - Math.asin(clamp(-f.y, -1, 1));
-    yaw = clamp(yaw * .72, -.72, .72) * n.turn; const pitch = clamp(down * .55, -.2, .48) * n.turn, tilt = .11 * n.ask * n.side;
-    for (const [b, k] of neck ? [[neck, .4], [h, .6]] : [[h, 1]]) {
-      b.updateWorldMatrix(true, false); v[3].set(f.x, 0, f.z).normalize(); v[4].crossVectors(m.up, v[3]);
-      turn(m, b, q[6].setFromAxisAngle(v[4], pitch * k)); turn(m, b, q[6].setFromAxisAngle(m.up, yaw * k)); turn(m, b, q[6].setFromAxisAngle(v[3], tilt * k));
-    }
-    h.updateWorldMatrix(true, true);
-  } catch (e) { N = null; oops(e); }
-}
-// Her face: on top of what she already feels. The first time she lets it happen without a word or a look
+// Her face: on top of what she already feels
 export function face(a, b) {
-  const add = (n, v) => { if (v > .001) b[n] = Math.min(1, (b[n] || 0) + v); };
-  if (N) { for (const k of ['happy', 'relaxed']) if (b[k]) b[k] *= 1 - .7 * Math.max(N.eye, N.ask); if (a.has('browInnerUp')) { add('browInnerUp', .55 * N.ask); if (a.has('browOuterUpL')) add(N.side > 0 ? 'browOuterUpL' : 'browOuterUpR', .5 * N.ask); } else if (a.has('surprised')) add('surprised', .24 * N.ask); }
-  if (!S || S.visit === 1) return; const m = S.m, close = clamp(((window.__bond?.stage || 1) - 1) / 6), w = S.held ? 1 : S.w;
+  if (!S) return; const m = S.m, close = clamp(((window.__bond?.stage || 1) - 1) / 6), w = S.held ? 1 : S.w, add = (n, v) => { if (v > .001) b[n] = Math.min(1, (b[n] || 0) + v); };
   if (a.has('surprised')) add('surprised', .55 * Math.max(m.startle, S.slipped || 0)); else add('oh', .3 * m.startle);
-  add('angry', .5 * m.resist * (1 - .6 * close) * w); if (!N) add('happy', .4 * m.trust * close * (1 - m.resist) * w);
+  add('angry', .5 * m.resist * (1 - .6 * close) * w); add('happy', .4 * m.trust * close * (1 - m.resist) * w);
 }
-export function gaze(a) { if (N && N.eye > .01) a.gaze.position.lerp(N.at, N.eye); }
-if (typeof window !== 'undefined') window.__hold = { undo, frame, head, face, gaze, get state() { return S; }, get look() { return N; }, get count() { return count; }, off };
+if (typeof window !== 'undefined') window.__hold = { undo, frame, face, get state() { return S; }, get side() { return S?.side; }, off };

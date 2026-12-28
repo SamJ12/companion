@@ -11,10 +11,9 @@ test('letting go brings her back to nothing', () => { const m = run(3, { pull: .
 test('the hand comes to rest between finger and muscles, without shaking', () => {
   for (const [r, st] of [[0, 0], [1, 0], [1, 1]]) { let h = 0, v = 0; const kh = muscle(r, st); for (let i = 0; i < 400; i++) { [h, v] = spring(h, v, 1, 0, 240, kh, .0083); assert.ok(h > -.05 && h < 1.3); } assert.ok(Math.abs(h - 240 / (240 + kh)) < .01); assert.ok(Math.abs(v) < .01); }
 });
-const { skinAt, rowAt, notice, ROWS } = await import('../hold-hands.js');
-test('a hand slides around her: never inside, front or back, and free beside her', () => {
-  const row = { w: .15, f: .12, b: -.1 }; for (let x = -.16; x <= .16; x += .01) for (const way of [1, -1]) { const z = skinAt(row, x, way, .03); assert.ok(way > 0 ? z > .009 : z < .011); }
-  assert.ok(Math.abs(skinAt(row, 0, 1, .03) - .15) < 1e-9); assert.ok(Math.abs(skinAt(row, 0, -1, .03) + .13) < 1e-9); assert.equal(skinAt(row, .2, 1, .03), null);
-  const rows = Array.from({ length: ROWS }, (_, i) => ({ w: i, f: 1, b: -1 })); assert.equal(rowAt(rows, .5, {}).w, 4); assert.equal(rowAt(rows, 1, {}).w, 8);
+const { hill, ROWS } = await import('../hold-hands.js');
+test('the hill over her front covers her, and has no edge to catch on', () => {
+  const rows = Array.from({ length: ROWS }, (_, i) => ({ w: .14 + .02 * Math.sin(i), f: .11 + .03 * Math.sin(i * 2), c: 0 })); let last = null;
+  for (const y of [.2, .5, .8]) { last = null; for (let x = -.4; x <= .4; x += .002) { const h = hill(rows, x, y, .05), z = h.need * h.on; assert.ok(z >= 0 && h.on <= 1); if (last != null) assert.ok(Math.abs(z - last) < .006, 'no jump'); last = z; } }
+  const top = hill(rows, 0, .5, .05); assert.ok(top.need > .13 && top.on === 1); assert.equal(hill(rows, .5, .5, .05).on, 0);
 });
-test('she looks the second and third time only: at her hand, then at you', () => { for (const v of [1, 4, 5]) for (let t = 0; t < 9; t += .1) assert.equal(notice(t, v), 0); for (const v of [2, 3]) { assert.equal(notice(.3, v), 0); assert.equal(notice(2, v), 1); assert.equal(notice(3.6, v), 2); assert.equal(notice(8, v), 0); } });

@@ -23,8 +23,8 @@
 import { contact, makeBody } from './scene-contact.js?v=62821';
 import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';
-import { makeSong } from './heart-song.js?v=6396';   // V6.39.5: the section's own song, from the grab to the end of Heartbeat
-import { makeHeartbeat } from './heartbeat.js?v=6394';   // V6.37.0: what comes when your eyes open again
+import { makeSong, kick } from './heart-song.js?v=6397';   // V6.39.5: the section's own song, from the grab to the end of Heartbeat
+import { makeHeartbeat } from './heartbeat.js?v=6397';   // V6.37.0: what comes when your eyes open again
 export const SHUT = { crouch: .5, stop: .5, ms: 800 };   // seconds of the climb at which the lids start; without it, seconds before she stands still; how long they take
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
@@ -277,7 +277,7 @@ export function mount(A, room) {
   let hb = null; const song = makeSong(() => window.__voice);
   function lay() { S.t = 0; S.over = false; S.fresh = true; S.eyed = true; ui.classList.remove('over'); if (lying) lying.visible = false; const f = A.vrm.scene.getWorldPosition(new V()).y; S.saved = hb.begin(f).map(n => [n, new Q(), n === A.vrm.humanoid.getNormalizedBoneNode('hips') ? new V() : null]); save(); }
   async function heart(first) {
-    const me = S; hb ||= makeHeartbeat({ A, V, Q, eye, look, cam, ui, room, calm, over() { if (S?.game) { S.over = true; ui.classList.add('over'); } }, shut: slowly }); back(); me.mood = null; mood('neutral', 1); me.game = hb; lay(); if (!song.on) song.start();
+    const me = S; hb ||= makeHeartbeat({ A, V, Q, eye, look, cam, ui, room, calm, song, kick, over() { if (S?.game) { S.over = true; ui.classList.add('over'); } }, shut: slowly }); back(); me.mood = null; mood('neutral', 1); me.game = hb; lay(); if (!song.on) song.start();
     await Promise.all([wait(first ? 900 : 600), Promise.race([hb.load(), wait(4000)])]); if (S !== me) return; me.busy = false; hb.refresh();
     if (first) black(0, 1000); else { const mine = lids; for (const a of mine) { a.effect.updateTiming({ duration: 1300 }); a.reverse(); } await Promise.all(mine.map(a => a.finished)).catch(() => { }); if (S !== me) return; if (lids === mine) openEyes(); }
     if (first) await wait(1000); if (S === me && !me.leaving) hb.go();
@@ -311,7 +311,7 @@ export function mount(A, room) {
   }
   // ---------- the button and its little menu
   function open() {
-    if (!menu) {
+    song.ready(); if (!menu) {
       menu = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpmenu', className: 'glass shut' })); menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Animation test');
       menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="heart">Play "Heartbeat"</button><button type="button" class="fpgo two" data-s="toss">Play "Grab and throw"</button><button type="button" class="fpgo two" data-s="grab">Play "The grab"</button><button type="button" class="fpgo two" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="extra">Extra</button></div>';
       const paint = () => { for (const b of menu.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', String(b.dataset.w === style)); }; for (const b of menu.querySelectorAll('[data-w]')) b.onclick = () => { style = b.dataset.w; paint(); }; paint(); for (const b of menu.querySelectorAll('.fpgo')) b.onclick = () => { shut(); play(style, b.dataset.s); };

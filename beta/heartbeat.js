@@ -1,8 +1,10 @@
 // V6.37.0 Heartbeat: the first playable scene. When your eyes open again after "Grab and throw", she lies on the bed and her heart is stopping.
 // The tapping is Sam's design "Swell" (swell.js): waves close in on a glass heart; tap as one reaches it. V6.39.3: it took the place of the golf bar.
 //
-//   A1 -> A2 -> A3 -> A4 -> she is back. Each stage is a loop of LOOP seconds and needs HITS taps in a row. Every hit makes the loop and the waves
-//   faster; HITS of them lead to the next stage. A wave that goes by drops you to the first speed of the stage you are in, never to an earlier stage.
+//   A1 -> A2 -> A3 -> A4 -> she is back. Each stage is a loop of LOOP seconds and ends when the heart is full of water. V6.39.7, Sam: a tap at the right
+//   moment gives GOOD percent, a mistake (a tap at the wrong moment, or a wave that goes by) takes BAD percent, never below empty and never an earlier
+//   stage. The waves come on the kicks of the song: every second beat, then twice as often, then the quick double kicks too (PLAN in swell.js). The fuller
+//   the heart, the faster the loop.
 //   V6.38.1: A1 begins at normal speed, A2 is a little faster, A3 a little more, and A4 is calm again: normal speed, and the waves as slow as in A1.
 //
 // The four animations are PLACEHOLDERS, written as formulas in STAGES[i].pose, until a recorded one takes their place. V6.38.0: Sam does that
@@ -13,19 +15,17 @@
 // scenes.js owns the camera, the room and the black; it calls frame() instead of its own scene while the game is on.
 // Own animations, places and cameras are only for characters marked 18+ in the Cast, never for the built-in Shibu: the same rule as everywhere
 // (hip-shape.js). A free camera round somebody on a bed is not for a schoolgirl. With everyone else: the placeholders, the scripted camera, no button.
-let moves = null, hearts = null, makeSwell = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=6394')]); makeSwell = w.makeSwell; grown = h.adult; hearts = b.makePetals; moves = m; } };
-export const LOOP = 6, HITS = 3;
+let moves = null, hearts = null, makeSwell = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w] = await Promise.all([import('./heart-moves.js?v=6392'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=6397')]); makeSwell = w.makeSwell; grown = h.adult; hearts = b.makePetals; moves = m; } };
+export const LOOP = 6, GOOD = 10, BAD = 5;
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
 // ---------- The rules, without any picture (tests/heartbeat.mjs)
-export const newGame = () => ({ stage: 0, hits: 0, won: false });
+export const newGame = () => ({ stage: 0, full: 0, won: false });                   // full: percent
 export function press(g, hit) {   // -> 'hit' | 'stage' | 'won' | 'miss'
-  if (g.won) return 'won'; if (!hit) { g.hits = 0; return 'miss'; }
-  if (++g.hits < HITS) return 'hit'; if (g.stage === STAGES.length - 1) { g.won = true; return 'won'; } g.stage++; g.hits = 0; return 'stage';
+  if (g.won) return 'won'; if (!hit) { g.full = Math.max(0, g.full - BAD); return 'miss'; }
+  g.full = Math.min(100, g.full + GOOD); if (g.full < 100) return 'hit'; if (g.stage === STAGES.length - 1) { g.won = true; return 'won'; } g.stage++; g.full = 0; return 'stage';
 }
-const step = g => (g.stage === 3 ? 0 : g.stage * HITS) + g.hits;                   // how far up the ladder; A4 starts it anew
-export const speed = g => g.stage === 3 ? 1 : 1 + .05 * step(g);                  // of the animation: 1 to 1.1, 1.15 to 1.25, 1.3 to 1.4, and 1
-export const gap = g => 1.10 - .055 * step(g);                                     // seconds from wave to wave: 1.1 at first, 0.66 at the end of A3
+export const speed = g => g.stage === 3 ? 1 : 1 + .15 * g.stage + .10 * g.full / 100;   // of the animation: 1 to 1.1, 1.15 to 1.25, 1.3 to 1.4, and 1
 
 // ---------- The placeholder animations. beat(): one heartbeat, a quick push and a slow fall
 export const beat = x => { x -= Math.floor(x); return x < .09 ? sm(0, .09, x) : 1 - sm(.09, .42, x); };
@@ -77,7 +77,7 @@ export function makeHeartbeat(k) {
     if (box) return; document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hb';
     box.innerHTML = '<div class="say" role="status"></div><p class="how" aria-hidden="true">Tap as each wave reaches the heart</p><button type="button" class="own">Animations</button><button type="button" class="hit" aria-label="Tap as each wave reaches the heart"></button>';
     ui.insertBefore(box, ui.querySelector('.lid')); $('.own').onclick = change; $('.hit').addEventListener('keydown', ev => { if ((ev.key === ' ' || ev.key === 'Enter') && !ev.repeat) { ev.preventDefault(); tap(innerWidth, innerHeight); } });
-    // the whole screen is the button. The finger may go on to turn your head (scenes.js): a tap where no wave is costs nothing
+    // the whole screen is the button. The finger may go on to turn your head (scenes.js)
     ui.addEventListener('pointerdown', ev => { if (N && live && !ev.button && !ev.target.closest('button')) tap(ev.clientX, ev.clientY); }); addEventListener('resize', () => { if (N) swell?.place(); });
   }
   const $ = s => box.querySelector(s);
@@ -85,17 +85,17 @@ export function makeHeartbeat(k) {
   let swell = null, learned = 0, after = null; const how = on => $('.how').classList.toggle('y', !!on && learned < 3);
   // the waves begin. The engine's picture goes through swell.draw() from here on
   function start() {
-    if (!swell) return; swell.start(gap(G)); swell.fill(0); how(true); const s = A.scene; if (s.onAfterRender !== after) s.onAfterRender = after = (gl, scene, c) => { if (c === A.camera && !gl.getRenderTarget()) try { swell.draw(); } catch (err) { console.warn('Swell', err); quit(); } };
+    if (!swell) return; swell.start(G.stage); swell.set(G.stage, G.full / 100); how(true); const s = A.scene; if (s.onAfterRender !== after) s.onAfterRender = after = (gl, scene, c) => { if (c === A.camera && !gl.getRenderTarget()) try { swell.draw(); } catch (err) { console.warn('Swell', err); quit(); } };
   }
   function quit() { swell?.stop(true); swell?.quiet(); if (after && A.scene.onAfterRender === after) delete A.scene.onAfterRender; after = null; }
   function tap(x, y) {
-    if (!live || G.won || !swell) return; if (swell.tap(x, y) === null) return; const r = press(G, true); jolt = 0; learned++; if (learned >= 3) how(false); swell.gap = gap(G);
-    if (r === 'hit') { swell.fill(G.hits / HITS); say('Good'); return; }
+    if (!live || G.won || !swell) return; const good = swell.tap(x, y); if (good === null) return; if (good === 'wrong') return lost(); const r = press(G, true); jolt = 0; learned++; if (learned >= 3) how(false); if (r !== 'won') swell.set(G.stage, G.full / 100);
+    if (r === 'hit') { say('Good'); return; }
     swell.release(r === 'won'); if (r === 'stage') { to(stage(G.stage)); say('Stage ' + (G.stage + 1)); return; }
     if (!own[3]) to(LAST); live = false; swell.stop(); box.classList.add('won'); how(false); say('Back to life'); W = 0; fired = closing = false;
   }
-  // a wave went by
-  function lost() { if (G.hits) say('Missed'); press(G, false); swell.lost(); swell.gap = gap(G); }
+  // a wave went by, or a tap at the wrong moment: a little water runs out
+  function lost() { if (G.full) say('Missed'); press(G, false); swell.lost(); swell.set(G.stage, G.full / 100); }
   // the next animation, blended over from whatever is on screen
   function to(s) { show = s; fade = 0; for (const b of bones) b.was.copy(b.now); wasHips.copy(nowHips); p = 0; swing(); }
   const swing = () => { shot = 0; eye1.copy(eye0); look1.copy(look0); lens1 = lens; tip1 = tip; };   // the camera glides from where it is to where it has to be
@@ -181,5 +181,5 @@ export function makeHeartbeat(k) {
     q.set(lay.x * s, lay.y, lay.z * s, lay.w); N.hips.quaternion.premultiply(q); v.x -= c.mx; v.z -= c.mz; if (c.upright) v.y -= 1; v.applyQuaternion(lay); hips.set(at.x + v.x * u, v.y * u, at.z + v.z * u);
   }
   function end() { if (!N) return; N = null; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); edit = -1; mode = ''; moves?.close(); live = false; quit(); if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
-  return { load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; } }, begin, go, frame, end, tap, get game() { return G; }, get swell() { return swell; } };
+  return { load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches, k.song, k.kick); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; } }, begin, go, frame, end, tap, get game() { return G; }, get swell() { return swell; } };
 }

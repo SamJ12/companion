@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.39.7 · On the Kick
+- Heartbeat plays to the drums: every wave arrives exactly on a kick of "Closer", and the sound of the heart is placed on the kick (or, for a late tap, on the next sixteenth).
+- Longer: a good tap fills the heart by 10 %, a mistake (a tap at the wrong moment, or a wave that goes by) takes 5 %. A miss no longer empties it.
+- Faster: at first every second beat, then every beat, and in A2 and A3 the quick double kicks too. In A4 as in A1. The tap has to be a little more exact than before.
+- The song goes round on the beat, without its quiet ending, and is put on the sound clock in pieces of 6 bars.
+- Not tested on a phone. Code: beta/heart-song.js, swell.js, heartbeat.js, tools/song/cut.py. Branch: beta-v6.39.7-on-the-kick. To go back: V6.39.6.
+
 ## V6.39.6 · One Song
 - "Closer" begins with the section, at "Grab and throw", and runs through Heartbeat to the end without starting again in between.
 - Only one song at a time: the background music sinks and is really stopped before "Closer" rises, and nothing can start it until the section is over. Then it goes on where it was.

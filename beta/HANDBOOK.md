@@ -149,7 +149,7 @@ Making it look plainer is not on the list.
 
 **Pool, menu objects, live face:** built from `src/`. `beta/pool/pool.js`, `beta/hub/objects.js` and `beta/live-face.js` are results; change the source and run `npm run build:pool`, `build:hub` or `build:face`.
 
-**Heartbeat** (`heartbeat.js`, `heart-moves.js`): the playable scene after "Grab and throw". Sam replaces its four animations, and sets where the character lies and the camera stands, himself, from his phone, with characters marked 18+ only (`adult()` in hip-shape.js; keep it that way); that makes commits on `main` in `beta/scenes/heart`, without a version. Never overwrite those files, and `git fetch` before you release.
+**Heartbeat** (`heartbeat.js`, `heart-moves.js`): the playable scene after "Grab and throw". Sam replaces its four animations, and sets where the character lies and the camera stands, himself, from his phone, with characters marked 18+ only (`adult()` in hip-shape.js; keep it that way); that makes commits on `main` in `beta/scenes/heart`, without a version. Never overwrite those files, and `git fetch` before you release. Its song is `scenes/heart-song.mp3`, played by `heart-song.js`: streamed, never decoded.
 
 **FBX files** (`fbx-motion.js`, `src/fbxmotion`): `beta/fbx/worker.js` is a result too (`npm run build:fbx`). `retarget.js` turns any human skeleton into the format of `anims/*.json`; a file whose bones aren't found needs a word in `LIMBS`, `NOISE` or `NOT` there, and a line in `tests/fbxmotion.mjs`.
 

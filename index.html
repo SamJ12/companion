@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>HKX Animation Viewer</title>
+<title>HKX Animation Viewer V1.2</title>
 <style>
 :root{color-scheme:dark;--bg:#14171a;--panel:#1c2125;--line:#2c3338;--ink:#eef1ee;--dim:#98a39f;--acc:#f0b35a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -10,6 +10,7 @@ html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,sans-serif;display:grid;grid-template:"view" minmax(0,52fr) "bar" auto "list" minmax(0,48fr)/minmax(0,1fr);height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 #view{grid-area:view;position:relative;min-height:0;overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#ver{position:absolute;left:12px;bottom:10px;z-index:2;padding:3px 9px;border:1px solid var(--acc);border-radius:99px;background:var(--bg);color:var(--acc);font-size:13px;pointer-events:none}
 #fbx{position:absolute;right:12px;top:10px;color:var(--acc)}
 #title{position:absolute;left:14px;top:10px;right:130px;pointer-events:none;font-weight:600;overflow-wrap:anywhere}
 #title small{display:block;color:var(--dim);font-weight:400;font-size:13px}
@@ -40,6 +41,7 @@ svg{width:20px;height:20px;fill:currentColor}
 @media(min-width:800px){body{grid-template:"list view" minmax(0,1fr) "list bar" auto/340px minmax(0,1fr)}#list{border-right:1px solid var(--line)}}
 </style></head><body>
 <div id="view"><canvas id="c" aria-label="Animation preview"></canvas><div id="title"></div><button id="fbx" hidden>Save FBX</button>
+<div id="ver">V1.2 Mixamo Ready</div>
 <div id="empty"><h1>HKX Animation Viewer</h1><p>Open a zip of Fallout 4 .hkx files to list and preview every animation, and save any of them as FBX. Files stay on your device.</p>
 <label class="btn main">Open zip<input type="file" class="f" accept=".zip,.hkx,application/zip,application/octet-stream" multiple></label></div></div>
 <div id="bar"><button id="prev" aria-label="Previous animation"><svg viewBox="0 0 20 20"><path d="M4 4h2v12H4zM16 4v12L7 10z"/></svg></button><button id="play" aria-label="Play or pause"><svg viewBox="0 0 20 20"><path id="pi" d="M5 3l12 7-12 7z"/></svg></button><button id="next" aria-label="Next animation"><svg viewBox="0 0 20 20"><path d="M14 4h2v12h-2zM4 4l9 6-9 6z"/></svg></button>

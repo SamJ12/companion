@@ -6,6 +6,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.37.0 · Heartbeat (first version)
+- The first playable scene. After "Grab and throw" your eyes open again: the character lies on the bed and the heart is stopping. Also on its own: Animation test, Play "Heartbeat".
+- A light runs up and down a bar. Press the heart while it is in the gold. Three stages, A1, A2, A3, each a loop of 6 seconds; three hits in a row lead on, every hit makes the animation and the light faster. A miss drops you to the first speed of the same stage. After A3: back to life.
+- The three animations are placeholders, to be replaced by motion capture (STAGES in beta/heartbeat.js).
+- Seen in a browser with the starting character only. Not tested: lifelike characters, a phone. No speed check.
+- Code: beta/heartbeat.js (new), beta/scenes.js, beta/red-room.js. Test: beta/tests/heartbeat.mjs. Branch: beta-v6.37.0-heartbeat. To go back: V6.36.5.
+
 ## V6.36.5 · Soft Light
 - The first person scenes ("Grab and throw" and the other three in Animation test): she is lit as in a photo studio. One big warm lamp beside your eyes and soft light all round, so skin looks like skin and bumps are smoothed; the red only draws her outline. Before, hard red light from the sides showed every flaw.
 - The room, the window and the Red Dream button are as they were. No extra lights: the same ones, set differently.

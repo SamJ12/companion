@@ -82,11 +82,11 @@ export function mount(A) {
 
 
   const usual = () => { if (room?.usual) { A.scene.environment = room.usual; room.usual = null; } };
-  const SOFT = { lamp: 1.5, edge: 1.1, back: .5, sides: .22, env: .34, sky: .35, all: .10 }, to = [0, 1]; let aimed = false;
+  const SOFT = { lamp: 1.5, edge: 1.1, back: .5, sides: .22, env: .34, sky: .35, all: .10 }, to = [0, 1]; let aimed = false, lift = 1.35;
   function studio(cam, set, s, w, R) {
     const e = cam.position; let x = e.x - at0[0], z = e.z - at0[1]; const d = Math.hypot(x, z); if (d > .15) { const k = aimed ? .12 : 1; aimed = true; to[0] += (x / d - to[0]) * k; to[1] += (z / d - to[1]) * k; }
     const at = (n, side, y, front) => { const q = A[n]; q.position.set(at0[0] + to[0] * front + to[1] * side, y, at0[1] + to[1] * front - to[0] * side); if (!q.isSpotLight) { q.target.position.set(at0[0], 0, at0[1]); q.target.updateMatrixWorld(); } q.updateMatrixWorld(); }, a = R ? 1 : 1.15;
-    set('heroFill', SOFT.lamp * a * w, [1, .66, .52]); at('heroFill', .85, 1.35, 2.2);   // the big lamp beside the lens
+    set('heroFill', SOFT.lamp * a * w, [1, .66, .52]); at('heroFill', .85, lift, 2.2);   // the big lamp beside the lens
     set('rim', SOFT.edge * w, [1, .16, .12]); at('rim', -1.3, 1.5, -2.1);                // the red outline, from behind
     set('key', SOFT.back * s, [1, .20, .14]);                                            // the window: only a glow now, and her shadow on the floor
     A.heroK1.intensity *= SOFT.sides; A.heroK2.intensity *= SOFT.sides;
@@ -132,7 +132,7 @@ export function mount(A) {
   });
   // For scenes: into the room at once, behind a black screen, and out again (or stay, if it was on before)
   async function enter() { want = true; room ||= await (loading ||= build()); if (!want) return; start(); P = Math.max(P, 5); }
-  function follow(x, z) { away = true; at0[0] = x; at0[1] = z; }
+  function follow(x, z, high = 1.35) { away = true; lift = high; at0[0] = x; at0[1] = z; }
   function leave(stay) { away = aimed = false; at0[0] = at0[1] = 0; for (const n in PLACES) if (A[n]?.target && !A[n].isSpotLight) { A[n].target.position.set(0, 0, 0); A[n].target.updateMatrixWorld(); } if (!stay) { want = false; if (P) P = .001; } }
   return { get on() { return want; }, get at() { return P; }, lamp, enter, follow, leave };
 }

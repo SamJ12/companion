@@ -23,6 +23,7 @@
 import { contact, makeBody } from './scene-contact.js?v=62821';
 import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';
+import { makeHeartbeat } from './heartbeat.js?v=6370';   // V6.37.0: what comes when your eyes open again
 export const SHUT = { crouch: .5, stop: .5, ms: 800 };   // seconds of the climb at which the lids start; without it, seconds before she stands still; how long they take
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
@@ -247,7 +248,7 @@ export function mount(A, room) {
   const mood = (e, i) => { if (S.mood !== e) { S.mood = e; try { A.setEmotion(e, i); } catch { } } };
   // ---------- what the engine calls
   function frame(dt) {
-    if (!S || S.off) return; if (A.vrm !== S.home) return close(true); head.step(dt); if (S.film) return walk(dt); if (!S.n) prepare();
+    if (!S || S.off) return; if (A.vrm !== S.home) return close(true); head.step(dt); if (S.game) { save(); S.game.frame(dt); if (S.fresh) { S.fresh = false; try { A.vrm.humanoid.update(); A.vrm.scene.updateMatrixWorld(true); A.vrm.springBoneManager?.reset(); } catch { } } if (hb.game.won) mood('happy', .45); return; } if (S.film) return walk(dt); if (!S.n) prepare();
     save(); const C = S.C; let t = S.t;
     if (S.run) { t += dt * pace(t - S.T); if (t > C.loop[1]) { t = C.loop[1]; } S.t = t; }
     raw += dt; const g = t - S.T; let at = t;
@@ -269,7 +270,16 @@ export function mount(A, room) {
   let lids = [];
   function shutEyes() {
     const me = S; S.shut = true; lids = [...ui.querySelectorAll('.lid')].map(n => { n.style.visibility = 'visible'; return n.animate([{ transform: `translateY(${n.matches('.t') ? '-' : ''}100%)` }, { transform: 'none' }], { duration: SHUT.ms, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }); }); const mine = lids;
-    Promise.all(mine.map(a => a.finished)).then(() => wait(350)).then(() => { if (S !== me || lids !== mine || me.leaving) return; me.run = false; me.over = true; ui.classList.add('over'); }).catch(() => { });
+    Promise.all(mine.map(a => a.finished)).then(() => wait(350)).then(() => { if (S !== me || lids !== mine || me.leaving) return; me.run = false; me.film?.takes.walk.stay ? heart() : (me.over = true, ui.classList.add('over')); }).catch(() => { });
+  }
+  // Heartbeat (heartbeat.js): behind the closed lids she is laid on the bed, then they open. `first` : started from the menu, out of the black
+  let hb = null;
+  function lay() { S.t = 0; S.over = false; S.fresh = true; S.eyed = true; ui.classList.remove('over'); if (lying) lying.visible = false; const f = A.vrm.scene.getWorldPosition(new V()).y; S.saved = hb.begin(f).map(n => [n, new Q(), n === A.vrm.humanoid.getNormalizedBoneNode('hips') ? new V() : null]); save(); }
+  async function heart(first) {
+    const me = S; hb ||= makeHeartbeat({ A, V, Q, eye, look, cam, ui, room, calm, over() { if (S?.game) { S.over = true; ui.classList.add('over'); } } }); back(); me.mood = null; mood('neutral', 1); me.game = hb; lay();
+    await wait(first ? 900 : 600); if (S !== me) return; me.busy = false;
+    if (first) black(0, 1000); else { const mine = lids; for (const a of mine) { a.effect.updateTiming({ duration: 1300 }); a.reverse(); } await Promise.all(mine.map(a => a.finished)).catch(() => { }); if (S !== me) return; if (lids === mine) openEyes(); }
+    if (first) await wait(1000); if (S === me && !me.leaving) hb.go();
   }
   function openEyes() { if (S) S.shut = false; for (const a of lids) a.cancel(); lids = []; for (const n of ui.querySelectorAll('.lid')) n.style.visibility = ''; }
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -280,18 +290,19 @@ export function mount(A, room) {
     ui.addEventListener('pointermove', e => head.move(e.pointerId, e.clientX, e.clientY)); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(k, e => head.up(e.pointerId)); addEventListener('blur', () => head.up());
   }
   function rewind() { S.t = 0; openEyes(); S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = S.foot = S.body = S.lay = null; if (lying) lying.visible = false; ui.classList.remove('over'); }
-  async function again() { if (!S || S.busy) return; const me = S; S.busy = true; await black(1, 260); if (S !== me) return; back(); rewind(); await wait(450); if (S !== me) return; S.busy = false; S.run = true; black(0, 900); }
+  async function again() { if (!S || S.busy) return; const me = S; if (S.game) { S.busy = true; await black(1, 260); if (S === me) heart(true); return; } S.busy = true; await black(1, 260); if (S !== me) return; back(); rewind(); await wait(450); if (S !== me) return; S.busy = false; S.run = true; black(0, 900); }
   async function play(name = style, scene = 'throw') {
     if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true };
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
-    const got = Promise.all([files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=62823', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
-    try { const film = files[scene] = (await got)[0]; if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
+    const got = Promise.all([scene === 'heart' ? {} : files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=62823', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
+    try { const film = files[scene] = (await got)[0]; if (scene === 'heart') { } else if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
     if (S !== me || A.vrm !== me.home) { if (S === me) close(true); return false; }
     try { if (A.performing) A.stopPerform(); A.kickCam = A.grabCam = A.closeCam = null; } catch { } S.lift = [A.liftT || 0, A.zoomT || 1]; A.setLift(0, 1); S.near = A.camera.near; S.frame = A.framing; if (!A.isOnIdle) A.backToIdle?.(.1); A.performing = 'fp_scene'; rewind(); S.off = false; A.camHook = hook;
+    if (scene === 'heart') { heart(true); return true; }
     await wait(900); if (S !== me) return false; S.busy = false; S.run = true; black(0, 1100); return true;
   }
   async function close(now) {
-    const me = S; if (!me || me.leaving) return; me.leaving = true; if (!now) await black(1, 320); openEyes(); back(); S = null; head.reset(); if (lying) lying.visible = false; if (A.camHook === hook) A.camHook = null; if (A.performing === 'fp_scene') A.performing = null;
+    const me = S; if (!me || me.leaving) return; me.leaving = true; if (!now) await black(1, 320); openEyes(); hb?.end(); back(); S = null; head.reset(); if (lying) lying.visible = false; if (A.camHook === hook) A.camHook = null; if (A.performing === 'fp_scene') A.performing = null;
     const c = A.camera; c.up.set(0, 1, 0); c.fov = 28; if (me.near) c.near = me.near; c.updateProjectionMatrix(); A.renderer.domElement.style.filter = ''; try { A.onLids?.(0); A.setEmotion('neutral', 1); if (me.lift) A.setLift(...me.lift); if (me.frame) A.setFraming(me.frame); A.backToIdle?.(.1); } catch { }
     room.leave(!!me.lit); requestAnimationFrame(() => { try { A.vrm?.springBoneManager?.reset(); } catch { } }); document.body.classList.remove('fp-on'); if (!now) { await wait(350); await black(0, 500); } else ui.querySelector('.black').style.opacity = 0; if (!S) ui.hidden = true;
   }
@@ -299,7 +310,7 @@ export function mount(A, room) {
   function open() {
     if (!menu) {
       menu = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpmenu', className: 'glass shut' })); menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Animation test');
-      menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="toss">Play "Grab and throw"</button><button type="button" class="fpgo two" data-s="grab">Play "The grab"</button><button type="button" class="fpgo two" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="extra">Extra</button></div>';
+      menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="heart">Play "Heartbeat"</button><button type="button" class="fpgo two" data-s="toss">Play "Grab and throw"</button><button type="button" class="fpgo two" data-s="grab">Play "The grab"</button><button type="button" class="fpgo two" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="extra">Extra</button></div>';
       const paint = () => { for (const b of menu.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', String(b.dataset.w === style)); }; for (const b of menu.querySelectorAll('[data-w]')) b.onclick = () => { style = b.dataset.w; paint(); }; paint(); for (const b of menu.querySelectorAll('.fpgo')) b.onclick = () => { shut(); play(style, b.dataset.s); };
       document.addEventListener('pointerdown', e => { if (!menu.classList.contains('shut') && !menu.contains(e.target) && !btn.contains(e.target)) shut(); }, true);
     }

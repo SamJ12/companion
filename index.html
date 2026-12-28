@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>HKX Animation Viewer V1.4</title>
+<title>HKX Animation Viewer V1.5</title>
 <style>
 :root{color-scheme:dark;--bg:#14171a;--panel:#1c2125;--line:#2c3338;--ink:#eef1ee;--dim:#98a39f;--acc:#f0b35a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -43,7 +43,7 @@ svg{width:20px;height:20px;fill:currentColor}
 @media(min-width:800px){body{grid-template:"list view" minmax(0,1fr) "list bar" auto/340px minmax(0,1fr)}#list{border-right:1px solid var(--line)}}
 </style></head><body>
 <div id="view"><canvas id="c" aria-label="Animation preview"></canvas><div id="title"></div><button id="fbx" hidden>Save FBX</button><button id="kind" hidden></button>
-<div id="ver">V1.4 Keeps Files</div>
+<div id="ver">V1.5 Same As Preview</div>
 <div id="empty" class="wait"><h1>HKX Animation Viewer</h1><p>Open a zip of Fallout 4 .hkx files to list and preview every animation, and save any of them as FBX. Files stay on your device.</p>
 <label class="btn main">Open zip<input type="file" class="f" accept=".zip,.hkx,application/zip,application/octet-stream" multiple></label></div></div>
 <div id="bar"><button id="prev" aria-label="Previous animation"><svg viewBox="0 0 20 20"><path d="M4 4h2v12H4zM16 4v12L7 10z"/></svg></button><button id="play" aria-label="Play or pause"><svg viewBox="0 0 20 20"><path id="pi" d="M5 3l12 7-12 7z"/></svg></button><button id="next" aria-label="Next animation"><svg viewBox="0 0 20 20"><path d="M14 4h2v12h-2zM4 4l9 6-9 6z"/></svg></button>
@@ -83,6 +83,7 @@ svg{width:20px;height:20px;fill:currentColor}
       if (x.cls === 'hkaSplineCompressedAnimation') out.animations.push(readAnim(ctx, x.off));
       else if (x.cls === 'hkaSkeleton') out.skeletons.push(readSkel(ctx, x.off));
       else if (/^hka.*Animation$/.test(x.cls)) out.unsupported = x.cls;
+      else if (x.cls === 'hkaDefaultAnimatedReferenceFrame') out.travel = readTravel(ctx, x.off);
       else if (x.cls === 'hkaAnimationBinding') out.binding = readBinding(ctx, x.off);
     }
     return out;
@@ -92,6 +93,12 @@ svg{width:20px;height:20px;fill:currentColor}
     const nm = c.ptr.get(off + 16), a = arr(c, off + 32), t = [];
     if (a.p !== undefined) for (let i = 0; i < a.n; i++) t.push(c.dv.getInt16(c.B + a.p + 2 * i, true));
     return { skeletonName: nm === undefined ? '' : c.cstr(c.B + nm), trackToBone: t };
+  }
+  // where he is going, spread evenly over the time: [x, y, z, turn about z in radians], from the first frame on
+  function readTravel(c, off) {
+    const a = arr(c, off + 72), l = []; if (a.p === undefined || a.n < 1 || a.n > 1e5) return null;
+    for (let i = 0; i < a.n; i++) l.push([0, 4, 8, 12].map(k => c.dv.getFloat32(c.B + a.p + 16 * i + k, true)));
+    return l.every(v => v.every(Number.isFinite)) ? l : null;
   }
   function readSkel(c, off) {
     const nm = c.ptr.get(off + 16), pa = arr(c, off + 24), bo = arr(c, off + 40), re = arr(c, off + 56);
@@ -231,13 +238,25 @@ svg{width:20px;height:20px;fill:currentColor}
     else { a = Math.atan2(-2 * (y * z - w * x), 1 - 2 * (x * x + z * z)); c = 0; }
     return [a, b, c].map(r => r * 180 / Math.PI);
   }
+  const slerp = (a, b, t) => { let d = a.reduce((s, v, i) => s + v * b[i], 0), g = 1; if (d < 0) { d = -d; g = -1; } if (d > 0.99999) { const q = a.map((v, i) => v + (g * b[i] - v) * t), l = Math.hypot(...q); return q.map(v => v / l); } const o = Math.acos(d), s = Math.sin(o), x = Math.sin((1 - t) * o) / s, y = g * Math.sin(t * o) / s; return a.map((v, i) => v * x + b[i] * y); };
+  function quat(e) { const [a, b, c] = e.map(v => v * Math.PI / 360), A = Math.cos(a), B = Math.cos(b), C = Math.cos(c), x = Math.sin(a), y = Math.sin(b), z = Math.sin(c); return [x * B * C - A * y * z, A * y * C + x * B * z, A * B * z - x * y * C, A * B * C + x * y * z]; }
+  // keys for one bone, [place between frames, angles]: every frame, and between two frames as many as needed to stay within a third of a degree
+  function turns(Q, e0) {
+    const out = []; let p = follow(euler(Q[0]), e0); out.push([0, p]);
+    const go = (a, b, u, v, qa, qb, depth) => { // from place u to v
+      const m = slerp(qa, qb, 0.5), end = follow(euler(qb), p), mid = p.map((x, i) => (x + end[i]) / 2), off = 2 * Math.acos(Math.min(1, Math.abs(quat(mid).reduce((s, x, i) => s + x * m[i], 0)))) * 180 / Math.PI;
+      if (depth < 5 && (off > 0.3 || end.some((x, i) => Math.abs(x - p[i]) > 60))) { go(a, b, u, (u + v) / 2, qa, m, depth + 1); go(a, b, (u + v) / 2, v, m, qb, depth + 1); } else { p = end; out.push([v, p]); }
+    };
+    for (let f = 0; f + 1 < Q.length; f++) go(Q[f], Q[f + 1], f, f + 1, Q[f], Q[f + 1], 0);
+    return out;
+  }
   const near = (v, p) => v + 360 * Math.round((p - v) / 360);
   function follow(e, p) { // the same rotation, written closest to the frame before
     const a = e.map((v, i) => near(v, p[i])), b = [e[0] + 180, 180 - e[1], e[2] + 180].map((v, i) => near(v, p[i]));
     const d = q => q.reduce((s, v, i) => s + Math.abs(v - p[i]), 0); return d(b) < d(a) - 1e-6 ? b : a;
   }
   // bones: [{name,parent}] parents first; frames[f][bone] = {t,r,s}; rest[bone] the same, optional
-  function writeFbx({ name, bones, frames, frameDuration, rest, still }) { // still: leave out places that never change, as Mixamo does
+  function writeFbx({ name, bones, frames, frameDuration, rest, still, fine }) { // still: leave out places that never change, as Mixamo does
     const K = 46186158000, F = frames.length, times = frames.map((_, f) => Math.round(f * frameDuration * K)), end = times[F - 1];
     let id = 1000000; const nid = () => ++id, obj = [], con = [], cn = (k, a, b, p) => con.push(n('C', p ? [S(k), L(a), L(b), S(p)] : [S(k), L(a), L(b)]));
     const nm = (a, b) => S(a + '\0\x01' + b), t70 = (...k) => n('Properties70', [], ...k);
@@ -252,16 +271,17 @@ svg{width:20px;height:20px;fill:currentColor}
       const v3 = (k, v) => P(k, k, '', 'A', D(v[0]), D(v[1]), D(v[2]));
       obj.push(n('Model', [L(ids[i]), nm(b.name, 'Model'), S('LimbNode')], n('Version', [I(232)]), t70(P('RotationActive', 'bool', '', '', I(1)), P('InheritType', 'enum', '', '', I(1)), v3('Lcl Translation', r0.t), v3('Lcl Rotation', e0), v3('Lcl Scaling', r0.s)), n('Shading', [C(true)]), n('Culling', [S('CullingOff')])));
       cn('OO', at, ids[i]); cn('OO', ids[i], b.parent < 0 ? 0 : ids[b.parent]); count.Model++; count.NodeAttribute++;
-      let p = e0; const rot = frames.map(f => p = follow(euler(f[i].r), p));
+      let p = e0; const many = fine ? turns(frames.map(f => f[i].r), e0) : null, rot = many ? many.map(m => m[1]) : frames.map(f => p = follow(euler(f[i].r), p));
       for (const [prop_, short, vals, base] of [['Lcl Translation', 'T', frames.map(f => f[i].t), r0.t], ['Lcl Rotation', 'R', rot, e0], ['Lcl Scaling', 'S', frames.map(f => f[i].s), r0.s]]) {
         if (vals.every(v => v.every((x, k) => Math.abs(x - base[k]) < 1e-5)) && (short === 'S' || still && short === 'T')) continue;
+        const when = many && short === 'R' ? many.map(m => Math.round(m[0] * frameDuration * K)) : times, F = when.length;
         const c = nid(); count.AnimationCurveNode++;
         obj.push(n('AnimationCurveNode', [L(c), nm(short, 'AnimCurveNode'), S('')], t70(...['X', 'Y', 'Z'].map((a, k) => P('d|' + a, 'Number', '', 'A', D(vals[0][k]))))));
         cn('OO', c, layer); cn('OP', c, ids[i], prop_);
         for (let k = 0; k < 3; k++) {
-          let keep = times.map((_, f) => f); const v0 = vals[0][k]; if (vals.every(v => Math.abs(v[k] - v0) < 1e-6)) keep = F > 1 ? [0, F - 1] : [0];
+          let keep = when.map((_, f) => f); const v0 = vals[0][k]; if (vals.every(v => Math.abs(v[k] - v0) < 1e-6)) keep = F > 1 ? [0, F - 1] : [0];
           const u = nid(); count.AnimationCurve++;
-          obj.push(n('AnimationCurve', [L(u), nm('', 'AnimCurve'), S('')], n('Default', [D(v0)]), n('KeyVer', [I(4008)]), n('KeyTime', [['l', keep.map(f => times[f])]]), n('KeyValueFloat', [['f', keep.map(f => vals[f][k])]]), n('KeyAttrFlags', [['i', [24836]]]), n('KeyAttrDataFloat', [['f', [0, 0, 9.419963346924634e-30, 0]]]), n('KeyAttrRefCount', [['i', [keep.length]]])));
+          obj.push(n('AnimationCurve', [L(u), nm('', 'AnimCurve'), S('')], n('Default', [D(v0)]), n('KeyVer', [I(4008)]), n('KeyTime', [['l', keep.map(f => when[f])]]), n('KeyValueFloat', [['f', keep.map(f => vals[f][k])]]), n('KeyAttrFlags', [['i', [24836]]]), n('KeyAttrDataFloat', [['f', [0, 0, 9.419963346924634e-30, 0]]]), n('KeyAttrRefCount', [['i', [keep.length]]])));
           cn('OP', u, c, 'd|' + 'XYZ'[k]);
         }
       }
@@ -417,7 +437,7 @@ function build(x,r){
 const UP=[0,Math.SQRT1_2,Math.SQRT1_2,0],CM=1.42875;
 function toFbx(x,r,kind=1){
   const a=r.animations[0],map=r.binding?r.binding.trackToBone:[],rig=rigFor(x,a,map);if(!rig)throw Error('This body type needs its skeleton.hkx.');
-  const person=toMixamo(x,a,map,rig,kind);if(person)return person;
+  const person=toMixamo(x,a,map,rig,kind,r.travel);if(person)return person;
   const order=[],at=new Map(),visit=i=>{if(at.has(i))return;if(rig.P[i]>=0)visit(rig.P[i]);at.set(i,order.length);order.push(i)};
   rig.P.forEach((p,i)=>{if(rig.full||rig.N[i])visit(i)});
   const used=new Set(),bones=order.map(i=>{let n=rig.N[i]||'Bone_'+i;while(used.has(n))n+='_'+i;used.add(n);return{name:n,parent:rig.P[i]<0?-1:at.get(rig.P[i])}});
@@ -443,8 +463,12 @@ for(const [S,s] of [['Left','l'],['Right','r']]){
 //   2  also how each limb is rolled: Fallout stands with feet, knees, elbows and hands a little turned (12 to 20 degrees), Mixamo stands
 //      straight. Without that, every character got those turns on top. And the forearm takes half of the wrist's twist.
 //   3  as 2, with small shakes smoothed out
-const KINDS=[[1,'V1 Original'],[2,'V2 Aligned'],[3,'V3 Smooth']];
-let kind=2;try{kind=KINDS.some(k=>k[0]===+localStorage.hkxExport)?+localStorage.hkxExport:2}catch(e){}
+//   4  as 2, but solved again on a body built like Mixamo's (BODY). Fallout's hips turn around a point level with the leg joints, Mixamo's around one
+//      above them, and the legs are shorter for the same hip height. With turns alone, every tilt or drop of the hips dragged the feet along.
+//      Extra keys go in wherever blending the three angles between two frames would leave the true turn; many programs blend them that way.
+//   5  as 4, and with the travel, which the preview doesn't show: how far he goes and turns lies in a part of its own in Fallout's files. Left out, he steps and turns on one spot and his feet slide.
+const KINDS=[[1,'V1 Original'],[2,'V2 Aligned'],[3,'V3 Smooth'],[4,'V4 Same as preview'],[5,'V5 With travel']];
+let kind=4;try{kind=KINDS.some(k=>k[0]===+localStorage.hkxExport4)?+localStorage.hkxExport4:4}catch(e){} // a new version is chosen for you once
 const conj=q=>[-q[0],-q[1],-q[2],q[3]],unit=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l)},sub=(a,b)=>a.map((v,k)=>v-b[k]);
 const arc=(a,b)=>unit([a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0],1+a[0]*b[0]+a[1]*b[1]+a[2]*b[2]]); // shortest turn from a to b
 // turn lay so that v (seen after lay) lies along want, only around axis; a skeleton built quite differently is left alone
@@ -457,14 +481,38 @@ function smooth(Q,s){return Q.map((q,i)=>{const r=[0,0,0,0];for(const [j,w] of b
   const e=unit(r),off=2*Math.acos(Math.min(1,Math.abs(e[0]*q[0]+e[1]*q[1]+e[2]*q[2]+e[3]*q[3]))),c=off>.035?.035/off:1;return unit(q.map((v,k)=>v+(e[k]-v)*c))})} // two degrees at most: a shake goes, a punch stays
 const around=(ax,g)=>[ax[0]*Math.sin(g/2),ax[1]*Math.sin(g/2),ax[2]*Math.sin(g/2),Math.cos(g/2)];
 const twist=(q,ax,near=0)=>{const g=2*Math.atan2(q[0]*ax[0]+q[1]*ax[1]+q[2]*ax[2],q[3]);return g+2*Math.PI*Math.round((near-g)/(2*Math.PI))};
-function toMixamo(x,a,map,rig,kind){
+// where Mixamo's body has its joints, in centimetres; the left side, the right one is its mirror image
+const BODY={Hips:[0,104,0],Spine:[0,114,-1],Spine1:[0,125,-2],Spine2:[0,137,-3],Neck:[0,150,-3],Head:[0,159.6,-1],Shoulder:[6,144,-3],Arm:[18.5,143.8,-5],ForeArm:[45,143.8,-5],Hand:[72,143.8,-5],UpLeg:[9,97.5,0],Leg:[9,54.5,0],Foot:[9,10.4,-2],ToeBase:[9,.5,9]};
+const add=(p,q,k=1)=>p.map((v,i)=>v+q[i]*k),dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2],cross=(p,q)=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]],size=v=>Math.hypot(...v);
+// Fallout's movement on that body. D: turns, W: Fallout's joints for every frame, R: how he stands. Changes D and gives the place of the hips.
+function plant(D,W,R,at,index){
+  const G=[['Left','l',1],['Right','r',-1]].map(([S,g,d])=>{const m=k=>[BODY[k][0]*d,BODY[k][1],BODY[k][2]],T=k=>R.T[at[g+'leg_'+k]];
+    return{hip:at[g+'leg_thigh'],ank:at[g+'leg_foot'],U:index.get(S+'UpLeg'),L:index.get(S+'Leg'),off:sub(m('UpLeg'),BODY.Hips),a:size(sub(m('UpLeg'),m('Leg'))),b:size(sub(m('Leg'),m('Foot'))),down1:unit(sub(m('Leg'),m('UpLeg'))),down2:unit(sub(m('Foot'),m('Leg'))),own:size(sub(T('thigh'),T('calf')))+size(sub(T('calf'),T('foot')))}});
+  const s=(G[0].a+G[0].b+G[1].a+G[1].b)/(G[0].own+G[1].own),floor=(R.T[G[0].ank][1]+R.T[G[1].ank][1])/2,to=p=>[p[0]*s,(p[1]-floor)*s+BODY.Foot[1],p[2]*s];
+  const mid=T=>add(T[G[0].hip],T[G[1].hip]).map(v=>v/2),off=add(G[0].off,G[1].off).map(v=>v/2);
+  // the chest: over the hips as far as in Fallout, also where his hips move and his back doesn't
+  const H=index.get('Hips'),A=index.get('Spine'),B=index.get('Spine1'),chest=at.chest,own=sub(R.T[chest],mid(R.T)),mine=sub(BODY.Spine2,add(BODY.Hips,off)),big=size(mine)/size(own),lean=arc(unit(own),unit(mine)),near=[null,null];
+  return W.map((T,f)=>{
+    const m=to(mid(T)),q=D[H][f],hips=sub(m,rot(q,off));
+    if(A!==undefined&&B!==undefined&&chest!==undefined){const base=add(hips,rot(q,sub(BODY.Spine,BODY.Hips))),is=add(rot(D[A][f],sub(BODY.Spine1,BODY.Spine)),rot(D[B][f],sub(BODY.Spine2,BODY.Spine1)));
+      const v=rot(q,rot(lean,rot(conj(q),sub(T[chest],mid(T))))).map(c=>c*big),t=arc(unit(is),unit(sub(add(m,v),base)));D[A][f]=unit(mul(t,D[A][f]));D[B][f]=unit(mul(t,D[B][f]))}
+    G.forEach((g,k)=>{ // each leg: from its joint to where the ankle has to be, the knee to the side it was on
+      const J=add(hips,rot(q,g.off)),e=sub(to(T[g.ank]),J),far=Math.max(Math.abs(g.a-g.b)+.1,Math.min(size(e),(g.a+g.b)*.9998)),dir=unit(e),u=rot(D[g.U][f],g.down1),l=rot(D[g.L][f],g.down2);
+      const hinge=rot(D[g.U][f],[1,0,0]);let n=add(cross(u,l),hinge,.08);if(dot(n,hinge)<0)n=hinge;n=unit(add(n,dir,-dot(n,dir)));
+      const ca=(g.a*g.a+far*far-g.b*g.b)/(2*g.a*far),cb=(g.b*g.b+far*far-g.a*g.a)/(2*g.b*far),turn=(c,w)=>add(dir.map(v=>v*c),cross(n,dir),w*Math.sqrt(Math.max(0,1-c*c)));
+      D[g.U][f]=unit(mul(arc(u,turn(ca,-1)),D[g.U][f]));D[g.L][f]=unit(mul(arc(l,turn(cb,1)),D[g.L][f]));
+    });
+    return hips;
+  });
+}
+function toMixamo(x,a,map,rig,kind,travel){
   const at={};rig.N.forEach((n,i)=>{const k=String(n).toLowerCase();if(!(k in at))at[k]=i});
   const NEED=['pelvis','spine1','head','larm_upperarm','larm_forearm1','larm_hand','rarm_upperarm','rarm_forearm1','rarm_hand','lleg_thigh','lleg_calf','lleg_foot','rleg_thigh','rleg_calf','rleg_foot'];
   if(NEED.some(k=>at[k]===undefined))return null;
   const list=MIX.filter(m=>at[m[2]]!==undefined),order=[],seen=new Set(),visit=i=>{if(i<0||seen.has(i))return;visit(rig.P[i]);seen.add(i);order.push(i)};list.forEach(m=>visit(at[m[2]]));
   const own=rig.ref&&rig.ref.length,none={t:[0,0,0],r:[0,0,0,1],s:[1,1,1]},stand=i=>own&&rig.ref[i]||STAND[String(rig.N[i]).toLowerCase()]||none;
-  const world=local=>{const T=[],Q=[],Z=[];for(const i of order){const l=local(i),p=rig.P[i];
-    if(p<0){T[i]=rot(UP,l.t).map(v=>v*CM);Q[i]=mul(UP,l.r);Z[i]=l.s[0]}else{const v=rot(Q[p],l.t);T[i]=T[p].map((c,k)=>c+v[k]*Z[p]*CM);Q[i]=unit(mul(Q[p],l.r));Z[i]=Z[p]*l.s[0]}}return{T,Q}};
+  const world=(local,go)=>{const T=[],Q=[],Z=[];for(const i of order){const l=local(i),p=rig.P[i];
+    if(p<0){let t=l.t,q=l.r;if(go){const y=[0,0,Math.sin(go[3]/2),Math.cos(go[3]/2)];t=add(rot(y,t),go);q=mul(y,q)}T[i]=rot(UP,t).map(v=>v*CM);Q[i]=mul(UP,q);Z[i]=l.s[0]}else{const v=rot(Q[p],l.t);T[i]=T[p].map((c,k)=>c+v[k]*Z[p]*CM);Q[i]=unit(mul(Q[p],l.r));Z[i]=Z[p]*l.s[0]}}return{T,Q}};
   // from how he stands to a T-pose: limbs and fingers are laid out straight, the rest stays as it is built
   const R=world(stand),lay={},parent=new Map(list.map(m=>[m[0],m[1]])),src=new Map(list.map(m=>[m[0],at[m[2]]]));
   const up=n=>{let p=parent.get(n);while(p&&!src.has(p))p=parent.get(p);return p||''};
@@ -486,12 +534,13 @@ function toMixamo(x,a,map,rig,kind){
   tip('HeadTop_End','Head',[0,18,0]);
   for(const [S,d] of [['Left',1],['Right',-1]]){tip(S+'Toe_End',S+'ToeBase',[0,0,8]);for(const f of ['Thumb','Index','Middle','Ring','Pinky'])if(index.has(S+'Hand'+f+3)){const l=rest[index.get(S+'Hand'+f+3)].t;tip(S+'Hand'+f+4,S+'Hand'+f+3,l.some(Boolean)?l.map(v=>v*.8):[2*d,0,0])}}
   const t2b=new Map();for(let i=0;i<a.tracks;i++)t2b.set(map.length?map[i]:i,i);
-  const count=Math.max(1,a.frames),D=list.map(()=>[]);let hip=[]; // D: how far each bone is turned from the T-pose, in the world
+  const trip=u=>{const x=u*(travel.length-1),i=Math.floor(x),p=travel[i],q=travel[Math.min(i+1,travel.length-1)];return p.map((v,k)=>v+(q[k]-v)*(x-i))};
+  const count=Math.max(1,a.frames),D=list.map(()=>[]),W=[];let hip=[]; // D: how far each bone is turned from the T-pose, in the world
   for(let f=0;f<count;f++){
-    const S=HKX.sample(a,f*a.frameDuration),w=world(i=>t2b.has(i)?S[t2b.get(i)]:stand(i));
-    list.forEach((m,k)=>D[k].push(unit(mul(w.Q[at[m[2]]],back[k]))));hip.push(w.T[src.get('Hips')]);
+    const S=HKX.sample(a,f*a.frameDuration),w=world(i=>t2b.has(i)?S[t2b.get(i)]:stand(i),kind>4&&travel?trip(f/Math.max(1,count-1)):null);
+    list.forEach((m,k)=>D[k].push(unit(mul(w.Q[at[m[2]]],back[k]))));hip.push(w.T[src.get('Hips')]);W.push(w.T);
   }
-  if(kind>2){ // small shakes; and the spin of a limb around itself, which a stretched arm or leg does in jumps, a little more
+  if(kind===3){ // small shakes; and the spin of a limb around itself, which a stretched arm or leg does in jumps, a little more
     for(let k=0;k<D.length;k++){D[k]=smooth(D[k],1.1);
       const m=/^(Left|Right)(UpLeg|Leg|Arm|ForeArm)$/.exec(names[k]);if(!m)continue;
       const ax=/Leg/.test(m[2])?[0,-1,0]:[m[1]==='Left'?1:-1,0,0],swing=[],tw=[];let up=none.r,g=0; // carried along from frame to frame, so there is no pose where it can flip
@@ -500,10 +549,13 @@ function toMixamo(x,a,map,rig,kind){
     }
     hip=hip.map((_,f)=>{const o=[0,0,0];let t=0;for(const [j,w] of bell(hip.length,f,1.1)){t+=w;for(let k=0;k<3;k++)o[k]+=hip[j][k]*w}const c=o.map((v,k)=>v/t-hip[f][k]),l=Math.hypot(...c),m=l>1?1/l:1;return hip[f].map((v,k)=>v+c[k]*m)});
   }
+  if(kind>3){hip=plant(D,W,R,at,index);
+    const J=n=>{const m=/^(Left|Right)(.+)/.exec(n),b=BODY[m?m[2]:n];return b&&[b[0]*(m&&m[1]==='Right'?-1:1),b[1],b[2]]};
+    names.forEach((n,k)=>{const p=up(n),b=J(n);if(b)rest[k].t=p?sub(b,J(p)):b})} // fingers keep the length they have
   if(kind>1)for(const [S,d] of [['Left',1],['Right',-1]]){const A=index.get(S+'ForeArm'),H=index.get(S+'Hand'),ax=[d,0,0];let g=0;
     for(let f=0;f<count;f++){g=twist(mul(conj(D[A][f]),D[H][f]),ax,g);D[A][f]=unit(mul(D[A][f],around(ax,g/2)))}}
   const frames=hip.map((t,f)=>bones.map((b,k)=>k>=list.length?rest[k]:b.parent<0?{t,r:D[k][f],s:none.s}:{t:rest[k].t,r:unit(mul(conj(D[b.parent][f]),D[k][f])),s:none.s}));
-  return FBX.writeFbx({name:'mixamo.com',bones,frames,frameDuration:a.frameDuration,rest,still:true}); // Mixamo's own name for a take: some previews look for it
+  return FBX.writeFbx({name:'mixamo.com',bones,frames,frameDuration:a.frameDuration,rest,still:true,fine:kind>3}); // Mixamo's own name for a take: some previews look for it
 }
 async function saveFbx(){
   const x=cur,b=$('fbx');if(!x||b.disabled)return;b.disabled=true;b.textContent='Working...';await new Promise(r=>setTimeout(r,30));
@@ -564,7 +616,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0012)
 document.querySelectorAll('.f').forEach(f=>f.onchange=()=>{openFiles(f.files);f.value=''});
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();openFiles(e.dataTransfer.files)});
 $('q').oninput=list;$('fbx').onclick=saveFbx;const showKind=()=>$('kind').textContent='Export: '+KINDS.find(k=>k[0]===kind)[1];showKind();
-$('kind').onclick=()=>{kind=KINDS[(KINDS.findIndex(k=>k[0]===kind)+1)%KINDS.length][0];try{localStorage.hkxExport=kind}catch(e){}showKind()};
+$('kind').onclick=()=>{kind=KINDS[(KINDS.findIndex(k=>k[0]===kind)+1)%KINDS.length][0];try{localStorage.hkxExport4=kind}catch(e){}showKind()};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('play').onclick=()=>setPlay(!playing);
 $('seek').oninput=()=>{if(clip){setPlay(false);time=$('seek').value/1000*clip.dur;dirty=true}};
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:speed===.25?2:1;$('speed').textContent=speed+'x'};

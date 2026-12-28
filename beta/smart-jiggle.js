@@ -13,8 +13,8 @@ import { makeBodyMass } from '../src/bodymass.js?v=61336';
 import { makeFlesh } from '../src/flesh.js?v=61336';
 import { records } from './storage.js?v=535';
 import * as core from './body-core.js?v=6150';
-import * as shape from './hip-shape.js?v=62820';
-import { play as playMove, MOVES } from './workout.js?v=62820';
+import * as shape from './hip-shape.js?v=6346';
+import { play as playMove, MOVES } from './workout.js?v=6346';
 
 // Settings live in memory first (shared with the engine's own settings), so a tap always takes effect, even when
 // the phone's browser storage is full and refuses writes. They're also saved to the beta's database, which has room.

@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.34.6 · Shoulder Switch (TEST)
+- A button on the right of the main screen: "Shoulders on / off". It switches the shoulders from body scans (V6.28.14 and later), and only those, to see whether they make her shoulder bone stick out. Kept per character. The hips and everything else stay as they are.
+- It is only there for characters that have this feature: marked 18+, not Shibu, and Body shape on in the studio.
+- Tested in a browser with a stand-in character. Not tested: Sam's own characters, any phone.
+- Code: beta/hip-shape.js. Branch: beta-v6.34.6-shoulder-switch. To go back: V6.34.5.
+
 ## V6.34.5 · Shoulder Turn (TEST)
 - Pushing her chest or waist moves her 40 % less than before.
 - Push one of her shoulders and she turns: that shoulder goes back, the other comes forward. Pull it outward or toward you and it comes forward. Her feet stay planted, she keeps looking at you, and she turns back when you let go.

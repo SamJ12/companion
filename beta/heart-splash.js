@@ -10,16 +10,16 @@ export const BONES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'l
 export const COLORS = { red: ['Red', '#c4101c', [.50, .006, .014]], white: ['White', '#ffffff', [.86, .87, .90]], cream: ['Off-white', '#f1e3c6', [.80, .67, .46]], pink: ['Pink', '#ff6fa3', [.90, .15, .33]] };
 export const MAX = 4, rnd = (a, b) => a + Math.random() * (b - a), lim = (x, a, b, d = a) => Number.isFinite(+x) && x !== null ? Math.min(b, Math.max(a, +x)) : d;
 // ---------- One splash, as it is kept. The numbers are those of "Movie hit"
-export const movieHit = () => ({ bone: 'chest', p: [0, .1, .12], from: [.4, 1.1, -.4], force: 4.2, amount: 120, size: 1, flow: .5, spread: 20, color: 'red' });
+export const movieHit = () => ({ bone: 'chest', p: [0, .1, .12], from: [.4, 1.1, -.4], force: 4.2, amount: 120, size: .3, flow: .5, spread: 20, color: 'red' });
 export function clean(list) {
   return (Array.isArray(list) ? list : []).slice(0, MAX).filter(s => s && BONES.includes(s.bone)).map(s => { const d = movieHit(), three = (a, b, m) => [0, 1, 2].map(i => lim(a?.[i], -m, m, b[i]));
-    return { bone: s.bone, p: three(s.p, d.p, 1), from: three(s.from, d.from, 4), force: lim(s.force, 1, 9, d.force), amount: Math.round(lim(s.amount, 10, 240, d.amount)), size: lim(s.size, .4, 2.5, 1), flow: lim(s.flow, 0, 3, d.flow), spread: lim(s.spread, 2, 60, d.spread), color: Object.hasOwn(COLORS, s.color) ? s.color : 'red' }; });
+    return { bone: s.bone, p: three(s.p, d.p, 1), from: three(s.from, d.from, 4), force: lim(s.force, 1, 9, d.force), amount: Math.round(lim(s.amount, 10, 240, d.amount)), size: lim(s.size, .05, 2.5, d.size), flow: lim(s.flow, 0, 3, d.flow), spread: lim(s.spread, 2, 60, d.spread), color: Object.hasOwn(COLORS, s.color) ? s.color : 'red' }; });
 }
 // the sliders: [key, name, most, unit, least, whole numbers per unit]
 export const TOOLS = {
   from: [['f0', 'Left, right', 250, ' cm', -250], ['f1', 'Up, down', 250, ' cm', -40], ['f2', 'Along the bed', 250, ' cm', -250]],
   hit: [['p0', 'Left, right', 50, ' cm', -50], ['p1', 'Along the body', 60, ' cm', -60], ['p2', 'In, out', 40, ' cm', -40]],
-  look: [['force', 'Force', 90, ' m/s', 10, 10], ['amount', 'Amount', 240, '', 10], ['size', 'Drop size', 250, ' %', 40, 100], ['flow', 'Keeps flowing', 30, ' s', 0, 10], ['spread', 'Spread', 60, '°', 2]],
+  look: [['force', 'Force', 90, ' m/s', 10, 10], ['amount', 'Amount', 240, '', 10], ['size', 'Drop size', 250, ' %', 5, 100], ['flow', 'Keeps flowing', 30, ' s', 0, 10], ['spread', 'Spread', 60, '°', 2]],
 };
 const field = k => /^[fp]\d$/.test(k) ? [k[0] === 'f' ? 'from' : 'p', +k[1]] : null, per = k => TOOLS.look.find(t => t[0] === k)?.[5] || 1;
 export const read = (s, k) => { const f = field(k); return Math.round(f ? s[f[0]][f[1]] * HIP : s[k] * per(k)); };
@@ -35,7 +35,7 @@ void main(){float t=T-a.w;vec3 p=position,o=vec3(0.);k=e.rgb;gl_Position=vec4(2.
  else{float g=t-b.w;vec3 m=d.xyz,at=c.xyz;if(c.w>=0.){mat4 M=B[int(c.w+.5)];at=(M*vec4(at,1.)).xyz;m=mat3(M)*m;}m=normalize(m);
   vec3 f=vec3(0.,-1.,0.)-m*dot(vec3(0.,-1.,0.),m);float s=length(f);vec3 x=s>.12?f/s:normalize(cross(m,vec3(cos(e.w*40.),.2,sin(e.w*40.)))),z=cross(m,x);
   float h=atan(p.z,p.x),u=1.-exp(-g*16.),wob=1.+.17*sin(h*3.+e.w*50.)+.12*sin(h*5.+e.w*91.),r=d.w*mix(.8,1.95,u)*wob*(1.-wash),run=s>.12&&c.w>=0.?s*smoothstep(.25,3.5,g)*(.8+1.6*e.w):0.;
-  float along=p.x*(1.+.25*e.w)+run*max(p.x,0.)*1.7;vec3 q=vec3(along*r,p.y*d.w*mix(.8,.34,u)*(1.-wash),p.z*r*(1.-.30*run*max(p.x,0.)*.5));o=at+x*q.x+m*q.y+z*q.z;n=normalize(x*p.x*.95+m*(p.y*.85+.05)+z*p.z*.95);}
+  float along=p.x*(1.+.25*e.w)+run*max(p.x,0.)*1.7;vec3 q=vec3(along*r,p.y*d.w*mix(.8,.34,u)*(1.-wash),p.z*r*(1.-.30*run*max(p.x,0.)*.5));o=at+x*q.x+m*(q.y+.0012)+z*q.z;n=normalize(x*p.x*.95+m*(p.y*.85+.05)+z*p.z*.95);}
  w=o;gl_Position=projectionMatrix*viewMatrix*vec4(o,1.);}`;
 // glossy and drawn: two flat tones, a bright spot from the window and a small one from the lamp beside the lens
 const FRAG = `uniform float day;varying vec3 n,w,k;void main(){vec3 N=normalize(n),V=normalize(cameraPosition-w),L=normalize(vec3(.35,1.,-.55));if(dot(N,V)<0.)N=-N;

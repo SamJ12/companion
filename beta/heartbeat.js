@@ -18,6 +18,7 @@
 // V6.40.0 Movie Hit: cartoon blood that Sam places himself (heart-splash.js, the tab Splash of the card). V6.40.5, Sam: with every good tap in A4, all five, and nowhere else.
 // V6.42.0 Her Lines: what is said in each stage, written by Sam in the tab Speech (heart-lines.js).
 import { makeSpeech } from './heart-lines.js?v=6420';
+import { makeGhost } from './npc-ghost.js?v=6492';   // V6.49.2: the NPC is see-through with an outline, his head is not
 import { makeGrip } from './scene-grip.js?v=63911';
 let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6491'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, GOOD = 10, BAD = 5, LAST_GOOD = 20, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)
@@ -146,10 +147,10 @@ export function makeHeartbeat(k) {
     if (B?.id === id || wanted === id && id) return; leave(); if (!id || !N || !grown()) return; wanted = id; const me = N; let vrm = null; try { vrm = await window.__loadBody(id); } catch (err) { console.warn('NPC', err); }
     if (wanted !== id || N !== me) { if (vrm) window.__dropBody(vrm); return; } wanted = null; if (!vrm) return false;
     const g = vrm.scene, h = A.vrm.scene; g.position.copy(h.position); A.scene.add(g); g.updateMatrixWorld(true); const n = vrm.humanoid.getNormalizedBoneNode('hips'), u = n.getWorldPosition(new V()).y - g.getWorldPosition(new V()).y;
-    B = { id, vrm, u, s: vrm.meta?.metaVersion === '0' ? -1 : 1, N: {}, bones: [], rest: new Map(), thick: 0, at: new V(), from: new V(), blink: 3, fresh: true }; as(() => skeleton(vrm.humanoid)); to(show); return true;
+    B = { id, vrm, u, s: vrm.meta?.metaVersion === '0' ? -1 : 1, N: {}, bones: [], rest: new Map(), thick: 0, at: new V(), from: new V(), blink: 3, fresh: true }; as(() => skeleton(vrm.humanoid)); if (A.kit) try { as(() => settle(B.s, u, false)); B.ghost = makeGhost(vrm, A.kit, A.renderer); } catch (err) { console.warn('Ghost', err); } to(show); return true;
   }
   function second(dt) {
-    if (!B) return; if (still) { B.vrm.scene.visible = false; return; } B.vrm.scene.visible = true;
+    if (!B) return; if (still) { B.vrm.scene.visible = false; return; } B.vrm.scene.visible = true; B.ghost?.size();
     const { s, u, show: S } = B, clip = S.clip, P = placesB[S.i]; B.p = (B.p + dt * rate / (clip ? clip.len : LOOP)) % 1; B.fade = Math.min(1, B.fade + dt / .8); const w = sm(0, 1, B.fade);
     as(() => {
       if (!thick) settle(s, u, false); if (!rest.has(clip || S.pose)) ground(S, s, u); pose(S, B.p, s, u); hips.y += floor + .59 + rest.get(clip || S.pose); if (P) laid(P, s);

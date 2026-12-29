@@ -1,0 +1,4 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { split } from '../npc-ghost.js';
+const ix = a => ({ getX: i => a[i], count: a.length });
+test('every triangle goes to the head or to the body, none is lost, groups keep their material', () => { const a = [0, 1, 2, 2, 3, 4, 4, 5, 6, 0, 2, 5], of = i => i < 3 ? 1 : 0, o = split(ix(a), 12, [{ start: 0, count: 6, materialIndex: 0 }, { start: 6, count: Infinity, materialIndex: 1 }], of); assert.deepEqual(o.head.list, [0, 1, 2, 0, 2, 5]); assert.deepEqual(o.body.list, [2, 3, 4, 4, 5, 6]); assert.deepEqual(o.head.groups, [[0, 3, 0], [3, 3, 1]]); assert.deepEqual(o.body.groups, [[0, 3, 0], [3, 3, 1]]); });
+test('without an index and without groups', () => { const o = split(null, 6, [], i => i > 2 ? 1 : 0); assert.deepEqual([o.head.list, o.body.list], [[3, 4, 5], [0, 1, 2]]); });

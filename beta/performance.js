@@ -124,10 +124,18 @@ function further(all,few,key){
 // face as it is, 2 as far as it goes. The lids keep their measure, and the whole-face presets together never pull the mouth further than one alone could
 const WHOLE=['happy','relaxed','sad','angry','surprised'];
 export function sceneCues(f,t,talking,few,own){
+  if(f.exact){const c={},free=1-.95*clamp(talking);for(const k in f.values)c[k]=/^look/.test(k)?f.values[k]:clamp(f.values[k]*f.power*(['aa','oh','ee','ou','ih'].includes(k)?free:1));return c;}   // V6.45.0: his own face, just as he made it
   const c={...cues(f.key,t,talking),...defaults[f.key],...own,...f.values},free=1-.95*clamp(talking);
   if(!own)further(c,few,f.key);
   for(const k in c)c[k]=k==='blink'?c[k]*Math.min(1,f.power):clamp(c[k]*f.power*(['aa','oh','ee','ou'].includes(k)?free:1));
   const sum=WHOLE.reduce((n,k)=>n+(c[k]||0),0);if(sum>1)for(const k of WHOLE)if(c[k])c[k]/=sum;
+  return c;
+}
+
+// V6.45.0: the starting point for a face of his own: the chosen one, standing still, as numbers
+export function snapshot(a,f){
+  const s=state(a),c=f.exact?{...f.values}:sceneCues(f,f.phase??.6,0,!s.rig.found.has('smile'),s.saved?.[f.key]);
+  if(!f.exact){for(const k of ['chinUp','tilt','shoulder','chest','lookX','lookY'])delete c[k];if(s.rig.found.has('smile')&&c.happy)c.happy*=.48;if(s.rig.found.has('frown')&&c.sad)c.sad*=.65;}
   return c;
 }
 
@@ -158,7 +166,7 @@ export function animate(a,dt,add){
   if(!s.saved||s.id!==id){s.id=id;s.saved=readPoses(id);}
   const personal=draft ? (draft.compare?null:draft.values) : s.saved[name];
   const edits=personal ? {...defaults[name],...personal} : defaults[name];
-  s.edited=edits;
+  s.edited=scene?.exact?scene.values:edits;
   if(scene)target=sceneCues(scene,s.elapsed,a.talking,!s.rig.found.has('smile'),s.saved[name]);else
   if(edits) for(const [k,value] of Object.entries(edits)) target[k]=value*(['aa','oh','ee','ou'].includes(k)?1-.95*(draft?.frozen?0:a.talking):1);
   // V6.8.0 Eye Talk: the line's vibe, stressed words, pauses and gaze on top of her expression
@@ -193,6 +201,7 @@ export function expression(a,face){
   const custom=!a.sceneFace&&a.recipes?.[s.name];
   const talk=1-.42*(a.studioDraft?.frozen?0:a.talking);
   let extraSmile=0,extraOh=0;
+  if(a.sceneFace?.exact&&v.ih)face.ih=v.ih*talk;
   for(const key of ['happy','angry','sad','surprised','relaxed','blink','aa','oh','ee','ou']){
     if(a.performing!=='test_kick_cam' && s.edited?.[key]==null && custom && !['laugh','love'].includes(s.name)) continue;
     let amount=(v[key]||0)*(key==='blink'?1:talk);
@@ -214,11 +223,21 @@ export function expression(a,face){
 }
 export function gaze(a){
   const s=states.get(a.vrm);
+  if(s&&a.sceneFace){   // V6.45.0: eyes turned up, down or aside, measured from the head, however it lies
+    const x=s.values.lookX||0,y=s.values.lookY||0,h=a.vrm.humanoid.getNormalizedBoneNode('head');if(!h||Math.abs(x)+Math.abs(y)<.004)return;
+    const g=a.gaze.position,at=h.getWorldPosition(g.clone()),far=at.distanceTo(g)*1.3,m=h.matrixWorld;
+    const axis=i=>g.clone().setFromMatrixColumn(m,i).normalize();g.addScaledVector(axis(0),x*far*(a.S||1)).addScaledVector(axis(1),y*far);return;
+  }
   if(!s||a.eyeLock||a.performing) return;
   a.gaze.position.x+=s.values.lookX||0;
   a.gaze.position.y+=s.values.lookY||0;
 }
 
+function shapesNamed(s,vrm,name){
+  const all=s.named??=new Map();let l=all.get(name);
+  if(!l){l=[];vrm.scene.traverse(m=>{const i=m.isMesh&&m.morphTargetInfluences?m.morphTargetDictionary?.[name]:undefined;if(i!==undefined&&Number.isFinite(m.morphTargetInfluences[i]))l.push([m.morphTargetInfluences,i]);});all.set(name,l);}
+  return l;
+}
 // Overlay only for the draw call, then restore the mixer's exact values.
 // This avoids cumulative drift and leaves speech, physics and saved models intact.
 export function draw(a,render){
@@ -226,6 +245,7 @@ export function draw(a,render){
   if(!s||(!a.studioDraft&&!a.sceneFace&&((a.performing&&a.performing!=='test_kick_cam')||a.kissing))) return render();
   const {rig,values:v}=s;
   const free=1-.42*(a.studioDraft?.frozen?0:a.talking);
+  const raw=[];   // V6.45.0: the model's own shapes, 'm:Name'
   const smile=(v.smile||0)*free, frown=(v.frown||0)*free;
   try {
     for(const m of rig.shapes){
@@ -236,6 +256,7 @@ export function draw(a,render){
       const value=clamp((v[kind]||0)*gain*asym);
       if(value>0) values[index]=Math.max(m.saved,value);
     }
+    for(const k in v)if(v[k]>.002&&k.startsWith('m:'))for(const [values,i] of shapesNamed(s,a.vrm,k.slice(2))){raw.push([values,i,values[i]]);values[i]=Math.max(values[i],v[k]);}
     for(const b of rig.bones){
       const p=b.node.position;
       b.saved.copy(p);
@@ -256,6 +277,7 @@ export function draw(a,render){
     }
     return render(a.studioDraft ? portrait(a) : a.camera);
   } finally {
+    while(raw.length){const [values,i,was]=raw.pop();values[i]=was;}
     for(const m of rig.shapes) m.values[m.index]=m.saved;
     for(const b of rig.bones) b.node.position.copy(b.saved);
   }

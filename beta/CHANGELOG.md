@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.45.0 · Face Maker
+- Heartbeat 3, "Animations", tab Face: "New face" makes a face of your own. A close-up of the character, one slider for everything that face can do (mouth, eyes, brows, cheeks, moods, and under "More" every shape the model itself has), a name, "Save face". It begins with the face that is chosen.
+- Your faces stand first in the list and can be used in every stage, edited and deleted. "Save" puts them into the app.
+- Shapes under "More" belong to that model; on another character they do nothing.
+- Not tested on a phone, no speed check, as Sam asked. Code: beta/heart-faces.js (`controls`), heart-moves.js (`making`), heartbeat.js, performance.js. Test: beta/tests/heart-faces.mjs. Branch: beta-v6.45.0-face-maker. To go back: V6.44.0.
+
 ## V6.44.0 · Her Faces
 - Heartbeat 3: a new tab, Face, in "Animations". For each stage you choose one of the 14 faces of My poses (Smile, Laugh, Love, Shy, Excited, Surprised, Angry, Sad...) and how strong it is, 50 to 200 %. They begin at 150 %. The chain gives it to all four, "Save" puts it into the app.
 - With a face the eyes are open and blink. With "None" it is as before.

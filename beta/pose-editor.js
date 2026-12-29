@@ -4,7 +4,7 @@
 // two fingers to slide the view. While it's open it takes over the engine's frame (start.js: window.__poseEdit), so
 // nothing else moves her. Poses are stored like the clips in anims/*.json: a rotation per standard bone from a T-pose
 // (she faces +Z, her left is +X) and the hips' place with 1 = standing tall, so they fit every character.
-import * as acting from './performance.js?v=6440';   // the same address as in start.js, or she gets a second face
+import * as acting from './performance.js?v=6450';   // the same address as in start.js, or she gets a second face
 const SIDES = ['left', 'right'], SPINE = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head'];
 export const BONES = [...SPINE, ...SIDES.flatMap(s => ['Shoulder', 'UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot', 'Toes'].map(b => s + b))];
 const LINES = [SPINE, ...SIDES.flatMap(s => [['chest*', s + 'Shoulder', s + 'UpperArm', s + 'LowerArm', s + 'Hand'], ['hips', s + 'UpperLeg', s + 'LowerLeg', s + 'Foot', s + 'Toes']])];
@@ -251,14 +251,14 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
     let refAt = null; $('.ref').onpointerdown = e => { const b = $('.ref img').getBoundingClientRect(), k = Math.min(b.width / img.width, b.height / img.height); refAt = { k, x: e.clientX - b.left - (b.width - img.width * k) / 2 }; };
     $('input[type=file]').onchange = async e => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return; $('.wait').hidden = false;
-      try { img = await (await import('./picture-pose.js?v=6440')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
+      try { img = await (await import('./picture-pose.js?v=6450')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
       $('.ref img').src = img.toDataURL('image/jpeg', 0.8); $('.ref').hidden = false; $('.ref').classList.remove('big'); read();
     };
     async function read(at) {
       $('.wait').hidden = false; $('.hint').textContent = '';
       let msg = 'Could not read the pose. Try again.';
       try {
-        const m = await import('./picture-pose.js?v=6440'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
+        const m = await import('./picture-pose.js?v=6450'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
         const got = await m.detect(img, at); if (closed) return;
         if (!got) { msg = 'No person found. Try a picture with the whole body.'; throw 0; }
         const { pose, missing } = m.poseFrom(got.world, got.flat);

@@ -18,7 +18,7 @@
 // V6.40.0 Movie Hit: cartoon blood that Sam places himself (heart-splash.js, the tab Splash of the card). V6.40.5, Sam: with every good tap in A4, all five, and nowhere else.
 // V6.42.0 Her Lines: what is said in each stage, written by Sam in the tab Speech (heart-lines.js).
 import { makeSpeech } from './heart-lines.js?v=6420';
-import { makeGhost } from './npc-ghost.js?v=6492';   // V6.49.2: the NPC is see-through with an outline, his head is not
+import { makeGhost } from './npc-ghost.js?v=6493';   // V6.49.2: the NPC is see-through with an outline
 import { makeGrip } from './scene-grip.js?v=63911';
 let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6491'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, GOOD = 10, BAD = 5, LAST_GOOD = 20, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)

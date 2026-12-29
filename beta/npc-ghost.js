@@ -2,7 +2,8 @@
 // outline is drawn clearly, and only the head (with everything that hangs on it: hair, hat) is solid. Every mesh is split once, by its triangles, into head and
 // body. The body is drawn after everything else, three times: first only its depth, so that nothing of its inside or its far side shows, then a faint skin that
 // is brighter where it turns away, then the outline: the same body a few pixels bigger, seen from inside, so only its edge looks out.
-const SHOW = { colour: [.62, .84, 1], skin: .05, edge: .5, line: .95, px: 2.6 };   // skin: how much is there in the middle, edge: towards the edge, px: thickness of the outline
+// V6.49.3, Sam: the head too. solidHead: true brings back the solid one of V6.49.2
+const SHOW = { solidHead: false, colour: [.62, .84, 1], skin: .05, edge: .5, line: .95, px: 2.6 };   // skin: how much is there in the middle, edge: towards the edge, px: thickness of the outline
 const VERT = `uniform float grow; uniform vec2 screen; varying vec3 vN, vV; varying vec2 vU;
 #include <common>
 #include <skinning_pars_vertex>
@@ -47,7 +48,7 @@ export function makeGhost(vrm, kit, gl) {   // -> { size() }
   };
   for (const m of meshes) {
     const g = m.geometry, A = g.attributes, I = A.skinIndex, W = A.skinWeight, skinned = m.isSkinnedMesh && I && W, on = skinned ? m.skeleton.bones.map(b => under(b, head)) : null, all = !skinned && under(m, head) ? 1 : 0;
-    const of = skinned ? i => { let s = 0; for (let j = 0; j < 4; j++) if (on[I.getComponent(i, j)]) s += W.getComponent(i, j); return s; } : () => all, two = split(g.index, g.index ? g.index.count : A.position.count, g.groups, of); m.castShadow = false;
+    const of = !SHOW.solidHead ? () => 0 : skinned ? i => { let s = 0; for (let j = 0; j < 4; j++) if (on[I.getComponent(i, j)]) s += W.getComponent(i, j); return s; } : () => all, two = split(g.index, g.index ? g.index.count : A.position.count, g.groups, of); m.castShadow = false;
     if (!two.body.list.length) continue;
     const part = (list, groups) => { const n = new Geo(); for (const k in A) n.setAttribute(k, A[k]); for (const k in g.morphAttributes) n.morphAttributes[k] = g.morphAttributes[k]; n.morphTargetsRelative = g.morphTargetsRelative; n.setIndex(new Attr(new Uint32Array(list), 1)); for (const x of groups) n.addGroup(...x); n.boundingSphere = g.boundingSphere; n.boundingBox = g.boundingBox; return n; };
     const mats = [].concat(m.material), mat = mats.find(x => !x.isOutline) || mats[0], see = mat.transparent || mat.alphaTest > 0, map = see && mat.map || null, solid = mats.length > 1 && mats.some(x => x.isOutline) ? two.body.list.slice(0, two.body.groups[0][1]) : two.body.list, body = part(solid, []);

@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.43.0 · Heartbeat 3
+- New button "Heartbeat 3" in the menu: the same game as Heartbeat 2, with its own four animations, places, cameras, splashes and lines, and all the same tools. Saved apart from the other two.
+- Only for characters marked 18+, never for Shibu: with her the button isn't there.
+- The heart lock is as it was: it goes to Heartbeat and Heartbeat 2, not to 3.
+- Not tested on a phone. Code: beta/scenes.js, heartbeat.js, beta/scenes/heart3. Branch: beta-v6.43.0-heartbeat-3. To go back: V6.42.0.
+
 ## V6.42.0 · Her Lines
 - Heartbeat and Heartbeat 2: a new tab, Speech, in "Animations". Every stage has its own lines, as many as 60. In the game they come in random order, with a pause between them, and none comes again before all were said.
 - No AI is asked. Each line is recorded once in the character's own voice and kept on the phone. Each line can be heard at once, and "Send to code" puts them into the game.

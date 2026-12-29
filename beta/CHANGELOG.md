@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.42.0 · Her Lines
+- Heartbeat and Heartbeat 2: a new tab, Speech, in "Animations". Every stage has its own lines, as many as 60. In the game they come in random order, with a pause between them, and none comes again before all were said.
+- No AI is asked. Each line is recorded once in the character's own voice and kept on the phone. Each line can be heard at once, and "Send to code" puts them into the game.
+- Not tested on a phone. Code: beta/heart-lines.js (new), heart-moves.js, heartbeat.js. Test: beta/tests/heart-lines.mjs. Branch: beta-v6.42.0-her-lines. To go back: V6.41.0.
+
 ## V6.41.0 · Her Secret
 - The heart lock in the games menu leads somewhere: "Go to her" starts "Grab and throw" and goes on into Heartbeat. The next time it is Heartbeat 2, then from the beginning again. Kept for each character.
 - "Grab and throw", Heartbeat and Heartbeat 2 begin with your eyes opening.

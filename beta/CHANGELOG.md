@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.47.0 · Movie Camera
+- All Heartbeats: a button "Movie camera", under "Animations". On, the camera goes by itself from one angle to the next, ten of them (wide, close, from the side, from above, tilted, from behind, far away...), cut on the bar of the song. Within an angle it only drifts a little. Quicker in A3, calm in A4.
+- The angles are worked out from the body at each cut, so they fit every animation. Your finger can still turn the view.
+- Off, or at the end, it glides back to your own camera. The choice is remembered. Only for characters marked 18+, like "Animations".
+- To try out. Not tested on a phone. Code: beta/heart-cinema.js (new), heartbeat.js. Test: beta/tests/heart-cinema.mjs. Branch: beta-v6.47.0-movie-camera. To go back: V6.46.0.
+
 ## V6.46.0 · Bounce
 - All Heartbeats, "Animations", Character: a new slider, Bounce, 0 to 100 %: how much the body jumps at a good tap. Every stage has its own, whatever the chain says. 100 % is as before, 0 % is none.
 - Not tested on a phone. Code: beta/heartbeat.js (`shock`), heart-moves.js (`jolt`, in a1v.json). Branch: beta-v6.46.0-bounce. To go back: V6.45.0.

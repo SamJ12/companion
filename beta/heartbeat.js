@@ -19,7 +19,7 @@
 // V6.42.0 Her Lines: what is said in each stage, written by Sam in the tab Speech (heart-lines.js).
 import { makeSpeech } from './heart-lines.js?v=6420';
 import { makeGrip } from './scene-grip.js?v=63911';
-let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6450'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
+let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6460'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, GOOD = 10, BAD = 5, LAST_GOOD = 20, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -103,8 +103,10 @@ export function makeHeartbeat(k) {
   // the blood of stage i, `part` of it. Only A4 has any, and every good tap there throws it
   let faces = [], awake = 0, still = false, snap = null; const base = new V(); let splash = null, wet = []; const bleed = (i, part) => { try { splash?.fire(wet[i], part); } catch (err) { console.warn('Splash', err); } };
   function quit() { swell?.stop(true); swell?.quiet(); if (after && A.scene.onAfterRender === after) delete A.scene.onAfterRender; after = null; }
+  // V6.46.0: the bounce of a good tap, as strong as Sam set it for that stage
+  let force = 1; const shock = i => { force = (views[i]?.jolt ?? 100) / 100; jolt = 0; };
   function tap(x, y) {
-    if (!live || G.won || !swell) return; const good = swell.tap(x, y); if (good === null) return; if (good === 'wrong') return lost(); const r = press(G, true); jolt = 0; learned++; if (learned >= 3) how(false); if (r !== 'won') swell.set(G.stage, G.full / 100);
+    if (!live || G.won || !swell) return; const good = swell.tap(x, y); if (good === null) return; if (good === 'wrong') return lost(); const from = G.stage, r = press(G, true); shock(from); learned++; if (learned >= 3) how(false); if (r !== 'won') swell.set(G.stage, G.full / 100);
     if (r === 'won' || r === 'hit' && G.stage === 3) bleed(3, 1); if (r === 'hit') { say('Good'); return; }
     swell.release(r === 'won'); if (r === 'stage') { to(stage(G.stage)); say('Stage ' + (G.stage + 1)); return; }
     if (!own[3]) to(LAST); live = false; swell.stop(); box.classList.add('won'); how(false); say('Back to life'); W = 0; fired = closing = false;
@@ -127,7 +129,7 @@ export function makeHeartbeat(k) {
     const make = on => { still = on; to(on ? { ...BACK, i: edit, clip: null } : stage(edit)); if (on) { p = 0; fade = 1; } snap = () => { work = near(); swing(); shot = 1; }; };
     const top = work = { t: [0, 0, .16], yaw: 0, pitch: 76, dist: 3.1, fov: 47, roll: 0 };
     moves.open({ ui, slot(i) { edit = i; moves.load().then(l => { if (N !== me || edit !== i) return; own[i] = l[i] && moves.ready(l[i].m); to(stage(i)); }); }, mode(m) { if (m === 'splash') { const o = origin(), h = A.hipsWorldH; work = seen2 ||= moves.tame({ t: [(chest.x - o[0]) / h, (chest.y - o[1]) / h + .12, (chest.z - o[2]) / h], yaw: 24, pitch: 40, dist: 2.7, fov: 47, roll: 0 }); splash?.show(moves.demo); } else if (m === 'face') { work = near(); splash?.show(null); } else { work = top; splash?.show(null); } mode = m; swing(); }, swing, work: () => work, splash: () => splash, speech: () => ({ say: speech.say, stop: speech.stop, any: speech.any, lines: l => speech.put(l) }),
-      faces(l) { faces = l; }, make, avatar: A, here: () => moves.camOf([eye0.x, eye0.y, eye0.z], [look0.x, look0.y, look0.z], lens, tip, origin(), A.hipsWorldH), done() { if (N !== me) return; still = false; splash?.show(null); wet = moves.splashes(); faces = moves.faces(); speech.stop(); speech.set(moves.lines()); edit = -1; mode = ''; box.classList.remove('edit'); G = newGame(); to(stage(0)); live = true; start(); } });
+      jolt: () => shock(edit), faces(l) { faces = l; }, make, avatar: A, here: () => moves.camOf([eye0.x, eye0.y, eye0.z], [look0.x, look0.y, look0.z], lens, tip, origin(), A.hipsWorldH), done() { if (N !== me) return; still = false; splash?.show(null); wet = moves.splashes(); faces = moves.faces(); speech.stop(); speech.set(moves.lines()); edit = -1; mode = ''; box.classList.remove('edit'); G = newGame(); to(stage(0)); live = true; start(); } });
   }
   const origin = () => [at.x, floor + .59, at.z];
 
@@ -140,7 +142,7 @@ export function makeHeartbeat(k) {
   function go() { if (!N) return; live = true; box.classList.add('on'); start(); say('Tap when the bar is red'); }
   function frame(dt) {
     const s = A.S, clip = show.clip, u = A.hipsWorldH, st = edit >= 0 ? edit : G.stage, view = views[show.i], P = view?.place; if (!thick) settle(s, u); if (!rest.has(clip || show.pose)) ground(show, s, u);
-    t += dt; jolt += dt; rate += ((G.won || edit >= 0 ? 1 : speed(G)) - rate) * (1 - Math.exp(-dt * 2.2)); if (!still) p = (p + dt * rate / (clip ? clip.len : LOOP)) % 1; fade = Math.min(1, fade + dt / .8); const w = sm(0, 1, fade), J = Math.exp(-jolt * 5) * Math.sin(Math.min(PI, jolt * 11));
+    t += dt; jolt += dt; rate += ((G.won || edit >= 0 ? 1 : speed(G)) - rate) * (1 - Math.exp(-dt * 2.2)); if (!still) p = (p + dt * rate / (clip ? clip.len : LOOP)) % 1; fade = Math.min(1, fade + dt / .8); const w = sm(0, 1, fade), J = force * Math.exp(-jolt * 5) * Math.sin(Math.min(PI, jolt * 11));
     pose(show, p, s, u); hips.y += floor + .59 + rest.get(clip || show.pose);
     if (P && show.pose !== BACK.pose) {   // where Sam put her: turned round her hips, then moved
       e[0].setFromAxisAngle(AX[0], P.tilt * RAD); e[1].setFromAxisAngle(AX[1], P.turn * RAD); e[2].setFromAxisAngle(AX[2], P.roll * RAD); lay.copy(e[1]).multiply(e[0]).multiply(e[2]); N.hips.quaternion.premultiply(q.set(lay.x * s, lay.y, lay.z * s, lay.w));
@@ -166,7 +168,7 @@ export function makeHeartbeat(k) {
   }
   // the end: one deep beat, the morning, a moment to look at each other; then the camera turns slowly to the window while your eyes fall shut
   function ending(dt, calm, u) {
-    W += dt; const x = W - END.burst; if (!fired && x >= 0) { fired = true; jolt = 0; }
+    W += dt; const x = W - END.burst; if (!fired && x >= 0) { fired = true; shock(3); }
     const turn = sm(END.turn, END.there, W), g = sm(0, 1.5, W), o = Math.max(0, x), dawn = x < 0 ? 0 : 1.15 * o + .62 * o * o, held = sm(0, .5, W) * (1 - sm(0, .5, x));
     aim.copy(head).sub(chest).normalize().multiplyScalar(.05 * u).add(head); look.lerp(aim, g); v.copy(look).sub(eye).normalize(); eye.addScaledVector(v, -.42 * u * g); tip *= 1 - .6 * g;   // the face comes to the middle, and there is room round it
     if (W < END.burst) burst?.fire(chest, u); room.alive?.(x < 0 ? -1 : x, hub.copy(W < END.burst ? chest : hub), dawn, sm(.10, 1.5, x)); burst?.frame(x, dawn, head); splash?.wash(x, sm(.10, 1.5, x));

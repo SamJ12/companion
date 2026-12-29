@@ -6,6 +6,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.46.0 · Bounce
+- All Heartbeats, "Animations", Character: a new slider, Bounce, 0 to 100 %: how much the body jumps at a good tap. Every stage has its own, whatever the chain says. 100 % is as before, 0 % is none.
+- Not tested on a phone. Code: beta/heartbeat.js (`shock`), heart-moves.js (`jolt`, in a1v.json). Branch: beta-v6.46.0-bounce. To go back: V6.45.0.
+
 ## V6.45.0 · Face Maker
 - Heartbeat 3, "Animations", tab Face: "New face" makes a face of your own. A close-up of the character, one slider for everything that face can do (mouth, eyes, brows, cheeks, moods, and under "More" every shape the model itself has), a name, "Save face". It begins with the face that is chosen.
 - Your faces stand first in the list and can be used in every stage, edited and deleted. "Save" puts them into the app.

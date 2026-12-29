@@ -6,6 +6,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.41.0 · Her Secret
+- The heart lock in the games menu leads somewhere: "Go to her" starts "Grab and throw" and goes on into Heartbeat. The next time it is Heartbeat 2, then from the beginning again. Kept for each character.
+- "Grab and throw", Heartbeat and Heartbeat 2 begin with your eyes opening.
+- Heartbeat 2 begins with a view from the foot of the bed and glides in 6 seconds to the camera of A1. The waves come when it is nearly there.
+- Not tested on a phone. Code: beta/scenes.js (`wake`, `__hubSecret`), heartbeat.js (`come`). Branch: beta-v6.41.0-her-secret. To go back: V6.40.5.
+
 ## V6.40.5 · Five Beats
 - Splash: every good tap in A4 throws it, all five, not only the last one. Nothing in A1, A2 and A3.
 - Not tested on a phone. Code: beta/heartbeat.js. Branch: beta-v6.40.5-five-beats. To go back: V6.40.4.

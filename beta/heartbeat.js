@@ -87,6 +87,7 @@ export function makeHeartbeat(k) {
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(n, ev => { const f = faults.get(ev.pointerId); faults.delete(ev.pointerId); if (n === 'pointerup' && f && live && performance.now() - f.t < 250) { slip = f.t; lost(); } if (grip.id === ev.pointerId) grip.up(ev.pointerId); }); addEventListener('blur', () => grip.up());
     addEventListener('resize', () => { if (N) swell?.place(); });
   }
+  const ARRIVE = 6; let come = ARRIVE;   // seconds of the first glide
   let level = 1;   // Heartbeat, Heartbeat 2, ...: the same game with its own animations and cameras (heart-moves.js)
   const grip = makeGrip({ A, V, Q }); const faults = new Map(); let slip = -1e9;
   const $ = s => box.querySelector(s);
@@ -144,6 +145,8 @@ export function makeHeartbeat(k) {
     const calm = k.calm.matches ? 0 : 1, breath = Math.sin(t * 1.3) * calm, C = mode === 'body' || mode === 'splash' ? work : view?.cam; aim.copy(chest).lerp(head, .85); if (t <= dt * 1.5) seen.copy(aim); else seen.lerp(aim, 1 - Math.exp(-dt * 5));
     if (C) { const o = moves.eyeOf(C, origin(), u); eye.fromArray(o.eye); look.fromArray(o.look); lens = C.fov; tip = C.roll; } else { look.copy(seen); look.x += .06; eye.set(at.x + .34, floor + 1.92, at.z - .02); eye.addScaledVector(v.copy(look).sub(eye).normalize(), .10 * st / 3); lens = 47; tip = 0; }
     shot = Math.min(1, shot + dt / (edit >= 0 ? .8 : GLIDE)); if (shot < 1) { const g = shot * shot * shot * (shot * (shot * 6 - 15) + 10); eye.lerpVectors(eye1, eye, g); look.lerpVectors(look1, look, g); lens = mix(lens1, lens, g); tip = mix(tip1, tip, g); } eye0.copy(eye); look0.copy(look);
+    // V6.41.0: Heartbeat 2 opens on the whole picture, from the foot of the bed and lower down, and glides slowly to the camera of A1
+    if (come < ARRIVE) { come = mode || edit >= 0 || G.won ? ARRIVE : come + dt; const g = 1 - sm(0, 1, come / ARRIVE); if (g > 0) { v.copy(eye).sub(look); const d = v.length(), a = Math.atan2(v.x, v.z), h = Math.asin(clamp(v.y / d, -1, 1)), a1 = mix(a, .30, g), h1 = mix(h, .42, g), d1 = d * mix(1, 1.9, g); eye.set(look.x + Math.sin(a1) * Math.cos(h1) * d1, look.y + Math.sin(h1) * d1, look.z + Math.cos(a1) * Math.cos(h1) * d1); tip *= 1 - g; } }
     if (!mode) { eye.y += .008 * breath; eye.addScaledVector(v.copy(look).sub(eye).normalize(), .03 * J * calm); }   // you breathe, and flinch with the push
     if (G.won && !mode) ending(dt, calm, u);
     cam.roll = (tip + (mode ? 0 : .6 * breath)) * RAD; cam.fov = lens - (mode ? 0 : 2.5 * J * calm); cam.near = .05; cam.blur = 0; cam.lids = 0; room.follow(chest.x, chest.z, 3.1);
@@ -193,5 +196,5 @@ export function makeHeartbeat(k) {
     q.set(lay.x * s, lay.y, lay.z * s, lay.w); N.hips.quaternion.premultiply(q); v.x -= c.mx; v.z -= c.mz; if (c.upright) v.y -= 1; v.applyQuaternion(lay); hips.set(at.x + v.x * u, v.y * u, at.z + v.z * u);
   }
   function end() { if (!N) return; N = null; splash?.end(); grip.reset(); burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); edit = -1; mode = ''; moves?.close(); live = false; quit(); if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
-  return { set level(n) { if (n !== level) { level = n; own = [null, null, null, null]; views = []; wet = []; } }, get level() { return level; }, load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches, k.song, k.kick); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; } }, begin, go, frame, end, tap, touch: (id, x, y) => !!N && edit < 0 && !closing && box.classList.contains('on') && grown() && grip.down(N, id, x, y), grip, get game() { return G; }, get swell() { return swell; }, get splash() { return splash; } };
+  return { set level(n) { if (n !== level) { level = n; own = [null, null, null, null]; views = []; wet = []; } }, get level() { return level; }, load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches, k.song, k.kick); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; come = level === 2 && !k.calm.matches ? 0 : ARRIVE; } }, get arrive() { return ARRIVE - come; }, begin, go, frame, end, tap, touch: (id, x, y) => !!N && edit < 0 && !closing && box.classList.contains('on') && grown() && grip.down(N, id, x, y), grip, get game() { return G; }, get swell() { return swell; }, get splash() { return splash; } };
 }

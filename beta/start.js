@@ -28,7 +28,7 @@ import { settings as smallStorage, records, openBrainStore } from './storage.js?
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
 import { mount as redRoom } from './red-room.js?v=6404';
-import { mount as firstPerson } from './scenes.js?v=6480';
+import { mount as firstPerson } from './scenes.js?v=6490';
 import { create as danceFloor } from './dance-floor.js?v=6160';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6150';
@@ -318,6 +318,14 @@ async function launch() {
   replace('vi=()=>[...Fi.filter(i=>!gf().includes(i.id)),','vi=()=>[...Fi.filter((h=>i=>!h.includes(i.id))(gf())),');
   // the graphics chip was asked after every new program whether it had made a mistake, and the page stood still until it answered
   replace('this.domElement=t,this.debug={checkShaderErrors:!0,','this.domElement=t,this.debug={checkShaderErrors:!1,');
+  // V6.49.0 NPC (experiment): a second character in Heartbeat (heartbeat.js, `bring`). Only for characters marked 18+, never Shibu; read with the engine's own loader,
+  // but apart from the avatar: nothing of the one on stage is touched. __dropBody gives the memory back
+  replace('window.__dance=Tl;', `window.__dance=Tl;window.__betaCast=()=>vi().filter(c=>window.__betaAdult(c.id)).map(c=>({id:c.id,name:Ct(c.id).name}));
+window.__loadBody=async id=>{let c=vi().find(s=>s.id===id);if(!c||!window.__betaAdult(id))return null;let url=await j2(c);if(!url||url==="default")return null;let r={ok:0,fail:0,total:0,tick(){}},o;
+try{o=(await e6(url,d=>{let f=new $u(d);f.register(p=>new Sy(p));we.phone&&f.register(p=>({name:"lite",beforeRoot:()=>{p.textureLoader=_A(we.texCap().map,r)}}));return f},null,null)).gltf}finally{URL.revokeObjectURL(url)}
+let a=o.userData.vrm;if(!a||!a.humanoid)a=Cy(o).vrm;if(/shibu/i.test((a.meta?.title||"")+(a.meta?.name||""))){rr.deepDispose(a.scene);return null}rr.removeUnnecessaryVertices(o.scene);o.userData.vrm&&rr.combineSkeletons&&rr.combineSkeletons(o.scene);rr.rotateVRM0(a);we.phone&&we.lighten(a.scene);
+a.scene.traverse(d=>{d.frustumCulled=!1;if(d.isMesh)d.castShadow=d.receiveShadow=!0;for(let f of[].concat(d.material||[])){if(f.alphaTest>0)f.alphaToCoverage=!0;if(f.isMToonMaterial)f.toneMapped=!1;else if(f.isMeshStandardMaterial)f.metalness=Math.min(f.metalness,.1),f.roughness=Math.max(f.roughness,.3),f.envMapIntensity=1;try{we.keyArtPatch(f)}catch{}}});if(a.lookAt)a.lookAt.target=null;return a};
+window.__dropBody=a=>{let e=a.scene;e.removeFromParent();e.traverse(t=>{for(let n of[].concat(t.material||[]))for(let k in n){let s=n[k];if(s&&s.isTexture)try{s.image?.close?.()}catch{}}});rr.deepDispose(e);we.renderer.renderLists?.dispose?.()};`);
   replace('window.__dance=Tl;', 'window.__dance=Tl;window.__betaTranscript=()=>on;window.__betaSaveHistory=()=>Le.saveHistory(on);window.__betaChar=()=>_e;window.__betaAdult=(()=>{let was=null,at=-1,t=-1,yes=!1;return(id=_e)=>{let n=performance.now(),s=window.__saves||0;if(id===was&&s===at&&n-t<1000)return yes;let c=Ct(id);was=id;at=s;t=n;return yes=id!=="shibu"&&c.model!=="builtin"&&c.adult===!0}})();window.__betaName=()=>Ct(_e).name||"";');
   replace('i.reward?.({diff:o,grade:re,title:r.song.title,best:J})', 'i.reward?.({diff:o,grade:re,title:r.song.title,best:J}),window.__together?.dance({diff:o,grade:re,title:r.song.title,best:J,first:!$,pct:Math.round(C*100),miss:V.miss})');
   replace('i.remember([`Played Mind Cards', 'window.__together?.cards({winner:ke,you:ye,her:ue}),i.remember([`Played Mind Cards');
@@ -509,7 +517,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.48.0 · Clean Scenes';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.49.0 · NPC';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

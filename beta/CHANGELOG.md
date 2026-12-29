@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.49.0 · NPC (EXPERIMENT)
+- All three Heartbeats: a second character in the scene. In "Animations" there is a switch, Main character / NPC; blue means you are changing the NPC. Who: any character marked 18+ in the Cast, never Shibu. Position: up, sideways, along the bed, turn, tilt, roll, further than the main character. "More": his own FBX for A1 to A4. "Save" puts his animations and places into the app.
+- He starts every round together with the main character. Recorded standing, he stays standing.
+- Who the NPC is stays on this phone, because the models do. There is one camera, the main character's. No bounce, face, lines, splash or touch for him yet.
+- An experiment, nothing optimized: two whole characters at once. Not tested on a phone. Code: beta/heartbeat.js (`bring`, `second`), heart-moves.js (`npc`), start.js (`__loadBody`). Branch: beta-v6.49.0-npc. To go back: the Safe Version, V6.48.0.
+
 ## V6.48.0 · Clean Scenes
 - The heart lock in the games menu is the version for everybody: no "Animations" button, and when the eyes have closed at the end it goes back to the games menu by itself, without Again and Done. The order is now Heartbeat, Heartbeat 2, Heartbeat 3, then from the beginning. Sam's tools are where they were, behind the button "Animation test".
 - Lighter dancing: who is 18+ and the rhythm setting were read from the phone's storage about 27 times in every picture, more with every feature that asked. Now the answer is kept until something is saved.

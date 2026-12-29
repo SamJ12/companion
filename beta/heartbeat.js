@@ -18,8 +18,9 @@
 // V6.40.0 Movie Hit: cartoon blood that Sam places himself (heart-splash.js, the tab Splash of the card). V6.40.5, Sam: with every good tap in A4, all five, and nowhere else.
 // V6.42.0 Her Lines: what is said in each stage, written by Sam in the tab Speech (heart-lines.js).
 import { makeSpeech } from './heart-lines.js?v=6420';
+import { faceOf } from './heart-faces.js?v=6440';   // V6.44.0: the face of each stage, Heartbeat 3 only
 import { makeGrip } from './scene-grip.js?v=63911';
-let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6420'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
+let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6440'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, GOOD = 10, BAD = 5, LAST_GOOD = 20, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -101,7 +102,7 @@ export function makeHeartbeat(k) {
     if (!swell) return; swell.start(G.stage); swell.set(G.stage, G.full / 100); how(true); const s = A.scene; if (s.onAfterRender !== after) s.onAfterRender = after = (gl, scene, c) => { if (c === A.camera && !gl.getRenderTarget()) try { swell.draw(); } catch (err) { console.warn('Swell', err); quit(); } };
   }
   // the blood of stage i, `part` of it. Only A4 has any, and every good tap there throws it
-  let splash = null, wet = []; const bleed = (i, part) => { try { splash?.fire(wet[i], part); } catch (err) { console.warn('Splash', err); } };
+  let faces = [], awake = 0; let splash = null, wet = []; const bleed = (i, part) => { try { splash?.fire(wet[i], part); } catch (err) { console.warn('Splash', err); } };
   function quit() { swell?.stop(true); swell?.quiet(); if (after && A.scene.onAfterRender === after) delete A.scene.onAfterRender; after = null; }
   function tap(x, y) {
     if (!live || G.won || !swell) return; const good = swell.tap(x, y); if (good === null) return; if (good === 'wrong') return lost(); const r = press(G, true); jolt = 0; learned++; if (learned >= 3) how(false); if (r !== 'won') swell.set(G.stage, G.full / 100);
@@ -115,14 +116,15 @@ export function makeHeartbeat(k) {
   function to(s) { show = s; fade = 0; for (const b of bones) b.was.copy(b.now); wasHips.copy(nowHips); p = 0; swing(); }
   const swing = () => { shot = 0; eye1.copy(eye0); look1.copy(look0); lens1 = lens; tip1 = tip; };   // the camera glides from where it is to where it has to be
   const stage = i => ({ name: STAGES[i].name, beats: STAGES[i].beats, pose: STAGES[i].pose, clip: own[i], i }), LAST = { ...BACK, i: 3, clip: null };
-  const fetchOwn = async () => { own = [null, null, null, null]; views = []; wet = []; const n = level; try { await lib(); box.classList.toggle('grown', grown()); if (!grown()) return; moves.level(n); const l = await moves.load(); if (n !== level) return; own = l.map(l => l && moves.ready(l.m)); views = moves.views(); wet = moves.splashes(); speech.set(moves.lines()); } catch { } };
+  const fetchOwn = async () => { own = [null, null, null, null]; views = []; wet = []; faces = []; const n = level; try { await lib(); box.classList.toggle('grown', grown()); if (!grown()) return; moves.level(n); const l = await moves.load(); if (n !== level) return; own = l.map(l => l && moves.ready(l.m)); views = moves.views(); wet = moves.splashes(); faces = moves.faces(); speech.set(moves.lines()); } catch { } };
   // "Animations": the game stands still, the chosen stage goes round, and the card of heart-moves.js is open. `mode`: 'body' looks from above and
   // is never saved, 'splash' looks at the chest and the place it is thrown from, not saved either, 'cam' is the picture of the game
   async function change() {
     if (!N || edit >= 0) return; const me = N; live = false; quit(); speech.stop(); grip.reset(); edit = G.stage; box.classList.add('edit'); await fetchOwn(); if (N !== me) return; if (!moves || !grown() || !views.length) { edit = -1; box.classList.remove('edit'); live = true; start(); return; } splash?.clear();
-    let seen2 = null; const top = work = { t: [0, 0, .16], yaw: 0, pitch: 76, dist: 3.1, fov: 47, roll: 0 };
-    moves.open({ ui, slot(i) { edit = i; moves.load().then(l => { if (N !== me || edit !== i) return; own[i] = l[i] && moves.ready(l[i].m); to(stage(i)); }); }, mode(m) { if (m === 'splash') { const o = origin(), h = A.hipsWorldH; work = seen2 ||= moves.tame({ t: [(chest.x - o[0]) / h, (chest.y - o[1]) / h + .12, (chest.z - o[2]) / h], yaw: 24, pitch: 40, dist: 2.7, fov: 47, roll: 0 }); splash?.show(moves.demo); } else { work = top; splash?.show(null); } mode = m; swing(); }, swing, work: () => work, splash: () => splash, speech: () => ({ say: speech.say, stop: speech.stop, any: speech.any, lines: l => speech.put(l) }),
-      here: () => moves.camOf([eye0.x, eye0.y, eye0.z], [look0.x, look0.y, look0.z], lens, tip, origin(), A.hipsWorldH), done() { if (N !== me) return; splash?.show(null); wet = moves.splashes(); speech.stop(); speech.set(moves.lines()); edit = -1; mode = ''; box.classList.remove('edit'); G = newGame(); to(stage(0)); live = true; start(); } });
+    let seen2 = null; const near = () => { const h = A.hipsWorldH, l = [head.x, head.y + .05 * h, head.z], y = Math.atan2(chest.x - head.x, chest.z - head.z), d = .95 * h; return moves.camOf([l[0] + Math.sin(y) * .5 * d, l[1] + .866 * d, l[2] + Math.cos(y) * .5 * d], l, 36, 0, origin(), h); };   // for the tab Face: over the chest, looking at the face
+    const top = work = { t: [0, 0, .16], yaw: 0, pitch: 76, dist: 3.1, fov: 47, roll: 0 };
+    moves.open({ ui, slot(i) { edit = i; moves.load().then(l => { if (N !== me || edit !== i) return; own[i] = l[i] && moves.ready(l[i].m); to(stage(i)); }); }, mode(m) { if (m === 'splash') { const o = origin(), h = A.hipsWorldH; work = seen2 ||= moves.tame({ t: [(chest.x - o[0]) / h, (chest.y - o[1]) / h + .12, (chest.z - o[2]) / h], yaw: 24, pitch: 40, dist: 2.7, fov: 47, roll: 0 }); splash?.show(moves.demo); } else if (m === 'face') { work = near(); splash?.show(null); } else { work = top; splash?.show(null); } mode = m; swing(); }, swing, work: () => work, splash: () => splash, speech: () => ({ say: speech.say, stop: speech.stop, any: speech.any, lines: l => speech.put(l) }),
+      faces(l) { faces = l; }, here: () => moves.camOf([eye0.x, eye0.y, eye0.z], [look0.x, look0.y, look0.z], lens, tip, origin(), A.hipsWorldH), done() { if (N !== me) return; splash?.show(null); wet = moves.splashes(); faces = moves.faces(); speech.stop(); speech.set(moves.lines()); edit = -1; mode = ''; box.classList.remove('edit'); G = newGame(); to(stage(0)); live = true; start(); } });
   }
   const origin = () => [at.x, floor + .59, at.z];
 
@@ -145,7 +147,7 @@ export function makeHeartbeat(k) {
     for (const b of bones) { if (w < 1) { one.copy(b.n.quaternion); b.n.quaternion.copy(b.was).slerp(one, w); } b.now.copy(b.n.quaternion); } if (w < 1) hips.lerpVectors(wasHips, hips, w); nowHips.copy(hips);
     N.hips.position.copy(N.hips.parent.worldToLocal(v.copy(hips))); N.hips.updateWorldMatrix(true, true); (N.upperChest || N.chest || N.spine).getWorldPosition(chest); N.head.getWorldPosition(head); grip.step(N, dt);
     // the camera. Its own: you sit on the edge of the bed beside her shoulder; face, chest and hands are what you see
-    const calm = k.calm.matches ? 0 : 1, breath = Math.sin(t * 1.3) * calm, C = mode === 'body' || mode === 'splash' ? work : view?.cam; aim.copy(chest).lerp(head, .85); if (t <= dt * 1.5) seen.copy(aim); else seen.lerp(aim, 1 - Math.exp(-dt * 5));
+    const calm = k.calm.matches ? 0 : 1, breath = Math.sin(t * 1.3) * calm, C = mode === 'body' || mode === 'splash' || mode === 'face' ? work : view?.cam; aim.copy(chest).lerp(head, .85); if (t <= dt * 1.5) seen.copy(aim); else seen.lerp(aim, 1 - Math.exp(-dt * 5));
     if (C) { const o = moves.eyeOf(C, origin(), u); eye.fromArray(o.eye); look.fromArray(o.look); lens = C.fov; tip = C.roll; } else { look.copy(seen); look.x += .06; eye.set(at.x + .34, floor + 1.92, at.z - .02); eye.addScaledVector(v.copy(look).sub(eye).normalize(), .10 * st / 3); lens = 47; tip = 0; }
     shot = Math.min(1, shot + dt / (edit >= 0 ? .8 : GLIDE)); if (shot < 1) { const g = shot * shot * shot * (shot * (shot * 6 - 15) + 10); eye.lerpVectors(eye1, eye, g); look.lerpVectors(look1, look, g); lens = mix(lens1, lens, g); tip = mix(tip1, tip, g); } eye0.copy(eye); look0.copy(look);
     // V6.41.0: Heartbeat 2 opens on the whole picture, from the foot of the bed and lower down, and glides slowly to the camera of A1
@@ -157,7 +159,7 @@ export function makeHeartbeat(k) {
     if (live && edit < 0) speech.step(dt, G.stage);
     if (swell?.step(dt) && live && performance.now() - slip > 450) lost();   // a hasty tap and its wave cost once
     // eyes: shut, flickering in A3, open at the end. The engine blinks with blinkW: half a sine, so .5 is shut
-    const shut = G.won ? 1 - sm(1.35, 2.5, W) : st >= 2 ? 1 - (st === 2 ? .35 : .2) * w * Math.max(0, wave(p, 2)) : 1; A.blinkT = 2; A.blinkW = shut > .02 ? .5 * shut + dt * 7 : 0;   // (it takes dt * 7 off before it uses it)
+    const shut = G.won ? 1 - sm(1.35, 2.5, W) : st >= 2 ? 1 - (st === 2 ? .35 : .2) * w * Math.max(0, wave(p, 2)) : 1; const f = A.sceneFace = grown() ? faceOf(faces[st]) : null; awake = clamp(awake + (f ? dt : -dt) / .6, 0, 1); const lid = shut * (1 - awake); if (awake < 1) { A.blinkT = 2; A.blinkW = lid > .02 ? .5 * lid + dt * 7 : 0; }   // (it takes dt * 7 off before it uses it)
   }
   // the end: one deep beat, the morning, a moment to look at each other; then the camera turns slowly to the window while your eyes fall shut
   function ending(dt, calm, u) {
@@ -199,6 +201,6 @@ export function makeHeartbeat(k) {
     v.set(pos(i, k, 0), pos(i, k, 1), pos(i, k, 2)); if (tail) v.lerp(aim.set(pos(i2, k2, 0), pos(i2, k2, 1), pos(i2, k2, 2)), tail); lay.setFromAxisAngle(AX[1], -c.yaw); if (c.upright) lay.multiply(q.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2));
     q.set(lay.x * s, lay.y, lay.z * s, lay.w); N.hips.quaternion.premultiply(q); v.x -= c.mx; v.z -= c.mz; if (c.upright) v.y -= 1; v.applyQuaternion(lay); hips.set(at.x + v.x * u, v.y * u, at.z + v.z * u);
   }
-  function end() { if (!N) return; N = null; speech.stop(); splash?.end(); grip.reset(); burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); edit = -1; mode = ''; moves?.close(); live = false; quit(); if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
-  return { set level(n) { if (n !== level) { level = n; own = [null, null, null, null]; views = []; wet = []; } }, get level() { return level; }, load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches, k.song, k.kick); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; come = level > 1 && !k.calm.matches ? 0 : ARRIVE; } }, get arrive() { return ARRIVE - come; }, begin, go, frame, end, tap, touch: (id, x, y) => !!N && edit < 0 && !closing && box.classList.contains('on') && grown() && grip.down(N, id, x, y), grip, get game() { return G; }, get swell() { return swell; }, get speech() { return speech; }, get splash() { return splash; } };
+  function end() { if (!N) return; N = null; A.sceneFace = null; awake = 0; speech.stop(); splash?.end(); grip.reset(); burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); edit = -1; mode = ''; moves?.close(); live = false; quit(); if (box) { box.classList.remove('on', 'won'); box.hidden = true; } A.blinkW = 0; }
+  return { set level(n) { if (n !== level) { level = n; own = [null, null, null, null]; views = []; wet = []; faces = []; } }, get level() { return level; }, load: async () => { await fetchOwn(); try { swell ||= makeSwell(A.renderer, ui, k.calm.matches, k.song, k.kick); await swell.load(); } catch (err) { console.warn('Swell', err); } }, refresh() { if (N) { to(stage(0)); fade = shot = 1; come = level > 1 && !k.calm.matches ? 0 : ARRIVE; } }, get arrive() { return ARRIVE - come; }, begin, go, frame, end, tap, touch: (id, x, y) => !!N && edit < 0 && !closing && box.classList.contains('on') && grown() && grip.down(N, id, x, y), grip, get game() { return G; }, get swell() { return swell; }, get speech() { return speech; }, get splash() { return splash; } };
 }

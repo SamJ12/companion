@@ -114,6 +114,23 @@ export function cues(name,t,speaking=0) {
   return c;
 }
 
+// V6.21.0, V6.44.0: a face that has to be read at once: the whole-face presets go further, most of all on a model without separate face muscles
+function further(all,few,key){
+  const more={happy:[few&&/laugh|excited/.test(key)?2.3:1.4,.85],relaxed:[few?1.6:1.2,.8],sad:[few?1.6:1.3,1],angry:[1.7,1],surprised:[1.4,1]};
+  if(few&&key==='angry')all.angry=.95;   // no brow muscles: the whole-face preset has to do it
+  for(const k in more)if(all[k])all[k]=Math.max(all[k],Math.min(more[k][1],all[k]*more[k][0]));
+}
+// V6.44.0 Her Faces: a face chosen for a scene (avatar.sceneFace: { key, values, power }, heart-faces.js). It lives like her moods do; power: 1 is the
+// face as it is, 2 as far as it goes. The lids keep their measure, and the whole-face presets together never pull the mouth further than one alone could
+const WHOLE=['happy','relaxed','sad','angry','surprised'];
+export function sceneCues(f,t,talking,few,own){
+  const c={...cues(f.key,t,talking),...defaults[f.key],...own,...f.values},free=1-.95*clamp(talking);
+  if(!own)further(c,few,f.key);
+  for(const k in c)c[k]=k==='blink'?c[k]*Math.min(1,f.power):clamp(c[k]*f.power*(['aa','oh','ee','ou'].includes(k)?free:1));
+  const sum=WHOLE.reduce((n,k)=>n+(c[k]||0),0);if(sum>1)for(const k of WHOLE)if(c[k])c[k]/=sum;
+  return c;
+}
+
 const states=new WeakMap();
 export const strengthByModel=new WeakMap();
 function state(a){
@@ -130,10 +147,11 @@ export function animate(a,dt,add){
   const s=state(a), preview=a.previewMood;
   const cue=a.voiceMood;
   const live=cue && a.talking>.05 && a.t<cue.until && ['neutral','happy','relaxed','shy'].includes(a.emotion);
-  const name=preview || (a.performing==='test_kick_cam'?'angry':(live?cue.name:a.emotion)) || 'neutral';
+  const scene=!a.studioDraft&&a.sceneFace||null;
+  const name=preview || scene?.key || (a.performing==='test_kick_cam'?'angry':(live?cue.name:a.emotion)) || 'neutral';
   if(s.name!==name || s.preview!==preview){s.elapsed=0;s.name=name;s.preview=preview;}
   s.elapsed+=dt;
-  const target=cues(name,a.studioDraft?.frozen ? (a.studioDraft.phase??.6) : s.elapsed,a.studioDraft?.frozen?0:a.talking);
+  let target=cues(name,a.studioDraft?.frozen ? (a.studioDraft.phase??.6) : s.elapsed,a.studioDraft?.frozen?0:a.talking);
   const draft=a.studioDraft;
   if(draft&&!draft.frozen)draft.livePhase=s.elapsed;
   const id=a.studioId?.();
@@ -141,9 +159,10 @@ export function animate(a,dt,add){
   const personal=draft ? (draft.compare?null:draft.values) : s.saved[name];
   const edits=personal ? {...defaults[name],...personal} : defaults[name];
   s.edited=edits;
+  if(scene)target=sceneCues(scene,s.elapsed,a.talking,!s.rig.found.has('smile'),s.saved[name]);else
   if(edits) for(const [k,value] of Object.entries(edits)) target[k]=value*(['aa','oh','ee','ou'].includes(k)?1-.95*(draft?.frozen?0:a.talking):1);
   // V6.8.0 Eye Talk: the line's vibe, stressed words, pauses and gaze on top of her expression
-  const eyes=!draft&&!preview&&!a.labFace?eyeTalk.overlay(a,dt):null;
+  const eyes=!draft&&!preview&&!a.labFace&&!scene?eyeTalk.overlay(a,dt):null;
   if(eyes)for(const k in eyes)if(eyes[k])target[k]=(k==='lookX'||k==='lookY')?(target[k]||0)+eyes[k]:Math.min(1,(target[k]||0)+eyes[k]);
   // models without separate brow / lid shapes: a light touch of the whole-face presets instead
   if(eyes){const f=s.rig.found,put=(k,x)=>{if(x>.004)target[k]=Math.min(1,(target[k]||0)+x)};
@@ -151,7 +170,7 @@ export function animate(a,dt,add){
     if(!f.has('inner'))put('sad',Math.min(.22,.4*Math.max(0,eyes.inner-eyes.outer)));
     if(!f.has('down'))put('angry',Math.min(.18,.45*eyes.down));
     if(!f.has('cheek'))put('relaxed',Math.min(.25,.6*eyes.cheek));}
-  const strength=draft?1:(strengthByModel.get(a.vrm)??1)*(preview?1:(a.performing==='test_kick_cam'?1:clamp(a.intensity??1,1.2)));
+  const strength=draft||scene?1:(strengthByModel.get(a.vrm)??1)*(preview?1:(a.performing==='test_kick_cam'?1:clamp(a.intensity??1,1.2)));
   const v=s.values;
   for(const k in target) v[k]??=0;
   for(const k in v){
@@ -168,10 +187,10 @@ export function animate(a,dt,add){
 }
 export function expression(a,face){
   const s=states.get(a.vrm);
-  if(!s || (!a.studioDraft && ((a.performing && a.performing!=='test_kick_cam') || a.kissing)) || (a.labFace&&!s.preview)) return;
+  if(!s || (!a.studioDraft && !a.sceneFace && ((a.performing && a.performing!=='test_kick_cam') || a.kissing)) || (a.labFace&&!s.preview)) return;
   const v=s.values, rig=s.rig;
   if(a.performing==='test_kick_cam') for(const key of Object.keys(face)) face[key]=0;
-  const custom=a.recipes?.[s.name];
+  const custom=!a.sceneFace&&a.recipes?.[s.name];
   const talk=1-.42*(a.studioDraft?.frozen?0:a.talking);
   let extraSmile=0,extraOh=0;
   for(const key of ['happy','angry','sad','surprised','relaxed','blink','aa','oh','ee','ou']){
@@ -204,7 +223,7 @@ export function gaze(a){
 // This avoids cumulative drift and leaves speech, physics and saved models intact.
 export function draw(a,render){
   const s=states.get(a.vrm);
-  if(!s||(!a.studioDraft&&((a.performing&&a.performing!=='test_kick_cam')||a.kissing))) return render();
+  if(!s||(!a.studioDraft&&!a.sceneFace&&((a.performing&&a.performing!=='test_kick_cam')||a.kissing))) return render();
   const {rig,values:v}=s;
   const free=1-.42*(a.studioDraft?.frozen?0:a.talking);
   const smile=(v.smile||0)*free, frown=(v.frown||0)*free;
@@ -331,9 +350,7 @@ export function hold(a,{key,phase=.6,values},visemes){
   const was=[a.studioDraft,a.previewMood,a.labFace], rig=state(a).rig, own=states.get(a.vrm).saved?.[key];
   // A still has no movement to help it: whole-face presets go further, most of all on a model without separate face muscles.
   const all={...cues(key,phase),...defaults[key],...own,...values}, few=!rig.found.has('smile');
-  const more={happy:[few&&/laugh|excited/.test(key)?2.3:1.4,.85],relaxed:[few?1.6:1.2,.8],sad:[few?1.6:1.3,1],angry:[1.7,1],surprised:[1.4,1]};
-  if(!own&&few&&key==='angry')all.angry=.95;   // no brow muscles: the whole-face preset has to do it
-  if(!own)for(const k in more)if(all[k])all[k]=Math.max(all[k],Math.min(more[k][1],all[k]*more[k][0]));
+  if(!own)further(all,few,key);
   a.previewMood=key;a.labFace=null;a.studioDraft={frozen:true,phase,values:all};
   try{still(a,visemes);}finally{[a.studioDraft,a.previewMood,a.labFace]=was;}
 }

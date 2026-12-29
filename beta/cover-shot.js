@@ -5,8 +5,8 @@
 // - High resolution: on a phone her textures are kept small. For the picture the originals are read from her own file, put on for
 //   a moment, and let go right after. One picture is read at a time, only what is worth it, at most BUDGET of memory.
 // - If the page ever dies in the middle of that, it is never tried again with this character: she then gets normal pictures.
-import { Rig, BONES, FACES } from './pose-editor.js?v=62822';
-import * as acting from './performance.js?v=6210';
+import { Rig, BONES, FACES } from './pose-editor.js?v=6440';
+import * as acting from './performance.js?v=6440';
 import { surface } from './cover-glow.js?v=6230';
 import { develop, keepsake } from './cover-develop.js?v=6230';
 import { LOWER, POSES } from './cover-poses.js?v=6324';

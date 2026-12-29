@@ -6,6 +6,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.44.0 · Her Faces
+- Heartbeat 3: a new tab, Face, in "Animations". For each stage you choose one of the 14 faces of My poses (Smile, Laugh, Love, Shy, Excited, Surprised, Angry, Sad...) and how strong it is, 50 to 200 %. They begin at 150 %. The chain gives it to all four, "Save" puts it into the app.
+- With a face the eyes are open and blink. With "None" it is as before.
+- Not tested on a phone. Code: beta/heart-faces.js (new), performance.js (`sceneFace`), heart-moves.js, heartbeat.js. Test: beta/tests/heart-faces.mjs. Branch: beta-v6.44.0-her-faces. To go back: V6.43.0.
+
 ## V6.43.0 · Heartbeat 3
 - New button "Heartbeat 3" in the menu: the same game as Heartbeat 2, with its own four animations, places, cameras, splashes and lines, and all the same tools. Saved apart from the other two.
 - Only for characters marked 18+, never for Shibu: with her the button isn't there.

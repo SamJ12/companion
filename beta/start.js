@@ -12,7 +12,7 @@ import * as stance from './stance.js?v=580';
 import * as gestures from './gesture-bank.js?v=631';
 import * as stanceFlow from './stance-flow.js?v=6724';
 import * as body from './conversation.js?v=61013';
-import * as motion from './performance.js?v=6210';
+import * as motion from './performance.js?v=6440';
 import './blow-kiss.js?v=61204';
 import './kiss-sync.js?v=61204';
 import './playful-no.js?v=6330';
@@ -28,7 +28,7 @@ import { settings as smallStorage, records, openBrainStore } from './storage.js?
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
 import { mount as redRoom } from './red-room.js?v=6404';
-import { mount as firstPerson } from './scenes.js?v=6430';
+import { mount as firstPerson } from './scenes.js?v=6440';
 import { create as danceFloor } from './dance-floor.js?v=6160';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6150';
@@ -49,9 +49,9 @@ import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6320';
 window.__noteCore = noteCore; window.__songPress = songPress; window.__shotLater = shotLater; window.__songReady = songReady; window.__again = again; smoothTaps();
 import * as physicsCheck from './physics-check.js?v=6172';
 import './hero-keep.js?v=6230';
-import './profile.js?v=6324';
+import './profile.js?v=6440';
 import './yawn.js?v=61330';
-import './text-motion.js?v=6362';
+import './text-motion.js?v=6440';
 import './pool-host.js?v=6331';
 import './smart-bubbles.js?v=61328';
 import * as liveFace from './live-face.js?v=6130';
@@ -503,7 +503,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.43.0 · Heartbeat 3';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.44.0 · Her Faces';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

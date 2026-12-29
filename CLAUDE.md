@@ -9,6 +9,10 @@ Sam's app: a 3D character who talks, dances, sings and plays, in the phone's bro
 
 Not sure? Treat it as small, unless it moves, runs all the time or touches the engine. If Sam says which one it is, that decides.
 
+## The Safe Version
+When Sam says "the Safe Version" (or "go back to the safe one") he means **V6.48.0 · Clean Scenes**, commit `5d68447`, branch `safe-version`, saved on 29 December 2026 before the experiments. Never push to that branch, move it or delete it, unless Sam names a new Safe Version.
+Going back: on a new branch from `origin/main`, `git checkout origin/safe-version -- beta` (first `git rm -rq beta`, so newer files go too), give it a NEW version number and new `?v=` numbers for `start.js` and every file that differs, then release. Never force-push. Animations and faces Sam saved since then are in `beta/scenes/heart*`: ask him whether to keep them.
+
 ## The rule above all
 A feature that stutters is not finished. Beautiful at 2 pictures per second counts as broken. Every feature ships smooth, or it doesn't ship.
 

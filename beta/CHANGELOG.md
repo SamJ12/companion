@@ -2,6 +2,8 @@
 
 Newest first. Every release gets a line here, and its branch. Building something? Read `/CLAUDE.md` and `HANDBOOK.md` first.
 
+> **The Safe Version: V6.48.0 · Clean Scenes** (5d68447), branch `safe-version`. Everything after it is experimental. How to go back: `/CLAUDE.md`.
+
 > **The version before the optimization work: V6.13.32 · Steady Hand.** Branches: `before-optimization` and `beta-v6.13.32-steady-hand` (the same commit, 2fd78e5).
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.

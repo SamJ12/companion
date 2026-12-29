@@ -73,6 +73,7 @@ Making it look plainer is not on the list.
 - Reading a size after changing a style. The phone lays out the whole page again, each time. To restart an animation use `__again(element, 'class')` from `smooth-taps.js`, not `offsetWidth`.
 - Broad style rules (`:has()`, `body.x *`) and observers on the whole document. One new number on screen then restyles every button.
 - Large canvases redrawn in every picture, `shadowBlur`, big `backdrop-filter` and `filter: blur`.
+- Reading settings in every picture. `store.get` goes to the phone's storage and unpacks text each time; `__betaAdult()` is kept until something is saved (`__saves`), do the same.
 - Making new objects in every picture (`new Vector3`, arrays, `.map`). The clean-up causes hiccups. Keep them outside and reuse them.
 - Rebuilding a screen each time it opens. Keep it, and update what changed.
 - Textures, models, sounds and canvases that are never released. A canvas is freed with `width = height = 1`.

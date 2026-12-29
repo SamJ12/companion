@@ -68,7 +68,7 @@ const CSS = `#hb{position:absolute;inset:0;pointer-events:none;opacity:0;transit
 #hb .hit{position:absolute;right:0;bottom:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #hb .how{position:absolute;right:132px;left:24px;bottom:calc(var(--sb) * .6 + 58px);margin:0;text-align:right;font-size:17px;line-height:1.3;font-weight:600;text-shadow:0 1px 14px rgba(0,0,0,.6);opacity:0;transition:opacity .5s}#hb .how.y{opacity:1}
 #hb .say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#hb .own{pointer-events:auto;position:absolute;left:15px;top:calc(var(--st) + 14px);min-height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}#hb:not(.grown) .own,#hb.edit :is(.hit,.how,.own),#hb.won .own{display:none}
+#hb .own{pointer-events:auto;position:absolute;left:15px;top:calc(var(--st) + 14px);min-height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}#hb:not(.grown) .own,#hb.edit :is(.hit,.how,.own),#hb.won .own,#fp.clean .own{display:none}
 `.replace(/\s+$/, '');
 // after the last hit, in seconds: the wave runs, she has opened her eyes, the camera leaves her for the window, your eyes close
 const END = { burst: .62, turn: 5.2, there: 9.0, shut: 7.8, close: 2900 };

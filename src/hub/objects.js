@@ -9,7 +9,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export function createWorld(canvas, most = 2, lock = false) {
   const V = (x, y, z) => new T.Vector3(x, y, z);
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false;   // V6.48.0: asking makes the page wait for the graphics chip
+ 
   renderer.setClearColor(0, 0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(24, 1, 10, 6000);

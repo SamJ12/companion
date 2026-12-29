@@ -175,8 +175,10 @@ function mount() {
 if (typeof window !== 'undefined') {
   window.__softJig = { tick, apply, core: core.info, signature() { const id = charId(); return !adult() || !onOf(id) ? 'off' : [engineOf(id), smartSoftOf(id), exOf(id), classicOf(id), bodyOf(id), bodySoftOf(id), bodyExOf(id)].join(); }, chest(on) { soft?.setPart('chest', on); }, shake, available, save, openStudio, closeStudio, view: v => goView(v), get state() { return soft; }, get body() { return body; }, get why() { return why; } };
   // the wardrobe panel is made the first time it opens; add the controls then, and refresh them on every open
-  new MutationObserver(() => { mount(); const sh = document.getElementById('wardsheet'); if (sh && !sh.hidden && sh.__sjSeen !== sh.className) { sh.__sjSeen = sh.className; ensure(); sync(); } })
-    .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  // V6.48.0: only the wardrobe itself is watched. Before, it was the whole page, and every changing number in a dance set this off
+  const fresh = () => { mount(); const sh = document.getElementById('wardsheet'); if (sh && !sh.hidden && sh.__sjSeen !== sh.className) { sh.__sjSeen = sh.className; ensure(); sync(); } };
+  const look = () => { const sh = document.getElementById('wardsheet'); if (!sh) return void setTimeout(look, 500); new MutationObserver(fresh).observe(sh, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); fresh(); };
+  look();
 }
 
 // Icons: Lucide (lucide.dev, ISC license): person-standing, shirt, rotate-3d, iteration-cw, redo-2, vibrate, clapperboard.

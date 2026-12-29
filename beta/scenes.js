@@ -25,7 +25,7 @@ import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';
 import { makeSong, kick } from './heart-song.js?v=6397';   // V6.39.5: the section's own song, from the grab to the end of Heartbeat
 import { read as kept, write as keep } from './keep.js?v=61205';
-import { makeHeartbeat } from './heartbeat.js?v=6460';   // V6.37.0: what comes when your eyes open again
+import { makeHeartbeat } from './heartbeat.js?v=6480';   // V6.37.0: what comes when your eyes open again
 export const SHUT = { crouch: .5, stop: .5, ms: 800 };   // seconds of the climb at which the lids start; without it, seconds before she stands still; how long they take
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
@@ -280,7 +280,7 @@ export function mount(A, room) {
   let hb = null; const song = makeSong(() => window.__voice);
   function lay() { S.t = 0; S.over = false; S.fresh = true; S.eyed = true; ui.classList.remove('over'); if (lying) lying.visible = false; const f = A.vrm.scene.getWorldPosition(new V()).y; S.saved = hb.begin(f).map(n => [n, new Q(), n === A.vrm.humanoid.getNormalizedBoneNode('hips') ? new V() : null]); save(); }
   async function heart(first) {
-    const me = S; hb ||= makeHeartbeat({ A, V, Q, eye, look, cam, ui, room, calm, song, kick, over() { if (S?.game) { S.over = true; ui.classList.add('over'); } }, shut: slowly }); back(); me.mood = null; mood('neutral', 1); hb.level = me.level || 1; if (me.secret) keep(PART(), me.level === 2 ? 1 : 2); me.game = hb; lay(); if (!song.on) song.start();
+    const me = S; hb ||= makeHeartbeat({ A, V, Q, eye, look, cam, ui, room, calm, song, kick, over() { if (!S?.game) return; S.over = true; if (S.secret) close(false, true); else ui.classList.add('over'); }, shut: slowly }); back(); me.mood = null; mood('neutral', 1); hb.level = me.level || 1; if (me.secret) keep(PART(), me.level % 3 + 1); me.game = hb; lay(); if (!song.on) song.start();
     await Promise.all([wait(first ? 900 : 600), Promise.race([hb.load(), wait(4000)])]); if (S !== me) return; me.busy = false; hb.refresh();
     if (first) wake(); else { const mine = lids; for (const a of mine) { a.effect.updateTiming({ duration: 1300 }); a.reverse(); } await Promise.all(mine.map(a => a.finished)).catch(() => { }); if (S !== me) return; if (lids === mine) openEyes(); }
     const far = hb.arrive * 1000; if (first) await wait(Math.max(2300, far - 700)); if (S === me && !me.leaving) hb.go();
@@ -291,9 +291,10 @@ export function mount(A, room) {
     await Promise.all(mine.map(a => a.finished)).catch(() => { }); if (S === me && lids === mine) openEyes();
   }
   // V6.41.0 Her secret: "Go to her" behind the lock in the games menu (game-hub.js). The first time "Grab and throw" and on into Heartbeat, the next time
-  // Heartbeat 2, then from the beginning again. It moves on as soon as a Heartbeat has begun, for each character apart
+  // Heartbeat 2, then Heartbeat 3 (V6.48.0), then from the beginning again. This is what everybody sees: without the button "Animations" (#fp.clean), and when
+  // the eyes have closed at the end it goes back to the games menu by itself. Sam's tools stay behind the button "Animation test". It moves on as soon as a Heartbeat has begun, for each character apart
   const PART = () => 'cmp_secret_part_' + (window.__betaChar?.() || '');
-  window.__hubSecret = { open() { song.ready(); play(style, kept(PART(), 1) === 2 ? 'heart2' : 'toss', true); } };
+  window.__hubSecret = { open() { song.ready(); const n = kept(PART(), 1); play(style, n === 2 || n === 3 ? 'heart' + n : 'toss', true); } };
   // the same lids, slower, for the end of Heartbeat: the picture goes on behind them until they are shut
   async function slowly(ms) { const me = S; song.fade(ms + 700); lids = [...ui.querySelectorAll('.lid')].map(n => { n.style.visibility = 'visible'; return n.animate([{ transform: `translateY(${n.matches('.t') ? '-' : ''}100%)` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.45,0,.35,1)', fill: 'forwards' }); }); const mine = lids; await Promise.all(mine.map(a => a.finished)).catch(() => { }); return S === me && lids === mine && !me.leaving; }
   function openEyes() { if (S) S.shut = false; for (const a of lids) a.cancel(); lids = []; for (const n of ui.querySelectorAll('.lid')) n.style.visibility = ''; }
@@ -309,9 +310,9 @@ export function mount(A, room) {
     for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(k, e => { free.delete(e.pointerId); if (head.state.id === e.pointerId) { looks = false; head.up(e.pointerId); } }); addEventListener('blur', () => { free.clear(); looks = false; }); addEventListener('blur', () => head.up());
   }
   function rewind() { S.t = 0; openEyes(); S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = S.foot = S.body = S.lay = null; if (lying) lying.visible = false; ui.classList.remove('over'); }
-  async function again() { if (!S || S.busy) return; const me = S; if (S.game) { S.busy = true; await black(1, 260); if (S === me) { openEyes(); if (me.secret) me.level = 2; heart(true); } return; } S.busy = true; await black(1, 260); if (S !== me) return; back(); rewind(); await wait(450); if (S !== me) return; S.busy = false; S.run = true; black(0, 900); }
+  async function again() { if (!S || S.busy) return; const me = S; if (S.game) { S.busy = true; await black(1, 260); if (S === me) { openEyes(); heart(true); } return; } S.busy = true; await black(1, 260); if (S !== me) return; back(); rewind(); await wait(450); if (S !== me) return; S.busy = false; S.run = true; black(0, 900); }
   async function play(name = style, scene = 'throw', secret = false) {
-    if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on || scene === 'heart3' && !adult()) return false; style = name; shut(); stage(); ui.hidden = false; const me = S = { home: A.vrm, off: true, busy: true, secret, level: +scene.match(/^heart(\d)$/)?.[1] || 1 }, beats = scene.startsWith('heart'); if (beats || scene === 'toss') song.start();
+    if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on || scene === 'heart3' && !adult()) return false; style = name; shut(); stage(); ui.hidden = false; ui.classList.toggle('clean', secret); const me = S = { home: A.vrm, off: true, busy: true, secret, level: +scene.match(/^heart(\d)$/)?.[1] || 1 }, beats = scene.startsWith('heart'); if (beats || scene === 'toss') song.start();
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
     const got = Promise.all([beats ? {} : files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=62823', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
     try { const film = files[scene] = (await got)[0]; if (beats) { } else if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
@@ -320,10 +321,10 @@ export function mount(A, room) {
     if (beats) { heart(true); return true; }
     await wait(900); if (S !== me) return false; S.busy = false; S.run = true; if (scene === 'toss') wake(); else black(0, 1100); return true;
   }
-  async function close(now) {
+  async function close(now, menu) {   // menu: behind the closed eyes back into the games menu
     const me = S; if (!me || me.leaving) return; me.leaving = true; song.stop(); if (!now) await black(1, 320); openEyes(); hb?.end(); back(); S = null; head.reset(); if (lying) lying.visible = false; if (A.camHook === hook) A.camHook = null; if (A.performing === 'fp_scene') A.performing = null;
     const c = A.camera; c.up.set(0, 1, 0); c.fov = 28; if (me.near) c.near = me.near; c.updateProjectionMatrix(); A.renderer.domElement.style.filter = ''; try { A.onLids?.(0); A.setEmotion('neutral', 1); if (me.lift) A.setLift(...me.lift); if (me.frame) A.setFraming(me.frame); A.backToIdle?.(.1); } catch { }
-    room.leave(!!me.lit); requestAnimationFrame(() => { try { A.vrm?.springBoneManager?.reset(); } catch { } }); document.body.classList.remove('fp-on'); if (!now) { await wait(350); await black(0, 500); } else ui.querySelector('.black').style.opacity = 0; if (!S) ui.hidden = true;
+    room.leave(!!me.lit); requestAnimationFrame(() => { try { A.vrm?.springBoneManager?.reset(); } catch { } }); document.body.classList.remove('fp-on'); if (!now) { await wait(menu ? 1000 : 350); if (menu && !S) try { await Promise.race([window.__hub?.open(), wait(1600)]); } catch { } await black(0, 500); } else ui.querySelector('.black').style.opacity = 0; if (!S) ui.hidden = true;
   }
   // ---------- the button and its little menu
   function open() {

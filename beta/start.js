@@ -21,21 +21,21 @@ import './hold-head.js?v=6344';
 import './hold-sway.js?v=6349';
 import { connect } from './keep.js?v=61205';
 import './daily.js?v=61331';
-import './game-hub.js?v=6311';
+import './game-hub.js?v=6480';
 import './together.js?v=61331';
 import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
 import { mount as redRoom } from './red-room.js?v=6404';
-import { mount as firstPerson } from './scenes.js?v=6460';
+import { mount as firstPerson } from './scenes.js?v=6480';
 import { create as danceFloor } from './dance-floor.js?v=6160';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6150';
 import './smart-circles.js?v=6104';
 import './cloth-cover.js?v=6200';
 import './classic-boost.js?v=6141';
-import './smart-jiggle.js?v=62820';
+import './smart-jiggle.js?v=6480';
 import './hip-shape.js?v=62820';
 import './workout.js?v=62820';
 import './body-studio.js?v=6361';
@@ -113,7 +113,7 @@ async function launch() {
   replace('async function Fn(i,betaValid,betaPrepared=false){if(_l()&&!xl||','async function Fn(i,betaValid,betaPrepared=false){try{if(!xl&&typeof i=="string"&&!/Do you like this voice|This is how I sound|How do I sound/i.test(i)){let k=a=>String(a||"").replace(/\\[[^\\]]*\\]/g," ").replace(/\\s+/g," ").trim().toLowerCase(),c=k(i);c&&!on.slice(-6).some(m=>m.role==="assistant"&&k(typeof m.content=="string"?m.content:m.content?.text).includes(c))&&(on.push({role:"assistant",content:i}),Le.saveHistory(on))}}catch{}if(_l()&&!xl||');
   // V6.8.5: when the phone's storage is full, writes failed silently and every setting snapped back. Settings now
   // take effect in memory first (as text, so nobody shares an object by accident); saving is best effort.
-  replace('Be={get(i,e){try{let t=localStorage.getItem("cmp_"+i);return t?JSON.parse(t):e}catch{return e}},set(i,e){try{localStorage.setItem("cmp_"+i,JSON.stringify(e))}catch{}}}','Be={get(i,e){try{let m=window.__betaMem,t=m&&m.has(i)?m.get(i):localStorage.getItem("cmp_"+i);return t?JSON.parse(t):e}catch{return e}},set(i,e){let s=JSON.stringify(e);(window.__betaMem||(window.__betaMem=new Map)).set(i,s);try{localStorage.setItem("cmp_"+i,s)}catch{}if(/^jig/.test(i))window.__softJig?.save?.();if(/^hero5_/.test(i))window.__heroKeep?.(i,s)}}');
+  replace('Be={get(i,e){try{let t=localStorage.getItem("cmp_"+i);return t?JSON.parse(t):e}catch{return e}},set(i,e){try{localStorage.setItem("cmp_"+i,JSON.stringify(e))}catch{}}}','Be={get(i,e){try{let m=window.__betaMem,t=m&&m.has(i)?m.get(i):localStorage.getItem("cmp_"+i);return t?JSON.parse(t):e}catch{return e}},set(i,e){let s=JSON.stringify(e);(window.__betaMem||(window.__betaMem=new Map)).set(i,s);window.__saves=(window.__saves||0)+1;try{localStorage.setItem("cmp_"+i,s)}catch{}if(/^jig/.test(i))window.__softJig?.save?.();if(/^hero5_/.test(i))window.__heroKeep?.(i,s)}}');
   // V6.8.3: testing: the Jiggle physics panel always opens, for every character (no lock)
   replace('n.classList.toggle("none",!t)','n.classList.toggle("none",!1)');
   replace('t.addEventListener("click",()=>{if(e.classList.contains("none"))return;let h=!e.classList.contains("open")','t.addEventListener("click",()=>{let h=!e.classList.contains("open")');
@@ -312,7 +312,13 @@ async function launch() {
   replace('window.__game=wl;', 'window.__game=wl;window.__betaAsk=(sys,text,n)=>dt.provider==="demo"?Promise.reject(Error("no brain")):ui(dt,sys,[{role:"user",content:text}],n);window.__betaXP=i=>_h(i);window.__betaGlad=n=>{let l=oi.s?.need,c=oi.bump(n*(["fun","share","tease"].includes(l)?1:.5));c&&ta(!0);c==="done"&&H2();Le.rel.affection=Math.min(100,(Le.rel.affection||0)+1);Le.persist()};window.__poolApp={heard:()=>{const txt=m=>typeof m?.content==="string"?m.content:m?.content?.text||"",u=on.filter(m=>m.role==="user"),h=on.filter(m=>m.role==="assistant");return{n:u.length,text:txt(u.at(-1)),her:txt(h.at(-1)),fresh:Date.now()-Be.get("lastTalk_"+_e,0)<36e5*3}},topics:()=>{const s=un.s,o=[],ok=betaWelcome.usable,now=Date.now(),add=(k,t,lead)=>{t=String(t||"").replace(/\s+/g," ").trim().slice(0,200);if(t&&ok(t))o.push({id:k+":"+t.toLowerCase().slice(0,60),text:lead+t+(/[.!?]$/.test(t)?"":".")})};const u=on.filter(m=>m.role==="user").map(m=>typeof m.content==="string"?m.content:m.content?.text||"").filter(t=>t.split(" ").length>4);for(const t of u.slice(-7,-1).reverse())add("chat",t,"earlier they told you: ");for(const x of (s.hooks||[]).slice(-4))if(now-x.t<14*864e5)add("hook",x.text,"from an earlier talk: ");for(const x of (s.jokes||[]).slice(-6).reverse())add("joke",x.text,"a joke you two share: ");for(const x of (s.picked||[]).slice(-4).reverse())add("pick",x.text,"something they introduced you to: ");for(const x of (s.follow||[]).filter(f=>!f.done).slice(-3))add("plan",x.text,"something they have going on: ");for(const x of (Le.mem||[]).slice(-14).reverse())add("know",x.text,"something you know about them: ");return o},think:ev=>Sd(dt,bt,[...on,{role:"user",content:ev}],{...la(),bond:sa(),mode:cr(),adultChar:!!Ct(_e).adult}),say:async t=>{xl=!0;try{await Fn(t)}finally{xl=!1}},send:t=>ea(t),mic:()=>G2(),home:()=>Rn("home"),brain:()=>dt.provider,busy:()=>Tn,music:()=>an,stopMic:()=>{try{bn==="talk"&&Rn("home")}catch{}}};window.__betaQuest=()=>{try{return co().quest(Le.stage,Yn())}catch{return null}};');
   // V6.7.11 Together: games feed her train of thought (beta/together.js). The transcript and character for it, the dance
   // result with its percentage, first time and new best, and the Mind Cards result.
-  replace('window.__dance=Tl;', 'window.__dance=Tl;window.__betaTranscript=()=>on;window.__betaSaveHistory=()=>Le.saveHistory(on);window.__betaChar=()=>_e;window.__betaAdult=(id=_e)=>{let c=Ct(id);return id!=="shibu"&&c.model!=="builtin"&&c.adult===!0};window.__betaName=()=>Ct(_e).name||"";');
+  // V6.48.0: these were read from the phone's storage and unpacked again several times in EVERY picture: who is 18+ (the whole cast each time, once for every
+  // feature that asks) and the rhythm setting. Now the answer is kept until something is saved (__saves), at most a second.
+  replace('G=i.store.get("rh_off",0)/1e3;','G=(i.offN===(window.__saves||0)?i.offV:(i.offN=window.__saves||0,i.offV=i.store.get("rh_off",0)))/1e3;');
+  replace('vi=()=>[...Fi.filter(i=>!gf().includes(i.id)),','vi=()=>[...Fi.filter((h=>i=>!h.includes(i.id))(gf())),');
+  // the graphics chip was asked after every new program whether it had made a mistake, and the page stood still until it answered
+  replace('this.domElement=t,this.debug={checkShaderErrors:!0,','this.domElement=t,this.debug={checkShaderErrors:!1,');
+  replace('window.__dance=Tl;', 'window.__dance=Tl;window.__betaTranscript=()=>on;window.__betaSaveHistory=()=>Le.saveHistory(on);window.__betaChar=()=>_e;window.__betaAdult=(()=>{let was=null,at=-1,t=-1,yes=!1;return(id=_e)=>{let n=performance.now(),s=window.__saves||0;if(id===was&&s===at&&n-t<1000)return yes;let c=Ct(id);was=id;at=s;t=n;return yes=id!=="shibu"&&c.model!=="builtin"&&c.adult===!0}})();window.__betaName=()=>Ct(_e).name||"";');
   replace('i.reward?.({diff:o,grade:re,title:r.song.title,best:J})', 'i.reward?.({diff:o,grade:re,title:r.song.title,best:J}),window.__together?.dance({diff:o,grade:re,title:r.song.title,best:J,first:!$,pct:Math.round(C*100),miss:V.miss})');
   replace('i.remember([`Played Mind Cards', 'window.__together?.cards({winner:ke,you:ye,her:ue}),i.remember([`Played Mind Cards');
   // V6.7.19 Level Once: a level reached through XP is marked celebrated right away, so reopening the app doesn't replay it.
@@ -503,7 +509,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.47.1 · Own Views';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.48.0 · Clean Scenes';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

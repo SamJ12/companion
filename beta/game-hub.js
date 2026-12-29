@@ -310,7 +310,7 @@ function layout() {
 
 /* ---------- the 3D objects: loaded once, their graphics memory given back when a game starts ---------- */
 let lib = null, world = null, drop = 0;
-const load = () => lib ||= import('./hub/objects.js?v=6311').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
+const load = () => lib ||= import('./hub/objects.js?v=6480').catch(e => { lib = null; console.warn('game menu objects', e); return null; });
 if (typeof window !== 'undefined') window.__hubObjects = load;   // the relationship page shows one of them up close (profile.js)
 let making = null, round = 0;
 async function make(m, want) {
@@ -318,14 +318,22 @@ async function make(m, want) {
   try { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); canvas.replaceWith(c); canvas = c; w = m.createWorld(c, [2, 1.5, 1][power.tier], want); await w.ready(); if (mine !== round) { w.dispose(); return; } w.warm(); } catch (e) { console.warn('game menu 3D', e); try { w?.dispose(); } catch { } return; }
   world = w; O.forEach((o, i) => { o.it = world.items[i] || null; if (!o.it) return; o.q ||= o.it.rest.clone(); o.w ||= new T_.V(); }); flip.set(0); fan.set(1);
 }
-async function wake() {
+async function wake(ahead) {
   clearTimeout(drop); const m = await load(); if (!m) return;
   if (!T_.Q) { T_.Q = m.Quaternion; T_.V = m.Vector3; T_.C = m.Color; tools(); }
-  const want = G.some(g => g.kind === 5); if (world && (world.lost() || want && !world.items[5])) sleep();   // the lock is only made for those who have it
+  const want = ahead ? secretOn() : G.some(g => g.kind === 5); if (world && (world.lost() || want && !world.items[5])) sleep();   // the lock is only made for those who have it
   if (!world) {
     making ||= make(m, want).finally(() => { making = null; }); await making; if (!world) return;
   }
-  layout();
+  if (!ahead) layout(); else if (world && !hub.classList.contains('on')) world.size(8, 8);
+}
+// V6.48.0: the first opening waited nearly a second for the objects, and so did every one after a game. Now they are made ahead, while you are at home, nothing has
+// been touched for some seconds and she isn't speaking. Until the menu opens their picture is 8 by 8 pixels, so they cost next to nothing. A game still gets the memory back
+let touched = 0, calmSince = 0;
+function ahead() {
+  const home = !document.hidden && !hub.classList.contains('on') && !fly.on && !making && !document.body.matches('.game,.dance,.dancepick,.karaoke,.kara-on,.paged,.carded,.poolgo,.fp-on') && performance.now() - touched > 5000 && !window.__voice?.speaking && !document.querySelector('#mic.live');
+  if (!home || world && !world.lost() && (!secretOn() || world.items[5])) { calmSince = 0; return; }
+  if (++calmSince < 2) return; calmSince = 0; (window.requestIdleCallback || (f => setTimeout(f, 50)))(() => { if (!hub.classList.contains('on') && !making) wake(true).catch(() => { }); }, { timeout: 2000 });
 }
 function sleep() { clearTimeout(drop); round++; if (!world) return; try { world.dispose(); } catch { } world = null; O.forEach(o => { o.it = null; }); }
 
@@ -347,7 +355,7 @@ function shoot() {
 const power = { rich: false, tier: 0, sum: 0, n: 0, slow: 0, tried: false };
 function pace(ms) {
   if (ms > 1500) return; power.sum += ms; if (++power.n < 40) return; const avg = power.sum / power.n; power.sum = power.n = 0;
-  if (avg > 27 && power.rich) { power.rich = false; hub.classList.remove('rich'); }          // the real glass was too much
+  if (avg > 20 && power.rich) { power.rich = false; hub.classList.remove('rich'); }          // the real glass was too much
   else if (avg > 40 && power.tier < 2) { if (++power.slow >= 2) { power.slow = 0; power.tier++; /* 33 ms is Low Power Mode's own limit, not a slow phone */ world?.sharp([2, 1.5, 1][power.tier]); layout(); } }
   else if (avg < 18 && !power.rich && !power.tried && !power.tier) { power.rich = power.tried = true; hub.classList.add('rich'); }
 }
@@ -419,7 +427,7 @@ function closed() {
   if (show.to || !hub.classList.contains('on')) return;
   fly.on = false; hub.style.pointerEvents = '';
   hub.classList.remove('on'); room.style.opacity = 0; cancelAnimationFrame(raf); raf = 0; refreshDot(); const f = after; after = null;
-  if (f) { sleep(); f(); } else { if (hub.contains(document.activeElement)) btn.focus({ preventScroll: true }); clearTimeout(drop); drop = setTimeout(sleep, 120e3); }
+  if (f) { sleep(); f(); } else { if (hub.contains(document.activeElement)) btn.focus({ preventScroll: true }); clearTimeout(drop); drop = setTimeout(() => { if (!hub.classList.contains('on')) world?.size(8, 8); }, 8000); }
 }
 function openGame(i) { pos.set(i); open.to = 1; O[G[i].kind].z.d += 260; backs.forEach(b => b.tabIndex = -1); say(G[i].name); }
 // which of the two games in the big place is in front
@@ -647,6 +655,7 @@ function install() {
     hub.classList.contains('on') ? closeMenu() : openMenu(e.detail === 0);
   }, true);
   btn.addEventListener('pointerdown', () => { load(); }, { passive: true });
+  addEventListener('pointerdown', () => { touched = performance.now(); }, { capture: true, passive: true }); setInterval(ahead, 2500);
   setInterval(refreshDot, 4000);
   // the scene changed while the menu is open: it changes with it
   new MutationObserver(() => { if (hub.classList.contains('on') && show.to && sceneDark() !== isDark) setDark(sceneDark()); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tone'] });

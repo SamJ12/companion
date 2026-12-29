@@ -6,6 +6,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.48.0 · Clean Scenes
+- The heart lock in the games menu is the version for everybody: no "Animations" button, and when the eyes have closed at the end it goes back to the games menu by itself, without Again and Done. The order is now Heartbeat, Heartbeat 2, Heartbeat 3, then from the beginning. Sam's tools are where they were, behind the button "Animation test".
+- Lighter dancing: who is 18+ and the rhythm setting were read from the phone's storage about 27 times in every picture, more with every feature that asked. Now the answer is kept until something is saved.
+- The games menu opens faster: its objects are made ahead, in a quiet moment at home, also after a game. The page no longer waits for the graphics chip to confirm every program. Its real frosted glass switches off sooner where it slows the menu down (under 50 pictures a second, before: under 37).
+- The jiggle switch watches only the wardrobe, no longer the whole page.
+- Measured in a browser at phone-like speed, one round: dance on Low 12.6 > 10.1 ms a picture, on Ultra 26.3 > 21.9. Menu, first opening: 0.84-0.88 > 0.26 s. Not tested on a phone.
+- Code: beta/scenes.js (`close(now, menu)`), start.js (`__saves`), game-hub.js (`ahead`), smart-jiggle.js, src/hub/objects.js. Branch: beta-v6.48.0-clean-scenes. To go back: V6.47.1.
+
 ## V6.47.1 · Own Views
 - The movie camera of V6.47.0 is out again, completely: Sam didn't like it. Heartbeat keeps the views he sets himself. Everything else is as in V6.46.0. The movie camera is still on the branch beta-v6.47.0-movie-camera.
 - Branch: beta-v6.47.1-no-movie-camera.

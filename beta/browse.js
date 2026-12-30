@@ -10,7 +10,7 @@
 //   phone that downloads her are made there, as for every character.
 // - Words that come from the server were written by somebody else: they only reach the page through esc().
 import { read, write } from './keep.js?v=61205';
-import { ask, download, file, send, server } from './browse-net.js?v=6510';
+import { ask, download, file, send, server } from './browse-net.js?v=6511';
 
 const door = () => window.__castDoor, esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const I = { back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/>', me: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1-7 15-7 16 0"/>', plus: '<path d="M12 5v14M5 12h14"/>', down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', star: '<path d="M12 2.500l2.900 6.200 6.800.8-5 4.600 1.300 6.700L12 17.500l-6 3.300 1.300-6.700-5-4.600 6.800-.8z"/>' };

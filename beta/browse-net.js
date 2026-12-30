@@ -1,7 +1,7 @@
 // V6.51.0 Browse, the line to the server (cloud/browse/worker.js). Kept apart so the address stands in one place.
 // Every phone makes a secret of its own; the server only keeps its fingerprint. Uploading works on a phone the server has linked to a maker.
 import { read, write } from './keep.js?v=61205';
-export const SERVER = '';   // the address of the Worker, without a slash at the end. Empty: Browse says that it isn't switched on yet
+export const SERVER = 'https://companion-browse.jizakillaface.workers.dev';   // the address of the Worker, without a slash at the end. Empty: Browse says that it isn't switched on yet
 export const server = () => (globalThis.__browseServer || SERVER).replace(/\/$/, '');
 function secret() {
   let k = read('cmp_browse_key', null);

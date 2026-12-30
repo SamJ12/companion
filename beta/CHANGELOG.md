@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.51.1 · Browse On
+- Browse is connected to its server on Cloudflare.
+- `wrangler.jsonc` in the main folder starts that server; Cloudflare builds it again with every push to `main`. The copy in cloud/browse is for testing on a computer: keep both the same.
+- Code: beta/browse-net.js (`SERVER`). Branch: beta-v6.51.1-browse-on. To go back: V6.51.0.
+
 ## V6.51.0 · Browse
 - Characters has a button "Browse more": characters other people share, in a calm dark page of its own. Top rated, New, Popular and search. Each with maker, rating, downloads, size, what comes with her, and a tip link if the maker has one.
 - Download puts her in Characters with her words, clothes, voice choice, jiggle and body shape. Never along: chats, memories, bond, keys, background, music.

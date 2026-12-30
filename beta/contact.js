@@ -42,22 +42,44 @@ function skin(v,tmp){
   }
   return v.p;
 }
+// V6.50.1: the same sums as before, written out over flat lists (flat(), once per body) instead of a call for every point and bone: this ran in every picture.
+function flat(body){
+  const joints=[],B=[],L=[],from=[0];
+  for(const v of body.vertices){
+    for(const b of v.bind){let k=joints.indexOf(b.joint);if(k<0)k=joints.push(b.joint)-1;B.push(k);L.push(b.local.x,b.local.y,b.local.z,b.weight);}
+    from.push(B.length);
+  }
+  return body.flat={joints,B,L:Float64Array.from(L),from,M:new Float64Array(joints.length*12),P:new Float64Array(body.vertices.length*3),N:new Float64Array(body.planes.length*4)};
+}
 function poseBody(rig){
   for(const body of rig.volumes){
-    body.min.setScalar(Infinity);body.max.setScalar(-Infinity);
-    for(const v of body.vertices){
-      const p=skin(v,rig.temp);
-      body.min.min(p);body.max.max(p);
+    const {joints,B,L,from,M,P,N}=body.flat||flat(body),{vertices,planes}=body,n=vertices.length;
+    for(let j=0,m=0;j<joints.length;j++,m+=12){const e=joints[j].bone.matrixWorld.elements;M[m]=e[0];M[m+1]=e[4];M[m+2]=e[8];M[m+3]=e[12];M[m+4]=e[1];M[m+5]=e[5];M[m+6]=e[9];M[m+7]=e[13];M[m+8]=e[2];M[m+9]=e[6];M[m+10]=e[10];M[m+11]=e[14];}
+    let ax=Infinity,ay=Infinity,az=Infinity,bx=-Infinity,by=-Infinity,bz=-Infinity;
+    for(let i=0,k=0,o=0;i<n;i++,o+=3){
+      let x=0,y=0,z=0;
+      for(const end=from[i+1];k<end;k++){
+        const m=B[k]*12,l=k*4,lx=L[l],ly=L[l+1],lz=L[l+2],w=L[l+3];
+        x+=(M[m]*lx+M[m+1]*ly+M[m+2]*lz+M[m+3])*w;y+=(M[m+4]*lx+M[m+5]*ly+M[m+6]*lz+M[m+7])*w;z+=(M[m+8]*lx+M[m+9]*ly+M[m+10]*lz+M[m+11])*w;
+      }
+      P[o]=x;P[o+1]=y;P[o+2]=z;const p=vertices[i].p;p.x=x;p.y=y;p.z=z;
+      if(x<ax)ax=x;if(x>bx)bx=x;if(y<ay)ay=y;if(y>by)by=y;if(z<az)az=z;if(z>bz)bz=z;
     }
-    // Moving support planes form a convex envelope for just this region.
-    // Recompute the outermost vertex after skinning, even on a bent leg.
-    for(const plane of body.planes){
-      const n=plane.n;
-      if(plane.local)n.copy(plane.local).transformDirection(body.joint.bone.matrixWorld);
-      let limit=-Infinity;
-      for(const v of body.vertices)limit=Math.max(limit,n.dot(v.p));
-      plane.limit=limit;
-    }
+    body.min.set(ax,ay,az);body.max.set(bx,by,bz);
+    body.near=false;
+  }
+}
+// Moving support planes form a convex envelope for just this region.
+// Recompute the outermost vertex after skinning, even on a bent leg.
+// V6.50.1: only for a region an arm has come close to in this picture. It was most of the work, and nearly all of it for regions no arm was near.
+function envelope(body){
+  body.near=true;const {P,N}=body.flat,{planes}=body,e=P.length;
+  for(let i=0,o=0;i<planes.length;i++,o+=4){
+    const plane=planes[i],v=plane.n;
+    if(plane.local)v.copy(plane.local).transformDirection(body.joint.bone.matrixWorld);
+    const x=v.x,y=v.y,z=v.z;let limit=-Infinity;
+    for(let k=0;k<e;k+=3){const d=x*P[k]+y*P[k+1]+z*P[k+2];if(d>limit)limit=d;}
+    plane.limit=limit;N[o]=x;N[o+1]=y;N[o+2]=z;N[o+3]=limit;
   }
 }
 
@@ -106,14 +128,16 @@ function closest(rig,arm,margin){
   for(const probe of arm.probes){
     const part=probe.part,r=probe.radius;
     p.copy(probe.p).applyQuaternion(q[part]).add(part===0?arm.S:part===1?arm.elbow:arm.wrist);
+    const x=p.x,y=p.y,z=p.z;
     regions: for(const body of rig.volumes){
-      const {min,max,planes}=body;
+      const {min,max}=body;
       const pad=r+Math.max(0,gap);
-      if(p.x<min.x-pad||p.x>max.x+pad||p.y<min.y-pad||p.y>max.y+pad||p.z<min.z-pad||p.z>max.z+pad)continue;
-      let d=-Infinity;
-      for(const plane of planes){
-        d=Math.max(d,plane.n.dot(p)-plane.limit);
-        if(d>=gap+r)continue regions;
+      if(x<min.x-pad||x>max.x+pad||y<min.y-pad||y>max.y+pad||z<min.z-pad||z>max.z+pad)continue;
+      if(!body.near)envelope(body);
+      const N=body.flat.N,far=gap+r;let d=-Infinity;
+      for(let i=0;i<N.length;i+=4){
+        const g=N[i]*x+N[i+1]*y+N[i+2]*z-N[i+3];if(g>d)d=g;
+        if(d>=far)continue regions;
       }
       gap=d-r;hit=body;
       arm.point.copy(p);arm.part=part;arm.distance=d;

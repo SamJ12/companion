@@ -46,17 +46,34 @@ export function makeGhost(vrm, kit, gl) {   // -> { size() }
     const u = { grow: { value: kind === 'line' ? SHOW.px : 0 }, screen, colour: { value: SHOW.colour }, skin: { value: SHOW.skin }, edge: { value: SHOW.edge }, line: { value: kind === 'line' ? SHOW.line : 0 }, cut: { value: cut }, map: { value: map } };
     const m = new Shader({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: kind === 'depth', side: kind === 'line' ? 1 : kind === 'depth' ? 2 : 0 }); if (kind === 'depth') m.colorWrite = false; m.toneMapped = false; made.set(key, m); return m;
   };
+  // V6.50.1: all of the body in one piece per picture it needs (nearly always one), on one skeleton of its own. Before, every mesh of the model was drawn three
+  // times and had its bones worked out by itself: 195 draw calls for 65 meshes. The place each mesh was bound at is baked into its points
+  const one = meshes.find(m => m.isSkinnedMesh && m.skeleton), M4 = vrm.scene.matrixWorld.constructor, piles = new Map(), keep = new Set(), v = vrm.scene.position.clone(), still = new M4(); if (!one) return { size() { } };
   for (const m of meshes) {
     const g = m.geometry, A = g.attributes, I = A.skinIndex, W = A.skinWeight, skinned = m.isSkinnedMesh && I && W, on = skinned ? m.skeleton.bones.map(b => under(b, head)) : null, all = !skinned && under(m, head) ? 1 : 0;
     const of = !SHOW.solidHead ? () => 0 : skinned ? i => { let s = 0; for (let j = 0; j < 4; j++) if (on[I.getComponent(i, j)]) s += W.getComponent(i, j); return s; } : () => all, two = split(g.index, g.index ? g.index.count : A.position.count, g.groups, of); m.castShadow = false;
-    if (!two.body.list.length) continue;
-    const part = (list, groups) => { const n = new Geo(); for (const k in A) n.setAttribute(k, A[k]); for (const k in g.morphAttributes) n.morphAttributes[k] = g.morphAttributes[k]; n.morphTargetsRelative = g.morphTargetsRelative; n.setIndex(new Attr(new Uint32Array(list), 1)); for (const x of groups) n.addGroup(...x); n.boundingSphere = g.boundingSphere; n.boundingBox = g.boundingBox; return n; };
-    const mats = [].concat(m.material), mat = mats.find(x => !x.isOutline) || mats[0], see = mat.transparent || mat.alphaTest > 0, map = see && mat.map || null, solid = mats.length > 1 && mats.some(x => x.isOutline) ? two.body.list.slice(0, two.body.groups[0][1]) : two.body.list, body = part(solid, []);
-    for (const [order, kind] of [[900, 'depth'], [901, 'skin'], [902, 'line']]) {
-      const x = new m.constructor(body, paint(kind, map ? .5 : 0, map)); x.position.copy(m.position); x.quaternion.copy(m.quaternion); x.scale.copy(m.scale); if (skinned) { x.bindMode = m.bindMode; x.bind(m.skeleton, m.bindMatrix); } if (m.morphTargetInfluences) { x.morphTargetInfluences = m.morphTargetInfluences; x.morphTargetDictionary = m.morphTargetDictionary; }
-      x.frustumCulled = false; x.renderOrder = order; x.visible = m.visible; m.parent.add(x);
-    }
-    if (two.head.list.length) m.geometry = part(two.head.list, g.groups.length ? two.head.groups : []); else m.visible = false;
+    const mats = [].concat(m.material), mat = mats.find(x => !x.isOutline) || mats[0], see = mat.transparent || mat.alphaTest > 0, map = see && mat.map || null; if (!m.visible) continue;
+    const list = mats.length > 1 && mats.some(x => x.isOutline) ? two.body.list.slice(0, two.body.groups[0][1]) : two.body.list;
+    if (list.length) { const k = map ? map.uuid : ''; if (!piles.has(k)) piles.set(k, { map, parts: [], points: 0, count: 0 }); const p = piles.get(k); p.parts.push({ m, list, skinned }); p.points += A.position.count; p.count += list.length; if (map) keep.add(map.source || map); }
+    if (two.head.list.length) { const n = g.clone(); n.setIndex(new Attr(new Uint32Array(two.head.list), 1)); n.clearGroups(); if (g.groups.length) for (const x of two.head.groups) n.addGroup(...x); m.geometry = n; for (const x of mats) for (const q of Object.values(x)) if (q?.isTexture) keep.add(q.source || q); } else m.visible = false;
   }
+  const bones = [], turned = [], seen = new Map(), joint = (b, inv) => { const k = b.uuid + inv.elements.map(e => e.toFixed(5)).join(); if (!seen.has(k)) { seen.set(k, bones.length); bones.push(b); turned.push(inv.clone()); } return seen.get(k); }, drawn = [];
+  for (const { map, parts, points, count } of piles.values()) {
+    const P = new Float32Array(points * 3), N = new Float32Array(points * 3), T = new Float32Array(points * 2), SI = new Uint16Array(points * 4), SW = new Float32Array(points * 4), X = new Uint32Array(count); let o = 0, x = 0;
+    for (const { m, list, skinned } of parts) {
+      const A = m.geometry.attributes, n = A.position.count, to = skinned ? m.skeleton.bones.map((b, i) => joint(b, m.skeleton.boneInverses[i])) : [joint(m, still)], bind = skinned && !m.bindMatrix.equals(still) ? m.bindMatrix : null;
+      for (let i = 0; i < n; i++) {
+        const k = o + i; v.fromBufferAttribute(A.position, i); if (bind) v.applyMatrix4(bind); v.toArray(P, k * 3); if (A.normal) { v.fromBufferAttribute(A.normal, i); if (bind) v.transformDirection(bind); v.toArray(N, k * 3); } if (map && A.uv) { T[k * 2] = A.uv.getX(i); T[k * 2 + 1] = A.uv.getY(i); }
+        if (skinned) for (let j = 0; j < 4; j++) { SI[k * 4 + j] = to[A.skinIndex.getComponent(i, j)] || 0; SW[k * 4 + j] = A.skinWeight.getComponent(i, j); } else { SI[k * 4] = to[0]; SW[k * 4] = 1; }
+      }
+      for (const i of list) X[x++] = i + o; o += n;
+    }
+    const g = new Geo(); for (const [k, a, n] of [['position', P, 3], ['normal', N, 3], ['uv', T, 2], ['skinIndex', SI, 4], ['skinWeight', SW, 4]]) g.setAttribute(k, new Attr(a, n)); g.setIndex(new Attr(X, 1));
+    for (const [order, kind] of [[900, 'depth'], [901, 'skin'], [902, 'line']]) { const y = new one.constructor(g, paint(kind, map ? .5 : 0, map)); vrm.scene.add(y); drawn.push(y); y.frustumCulled = false; y.renderOrder = order; }
+  }
+  const rig = new one.skeleton.constructor(bones, turned); for (const y of drawn) y.bind(rig, new M4());   // all pieces share the bones, so they are worked out once
+  // what nobody sees any more: the model's own pictures, up to hundreds of MB on a detailed character
+  for (const m of meshes) for (const x of [].concat(m.material)) for (const q of [...Object.values(x), ...Object.values(x.uniforms || {}).map(u => u?.value)]) if (q?.isTexture && !keep.has(q.source || q)) { try { q.image?.close?.(); } catch { } q.dispose(); }
+  for (const m of meshes) if (!m.visible && m.isSkinnedMesh && !m.children.length) m.removeFromParent();
   const size = () => { const c = gl.domElement; screen.value.x = c.width / (gl.getPixelRatio() || 1); screen.value.y = c.height / (gl.getPixelRatio() || 1); }; size(); return { size };
 }

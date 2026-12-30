@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.50.1 · Lighter Room
+- The NPC is drawn in one piece per picture instead of one per mesh (202 > 52 draw calls with a model of 65 meshes, fewer with simpler ones), with one skeleton, and the pictures of his that nobody sees are given back. He looks the same.
+- The check that keeps arms out of the body only works out the parts of the body an arm is near. Compared over 240 poses: the same numbers. It runs at home too, except on Low.
+- Measured at phone-like speed, two runs each: red room 25.5 > 22.0 ms a picture, with the NPC 38.9 > 31.4. Dancing and the games menu were not slower than in the Safe Version and were left alone. Not tested on a phone.
+- Code: beta/npc-ghost.js, contact.js (`envelope`), heartbeat.js. Branch: beta-v6.50.1-lighter. To go back: V6.50.0.
+
 ## V6.50.0 · Just Us
 - The heart lock is a reward now: it opens at Lovers, the fourth step of romance. Before that nobody sees it. She brings it up herself, once, in a quiet moment, with two playful answers. Yes takes you there at once; with the other one the lock is simply there from then on.
 - One of the four tasks of the day is about it, in five wordings with her name. Tapping it goes straight there.

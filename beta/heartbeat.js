@@ -18,7 +18,7 @@
 // V6.40.0 Movie Hit: cartoon blood that Sam places himself (heart-splash.js, the tab Splash of the card). V6.40.5, Sam: with every good tap in A4, all five, and nowhere else.
 // V6.42.0 Her Lines: what is said in each stage, written by Sam in the tab Speech (heart-lines.js).
 import { makeSpeech } from './heart-lines.js?v=6420';
-import { makeGhost } from './npc-ghost.js?v=6493';   // V6.49.2: the NPC is see-through with an outline
+import { makeGhost } from './npc-ghost.js?v=6501';   // V6.49.2: the NPC is see-through with an outline
 import { read as kept, write as keep } from './keep.js?v=61205';   // V6.50.0: the hint is only there until you have learned it, once
 import { makeGrip } from './scene-grip.js?v=63911';
 import { way, choose } from './heart-ending.js?v=6494';
@@ -158,8 +158,8 @@ export function makeHeartbeat(k) {
       if (!thick) settle(s, u, false); if (!rest.has(clip || S.pose)) ground(S, s, u); pose(S, B.p, s, u); hips.y += floor + .59 + rest.get(clip || S.pose); if (P) laid(P, s);
       for (const b of bones) { if (w < 1) { one.copy(b.n.quaternion); b.n.quaternion.copy(b.was).slerp(one, w); } b.now.copy(b.n.quaternion); } if (w < 1) hips.lerpVectors(B.from, hips, w); B.at.copy(hips); put();
     });
-    const x = B.vrm; B.blink -= dt; if (B.blink < -.16) B.blink = 2 + Math.random() * 4; x.expressionManager?.setValue('blink', B.blink < 0 ? Math.sin(Math.PI * -B.blink / .16) : 0);
-    if (B.fresh) { B.fresh = false; x.humanoid.update(); x.scene.updateMatrixWorld(true); x.springBoneManager?.reset(); } x.update(Math.min(dt, .05));
+    const x = B.vrm;
+    if (B.fresh) { B.fresh = false; x.humanoid.update(); x.scene.updateMatrixWorld(true); x.springBoneManager?.reset(); } x.humanoid.update(); x.nodeConstraintManager?.update(); x.springBoneManager?.update(Math.min(dt, .05));   // V6.50.1: no face, no gaze, no colours to work out: a ghost has none
   }
   // where Sam put a body: turned round its hips, then moved
   function laid(P, s) {

@@ -20,6 +20,7 @@
 import { makeSpeech } from './heart-lines.js?v=6420';
 import { makeGhost } from './npc-ghost.js?v=6493';   // V6.49.2: the NPC is see-through with an outline
 import { makeGrip } from './scene-grip.js?v=63911';
+import { way, choose } from './heart-ending.js?v=6494';
 let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6491'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, GOOD = 10, BAD = 5, LAST_GOOD = 20, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
@@ -72,12 +73,12 @@ const CSS = `#hb{position:absolute;inset:0;pointer-events:none;opacity:0;transit
 #hb .own{pointer-events:auto;position:absolute;left:15px;top:calc(var(--st) + 14px);min-height:44px;font-size:15px;font-weight:500;color:rgba(255,255,255,.7)}#hb:not(.grown) .own,#hb.edit :is(.hit,.how,.own),#hb.won .own,#fp.clean .own{display:none}
 `.replace(/\s+$/, '');
 // after the last hit, in seconds: the wave runs, she has opened her eyes, the camera leaves her for the window, your eyes close
-const END = { burst: .62, turn: 5.2, there: 9.0, shut: 7.8, close: 2900 };
+const END = { burst: .62, shut: 7.8, close: 2900 };
 
 // k: what scenes.js lends: { A, V, Q, eye, look, cam, ui, room, over }
 export function makeHeartbeat(k) {
   const { A, V, Q, eye, look, cam, ui, room } = k, at = { x: -.55, z: -2.12 }, q = new Q(), e = [new Q(), new Q(), new Q()], AX = [new V(1, 0, 0), new V(0, 1, 0), new V(0, 0, 1)], v = new V(), hips = new V(), chest = new V(), head = new V(), aim = new V();
-  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(), eye1 = new V(), look1 = new V(), eye0 = new V(), look0 = new V(), hub = new V(); let G = newGame(), N = null, bones = [], own = [null, null, null, null], edit = -1, views = [], mode = '', work = null, rest = new Map(), thick = 0, shot = 1, lens = 47, lens1 = 47, tip = 0, tip1 = 0, W = 0, burst = null, fired = false, closing = false, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, live = false, box = null, floor = 0;
+  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(), eye1 = new V(), look1 = new V(), eye0 = new V(), look0 = new V(), hub = new V(); let route = null, G = newGame(), N = null, bones = [], own = [null, null, null, null], edit = -1, views = [], mode = '', work = null, rest = new Map(), thick = 0, shot = 1, lens = 47, lens1 = 47, tip = 0, tip1 = 0, W = 0, burst = null, fired = false, closing = false, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, live = false, box = null, floor = 0;
   function build() {
     if (box) return; document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hb';
     box.innerHTML = '<div class="say" role="status"></div><p class="how" aria-hidden="true">Tap as each wave reaches the heart</p><button type="button" class="own">Animations</button><button type="button" class="hit" aria-label="Tap as each wave reaches the heart"></button>';
@@ -110,7 +111,7 @@ export function makeHeartbeat(k) {
     if (!live || G.won || !swell) return; const good = swell.tap(x, y); if (good === null) return; if (good === 'wrong') return lost(); const from = G.stage, r = press(G, true); shock(from); learned++; if (learned >= 3) how(false); if (r !== 'won') swell.set(G.stage, G.full / 100);
     if (r === 'won' || r === 'hit' && G.stage === 3) bleed(3, 1); if (r === 'hit') { say('Good'); return; }
     swell.release(r === 'won'); if (r === 'stage') { to(stage(G.stage)); say('Stage ' + (G.stage + 1)); return; }
-    if (!own[3]) to(LAST); live = false; swell.stop(); box.classList.add('won'); how(false); say('Back to life'); W = 0; fired = closing = false;
+    if (!own[3]) to(LAST); live = false; swell.stop(); box.classList.add('won'); how(false); say('Back to life'); W = 0; route = null; fired = closing = false;
   }
   // a wave went by, or a tap at the wrong moment: a little water runs out. Not in A4: that one is the calm end, nothing is taken away (V6.39.11, Sam)
   function lost() { if (G.stage === 3) return; if (G.full) say('Missed'); press(G, false); swell.lost(); swell.set(G.stage, G.full / 100); }
@@ -168,7 +169,7 @@ export function makeHeartbeat(k) {
   function skeleton(h) { N = {}; bones = []; for (const b of ALL) { const n = h.getNormalizedBoneNode(b); if (!n) continue; N[b] = n; const f = /^(left|right)(Index|Middle|Ring|Little)/.exec(b); bones.push({ b, n, curl: f ? (f[1] === 'left' ? -1 : 1) * CURL[f[2]] : 0, was: new Q(), now: new Q() }); } }
   function begin(floorY) {
     build(); who = null; skeleton(A.vrm.humanoid);
-    floor = floorY; box.hidden = false; quit(); grip.reset(); closing = false; G = newGame(); t = 0; rate = 1; jolt = 9; live = false; show = null; edit = -1; mode = ''; rest = new Map(); thick = 0; moves?.close(); to(stage(0)); fade = shot = 1; box.classList.remove('won', 'on', 'edit'); say(''); how(false); W = 0; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); lib().then(() => { if (N && !burst && k.A.kit) try { burst = hearts(A.kit, A.scene); } catch (err) { console.warn('Hearts', err); } if (N && k.A.kit && grown()) try { splash ||= makeSplash({ A, V, calm: k.calm, room }); splash.begin(N, origin(), floor); } catch (err) { console.warn('Splash', err); splash = null; } });
+    floor = floorY; box.hidden = false; quit(); grip.reset(); closing = false; G = newGame(); t = 0; rate = 1; jolt = 9; live = false; show = null; edit = -1; mode = ''; rest = new Map(); thick = 0; moves?.close(); to(stage(0)); fade = shot = 1; box.classList.remove('won', 'on', 'edit'); say(''); how(false); W = 0; route = null; burst?.hide(); room.flare?.(0); room.alive?.(-1, chest, 0, 0); lib().then(() => { if (N && !burst && k.A.kit) try { burst = hearts(A.kit, A.scene); } catch (err) { console.warn('Hearts', err); } if (N && k.A.kit && grown()) try { splash ||= makeSplash({ A, V, calm: k.calm, room }); splash.begin(N, origin(), floor); } catch (err) { console.warn('Splash', err); splash = null; } });
     return bones.map(b => b.n);
   }
   function go() { if (!N) return; live = true; box.classList.add('on'); start(); say('Tap when the bar is red'); }
@@ -195,16 +196,15 @@ export function makeHeartbeat(k) {
     // eyes: shut, flickering in A3, open at the end. The engine blinks with blinkW: half a sine, so .5 is shut
     const shut = G.won ? 1 - sm(1.35, 2.5, W) : st >= 2 ? 1 - (st === 2 ? .35 : .2) * w * Math.max(0, wave(p, 2)) : 1; const f = A.sceneFace = grown() ? faces[st] || null : null; awake = clamp(awake + (f ? dt : -dt) / .6, 0, 1); const lid = shut * (1 - awake); if (awake < 1) { A.blinkT = 2; A.blinkW = lid > .02 ? .5 * lid + dt * 7 : 0; } else if (still) { A.blinkT = 2; A.blinkW = 0; }   // (it takes dt * 7 off before it uses it)
   }
-  // the end: one deep beat, the morning, a moment to look at each other; then the camera turns slowly to the window while your eyes fall shut
+  // the end: one deep beat, the morning, and from the burst on the camera goes its slow way to the window, where your eyes fall shut
   function ending(dt, calm, u) {
     W += dt; const x = W - END.burst; if (!fired && x >= 0) { fired = true; shock(3); }
-    const turn = sm(END.turn, END.there, W), g = sm(0, 1.5, W), o = Math.max(0, x), dawn = x < 0 ? 0 : 1.15 * o + .62 * o * o, held = sm(0, .5, W) * (1 - sm(0, .5, x));
-    aim.copy(head).sub(chest).normalize().multiplyScalar(.05 * u).add(head); look.lerp(aim, g); v.copy(look).sub(eye).normalize(); eye.addScaledVector(v, -.42 * u * g); tip *= 1 - .6 * g;   // the face comes to the middle, and there is room round it
+    const o = Math.max(0, x), dawn = x < 0 ? 0 : 1.15 * o + .62 * o * o, held = sm(0, .5, W) * (1 - sm(0, .5, x));
     if (W < END.burst) burst?.fire(chest, u); room.alive?.(x < 0 ? -1 : x, hub.copy(W < END.burst ? chest : hub), dawn, sm(.10, 1.5, x)); burst?.frame(x, dawn, head); splash?.wash(x, sm(.10, 1.5, x));
     room.flare?.(-.45 * held + .35 * sm(.6, 2.4, x), -.45 * held + .10 * sm(.3, 1.6, x));   // the room holds its breath, then the morning comes
-    v.copy(look).sub(eye); const far = v.length(); v.normalize();
-    aim.set(0, floor + 2.55, -7.4).sub(eye); const away = aim.length(); aim.normalize(); if (calm) { v.lerp(aim, turn).normalize(); look.copy(eye).addScaledVector(v, mix(far, away, turn)); lens = mix(lens, 44, turn); tip *= 1 - turn; }
-    if (!closing && W >= END.shut) { closing = true; const me = N; k.shut(END.close).then(ok => { if (ok && N === me && G.won) k.over(); }); }
+    // the camera (heart-ending.js): it stands where it is, and at the burst it sets off on one of three slow ways to the window. With reduced motion it stays
+    if (calm && x >= 0) { if (!route) { const p = b => b.toArray(), all = [head, chest, hips].map(p); if (B?.at) all.push([B.at.x, chest.y, B.at.z]); route = way(choose(), { eye: p(eye), look: p(look), lens, tip }, all, u, floor + .59, [0, floor + 2.55, -7.4]); } const c = route.at(x); eye.fromArray(c.eye); look.fromArray(c.look); lens = c.lens; tip = c.tip; }
+    if (!closing && W >= (route ? END.burst + route.shut : END.shut)) { closing = true; const me = N; k.shut(END.close).then(ok => { if (ok && N === me && G.won) k.over(); }); }
   }
   // bones and hips for a stage at p (0..1), before anything is moved: hips.y is the height above "hips level with the mattress"
   function pose(S, p, s, u) {

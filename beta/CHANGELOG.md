@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.49.4 · Way to the Window
+- The end of Heartbeat 1, 2 and 3: the camera holds still, and at the burst of petals it sets off at once, slowly, to the window. Three ways, never the same twice in a row (`beta/heart-ending.js`): past her at head height, once round her, or up and back.
+- Before, it moved back to her face, waited there for 4.5 seconds and only then turned.
+- With reduced motion the camera stays where it is.
+
 ## V6.49.3 · Full Ghost
 - The NPC's head is see-through with an outline as well, like his body. Code: beta/npc-ghost.js (SHOW.solidHead). Branch: beta-v6.49.3-full-ghost.
 

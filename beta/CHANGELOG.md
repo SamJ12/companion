@@ -8,6 +8,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.51.4 · Clean Cast
+- The two buttons "+ Add Panam" and "+ Add Eve" under the characters are gone, and the app no longer asks the old storage for them at every start. Browse does that now. Characters already on the phone stay.
+- Code: beta/start.js. Branch: beta-v6.51.4-clean-cast. To go back: V6.51.3.
+
 ## V6.51.3 · She Is Coming
 - Browse, "Talk to ...": the app's loading screen with her name stands there while she loads. Before, nothing showed for as long as it took (about 30 seconds with a big model in the test), and it looked broken. If she doesn't load, it says so.
 - Code: beta/browse.js, start.js (`veil`). Branch: beta-v6.51.3-she-is-coming. To go back: V6.51.2.

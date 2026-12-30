@@ -8,6 +8,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.52.1 · Spare Key
+- Settings, near the bottom: Recovery code, with "Get my code" and "I have a code". It stands above "Reset this device".
+- Code: beta/index.html, browse.js (`account`). Branch: beta-v6.52.1-spare-key. To go back: V6.52.0.
+
 ## V6.52.0 · Makers
 - Browse, accounts without accounts: pick a name and share. No email, no password, the phone's key is the account. A recovery code (shown once, only its fingerprint is kept) brings it back on another phone; a new code replaces the old one.
 - Everyone can share now. Somebody's first character waits until Sam says yes (Browse > You, "Waiting for your OK"), the next ones go online by themselves. 20 characters and 400 MB each. Names can't look like somebody else's.

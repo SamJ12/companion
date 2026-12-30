@@ -73,7 +73,8 @@ const clock = () => { const t = ++turn; return () => t === turn && open; };   //
 function build() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   root = document.createElement('section'); root.id = 'brw'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Browse'); root.innerHTML = '<div class="v"></div><div class="ask" hidden></div><div class="say" role="status" hidden></div>'; document.body.append(root); view = $('.v');
-  root.addEventListener('click', tap); root.addEventListener('input', typed); root.addEventListener('load', e => e.target.tagName === 'IMG' && e.target.classList.add('in'), true);
+  root.addEventListener('click', tap); root.addEventListener('input', typed); for (const t of ['click', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown']) root.addEventListener(t, e => e.stopPropagation(), { passive: true });   // the app under it must not take these for its own: it would close the page you came from
+  root.addEventListener('load', e => e.target.tagName === 'IMG' && e.target.classList.add('in'), true);
   addEventListener('keydown', e => { if (!open || e.key !== 'Escape') return; e.stopPropagation(); if (!$('.ask').hidden) $('.ask').hidden = true; else back(); }, true);
 }
 const say = t => { const e = $('.say'); e.textContent = t; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { e.hidden = true; }, Math.max(3200, t.length * 75)); }, tell = t => open ? say(t) : door().say(t);
@@ -204,6 +205,8 @@ async function spare(first) {
     panel(`<h3>${first ? 'Welcome. ' : ''}Your recovery code</h3><p class="d" style="margin-top:4px">Lost phone, new phone, or Safari forgot you: this code brings your account back. Keep it somewhere safe and don't show it to anyone. You see it only now.</p><p translate="no" data-noi18n style="margin:20px 0;font-size:21px;font-weight:600;letter-spacing:.06em;line-height:1.5;user-select:text;-webkit-user-select:text">${esc(code.match(/.{4}/g).join(' '))}</p><div class="two" style="margin-top:0"><button type="button" class="b q" data-no>Done</button><button type="button" class="b" data-take="${esc(code)}">Copy</button></div>`);
   } catch (e) { say(e.message); }
 }
+const enter = () => panel('<h3>Your recovery code</h3><input class="e" id="brw-r" maxlength="40" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Recovery code" style="margin-top:14px"><button type="button" class="b" data-rec2 style="margin-top:22px">Bring me back</button>');
+const sparing = () => me.spare ? panel('<h3>Make a new code?</h3><p class="d" style="margin-top:4px">The old one stops working.</p><div class="two"><button type="button" class="b q" data-no>Cancel</button><button type="button" class="b" data-spare2>New code</button></div>') : spare();
 async function recover() { try { const m = await ask('POST', '/recover', { me: true, data: { code: $('#brw-r').value } }); shut(); await who(); stay(); say(`Welcome back, ${m.name}.`); } catch (e) { say(e.message); } }
 
 /* ---------- sharing ---------- */
@@ -243,8 +246,8 @@ function tap(e) {
   if (e.target === $('.ask')) return void ($('.ask').hidden = true); const b = e.target.closest('button'); if (!b || b.disabled) return; const x = b.dataset, h = k => k in x;
   if (h('back')) back(); else if (h('c')) look(x.c); else if (h('get')) fetchHer(); else if (h('how')) { how = x.how; stay(); } else if (h('find')) { q = q === null ? '' : null; stay(); if (q !== null) $('#brw-q').focus(); }
   else if (h('again')) { wrong = ''; stay(); refresh(); who(); } else if (h('you')) { go('you'); who(); } else if (h('who')) person(x.who); else if (h('tip')) tip(); else if (h('sol')) { coins = x.sol; tip(); } else if (h('phantom')) { const u = sol((now.v === 'who' ? him : cur.maker).wallet, $('#brw-s').value, 'Browse'); if (!u) say('That amount doesn\'t work.'); else location.href = u; }
-  else if (h('copy')) copy((now.v === 'who' ? him : cur.maker).wallet, 'Address copied.'); else if (h('take')) copy(x.take, 'Code copied.'); else if (h('join')) join(); else if (h('spare')) me.spare ? panel('<h3>Make a new code?</h3><p class="d" style="margin-top:4px">The old one stops working.</p><div class="two"><button type="button" class="b q" data-no>Cancel</button><button type="button" class="b" data-spare2>New code</button></div>') : spare(); else if (h('spare2')) spare();
-  else if (h('rec')) panel('<h3>Your recovery code</h3><input class="e" id="brw-r" maxlength="40" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Recovery code" style="margin-top:14px"><button type="button" class="b" data-rec2 style="margin-top:22px">Bring me back</button>'); else if (h('rec2')) recover();
+  else if (h('copy')) copy((now.v === 'who' ? him : cur.maker).wallet, 'Address copied.'); else if (h('take')) copy(x.take, 'Code copied.'); else if (h('join')) join(); else if (h('spare')) sparing(); else if (h('spare2')) spare();
+  else if (h('rec')) enter(); else if (h('rec2')) recover();
   else if (h('ok')) ask('POST', `/c/${x.ok}/ok`, { me: true }).then(async () => { await Promise.all([refresh(), who()]); back(); say('She is online.'); }).catch(r => say(r.message)); else if (h('fine')) ask('POST', `/c/${x.fine}/fine`, { me: true }).then(() => { me.reports = me.reports.filter(k => k.id !== x.fine); stay(); }).catch(r => say(r.message));
   else if (h('report')) panel(`<h3>What's wrong with this character?</h3><div class="ch" style="margin-top:16px">${['Somebody else\'s model', 'Looks like a child', 'A real person', 'Hateful', 'Spam'].map(t => `<button type="button" data-why="${esc(t)}">${esc(t)}</button>`).join('')}</div>`); else if (h('why')) { shut(); ask('POST', `/c/${cur.id}/report`, { me: true, data: { why: x.why } }).then(() => say('Thank you. We look at it.')).catch(r => say(r.message)); }
   else if (h('star')) star(+x.star); else if (h('notip')) say('This maker has no tip page yet.');
@@ -253,9 +256,14 @@ function tap(e) {
   else if (h('share')) share(x.share); else if (h('new')) { hide(); document.querySelector('#newchar')?.click(); }
   else if (h('topic')) { keepWords(); const t = draft.topics; draft.topics = t.includes(x.topic) ? t.filter(k => k !== x.topic) : [...t, x.topic]; stay(); } else if (h('pose')) { keepWords(); draft.set++; photos(); } else if (h('put')) put();
 }
+// V6.52.1: Settings has the recovery code too, above "Reset this device", because that erases the key of this phone
+export async function account(have) {
+  show(); go('you'); await who(); if (!open || now.v !== 'you' || !known) return;
+  if (have) me ? say(`This phone already belongs to ${me.name}.`) : enter(); else if (!me) say('Pick a name first, then you get your code.'); else sparing();
+}
 /* ---------- the two ways in ---------- */
 // At the end of "New character": keep her private, or share her. Only on a phone that may upload.
 const choice = () => server() && read('cmp_browse_me', null) ? '<div class="grp"><h3>Who can have this character?</h3><div class="seg" id="crwho" style="grid-template-columns:1fr 1fr"><button type="button" data-w="me" aria-pressed="true">Only me</button><button type="button" data-w="all" aria-pressed="false">Share in Browse</button></div></div>' : '';
-document.addEventListener('click', e => { const b = e.target.closest?.('#crwho button'); if (b) for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); else if (e.target.closest?.('#browsemore')) show(); });
+document.addEventListener('click', e => { const b = e.target.closest?.('#crwho button'); if (b) for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); else if (e.target.closest?.('#browsemore')) show(); else if (e.target.closest?.('#spareget')) account(false); else if (e.target.closest?.('#sparehave')) account(true); });
 const created = id => { if (document.querySelector('#crwho [data-w=all]')?.getAttribute('aria-pressed') !== 'true') return false; share(id); return true; };
 window.__browse = { show, hide, share, choice, created, get open() { return open; } };

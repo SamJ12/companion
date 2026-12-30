@@ -8,6 +8,9 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.54.0 · Living Posters
+The Tips page is new. Every feature is a moving poster, filmed in the app itself; tap it and it opens into an article: big pictures, what it is and how to do it. The white button at the end leads to the real thing. Small settings are a short list at the end. "Make her move" is no longer mentioned. The page lives in `beta/tips/index.html` and is thrown away when it closes.
+
 ## V6.53.0 · Bright Idea
 - The light bulb: at the top right, where the mood clue was. It suggests one thing a day (never something you've seen or already set up), a tap shows it, "Read more" and "All tips" open the guide.
 - Tips: 35 short pages in seven chapters, with the main character in her own photos. Each has a button that opens the real thing, and Settings lights up at the right place. "Start here" ticks off brain, voice and first words by itself.

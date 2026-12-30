@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 globalThis.window = globalThis; globalThis.document = { addEventListener() { }, createElement: () => ({}), head: { append() { } } };
-const { ALL, ORDER, SETS } = await import('../tips-list.js'), { pick } = await import('../tips.js'), code = readFileSync(new URL('../tips.js', import.meta.url), 'utf8');
-test('every tip is complete: a place in the order, a photo, a drawing and a button that leads somewhere', () => {
+const { ALL, ORDER } = await import('../tips-list.js'), { pick, poster } = await import('../tips.js'), code = readFileSync(new URL('../tips.js', import.meta.url), 'utf8');
+test('every tip has a place in the order and a poster that exists, and every button leads somewhere', () => {
   assert.equal(new Set(ALL.map(t => t.id)).size, ALL.length); assert.deepEqual([...ORDER].sort(), ALL.map(t => t.id).sort());
-  for (const t of [...ALL, ...SETS]) assert(existsSync(new URL(`../tips/${t.pose}.webp`, import.meta.url)), t.id);
-  const go = code.slice(code.indexOf('const GO = {')), art = code.slice(code.indexOf('const ART = {'), code.indexOf('/* ---------- where'));
-  for (const t of ALL) { assert(!t.go || t.go === 'clue' || new RegExp(`[ {]${t.go}: `).test(go), t.id); assert.equal(!!t.go, !!t.say, t.id); assert(new RegExp(`[ {]${t.art}: `).test(art), t.art); }
+  const page = readFileSync(new URL('../tips/index.html', import.meta.url), 'utf8'), go = code.slice(code.indexOf('const GO = {'));
+  for (const t of ALL) { const k = poster(t.id); assert(k, t.id); assert(page.includes(`data-o="${k}"`) || page.includes(`['${k}','`), k); }
+  for (const m of code.matchAll(/(\w+): \['(\w+)', '/g)) assert(new RegExp(`[ {]${m[2]}: `).test(go), m[1]);
+  for (const m of page.matchAll(/(?:film|vid)\('(\w+)'/g)) for (const x of ['mp4', 'webp']) assert(existsSync(new URL(`../tips/m/${m[1]}.${x}`, import.meta.url)), m[1]);
 });
 test('one tip a day, never one you have seen or already set up', () => {
   const s = { seen: {} }; assert.equal(pick(s, 'mon'), 'brain'); assert.equal(pick(s, 'mon', i => i === 'brain'), 'talk');

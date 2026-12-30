@@ -145,7 +145,10 @@ async function look(id) {
 const go_ = c => { now.y = view.scrollTop; past.push({ ...now, cur }); cur = c; now = { v: 'one' }; draw(); };
 async function fetchHer() {
   const c = cur, local = here(c.id);
-  if (local) { hide(); door().sheet('home'); if (door().now() !== local) await door().go(local); door().greet(); return; }
+  if (local) {   // V6.51.3: a big model takes a while on a phone, so the app's own loading screen stands there meanwhile
+    const D = door(); let ok = true; if (D.now() !== local || D.loaded() !== local) { D.veil(local, true); hide(); D.sheet('home'); try { ok = await D.go(local); } catch (e) { console.warn('Browse, loading her', e); ok = false; } finally { setTimeout(() => D.veil(local, false), 250); } } else { hide(); D.sheet('home'); }
+    if (ok) D.greet(); else D.say(`${c.name} didn't load. Close other apps and tap her in Characters.`); return;
+  }
   if (load) return say('One download at a time.'); load = { id: c.id, p: 0 }; let last = 0; const paint = () => { const b = open && now.v === 'one' && cur?.id === c.id && view.querySelector('[data-get]'); if (b) { b.style.setProperty('--p', load.p); b.lastElementChild.textContent = Math.round(load.p * 100) + '%'; } }; paint();
   try {
     const f = c.profile ? c : await ask('GET', '/c/' + c.id), blob = await download(f, f.model, f.bytes, p => { load.p = p; const t = performance.now(); if (t - last > 90) { last = t; paint(); } });

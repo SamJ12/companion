@@ -106,7 +106,7 @@ async function route(req, env, ctx) {
   }
   if (is('POST', 'recover')) {
     const h = await phone(req), code = word((await body(req)).code, 60).toUpperCase().replace(/[^A-Z0-9]/g, ''), m = code.length === 20 && await DB.prepare('SELECT id, name FROM makers WHERE spare_hash = ?').bind(await sha('spare:' + code)).first();
-    if (!m) throw new No(404, 'That code isn\'t right'); await DB.prepare("INSERT INTO devices (key_hash, code, maker_id) VALUES (?, '', ?) ON CONFLICT DO UPDATE SET maker_id = excluded.maker_id").bind(h, m.id).run(); return json(m);
+    if (!m) throw new No(404, 'That key isn\'t right'); await DB.prepare("INSERT INTO devices (key_hash, code, maker_id) VALUES (?, '', ?) ON CONFLICT DO UPDATE SET maker_id = excluded.maker_id").bind(h, m.id).run(); return json(m);
   }
   if (is('GET', 'me')) {
     const m = await maker(req, env), dev = m.role === 'dev', r = await DB.prepare(LIST + " WHERE c.status IN ('online', 'waiting') AND c.maker_id = ? ORDER BY c.created_at DESC").bind(m.id).all(), out = { id: m.id, name: m.name, tip: m.tip_url || '', wallet: m.wallet || '', spare: !!m.spare_hash, since: m.created_at, dev, characters: r.results.map(c => row(c)) };

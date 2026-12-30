@@ -21,7 +21,7 @@ import './hold-head.js?v=6344';
 import './hold-sway.js?v=6349';
 import { connect } from './keep.js?v=61205';
 import './her-secret.js?v=6500';
-import './browse.js?v=6522';
+import './browse.js?v=6523';
 import './daily.js?v=6500';
 import './game-hub.js?v=6500';
 import './together.js?v=6500';
@@ -49,7 +49,6 @@ import * as partyLight from './party-light.js?v=6320';
 import * as shotLater from './shot-later.js?v=6320';
 import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6320';
 window.__noteCore = noteCore; window.__songPress = songPress; window.__shotLater = shotLater; window.__songReady = songReady; window.__again = again; smoothTaps();
-import * as physicsCheck from './physics-check.js?v=6172';
 import './hero-keep.js?v=6230';
 import './profile.js?v=6450';
 import './yawn.js?v=61330';
@@ -524,7 +523,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.52.2 · Her Photo';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.52.3 · Two Keys';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

@@ -134,7 +134,7 @@ Making it look plainer is not on the list.
 - Hip Shape (`src/hipshape.js`, `hip-shape.js`) is not physics: it bends the skin around the hips in the vertex shader, from her pose. It uses 3 vertex attributes, jiggle up to 4; phones allow 16 in all, so count before you add more. Its switch sits in the studio but is independent of Jiggle physics.
 - Shoulders (`src/scanshoulder.js`) belong to the same switch. All shapes come from scan data (`beta/shoulder`, made by `tools/shoulder-lab/bake`): don't sculpt them by hand, that was tried and looked wrong. `beta/shoulder/worker.js` is a result: change `src/shoulder-*.js` and run `npm run build:shoulder`. It adds one vertex attribute and one texture, and changes collarbone and upper arm right after `humanoid.update`.
 - Test with a character that has spring bones **and** one that has none: the engine takes a different path for each (`start.js`, two `replace` calls).
-- The button "Physics check" under the version in Settings measures it on his phone.
+- The button "Physics check" in Settings is gone since V6.52.3, on Sam's wish. To measure on his phone again: `import('./beta/physics-check.js').then(m => m.mount())`.
 
 **Karaoke** (`karaoke*.js`, `singing.js`): the cameras of Too Shy are in `karaoke-camera.js`; a new one is an entry in `MODES` and a few numbers in `aim()`. Never frame closer than .85, or the words cover her mouth. Two tracks on one clock. The microphone grip is worked out from each character's own hand. Learning a song runs on GitHub machines (`.github/workflows/learn-song.yml`).
 
@@ -187,7 +187,7 @@ python3 tools/speed/check.py --do "window.__myThing.open()"
 
 1. `git fetch`. Has `origin/main` moved? Then bring your work onto it first. Never force-push `main`.
 2. Next number: small fix `6.15.3 → 6.15.4`, new feature `6.15 → 6.16`. Give it a two-word name. Check that no branch has that number yet.
-3. Change the version in: `beta/index.html` (footer, the line with `boot-stage`, and `start.js?v=`), `beta/start.js` (the version text), `beta/physics-check.js`. Then the `?v=` of every file you changed.
+3. Change the version in: `beta/index.html` (footer, the line with `boot-stage`, and `start.js?v=`), `beta/start.js` (the version text). Then the `?v=` of every file you changed.
 4. `beta/CHANGELOG.md`, on top: what changed in plain words, Code, Branch, "To go back: V...".
 5. Commit. Push the branch `beta-vX.Y.Z-the-name`, then fast-forward `main`. Every version keeps its branch: that is Sam's way back.
 6. The website needs one or two minutes. Give Sam the link with the new number, `https://samj12.github.io/companion/beta/?v=6160`, because phones like to show the old page.

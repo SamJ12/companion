@@ -1,10 +1,10 @@
 // Browse's gatekeeper (Cloudflare Worker). The app talks to this; this talks to the storage (FILES) and the database (DB).
-// Anyone may look, download, count one download and give one rating per phone. Only a phone that is linked to a maker may
-// upload or take down, and only that maker's own characters.
+// Anyone may look, download, count one download and give one rating per phone. Uploading needs a name (POST /join); the phone's key is
+// the account, with a spare key for a new phone. A maker's first character waits for Sam's yes. Everyone takes down only their own.
 //
 // Linking a phone: the app makes a secret of its own and sends it with every request. Only its fingerprint is kept here.
 // POST /pair gives a short code; writing the maker's id behind that code in the table `devices` links the phone.
-const GB = 1024 ** 3, ROOM = 9 * GB, MODEL = 80 * 1024 ** 2, SHOT = 1.5 * 1024 ** 2, SHOTS = 3;   // Cloudflare gives 10 GB for free: uploads stop at 9
+const GB = 1024 ** 3, ROOM = 9 * GB, MODEL = 80 * 1024 ** 2, SHOT = 1.5 * 1024 ** 2, SHOTS = 3, MOST = 20, SPACE = 400 * 1024 ** 2, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // Cloudflare gives 10 GB for free: uploads stop at 9
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS', 'access-control-allow-headers': 'authorization,content-type', 'access-control-max-age': '86400' };
 const json = (x, status = 200, more = {}) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...CORS, ...more } });
 class No extends Error { constructor(status, text) { super(text); this.status = status; } }
@@ -25,6 +25,13 @@ export function clean(p = {}) {
   return out;
 }
 
+// A name is seen by everybody: no invisible letters, and nobody can take a name that looks the same as another one's
+const title = x => { const n = word(x, 24).normalize('NFKC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim(); if (n.length < 2) throw new No(400, 'Two letters at least'); return n; };
+const flat = x => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+async function nameFree(DB, name) { const f = flat(name); if (!f) throw new No(400, 'Use letters'); const all = await DB.prepare('SELECT name FROM makers').all(); if (all.results.some(m => flat(m.name) === f)) throw new No(409, 'That name is taken'); }
+// A Solana address is 32 bytes, written in base 58
+export function solana(t) { if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(t)) return false; let n = 0n; for (const c of t) n = n * 58n + BigInt('123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'.indexOf(c)); let bytes = 0; for (let x = n; x; x >>= 8n) bytes++; return bytes + /^1*/.exec(t)[0].length === 32; }
+
 const key = req => { const k = /^Bearer ([\w-]{32,100})$/.exec(req.headers.get('authorization') || '')?.[1]; return k || null; };
 async function phone(req) { const k = key(req); if (!k) throw new No(401, 'This phone sent no key'); return sha(k); }
 async function maker(req, env) {
@@ -35,10 +42,10 @@ async function mine(req, env, id) {
   const m = await maker(req, env), c = await env.DB.prepare('SELECT * FROM characters WHERE id = ?').bind(id).first();
   if (!c) throw new No(404, 'Not here anymore'); if (c.maker_id !== m.id && m.role !== 'dev') throw new No(403, 'Not yours'); return c;
 }
-const LIST = `SELECT c.id, c.name, c.about, c.topics, c.adult, c.original_maker, c.model_bytes, c.model_key, c.cover_key, c.downloads, c.rating_sum, c.rating_count, c.created_at, c.profile, c.maker_id, m.name AS maker, m.tip_url FROM characters c JOIN makers m ON m.id = c.maker_id`;
+const LIST = `SELECT c.id, c.name, c.about, c.topics, c.adult, c.original_maker, c.model_bytes, c.model_key, c.cover_key, c.downloads, c.rating_sum, c.rating_count, c.created_at, c.profile, c.maker_id, m.name AS maker, m.tip_url, m.wallet, c.status FROM characters c JOIN makers m ON m.id = c.maker_id`;
 function row(c, full) {
   const p = JSON.parse(c.profile), shots = (c.cover_key || '').split(',').filter(Boolean);
-  const x = { id: c.id, name: c.name, about: c.about, topics: JSON.parse(c.topics), adult: !!c.adult, from: c.original_maker || '', bytes: c.model_bytes, shots, downloads: c.downloads, rating: c.rating_count ? c.rating_sum / c.rating_count : 0, ratings: c.rating_count, at: c.created_at, has: p.has || [], maker: { id: c.maker_id, name: c.maker, tip: c.tip_url || '' } };
+  const x = { id: c.id, name: c.name, about: c.about, topics: JSON.parse(c.topics), adult: !!c.adult, from: c.original_maker || '', bytes: c.model_bytes, shots, downloads: c.downloads, rating: c.rating_count ? c.rating_sum / c.rating_count : 0, ratings: c.rating_count, at: c.created_at, has: p.has || [], maker: { id: c.maker_id, name: c.maker, tip: c.tip_url || '', wallet: c.wallet || '' }, ...(c.status === 'waiting' ? { waiting: true } : {}) };
   return full ? { ...x, model: c.model_key, profile: p } : x;
 }
 const picture = b => b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45 ? 'image/webp' : null;
@@ -83,15 +90,49 @@ async function route(req, env, ctx) {
   if (is('POST', 'pair')) {
     const h = await phone(req), old = await DB.prepare('SELECT code, maker_id FROM devices WHERE key_hash = ?').bind(h).first(); if (old) return json({ code: old.code, linked: !!old.maker_id });
     if ((await DB.prepare('SELECT count(*) AS n FROM devices WHERE maker_id IS NULL').first()).n >= 200) await DB.prepare('DELETE FROM devices WHERE maker_id IS NULL AND created_at < unixepoch() - 3600').run();
-    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = [...crypto.getRandomValues(new Uint8Array(8))].map(x => abc[x % 32]).join('');
+    const code = [...crypto.getRandomValues(new Uint8Array(8))].map(x => ABC[x % 32]).join('');
     await DB.prepare('INSERT INTO devices (key_hash, code) VALUES (?, ?)').bind(h, code).run(); return json({ code, linked: false });
   }
-  if (is('GET', 'me')) { const m = await maker(req, env), r = await DB.prepare(LIST + " WHERE c.status = 'online' AND c.maker_id = ? ORDER BY c.created_at DESC").bind(m.id).all(); return json({ id: m.id, name: m.name, tip: m.tip_url || '', used: await used(env), room: ROOM, characters: r.results.map(c => row(c)) }); }
-  if (is('PUT', 'me')) {
-    const m = await maker(req, env), x = await body(req), name = word(x.name, 24) || m.name; let tip = word(x.tip, 200);
-    if (tip) { try { const u = new URL(/^https?:/i.test(tip) ? tip : 'https://' + tip); if (u.protocol !== 'https:' || u.username || !u.hostname.includes('.')) throw 0; tip = u.href; } catch { throw new No(400, 'That isn\'t a link'); } }
-    await DB.prepare('UPDATE makers SET name = ?, tip_url = ? WHERE id = ?').bind(name, tip || null, m.id).run(); return json({ name, tip });
+  // A new maker: a name and nothing else. The phone's key is the account.
+  if (is('POST', 'join')) {
+    const h = await phone(req), name = title((await body(req)).name); if (await DB.prepare('SELECT 1 FROM devices WHERE key_hash = ? AND maker_id IS NOT NULL').bind(h).first()) throw new No(409, 'This phone already has a name');
+    await nameFree(DB, name); if ((await DB.prepare('SELECT count(*) AS n FROM makers WHERE created_at > unixepoch() - 3600').first()).n >= 40) throw new No(429, 'Too many new people right now. Try again in an hour.');
+    const id = hex(crypto.getRandomValues(new Uint8Array(6)));
+    await DB.batch([DB.prepare('INSERT INTO makers (id, name) VALUES (?, ?)').bind(id, name), DB.prepare("INSERT INTO devices (key_hash, code, maker_id) VALUES (?, '', ?) ON CONFLICT DO UPDATE SET maker_id = excluded.maker_id").bind(h, id)]); return json({ id, name });
   }
+  // The spare key: twenty letters, shown once. Only its fingerprint is kept; a new one replaces the old one.
+  if (is('POST', 'spare')) {
+    const m = await maker(req, env), code = [...crypto.getRandomValues(new Uint8Array(20))].map(x => ABC[x % 32]).join(''); await DB.prepare('UPDATE makers SET spare_hash = ? WHERE id = ?').bind(await sha('spare:' + code), m.id).run(); return json({ code });
+  }
+  if (is('POST', 'recover')) {
+    const h = await phone(req), code = word((await body(req)).code, 60).toUpperCase().replace(/[^A-Z0-9]/g, ''), m = code.length === 20 && await DB.prepare('SELECT id, name FROM makers WHERE spare_hash = ?').bind(await sha('spare:' + code)).first();
+    if (!m) throw new No(404, 'That code isn\'t right'); await DB.prepare("INSERT INTO devices (key_hash, code, maker_id) VALUES (?, '', ?) ON CONFLICT DO UPDATE SET maker_id = excluded.maker_id").bind(h, m.id).run(); return json(m);
+  }
+  if (is('GET', 'me')) {
+    const m = await maker(req, env), dev = m.role === 'dev', r = await DB.prepare(LIST + " WHERE c.status IN ('online', 'waiting') AND c.maker_id = ? ORDER BY c.created_at DESC").bind(m.id).all(), out = { id: m.id, name: m.name, tip: m.tip_url || '', wallet: m.wallet || '', spare: !!m.spare_hash, since: m.created_at, dev, characters: r.results.map(c => row(c)) };
+    if (!dev) return json({ ...out, most: MOST });
+    const w = await DB.prepare(LIST + " WHERE c.status = 'waiting' AND c.maker_id != ? ORDER BY c.created_at LIMIT 50").bind(m.id).all(), p = await DB.prepare("SELECT r.character_id AS id, c.name, count(*) AS n, group_concat(DISTINCT r.why) AS why FROM reports r JOIN characters c ON c.id = r.character_id WHERE c.status = 'online' GROUP BY r.character_id ORDER BY n DESC LIMIT 50").all();
+    return json({ ...out, used: await used(env), room: ROOM, waiting: w.results.map(c => row(c)), reports: p.results });
+  }
+  if (is('PUT', 'me')) {
+    const m = await maker(req, env), x = await body(req), name = x.name === undefined ? m.name : title(x.name); let tip = word(x.tip, 200); const wallet = word(x.wallet, 60);
+    if (name.toLowerCase() !== m.name.toLowerCase()) await nameFree(DB, name);
+    if (tip) { try { const u = new URL(/^https?:/i.test(tip) ? tip : 'https://' + tip); if (u.protocol !== 'https:' || u.username || !u.hostname.includes('.')) throw 0; tip = u.href; } catch { throw new No(400, 'The tip page isn\'t a link'); } }
+    if (wallet && !solana(wallet)) throw new No(400, 'That isn\'t a Solana address');
+    await DB.prepare('UPDATE makers SET name = ?, tip_url = ?, wallet = ? WHERE id = ?').bind(name, tip || null, wallet || null, m.id).run(); return json({ name, tip, wallet });
+  }
+  // Somebody's page: only what they put online themselves
+  if (is('GET', 'm') && id) {
+    const m = await DB.prepare('SELECT * FROM makers WHERE id = ?').bind(id).first(); if (!m) throw new No(404, 'Not here anymore'); const r = await DB.prepare(LIST + " WHERE c.status = 'online' AND c.maker_id = ? ORDER BY c.created_at DESC LIMIT 200").bind(id).all();
+    return json({ id: m.id, name: m.name, tip: m.tip_url || '', wallet: m.wallet || '', since: m.created_at, characters: r.results.map(c => row(c)) });
+  }
+  if (is('POST', 'c') && b === 'report') { const h = await phone(req), why = word((await body(req)).why, 40); await DB.prepare("INSERT OR IGNORE INTO reports (character_id, device, why) SELECT id, ?, ? FROM characters WHERE id = ? AND status = 'online'").bind(h, why, id).run(); return json({ ok: true }); }
+  // Sam's yes: she goes online, and this maker's next ones go online by themselves
+  if (is('POST', 'c') && b === 'ok') {
+    const m = await maker(req, env); if (m.role !== 'dev') throw new No(403, 'Not yours to decide'); const c = await DB.prepare("SELECT * FROM characters WHERE id = ? AND status = 'waiting'").bind(id).first(); if (!c) throw new No(404, 'Not here anymore');
+    await free(env, c.maker_id, c, id); await DB.batch([DB.prepare('INSERT OR IGNORE INTO prints (print, maker_id) VALUES (?, ?)').bind(mark(c), c.maker_id), DB.prepare('UPDATE makers SET trusted = 1 WHERE id = ?').bind(c.maker_id), DB.prepare("UPDATE characters SET status = 'online', created_at = unixepoch() WHERE id = ?").bind(id)]); return json({ ok: true });
+  }
+  if (is('POST', 'c') && b === 'fine') { const m = await maker(req, env); if (m.role !== 'dev') throw new No(403, 'Not yours to decide'); await DB.prepare('DELETE FROM reports WHERE character_id = ?').bind(id).run(); return json({ ok: true }); }
 
   // Uploading: the words first, then the model, then the pictures, then online
   if (is('POST', 'up') && !id) {
@@ -100,6 +141,7 @@ async function route(req, env, ctx) {
     if (!bytes || bytes > MODEL) throw new No(413, 'The model is too big. 80 MB is the most.'); if (x.allowed !== true) throw new No(400, 'Confirm that you may share this model');
     const print = /^[0-9a-f]{64}$/.exec(x.print || '')?.[0]; if (!print) throw new No(400, 'Reload the app first, then try again.'); await free(env, m.id, { model_sha256: print, model_bytes: bytes });
     ctx.waitUntil(sweep(env).catch(() => { })); if (await used(env) + bytes > ROOM) throw new No(507, 'Browse is full');
+    if (m.role !== 'dev') { const n = await DB.prepare("SELECT count(*) AS n, coalesce(sum(model_bytes), 0) AS b, coalesce(sum(status = 'draft'), 0) AS d FROM characters WHERE maker_id = ?").bind(m.id).first(); if (n.d >= 3) throw new No(429, 'Too many tries. Wait a day.'); if (n.n >= MOST || n.b + bytes > SPACE) throw new No(507, `You can have ${MOST} characters online, 400 MB together. Take one down first.`); }
     const cid = hex(crypto.getRandomValues(new Uint8Array(8)));
     await DB.prepare('INSERT INTO characters (id, maker_id, name, about, profile, topics, adult, original_maker, model_key, model_bytes, model_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(cid, m.id, name, word(x.about, 160), JSON.stringify(clean(x.profile)), JSON.stringify(words(x.topics, 5, 20)), x.adult === true ? 1 : 0, word(x.from, 160), 'model.' + ext, bytes, print).run();
     return json({ id: cid });
@@ -113,11 +155,12 @@ async function route(req, env, ctx) {
   if (is('POST', 'up') && id && b === 'online') {
     const c = await mine(req, env, id), all = (await env.FILES.list({ prefix: id + '/' })).objects.map(o => o.key.slice(id.length + 1)), shots = all.filter(k => /^shot\d$/.test(k)).sort();
     if (!all.includes(c.model_key)) throw new No(409, 'The model is missing'); if (!shots.length) throw new No(409, 'The pictures are missing'); await free(env, c.maker_id, c, id);
-    await DB.prepare('INSERT OR IGNORE INTO prints (print, maker_id) VALUES (?, ?)').bind(mark(c), c.maker_id).run();
-    await DB.prepare("UPDATE characters SET status = 'online', cover_key = ?, created_at = unixepoch(), updated_at = unixepoch() WHERE id = ?").bind(shots.join(','), id).run();
+    const m = await maker(req, env), go = m.role === 'dev' || m.trusted; if (c.status !== 'draft') throw new No(409, 'Already online');   // somebody's first character waits for Sam's yes
+    if (go) await DB.prepare('INSERT OR IGNORE INTO prints (print, maker_id) VALUES (?, ?)').bind(mark(c), c.maker_id).run();
+    await DB.prepare("UPDATE characters SET status = ?, cover_key = ?, created_at = unixepoch(), updated_at = unixepoch() WHERE id = ?").bind(go ? 'online' : 'waiting', shots.join(','), id).run();
     return json(row(await DB.prepare(LIST + ' WHERE c.id = ?').bind(id).first()));
   }
-  if (is('DELETE', 'c') && id) { const c = await mine(req, env, id); await DB.prepare("UPDATE characters SET status = 'gone' WHERE id = ?").bind(id).run(); await wipe(env, c); await DB.batch(['ratings', 'got'].map(t => DB.prepare(`DELETE FROM ${t} WHERE character_id = ?`).bind(id)).concat(DB.prepare('DELETE FROM characters WHERE id = ?').bind(id))); return json({ ok: true }); }
+  if (is('DELETE', 'c') && id) { const c = await mine(req, env, id); await DB.prepare("UPDATE characters SET status = 'gone' WHERE id = ?").bind(id).run(); await wipe(env, c); await DB.batch(['ratings', 'got', 'reports'].map(t => DB.prepare(`DELETE FROM ${t} WHERE character_id = ?`).bind(id)).concat(DB.prepare('DELETE FROM characters WHERE id = ?').bind(id))); return json({ ok: true }); }
   if (!a) return json({ browse: 1 });
   throw new No(404, 'Nothing here');
 }

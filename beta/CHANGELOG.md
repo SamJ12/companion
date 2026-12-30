@@ -8,6 +8,16 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.52.0 · Makers
+- Browse, accounts without accounts: pick a name and share. No email, no password, the phone's key is the account. A recovery code (shown once, only its fingerprint is kept) brings it back on another phone; a new code replaces the old one.
+- Everyone can share now. Somebody's first character waits until Sam says yes (Browse > You, "Waiting for your OK"), the next ones go online by themselves. 20 characters and 400 MB each. Names can't look like somebody else's.
+- "by ..." opens the maker's page: since when, characters, downloads, rating, tips.
+- Tips: the maker's own page, or Phantom with amount and address filled in (Solana Pay link). The app never touches money.
+- Report on every character; Sam sees it under You and can take anything down.
+- Voices: a downloaded character speaks with her own voice service and voice if the phone has a key for it. If not, the app says which key it takes, and she gets her voice as soon as there is one.
+- Tested with three phones against a server on the same computer. Phantom itself was not opened.
+- Code: beta/browse.js, start.js (`voiceKey`, `revoice`), cloud/browse/worker.js, tables `makers` (wallet, trusted, spare_hash) and `reports`. Branch: beta-v6.52.0-makers. To go back: V6.51.5.
+
 ## V6.51.5 · First Owner
 - Browse: whoever puts a model online first owns it there, also after taking it down. Nobody else can upload the same file; the owner can put it back. Only the fingerprint and the owner are kept, the model is deleted as before.
 - Code: cloud/browse/worker.js (`free`), table `prints`. Branch: beta-v6.51.5-first-owner. To go back: V6.51.4.

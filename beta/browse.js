@@ -35,7 +35,8 @@ export function pack(x, { get, body, pieces = 0, jiggles = false } = {}) {
 async function unpack(c, blob) {   // a downloaded character becomes one of yours
   const D = door(), p = c.profile || {}, id = 'u' + Date.now();
   D.set('charprof_' + id, { name: c.name, tagline: p.tagline || c.about || 'From Browse', persona: p.persona || 'Warm, curious and expressive.', style: p.style || 'Natural, friendly, short sentences.', backstory: p.backstory || '', adult: !!c.adult, spice: p.spice || [], hello: p.hello?.length ? p.hello : [`[happy] Hey, I'm ${c.name}. Talk to me.`] });
-  const { engine, ...v } = p.voice || {}, all = D.get('charvoice2', {}); all[id] = { ...D.voice(), ...v }; D.set('charvoice2', all);   // his own voice service stays; hers only says which voice
+  const { engine, ...v } = p.voice || {}, all = D.get('charvoice2', {}), can = SERVICE[engine] && D.voiceKey(engine); all[id] = { ...D.voice(), ...v, ...(can ? { engine } : {}) }; D.set('charvoice2', all);   // her own voice, if this phone has a key for that service
+  if (SERVICE[engine] && !can) { const w = read('cmp_browse_voice', {}); w[id] = engine; write('cmp_browse_voice', w); }   // otherwise as soon as there is one: see voiced()
   for (const [k, t] of Object.entries(p.jiggle || {})) if (JIG.includes(k)) D.set(k + '_' + id, t);
   if (p.off) D.set('ward_' + id, p.off); if (p.body) write('bodyshape_' + id, p.body);
   try { await D.add(id, c.name, `${c.name}.${c.model.split('.').pop()}`, blob); } catch (e) { D.set('charprof_' + id, null); throw Error('There isn\'t enough space on this phone.'); }
@@ -60,11 +61,13 @@ const CSS = `#brw{position:fixed;inset:0;z-index:60;background:#0a0a0b;color:#ff
 #brw .st{display:flex;margin:-10px -9px -10px 0}#brw .st button{width:40px;height:44px;display:grid;place-items:center;color:#4a4a50}#brw .st .on{color:#fff}
 #brw .li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--l)}#brw .li .g{width:56px;height:70px;border-radius:12px;flex:none}#brw .li>span.x{flex:1;min-width:0}
 #brw .ch{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#brw .ch button{min-height:44px;padding:0 16px;border-radius:22px;background:#1f1f23;font-size:15px}#brw .ch [aria-pressed=true]{background:#fff;color:#0a0a0b;font-weight:600}#brw .ck{display:flex;gap:12px;align-items:center;min-height:52px;margin:16px 0}#brw .ck input{width:22px;height:22px;accent-color:#fff;flex:none}
+#brw .by{display:inline-flex;align-items:center;min-height:36px;color:var(--d);pointer-events:auto}#brw .by svg{width:16px;height:16px;margin-left:2px}#brw .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0}#brw .nums b{display:block;font-size:24px;font-weight:600}#brw .ask .ch button{background:#2b2b30}#brw .ask .ch [aria-pressed=true]{background:#fff}
 #brw .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#brw .three .g{aspect-ratio:4/5;border-radius:14px}
 #brw .ask{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}#brw .ask>div{width:100%;max-width:560px;padding:28px 20px calc(var(--sb) + 24px);border-radius:26px 26px 0 0;background:#19191b}#brw .ask h3{font-size:21px}#brw .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
 #brw .say{position:absolute;z-index:6;left:50%;bottom:calc(var(--sb) + 28px);transform:translateX(-50%);padding:12px 18px;border-radius:22px;background:#303035;font-size:14px;width:max-content;max-width:88%}
 @media (prefers-reduced-motion:reduce){#brw,#brw *{transition:none!important}}`;
-let root = null, view = null, open = false, rests = false, restT = 0, sayT = 0, list = null, wrong = '', how = 'top', q = null, now = { v: 'home' }, past = [], cur = null, load = null, me = null, code = '', draft = null, turn = 0;
+const SERVICE = { eleven: 'ElevenLabs', openai: 'OpenAI', deepgram: 'Deepgram', google: 'Google', fish: 'Fish Audio' };
+let root = null, view = null, open = false, rests = false, restT = 0, sayT = 0, list = null, wrong = '', how = 'top', q = null, now = { v: 'home' }, past = [], cur = null, load = null, me = null, known = false, him = null, draft = null, turn = 0;
 const $ = s => root.querySelector(s), got = () => read('cmp_browse_got', {}), sent = () => read('cmp_browse_sent', {}), here = id => { const s = sent(), l = [got()[id], ...Object.keys(s).filter(k => s[k] === id)].find(k => k && door().has(k)); return l || null; };   // on this phone: downloaded, or shared from here
 const clock = () => { const t = ++turn; return () => t === turn && open; };   // an answer that comes after you have moved on is ignored
 function build() {
@@ -73,32 +76,41 @@ function build() {
   root.addEventListener('click', tap); root.addEventListener('input', typed); root.addEventListener('load', e => e.target.tagName === 'IMG' && e.target.classList.add('in'), true);
   addEventListener('keydown', e => { if (!open || e.key !== 'Escape') return; e.stopPropagation(); if (!$('.ask').hidden) $('.ask').hidden = true; else back(); }, true);
 }
-const say = t => { const e = $('.say'); e.textContent = t; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { e.hidden = true; }, 3200); }, tell = t => open ? say(t) : door().say(t);
+const say = t => { const e = $('.say'); e.textContent = t; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(() => { e.hidden = true; }, Math.max(3200, t.length * 75)); }, tell = t => open ? say(t) : door().say(t);
 const pic = (c, n = 0) => { const s = c.shots?.[n] || c.shots?.[0]; return s ? `<img src="${esc(file(c, s))}" alt="" decoding="async">` : ''; };
 const facts = c => `<span class="m">${ic('star', 't f')}<span>${c.ratings ? c.rating.toFixed(1) : 'New'}</span>${ic('down', 't')}<span>${nf(c.downloads)}</span></span>`;
 const head = (t, right = '<span class="i"></span>') => `<div class="h"><button type="button" class="i" data-back aria-label="Back">${ic('back')}</button><b>${t}</b>${right}</div>`;
-const cards = () => { const l = sorted(list || [], how, q || ''); return l.map(c => `<button type="button" class="it" data-c="${esc(c.id)}"><span class="g">${pic(c)}</span><b data-noi18n>${esc(c.name)}</b><span class="s d" data-noi18n>by ${esc(c.maker.name)}</span>${facts(c)}</button>`).join('') || (list?.length ? '<p class="d">Nothing found.</p>' : ''); };
+const tile = c => `<button type="button" class="it" data-c="${esc(c.id)}"><span class="g">${pic(c)}</span><b data-noi18n>${esc(c.name)}</b><span class="s d" data-noi18n>by ${esc(c.maker.name)}</span>${facts(c)}</button>`;
+const cards = () => { const l = sorted(list || [], how, q || ''); return l.map(tile).join('') || (list?.length ? '<p class="d">Nothing found.</p>' : ''); };
 const button = c => { const l = load?.id === c.id; return `<button type="button" class="b" data-get style="--p:${l ? load.p : 0}"><i></i><span>${l ? Math.round(load.p * 100) + '%' : here(c.id) ? 'Talk to ' + esc(c.name) : 'Download'}</span></button>`; };
 const V = {
   home() {
     const f = list && sorted(list, 'top')[0];
     return head('Browse', `<button type="button" class="i" data-you aria-label="Your account">${ic('me')}</button>`) + (!list ? `<div class="p" style="padding-top:30vh;text-align:center"><p class="d">${wrong ? esc(wrong) : 'One moment…'}</p>${wrong && server() ? '<button type="button" class="w" data-again style="text-align:center;color:#fff">Try again</button>' : ''}</div>`
-      : !f ? `<div class="p" style="padding-top:26vh;text-align:center"><h2>Nobody here yet</h2><p class="d" style="margin-top:6px">${me ? 'Share your first character.' : 'New characters will show up here.'}</p>${me ? '<button type="button" class="b" data-you style="margin-top:26px">Share a character</button>' : ''}</div>`
+      : !f ? `<div class="p" style="padding-top:26vh;text-align:center"><h2>Nobody here yet</h2><p class="d" style="margin-top:6px">Be the first to share a character.</p><button type="button" class="b" data-you style="margin-top:26px">Share a character</button></div>`
       : `<button type="button" class="g big" data-c="${esc(f.id)}">${pic(f)}<span class="o"><span class="n" data-noi18n>${esc(f.name)}</span><span class="d" data-noi18n>by ${esc(f.maker.name)}</span>${facts(f)}</span></button><div class="tabs">${[['top', 'Top rated'], ['new', 'New'], ['popular', 'Popular']].map(([k, t]) => `<button type="button" data-how="${k}" aria-pressed="${how === k}">${t}</button>`).join('')}<button type="button" class="i" data-find aria-label="Search">${ic('find')}</button></div>${q !== null ? `<div class="p" style="padding-bottom:20px"><input class="e" id="brw-q" type="search" placeholder="Name, maker or topic" aria-label="Search" autocomplete="off" value="${esc(q)}"></div>` : ''}<div class="grid">${cards()}</div>`);
   },
   one() {
-    const c = cur, own = me && c.maker.id === me.id, local = here(c.id), mine = read('cmp_browse_stars', {})[c.id] || 0, row = (a, b, x = '') => b ? `<div class="r"><span>${a}</span><span ${x}>${b}</span></div>` : '';
-    return `<div class="g big"><div class="roll">${(c.shots || []).map((_, n) => `<span>${pic(c, n)}</span>`).join('')}</div><button type="button" class="i" data-back aria-label="Back" style="position:absolute;z-index:2;left:10px;top:calc(var(--st) + 8px);background:rgba(10,10,11,.4)">${ic('back')}</button><span class="o"><span class="n" data-noi18n>${esc(c.name)}</span><span class="d" data-noi18n>by ${esc(c.maker.name)}</span>${c.shots?.length > 1 ? `<span class="dots">${c.shots.map((_, n) => `<i class="${n ? '' : 'on'}"></i>`).join('')}</span>` : ''}</span></div>
-      <div class="p"><p data-noi18n style="margin:12px 0 20px;overflow-wrap:anywhere">${esc(c.about)}</p>${button(c)}<div style="margin-top:22px">${row('Rating', c.ratings ? `${c.rating.toFixed(1)} of 5 · ${nf(c.ratings)}` : 'None yet')}${row('Downloads', String(nf(c.downloads)))}${row('Size', mb(c.bytes))}${row('Comes with', esc((c.has || []).join(', ')))}${row('Topics', esc((c.topics || []).join(', ')))}${row('Model from', esc(c.from), 'data-noi18n')}${c.adult ? row('For adults', '18+') : ''}${local && !own ? `<div class="r" style="align-items:center"><span>Your rating</span><span class="st">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" class="${mine >= n ? 'on' : ''}" aria-label="${n} of 5">${ic('star', 'f')}</button>`).join('')}</span></div>` : ''}</div>
-      <div class="r" style="padding:2px 0">${own ? `<button type="button" class="w" data-off="${esc(c.id)}">Take down</button>` : '<span></span>'}${own ? '<span></span>' : c.maker.tip ? `<a class="w" href="${esc(c.maker.tip)}" target="_blank" rel="noopener noreferrer" style="color:#fff;display:flex;align-items:center;text-decoration:none">Tip ${esc(c.maker.name)}</a>` : '<button type="button" class="w" data-notip style="color:#fff">Tip the maker</button>'}</div></div>`;
+    const c = cur, own = me && c.maker.id === me.id, judge = me?.dev && c.waiting && !own, tips = c.maker.tip || c.maker.wallet, local = here(c.id), mine = read('cmp_browse_stars', {})[c.id] || 0, row = (a, b, x = '') => b ? `<div class="r"><span>${a}</span><span ${x}>${b}</span></div>` : '';
+    return `<div class="g big"><div class="roll">${(c.shots || []).map((_, n) => `<span>${pic(c, n)}</span>`).join('')}</div><button type="button" class="i" data-back aria-label="Back" style="position:absolute;z-index:2;left:10px;top:calc(var(--st) + 8px);background:rgba(10,10,11,.4)">${ic('back')}</button><span class="o"><span class="n" data-noi18n>${esc(c.name)}</span><button type="button" class="by" data-who="${esc(c.maker.id)}" data-noi18n>by ${esc(c.maker.name)}${ic('go')}</button>${c.shots?.length > 1 ? `<span class="dots">${c.shots.map((_, n) => `<i class="${n ? '' : 'on'}"></i>`).join('')}</span>` : ''}</span></div>
+      <div class="p"><p data-noi18n style="margin:12px 0 20px;overflow-wrap:anywhere">${esc(c.about)}</p>${judge ? `<div class="two" style="margin:0"><button type="button" class="b q" data-off="${esc(c.id)}">Decline</button><button type="button" class="b" data-ok="${esc(c.id)}">Put online</button></div>` : c.waiting ? '<p class="d s">Your first character gets a quick check before everybody sees her.</p>' : button(c)}<div style="margin-top:22px">${row('Rating', c.ratings ? `${c.rating.toFixed(1)} of 5 · ${nf(c.ratings)}` : 'None yet')}${row('Downloads', String(nf(c.downloads)))}${row('Size', mb(c.bytes))}${row('Comes with', esc((c.has || []).join(', ')))}${row('Voice', SERVICE[c.profile?.voice?.engine] || '')}${row('Topics', esc((c.topics || []).join(', ')))}${row('Model from', esc(c.from), 'data-noi18n')}${c.adult ? row('For adults', '18+') : ''}${local && !own ? `<div class="r" style="align-items:center"><span>Your rating</span><span class="st">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" class="${mine >= n ? 'on' : ''}" aria-label="${n} of 5">${ic('star', 'f')}</button>`).join('')}</span></div>` : ''}</div>
+      <div class="r" style="padding:2px 0">${own || me?.dev && !judge ? `<button type="button" class="w" data-off="${esc(c.id)}">Take down</button>` : judge ? '<span></span>' : '<button type="button" class="w" data-report>Report</button>'}${own || c.waiting ? '<span></span>' : `<button type="button" class="w" ${tips ? 'data-tip' : 'data-notip'} style="color:#fff">Tip ${esc(c.maker.name)}</button>`}</div></div>`;
+  },
+  who() {   // somebody's page: only what they put online themselves
+    const m = him, l = m.characters, n = l ? l.reduce((a, c) => a + c.ratings, 0) : 0, st = (a, b) => `<div><b>${a}</b><span class="d s">${b}</span></div>`;
+    return head('') + `<div class="p" style="padding-bottom:26px"><h2 class="n" data-noi18n>${esc(m.name)}</h2><p class="d">${m.since ? 'In Browse since ' + esc(new Date(m.since * 1000).toLocaleDateString(document.documentElement.lang || undefined, { month: 'long', year: 'numeric' })) : '&nbsp;'}</p>
+      ${l ? `<div class="nums">${st(l.length, l.length === 1 ? 'character' : 'characters')}${st(nf(l.reduce((a, c) => a + c.downloads, 0)), 'downloads')}${st(n ? (l.reduce((a, c) => a + c.rating * c.ratings, 0) / n).toFixed(1) : '–', 'rating')}</div>${m.id !== me?.id && (m.tip || m.wallet) ? `<button type="button" class="b q" data-tip>Tip ${esc(m.name)}</button>` : ''}` : ''}</div><div class="grid">${(l || []).map(tile).join('')}</div>`;
   },
   you() {
-    if (!me) return head('You') + `<div class="p" style="padding-top:16vh;text-align:center"><h2>Uploading isn't open yet</h2><p class="d" style="margin:8px 0 30px">You can browse and download everything.</p>${code ? `<p class="d s">Code of this phone</p><p style="font-size:26px;font-weight:600;letter-spacing:.1em;margin-top:4px;user-select:text;-webkit-user-select:text" translate="no" data-noi18n>${esc(code.slice(0, 4))} ${esc(code.slice(4))}</p><button type="button" class="w" data-you2 style="margin-top:12px;color:#fff">Check again</button>` : `<p class="d s">${esc(wrong || 'One moment…')}</p>`}</div>`;
-    const s = sent(), mine = new Set(Object.values(got())), free = door().all().filter(c => !mine.has(c.id) && !me.characters.some(x => x.id === s[c.id]));
-    return head('You') + `<div class="p"><label class="t" for="brw-n">Your name</label><input class="e" id="brw-n" maxlength="24" value="${esc(me.name)}"><label class="t" for="brw-t">Your tip page</label><input class="e" id="brw-t" maxlength="200" inputmode="url" autocapitalize="off" placeholder="buymeacoffee.com/you" value="${esc(me.tip)}"><button type="button" class="w" data-keep hidden style="color:#fff">Save</button>
-      <h3 style="margin:34px 0 12px">Online</h3>${me.characters.map(c => `<div class="li"><button type="button" class="g" data-c="${esc(c.id)}" aria-label="Open ${esc(c.name)}">${pic(c)}</button><span class="x"><b data-noi18n>${esc(c.name)}</b>${facts(c)}</span><button type="button" class="w s" data-off="${esc(c.id)}">Take down</button></div>`).join('') || '<p class="d s">Nothing online yet.</p>'}
-      <h3 style="margin:34px 0 12px">On this phone</h3>${free.map(c => `<div class="li"><span class="g">${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ''}</span><span class="x"><b data-noi18n>${esc(c.name)}</b></span><button type="button" class="w" data-share="${esc(c.id)}" style="color:#fff;font-weight:600">Share</button></div>`).join('') || '<p class="d s">Nothing else to share yet.</p>'}
-      <button type="button" class="b q" data-new style="margin-top:26px">New character</button><p class="d s" style="text-align:center;margin-top:18px">${mb(me.used)} of ${Math.round(me.room / 1073741824)} GB used</p></div>`;
+    if (!me) return head('You') + (known ? `<div class="p" style="padding-top:9vh"><h2 class="n" style="font-size:32px">Share your characters</h2><p class="d" style="margin:8px 0 26px">Pick a name. That's all: no email, no password. This phone is your account.</p><label class="t" for="brw-j">Your name</label><input class="e" id="brw-j" maxlength="24" autocomplete="off"><button type="button" class="b" data-join style="margin-top:26px">Start</button><button type="button" class="w" data-rec style="display:block;margin:14px auto 0;color:#fff">I have a recovery code</button></div>` : `<div class="p" style="padding-top:30vh;text-align:center"><p class="d">${esc(wrong || 'One moment…')}</p></div>`);
+    const s = sent(), mine = new Set(Object.values(got())), free = door().all().filter(c => !mine.has(c.id) && !me.characters.some(x => x.id === s[c.id])), h = t => `<h3 style="margin:34px 0 12px">${t}</h3>`;
+    const li = (c, right, under = facts(c)) => `<div class="li"><button type="button" class="g" data-c="${esc(c.id)}" aria-label="Open ${esc(c.name)}">${pic(c)}</button><span class="x"><b data-noi18n>${esc(c.name)}</b>${under}</span>${right}</div>`;
+    return head('You') + `<div class="p">${me.waiting?.length ? h('Waiting for your OK') + me.waiting.map(c => li(c, `<button type="button" class="w s" data-c="${esc(c.id)}" style="color:#fff;font-weight:600">Look</button>`, `<span class="m" data-noi18n>by ${esc(c.maker.name)}</span>`)).join('') : ''}${me.reports?.length ? h('Reported') + me.reports.map(x => `<div class="li"><span class="x"><b data-noi18n>${esc(x.name)}</b><span class="m">${x.n}× ${esc(x.why)}</span></span><button type="button" class="w s" data-c="${esc(x.id)}" style="color:#fff">Look</button><button type="button" class="w s" data-fine="${esc(x.id)}">It's fine</button></div>`).join('') : ''}
+      <label class="t" for="brw-n">Your name</label><input class="e" id="brw-n" maxlength="24" value="${esc(me.name)}"><label class="t" for="brw-t">Tips: your page</label><input class="e" id="brw-t" maxlength="200" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="buymeacoffee.com/you" value="${esc(me.tip)}"><label class="t" for="brw-w">Tips: your Solana address from Phantom</label><input class="e" id="brw-w" maxlength="60" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Phantom, Receive, Solana, Copy" value="${esc(me.wallet)}" style="font-size:15px"><button type="button" class="w" data-keep hidden style="color:#fff;font-weight:600">Save</button>
+      <div class="r" style="align-items:center;margin-top:26px;border-bottom:1px solid var(--l)"><span style="flex:1!important;color:#fff">Recovery code<span class="d s" style="display:block">${me.spare ? 'You have one. A new one replaces it.' : 'Without it, a lost phone means a lost account.'}</span></span><button type="button" class="w" data-spare style="color:#fff;font-weight:600">${me.spare ? 'New one' : 'Get it'}</button></div>
+      ${h('Online')}${me.characters.map(c => li(c, `<button type="button" class="w s" data-off="${esc(c.id)}">Take down</button>`, c.waiting ? '<span class="m">Waiting for a first check</span>' : facts(c))).join('') || '<p class="d s">Nothing online yet.</p>'}
+      ${h('On this phone')}${free.map(c => `<div class="li"><span class="g">${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ''}</span><span class="x"><b data-noi18n>${esc(c.name)}</b></span><button type="button" class="w" data-share="${esc(c.id)}" style="color:#fff;font-weight:600">Share</button></div>`).join('') || '<p class="d s">Nothing else to share yet.</p>'}
+      <button type="button" class="b q" data-new style="margin-top:26px">New character</button><button type="button" class="w" data-who="${esc(me.id)}" style="display:block;margin:12px auto 0;color:#fff">See my page</button>${me.dev ? `<p class="d s" style="text-align:center;margin-top:10px">${mb(me.used)} of ${Math.round(me.room / 1073741824)} GB used</p>` : ''}</div>`;
   },
   share() {
     const d = draft, full = d.shots.length === 3;
@@ -111,10 +123,10 @@ const V = {
 function draw(y = 0) { view.innerHTML = V[now.v](); view.scrollTop = y; for (const i of view.querySelectorAll('img')) if (i.complete && i.naturalWidth) i.classList.add('in');
   const r = view.querySelector('.roll'); if (r) { let was = 0; r.addEventListener('scroll', () => { const n = Math.round(r.scrollLeft / Math.max(1, wide)); if (n !== was) { was = n; view.querySelectorAll('.dots i').forEach((e, i) => e.classList.toggle('on', i === n)); } }, { passive: true }); } }
 let wide = 390;
-const stay = () => draw(view.scrollTop), go = v => { now.y = view.scrollTop; past.push({ ...now, cur }); now = { v }; draw(); };
+const stay = () => draw(view.scrollTop), go = v => { now.y = view.scrollTop; past.push({ ...now, cur, him }); now = { v }; draw(); };
 function back() {
   if (draft?.busy) return say('Let the upload finish first.'); if (now.v === 'share') drop();
-  const p = past.pop(); if (!p) return hide(); turn++; now = { v: p.v }; cur = p.cur; draw(p.y || 0);
+  const p = past.pop(); if (!p) return hide(); turn++; now = { v: p.v }; cur = p.cur; him = p.him; draw(p.y || 0);
 }
 const drop = () => { for (const s of draft?.shots || []) URL.revokeObjectURL(s.url); draft = null; };
 
@@ -134,41 +146,65 @@ export function hide() {
 /* ---------- from and to the server ---------- */
 async function refresh() { try { const l = await ask('GET', '/list'); list = l; wrong = ''; } catch (e) { if (!list) wrong = e.message; } if (open && now.v === 'home' && !(q && document.activeElement?.id === 'brw-q')) stay(); }
 async function who() {
-  if (!server()) return; try { me = await ask('GET', '/me', { me: true }); code = ''; write('cmp_browse_me', me.id); }
-  catch (e) { if (e.status === 403) { me = null; write('cmp_browse_me', null); try { const p = await ask('POST', '/pair', { me: true }); code = p.code; } catch { } } else if (!me) wrong = e.message; }
+  if (!server()) return; try { me = await ask('GET', '/me', { me: true }); known = true; write('cmp_browse_me', me.id); }
+  catch (e) { if (e.status === 403) { me = null; known = true; write('cmp_browse_me', null); } else if (!me) wrong = e.message; }
   if (open && (now.v === 'you' && document.activeElement?.tagName !== 'INPUT' || now.v === 'home' && list && !list.length)) stay();
 }
 async function look(id) {
-  const c = list?.find(x => x.id === id) || me?.characters.find(x => x.id === id); if (!c) return; go_(c); const t = clock();
+  const c = list?.find(x => x.id === id) || me?.characters.find(x => x.id === id) || me?.waiting?.find(x => x.id === id) || him?.characters?.find(x => x.id === id); if (!c) return; go_(c); if (c.waiting) return; const t = clock();
   try { const f = await ask('GET', '/c/' + id); if (t() && now.v === 'one' && cur?.id === id) { cur = f; const y = view.scrollTop, s = view.querySelector('.roll')?.scrollLeft || 0; if (!s) draw(y); } } catch (e) { if (t()) { say(e.message); if (e.status === 404) { list = list?.filter(x => x.id !== id) || null; back(); } } }
 }
-const go_ = c => { now.y = view.scrollTop; past.push({ ...now, cur }); cur = c; now = { v: 'one' }; draw(); };
+const go_ = c => { now.y = view.scrollTop; past.push({ ...now, cur, him }); cur = c; now = { v: 'one' }; draw(); };
 async function fetchHer() {
   const c = cur, local = here(c.id);
   if (local) {   // V6.51.3: a big model takes a while on a phone, so the app's own loading screen stands there meanwhile
-    const D = door(); let ok = true; if (D.now() !== local || D.loaded() !== local) { D.veil(local, true); hide(); D.sheet('home'); try { ok = await D.go(local); } catch (e) { console.warn('Browse, loading her', e); ok = false; } finally { setTimeout(() => D.veil(local, false), 250); } } else { hide(); D.sheet('home'); }
+    const D = door(); let ok = true; voiced(local); if (D.now() !== local || D.loaded() !== local) { D.veil(local, true); hide(); D.sheet('home'); try { ok = await D.go(local); } catch (e) { console.warn('Browse, loading her', e); ok = false; } finally { setTimeout(() => D.veil(local, false), 250); } } else { hide(); D.sheet('home'); }
     if (ok) D.greet(); else D.say(`${c.name} didn't load. Close other apps and tap her in Characters.`); return;
   }
   if (load) return say('One download at a time.'); load = { id: c.id, p: 0 }; let last = 0; const paint = () => { const b = open && now.v === 'one' && cur?.id === c.id && view.querySelector('[data-get]'); if (b) { b.style.setProperty('--p', load.p); b.lastElementChild.textContent = Math.round(load.p * 100) + '%'; } }; paint();
   try {
     const f = c.profile ? c : await ask('GET', '/c/' + c.id), blob = await download(f, f.model, f.bytes, p => { load.p = p; const t = performance.now(); if (t - last > 90) { last = t; paint(); } });
-    const id = await unpack(f, blob), g = got(); g[c.id] = id; write('cmp_browse_got', g); load = null; tell(`${c.name} is in your characters.`);
+    const id = await unpack(f, blob), g = got(); g[c.id] = id; write('cmp_browse_got', g); load = null; const e = read('cmp_browse_voice', {})[id]; tell(e ? `${c.name} is in your characters. Her real voice needs a ${SERVICE[e]} key: Settings, Voice.` : `${c.name} is in your characters.`);
     try { await ask('POST', `/c/${c.id}/got`, { me: true }); for (const x of [c, list?.find(x => x.id === c.id)]) if (x) x.downloads++; } catch { }
   } catch (e) { load = null; tell(e.message); }
   if (open && now.v === 'one' && cur?.id === c.id) stay();
 }
+// She was made with a voice service this phone had no key for. If it has one now, she gets her voice.
+function voiced(id) { const w = read('cmp_browse_voice', {}), e = w[id], D = door(); if (!e || !D.voiceKey(e)) return; const all = D.get('charvoice2', {}); all[id] = { ...all[id], engine: e }; D.set('charvoice2', all); delete w[id]; write('cmp_browse_voice', w); if (D.now() === id) D.revoice(); }
 async function star(n) {
   const c = cur; try { const send_ = () => ask('POST', `/c/${c.id}/rate`, { data: { stars: n }, me: true }); let r; try { r = await send_(); } catch (e) { if (e.status !== 403) throw e; await ask('POST', `/c/${c.id}/got`, { me: true }); r = await send_(); }
     const s = read('cmp_browse_stars', {}); s[c.id] = n; write('cmp_browse_stars', s); for (const x of [c, cur?.id === c.id && cur, list?.find(x => x.id === c.id)]) if (x) Object.assign(x, r); if (open && now.v === 'one' && cur?.id === c.id) stay(); } catch (e) { say(e.message); }
 }
 function takeDown(id) {
-  const c = me.characters.find(x => x.id === id); if (!c) return; const a = $('.ask');
+  const c = [...me.characters, ...(me.waiting || []), ...(list || [])].find(x => x.id === id); if (!c) return; const a = $('.ask');
   a.innerHTML = `<div><h3 data-noi18n>Take ${esc(c.name)} down?</h3><p class="d" style="margin-top:4px">She is deleted from Browse. People who already have her keep her, and she stays on your phone.</p><div class="two"><button type="button" class="b q" data-no>Cancel</button><button type="button" class="b" data-yes="${esc(id)}">Take down</button></div></div>`; a.hidden = false;
 }
 async function gone(id) {
   $('.ask').hidden = true; try { await ask('DELETE', '/c/' + id, { me: true }); } catch (e) { return say(e.message); }
-  const s = sent(); for (const k in s) if (s[k] === id) delete s[k]; write('cmp_browse_sent', s); me.characters = me.characters.filter(x => x.id !== id); list = list?.filter(x => x.id !== id) || null; past = past.filter(p => p.cur?.id !== id || p.v !== 'one'); if (now.v === 'one') back(); else stay(); say('She is offline.');
+  const s = sent(); for (const k in s) if (s[k] === id) delete s[k]; write('cmp_browse_sent', s); me.characters = me.characters.filter(x => x.id !== id); if (me.waiting) me.waiting = me.waiting.filter(x => x.id !== id); if (me.reports) me.reports = me.reports.filter(x => x.id !== id); list = list?.filter(x => x.id !== id) || null; past = past.filter(p => p.cur?.id !== id || p.v !== 'one'); if (now.v === 'one') back(); else stay(); say('She is offline.');
 }
+
+/* ---------- people ---------- */
+async function person(id) {
+  const c = cur?.maker?.id === id ? cur.maker : { id, name: me?.id === id ? me.name : '' }; now.y = view.scrollTop; past.push({ ...now, cur, him }); him = { ...c, characters: null }; now = { v: 'who' }; draw(); const t = clock();
+  try { const m = await ask('GET', '/m/' + encodeURIComponent(id)); if (t() && now.v === 'who') { him = m; draw(); } } catch (e) { if (t()) say(e.message); }
+}
+const panel = h => { $('.say').hidden = true; const a = $('.ask'); a.innerHTML = `<div>${h}</div>`; a.hidden = false; }, shut = () => { $('.ask').hidden = true; };
+// Tips go straight from one person to the other: the maker's own page, or Phantom with everything filled in (Solana Pay). The app never touches money.
+export const sol = (wallet, amount, name) => { const n = String(amount).replace(',', '.').trim(); return /^\d{1,4}(\.\d{1,9})?$/.test(n) && +n > 0 ? `solana:${wallet}?amount=${n.replace(/^0+(?=\d)/, '')}&label=${encodeURIComponent(name)}&message=${encodeURIComponent('Tip from Browse')}` : ''; };
+let coins = '0.05';
+function tip() {
+  const m = now.v === 'who' ? him : cur.maker; panel(`<h3 data-noi18n>Tip ${esc(m.name)}</h3><p class="d" style="margin-top:4px">It goes straight to them.</p>${m.wallet ? `<div class="ch" style="margin-top:18px">${['0.01', '0.05', '0.1'].map(n => `<button type="button" data-sol="${n}" aria-pressed="${n === coins}">${n} SOL</button>`).join('')}</div><label class="t" for="brw-s" style="margin-top:14px">Or your own amount in SOL</label><input class="e" id="brw-s" inputmode="decimal" maxlength="12" value="${esc(coins)}"><button type="button" class="b" data-phantom style="margin-top:20px">Open Phantom</button><button type="button" class="w" data-copy style="display:block;margin:6px auto 0">Copy the address</button>` : ''}${m.tip ? `<a class="b ${m.wallet ? 'q' : ''}" href="${esc(m.tip)}" target="_blank" rel="noopener noreferrer" style="margin-top:${m.wallet ? 6 : 20}px;line-height:54px;text-decoration:none" data-noi18n>${esc(m.tip.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 34))}</a>` : ''}`);
+}
+const copy = async (t, done) => { try { await navigator.clipboard.writeText(t); say(done); } catch { say('Copying didn\'t work. Hold your finger on it instead.'); } };
+async function join() { const n = $('#brw-j').value; try { await ask('POST', '/join', { me: true, data: { name: n } }); await who(); stay(); spare(true); } catch (e) { say(e.message); } }
+async function spare(first) {
+  try {
+    const { code } = await ask('POST', '/spare', { me: true }); me.spare = true; if (now.v === 'you') stay();
+    panel(`<h3>${first ? 'Welcome. ' : ''}Your recovery code</h3><p class="d" style="margin-top:4px">Lost phone, new phone, or Safari forgot you: this code brings your account back. Keep it somewhere safe and don't show it to anyone. You see it only now.</p><p translate="no" data-noi18n style="margin:20px 0;font-size:21px;font-weight:600;letter-spacing:.06em;line-height:1.5;user-select:text;-webkit-user-select:text">${esc(code.match(/.{4}/g).join(' '))}</p><div class="two" style="margin-top:0"><button type="button" class="b q" data-no>Done</button><button type="button" class="b" data-take="${esc(code)}">Copy</button></div>`);
+  } catch (e) { say(e.message); }
+}
+async function recover() { try { const m = await ask('POST', '/recover', { me: true, data: { code: $('#brw-r').value } }); shut(); await who(); stay(); say(`Welcome back, ${m.name}.`); } catch (e) { say(e.message); } }
 
 /* ---------- sharing ---------- */
 const print = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join('');   // the fingerprint of her model: the same file goes online only once
@@ -196,19 +232,24 @@ async function put() {
   try {
     ({ id } = await ask('POST', '/up', { me: true, data: { name: d.name, about: d.about, topics: d.topics, from: d.from, adult: d.adult, allowed: true, print: await print(d.blob), bytes: d.blob.size, ext: d.ext, profile: d.pack } }));
     await send(`/up/${id}/model`, d.blob, p => at(p * .94)); for (let n = 0; n < d.shots.length; n++) { await send(`/up/${id}/shot/${n}`, d.shots[n].blob); at(.95 + n * .02); }
-    const c = await ask('POST', `/up/${id}/online`, { me: true }), s = sent(); s[d.id] = id; write('cmp_browse_sent', s); (list ||= []).unshift(c); me?.characters.unshift(c); if (me) me.used += c.bytes;
-    d.busy = false; drop(); past = [{ v: 'home', y: 0 }]; cur = c; now = { v: 'one' }; draw(); say(`${c.name} is online.`);
+    const c = await ask('POST', `/up/${id}/online`, { me: true }), s = sent(); s[d.id] = id; write('cmp_browse_sent', s); if (!c.waiting) (list ||= []).unshift(c); me?.characters.unshift(c); if (me?.dev) me.used += c.bytes;
+    d.busy = false; drop(); past = [{ v: 'home', y: 0 }]; cur = c; now = { v: 'one' }; draw(); say(c.waiting ? `${c.name} is uploaded. She goes online after a quick check.` : `${c.name} is online.`);
   } catch (e) { d.busy = false; if (id) ask('DELETE', '/c/' + id, { me: true }).catch(() => { }); if (open && draft === d) { stay(); say(e.message); } }
 }
 
 /* ---------- touch ---------- */
-function typed(e) { if (e.target.id === 'brw-q') { q = e.target.value; view.querySelector('.grid').innerHTML = cards(); } else if (e.target.id === 'brw-n' || e.target.id === 'brw-t') view.querySelector('[data-keep]').hidden = false; }
+function typed(e) { if (e.target.id === 'brw-q') { q = e.target.value; view.querySelector('.grid').innerHTML = cards(); } else if (e.target.id === 'brw-s') { coins = e.target.value; for (const b of root.querySelectorAll('[data-sol]')) b.setAttribute('aria-pressed', b.dataset.sol === coins); } else if (['brw-n', 'brw-t', 'brw-w'].includes(e.target.id)) view.querySelector('[data-keep]').hidden = false; }
 function tap(e) {
   if (e.target === $('.ask')) return void ($('.ask').hidden = true); const b = e.target.closest('button'); if (!b || b.disabled) return; const x = b.dataset, h = k => k in x;
   if (h('back')) back(); else if (h('c')) look(x.c); else if (h('get')) fetchHer(); else if (h('how')) { how = x.how; stay(); } else if (h('find')) { q = q === null ? '' : null; stay(); if (q !== null) $('#brw-q').focus(); }
-  else if (h('again')) { wrong = ''; stay(); refresh(); who(); } else if (h('you')) { go('you'); who(); } else if (h('you2')) who().then(() => !me && say('Not linked yet.')); else if (h('star')) star(+x.star); else if (h('notip')) say('This maker has no tip page yet.');
+  else if (h('again')) { wrong = ''; stay(); refresh(); who(); } else if (h('you')) { go('you'); who(); } else if (h('who')) person(x.who); else if (h('tip')) tip(); else if (h('sol')) { coins = x.sol; tip(); } else if (h('phantom')) { const u = sol((now.v === 'who' ? him : cur.maker).wallet, $('#brw-s').value, 'Browse'); if (!u) say('That amount doesn\'t work.'); else location.href = u; }
+  else if (h('copy')) copy((now.v === 'who' ? him : cur.maker).wallet, 'Address copied.'); else if (h('take')) copy(x.take, 'Code copied.'); else if (h('join')) join(); else if (h('spare')) me.spare ? panel('<h3>Make a new code?</h3><p class="d" style="margin-top:4px">The old one stops working.</p><div class="two"><button type="button" class="b q" data-no>Cancel</button><button type="button" class="b" data-spare2>New code</button></div>') : spare(); else if (h('spare2')) spare();
+  else if (h('rec')) panel('<h3>Your recovery code</h3><input class="e" id="brw-r" maxlength="40" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" aria-label="Recovery code" style="margin-top:14px"><button type="button" class="b" data-rec2 style="margin-top:22px">Bring me back</button>'); else if (h('rec2')) recover();
+  else if (h('ok')) ask('POST', `/c/${x.ok}/ok`, { me: true }).then(async () => { await Promise.all([refresh(), who()]); back(); say('She is online.'); }).catch(r => say(r.message)); else if (h('fine')) ask('POST', `/c/${x.fine}/fine`, { me: true }).then(() => { me.reports = me.reports.filter(k => k.id !== x.fine); stay(); }).catch(r => say(r.message));
+  else if (h('report')) panel(`<h3>What's wrong with this character?</h3><div class="ch" style="margin-top:16px">${['Somebody else\'s model', 'Looks like a child', 'A real person', 'Hateful', 'Spam'].map(t => `<button type="button" data-why="${esc(t)}">${esc(t)}</button>`).join('')}</div>`); else if (h('why')) { shut(); ask('POST', `/c/${cur.id}/report`, { me: true, data: { why: x.why } }).then(() => say('Thank you. We look at it.')).catch(r => say(r.message)); }
+  else if (h('star')) star(+x.star); else if (h('notip')) say('This maker has no tip page yet.');
   else if (h('off')) takeDown(x.off); else if (h('no')) $('.ask').hidden = true; else if (h('yes')) gone(x.yes);
-  else if (h('keep')) ask('PUT', '/me', { me: true, data: { name: $('#brw-n').value, tip: $('#brw-t').value } }).then(r => { Object.assign(me, r); for (const c of [...me.characters, ...(list || [])]) if (c.maker.id === me.id) c.maker = { ...c.maker, ...r }; stay(); say('Saved.'); }).catch(r => say(r.message));
+  else if (h('keep')) ask('PUT', '/me', { me: true, data: { name: $('#brw-n').value, tip: $('#brw-t').value, wallet: $('#brw-w').value } }).then(r => { Object.assign(me, r); for (const c of [...me.characters, ...(list || [])]) if (c.maker.id === me.id) c.maker = { ...c.maker, ...r }; stay(); say('Saved.'); }).catch(r => say(r.message));
   else if (h('share')) share(x.share); else if (h('new')) { hide(); document.querySelector('#newchar')?.click(); }
   else if (h('topic')) { keepWords(); const t = draft.topics; draft.topics = t.includes(x.topic) ? t.filter(k => k !== x.topic) : [...t, x.topic]; stay(); } else if (h('pose')) { keepWords(); draft.set++; photos(); } else if (h('put')) put();
 }

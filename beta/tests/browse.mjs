@@ -22,3 +22,8 @@ test('the server drops everything it does not know', () => {
   const p = clean({ ...pack(her, { get }), key: 'SECRET', voice: { elevenVoice: 'v', elevenKey: 'SECRET' }, jiggle: { jiggle: 1, other: 'SECRET' }, body: { hips: .5, x: 'SECRET' }, hello: [1, 'Hi'] });
   assert(!JSON.stringify(p).includes('SECRET')); assert.deepEqual(p.body, { hips: .5 }); assert.deepEqual(p.hello, ['Hi']);
 });
+test('a tip link for Phantom: right amounts only', async () => {
+  const { sol } = await import('../browse.js'), { solana } = await import('../../cloud/browse/worker.js'), w = 'mvines9iiHiQTysrwkJjGf2gb9Ex9jXJX8ns3qwf2kN';
+  assert.equal(sol(w, '0,05', 'Browse'), `solana:${w}?amount=0.05&label=Browse&message=Tip%20from%20Browse`); for (const bad of ['', '0', '-1', '1e3', '.5', 'abc', '1.0000000001']) assert.equal(sol(w, bad, 'x'), '');
+  assert.equal(solana(w), true); for (const bad of ['', 'abc', w + 'x1y2z', '0x52908400098527886E0F7030069857D2E4169EE7', w.replace('m', '0')]) assert.equal(solana(bad), false);
+});

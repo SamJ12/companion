@@ -92,7 +92,7 @@ Making it look plainer is not on the list.
 | Kind | How to build it |
 |---|---|
 | A new screen or menu | Own module. Build it on first use, keep it, hide it. No loop while closed. Let her rest underneath if she can't be seen (`avatar.paused`, as the pool table does; always set it back). |
-| A new animation of hers | Own clip. It must fit characters of every size: bodies, arms and faces differ. Look at how `blow-kiss.js` and `yawn.js` adapt to the character. Let gestures, idle and contact know through `performing`. |
+| A new animation of hers | Own clip. It must fit characters of every size: bodies, arms and faces differ. Look at how `blow-kiss.js` adapts to the character (the yawn is gone since V6.52.4 because it didn't). Let gestures, idle and contact know through `performing`. |
 | An effect during a dance | The most expensive place there is. Measure on Low **and** Ultra, with a whole song. Prefer one draw call, and prepared pictures over live drawing. |
 | Something in her body physics | Body Mass is `src/bodymass.js`. Smart Jiggle is `src/flesh.js` **and** its compiled twin `tools/tissue/solve.c` (build: `node tools/tissue/build.mjs`, needs clang). Both must move the same. Run the physics tests in chapter 6. |
 | Something she says or knows | `smart-brain.js`, `smart-bubbles.js`, `together.js`, `daily.js`. No extra AI request per message without asking Sam: it costs him money and time. |

@@ -8,6 +8,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.52.4 · Wide Awake
+- She doesn't yawn or doze off anymore: some characters looked deformed in it. Every other idle moment (weight shift, nails, fly, push-ups) is as it was. The two animations aren't downloaded either.
+- Code: beta/start.js, text-motion.js (list), yawn.js removed. Branch: beta-v6.52.4-wide-awake. To go back: V6.52.3.
+
 ## V6.52.3 · Two Keys
 - Settings tells the two kinds of keys apart: "Check API keys" (brain and voice) and, as the last section, "Account recovery key" (your account in Browse). "Recovery code" is called "recovery key" everywhere.
 - The button "Physics check" is gone from Settings.

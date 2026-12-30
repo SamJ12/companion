@@ -313,7 +313,7 @@ async function pose(which) {
 }
 function sources(a) {   // the motions a position can be taken from
   const own = [...data.list, ...STARTERS].map(m => ({ label: m.prompt, at: m.at, clip: async () => build(a, await clipOf(m)) }));
-  const app = [['Idle', 'idle_default'], ['Hip hop', 'hiphop'], ['Rumba', 'rumba'], ['Northern soul', 'northern_soul'], ['Praying', 'praying'], ['Push-up', 'pushup_down'], ['Yawn', 'idle_yawn'], ['Blow a kiss', 'gesture_blow_kiss']]
+  const app = [['Idle', 'idle_default'], ['Hip hop', 'hiphop'], ['Rumba', 'rumba'], ['Northern soul', 'northern_soul'], ['Praying', 'praying'], ['Push-up', 'pushup_down'], ['Blow a kiss', 'gesture_blow_kiss']]
     .filter(([, k]) => a.clips?.[k]).map(([label, k]) => ({ label, clip: async () => a.clips[k] }));
   return [...own, ...app];
 }

@@ -51,8 +51,7 @@ import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6320';
 window.__noteCore = noteCore; window.__songPress = songPress; window.__shotLater = shotLater; window.__songReady = songReady; window.__again = again; smoothTaps();
 import './hero-keep.js?v=6230';
 import './profile.js?v=6450';
-import './yawn.js?v=61330';
-import './text-motion.js?v=6450';
+import './text-motion.js?v=6524';
 import './pool-host.js?v=6331';
 import './smart-bubbles.js?v=6500';
 import * as liveFace from './live-face.js?v=6130';
@@ -343,8 +342,9 @@ window.__dropBody=a=>{let e=a.scene;e.removeFromParent();e.traverse(t=>{for(let 
   // V6.13.9: the dance's two big kisses no longer wait for romance or level, only the grade counts. Still only for characters
   // marked as adult, never in family mode (W4 checks that first), and at most one big kiss every 10 minutes.
   replace('i===3&&xf()?"grab":i===2&&Pv()?"close":0', 'i===3?"grab":i===2?"close":0');
-  // V6.2: the yawn only after a minute without conversation
-  replace('{clip:"idle_yawn",when:25,','{clip:"idle_yawn",when:60,');
+  // V6.52.4: no yawning and no dozing off anymore. They didn't fit every body, some characters looked deformed in them. Neither played nor downloaded.
+  replace('{clip:"idle_yawn",when:25,p:.28,cd:150,night:1.8,tired:2},{clip:"idle_dozing_off",when:40,p:.35,cd:30,night:1.7,afterYawn:2},','');
+  replace('"idle_dozing_off","idle_yawn","idle_tired_wobbly"','"idle_tired_wobbly"');
   // V5.9: while she says one line, the next line's voice is already being fetched (no pause between lines).
   // V6.4: the next line is fetched with its own expression (delivery), not the current line's; the first line's
   // fetch starts at once too (no device lookup in front of it).
@@ -369,7 +369,7 @@ window.__dropBody=a=>{let e=a.scene;e.removeFromParent();e.traverse(t=>{for(let 
   replace('this.headY=this.bones.head.getWorldPosition(new D).y',
     'this.headY=this.bones.head.getWorldPosition(new D).y,betaContact.prepare(this)');
   replace('this.clips[a.name]=new Ti(a.name,a.duration,l)',
-    'betaBody.normalizeTracks(l),a.name==="idle_yawn"&&window.__yawn?.(l,b=>n.getNormalizedBoneNode(b)?.name+".quaternion",r),this.clips[a.name]=new Ti(a.name,a.duration,l)');
+    'betaBody.normalizeTracks(l),this.clips[a.name]=new Ti(a.name,a.duration,l)');
   replace('this.mixer.update(e),this.cleanQ=', 'window.__hold?.undo(),window.__holdSway?.undo(),window.__karaoke?.undo?.(),window.__fp?.undo(),betaStance.restore(this),betaBody.restore(this),this.mixer.update(e),this.cleanQ=');
   // Keep the pinned rig's coordinate transforms and neck/head split.
   // Compute one continuous camera correction after every animation layer.
@@ -523,7 +523,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.52.3 · Two Keys';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.52.4 · Wide Awake';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

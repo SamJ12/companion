@@ -1,0 +1,8 @@
+{
+  "name": "companion-browse",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "companion-browse" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "companion-browse", "database_id": "1a71160e-9350-41d1-9dc2-754622387406" }]
+}

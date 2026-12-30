@@ -8,6 +8,15 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.51.0 · Browse
+- Characters has a button "Browse more": characters other people share, in a calm dark page of its own. Top rated, New, Popular and search. Each with maker, rating, downloads, size, what comes with her, and a tip link if the maker has one.
+- Download puts her in Characters with her words, clothes, voice choice, jiggle and body shape. Never along: chats, memories, bond, keys, background, music.
+- Sharing: at the end of New character ("Share in Browse"), or for characters you already have under Browse > You. Her photographer takes three pictures. Taking her down deletes her from the server.
+- Uploading only works on a phone that is linked to a maker (for now: Sam's). Uploads stop at 9 GB.
+- She rests while Browse is open. Speed check: no change. Tested with a server on the same computer. Not tested on a phone.
+- Needs the server in cloud/browse to be switched on in Cloudflare, and its address in `SERVER` (beta/browse-net.js). Until then Browse says so.
+- Code: beta/browse.js, beta/browse-net.js, cloud/browse (new), start.js (`__castDoor`). Test: beta/tests/browse.mjs. Branch: beta-v6.51.0-browse. To go back: V6.50.1.
+
 ## V6.50.1 · Lighter Room
 - The NPC is drawn in one piece per picture instead of one per mesh (202 > 52 draw calls with a model of 65 meshes, fewer with simpler ones), with one skeleton, and the pictures of his that nobody sees are given back. He looks the same.
 - The check that keeps arms out of the body only works out the parts of the body an arm is near. Compared over 240 poses: the same numbers. It runs at home too, except on Low.

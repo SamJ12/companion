@@ -77,7 +77,7 @@ function rest() {   // as on her page and in Browse: she lives on until she is d
 export function show(id = '') {
   if (!door() || open) return; if (!root) build(); const s = store(); if (!s.met) write('cmp_tips', { ...s, met: 1 });
   const f = document.createElement('iframe'), to = poster(id); f.title = 'Tips'; f.setAttribute('allow', 'autoplay'); f.onload = () => { const d = f.contentDocument?.documentElement; d?.style.setProperty('--st', edge[0]); d?.style.setProperty('--sb', edge[1]); };
-  if (id) saw(id); f.src = new URL('./tips/index.html?v=6540', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
+  if (id) saw(id); f.src = new URL('./tips/index.html?v=6541', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
 }
 export function hide() { if (!open) return; open = false; clearTimeout(restT); window.__covered = false; if (rests) { rests = false; if (window.__av) window.__av.paused = false; } root.classList.remove('on'); again(); setTimeout(() => { if (!open) root.textContent = ''; }, 460); }
 function leave(k) { const go = PAGE[k]?.[0]; hide(); if (go) setTimeout(() => { try { GO[go]?.(); } catch (x) { console.warn('tip', x); } }, 260); }

@@ -8,6 +8,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.51.5 · First Owner
+- Browse: whoever puts a model online first owns it there, also after taking it down. Nobody else can upload the same file; the owner can put it back. Only the fingerprint and the owner are kept, the model is deleted as before.
+- Code: cloud/browse/worker.js (`free`), table `prints`. Branch: beta-v6.51.5-first-owner. To go back: V6.51.4.
+
 ## V6.51.4 · Clean Cast
 - The two buttons "+ Add Panam" and "+ Add Eve" under the characters are gone, and the app no longer asks the old storage for them at every start. Browse does that now. Characters already on the phone stay.
 - Code: beta/start.js. Branch: beta-v6.51.4-clean-cast. To go back: V6.51.3.

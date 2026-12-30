@@ -42,8 +42,16 @@ function row(c, full) {
   return full ? { ...x, model: c.model_key, profile: p } : x;
 }
 const picture = b => b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45 ? 'image/webp' : null;
-// The same model file goes online once. (Rows from before V6.51.2 have no fingerprint: there the exact size decides.)
-async function twin(env, print, bytes, not = '') { const c = await env.DB.prepare("SELECT name FROM characters WHERE status = 'online' AND id != ?1 AND (model_sha256 = ?2 OR (model_sha256 IS NULL AND model_bytes = ?3))").bind(not, print, bytes).first(); if (c) throw new No(409, `This model is already in Browse, as ${c.name}.`); }
+// Whoever puts a model online first owns it in Browse: nobody else can upload that file, not even after it was taken down. Only its
+// fingerprint (SHA-256) and the owner are kept for that, in `prints`; the model itself is deleted. The owner may put it back, but it is
+// online only once. Models from before V6.51.2 have no fingerprint: there the exact size stands for it.
+const mark = c => c.model_sha256 || 'size:' + c.model_bytes;
+async function free(env, m, c, not = '') {
+  const own = await env.DB.prepare('SELECT p.maker_id, k.name FROM prints p JOIN makers k ON k.id = p.maker_id WHERE p.print IN (?1, ?2) AND p.maker_id != ?3').bind(mark(c), 'size:' + c.model_bytes, m).first();
+  if (own) throw new No(409, `This model belongs to ${own.name} in Browse.`);
+  const on = await env.DB.prepare("SELECT name FROM characters WHERE status = 'online' AND id != ?1 AND (model_sha256 = ?2 OR (model_sha256 IS NULL AND model_bytes = ?3))").bind(not, c.model_sha256, c.model_bytes).first();
+  if (on) throw new No(409, `This model is already in Browse, as ${on.name}.`);
+}
 async function used(env) { return (await env.DB.prepare('SELECT coalesce(sum(model_bytes), 0) AS n FROM characters').first()).n; }
 async function wipe(env, c) { const all = await env.FILES.list({ prefix: c.id + '/' }); if (all.objects.length) await env.FILES.delete(all.objects.map(o => o.key)); }
 // An upload that was never finished is cleared away after a day
@@ -90,7 +98,7 @@ async function route(req, env, ctx) {
     const m = await maker(req, env), x = await body(req), name = word(x.name, 24), bytes = Math.round(num(x.bytes, 0, 1e12) || 0), ext = /^[a-z0-9]{2,4}$/.exec(x.ext || '')?.[0];
     if (!name) throw new No(400, 'She needs a name'); if (!['vrm', 'glb', 'gltf', 'fbx', 'pmx', 'pmd', 'zip', '7z', 'rar'].includes(ext)) throw new No(400, 'That isn\'t a 3D model');
     if (!bytes || bytes > MODEL) throw new No(413, 'The model is too big. 80 MB is the most.'); if (x.allowed !== true) throw new No(400, 'Confirm that you may share this model');
-    const print = /^[0-9a-f]{64}$/.exec(x.print || '')?.[0]; if (!print) throw new No(400, 'Reload the app first, then try again.'); await twin(env, print, bytes);
+    const print = /^[0-9a-f]{64}$/.exec(x.print || '')?.[0]; if (!print) throw new No(400, 'Reload the app first, then try again.'); await free(env, m.id, { model_sha256: print, model_bytes: bytes });
     ctx.waitUntil(sweep(env).catch(() => { })); if (await used(env) + bytes > ROOM) throw new No(507, 'Browse is full');
     const cid = hex(crypto.getRandomValues(new Uint8Array(8)));
     await DB.prepare('INSERT INTO characters (id, maker_id, name, about, profile, topics, adult, original_maker, model_key, model_bytes, model_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(cid, m.id, name, word(x.about, 160), JSON.stringify(clean(x.profile)), JSON.stringify(words(x.topics, 5, 20)), x.adult === true ? 1 : 0, word(x.from, 160), 'model.' + ext, bytes, print).run();
@@ -104,7 +112,8 @@ async function route(req, env, ctx) {
   }
   if (is('POST', 'up') && id && b === 'online') {
     const c = await mine(req, env, id), all = (await env.FILES.list({ prefix: id + '/' })).objects.map(o => o.key.slice(id.length + 1)), shots = all.filter(k => /^shot\d$/.test(k)).sort();
-    if (!all.includes(c.model_key)) throw new No(409, 'The model is missing'); if (!shots.length) throw new No(409, 'The pictures are missing'); await twin(env, c.model_sha256, c.model_bytes, id);
+    if (!all.includes(c.model_key)) throw new No(409, 'The model is missing'); if (!shots.length) throw new No(409, 'The pictures are missing'); await free(env, c.maker_id, c, id);
+    await DB.prepare('INSERT OR IGNORE INTO prints (print, maker_id) VALUES (?, ?)').bind(mark(c), c.maker_id).run();
     await DB.prepare("UPDATE characters SET status = 'online', cover_key = ?, created_at = unixepoch(), updated_at = unixepoch() WHERE id = ?").bind(shots.join(','), id).run();
     return json(row(await DB.prepare(LIST + ' WHERE c.id = ?').bind(id).first()));
   }

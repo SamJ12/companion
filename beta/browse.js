@@ -65,7 +65,7 @@ const CSS = `#brw{position:fixed;inset:0;z-index:60;background:#0a0a0b;color:#ff
 #brw .say{position:absolute;z-index:6;left:50%;bottom:calc(var(--sb) + 28px);transform:translateX(-50%);padding:12px 18px;border-radius:22px;background:#303035;font-size:14px;width:max-content;max-width:88%}
 @media (prefers-reduced-motion:reduce){#brw,#brw *{transition:none!important}}`;
 let root = null, view = null, open = false, rests = false, restT = 0, sayT = 0, list = null, wrong = '', how = 'top', q = null, now = { v: 'home' }, past = [], cur = null, load = null, me = null, code = '', draft = null, turn = 0;
-const $ = s => root.querySelector(s), got = () => read('cmp_browse_got', {}), here = id => { const l = got()[id]; return l && door().has(l) ? l : null; }, sent = () => read('cmp_browse_sent', {});
+const $ = s => root.querySelector(s), got = () => read('cmp_browse_got', {}), sent = () => read('cmp_browse_sent', {}), here = id => { const s = sent(), l = [got()[id], ...Object.keys(s).filter(k => s[k] === id)].find(k => k && door().has(k)); return l || null; };   // on this phone: downloaded, or shared from here
 const clock = () => { const t = ++turn; return () => t === turn && open; };   // an answer that comes after you have moved on is ignored
 function build() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
@@ -168,6 +168,7 @@ async function gone(id) {
 }
 
 /* ---------- sharing ---------- */
+const print = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join('');   // the fingerprint of her model: the same file goes online only once
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function photos() {   // her photographer needs her on stage, with all her textures
   const d = draft, a = window.__av, D = door(), still = () => open && draft === d; d.shots.forEach(s => URL.revokeObjectURL(s.url)); d.shots = []; d.bad = ''; stay(); let back_ = null;
@@ -190,7 +191,7 @@ async function put() {
   keepWords(); const d = draft; if (d.busy) return; if (!d.from.trim()) return say('Say where the model is from.'); if (!d.ok) return say('Confirm that you may share this model.'); d.busy = true; stay(); let id = null;
   const at = p => { const b = open && now.v === 'share' && view.querySelector('[data-put]'); if (b) { b.style.setProperty('--p', p); b.lastElementChild.textContent = Math.round(p * 100) + '%'; } };
   try {
-    ({ id } = await ask('POST', '/up', { me: true, data: { name: d.name, about: d.about, topics: d.topics, from: d.from, adult: d.adult, allowed: true, bytes: d.blob.size, ext: d.ext, profile: d.pack } }));
+    ({ id } = await ask('POST', '/up', { me: true, data: { name: d.name, about: d.about, topics: d.topics, from: d.from, adult: d.adult, allowed: true, print: await print(d.blob), bytes: d.blob.size, ext: d.ext, profile: d.pack } }));
     await send(`/up/${id}/model`, d.blob, p => at(p * .94)); for (let n = 0; n < d.shots.length; n++) { await send(`/up/${id}/shot/${n}`, d.shots[n].blob); at(.95 + n * .02); }
     const c = await ask('POST', `/up/${id}/online`, { me: true }), s = sent(); s[d.id] = id; write('cmp_browse_sent', s); (list ||= []).unshift(c); me?.characters.unshift(c); if (me) me.used += c.bytes;
     d.busy = false; drop(); past = [{ v: 'home', y: 0 }]; cur = c; now = { v: 'one' }; draw(); say(`${c.name} is online.`);

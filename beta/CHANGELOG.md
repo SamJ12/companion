@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.51.2 · Only Once
+- Browse: the same model file can be online only once, whoever uploads it. It is checked before anything is sent, so it takes no space.
+- A character you shared from this phone says "Talk to ..." instead of "Download".
+- Code: beta/browse.js (`here`, `print`), cloud/browse/worker.js (`twin`). Branch: beta-v6.51.2-only-once. To go back: V6.51.1.
+
 ## V6.51.1 · Browse On
 - Browse is connected to its server on Cloudflare.
 - `wrangler.jsonc` in the main folder starts that server; Cloudflare builds it again with every push to `main`. The copy in cloud/browse is for testing on a computer: keep both the same.

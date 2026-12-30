@@ -8,6 +8,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.52.2 · Her Photo
+- A downloaded character's card in Characters is her first photo from Browse, there at once. Before, the phone made a picture itself when she appeared, and with a big model that sometimes came out blank. Characters downloaded earlier get their photo the next time Browse is opened.
+- Code: beta/browse.js (`card`). Branch: beta-v6.52.2-her-photo. To go back: V6.52.1.
+
 ## V6.52.1 · Spare Key
 - Settings, near the bottom: Recovery code, with "Get my code" and "I have a code". It stands above "Reset this device".
 - Code: beta/index.html, browse.js (`account`). Branch: beta-v6.52.1-spare-key. To go back: V6.52.0.

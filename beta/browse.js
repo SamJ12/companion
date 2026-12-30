@@ -32,6 +32,22 @@ export function pack(x, { get, body, pieces = 0, jiggles = false } = {}) {
   if (pieces > 1) has.push(`${pieces} pieces of clothing`); if (x.backstory) has.push('Own story'); if (v.engine && !['none', 'device'].includes(v.engine)) has.push('Own voice'); if (jiggles) has.push('Jiggle physics'); if (shaped) has.push('Own body shape');
   return { tagline: x.tagline || '', persona: x.persona || '', style: x.style || '', backstory: x.backstory || '', hello: (x.hello || []).slice(0, 6), spice: x.adult ? x.spice || [] : [], voice: v, jiggle: j, ...(shaped ? { body } : {}), off, has };
 }
+// V6.52.2: her card in Characters is her first photo from Browse. Before, the phone made one itself the moment she appeared, and
+// while a big model was still getting its textures that one came out blank. No photo (no connection): the phone makes one, as before.
+async function card(c, id) {
+  const s = c.shots?.[0]; if (!s) return false; let bmp = null;
+  try {
+    const f = await fetch(file(c, s)); if (!f.ok) return false; const url = URL.createObjectURL(await f.blob()); bmp = new Image(); bmp.src = url; try { await bmp.decode(); } finally { URL.revokeObjectURL(url); }
+    const W = 450, H = 600, v = document.createElement('canvas'), g = v.getContext('2d'); v.width = W; v.height = H; g.fillStyle = door().color(id); g.fillRect(0, 0, W, H);
+    const l = g.createRadialGradient(W / 2, H * .36, 0, W / 2, H * .36, H * .75); l.addColorStop(0, 'rgba(255,255,255,.16)'); l.addColorStop(1, 'rgba(0,0,0,.34)'); g.fillStyle = l; g.fillRect(0, 0, W, H);
+    const k = Math.max(W / bmp.naturalWidth, H / bmp.naturalHeight), w = bmp.naturalWidth * k, h = bmp.naturalHeight * k; g.drawImage(bmp, (W - w) / 2, 0, w, h);
+    const t = v.toDataURL('image/jpeg', .86); v.width = v.height = 1; if (!t.startsWith('data:image/jpeg')) return false; door().set('thumb5_' + id, t); return true;
+  } catch (e) { console.warn('her card', e); return false; }
+}
+// Characters that were downloaded before V6.52.2 get theirs once
+async function cards_() {
+  const done = read('cmp_browse_cards', {}), g = got(); let n = 0; for (const c of list || []) { const id = g[c.id]; if (id && !done[id] && door().has(id) && await card(c, id)) { done[id] = 1; n++; } } if (n) { write('cmp_browse_cards', done); door().redraw(); }
+}
 async function unpack(c, blob) {   // a downloaded character becomes one of yours
   const D = door(), p = c.profile || {}, id = 'u' + Date.now();
   D.set('charprof_' + id, { name: c.name, tagline: p.tagline || c.about || 'From Browse', persona: p.persona || 'Warm, curious and expressive.', style: p.style || 'Natural, friendly, short sentences.', backstory: p.backstory || '', adult: !!c.adult, spice: p.spice || [], hello: p.hello?.length ? p.hello : [`[happy] Hey, I'm ${c.name}. Talk to me.`] });
@@ -40,6 +56,7 @@ async function unpack(c, blob) {   // a downloaded character becomes one of your
   for (const [k, t] of Object.entries(p.jiggle || {})) if (JIG.includes(k)) D.set(k + '_' + id, t);
   if (p.off) D.set('ward_' + id, p.off); if (p.body) write('bodyshape_' + id, p.body);
   try { await D.add(id, c.name, `${c.name}.${c.model.split('.').pop()}`, blob); } catch (e) { D.set('charprof_' + id, null); throw Error('There isn\'t enough space on this phone.'); }
+  if (await card(c, id)) { const d = read('cmp_browse_cards', {}); d[id] = 1; write('cmp_browse_cards', d); D.redraw(); }   // after add(): her colour comes from her name
   return id;
 }
 
@@ -145,7 +162,7 @@ export function hide() {
 }
 
 /* ---------- from and to the server ---------- */
-async function refresh() { try { const l = await ask('GET', '/list'); list = l; wrong = ''; } catch (e) { if (!list) wrong = e.message; } if (open && now.v === 'home' && !(q && document.activeElement?.id === 'brw-q')) stay(); }
+async function refresh() { try { const l = await ask('GET', '/list'); list = l; wrong = ''; cards_(); } catch (e) { if (!list) wrong = e.message; } if (open && now.v === 'home' && !(q && document.activeElement?.id === 'brw-q')) stay(); }
 async function who() {
   if (!server()) return; try { me = await ask('GET', '/me', { me: true }); known = true; write('cmp_browse_me', me.id); }
   catch (e) { if (e.status === 403) { me = null; known = true; write('cmp_browse_me', null); } else if (!me) wrong = e.message; }

@@ -160,6 +160,8 @@ Making it look plainer is not on the list.
 
 **Browse** (`browse.js`, `browse-net.js`, server in `cloud/browse`): a page of its own; it reaches the engine only through `window.__castDoor`. What goes along with a character is decided in `pack()` and again in `clean()` on the server; add a new thing in both, and in `unpack()`. Words from the server were written by strangers: only through `esc()`. The server is a Cloudflare Worker with the storage and database `companion-browse`. A phone becomes a maker with a name (`/join`) or with a recovery code (`/recover`); `devices` says which phone belongs to whom. The maker with `role` dev is Sam: he approves first uploads, sees reports and may take anything down. Test it on your computer with `npx wrangler dev --local` in `cloud/browse` and `window.__browseServer` set before the page starts.
 
+**Tips** (`tips.js`, `tips-list.js`): the light bulb is still the engine's mood pill `#moodq`; only its words come from `html()` and `key()`. **A new or changed feature needs its tip in `tips-list.js`** (and its place in `ORDER`). A button leads somewhere through `GO`. If the main character changes, run `python3 tools/tips/shoot.py`.
+
 **Characters:** anything goes, from drawn to lifelike, VRM or GLB, with other bones and face shapes. Never write a number that only fits Shibu. Measure from the bones.
 
 ---

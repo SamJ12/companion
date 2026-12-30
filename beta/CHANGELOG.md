@@ -8,6 +8,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.53.0 · Bright Idea
+- The light bulb: at the top right, where the mood clue was. It suggests one thing a day (never something you've seen or already set up), a tap shows it, "Read more" and "All tips" open the guide.
+- Tips: 35 short pages in seven chapters, with the main character in her own photos. Each has a button that opens the real thing, and Settings lights up at the right place. "Start here" ticks off brain, voice and first words by itself.
+- The mood clue is on the first page of Tips. How she feels, the points and the streak work as before.
+- Tested: every page, and all 20 places the buttons lead to. Speed check: no change. Not tested on a phone.
+- Words: beta/tips-list.js. When a feature changes, change its tip; a new feature gets a new one. Photos: `python3 tools/tips/shoot.py`.
+- Code: beta/tips.js, tips-list.js, tips/ (new), start.js (two places in `ta`). Test: beta/tests/tips.mjs. Branch: beta-v6.53.0-bright-idea. To go back: V6.52.4.
+
 ## V6.52.4 · Wide Awake
 - She doesn't yawn or doze off anymore: some characters looked deformed in it. Every other idle moment (weight shift, nails, fly, push-ups) is as it was. The two animations aren't downloaded either.
 - Code: beta/start.js, text-motion.js (list), yawn.js removed. Branch: beta-v6.52.4-wide-awake. To go back: V6.52.3.

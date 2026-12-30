@@ -276,6 +276,7 @@ function tap(e) {
 // V6.52.1: Settings has the recovery key too, above "Reset this device", because that erases the key of this phone
 export async function account(have) {
   show(); go('you'); await who(); if (!open || now.v !== 'you' || !known) return;
+  if (have === null) return;   // from Tips: just the page
   if (have) me ? say(`This phone already belongs to ${me.name}.`) : enter(); else if (!me) say('Pick a name first, then you get your key.'); else sparing();
 }
 /* ---------- the two ways in ---------- */
@@ -283,4 +284,4 @@ export async function account(have) {
 const choice = () => server() && read('cmp_browse_me', null) ? '<div class="grp"><h3>Who can have this character?</h3><div class="seg" id="crwho" style="grid-template-columns:1fr 1fr"><button type="button" data-w="me" aria-pressed="true">Only me</button><button type="button" data-w="all" aria-pressed="false">Share in Browse</button></div></div>' : '';
 document.addEventListener('click', e => { const b = e.target.closest?.('#crwho button'); if (b) for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); else if (e.target.closest?.('#browsemore')) show(); else if (e.target.closest?.('#spareget')) account(false); else if (e.target.closest?.('#sparehave')) account(true); });
 const created = id => { if (document.querySelector('#crwho [data-w=all]')?.getAttribute('aria-pressed') !== 'true') return false; share(id); return true; };
-window.__browse = { show, hide, share, choice, created, get open() { return open; } };
+window.__browse = { show, hide, share, choice, created, account, get open() { return open; } };

@@ -214,7 +214,8 @@ if (typeof document !== 'undefined') {
       if (last?.role === 'assistant') {
         const line = raw(last), li = langIndex(h.lang()), c = cans();
         const song = K()?.songs().length ? tagged?.song || K().find(line) : null;
-        set = reply({ line, invite: tagged?.g, song, songs: ideasFor(), last: recent(), asked: h.asked(), choices: h.choices(), li, can: c, romance: h.romance(), calm: /\b(?:sorry|worried|hurt|sad|scared|lonely|rough|hard (?:day|time)|died|passed away|crying)\b/i.test(clean(line)) });
+        if (tagged?.list) set = { kind: 'answer', list: tagged.list.map((x, i) => ({ t: x, act: 'bb:offer/' + i })), offer: tagged.on };   // V6.50.0: her own question with its own answers (her-secret.js)
+        else set = reply({ line, invite: tagged?.g, song, songs: ideasFor(), last: recent(), asked: h.asked(), choices: h.choices(), li, can: c, romance: h.romance(), calm: /\b(?:sorry|worried|hurt|sad|scared|lonely|rough|hard (?:day|time)|died|passed away|crying)\b/i.test(clean(line)) });
         tagged = null; if (set?.song) knows(set.song.uid); if (set) { set.at = t; set.key = id; }
       }
     }
@@ -253,17 +254,20 @@ if (typeof document !== 'undefined') {
     // [invite:karaoke: a song] also names the song
     read(text) { const m = String(text || '').match(/\[invite:\s*(cards|dance|pool|karaoke)\s*(?:[:=|,]\s*([^\]]*))?\]/i), g = m?.[1].toLowerCase(); tagged = g ? { g, song: g === 'karaoke' && m[2] ? K()?.find(m[2], 'note') || null : null } : null; return m ? text.replace(/\s*\[invite:[^\]]*\]/gi, '') : text; },
     // what you say or type: a plain yes to a game invitation starts it
-    said(text) { const g = set?.kind === 'game' ? set.game : null; if (!g || now() - set.at > 3 * 6e4) return false; if (no(text)) { mem.no[g + '!'] = now(); keep(); return false; } 
+    said(text) { if (set?.offer && now() - set.at < 3 * 6e4) { const on = set.offer, i = yes(text) || set.list[0].t.toLowerCase() === text.trim().toLowerCase() ? 0 : no(text) || set.list[1].t.toLowerCase() === text.trim().toLowerCase() ? 1 : -1; if (i < 0) return false; set.done = true; delete set.offer; told(text); return on(i); }
+      const g = set?.kind === 'game' ? set.game : null; if (!g || now() - set.at > 3 * 6e4) return false; if (no(text)) { mem.no[g + '!'] = now(); keep(); return false; } 
       if (g === 'karaoke' && can(g) && !yes(text) && !/\?/.test(text) && !/\b(?:not|don'?t|no|nicht|kein\w*)\b/i.test(text)) { const s = K().find(text, 'answer'); if (s) { start(g, text, s.uid); return true; } }   // "let's do California"
       if (g === 'any' || !yes(text) || !can(g)) return false; start(g, text, set.song?.uid || (set.songs?.length === 1 ? set.songs[0].uid : undefined)); return true; },
     // a tapped bubble. true = handled here
     tap(act, text, kind) {
       talkAt = now(); spoke = true; if (kind) { (mem.liked[kind] ||= [0, 0])[0]++; keep(); }
-      const [, g, uid] = String(act || '').match(/^bb:(\w+)(?:\/(\w+))?$/) || []; const inv = set?.game; if (set) set.done = true; shown = null;
+      const [, g, uid] = String(act || '').match(/^bb:(\w+)(?:\/(\w+))?$/) || []; const inv = set?.game, on = set?.offer; if (set) { set.done = true; delete set.offer; } shown = null;
+      if (g === 'offer') { if (!on) return false; told(text); return on(+uid); }
       if (g === 'no') { for (const x of inv === 'any' ? Object.keys(GAMES) : inv ? [inv] : []) mem.no[x + '!'] = now(); keep(); return false; }   // she hears it like any answer
       if (g && GAMES[g]) { start(g, text, uid); return true; } return false;
     },
     wake() { calmAt = now(); },
+    offer(list, on) { tagged = { list, on }; talkAt = now(); pause(); },
     get state() { return { set, shown, ideas, wait, spoke, quiet: now() - talkAt, tagged }; }, _hurry(ms) { wait = ms; talkAt = now(); }
   };
 }

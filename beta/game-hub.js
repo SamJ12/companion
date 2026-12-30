@@ -182,7 +182,7 @@ export function arrange(ids, log, never = [], two = false) {
   return [...big, ...ids.filter(id => !big.includes(id))];
 }
 
-const secretOn = () => { try { return window.__betaAdult?.() === true; } catch { return false; } };   // never with Shibu, see start.js
+const secretOn = () => { try { return window.__betaAdult?.() === true && window.__us?.known() === true; } catch { return false; } };   // never with Shibu, see start.js. V6.50.0: and only once she has told you (her-secret.js)
 const peeked = () => !!read('cmp_hub_secret_' + charId(), 0);   // have you opened hers before?
 const secretCard = who => ({ id: 'secret', kind: 5, name: who + (/s$/i.test(who) ? "'" : "'s") + ' Secret', cta: 'Unlock it', stats: [], lip: peeked() ? ['Yours', 'Only for you'] : ['New', 'She gave you the key'], facts: null, note: `You're the only one ${who} gave a key to.` });
 function games() {

@@ -19,6 +19,7 @@
 // V6.42.0 Her Lines: what is said in each stage, written by Sam in the tab Speech (heart-lines.js).
 import { makeSpeech } from './heart-lines.js?v=6420';
 import { makeGhost } from './npc-ghost.js?v=6493';   // V6.49.2: the NPC is see-through with an outline
+import { read as kept, write as keep } from './keep.js?v=61205';   // V6.50.0: the hint is only there until you have learned it, once
 import { makeGrip } from './scene-grip.js?v=63911';
 import { way, choose } from './heart-ending.js?v=6494';
 let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6491'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
@@ -97,7 +98,7 @@ export function makeHeartbeat(k) {
   const grip = makeGrip({ A, V, Q }); const faults = new Map(); let slip = -1e9;
   const $ = s => box.querySelector(s);
   const say = text => { $('.say').textContent = text; };   // for screen readers only: the bar speaks for itself
-  let swell = null, learned = 0, after = null; const how = on => $('.how').classList.toggle('y', !!on && learned < 3);
+  let swell = null, learned = +kept('cmp_heart_learned', 0) || 0, after = null; const how = on => $('.how').classList.toggle('y', !!on && learned < 3);
   // the waves begin. The engine's picture goes through swell.draw() from here on
   function start() {
     if (!swell) return; swell.start(G.stage); swell.set(G.stage, G.full / 100); how(true); const s = A.scene; if (s.onAfterRender !== after) s.onAfterRender = after = (gl, scene, c) => { if (c === A.camera && !gl.getRenderTarget()) try { swell.draw(); } catch (err) { console.warn('Swell', err); quit(); } };
@@ -108,7 +109,7 @@ export function makeHeartbeat(k) {
   // V6.46.0: the bounce of a good tap, as strong as Sam set it for that stage
   let force = 1; const shock = i => { force = (views[i]?.jolt ?? 100) / 100; jolt = 0; };
   function tap(x, y) {
-    if (!live || G.won || !swell) return; const good = swell.tap(x, y); if (good === null) return; if (good === 'wrong') return lost(); const from = G.stage, r = press(G, true); shock(from); learned++; if (learned >= 3) how(false); if (r !== 'won') swell.set(G.stage, G.full / 100);
+    if (!live || G.won || !swell) return; const good = swell.tap(x, y); if (good === null) return; if (good === 'wrong') return lost(); const from = G.stage, r = press(G, true); shock(from); if (learned < 3 && ++learned >= 3) { how(false); keep('cmp_heart_learned', 3); } if (r !== 'won') swell.set(G.stage, G.full / 100);
     if (r === 'won' || r === 'hit' && G.stage === 3) bleed(3, 1); if (r === 'hit') { say('Good'); return; }
     swell.release(r === 'won'); if (r === 'stage') { to(stage(G.stage)); say('Stage ' + (G.stage + 1)); return; }
     if (!own[3]) to(LAST); live = false; swell.stop(); box.classList.add('won'); how(false); say('Back to life'); W = 0; route = null; fired = closing = false;

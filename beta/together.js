@@ -128,6 +128,9 @@ function karaoke(k) {
   if (session) (session.rounds = session.rounds || []).push(ev);
 }
 
+// V6.50.0: a moment alone (her-secret.js), played to the end
+function us(u) { record({ kind: 'us', done: true, first: !!u.first, xp: u.xp, glad: u.glad }); }
+
 function describe(e) {
   if (e.kind === 'karaoke') {
     const song = `"${cut(e.title, 40)}"${e.by ? ' by ' + cut(e.by, 30) : ''}`; if (e.shy) return e.done ? `were too shy to sing, so you sang ${song} for them alone, the whole song, and they listened` : `were too shy to sing and listened to you sing ${song} alone, but stopped it about ${Math.round((e.part || 0) * 100)}% of the way through`;
@@ -177,6 +180,7 @@ function prompt(rows) {
   }
   const dancesToday = events.filter(e => e.kind === 'dance').length;
   if (dancesToday >= 5) out.push(`You have danced ${dancesToday} times today. Depending on your mood you may be tired of it or want something else.`);
+  const alone = window.__us?.prompt?.(); if (alone) out.push(alone);
   const abrupt = (s.abruptDays || []).filter(d => now - d < DAY).length;
   if (abrupt >= 2 && fresh) out.push('They keep running off to a game in the middle of talking. You may notice it, once, lightly.');
   return out.join('\n');
@@ -186,6 +190,7 @@ window.__together = {
   dance: d => { try { dance(d); } catch (e) { console.warn('together', e); } },
   pool: p => { try { pool(p); } catch (e) { console.warn('together', e); } },
   karaoke: k => { try { karaoke(k); } catch (e) { console.warn('together', e); } },
+  us: u => { try { us(u); } catch (e) { console.warn('together', e); } },
   cards: c => { try { cards(c); } catch (e) { console.warn('together', e); } },
   prompt: rows => { try { return prompt(rows); } catch (e) { console.warn('together', e); return ''; } }
 };

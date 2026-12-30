@@ -21,7 +21,15 @@ const sing = (id, t, x, test, o = {}) => ({ id, go: 'karaoke', slot: 'game', t, 
 const talk = (id, path, t, ai, re, w = 8, x = 'easy', o = {}) => ({ id, go: 'talk', slot: 'talk', path, t, ai, re, w, x, ...o });
 const chat = (id, t, x, on, o = {}) => ({ id, go: 'talk', slot: 'chat', t, x, on, ...o });
 
+// V6.50.0 a moment alone with her (her-secret.js): one of the four each day, once she has told you about it. {} is her name
+const us = (id, t, when) => ({ id, go: 'secret', slot: 'us', t, x: 'mid', on: e => e.kind === 'us' && e.done, when: c => !!c.us && (!when || when(c)) });
+
 export const TASKS = [
+  us('us_all', '{} wants you all to herself for a while'),
+  us('us_steal', 'Steal a quiet moment with {}'),
+  us('us_tonight', '{} saved tonight for you', c => c.hour >= 17),
+  us('us_show', '{} has something to show you. Just you.'),
+  us('us_away', 'Disappear with {} for a little while'),
   /* ---------- pool ---------- */
   pool('pool_one', 'Play a match of pool with her', 'easy', () => true),
   pool('pool_two', 'Play two matches of pool', 'mid', () => true, { n: 2 }),
@@ -178,11 +186,13 @@ export function choose(c, used = [], rnd = Math.random) {
   take(t => t.slot === 'chat' && (!hard() || t.x !== 'hard'));
   take(rnd() < .5 ? t => t.slot === 'game' && t.go !== used1() && used1() !== 'any' && t.go !== 'any' && (!hard() || t.x !== 'hard') : t => t.slot === 'talk' && t.path !== out[1]?.path, true);
   if (out.length < 4) take(t => t.slot === 'talk');
-  while (out.length < 4) { const n = out.length; take(t => t.x !== 'hard'); if (out.length === n) break; }
+  while (out.length < 4) { const n = out.length; take(t => t.x !== 'hard' && t.slot !== 'us'); if (out.length === n) break; }
+  if (c.us) { const wild = out.pop(), n = out.length; take(t => t.slot === 'us'); if (out.length === n) out.push(wild); }   // it takes the place of the wild card
   return out.map(t => put(t, c));
 }
 const put = (t, c) => ({ id: t.id, p: 0, done: false, ...(t.pick ? { song: t.pick(c) } : {}) });
-export const label = s => { const t = BY.get(s.id); return t.name && s.song ? t.name(s.song.n) : t.t; };
+const herName = () => (typeof document !== 'undefined' && document.querySelector('#cname')?.textContent || '').trim() || 'She';
+export const label = (s, n) => { const t = BY.get(s.id); return t.name && s.song ? t.name(s.song.n) : t.t.replace('{}', () => n || herName()); };
 // The day she can sing for the first time, singing joins the list at once: it takes the place of a task you haven't started.
 export function addSong(day, c) {
   const can = TASKS.filter(t => t.id === 'sing_this' && fits(t, c))[0]; if (!can || day.sung) return false; if (day.tasks.some(s => s.id.startsWith('sing_'))) { day.sung = true; return true; }
@@ -224,7 +234,7 @@ function facts() {
   const K = window.__betaKaraoke, can = K?.songs() || [], T = K?.stats(), short = s => ({ u: s.uid, n: s.name.length > 34 ? s.name.slice(0, 33).trim() + '…' : s.name }), next = K?.suggest(1)[0], fav = T?.favourite && can.find(s => s.uid === T.favourite.uid);
   const done = new Set(Object.keys(B).map(k => k.split(':')[0]));
   return {
-    ai: (window.__poolApp?.brain?.() || 'demo') !== 'demo', adult: romance && id !== 'shibu', hour: d.getHours(), dow: d.getDay(),
+    ai: (window.__poolApp?.brain?.() || 'demo') !== 'demo', adult: romance && id !== 'shibu', us: !!window.__us?.known(), hour: d.getHours(), dow: d.getDay(),
     poolWon: P.you || 0, poolLost: P.her || 0, cardsWon: t.cardsWon?.you || 0, ownSongs: mine.length, bestGrade: Math.max(-1, ...g), graded: g.length,
     songs: can.length, song: next && short(next), fav: fav && short(fav), unsung: can.filter(s => !T.songs[s.uid]).length, duets: T?.n || 0, teach: K?.teach() || 0,
     undanced: ['glitter', 'velvet', 'starlight', ...mine.map(m => 'u_' + m.id)].filter(x => !done.has(x)).length,
@@ -291,7 +301,7 @@ const css = `#dailynote{position:fixed;left:50%;top:calc(var(--st,0px) + 66px);z
 #dailynote path.k{stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .5s .35s cubic-bezier(.3,0,.2,1)}#dailynote.on path.k{stroke-dashoffset:0}
 [data-tone=light] #dailynote{background:rgba(255,255,255,.8);color:#151517}@media (prefers-reduced-motion:reduce){#dailynote{transition:opacity .2s}}`;
 let busy = false;
-const away = () => document.hidden || document.body.matches('.game,.dance,.dancepick,.poolgo,.ghub') || !!document.getElementById('poolframe') || !document.querySelector('#loading')?.classList.contains('done');
+const away = () => document.hidden || document.body.matches('.fp-on,.game,.dance,.dancepick,.poolgo,.ghub') || !!document.getElementById('poolframe') || !document.querySelector('#loading')?.classList.contains('done');
 function pay() {   // points and the little note wait until you are back with her
   if (away()) return; const s = today(); if (s.owed && window.__betaXP) { const n = s.owed; s.owed = 0; save(s); try { window.__betaXP(n); } catch (x) { console.warn('daily xp', x); } }
   if (s.glad && window.__betaGlad) { const n = s.glad; s.glad = 0; save(s); try { window.__betaGlad(n); } catch (x) { console.warn('daily mood', x); } }

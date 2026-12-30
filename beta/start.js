@@ -20,15 +20,16 @@ import './hold-hands.js?v=6344';
 import './hold-head.js?v=6344';
 import './hold-sway.js?v=6349';
 import { connect } from './keep.js?v=61205';
-import './daily.js?v=61331';
-import './game-hub.js?v=6480';
-import './together.js?v=61331';
+import './her-secret.js?v=6500';
+import './daily.js?v=6500';
+import './game-hub.js?v=6500';
+import './together.js?v=6500';
 import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
 import { mount as redRoom } from './red-room.js?v=6404';
-import { mount as firstPerson } from './scenes.js?v=6494';
+import { mount as firstPerson } from './scenes.js?v=6500';
 import { create as danceFloor } from './dance-floor.js?v=6160';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6150';
@@ -53,7 +54,7 @@ import './profile.js?v=6450';
 import './yawn.js?v=61330';
 import './text-motion.js?v=6450';
 import './pool-host.js?v=6331';
-import './smart-bubbles.js?v=61328';
+import './smart-bubbles.js?v=6500';
 import * as liveFace from './live-face.js?v=6130';
 window.__betaWardrobe = wardTags.scan;
 window.__betaDanceFloor = danceFloor;
@@ -320,7 +321,7 @@ async function launch() {
   replace('this.domElement=t,this.debug={checkShaderErrors:!0,','this.domElement=t,this.debug={checkShaderErrors:!1,');
   // V6.49.0 NPC (experiment): a second character in Heartbeat (heartbeat.js, `bring`). Only for characters marked 18+, never Shibu; read with the engine's own loader,
   // but apart from the avatar: nothing of the one on stage is touched. __dropBody gives the memory back
-  replace('window.__dance=Tl;', `window.__dance=Tl;window.__betaCast=()=>vi().filter(c=>window.__betaAdult(c.id)).map(c=>({id:c.id,name:Ct(c.id).name}));
+  replace('window.__dance=Tl;', `window.__dance=Tl;window.__betaRomance=()=>Yn()&&window.__betaAdult()?co().s.tier.romance||1:0;window.__betaCast=()=>vi().filter(c=>window.__betaAdult(c.id)).map(c=>({id:c.id,name:Ct(c.id).name}));
 window.__loadBody=async id=>{let c=vi().find(s=>s.id===id);if(!c||!window.__betaAdult(id))return null;let url=await j2(c);if(!url||url==="default")return null;let r={ok:0,fail:0,total:0,tick(){}},o;
 try{o=(await e6(url,d=>{let f=new $u(d);f.register(p=>new Sy(p));we.phone&&f.register(p=>({name:"lite",beforeRoot:()=>{p.textureLoader=_A(we.texCap().map,r)}}));return f},null,null)).gltf}finally{URL.revokeObjectURL(url)}
 let a=o.userData.vrm;if(!a||!a.humanoid)a=Cy(o).vrm;if(/shibu/i.test((a.meta?.title||"")+(a.meta?.name||""))){rr.deepDispose(a.scene);return null}rr.removeUnnecessaryVertices(o.scene);o.userData.vrm&&rr.combineSkeletons&&rr.combineSkeletons(o.scene);rr.rotateVRM0(a);we.phone&&we.lighten(a.scene);
@@ -517,7 +518,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.49.4 · Way to the Window';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.50.0 · Just Us';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}physicsCheck.mount();danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

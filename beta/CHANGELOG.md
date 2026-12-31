@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.59.1 · Still Hands
+Fixed: her fingers and toes flipped on and off for moments while she stood there, as if tapping to music.
+The cause: Dance Ahead rehearses her dances off screen while she stands, and put everything back afterwards except the fingers and toes. Now those too. Nothing else changes; dances already prepared stay valid.
+Code: one line in `rigOf()` in `beta/dance-ahead.js`. Branch: `beta-v6.59.1-still-hands`. To go back: V6.59.0.
+
 ## V6.59.0 · Full Backup
 The recovery key brings back everything on a new phone: her, chats, memories, level and progress, characters and their models, songs, clothes, backgrounds, settings and all API keys. Before, it only brought back the page in Browse.
 Turn it on once: Settings, at the very bottom, "Backup and recovery key". Someone new only picks a name. From then on it keeps itself up to date, in quiet moments and when the app is left, and sends only what is new. On a new phone: "I have a key", in the same place, or the quiet line "Been here before?" on a fresh start. She is back first; other characters and songs arrive while you already talk to her.

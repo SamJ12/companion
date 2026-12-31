@@ -40,7 +40,10 @@ function keyOf(a) {
 }
 function rigOf(a) {
   const joints = [...(a.vrm.springBoneManager?.joints || [])], soft = jiggle(), body = J()?.body?.on ? J().body : null, H = a.vrm.humanoid, keep = new Map(), add = o => o && keep.set(o, 1);
-  for (const n in a.bones) add(a.bones[n]); for (const k of Object.values(H.rawHumanBones || H.humanBones || {})) add(k?.node); for (const h of a.vrm.helpers || []) add(h.h);
+  for (const n in a.bones) add(a.bones[n]); for (const k of Object.values(H.rawHumanBones || H.humanBones || {})) add(k?.node);
+  // V6.59.1: every joint a dance moves is put back, also fingers and toes (a.bones doesn't have those). The mixer only writes a joint when its
+  // value changes, so a finger or toe that holds still in her idle kept the pose of the rehearsal for a moment: it flipped on and off.
+  for (const n of Object.keys(H.normalizedHumanBones || H.humanBones || {})) add(H.getNormalizedBoneNode?.(n)); for (const h of a.vrm.helpers || []) add(h.h);
   for (const j of joints) add(j.bone); for (const it of J()?.state?.items || []) { add(it.b); for (const k of it.kids) add(k.j.bone); }
   const p = body && pack(body);
   return { joints, soft, body, bones: p?.bones || [], engine: p?.data || null, keep: [...keep.keys()].map(o => ({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() })), arms: a.bodyContact !== false && contact?.canAhead(a) ? 18 : 0 };

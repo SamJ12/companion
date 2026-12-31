@@ -53,6 +53,12 @@ export async function thaw(blob) {
   };
   return walk(v);
 }
+// A small thing without files in it travels as text, inside the list. `sole`: the description of something with exactly one file in it, like a model:
+// together with that file, from wherever it comes, it is the same thing again, to the last letter.
+const headed = s => { const h = enc.encode(s), n = new Uint8Array(4); new DataView(n.buffer).setUint32(0, h.length, true); return [n, h]; };
+export const text = f => f.parts.length ? null : dec.decode(f.head), sole = f => f.parts.length === 1 ? dec.decode(f.head) : null;
+export const thawText = (s, file) => thaw(new Blob([...headed(s), ...(file ? [file] : [])]));
+export const print = async blob => hex(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));   // the fingerprint of a model, the same one Browse uses
 // The name of a file on the server says nothing about it, but the same content always gets the same name, so nothing is uploaded twice.
 // Reading 80 MB each time to find out is too much: of a big part only the size, the beginning, the middle and the end count.
 export async function nameOf(master, db, key, { head, parts }) {

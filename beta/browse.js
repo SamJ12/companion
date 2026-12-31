@@ -195,7 +195,7 @@ async function star(n) {
 }
 function takeDown(id) {
   const c = [...me.characters, ...(me.waiting || []), ...(list || [])].find(x => x.id === id); if (!c) return; const a = $('.ask');
-  a.innerHTML = `<div><h3 data-noi18n>Take ${esc(c.name)} down?</h3><p class="d" style="margin-top:4px">She is deleted from Browse. People who already have her keep her, and she stays on your phone.</p><div class="two"><button type="button" class="b q" data-no>Cancel</button><button type="button" class="b" data-yes="${esc(id)}">Take down</button></div></div>`; a.hidden = false;
+  a.innerHTML = `<div><h3 data-noi18n>Take ${esc(c.name)} down?</h3><p class="d" style="margin-top:4px">She is gone from Browse. People who already have her keep her, also in their backup, and she stays on your phone.</p><div class="two"><button type="button" class="b q" data-no>Cancel</button><button type="button" class="b" data-yes="${esc(id)}">Take down</button></div></div>`; a.hidden = false;
 }
 async function gone(id) {
   $('.ask').hidden = true; try { await ask('DELETE', '/c/' + id, { me: true }); } catch (e) { return say(e.message); }

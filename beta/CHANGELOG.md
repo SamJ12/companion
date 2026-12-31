@@ -8,6 +8,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.60.0 · Backup Screen
+A backup is now a screen of its own: black, she and all sound stop, the phone's screen stays on. It shows a percentage that moves, the megabytes, which character is being saved, and what is done. At the end it says what was saved. Cancel says what is already safe, and the next backup goes on from there. Bringing everything back on a new phone looks the same.
+Fixed: the first backup of V6.59.0 seemed stuck at 0%. It sent hundreds of tiny files one by one, many only notes about deleted things, and waited for her to be quiet before each. Small things now go together, deleted things not at all.
+A character that is in Browse isn't uploaded again. When its maker takes it down, the model stays hidden on the server as long as somebody's backup needs it, then it is deleted. If a dev takes down someone else's, nothing is kept.
+On its own only small things are saved (chats, progress, settings). For a new character or song Settings says that it isn't backed up yet.
+Code: `vault.js`, `vault-core.js`, `cloud/browse/worker.js`, table `kept` in `schema.sql` (create it before the server goes live). Branch: `beta-v6.60.0-backup-screen`. To go back: V6.59.1, but backups made with this version need this version to come back.
+
 ## V6.59.1 · Still Hands
 Fixed: her fingers and toes flipped on and off for moments while she stood there, as if tapping to music.
 The cause: Dance Ahead rehearses her dances off screen while she stands, and put everything back afterwards except the fingers and toes. Now those too. Nothing else changes; dances already prepared stay valid.

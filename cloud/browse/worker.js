@@ -60,11 +60,21 @@ async function free(env, m, c, not = '') {
   const on = await env.DB.prepare("SELECT name FROM characters WHERE status = 'online' AND id != ?1 AND (model_sha256 = ?2 OR (model_sha256 IS NULL AND model_bytes = ?3))").bind(not, c.model_sha256, c.model_bytes).first();
   if (on) throw new No(409, `This model is already in Browse, as ${on.name}.`);
 }
-async function used(env) { return (await env.DB.prepare('SELECT (SELECT coalesce(sum(model_bytes), 0) FROM characters) + (SELECT coalesce(sum(bytes), 0) FROM vault_files) AS n').first()).n; }
+async function used(env) { return (await env.DB.prepare('SELECT (SELECT coalesce(sum(model_bytes), 0) FROM characters) + (SELECT coalesce(sum(bytes), 0) FROM vault_files) + (SELECT coalesce(sum(bytes), 0) FROM kept) AS n').first()).n; }
 async function wipe(env, c) { const all = await env.FILES.list({ prefix: c.id + '/' }); if (all.objects.length) await env.FILES.delete(all.objects.map(o => o.key)); }
+// V6.60.0: a backup doesn't hold a model that is in Browse, only its fingerprint. So when a maker takes such a character down, the model moves to
+// `kept`: nobody can see or download it, it only comes back to those whose backup has it, and it is deleted when no backup needs it anymore.
+// When a dev takes down someone else's character (stolen, not allowed), nothing is kept.
+const NEEDED = p => `EXISTS (SELECT 1 FROM vaults WHERE instr(coalesce(keep, ''), ${p}) > 0 OR instr(coalesce(prev_keep, ''), ${p}) > 0)`;
+async function modelOf(env, print) { const c = await env.DB.prepare("SELECT id, model_key FROM characters WHERE status = 'online' AND model_sha256 = ?").bind(print).first(); if (c) return `${c.id}/${c.model_key}`; return await env.DB.prepare('SELECT print FROM kept WHERE print = ?').bind(print).first() ? 'kept/' + print : null; }
+async function retain(env, c) {
+  if (!c.model_sha256 || !(await env.DB.prepare(`SELECT ${NEEDED('?1')} AS y`).bind(c.model_sha256).first()).y) return;
+  const o = await env.FILES.get(`${c.id}/${c.model_key}`); if (!o) return; await env.FILES.put('kept/' + c.model_sha256, o.body); await env.DB.prepare('INSERT OR IGNORE INTO kept (print, bytes) VALUES (?, ?)').bind(c.model_sha256, o.size).run();
+}
+async function forget(env) { const r = await env.DB.prepare(`SELECT print FROM kept WHERE NOT ${NEEDED('kept.print')} LIMIT 20`).all(); for (const { print } of r.results) { await env.FILES.delete('kept/' + print); await env.DB.prepare('DELETE FROM kept WHERE print = ?').bind(print).run(); } }
 // An upload that was never finished is cleared away after a day
 async function sweep(env) { const old = await env.DB.prepare("SELECT * FROM characters WHERE status = 'draft' AND created_at < unixepoch() - 86400 LIMIT 5").all(); for (const c of old.results) { await wipe(env, c); await env.DB.prepare('DELETE FROM characters WHERE id = ?').bind(c.id).run(); } }
-const PART = /^[a-z0-9]{8,64}-\d{1,4}$/;
+const PART = /^[a-z0-9]{8,64}-\d{1,4}$/, PRINT = /^b[0-9a-f]{64}$/;
 async function body(req, most = 60000) { if (+(req.headers.get('content-length') || 0) > most) throw new No(413, 'Too much text'); try { return await req.json(); } catch { throw new No(400, 'Not readable'); } }
 
 async function route(req, env, ctx) {
@@ -126,21 +136,23 @@ async function route(req, env, ctx) {
     const m = await maker(req, env), h = await phone(req), v = await DB.prepare('SELECT * FROM vaults WHERE maker_id = ?').bind(m.id).first(), at = x => `vault/${m.id}/${x}`;
     if (is('GET', 'vault') && !id) { if (!v) return json({ lock: null }); const f = await DB.prepare('SELECT name, bytes FROM vault_files WHERE maker_id = ?').bind(m.id).all(); return json({ lock: v.lock, head: v.head, prev: v.prev, at: v.at, mine: v.phone === h, files: f.results.map(x => x.name), bytes: f.results.reduce((s, x) => s + x.bytes, 0) }); }
     if (!v) throw new No(404, 'No backup yet');
-    if (is('GET', 'vault')) { if (!PART.test(id)) throw new No(404, 'Not here anymore'); const o = await env.FILES.get(at(id)); if (!o) throw new No(404, 'Not here anymore'); return new Response(o.body, { headers: { ...CORS, 'content-type': 'application/octet-stream', 'content-length': String(o.size), 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } }); }
+    if (is('GET', 'vault')) { const p = PRINT.test(id) && (v.keep || '').concat(v.prev_keep || '').includes(id) ? await modelOf(env, id.slice(1)) : PART.test(id) ? at(id) : null, o = p && await env.FILES.get(p); if (!o) throw new No(404, 'Not here anymore'); return new Response(o.body, { headers: { ...CORS, 'content-type': 'application/octet-stream', 'content-length': String(o.size), 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } }); }
     if (is('POST', 'vault') && id === 'claim') { await DB.prepare('UPDATE vaults SET phone = ? WHERE maker_id = ?').bind(h, m.id).run(); return json({ ok: true }); }
     if (v.phone !== h) throw new No(409, 'Another phone keeps the backup now');
+    if (is('POST', 'vault') && id === 'have') { const x = await body(req), l = [...new Set(Array.isArray(x.prints) ? x.prints : [])].filter(p => PRINT.test('b' + p)).slice(0, 300), have = []; for (const p of l) if (await modelOf(env, p)) have.push(p); return json({ have }); }
     if (is('PUT', 'vault') && PART.test(id)) {
       const size = +(req.headers.get('content-length') || 0); if (!size || size > PIECE) throw new No(413, 'That piece doesn\'t fit');
       if (await used(env) + size > ROOM) throw new No(507, 'The storage is full'); if (m.role !== 'dev' && (await DB.prepare('SELECT coalesce(sum(bytes), 0) AS n FROM vault_files WHERE maker_id = ?').bind(m.id).first()).n + size > VAULT) throw new No(507, 'Your backup is full');
       const o = await env.FILES.put(at(id), req.body); await DB.prepare('INSERT INTO vault_files (maker_id, name, bytes) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET bytes = excluded.bytes').bind(m.id, id, o.size).run(); return json({ ok: true });
     }
     if (is('POST', 'vault') && id === 'commit') {
-      const x = await body(req, 400000), head = word(x.head, 120), keep = Array.isArray(x.keep) ? x.keep.filter(k => PART.test(k)) : [], have = new Set((await DB.prepare('SELECT name FROM vault_files WHERE maker_id = ?').bind(m.id).all()).results.map(r => r.name));
+      const x = await body(req, 400000), head = word(x.head, 120), keep = Array.isArray(x.keep) ? x.keep.filter(k => PART.test(k) || PRINT.test(k)) : [], have = new Set((await DB.prepare('SELECT name FROM vault_files WHERE maker_id = ?').bind(m.id).all()).results.map(r => r.name));
+      for (const k of keep) if (PRINT.test(k) && !have.has(k) && await modelOf(env, k.slice(1))) have.add(k);
       if (!head || !keep.length || keep.some(k => !have.has(k))) throw new No(409, 'Some of it didn\'t arrive');
-      const day = v.head && (!v.prev || v.prev_at < Date.now() / 1000 - 72000), prev = day ? v.head : v.prev, old = day ? v.keep : v.prev_keep, stay = new Set([...keep, ...JSON.parse(old || '[]')]), away = [...have].filter(k => !stay.has(k));
+      const day = v.head && (!v.prev || v.prev_at < Date.now() / 1000 - 72000), prev = day ? v.head : v.prev, old = day ? v.keep : v.prev_keep, stay = new Set([...keep, ...JSON.parse(old || '[]')]), away = [...have].filter(k => PART.test(k) && !stay.has(k));
       await DB.prepare('UPDATE vaults SET head = ?, keep = ?, prev = ?, prev_keep = ?, prev_at = ?, at = unixepoch() WHERE maker_id = ?').bind(head, JSON.stringify(keep), prev, old, day ? Math.floor(Date.now() / 1000) : v.prev_at, m.id).run();
       for (let i = 0; i < away.length; i += 50) { const some = away.slice(i, i + 50); await env.FILES.delete(some.map(at)); await DB.batch(some.map(k => DB.prepare('DELETE FROM vault_files WHERE maker_id = ? AND name = ?').bind(m.id, k))); }
-      return json({ ok: true, gone: away });
+      await forget(env); return json({ ok: true, gone: away });
     }
     throw new No(404, 'Nothing here');
   }
@@ -196,7 +208,7 @@ async function route(req, env, ctx) {
     await DB.prepare("UPDATE characters SET status = ?, cover_key = ?, created_at = unixepoch(), updated_at = unixepoch() WHERE id = ?").bind(go ? 'online' : 'waiting', shots.join(','), id).run();
     return json(row(await DB.prepare(LIST + ' WHERE c.id = ?').bind(id).first()));
   }
-  if (is('DELETE', 'c') && id) { const c = await mine(req, env, id); await DB.prepare("UPDATE characters SET status = 'gone' WHERE id = ?").bind(id).run(); await wipe(env, c); await DB.batch(['ratings', 'got', 'reports'].map(t => DB.prepare(`DELETE FROM ${t} WHERE character_id = ?`).bind(id)).concat(DB.prepare('DELETE FROM characters WHERE id = ?').bind(id))); return json({ ok: true }); }
+  if (is('DELETE', 'c') && id) { const c = await mine(req, env, id), who = await maker(req, env); if (c.maker_id === who.id && c.status === 'online') await retain(env, c); await DB.prepare("UPDATE characters SET status = 'gone' WHERE id = ?").bind(id).run(); await wipe(env, c); await DB.batch(['ratings', 'got', 'reports'].map(t => DB.prepare(`DELETE FROM ${t} WHERE character_id = ?`).bind(id)).concat(DB.prepare('DELETE FROM characters WHERE id = ?').bind(id))); return json({ ok: true }); }
   if (!a) return json({ browse: 1 });
   throw new No(404, 'Nothing here');
 }

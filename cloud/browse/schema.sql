@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS reports (character_id TEXT NOT NULL REFERENCES charac
 -- V6.59.0 backups. Everything in them was locked on the phone; `lock` opens only with the owner's recovery key, which is never sent here.
 CREATE TABLE IF NOT EXISTS vaults (maker_id TEXT PRIMARY KEY REFERENCES makers(id), lock TEXT NOT NULL, phone TEXT NOT NULL, head TEXT, keep TEXT, prev TEXT, prev_keep TEXT, prev_at INTEGER, at INTEGER);
 CREATE TABLE IF NOT EXISTS vault_files (maker_id TEXT NOT NULL REFERENCES makers(id), name TEXT NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY (maker_id, name));
+-- V6.60.0: models taken down from Browse that a backup still needs. Hidden, and deleted when no backup needs them anymore.
+CREATE TABLE IF NOT EXISTS kept (print TEXT PRIMARY KEY, bytes INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS characters_new ON characters(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS characters_popular ON characters(status, downloads DESC);
 CREATE INDEX IF NOT EXISTS characters_maker ON characters(maker_id);

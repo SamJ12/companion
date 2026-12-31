@@ -28,3 +28,7 @@ test('keys, chats and progress go along; this phone\'s secret and what is made a
   for (const k of ['companion-beta:cmp_browse_key', 'cmp_browse_key', 'companion-beta:vault', 'companion-beta:vault-back', 'cmp_hero5_u1', 'cmp_loadingModel', 'other-site']) assert(!K.wanted(k), k);
   for (const k of ['m:u1', 'rh:3', 'settings/heartkey', 'bodyshape_u1', 'bg:custom']) assert(K.wantedRecord(k), k); for (const k of ['dance/u1', 'hero/cover']) assert(!K.wantedRecord(k), k);
 });
+test('a small thing goes as text, and a model from Browse makes the same record with the same name', async () => {
+  assert.deepEqual(await K.thawText(K.text(K.freeze({ a: [1, 'ü'] }))), { a: [1, 'ü'] }); assert.equal(K.text(K.freeze({ b: new Blob(['x']) })), null);
+  const m = K.random(32), v = { name: 'Lu.vrm', blob: new Blob(['model'], { type: 'x/y' }), at: 5 }, f = K.freeze(v), w = await K.thawText(K.sole(f), new Blob(['model'])); assert.equal(w.blob.type, 'x/y'); assert.equal(await K.nameOf(m, 'b', 'm:1', K.freeze(w)), await K.nameOf(m, 'b', 'm:1', f));
+});

@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS got (character_id TEXT NOT NULL REFERENCES characters
 CREATE TABLE IF NOT EXISTS devices (key_hash TEXT PRIMARY KEY, code TEXT NOT NULL, maker_id TEXT REFERENCES makers(id), created_at INTEGER NOT NULL DEFAULT (unixepoch()));
 CREATE TABLE IF NOT EXISTS prints (print TEXT PRIMARY KEY, maker_id TEXT NOT NULL REFERENCES makers(id), created_at INTEGER NOT NULL DEFAULT (unixepoch()));
 CREATE TABLE IF NOT EXISTS reports (character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE, device TEXT NOT NULL, why TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL DEFAULT (unixepoch()), PRIMARY KEY (character_id, device));
+-- V6.59.0 backups. Everything in them was locked on the phone; `lock` opens only with the owner's recovery key, which is never sent here.
+CREATE TABLE IF NOT EXISTS vaults (maker_id TEXT PRIMARY KEY REFERENCES makers(id), lock TEXT NOT NULL, phone TEXT NOT NULL, head TEXT, keep TEXT, prev TEXT, prev_keep TEXT, prev_at INTEGER, at INTEGER);
+CREATE TABLE IF NOT EXISTS vault_files (maker_id TEXT NOT NULL REFERENCES makers(id), name TEXT NOT NULL, bytes INTEGER NOT NULL, PRIMARY KEY (maker_id, name));
 CREATE INDEX IF NOT EXISTS characters_new ON characters(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS characters_popular ON characters(status, downloads DESC);
 CREATE INDEX IF NOT EXISTS characters_maker ON characters(maker_id);

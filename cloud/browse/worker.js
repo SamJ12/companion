@@ -5,6 +5,7 @@
 // Linking a phone: the app makes a secret of its own and sends it with every request. Only its fingerprint is kept here.
 // POST /pair gives a short code; writing the maker's id behind that code in the table `devices` links the phone.
 const GB = 1024 ** 3, ROOM = 9 * GB, MODEL = 80 * 1024 ** 2, SHOT = 1.5 * 1024 ** 2, SHOTS = 3, MOST = 20, SPACE = 400 * 1024 ** 2, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // Cloudflare gives 10 GB for free: uploads stop at 9
+const VAULT = 1.5 * GB, PIECE = 8.1 * 1024 ** 2;   // V6.59.0 backups: the most one person may keep, and the most one piece may weigh
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS', 'access-control-allow-headers': 'authorization,content-type', 'access-control-max-age': '86400' };
 const json = (x, status = 200, more = {}) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...CORS, ...more } });
 class No extends Error { constructor(status, text) { super(text); this.status = status; } }
@@ -59,11 +60,12 @@ async function free(env, m, c, not = '') {
   const on = await env.DB.prepare("SELECT name FROM characters WHERE status = 'online' AND id != ?1 AND (model_sha256 = ?2 OR (model_sha256 IS NULL AND model_bytes = ?3))").bind(not, c.model_sha256, c.model_bytes).first();
   if (on) throw new No(409, `This model is already in Browse, as ${on.name}.`);
 }
-async function used(env) { return (await env.DB.prepare('SELECT coalesce(sum(model_bytes), 0) AS n FROM characters').first()).n; }
+async function used(env) { return (await env.DB.prepare('SELECT (SELECT coalesce(sum(model_bytes), 0) FROM characters) + (SELECT coalesce(sum(bytes), 0) FROM vault_files) AS n').first()).n; }
 async function wipe(env, c) { const all = await env.FILES.list({ prefix: c.id + '/' }); if (all.objects.length) await env.FILES.delete(all.objects.map(o => o.key)); }
 // An upload that was never finished is cleared away after a day
 async function sweep(env) { const old = await env.DB.prepare("SELECT * FROM characters WHERE status = 'draft' AND created_at < unixepoch() - 86400 LIMIT 5").all(); for (const c of old.results) { await wipe(env, c); await env.DB.prepare('DELETE FROM characters WHERE id = ?').bind(c.id).run(); } }
-async function body(req) { if (+(req.headers.get('content-length') || 0) > 60000) throw new No(413, 'Too much text'); try { return await req.json(); } catch { throw new No(400, 'Not readable'); } }
+const PART = /^[a-z0-9]{8,64}-\d{1,4}$/;
+async function body(req, most = 60000) { if (+(req.headers.get('content-length') || 0) > most) throw new No(413, 'Too much text'); try { return await req.json(); } catch { throw new No(400, 'Not readable'); } }
 
 async function route(req, env, ctx) {
   const url = new URL(req.url), [a = '', id = '', b = '', n = ''] = url.pathname.split('/').filter(Boolean), is = (m, x) => req.method === m && a === x, DB = env.DB;
@@ -101,12 +103,46 @@ async function route(req, env, ctx) {
     await DB.batch([DB.prepare('INSERT INTO makers (id, name) VALUES (?, ?)').bind(id, name), DB.prepare("INSERT INTO devices (key_hash, code, maker_id) VALUES (?, '', ?) ON CONFLICT DO UPDATE SET maker_id = excluded.maker_id").bind(h, id)]); return json({ id, name });
   }
   // The spare key: twenty letters, shown once. Only its fingerprint is kept; a new one replaces the old one.
+  // V6.59.0: the phone makes the key itself and sends only a proof of it, so nobody here could open the backup. `fresh`: a new backup
+  // begins, the old one can't be opened with this key. The way without a proof is for apps from before V6.59.0.
   if (is('POST', 'spare')) {
-    const m = await maker(req, env), code = [...crypto.getRandomValues(new Uint8Array(20))].map(x => ABC[x % 32]).join(''); await DB.prepare('UPDATE makers SET spare_hash = ? WHERE id = ?').bind(await sha('spare:' + code), m.id).run(); return json({ code });
+    const m = await maker(req, env), h = await phone(req), x = await body(req).catch(() => ({})), proof = /^[0-9a-f]{64}$/.exec(x.proof || '')?.[0], v = await DB.prepare('SELECT maker_id FROM vaults WHERE maker_id = ?').bind(m.id).first();
+    if (proof) {
+      const lock = /^[A-Za-z0-9+/=]{60,120}$/.exec(x.lock || '')?.[0]; if (!lock) throw new No(400, 'Not readable');
+      await DB.batch([DB.prepare('UPDATE makers SET spare_hash = ? WHERE id = ?').bind(await sha('spare2:' + proof), m.id),
+        DB.prepare(`INSERT INTO vaults (maker_id, lock, phone) VALUES (?1, ?2, ?3) ON CONFLICT DO UPDATE SET lock = excluded.lock, phone = excluded.phone${x.fresh ? ', head = NULL, keep = NULL, prev = NULL, prev_keep = NULL, prev_at = NULL, at = NULL' : ''}`).bind(m.id, lock, h)]); return json({ ok: true });
+    }
+    if (v) throw new No(409, 'Reload the app first, then try again.');
+    const code = [...crypto.getRandomValues(new Uint8Array(20))].map(x => ABC[x % 32]).join(''); await DB.prepare('UPDATE makers SET spare_hash = ? WHERE id = ?').bind(await sha('spare:' + code), m.id).run(); return json({ code });
   }
   if (is('POST', 'recover')) {
-    const h = await phone(req), code = word((await body(req)).code, 60).toUpperCase().replace(/[^A-Z0-9]/g, ''), m = code.length === 20 && await DB.prepare('SELECT id, name FROM makers WHERE spare_hash = ?').bind(await sha('spare:' + code)).first();
+    const h = await phone(req), x = await body(req), proof = /^[0-9a-f]{64}$/.exec(x.proof || '')?.[0], code = word(x.code, 60).toUpperCase().replace(/[^A-Z0-9]/g, ''), find = async t => DB.prepare('SELECT id, name FROM makers WHERE spare_hash = ?').bind(await sha(t)).first(), m = proof ? await find('spare2:' + proof) : code.length === 20 && await find('spare:' + code);
     if (!m) throw new No(404, 'That key isn\'t right'); await DB.prepare("INSERT INTO devices (key_hash, code, maker_id) VALUES (?, '', ?) ON CONFLICT DO UPDATE SET maker_id = excluded.maker_id").bind(h, m.id).run(); return json(m);
+  }
+  // Backups. Everything in here was locked on the phone. Pieces come first; `commit` then says in one step which list (`head`) counts and which
+  // pieces belong to it, so an interrupted backup never harms the last good one. The state of an earlier day is kept too (`prev`).
+  // One phone at a time writes: after a recovery it is the new one, and the old one can't overwrite it.
+  if (a === 'vault') {
+    const m = await maker(req, env), h = await phone(req), v = await DB.prepare('SELECT * FROM vaults WHERE maker_id = ?').bind(m.id).first(), at = x => `vault/${m.id}/${x}`;
+    if (is('GET', 'vault') && !id) { if (!v) return json({ lock: null }); const f = await DB.prepare('SELECT name, bytes FROM vault_files WHERE maker_id = ?').bind(m.id).all(); return json({ lock: v.lock, head: v.head, prev: v.prev, at: v.at, mine: v.phone === h, files: f.results.map(x => x.name), bytes: f.results.reduce((s, x) => s + x.bytes, 0) }); }
+    if (!v) throw new No(404, 'No backup yet');
+    if (is('GET', 'vault')) { if (!PART.test(id)) throw new No(404, 'Not here anymore'); const o = await env.FILES.get(at(id)); if (!o) throw new No(404, 'Not here anymore'); return new Response(o.body, { headers: { ...CORS, 'content-type': 'application/octet-stream', 'content-length': String(o.size), 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } }); }
+    if (is('POST', 'vault') && id === 'claim') { await DB.prepare('UPDATE vaults SET phone = ? WHERE maker_id = ?').bind(h, m.id).run(); return json({ ok: true }); }
+    if (v.phone !== h) throw new No(409, 'Another phone keeps the backup now');
+    if (is('PUT', 'vault') && PART.test(id)) {
+      const size = +(req.headers.get('content-length') || 0); if (!size || size > PIECE) throw new No(413, 'That piece doesn\'t fit');
+      if (await used(env) + size > ROOM) throw new No(507, 'The storage is full'); if (m.role !== 'dev' && (await DB.prepare('SELECT coalesce(sum(bytes), 0) AS n FROM vault_files WHERE maker_id = ?').bind(m.id).first()).n + size > VAULT) throw new No(507, 'Your backup is full');
+      const o = await env.FILES.put(at(id), req.body); await DB.prepare('INSERT INTO vault_files (maker_id, name, bytes) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET bytes = excluded.bytes').bind(m.id, id, o.size).run(); return json({ ok: true });
+    }
+    if (is('POST', 'vault') && id === 'commit') {
+      const x = await body(req, 400000), head = word(x.head, 120), keep = Array.isArray(x.keep) ? x.keep.filter(k => PART.test(k)) : [], have = new Set((await DB.prepare('SELECT name FROM vault_files WHERE maker_id = ?').bind(m.id).all()).results.map(r => r.name));
+      if (!head || !keep.length || keep.some(k => !have.has(k))) throw new No(409, 'Some of it didn\'t arrive');
+      const day = v.head && (!v.prev || v.prev_at < Date.now() / 1000 - 72000), prev = day ? v.head : v.prev, old = day ? v.keep : v.prev_keep, stay = new Set([...keep, ...JSON.parse(old || '[]')]), away = [...have].filter(k => !stay.has(k));
+      await DB.prepare('UPDATE vaults SET head = ?, keep = ?, prev = ?, prev_keep = ?, prev_at = ?, at = unixepoch() WHERE maker_id = ?').bind(head, JSON.stringify(keep), prev, old, day ? Math.floor(Date.now() / 1000) : v.prev_at, m.id).run();
+      for (let i = 0; i < away.length; i += 50) { const some = away.slice(i, i + 50); await env.FILES.delete(some.map(at)); await DB.batch(some.map(k => DB.prepare('DELETE FROM vault_files WHERE maker_id = ? AND name = ?').bind(m.id, k))); }
+      return json({ ok: true, gone: away });
+    }
+    throw new No(404, 'Nothing here');
   }
   if (is('GET', 'me')) {
     const m = await maker(req, env), dev = m.role === 'dev', r = await DB.prepare(LIST + " WHERE c.status IN ('online', 'waiting') AND c.maker_id = ? ORDER BY c.created_at DESC").bind(m.id).all(), out = { id: m.id, name: m.name, tip: m.tip_url || '', wallet: m.wallet || '', spare: !!m.spare_hash, since: m.created_at, dev, characters: r.results.map(c => row(c)) };

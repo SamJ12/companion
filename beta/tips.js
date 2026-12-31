@@ -12,7 +12,7 @@
 // - V6.56.0 The Guide: the page is beta/tips/index.html (words: beta/tips/guide.js), opened inside #tps and thrown away when it closes. Closed it costs
 //   nothing. She rests while it covers her. Its films are the real app, filmed with the scripts in tools/tips.
 import { read, write } from './keep.js?v=61205';
-import { ALL, ORDER } from './tips-list.js?v=6570';
+import { ALL, ORDER } from './tips-list.js?v=6590';
 
 const door = () => window.__castDoor, esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), $ = (s, r = root) => r.querySelector(s), day = () => new Date().toDateString();
 const I = { x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>' }, ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -133,7 +133,7 @@ export function show(id = '', at = null) {
   const f = document.createElement('iframe'), to = poster(id); f.title = 'Tips'; f.setAttribute('allow', 'autoplay'); f.onload = () => { const d = f.contentDocument?.documentElement; d?.style.setProperty('--st', edge[0]); d?.style.setProperty('--sb', edge[1]); };
   // An empty page inside a page is white on the iPhone. So it stays unseen on black until it says that it is drawn (ready), or after 2.5 seconds at the latest.
   root.classList.remove('up'); clearTimeout(upT); upT = setTimeout(drawn, 2500);
-  if (id) saw(id); f.src = new URL('./tips/index.html?v=6570', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
+  if (id) saw(id); f.src = new URL('./tips/index.html?v=6590', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
 }
 let upT = 0; const drawn = () => { clearTimeout(upT); if (open) root.classList.add('up'); };
 export function hide() { if (!open) return; open = false; if (mode && mode !== 'setup') over = true; clearTimeout(upT); clearTimeout(restT); window.__covered = false; if (rests) { rests = false; if (window.__av) window.__av.paused = false; } root.classList.remove('on'); setTimeout(() => { if (!open) root.textContent = ''; }, 460); }

@@ -8,6 +8,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.59.0 · Full Backup
+The recovery key brings back everything on a new phone: her, chats, memories, level and progress, characters and their models, songs, clothes, backgrounds, settings and all API keys. Before, it only brought back the page in Browse.
+Turn it on once: Settings, at the very bottom, "Backup and recovery key". Someone new only picks a name. From then on it keeps itself up to date, in quiet moments and when the app is left, and sends only what is new. On a new phone: "I have a key", in the same place, or the quiet line "Been here before?" on a fresh start. She is back first; other characters and songs arrive while you already talk to her.
+Locked on the phone before anything leaves it. The server sees neither the key nor the content. So a lost key can't be replaced by anybody; while the phone is there, the key can be shown again in Settings.
+Keys from before this version still bring back the Browse page. For the full backup a new one is made.
+Limits: 1.5 GB per person (Sam: what the storage has, 9 GB for everybody). One phone at a time keeps the backup. Prepared dances and her daily pictures are made anew.
+Code: `beta/vault.js`, `beta/vault-core.js`, `beta/tests/vault.mjs` (new), `start.js`, `browse.js`, `browse-net.js`, `cloud/browse/worker.js` (vault), two tables in `schema.sql`. Branch: `beta-v6.59.0-full-backup`. To go back: V6.58.1 (the server may stay as it is).
+
 ## V6.58.1 · Living Face
 Live face animation is on by default now. Whoever switched it off keeps it off. The first time a character loads, the face finder is downloaded once (about 10 MB) and her lips are fitted; after that it is remembered.
 Planned: a version for others and one for Sam as developer, with switches like this one hidden for the others, not removed.

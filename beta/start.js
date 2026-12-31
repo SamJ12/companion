@@ -21,8 +21,9 @@ import './hold-head.js?v=6344';
 import './hold-sway.js?v=6349';
 import { connect } from './keep.js?v=61205';
 import './her-secret.js?v=6500';
-import './browse.js?v=6530';
-import './tips.js?v=6570';
+import './browse.js?v=6590';
+import './tips.js?v=6590';
+import * as vault from './vault.js?v=6590';
 import './daily.js?v=6500';
 import './game-hub.js?v=6500';
 import './together.js?v=6570';
@@ -64,6 +65,7 @@ const Voice = motion.withReactions(BaseVoice);
 
 // Pin the original build so unrelated production releases cannot change these integration points.
 async function launch() {
+  if (vault.waiting()) { connect(await roomy(smallStorage, records)); if (await vault.boot()) return; }   // V6.59.0: a recovery key was typed in: everything comes back first, then the page starts again
   window.__betaBootStage='Downloading app engine';
   const response = await fetch(new URL('./base.js?v=567', import.meta.url),{cache:'no-store'});
   if(!response.ok)throw Error('Engine download failed');
@@ -103,7 +105,7 @@ async function launch() {
   replace('mn.style.setProperty("--mq",s?"#c9d2e3":t.color);let u=`', 'window.__tips?.mood({l,c,h,color:s?"#8f9bb3":t.color,icon:zR[e.done?"done":s?"unknown":e.need]});mn.style.setProperty("--mq",window.__tips?.bulb()?"#ffb91f":s?"#c9d2e3":t.color);let u=window.__tips?.html()||`');
   replace('d=e.need+e.done+e.revealed+e.diff;', 'd=window.__tips?.key()||e.need+e.done+e.revealed+e.diff;');
   // V6.51.0 Browse: the one door between the engine's characters and browse.js, and the choice at the end of "New character"
-  replace('window.__perform=i=>Fn(i);', 'window.__perform=i=>Fn(i);window.__castDoor={now:()=>_e,loaded:()=>Zr,has:i=>vi().some(c=>c.id===i),all:()=>vi().filter(c=>c.model==="private"&&Cr[c.id]).map(c=>({id:c.id,name:Ct(c.id).name,thumb:Mh(c)})),one:i=>Ct(i),get:(k,d)=>Be.get(k,d),set:(k,v)=>Be.set(k,v),voice:()=>Af(De.cfg),voiceKey:e=>!!String(De.cfg[e+"Key"]||"").trim(),revoice:()=>D4(_e),file:i=>Mf(i),pieces:()=>Un?.length||0,go:i=>ra(i,{quiet:!0}),veil:(i,on)=>{let n=U("#charveil");if(on){U("#charveil b").textContent=Ct(i).name;n.style.setProperty("--vc",Qr(i))}n.classList.toggle("on",on)},greet:()=>Eh(),pill:()=>ta(),color:i=>Qr(i),redraw:()=>Cs(),say:t=>Tt(t),sheet:i=>Rn(i),add:async(i,name,file,blob)=>{await Sn("readwrite",n=>n.put({name:file,blob,at:Date.now()},"m:"+i));Ss.push({id:i,name});Be.set("imports",Ss);Cr[i]=!0;Cs()}};');
+  replace('window.__perform=i=>Fn(i);', 'window.__perform=i=>Fn(i);window.__castDoor={now:()=>_e,loaded:()=>Zr,has:i=>vi().some(c=>c.id===i),all:()=>vi().filter(c=>c.model==="private"&&Cr[c.id]).map(c=>({id:c.id,name:Ct(c.id).name,thumb:Mh(c)})),one:i=>Ct(i),get:(k,d)=>Be.get(k,d),set:(k,v)=>Be.set(k,v),voice:()=>Af(De.cfg),voiceKey:e=>!!String(De.cfg[e+"Key"]||"").trim(),revoice:()=>D4(_e),file:i=>Mf(i),pieces:()=>Un?.length||0,go:i=>ra(i,{quiet:!0}),veil:(i,on)=>{let n=U("#charveil");if(on){U("#charveil b").textContent=Ct(i).name;n.style.setProperty("--vc",Qr(i))}n.classList.toggle("on",on)},greet:()=>Eh(),pill:()=>ta(),color:i=>Qr(i),redraw:()=>Cs(),say:t=>Tt(t),sheet:i=>Rn(i),add:async(i,name,file,blob)=>{await Sn("readwrite",n=>n.put({name:file,blob,at:Date.now()},"m:"+i));Ss.push({id:i,name});Be.set("imports",Ss);Cr[i]=!0;Cs()},arrived:i=>{Cr[i]=!0;Cs()}};');
   replace('She opens up as your bond grows, never all at once.</p></div>`}}', 'She opens up as your bond grows, never all at once.</p></div>`+(window.__browse?.choice()||"")}}');
   replace('Tt("Created! Say hi."),Eh()', 'window.__browse?.created(i)||(Tt("Created! Say hi."),Eh())');
   replace('Fe.saved=!0,Fe=null,Ef(i),Rn("home")', 'Fe.saved=!0,Fe=null,Zr=i,Ef(i),Rn("home")');
@@ -530,7 +532,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.58.1 · Living Face';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.59.0 · Full Backup';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

@@ -69,7 +69,7 @@ blockquote{margin:18px 14px 0;padding:18px 20px;border-radius:24px;background:va
 <button id="bye" class="round" aria-label="Close"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m3 3 12 12M15 3 3 15"/></svg></button>
 <section id="sheet" role="dialog" hidden></section>
 <script type="module">
-import { K, PARTS, FACTS, LOOKS, SETTINGS } from './guide.js?v=6570';
+import { K, PARTS, FACTS, LOOKS, SETTINGS } from './guide.js?v=6590';
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)], ORDER = PARTS.flatMap(p => p[1]);
 const app = () => { try { return parent !== window && parent.__tips || null; } catch { return null; } }, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, EASE = 'cubic-bezier(.32,.72,0,1)';
 const home = $('#home'), sheet = $('#sheet');

@@ -8,6 +8,7 @@ function secret() {
   if (typeof k !== 'string' || k.length < 32) { k = [...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join(''); write('cmp_browse_key', k); }
   return k;
 }
+export const bearer = () => 'Bearer ' + secret();
 export async function ask(method, path, { data, me = false } = {}) {
   if (!server()) throw Error('Browse isn\'t switched on yet.');
   const h = {}; if (me) h.authorization = 'Bearer ' + secret(); if (data) h['content-type'] = 'application/json';

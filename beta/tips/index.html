@@ -69,7 +69,7 @@ blockquote{margin:18px 14px 0;padding:18px 20px;border-radius:24px;background:va
 <button id="bye" class="round" aria-label="Close"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m3 3 12 12M15 3 3 15"/></svg></button>
 <section id="sheet" role="dialog" hidden></section>
 <script type="module">
-import { K, PARTS, FACTS, LOOKS, SETTINGS } from './guide.js?v=6561';
+import { K, PARTS, FACTS, LOOKS, SETTINGS } from './guide.js?v=6570';
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)], ORDER = PARTS.flatMap(p => p[1]);
 const app = () => { try { return parent !== window && parent.__tips || null; } catch { return null; } }, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, EASE = 'cubic-bezier(.32,.72,0,1)';
 const home = $('#home'), sheet = $('#sheet');
@@ -107,10 +107,11 @@ document.addEventListener('visibilitychange', sync); document.addEventListener('
 
 /* ---------- what you have seen ---------- */
 let read = {}; try { read = JSON.parse(localStorage.getItem('cmp_guide')) || {}; } catch { }
+const known = k => !!read[k] || !!app()?.knows?.(k);   // read about it, or used it
 const mark = k => { if (read[k]) return; read[k] = 1; try { localStorage.setItem('cmp_guide', JSON.stringify(read)); } catch { } };
 function ticks() {
-  $$('[data-c]', home).forEach(b => b.classList.toggle('seen', !!read[b.dataset.c])); const k = ORDER.find(k => !read[k]), b = $('.on2'); b.dataset.k = k || ''; $('.track').style.setProperty('--p', ORDER.filter(x => read[x]).length / ORDER.length);
-  b.innerHTML = !k ? 'You have seen it all.' : ORDER.some(x => read[x]) ? `Continue with <b>${K[k].n}</b>` : 'Everything in the app, and how it works.';
+  $$('[data-c]', home).forEach(b => b.classList.toggle('seen', known(b.dataset.c))); const k = ORDER.find(k => !known(k)), b = $('.on2'); b.dataset.k = k || ''; $('.track').style.setProperty('--p', ORDER.filter(known).length / ORDER.length);
+  b.innerHTML = !k ? 'You have seen it all.' : ORDER.some(known) ? `Continue with <b>${K[k].n}</b>` : 'Everything in the app, and how it works.';
 }
 
 /* ---------- first page ---------- */

@@ -22,10 +22,10 @@ import './hold-sway.js?v=6349';
 import { connect } from './keep.js?v=61205';
 import './her-secret.js?v=6500';
 import './browse.js?v=6530';
-import './tips.js?v=6562';
+import './tips.js?v=6570';
 import './daily.js?v=6500';
 import './game-hub.js?v=6500';
-import './together.js?v=6500';
+import './together.js?v=6570';
 import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
@@ -97,7 +97,7 @@ async function launch() {
   // A character you just made is the one on stage: the app went on thinking it was the one before, and leaving the profile showed the wrong model
   replace('function Cs(){y4(),queueMicrotask(g4);', 'function Cs(){y4();');   // V6.51.4: no more "+ Add Panam / Eve" under the characters, Browse does that now
   // V6.53.0 Tips: the mood pill is the light bulb now. The engine goes on building, sizing and opening it; tips.js only gives it its words, and gets the mood's own words for the Tips page
-  replace('mn.style.setProperty("--mq",s?"#c9d2e3":t.color);let u=`', 'window.__tips?.mood({l,c,h,color:s?"#8f9bb3":t.color,icon:zR[e.done?"done":s?"unknown":e.need]});mn.style.setProperty("--mq",window.__tips?"#ffb91f":s?"#c9d2e3":t.color);let u=window.__tips?.html()||`');
+  replace('mn.style.setProperty("--mq",s?"#c9d2e3":t.color);let u=`', 'window.__tips?.mood({l,c,h,color:s?"#8f9bb3":t.color,icon:zR[e.done?"done":s?"unknown":e.need]});mn.style.setProperty("--mq",window.__tips?.bulb()?"#ffb91f":s?"#c9d2e3":t.color);let u=window.__tips?.html()||`');
   replace('d=e.need+e.done+e.revealed+e.diff;', 'd=window.__tips?.key()||e.need+e.done+e.revealed+e.diff;');
   // V6.51.0 Browse: the one door between the engine's characters and browse.js, and the choice at the end of "New character"
   replace('window.__perform=i=>Fn(i);', 'window.__perform=i=>Fn(i);window.__castDoor={now:()=>_e,loaded:()=>Zr,has:i=>vi().some(c=>c.id===i),all:()=>vi().filter(c=>c.model==="private"&&Cr[c.id]).map(c=>({id:c.id,name:Ct(c.id).name,thumb:Mh(c)})),one:i=>Ct(i),get:(k,d)=>Be.get(k,d),set:(k,v)=>Be.set(k,v),voice:()=>Af(De.cfg),voiceKey:e=>!!String(De.cfg[e+"Key"]||"").trim(),revoice:()=>D4(_e),file:i=>Mf(i),pieces:()=>Un?.length||0,go:i=>ra(i,{quiet:!0}),veil:(i,on)=>{let n=U("#charveil");if(on){U("#charveil b").textContent=Ct(i).name;n.style.setProperty("--vc",Qr(i))}n.classList.toggle("on",on)},greet:()=>Eh(),pill:()=>ta(),color:i=>Qr(i),redraw:()=>Cs(),say:t=>Tt(t),sheet:i=>Rn(i),add:async(i,name,file,blob)=>{await Sn("readwrite",n=>n.put({name:file,blob,at:Date.now()},"m:"+i));Ss.push({id:i,name});Be.set("imports",Ss);Cr[i]=!0;Cs()}};');
@@ -527,7 +527,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.56.2 · Shining Bulb';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.57.0 · Welcome';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

@@ -62,7 +62,7 @@ function record(ev) {
     s.cardsLast = { winner: ev.winner, you: ev.you, her: ev.her }; s.cardsBest = Math.max(s.cardsBest || 0, ev.you || 0);
   }
   save(s);
-  window.__daily?.event(ev);   // V6.12.3: today's tasks
+  window.__daily?.event(ev); window.__tips?.did(ev.kind);   // V6.12.3: today's tasks
 }
 
 // games start and end: the body gets the "dance" or "game" class while you are in one

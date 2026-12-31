@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.57.0 · Welcome
+The light bulb is a welcome now, not a permanent guest. As long as she has no brain or no voice it stays and says what is missing ("Text only", saved, counts as a voice). In the first week it is there for up to five minutes each time you open the app, with one thing you haven't tried; then it turns into her mood, in the same circle: the icon shrinks away, the yellow melts into the mood's colour, the mood's icon grows in. Only in a quiet moment, never while you read it, type or talk. After the week, or once you know most things, her mood has the place for good, and the bulb comes back only for something new after an update.
+Settings begins with "Guide". Using a feature counts like reading about it: it gets its check by itself.
+For whoever builds a feature: give its tip in tips-list.js `since: 'x.y.z'`, that is what brings the bulb back.
+
 ## V6.56.2 · Shining Bulb
 The light bulb at the top right has a new icon, chosen by Sam: a bulb with rays.
 

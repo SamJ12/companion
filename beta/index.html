@@ -1597,6 +1597,7 @@ body.dance #caption{opacity:0!important}
   <button class="hsave" id="save" type="button">Save</button>
   <h2>Settings</h2><p class="sub">Personality, brain and scene.</p>
   <div class="sbody">
+    <button type="button" class="grp" id="openguide"><i class="ico" style="--ic:#ffb01e"><svg viewBox="0 0 24 24"><g style="fill:#fff;stroke:none"><path d="M12 6.600a5.400 5.400 0 0 0-3.300 9.700c.7.5 1 1.100 1.100 1.800h4.400c.1-.7.4-1.300 1.100-1.800A5.400 5.400 0 0 0 12 6.600z"/><rect x="9.800" y="19" width="4.400" height="1.500" rx=".75"/><rect x="10.600" y="21.300" width="2.800" height="1.400" rx=".7"/></g><path style="fill:none;stroke:#fff;stroke-width:1.700;stroke-linecap:round" d="M12 1.500v2.100M4.600 4.600l1.500 1.500M19.400 4.600l-1.500 1.500M1.900 11.800H4M22.100 11.800H20"/></svg></i><span><b>Guide</b><small>Everything the app can do</small></span><svg class="go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     <div class="grp fold sfold"><h3><i class="ico" style="--ic:#af52de"><svg viewBox="0 0 24 24"><path d="M18 11c-1.5 0-2.5.5-3 2" /> <path d="M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z" /> <path d="M6 11c1.5 0 2.5.5 3 2" /></svg></i>Personality<small class="sum" id="sumper"></small><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></h3><div class="fbody"><div>
       <label><span class="lt"><i class="ico" style="--ic:#0a84ff"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></svg></i>Name</span><input id="pname"></label>
       <label><span class="lt"><i class="ico" style="--ic:#ff375f"><svg viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></svg></i>Who they are</span><textarea id="ppersona"></textarea></label>
@@ -1634,7 +1635,7 @@ body.dance #caption{opacity:0!important}
     <div class="grp"><h3><i class="ico" style="--ic:#ff3b30"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></i>Reset this device</h3><button type="button" class="btn" id="hardreset">Erase everything on this device</button><p class="note">Removes all characters, chats, keys and settings from this device only, and starts fresh. Other devices are not touched.</p></div>
     <div class="grp"><h3><i class="ico" style="--ic:#34c759"><svg viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></svg></i>Check API keys</h3><p class="note">The keys for her brain and her voice. This checks your Brain service for Talk, hands-free and text. The result tells you whether it was saved.</p><button type="button" class="btn ghost" id="check">Check my API keys</button><button type="button" class="btn ghost" style="margin-top:8px" id="key-other" hidden>Check other saved Claude key</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
     <div class="grp"><h3><i class="ico" style="--ic:#30b0c7"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.500"/><path d="M11.300 11.700 20 3M16 7l3 3"/></svg></i>Account recovery key</h3><p class="note">This key is your account in Browse: your name, your uploads and your tips. Save it, and you get them back on a new phone or after a reset. It has nothing to do with your API keys.</p><div class="row"><button type="button" class="btn ghost" id="spareget">Get my key</button><button type="button" class="btn ghost" id="sparehave">I have a key</button></div></div>
-    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V6.56.2 · Shining Bulb</footer>
+    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V6.57.0 · Welcome</footer>
   </div>
 </section>
 
@@ -1690,7 +1691,7 @@ body.dance #caption{opacity:0!important}
       const safe=document.createElement('a');safe.textContent='Try with built-in character';safe.href=location.pathname+'?v=566&safe=1';safe.style.cssText='display:block;color:white;margin:8px';panel.append(safe);
       loading.append(panel);
     }
-    document.getElementById('boot-stage').textContent='V6.56.2 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
+    document.getElementById('boot-stage').textContent='V6.57.0 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
   }
   window.__betaBootReport=report;
   window.addEventListener('unhandledrejection',()=>{window.__betaBootFailed=true;report();});
@@ -1698,7 +1699,7 @@ body.dance #caption{opacity:0!important}
   setTimeout(report,12000);setTimeout(report,30000);
 })();
 </script>
-<script type="module" src="beta/start.js?v=6562"></script>
+<script type="module" src="beta/start.js?v=6570"></script>
 
 </body>
 </html>

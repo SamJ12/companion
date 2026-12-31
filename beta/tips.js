@@ -4,7 +4,7 @@
 //   it (`ta`, `$i`, smart-circles.js), only its words come from here (html(), key()). What she needs today still counts exactly as
 //   before; its clue has moved to the first page of Tips (mood() receives it).
 // - It suggests one thing a day (tips-list.js, ORDER): never something you have seen or already set up.
-// - V6.54.0 Living Posters: the page is beta/tips/index.html, opened inside #tps and thrown away when it closes. Closed it costs
+// - V6.56.0 The Guide: the page is beta/tips/index.html (words: beta/tips/guide.js), opened inside #tps and thrown away when it closes. Closed it costs
 //   nothing. She rests while it covers her. Its films are the real app, filmed with the scripts in tools/tips.
 import { read, write } from './keep.js?v=61205';
 import { ALL, ORDER } from './tips-list.js?v=6551';
@@ -58,8 +58,16 @@ const GO = {
 };
 
 /* ---------- the page: posters, in a page of their own (beta/tips/index.html), so its films and pictures are gone again when it closes ---------- */
-const PAGE = { dance: ['games', 'dance', 'song', 'games'], pool: ['games', 'pool'], sing: ['games', 'sing'], mind: ['games', 'cards'], talk: ['type', 'talk', 'touch'], mood: ['bond', 'mood'], close: ['bond', 'level', 'paths', 'today'], night: ['thoughts', 'memory', 'diary'],
-  dress: ['dress', 'dress', 'person'], fit: ['chars', 'body', 'jiggle'], more: ['games', 'more'], swap: ['chars', 'swap'], place: ['scene', 'scene', 'light'], faces: ['browse', 'find', 'share', 'earn', 'maker', 'new'], brain: ['brain', 'brain'], voice: ['voice', 'voice'], lang: ['lang', 'lang'], music: ['music', 'music'], city: ['city', 'city'], quality: ['visuals', 'quality'], mode: ['mode', 'mode'], private: ['', 'private'], recover: ['recover', 'recover'], forget: ['bond', 'forget'], eyes: ['eyes', 'eyes'], face: ['face', 'face'], contact: ['contact', 'contact'], subs: ['subs', 'subs'], story: ['story', 'story'], ahead: ['ahead', 'ahead'], keys: ['keys', 'keys'], wipe: ['wipe', 'wipe'] };   // poster: where its button leads, then the tips it covers
+const PAGE = {
+  screen: ['her'], brain: ['brain', 'brain'], voice: ['voice', 'voice'], talk: ['type', 'talk'], pool: ['games', 'pool'],
+  dance: ['games', 'dance', 'song', 'games'], sing: ['games', 'sing'], mind: ['games', 'cards'], today: ['games', 'today', 'more'], touch: ['her', 'touch'],
+  mood: ['bond', 'mood'], close: ['bond', 'level', 'paths'], night: ['thoughts', 'memory', 'diary'], dress: ['dress', 'dress'], fit: ['chars', 'body', 'jiggle'],
+  person: ['person', 'person'], place: ['scene', 'scene', 'light', 'story'], own: ['chars', 'new'], faces: ['browse', 'find', 'maker'], share: ['you', 'share', 'earn'],
+  eyes: ['eyes', 'eyes'], face: ['face', 'face'], contact: ['contact', 'contact'], subs: ['subs', 'subs'], music: ['music', 'music'],
+  city: ['city', 'city'], quality: ['visuals', 'quality'], ahead: ['ahead', 'ahead'], lang: ['lang', 'lang'], mode: ['mode', 'mode'],
+  swap: ['chars', 'swap'], private: ['', 'private'], recover: ['recover', 'recover'], forget: ['bond', 'forget'], wipe: ['wipe', 'wipe'],
+  keys: ['keys', 'keys']
+};   // chapter or setting of the guide: where its button leads, then the tips it covers
 export const poster = id => Object.keys(PAGE).find(k => PAGE[k].slice(1).includes(id)) || '';
 { const st = document.createElement('style'); st.textContent = `#tps{position:fixed;inset:0;z-index:61;background:#0b0a0d;opacity:0;visibility:hidden;transform:translateY(16px);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);transition:opacity .28s ease,transform .45s cubic-bezier(.2,.9,.2,1),visibility 0s .45s}#tps.on{opacity:1;visibility:visible;transform:none;transition:opacity .28s ease,transform .45s cubic-bezier(.2,.9,.2,1)}#tps iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b0a0d;color-scheme:dark}
 #moodq .fill{display:none}#moodq .tpb{display:flex;gap:8px;margin-top:14px}#moodq .tpb span{padding:0 16px;height:40px;line-height:40px;border-radius:20px;font-size:14px;font-weight:600;background:rgba(127,127,127,.26)}#moodq .tpb .on{background:#ffc42e;color:#191200}#moodq .mt small{display:none}
@@ -77,7 +85,7 @@ function rest() {   // as on her page and in Browse: she lives on until she is d
 export function show(id = '') {
   if (!door() || open) return; if (!root) build(); const s = store(); if (!s.met) write('cmp_tips', { ...s, met: 1 });
   const f = document.createElement('iframe'), to = poster(id); f.title = 'Tips'; f.setAttribute('allow', 'autoplay'); f.onload = () => { const d = f.contentDocument?.documentElement; d?.style.setProperty('--st', edge[0]); d?.style.setProperty('--sb', edge[1]); };
-  if (id) saw(id); f.src = new URL('./tips/index.html?v=6551', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
+  if (id) saw(id); f.src = new URL('./tips/index.html?v=6560', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
 }
 export function hide() { if (!open) return; open = false; clearTimeout(restT); window.__covered = false; if (rests) { rests = false; if (window.__av) window.__av.paused = false; } root.classList.remove('on'); again(); setTimeout(() => { if (!open) root.textContent = ''; }, 460); }
 function leave(k) { const go = PAGE[k]?.[0]; hide(); if (go) setTimeout(() => { try { GO[go]?.(); } catch (x) { console.warn('tip', x); } }, 260); }

@@ -1,197 +1,193 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Companion Tips</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Guide</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-@font-face{font-family:six;src:url(../fonts/cover-six.woff2)}@font-face{font-family:bodo;src:url(../fonts/cover-bodo.woff2)}@font-face{font-family:dafoe;src:url(../fonts/cover-dafoe.woff2)}@font-face{font-family:gloo;src:url(../fonts/cover-gloo.woff2)}@font-face{font-family:shri;src:url(../fonts/cover-shri.woff2)}@font-face{font-family:dela;src:url(../fonts/tips-dela.woff2)}@font-face{font-family:play;src:url(../fonts/cover-play.woff2);font-style:italic;font-weight:800}@font-face{font-family:frau;font-style:italic;font-weight:900;src:url(../fonts/tips-fraunces.woff2)}@font-face{font-family:caveat;src:url(../fonts/caveat-500.woff2)}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html{background:#0b0a0d;color-scheme:dark}body{margin:0;background:#0b0a0d;color:#fff;font:16px/1.4 -apple-system,system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit;touch-action:manipulation}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-#app{width:min(100%,480px);margin:auto;position:relative}
-.p{position:relative;overflow:hidden;display:block;width:100%;isolation:isolate;transition:transform .35s cubic-bezier(.2,.9,.3,1)}.p:active{transform:scale(.975)}
-.p b,.t{font-weight:400;position:absolute;z-index:1;line-height:.86;pointer-events:none}
-.p i{font-style:normal;position:absolute;z-index:4;left:18px;bottom:16px;right:18px;font-size:15px;font-weight:600;text-shadow:0 1px 14px #0009}
-.film{position:absolute;z-index:2;pointer-events:none;background-size:100% 100%;aspect-ratio:9/16}.film.o{aspect-ratio:1}.film.live{background-image:none!important}
-video.v{position:absolute;z-index:0;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+/* the guide: one font, the dark glass of the games menu, real pictures of the app. words and pictures: guide.js */
+:root{--bg:#0c0b0f;--card:#1a191f;--line:#ffffff17;--dim:#a5a2ae;--sun:#ffc42e;--ease:cubic-bezier(.32,.72,0,1)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color-scheme:dark}
+body{color:#fff;font:400 17px/1.5 Inter,-apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit}button{cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:3px}
+h1{font-weight:700;font-size:38px;line-height:1.05;letter-spacing:-.03em;margin:0}h2{font-weight:700;font-size:25px;line-height:1.15;letter-spacing:-.022em;margin:0;text-wrap:balance}p{margin:0}
+.scroll{height:100%;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+#home{width:min(100%,480px);margin:auto;transform-origin:50% 45%}#home>div{padding-bottom:calc(var(--sb,0px) + 50px)}
+.round{position:absolute;z-index:9;width:44px;height:44px;border-radius:50%;background:#26242de6;text-align:center}.round svg{width:18px;height:18px;margin:13px;display:block}
+#bye{top:calc(var(--st,0px) + 12px);right:max(14px,calc(50% - 226px))}
+/* the picture of a chapter. the same box on the first page and in the chapter, only bigger: that is why it can grow without a jump */
+.media{position:absolute;left:0;top:0;width:100%;aspect-ratio:39/46;overflow:hidden;background:radial-gradient(62% 50% at 50% 44%,#453c58,transparent);container-type:inline-size}
+.film{position:absolute;background-size:100% 100%}.film.live{background-image:none!important}.plain{inset:0;width:100%;height:100%;object-fit:cover;background-size:cover;background-position:50%}
+.full{height:104%;aspect-ratio:9/16;left:50%;translate:-50% 0;top:3%}.bust{width:86%;aspect-ratio:9/16;left:7%;top:7%}.obj{width:84%;aspect-ratio:1;left:8%;top:6%}
+.phone{position:absolute;width:60%;left:20%;top:9%;border-radius:7cqw;box-shadow:0 0 0 .8cqw #38353f,0 6cqw 16cqw #000}
+.sky{position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 78% 40%,#fff6d8 0 6%,#ffb765 7%,transparent 36%),linear-gradient(#5b3a8c,#e2557a 34%,#ff9a56 62%,#7c3a68)}
+.crowd img{position:absolute;height:84%;bottom:0;filter:brightness(0)}.crowd img:last-child{filter:none;height:88%}.media:has(.crowd){background:radial-gradient(70% 55% at 50% 48%,#ffd9a0,#c4622f 45%,#2c0f0a)}
+.dials{position:absolute;inset:16% 10% auto;font-size:5cqw}.dials div{display:grid;grid-template-columns:24% 1fr;align-items:center;height:15cqw;font-weight:600}.dials s{height:1.2cqw;border-radius:1cqw;background:#ffffff2e;text-decoration:none;margin-right:7cqw}.dials u{display:block;width:100%;height:1.2cqw;animation:dial 5s cubic-bezier(.6,0,.3,1) infinite alternate}.dials u::before{content:"";position:absolute;width:7cqw;height:7cqw;border-radius:50%;background:#fff;margin-top:-2.9cqw}@keyframes dial{0%,12%{transform:translateX(12%)}55%{transform:translateX(78%)}88%,to{transform:translateX(40%)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body><div id="app"><main id="home"></main></div><div id="open" hidden></div>
-<style>
-#home{padding-bottom:60px}
-#home h2{font:700 27px/1 -apple-system,system-ui,sans-serif;letter-spacing:-.02em;margin:38px 18px 14px}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 10px 10px}.row .p{border-radius:28px}.row .w{grid-column:1/3}
-/* skins */
-.dance{background:radial-gradient(90% 50% at 50% 38%,#ff2fa8 0,#8a1190 45%,#22052f 100%)}
-.sing{background:radial-gradient(80% 60% at 50% 40%,#ff5a3c,#c4121c 60%,#6d0612)}
-.pool{background:#0b0b0f}.mind{background:radial-gradient(90% 70% at 50% 40%,#8f78ff,#4b2be0 60%,#24108a)}
-.talk{background:radial-gradient(80% 60% at 50% 40%,#ffd45e,#ff9d1c 70%,#f07a00)}
-.close{background:radial-gradient(80% 60% at 50% 45%,#fff0f2,#ffc2cf 70%,#ff9db3)}
-.night{background:radial-gradient(80% 50% at 60% 35%,#3148c9,#101a5c 55%,#070a26)}
-.dress{background:radial-gradient(80% 60% at 50% 40%,#fff,#e6dccf 75%,#cfc0ad)}
-.faces{background:radial-gradient(75% 45% at 50% 48%,#ffe9b8,#ff9340 38%,#a12a10 72%,#2c0805)}
-/* hero */
-#hero{height:min(82svh,700px);border-radius:0 0 34px 34px}
-#hero b{font:400 min(60vw,288px)/.8 six;left:0;right:0;top:78px;text-align:center;color:#ffd9f0;letter-spacing:.01em;transform:scaleX(1.32)}
-#hero .her{height:100%;left:50%;translate:-50% 0;bottom:-3%}
-#hero .ball{width:112px;left:14px;top:-10px;z-index:3}
-#hero i{font-size:19px;bottom:26px;text-align:center}
-.beam{position:absolute;inset:-20%;z-index:0;background:conic-gradient(from 160deg at 82% 12%,transparent 0 4%,#ffffff2e 6% 8%,transparent 11% 15%,#6fd6ff3d 17% 20%,transparent 23% 28%,#ffe37a33 30% 33%,transparent 36%);animation:sw 7s ease-in-out infinite alternate}@keyframes sw{to{transform:rotate(14deg)}}
-/* tiles */
-#t-pool{height:250px}#t-pool b{font:400 58px/.86 bodo;left:18px;top:20px;z-index:3;text-shadow:0 2px 20px #000a}#t-pool video{object-position:50% 34%;scale:1.12}
-#t-sing,#t-mind{height:270px}#t-sing b{font:400 86px/.8 dafoe;left:14px;top:26px;color:#fff3e0;transform:rotate(-6deg)}#t-sing .film{width:128%;left:-6%;bottom:-14%;z-index:2}
-#t-mind b{font:400 40px/.9 gloo;left:18px;top:20px}#t-mind .film{width:118%;left:-3%;bottom:-16%}
-#t-talk{height:300px}#t-talk b{font:400 min(11vw,46px)/.98 dela;left:16px;top:20px;color:#3a1600;letter-spacing:-.02em}#t-talk .film{width:94%;right:-20%;top:14px}
-#t-talk span{position:absolute;z-index:3;left:18px;bottom:22px;background:#fff;color:#2a1200;border-radius:20px 20px 20px 5px;padding:11px 15px;font-weight:600;max-width:52%}
-#t-mood,#t-close{height:270px}#t-mood{transition:background .6s}#t-mood b{font:400 44px/1 shri;left:16px;top:16px;z-index:3}#t-mood .film{width:122%;left:-11%;top:24px;transition:opacity .4s}
-#t-close b{font:italic 900 44px/1 frau;left:16px;top:18px;color:#8e0f2e;letter-spacing:-.02em}#t-close .film{width:104%;left:-2%;bottom:-8%}#t-close i{color:#8e0f2e;text-shadow:none}
-#t-night{height:270px}#t-night b{font:italic 900 min(10vw,42px)/.98 frau;left:18px;top:24px;color:#cfd8ff;letter-spacing:-.02em;z-index:3}#t-night .film{width:78%;right:-20%;top:22px}
-#t-dress,#t-place{height:320px}#t-dress b{font:italic 800 min(11.5vw,50px)/.9 play;left:14px;top:18px;color:#2b211a}#t-dress .film{height:92%;left:50%;translate:-36% 0;top:70px}
-#t-place b{font:400 52px/.86 six;font-size:min(15.5vw,70px);left:14px;top:18px;z-index:3;transform:scaleX(1.2);transform-origin:0 0}
-.cut{position:absolute;inset:0;isolation:isolate}.cut .film{height:118%;left:50%;translate:-50% 0;top:18px}
-.cut:nth-of-type(2){clip-path:polygon(38% 0,72% 0,60% 100%,26% 100%)}.cut:nth-of-type(3){clip-path:polygon(72% 0,100% 0,100% 100%,60% 100%)}
-#t-faces{height:310px}#t-faces .crowd img{height:76%}#t-faces b{font:400 min(9.8vw,40px)/1 dela;left:18px;top:20px;letter-spacing:-.02em;z-index:3}
-.crowd img{position:absolute;bottom:-6%;height:92%;z-index:2;filter:brightness(0);transition:filter .5s,scale .5s;transform-origin:50% 100%}.crowd img.lit{filter:none;z-index:3;scale:1.08}
-#t-more{height:250px;background:#121116}#t-more b{font:400 min(11.6vw,50px)/1 dela;letter-spacing:-.02em;left:18px;top:24px;z-index:3}
-.hole{position:absolute;z-index:1;right:20px;top:40px;width:132px;height:210px;background:radial-gradient(circle at 50% 36%,#fffbe9,#ffd27d 55%,#ff9a3c);clip-path:path('M66 0a56 56 0 0 1 30 103l22 107H14l22-107A56 56 0 0 1 66 0z')}.hole img{position:absolute;height:112%;left:50%;translate:-50% 0;top:12%;filter:brightness(0)}
-.fit{background:#1fc7ae;color:#04231e}#t-fit{height:350px}#t-fit b{font:400 min(11.6vw,50px)/1 dela;left:18px;top:22px;letter-spacing:-.02em}#t-fit i{text-shadow:none}
-.dials{position:absolute;left:18px;right:18px;bottom:52px}.dials div{display:grid;grid-template-columns:72px 1fr;align-items:center;height:38px;font-weight:600}.dials s{height:4px;border-radius:2px;background:#04231e33;text-decoration:none;margin-right:26px}.dials u{display:block;width:100%;height:4px;animation:dial 5s cubic-bezier(.6,0,.3,1) infinite alternate}.dials u::before{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:#04231e;margin-top:-11px}@keyframes dial{0%,12%{transform:translateX(12%)}55%{transform:translateX(78%)}88%,to{transform:translateX(40%)}}
-#home h4{font:600 15px/1 -apple-system,system-ui,sans-serif;color:#ffffff8c;margin:26px 22px 10px}
-/* small things */
-.set{margin:0 10px;border-radius:28px;background:#1a181f;overflow:hidden}.set button{position:relative;display:block;width:100%;padding:17px 18px;font-weight:600;border-top:1px solid #ffffff12}.set button:first-child{border:0}.set button::after{content:"+";position:absolute;right:18px;top:16px;font-weight:300;font-size:24px;line-height:.9;transition:rotate .25s}.set .on::after{rotate:45deg}.set span{display:grid;grid-template-rows:0fr;font-weight:400;color:#ffffffa8;transition:grid-template-rows .3s}.set span em{font-style:normal;overflow:hidden}.set .on span{grid-template-rows:1fr}.set u{display:inline-block;text-decoration:none;color:#111;background:#fff;border-radius:18px;padding:8px 16px;margin:12px 0 2px;font-weight:650;font-size:15px}
 </style>
 <style>
-.sea{background:radial-gradient(circle at 74% 41%,#fff6d8 0 6.5%,#ffd07a 7%,#ff9b52aa 22%,transparent 46%),linear-gradient(#5b3a8c,#e2557a 26%,#ff9a56 48%,#ffc879 55%,#c65b5b 55.2%,#7c3a68 72%,#e8bb8a 82%,#c98f63)}
-.sea::after{content:"";position:absolute;left:52%;width:44%;top:55.4%;height:22%;background:repeating-linear-gradient(#ffe9b5cc 0 2px,transparent 2px 9px);-webkit-mask:radial-gradient(50% 100% at 50% 0,#000,transparent);mask:radial-gradient(50% 100% at 50% 0,#000,transparent);animation:sea 3s ease-in-out infinite alternate}@keyframes sea{to{transform:translateY(5px) scaleX(1.12)}}
-#bye{position:fixed;z-index:10;top:calc(var(--st,0px) + 12px);right:max(12px,calc(50% - 228px));width:44px;height:44px;border-radius:50%;background:#0007;font-size:22px;text-align:center;line-height:42px}#bye[hidden]{display:none}
-.town{background:radial-gradient(60% 30% at 50% 62%,#5a4bb8,transparent),linear-gradient(#0a0f33,#28206e 55%,#0b0a22)}.snow{background:linear-gradient(#8fb1d8,#cfe0f1 60%,#f6fafe 74%,#dbe7f3)}
-#open{position:fixed;inset:0;z-index:20;margin:auto;width:min(100%,480px);opacity:0;transition:opacity .28s ease}#open.on{opacity:1}#open:not(.on){pointer-events:none}
-article{--ink:#fff;height:100%;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;background:var(--bg);color:var(--ink);padding-bottom:calc(var(--sb,0px) + 44px)}article.lite{--ink:#241c15}article::-webkit-scrollbar{display:none}
-article h1,article h2{font-family:var(--f);font-weight:400;margin:0}.s-talk h1,.s-talk h2,.s-faces h1,.s-faces h2,.s-more h1,.s-more h2,.s-fit h1,.s-fit h2{letter-spacing:-.02em;line-height:1.02}.s-close h1,.s-close h2,.s-night h1,.s-night h2{font-style:italic;font-weight:900;letter-spacing:-.02em}.s-dress h1,.s-dress h2{font-style:italic;font-weight:800}
-header{position:relative;height:min(170vw,calc(100svh - 24px),760px);overflow:hidden;isolation:isolate}header h1{position:absolute;z-index:0;left:22px;right:22px;top:calc(var(--st,0px) + 62px);font-size:min(calc(var(--s)*.256vw),calc(var(--s)*1.2px));line-height:.88}
-.s-dance h1,.s-place h1{text-align:center;transform:scaleX(1.3);font-size:min(58vw,280px);left:0;right:0}.s-place h1{font-size:min(37vw,178px);z-index:3}.s-pool h1{z-index:3}
-header .fig{position:absolute;inset:0;z-index:1}header::after{content:"";position:absolute;z-index:2;inset:56% 0 0;background:linear-gradient(transparent,var(--bg) 88%)}header>p{position:absolute;z-index:3;left:22px;right:22px;bottom:14px;margin:0;font-size:24px;line-height:1.22;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
-.film.bust{width:100%;left:0;top:calc(var(--st,0px) + 112px)}.full{position:absolute;height:92%;aspect-ratio:9/16;left:50%;translate:-50% 0;top:12%}.film.obj{aspect-ratio:1;width:92%;left:4%;top:26%}
-.in{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .9s cubic-bezier(.2,.8,.2,1)}.in.here{opacity:1;transform:none}
-article section{position:relative;margin:84px 0 0}article h2{font-size:clamp(38px,11.5vw,54px);line-height:.98;text-wrap:balance}.s-dance h2,.s-place h2{font-size:clamp(58px,18vw,84px);letter-spacing:.01em}.s-talk h2,.s-faces h2,.s-more h2,.s-fit h2{font-size:clamp(32px,9.4vw,44px)}
-article section p{font-size:18px;line-height:1.5;margin:14px 0 0;opacity:.82;max-width:34ch}.text,.tall{padding:0 22px}
-article section .way{display:flex;flex-wrap:wrap;font-size:14px;font-weight:600;opacity:.6;margin-top:18px}.way span+span::before{content:"›";margin:0 8px;font-weight:400}
-.side{height:560px}.side .fig{position:absolute;top:0;bottom:0;right:-6%;width:64%}.side .fig .full{height:100%;top:0}.side .txt{position:absolute;z-index:3;left:22px;top:110px;width:41%}.side.left .fig{right:auto;left:-4%}.side.left .txt{left:auto;right:18px}.side .txt h2{font-size:clamp(36px,11vw,50px)}.s-dance .side .txt h2{font-size:clamp(56px,17vw,78px)}
-.side::after,.tall::after{content:"";position:absolute;inset:auto 0 0;height:150px;background:linear-gradient(transparent,var(--bg));z-index:2}
-.tall .fig{position:relative;height:min(118vw,560px);margin:6px -22px 0;overflow:hidden}.tall .film.bust{top:14px}
-.wide{position:relative;margin-top:44px;height:min(92vw,440px);overflow:hidden}.wide+section{margin-top:44px}.wide img{width:100%;height:100%;object-fit:cover;object-position:50% 66%;display:block}.wide:has(img)::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--bg),transparent 24% 74%,var(--bg))}.wide .film.obj{top:4%}
-article ul{list-style:none;margin:64px 22px 0;padding:0}article li{font-size:21px;line-height:1.25;font-weight:600;letter-spacing:-.01em;padding:17px 0;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
-.pick{display:flex;justify-content:space-between;margin:26px 22px 0}.pick button{font:400 min(6vw,29px)/1.2 var(--f);opacity:.38;min-height:44px;transition:opacity .3s}.pick .on{opacity:1}.s-place .pick button{font-size:44px;letter-spacing:.03em}
-.moods>div,.spots>div{position:absolute;inset:0;opacity:0;transition:opacity .5s}.moods .on,.spots .on{opacity:1}.wear img{transition:opacity .35s}
-.txt button[data-w]{display:block;width:100%;font-size:20px;font-weight:650;min-height:50px;border-bottom:1px solid #241c1540}.txt h2+button{margin-top:18px}.txt .off{opacity:.35;text-decoration:line-through}
-header .crowd img{bottom:4%;height:66%}.s-mood header,.s-place header{height:min(155vw,calc(100svh - 112px),700px)}.s-mood .film.bust{top:calc(var(--st,0px) + 128px)}.s-talk header .film.bust{top:calc(var(--st,0px) + 138px)}.s-dress header .full{left:70%}.s-place header .full{top:25%}.s-faces header h1{z-index:3}
-article.s-fit{--ink:#04231e}.s-fit header{height:min(135vw,calc(100svh - 110px),600px)}.s-fit header::after{display:none}.s-fit header .dials{left:22px;right:22px;bottom:100px}.s-fit header .dials div{height:min(6.2svh,50px)}.s-more header .hole{right:50%;translate:50% 0;top:auto;bottom:13%;transform:scale(1.75);transform-origin:50% 100%}.s-more header::after{inset:82% 0 0}
-.looks{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;padding:0 22px;margin-top:26px}.looks button{flex:none;font:400 27px/44px var(--f);opacity:.35;transition:opacity .25s}.looks .on{opacity:1}
-.bars{margin:14px 22px 0}.bars div{display:grid;grid-template-columns:82px 1fr;align-items:center;height:36px;font-weight:600;border-top:1px solid #04231e26}.bars i{position:relative;height:10px}.bars i::before{content:"";position:absolute;left:50%;top:-8px;height:26px;width:1px;background:#04231e59}.bars i::after{content:"";position:absolute;left:50%;top:0;height:10px;width:50%;background:#04231e;transform-origin:0 50%;transform:scaleX(var(--v,0));transition:transform .6s cubic-bezier(.3,1.35,.5,1)}
-.soft{margin:20px 22px 0}.soft button{display:block;font:400 clamp(48px,15vw,68px)/1.06 var(--f);transform-origin:20% 100%}
-#go{display:block;margin:72px 22px 0;width:calc(100% - 44px);height:56px;border-radius:28px;background:var(--ink);color:var(--bg);font-weight:700;font-size:17px;text-align:center}#x{position:absolute;z-index:9;top:calc(var(--st,0px) + 12px);right:12px;width:44px;height:44px;border-radius:50%;background:#0006;color:#fff;font-size:22px;text-align:center;line-height:42px}
-</style><button id="bye" aria-label="Close">×</button>
-<script type="module">{
-const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
-const film=(n,c='',s='')=>`<canvas class="film ${c}" data-f="${n}" style="background-image:url(m/${n}.webp?v=2);${s}"></canvas>`;
-const vid=(n,x='')=>`<video class="v" src="m/${n}.mp4?v=2" poster="m/${n}.webp?v=2" muted playsinline ${x}></video>`;
-/* ---- cut-out films: colour in the left half, shape in the right half, joined on one shared graphics canvas ---- */
-const gc=document.createElement('canvas'),gl=gc.getContext('webgl',{premultipliedAlpha:true,alpha:true});let loc;
-if(gl){const S=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},P=gl.createProgram();
- gl.attachShader(P,S(gl.VERTEX_SHADER,'attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'));
- gl.attachShader(P,S(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 u;uniform sampler2D t;void main(){float x=clamp(u.x*.5,.001,.499);float a=smoothstep(.03,.97,texture2D(t,vec2(x+.5,u.y)).r);gl_FragColor=vec4(min(texture2D(t,vec2(x,u.y)).rgb,vec3(a)),a);}'));
- gl.linkProgram(P);gl.useProgram(P);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(gl.getAttribLocation(P,'p'),2,gl.FLOAT,false,0,0);
- gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const[k,v]of[[10242,33071],[10243,33071],[10240,9729],[10241,9729]])gl.texParameteri(gl.TEXTURE_2D,k,v);}
-const seen=new Set(),reel=new Map();let opened=false,warm=false;
-const eye=new IntersectionObserver(es=>es.forEach(e=>{e.isIntersecting?seen.add(e.target):seen.delete(e.target);sync()}),{threshold:.12});
-const live=c=>seen.has(c)&&!document.hidden&&(opened?warm&&$('#open').contains(c):!$('#open').contains(c))&&!c.closest('.moods>div:not(.on),.spots>div:not(.on)');
-function sync(){const want=new Set;for(const c of $$('canvas.film'))if(live(c))want.add(c.dataset.f);
- for(const n of want)if(!reel.has(n)){const v=document.createElement('video');v.muted=v.loop=v.playsInline=true;v.setAttribute('playsinline','');v.src=`m/${n}.mp4?v=2`;reel.set(n,{v,t:-1})}
- for(const[n,r]of reel)if(want.has(n)){if(r.v.paused)r.v.play().catch(()=>{})}else if(!r.v.paused)r.v.pause();
- for(const v of $$('video.v')){if(live(v)){if(v.dataset.once===undefined&&v.paused)v.play().catch(()=>{})}else v.pause()}}
-function draw(){requestAnimationFrame(draw);if(!gl)return;for(const[n,r]of reel){const v=r.v;if(v.paused||v.readyState<2||v.currentTime===r.t)continue;r.t=v.currentTime;const w=v.videoWidth/2,h=v.videoHeight;if(!w)continue;
- if(gc.width!==w||gc.height!==h){gc.width=w;gc.height=h}gl.viewport(0,0,w,h);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,v);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
- for(const c of seen)if(c.dataset.f===n&&live(c)){if(c.width!==w){c.width=w;c.height=h}const x=c.getContext('2d');x.globalCompositeOperation='copy';x.drawImage(gc,0,0);c.classList.add('live')}}}
-const watch=r=>$$('canvas.film,video.v',r).forEach(c=>eye.observe(c));
-document.addEventListener('visibilitychange',sync);document.addEventListener('pointerdown',()=>setTimeout(sync,30));
-/* ---- the front ---- */
-const crowd=(l)=>`<div class="crowd">${[['a',-6],['b',14],['c',58],['e',76],['d',34]].map(([n,x],i)=>`<img src="m/who-${n}.webp" alt="" class="${i===l?'lit':''}" style="left:${x}%">`).join('')}</div>`;
-const hole='<div class="hole"><img src="m/who-b.webp?v=2" alt=""></div>',dials=n=>`<div class="dials">${['Muscle','Hips','Legs','Waist','Weight','Calves'].slice(0,n).map((l,i)=>`<div><span>${l}</span><s><u style="animation-duration:${[5.2,6.4,4.6,7,5.8,6.8][i]}s;animation-delay:-${i*1.7}s"></u></s></div>`).join('')}</div>`;
-$('#home').innerHTML=`
-<button class="p dance" id="hero" data-o="dance"><div class="beam"></div><b>DANCE</b>${film('dance','her')}<i>Hit the notes. She does the rest.</i></button>
-<h2>Play</h2><div class="row">
-<button class="p pool w" id="t-pool" data-o="pool">${vid('pool','loop')}<b>Pool<br>Night</b></button>
-<button class="p sing" id="t-sing" data-o="sing"><b>Sing</b>${film('mic','o')}</button>
-<button class="p mind" id="t-mind" data-o="mind"><b>Read<br>her mind</b>${film('cards','o')}</button>
-<button class="p more w" id="t-more" data-o="more"><b>More<br>for you<br>two</b>${hole}</button></div>
-<h2>Her</h2><div class="row">
-<button class="p talk w" id="t-talk" data-o="talk"><b>Say<br>anything</b>${film('talk')}<span>So. How was your day, really?</span></button>
-<button class="p" id="t-mood" data-o="mood"><b>Sunny</b>${film('f_happy')}</button>
-<button class="p close" id="t-close" data-o="close"><b>Closer</b>${film('heart','o')}</button>
-<button class="p night w" id="t-night" data-o="night"><b>She<br>remembers</b>${film('secret')}</button></div>
-<h2>Yours</h2><div class="row">
-<button class="p dress" id="t-dress" data-o="dress"><b>Her<br>look</b>${film('dress')}</button>
-<button class="p" id="t-place" data-o="place"><div class="cut sea">${film('sunny')}</div><div class="cut town">${film('nighty')}</div><div class="cut snow">${film('snowy')}</div><b>ANYWHERE</b></button>
-<button class="p faces w" id="t-faces" data-o="faces"><b>Who's next?</b>${crowd(4)}</button>
-<button class="p fit w" id="t-fit" data-o="fit"><b>Make her<br>yours</b>${dials(4)}<i>Body, clothes, the way she moves.</i></button></div>
-<h2>Good to know</h2>${Object.entries({'To begin':[['brain','Give her a brain','Connect an AI service and she talks about anything. Google AI Studio is free to start.'],['voice','Give her a voice','Hear her instead of reading her. Six services, thousands of voices, or the free one of your phone.'],['lang','Your language','One tap and the app switches. So does she.'],['keys','Is everything connected?','One button checks the keys for her brain and her voice and tells you which one has a problem.']],'How she acts':[['eyes','Eye contact','Now and then she looks away for a moment, like people do. Switch it off and she only looks at you.'],['face','A living face','Brows, cheeks and lips move with what she says.'],['contact','Body contact','Her hands rest on her body instead of going through it.'],['subs','Subtitles','Read along while she speaks.']],'Around her':[['music','Music','A quiet track that belongs to her, as loud as you like.'],['story','Story places','When your talk takes you somewhere, she paints the place around you.'],['city','Weather','She knows your city, so she knows when you need an umbrella.'],['quality','Sharp or cool','Ultra looks best. Low keeps an older phone cool.'],['ahead','Dance Ahead','Prepares your dances in the background, so they run smoother.']],'Yours to decide':[['mode','How far may it go?','Four levels, from Family to Ultra Goon. The last two are for adults, with characters marked as adults.'],['swap','A new model for her','Swap her 3D model in Characters. She stays who she is.'],['private','It stays on your phone','Chats, memories and keys are kept here, not with us.'],['recover','New phone?','Save your recovery key and your Browse page comes with you.'],['forget','Start over with her','She forgets everything, and you meet again.'],['wipe','Clean slate','Erase everything on this phone and begin as if it were day one.']]}).map(([g,l])=>`<h4>${g}</h4><div class="set">${l.map(([k,a,b])=>`<button data-s="${k}">${a}<span><em>${b}${k==='private'?'':`<br><u data-g="${k}">Open</u>`}</em></span></button>`).join('')}</div>`).join('')}`;
-/* ---- inside: a magazine story. one colour per story, her as a cut-out on it, big type, few words ---- */
+/* first page */
+#home header{padding:calc(var(--st,0px) + 66px) 20px 0}#home h2{margin:46px 20px 14px}
+#find{position:relative;margin:20px 14px 0}#find svg{position:absolute;left:16px;top:15px;width:20px;height:20px;color:var(--dim);pointer-events:none}#find input{width:100%;height:50px;border-radius:25px;background:var(--card);padding:0 46px;-webkit-appearance:none;appearance:none;-webkit-user-select:text;user-select:text}#find input::placeholder{color:var(--dim)}#find input::-webkit-search-cancel-button{display:none}#find button{position:absolute;right:3px;top:3px;width:44px;height:44px;text-align:center;color:var(--dim);font-size:22px}
+.way{margin:12px 14px 0;border-radius:24px;background:var(--card);padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}.way b{font-weight:600}.way span{display:block;color:var(--dim);font-size:15px}.way button{height:44px;border-radius:22px;padding:0 20px;background:#fff;color:#111;font-weight:600}.way i{grid-column:1/3;height:5px;border-radius:3px;background:#ffffff1f;overflow:hidden}.way i::after{content:"";display:block;height:100%;border-radius:3px;background:var(--sun);transform-origin:0 0;transform:scaleX(var(--p,0));transition:transform .6s var(--ease)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 14px}
+.card{position:relative;height:250px;border-radius:24px;overflow:hidden;background:var(--bg);display:block;box-shadow:inset 0 0 0 1px var(--line)}.card.w{grid-column:1/3;height:290px}.card::after{content:"";position:absolute;inset:44% 0 0;background:linear-gradient(transparent,#0c0b0ff5 76%)}.card .txt{position:absolute;z-index:2;left:16px;right:14px;bottom:14px}.card b,.list b{display:block;font-weight:600}.card b{font-weight:700;font-size:19px;letter-spacing:-.015em}.card .txt span{display:block;color:#d2cfda;font-size:14.5px;line-height:1.35;margin-top:2px}
+.no{font-style:normal;font-weight:600;font-size:13px;width:28px;height:28px;border-radius:50%;line-height:28px;text-align:center;background:#ffffff1c;color:#d2cfda}.card .no{position:absolute;z-index:3;left:12px;top:12px;background:#0c0b0fb8}.seen .no{background:var(--sun);color:#1b1400;font-size:0}.seen .no::before{content:"";display:block;width:6px;height:11px;margin:6px auto 0;border:solid #1b1400;border-width:0 2.4px 2.4px 0;transform:rotate(42deg)}
+.list{margin:0 14px;border-radius:24px;background:var(--card);overflow:hidden}.list>button{display:grid;grid-template-columns:64px 1fr 28px;gap:14px;align-items:center;width:100%;padding:11px 14px 11px 11px;border-top:1px solid var(--line)}.list>button:first-child{border:0}.list em{display:block;width:64px;height:64px;border-radius:16px;overflow:hidden;position:relative;background:var(--bg)}.list .t span{display:block;color:var(--dim);font-size:14.5px;line-height:1.35}
+#home h4{font:600 15px/1 Inter,system-ui,sans-serif;color:var(--dim);margin:26px 22px 10px}
+.set{margin:0 14px;border-radius:24px;background:var(--card);overflow:hidden}.set>button{position:relative;display:block;width:100%;padding:16px 48px 16px 18px;font-weight:600;border-top:1px solid var(--line)}.set>button:first-child{border:0}.set>button::after{content:"";position:absolute;right:20px;top:22px;width:9px;height:9px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .3s}.set .on::after{transform:translateY(5px) rotate(225deg)}.set>button>span{display:grid;grid-template-rows:0fr;font-weight:400;color:#c9c6d1;transition:grid-template-rows .32s var(--ease)}.set>button>span>span{overflow:hidden}.set .on>span{grid-template-rows:1fr}.set p{padding-top:6px}.set img{display:block;width:calc(100% + 30px);border-radius:14px;margin-top:12px}.set u{display:inline-block;text-decoration:none;color:#111;background:#fff;border-radius:20px;padding:8px 18px;margin:14px 0 4px;font-weight:600;font-size:15px}
+#res{padding:14px 14px 0}#res button{display:block;width:100%;padding:14px 6px;border-top:1px solid var(--line)}#res button:first-child{border:0}#res b{display:block;font-weight:600}#res span{display:block;color:var(--dim);font-size:15px;line-height:1.4}#res small{display:block;font-size:14px;color:var(--dim)}#res mark{background:none;color:var(--sun)}#res p{padding:16px 6px;color:var(--dim)}
+</style>
+<style>
+/* a chapter */
+#sheet{position:fixed;inset:0;margin:auto;width:min(100%,480px);z-index:20;background:var(--bg);transform-origin:0 0;overflow:hidden}
+.hero{position:relative;aspect-ratio:39/46}.hero::after{content:"";position:absolute;inset:50% 0 0;background:linear-gradient(transparent,var(--bg) 94%)}.hero h1{position:absolute;z-index:2;left:20px;right:20px;bottom:6px}
+.lead{padding:8px 20px 0;font-size:19px;line-height:1.45;color:#dcdae2}
+.sec{padding-top:58px;scroll-margin-top:20px}.sec>h2,.sec>p{padding:0 20px}.sec>p{margin-top:8px;color:var(--dim)}.sec>.small{font-size:14px;margin-top:12px}
+.shot{display:block;width:calc(100% - 28px);margin:18px 14px 0;border-radius:24px;box-shadow:0 0 0 1px var(--line)}
+.tour{display:grid;grid-template-columns:56% 1fr;gap:16px;margin:20px 14px 0;align-items:center}.pic{position:relative;border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}.pic img{display:block;width:100%}.tour.over{display:block;position:relative}.over .pic{border-radius:28px}.over .tell{position:absolute;left:23%;right:17%;top:12%}
+.dot{position:absolute;width:28px;height:28px;margin:-14px;border-radius:50%;background:#fff;color:#111;font-weight:700;font-size:14px;line-height:28px;text-align:center;box-shadow:0 0 0 4px #ffffff2e,0 4px 14px #0009;transition:transform .3s var(--ease),background .25s}.over .dot{width:34px;height:34px;margin:-17px;line-height:34px}.dot::after{content:"";position:absolute;inset:-9px}.dot.on{background:var(--sun);transform:scale(1.2)}.tell b{display:block;font-weight:700;font-size:20px;line-height:1.2;letter-spacing:-.015em}.tell p{font-size:16px;line-height:1.42;color:#dcdae2;margin-top:6px}.tell>div{animation:in .35s var(--ease)}@keyframes in{0%{opacity:0;transform:translateY(8px)}}
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:20px 14px 0;height:50px;border-radius:25px;background:var(--card)}.seg::before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/var(--n,3));border-radius:21px;background:#3b3945;transform:translateX(calc(var(--i,0)*100%));transition:transform .4s var(--ease)}.seg button{position:relative;text-align:center;font-weight:600;font-size:16px;color:var(--dim);transition:color .2s}.seg .on{color:#fff}
+.pics{position:relative;margin:12px 14px 0;border-radius:24px;overflow:hidden;background:#000}.pics>*{display:block;width:100%;opacity:0;transition:opacity .35s}.pics>*+*{position:absolute;inset:0;height:100%;object-fit:cover}.pics>.on{opacity:1}
+.face{height:300px;background:radial-gradient(70% 70% at 50% 45%,#453c58,#17151c)}.face>img{position:absolute;inset:auto;left:12%;top:4%;width:76%;height:auto}.spots{height:380px}.spots>div{position:absolute;inset:0;height:100%}.spots img{position:absolute;height:112%;left:50%;translate:-50% 0;top:6%}.sea{background:radial-gradient(circle at 80% 38%,#fff6d8 0 5%,#ffb765 6%,transparent 34%),linear-gradient(#5b3a8c,#e2557a 30%,#ff9a56 56%,#c65b5b 57%,#7c3a68)}.town{background:radial-gradient(60% 30% at 50% 62%,#5a4bb8,transparent),linear-gradient(#0a0f33,#28206e 55%,#0b0a22)}.snow{background:linear-gradient(#8fb1d8,#cfe0f1 60%,#f6fafe 74%,#dbe7f3)}
+.facts{margin:6px 20px 0}.facts div{display:grid;grid-template-columns:92px 1fr;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.facts div:first-child{border:0}.facts dt{color:var(--dim)}.facts dd{margin:0;font-weight:500}
+.say{padding:18px 14px 0;display:grid;gap:8px}.say p{max-width:82%;padding:11px 16px;border-radius:20px;background:var(--card);width:fit-content;line-height:1.4}.say .me{justify-self:end;background:var(--sun);color:#1b1400}
+.rows{margin:16px 20px 0}.rows div{padding:15px 0;border-top:1px solid var(--line)}.rows div:first-child{border:0;padding-top:4px}.rows b{display:block;font-weight:600}.rows span{display:block;color:var(--dim)}
+.steps{list-style:none;counter-reset:s;margin:14px 20px 0;padding:0}.steps li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.steps li:first-child{border:0}.steps li::before{content:counter(s);width:30px;height:30px;border-radius:50%;background:#ffffff1c;font-weight:600;font-size:15px;line-height:30px;text-align:center}.levels li{padding:8px 0}
+.cloth,.decks{display:flex;gap:12px;padding:18px 14px 0}.cloth i,.decks i{flex:1;height:64px;border-radius:18px}.decks i{height:112px;font:600 14px/1 Inter,system-ui;padding:14px 0 0;text-align:center}
+.wear{position:relative;height:430px;margin:18px 14px 0;border-radius:24px;overflow:hidden;background:radial-gradient(70% 60% at 50% 45%,#453c58,#17151c)}.wear img{position:absolute;height:96%;left:50%;translate:-62% 0;top:3%;opacity:0;transition:opacity .35s}.wear img.on{opacity:1}.wear>div{position:absolute;right:16px;bottom:16px;display:grid;gap:10px}.wear button{height:48px;padding:0 20px;border-radius:24px;background:#ffffff1f;font-weight:600;text-align:center;transition:.25s}.wear button.on{background:#fff;color:#111}
+.looks{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:18px 14px 0}.looks button{flex:none;height:44px;padding:0 18px;border-radius:22px;background:var(--card);font-weight:600;font-size:16px;transition:.25s}.looks .on{background:#fff;color:#111}.bars{margin:14px 20px 0}.bars div{display:grid;grid-template-columns:82px 1fr;align-items:center;height:36px;border-top:1px solid var(--line)}.bars i{position:relative;height:8px}.bars i::before{content:"";position:absolute;left:50%;top:-8px;height:24px;width:1px;background:#ffffff4d}.bars i::after{content:"";position:absolute;left:50%;top:0;height:8px;width:50%;background:var(--sun);transform-origin:0 50%;transform:scaleX(var(--v,0));transition:transform .6s cubic-bezier(.3,1.35,.5,1)}
+.soft{margin:14px 20px 0}.soft button{display:block;font-weight:700;font-size:44px;line-height:1.25;letter-spacing:-.03em;transform-origin:20% 100%}
+blockquote{margin:18px 14px 0;padding:18px 20px;border-radius:24px;background:var(--card);line-height:1.5}
+.link{display:block;margin:18px 20px 0;height:44px;padding:0 20px;border-radius:22px;background:#ffffff1f;font-weight:600;font-size:16px}
+.go{display:block;margin:56px 14px 0;width:calc(100% - 28px);height:56px;border-radius:28px;background:#fff;color:#111;font-weight:600;text-align:center}.next{display:block;width:100%;padding:22px 20px calc(var(--sb,0px) + 34px);color:var(--dim);text-align:center}.next b{color:#fff;font-weight:600}
+#back{left:14px;top:calc(var(--st,0px) + 12px)}.fog{position:absolute;z-index:8;inset:0 0 auto;height:calc(var(--st,0px) + 62px);background:linear-gradient(var(--bg),transparent);opacity:0;transition:opacity .25s;pointer-events:none}.down .fog{opacity:1}
+</style></head><body>
+<main id="home" class="scroll"><div><header><h1>What you can do here</h1></header>
+<div id="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="q" type="search" placeholder="Search" aria-label="Search the guide" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button id="qx" aria-label="Clear the search" hidden>×</button></div>
+<div id="res" aria-live="polite" hidden></div><div id="all"></div></div></main>
+<button id="bye" class="round" aria-label="Close"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m3 3 12 12M15 3 3 15"/></svg></button>
+<section id="sheet" role="dialog" hidden></section>
+<script type="module">
+import { K, PARTS, FACTS, LOOKS, SETTINGS } from './guide.js?v=6560';
+const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)], ORDER = PARTS.flatMap(p => p[1]);
+const app = () => { try { return parent !== window && parent.__tips || null; } catch { return null; } }, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, EASE = 'cubic-bezier(.32,.72,0,1)';
+const home = $('#home'), sheet = $('#sheet');
 
-const DIALS = [['weight', 'Weight'], ['muscle', 'Muscle'], ['hips', 'Hips'], ['glutes', 'Glutes'], ['thighs', 'Thighs'], ['quads', 'Legs'], ['calves', 'Calves'], ['waist', 'Waist'], ['bust', 'Bust']];   // as in body-studio.js
-const LOOKS = { Original: {}, Athletic: { weight: -.15, muscle: .6, glutes: .35, quads: .4, calves: .3, waist: -.25 }, 'Squat season': { weight: .05, muscle: .5, hips: .45, glutes: 1, thighs: .45, quads: .9, calves: .5, waist: -.4 }, Curvy: { weight: .3, hips: .75, glutes: .75, thighs: .55, waist: -.35, bust: .4 }, Strong: { weight: .3, muscle: 1, glutes: .4, quads: .7, calves: .6 }, Slim: { weight: -.55, muscle: .1, waist: -.2 }, Heavy: { weight: .95, muscle: -.2, hips: .3, thighs: .4 } };
-const MOOD=[['f_happy','Sunny','#ffb02e','#ff7a1c'],['f_sad','Blue','#3d5bd6','#131f6b'],['f_angry','Grumpy','#ff4a36','#8f0c14'],['f_shy','Shy','#ff8fc6','#c22f86']];
-const mbg=m=>`radial-gradient(80% 60% at 50% 45%,${m[2]},${m[3]})`;
-const way=w=>w?`<p class="way">${w.split('>').map(x=>`<span>${x.trim()}</span>`).join('')}</p>`:'',img=n=>`<img src="m/${n}.webp?v=2" alt="" loading="lazy">`;
-const side=(f,h,p,w,left)=>`<section class="side${left?' left':''} in"><div class="fig">${f}</div><div class="txt"><h2>${h}</h2><p>${p}</p>${way(w)}</div></section>`;   // she stands next to the words
-const tall=(f,h,p,w)=>`<section class="tall in"><h2>${h}</h2><p>${p}</p>${way(w)}<div class="fig">${f}</div></section>`;   // the words, then she fills the page
-const text=(h,p,w)=>`<section class="text in"><h2>${h}</h2><p>${p}</p>${way(w)}</section>`,list=l=>`<ul class="in">${l.map(x=>`<li>${x}</li>`).join('')}</ul>`,wide=x=>`<div class="wide in">${x}</div>`;
-const pick=(l,a)=>`<div class="pick in">${l.map((x,i)=>`<button class="${i?'':'on'}" data-${a}="${i}">${x}</button>`).join('')}</div>`;
-// colour, font, size of the title, title, lead, picture, story, last button, light page?
-const A={
-dance:['#1b0a1d','six',0,'DANCE','She dances to every note you hit.',film('dance','full'),
- side(film('dance2','full'),'Play well','The better you play, the better she looks.','Games > Dance Floor')+list(['Easy, normal or hard','A score for every song'])+text('Your song','Add one from your phone and the app makes a dance out of it. There is room for thirty.','Dance Floor > end of the shelf'),'Open the games'],
-pool:['#07100b','bodo',84,'Pool<br>Night','A real table, and somebody who wants to beat you.',vid('pool','loop'),
- text('Real physics','The balls roll, spin and bounce the way they should. And she comments on every shot.','Games > Pool Night')+wide(img('table'))+list(['Easy, medium or hard','Put spin on the ball','Your own picture as the room']),'Open the games'],
-sing:['#220709','dafoe',112,'Sing','Your song, her voice.',film('sing','bust'),
- text('A duet','One verse is hers, one is yours, the chorus is for both.','')+wide(film('mic','obj'))+text('First she learns it','Give her a voice, pick your song and tap Sing. Learning takes a while and runs in your own free GitHub account.','Dance Floor > your song > Sing'),'Open the games'],
-mind:['#110c2b','gloo',66,'Read<br>her mind','She holds a card. You ask, she answers.',film('cards','obj'),
- tall(film('secret','bust'),'Who gets it first?','Guess her card before she guesses yours.','Games > Mind Cards'),'Open the games'],
-talk:['#211306','dela',58,'Say<br>anything','Tell her about your day. Or let her tell you something.',film('talk','bust'),
- list(['Tap Talk and speak','Tap Type and write','Tap a suggestion if you are stuck'])+tall(film('no','bust'),'She feels it','Tap her. Pat her head. Take her hand and pull gently. How she takes it depends on how well you two know each other.',''),'Write to her'],
-mood:['#16131a','shri',60,'Her moods','Some days she wants fun, some days comfort.',`<div class="moods">${MOOD.map((m,i)=>`<div class="${i?'':'on'}">${film(m[0],'bust')}</div>`).join('')}</div>`,
- pick(MOOD.map(m=>m[1]),'m')+text('Read her','She won\'t always say what she needs. Answer in the way that fits, and you make her day.','')+'<!--clue-->','Open her page'],
-close:['#23090f','frau',96,'Closer','It starts with hello.',film('kiss','bust'),
- text('Every talk counts','With each level she opens up a little more.','Her name, top left')+wide(film('heart','obj'))+text('Closer opens doors','More things to do together are on their way, and some of them open only when you two are close.','')+text('It goes where you take it','Best friends or partners in crime: how you talk to her decides. Some moments happen only once.','')+text('Moments','The big ones are kept on her page, with a picture of her and what she said.','Her name > Moments')+text('Four small things a day','A joke, a dance, a question she never gets asked.','Games > Today'),'See where you stand'],
-night:['#090d22','frau',60,'She<br>remembers','You mention it once. She brings it up days later.',film('secret','bust'),
- side(film('nighty','full'),'It stays','Your exam. Your sister\'s name. The song you hate.','Her name > Her thoughts',1)+tall(film('f_sad','bust'),'Her diary','After a longer evening she writes about it. You can read it. She knows when you did.','Her name > Her thoughts'),'Open her thoughts'],
-dress:['#e8e1d6','play',96,'Her<br>look','Change one piece. She notices.',film('dress','full'),
- `<section class="side in"><div class="fig wear">${['11','10','01','00'].map(k=>`<img class="full" data-k="${k}" src="m/d${k}.webp?v=2" alt="" style="opacity:${+(k==='11')}">`).join('')}</div><div class="txt"><h2>Try it</h2><button data-w="0">Bow</button><button data-w="1">Shoes</button>${way('The hanger on the right')}</div></section>`+text('Who she is','Shy or loud, poet or mechanic. Write it in your own words and she becomes it.','Settings > Personality'),'Open her wardrobe',1],
-place:['#141420','six',0,'ANYWHERE','She goes where you put her.',`<div class="spots">${[['sea','sunny'],['town','nighty'],['snow','snowy']].map(([c,f],i)=>`<div class="${c} ${i?'':'on'}">${film(f,'full')}</div>`).join('')}</div>`,
- pick(['Sunset','City','Snow'],'p')+text('Your own picture','A beach, your street, a GIF, even a video. She sees where she is and may say something about it.','Settings > Scene')+text('The light','Spotlight makes it moody. Key art turns her into a poster.','Settings > Visuals'),'Change the place'],
-more:['#121116','dela',62,'More for<br>you two','There is always something else to do together.',hole,
- text('Open right now','Dance, play pool, read each other\'s mind, sing a duet. Or just sit and talk.','The shiny shape, top right')+text('Some doors open later','The closer you two get, the more she wants to do with you. Every level counts.','')+text('And new ones keep arriving','What you see today is only the beginning. When something new is there, the light bulb tells you.','')+list(['Talk to her','Do the four tasks of the day','Spend time together']),'See what you can do'],
-fit:['#1fc7ae','dela',60,'Make her<br>yours','Shape her, dress her, decide how she moves.',dials(4),
- text('Body Studio','Seven looks to start from. Tap one and see what changes.','')+`<div class="looks in">${Object.keys(LOOKS).map((l,i)=>`<button class="${i===1?'on':''}" data-l="${l}">${l}</button>`).join('')}</div><div class="bars in">${DIALS.map(([k,l])=>`<div><span>${l}</span><i data-k9="${k}"></i></div>`).join('')}</div>`
- +text('Or shape it yourself','Nine dials, one ruler. Turn her around with a finger, and hold Before to see her as she was.','Wardrobe > Body Studio')
- +text('Jiggle physics','Her body has weight, and it moves like it. Tap a word to feel the difference.','')+`<div class="soft in">${['Still','Subtle','Natural','Soft','Bouncy'].map((w,i)=>`<button data-j="${i}">${w}</button>`).join('')}</div>`
- +list(['Softness and bounce, set separately','Classic, Smart, or both at once','Tap Bounce her to try it'])+text('The wardrobe','Every piece her model has gets its own switch. She notices when something changes, and she has an opinion.','The hanger on the right')
- +text('Good to know','Body Studio and jiggle physics work with characters you marked as adults. You find that switch in Characters.',''),'Open Characters',1],
-faces:['#1c0f08','dela',58,"Who's<br>next?",'People build characters. Meet them.',crowd(4),
- text('One tap, she is yours','With her story, her clothes and her voice.','Characters > Browse more')+tall(film('talk','bust'),'Bring your own','Any 3D figure with a skeleton can come alive here. She gets a face that talks, a voice and a personality.','Characters > New character')+list(['Share her, no email needed','Get tips for your work','See who made whom']),'Open Browse']};
-const O=$('#open'),app=()=>{try{return parent!==window&&parent.__tips}catch{return null}},bye=$('#bye');bye.onclick=()=>app()?.hide();let shut=0;
-const come=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('here');come.unobserve(e.target)}}),{rootMargin:'0px 0px -12% 0px'});
-function open(k){if(opened)return;clearTimeout(shut);const[bg,font,size,title,lead,hero,body,go,lite]=A[k],c=k==='mood'&&app()?.clue?.();
- O.innerHTML=`<article class="${lite?'lite':''} s-${k}" style="--bg:${bg};--f:${font};--s:${size}"><header><h1>${title}</h1><div class="fig">${hero}</div><p>${lead}</p></header>${body.replace('<!--clue-->',c?text('Today',c.l+'. '+c.h,''):'')}<button id="go">${go}</button></article><button id="x" aria-label="Close">×</button>`;
- opened=true;warm=false;O.hidden=false;O.offsetWidth;O.classList.add('on');bye.hidden=true;document.documentElement.style.overflow='hidden';watch(O);$$('.in',O).forEach(e=>come.observe(e));setTimeout(()=>{warm=true;sync()},420);   // the films start when the fade is over
- $('#x').onclick=close;$('#go').onclick=()=>app()?.leave(k);app()?.saw(k);sync();if(k==='fit')look('Athletic')}
-const look=l=>$$('[data-k9]',O).forEach(e=>{const v=LOOKS[l][e.dataset.k9]||0;e.style.setProperty('--v',v)});
-function close(){opened=false;O.classList.remove('on');bye.hidden=false;document.documentElement.style.overflow='';shut=setTimeout(()=>{$$('canvas.film,video.v',O).forEach(c=>{eye.unobserve(c);seen.delete(c)});O.hidden=true;O.innerHTML='';sync()},300)}
-const one=(l,i)=>l.forEach((e,j)=>e.classList.toggle('on',j===i));
-O.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const{m,p,w,l,j}=b.dataset;
- if(l){$$('[data-l]',O).forEach(x=>x.classList.toggle('on',x===b));look(l)}
- if(j)b.animate(j==='0'?[{opacity:1},{opacity:1}]:Array.from({length:14},(_,i)=>({transform:`translateY(${(-Math.cos(i*Math.PI/2)*+j*4.5*Math.exp(-i/5)*(i?1:0)).toFixed(1)}px) scale(${(1+Math.sin(i*Math.PI/2)*+j*.035*Math.exp(-i/5)).toFixed(3)},${(1-Math.sin(i*Math.PI/2)*+j*.05*Math.exp(-i/5)).toFixed(3)})`,opacity:1})).concat({transform:'none',opacity:1}),{duration:380+j*230,easing:'ease-in-out'});
- if(m||p){one($$('.pick button',O),+(m||p));one($$(m?'.moods>div':'.spots>div',O),+(m||p));O.firstChild.scrollTo({top:0,behavior:'smooth'});sync()}
- if(w){b.classList.toggle('off');const k=$$('[data-w]',O).map(x=>x.classList.contains('off')?0:1).join('');$$('[data-k]',O).forEach(i=>i.style.opacity=+(i.dataset.k===k))}});
-$('#home').addEventListener('click',e=>{const b=e.target.closest('[data-o]'),s=e.target.closest('[data-s]'),g=e.target.closest('[data-g]');if(g)return app()?.leave(g.dataset.g);if(s)app()?.saw(s.dataset.s);if(b)open(b.dataset.o);if(s)s.classList.toggle('on')});
-addEventListener('keydown',e=>{if(e.key==='Escape')opened?close():app()?.hide()});
-/* ---- the front lives a little ---- */
-let mi=0;const mt=$('#t-mood');mt.style.background=mbg(MOOD[0]);setInterval(()=>{if(opened||document.hidden)return;const c=$('.film',mt);if(!seen.has(c))return;mi=(mi+1)%4;const m=MOOD[mi];c.style.opacity=0;setTimeout(()=>{c.dataset.f=m[0];c.style.backgroundImage=`url(m/${m[0]}.webp?v=2)`;c.classList.remove('live');c.getContext('2d').clearRect(0,0,c.width,c.height);$('b',mt).textContent=m[1];mt.style.background=mbg(m);c.style.opacity=1;sync()},380)},3400);
-watch($('#home'));draw();
-const go=decodeURIComponent(location.hash.slice(1));if(go){const t=$(`[data-o="${go}"]`),s=$(`[data-s="${go}"]`);if(t){t.scrollIntoView({block:'center'});open(go,t)}else if(s){s.classList.add('on');s.scrollIntoView({block:'center'})}}
-}</script></body></html>
+/* ---------- films. each one is a hidden video, painted onto every canvas that shows it: so a card and the chapter it opens show the same picture.
+   'cut': colour in the left half, shape in the right half, joined on one shared graphics canvas ---------- */
+const gc = document.createElement('canvas'), gl = gc.getContext('webgl', { alpha: true, premultipliedAlpha: true });
+if (gl) {
+  const S = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }, P = gl.createProgram();
+  gl.attachShader(P, S(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'));
+  gl.attachShader(P, S(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 u;uniform sampler2D t;void main(){float x=clamp(u.x*.5,.001,.499);float a=smoothstep(.03,.97,texture2D(t,vec2(x+.5,u.y)).r);gl_FragColor=vec4(min(texture2D(t,vec2(x,u.y)).rgb,vec3(a)),a);}'));
+  gl.linkProgram(P); gl.useProgram(P); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(gl.getAttribLocation(P, 'p'), 2, gl.FLOAT, false, 0, 0);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const [k, v] of [[10242, 33071], [10243, 33071], [10240, 9729], [10241, 9729]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+}
+const seen = new Set(), reel = new Map(); let opened = null, moving = false;
+const live = c => seen.has(c) && !document.hidden && !moving && (opened ? sheet.contains(c) : home.contains(c));
+const eye = new IntersectionObserver(es => { for (const e of es) e.isIntersecting ? seen.add(e.target) : seen.delete(e.target); sync(); }, { threshold: .1 });
+function sync() {   // only what you can see plays, and nothing plays while a page opens or closes
+  const want = new Set(); for (const c of seen) if (live(c)) want.add(c.dataset.f);
+  for (const n of want) if (!reel.has(n)) { const v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.src = `m/${n}.mp4?v=2`; reel.set(n, { v, t: -1 }); }
+  for (const [n, r] of reel) if (want.has(n)) { if (r.v.paused && !calm) r.v.play().catch(() => { }); } else if (!r.v.paused) r.v.pause();
+}
+function draw() {
+  requestAnimationFrame(draw); if (moving) return;
+  for (const [n, r] of reel) {
+    const v = r.v; if (v.paused || v.readyState < 2 || v.currentTime === r.t) continue; r.t = v.currentTime; let from = null, w = 0, h = 0;
+    for (const c of seen) if (c.dataset.f === n && live(c)) {
+      if (!from) { const cut = c.classList.contains('cut'); w = cut ? v.videoWidth / 2 : v.videoWidth; h = v.videoHeight; if (!w || cut && !gl) break;
+        if (cut) { if (gc.width !== w || gc.height !== h) { gc.width = w; gc.height = h; } gl.viewport(0, 0, w, h); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); from = gc; } else from = v; }
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const x = c.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(from, 0, 0); c.classList.add('live');
+    }
+  }
+}
+document.addEventListener('visibilitychange', sync); document.addEventListener('pointerdown', () => setTimeout(sync, 40));
+
+/* ---------- what you have seen ---------- */
+let read = {}; try { read = JSON.parse(localStorage.getItem('cmp_guide')) || {}; } catch { }
+const mark = k => { if (read[k]) return; read[k] = 1; try { localStorage.setItem('cmp_guide', JSON.stringify(read)); } catch { } };
+function ticks() {
+  $$('[data-c]', home).forEach(b => b.classList.toggle('seen', !!read[b.dataset.c])); const n = ORDER.filter(k => read[k]).length, k = ORDER.find(k => !read[k]), w = $('.way');
+  $('b', w).textContent = k ? `${n} of ${ORDER.length} seen` : 'You know it all'; $('span', w).textContent = k ? `Next: ${K[k].n}` : 'Look something up whenever you like.'; $('i', w).style.setProperty('--p', n / ORDER.length); const b = $('button', w); b.hidden = !k; b.textContent = n ? 'Continue' : 'Start'; b.dataset.k = k || '';
+}
+
+/* ---------- first page ---------- */
+const media = k => `<div class="media">${K[k].h}</div>`, num = k => `<i class="no">${ORDER.indexOf(k) + 1}</i>`;
+const card = (k, w) => `<button class="card ${w ? 'w' : ''}" data-c="${k}">${media(k)}${num(k)}<div class="txt"><b>${K[k].n}</b><span>${K[k].s}</span></div></button>`, row = k => `<button data-c="${k}"><em>${media(k)}</em><span class="t"><b>${K[k].n}</b><span>${K[k].s}</span></span>${num(k)}</button>`;
+const wide = { pool: 1, dance: 1, today: 1, faces: 1 };
+$('#all').innerHTML = `<div class="way"><div><b></b><span></span></div><button></button><i></i></div>` + PARTS.map(([t, l], i) => `<h2>${t}</h2>` + (i === 1 ? `<div class="two">${l.map(k => card(k, wide[k])).join('')}</div>` : i === 4 ? `<div class="two">${card('faces', 1)}</div><div class="list" style="margin-top:10px">${row('share')}</div>` : `<div class="list">${l.map(row).join('')}</div>`)).join('')
+  + `<h2>Every setting, explained</h2>` + SETTINGS.map(([g, l], i) => `<h4 ${i ? '' : 'style="margin-top:0"'}>${g}</h4><div class="set">${l.map(([k, a, b, , img]) => `<button data-s="${k}" aria-expanded="false">${a}<span><span><p>${b}</p>${img ? `<img src="g/${img}.webp" alt="" loading="lazy">` : ''}${k === 'private' ? '' : `<u data-g="${k}">Open</u>`}</span></span></button>`).join('')}</div>`).join('');
+$$('.film', home).forEach(c => eye.observe(c)); ticks();
+
+/* ---------- search ---------- */
+const bare = h => h.replace(/<style[\s\S]*?<\/style>|<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let IDX = null; const index = () => IDX ||= [...ORDER.flatMap(k => [{ k, t: K[k].n, p: K[k].s, x: K[k].w + ' ' + K[k].lead, top: 1 }, ...K[k].sec.map(([t, p, h = ''], i) => ({ k, i, t, p: (p + ' ' + bare(h.replace(/data-t="([^"]*)" data-p="([^"]*)"[^>]*>/g, '>$1: $2 ')).trim()).trim(), x: '', c: K[k].n })).filter(e => !e.t.startsWith('<'))]), ...SETTINGS.flatMap(([, l]) => l.map(([k, t, p, x]) => ({ s: k, t, p, x, c: 'Setting' })))].map(e => ({ ...e, lt: e.t.toLowerCase(), lp: (e.p + ' ' + e.x).toLowerCase() }));
+function find(q) {
+  const w = q.toLowerCase().split(/\s+/).filter(Boolean); if (!w.length) return null;
+  const at = (s, x) => { const i = s.indexOf(x); return i < 0 ? 0 : i === 0 || /[^a-z0-9]/.test(s[i - 1]) ? 2 : x.length > 3 ? 1 : 0; };
+  return index().map(e => { let n = e.top ? 1 : 0; for (const x of w) { const a = at(e.lt, x) * 4, b = at(e.lp, x); if (!a && !b) return null; n += a + b; } return { e, n }; }).filter(Boolean).sort((a, b) => b.n - a.n).slice(0, 14).map(r => r.e);
+}
+function show(q) {
+  const l = find(q), R = $('#res'); $('#qx').hidden = !q; R.hidden = !l; $('#all').hidden = !!l; if (!l) return; const w = q.trim().split(/\s+/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), re = new RegExp(`(${w.join('|')})`, 'gi'), hi = t => t.split(re).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join('');
+  const cut = p => { const i = Math.max(0, p.search(re)), a = i > 60 ? p.indexOf(' ', i - 40) + 1 : 0; return (a ? '… ' : '') + p.slice(a, a + 110) + (p.length > a + 110 ? '…' : ''); };
+  R.innerHTML = l.length ? l.map(e => `<button ${e.s ? `data-rs="${e.s}"` : `data-r="${e.k}" data-i="${e.i ?? ''}"`}>${e.c ? `<small>${esc(e.c)}</small>` : ''}<b>${hi(e.t)}</b><span>${hi(cut(e.p))}</span></button>`).join('') : '<p>Nothing found. Try a shorter word, like song, voice or photo.</p>';
+}
+$('#q').addEventListener('input', e => show(e.target.value)); $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+const clear = () => { $('#q').value = ''; show(''); };
+function setting(k) { clear(); const b = $(`[data-s="${k}"]`); if (!b) return; if (!b.classList.contains('on')) toggle(b); b.scrollIntoView({ block: 'center' }); }
+function toggle(b) { b.setAttribute('aria-expanded', b.classList.toggle('on')); app()?.saw(b.dataset.s); }
+
+/* ---------- a chapter ---------- */
+const place = el => new Promise(ok => { const o = new IntersectionObserver(e => { o.disconnect(); ok({ r: e[0].boundingClientRect, all: e[0].rootBounds }); }); o.observe(el); });   // where something is, without making the page stop and measure
+let origin = null, turn = 0;
+function fill(k) {
+  const c = K[k], n = ORDER[(ORDER.indexOf(k) + 1) % ORDER.length], clue = app()?.clue?.();
+  sheet.innerHTML = `<div class="fog"></div><button id="back" class="round" aria-label="Back"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3 5 9l6 6"/></svg></button><div class="scroll"><div class="hero">${media(k)}<h1>${c.n}</h1></div><div class="body"><p class="lead">${c.lead}</p>${c.sec.map(([t, p, h = ''], i) => t.startsWith('<') ? clue ? `<section class="sec"><h2>Today: ${esc(clue.l)}</h2><p>${esc(clue.h)}</p></section>` : '' : `<section class="sec" data-sec="${i}"><h2>${t}</h2>${p ? `<p>${p}</p>` : ''}${h}</section>`).join('')}<button class="go" data-g="${k}">${c.go}</button><button class="next" data-next="${n}">Next: <b>${K[n].n}</b></button></div></div>`;
+  sheet.setAttribute('aria-label', c.n); const s = $('.scroll', sheet); s.addEventListener('scroll', () => sheet.classList.toggle('down', s.scrollTop > 60), { passive: true }); sheet.classList.remove('down');
+  $$('.film', sheet).forEach(f => eye.observe(f)); $$('.tour', sheet).forEach(t => tell(t, 0)); if ($('.seg', sheet)) level($('.seg', sheet), 0, k); if (k === 'fit') look('Athletic'); mark(k); app()?.saw(k);
+}
+const empty = () => { $$('.film', sheet).forEach(f => { eye.unobserve(f); seen.delete(f); }); sheet.innerHTML = ''; };
+async function open(k, tile, sec = '') {
+  if (opened || moving) return; const me = ++turn; moving = true; sync(); const src = tile && $('.media', tile), at = src && !calm ? await place(tile.matches('.card') ? tile : $('em', tile)) : null; if (me !== turn) return;
+  fill(k); sheet.hidden = false; const mine = $('.media .film', sheet), old = src && $('.film', src);
+  if (mine && old?.classList.contains('live')) { mine.width = old.width; mine.height = old.height; mine.getContext('2d').drawImage(old, 0, 0); mine.classList.add('live'); }   // the very picture you tapped goes on
+  opened = k; origin = at && at.r.width ? { tile, r: at.r, w: at.all?.width || innerWidth, h: at.all?.height || innerHeight } : null; if (sec !== '') $(`[data-sec="${sec}"]`, sheet)?.scrollIntoView();
+  await play(true); if (me !== turn) return; moving = false; if (origin) origin.tile.style.visibility = ''; sync();
+}
+async function close() {
+  if (!opened || moving) return; const me = ++turn; moving = true; sync(); ticks(); const s = $('.scroll', sheet); if (s.scrollTop > 160) origin = null; else s.scrollTop = 0;
+  await play(false); if (me !== turn) return; if (origin) origin.tile.style.visibility = ''; sheet.hidden = true; empty(); opened = null; moving = false; sync();
+}
+// The card itself grows into the page: same picture, same corner, one curve. Behind it the first page steps back a little.
+function play(inn) {
+  const o = origin, ms = calm ? 1 : inn ? 560 : 460, dir = inn ? 'normal' : 'reverse', opt = { duration: ms, easing: inn ? EASE : 'cubic-bezier(.32,0,.67,.28)', direction: dir, fill: 'both' }, A = [];
+  const go = (el, kf, x = {}) => { const a = el.animate(kf, { ...opt, ...x }); A.push(a); return a; };
+  if (o) {
+    const W = Math.min(480, o.w), L = (o.w - W) / 2, k = o.r.width / W, round = (parseFloat(o.tile.matches('.card') ? 24 : 16) / k).toFixed(1); o.tile.style.visibility = 'hidden';
+    go(sheet, [{ transform: `translate(${(o.r.left - L).toFixed(1)}px,${o.r.top.toFixed(1)}px) scale(${k.toFixed(4)})`, clipPath: `inset(0px 0px ${Math.max(0, o.h - o.r.height / k).toFixed(1)}px 0px round ${round}px)` }, { transform: 'translate(0px,0px) scale(1)', clipPath: 'inset(0px 0px 0px 0px round 0px)' }]);
+    for (const e of $$('.hero h1,.body,#back', sheet)) go(e, [{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 0, transform: 'translateY(26px)', offset: .3 }, { opacity: 1, transform: 'none' }]);
+  } else go(sheet, [{ opacity: 0, transform: 'translateY(34px)' }, { opacity: 1, transform: 'none' }], { duration: calm ? 1 : 380 });
+  go(home, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.93)', opacity: .25 }]);
+  return Promise.all(A.map(a => a.finished)).then(() => A.forEach(a => { if (!(inn && a.effect.target === home)) a.cancel(); else back = a; })).then(() => { if (!inn) { back?.cancel(); back = null; } });
+}
+let back = null;
+async function next(k) {   // from one chapter to the next: the old one leaves to the left, the new one comes from the right
+  if (moving) return; const me = ++turn; moving = true; sync(); const s = $('.scroll', sheet), t = { duration: calm ? 1 : 220, easing: 'ease-in', fill: 'forwards' };
+  await s.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(-70px)', opacity: 0 }], t).finished; if (me !== turn) return; empty(); fill(k); opened = k; origin = null;
+  await $('.scroll', sheet).animate([{ transform: 'translateX(90px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: calm ? 1 : 420, easing: EASE }).finished; moving = false; sync();
+}
+const tell = (t, i) => { const d = $$('.dot', t); d.forEach((e, j) => e.classList.toggle('on', j === i)); $('.tell', t).innerHTML = `<div><b>${d[i].dataset.t}</b><p>${d[i].dataset.p}</p></div>`; };
+const level = (seg, i, k = opened) => { const n = seg.children.length, box = seg.parentNode; seg.style.setProperty('--n', n); seg.style.setProperty('--i', i); [...seg.children].forEach((e, j) => e.classList.toggle('on', j === i)); [...$('.pics', box).children].forEach((e, j) => e.classList.toggle('on', j === i)); const f = $('.facts', box); if (f) f.innerHTML = FACTS[k].map(r => `<div><dt>${r[0]}</dt><dd>${r[1 + i]}</dd></div>`).join(''); };
+const look = l => $$('[data-k9]', sheet).forEach(e => e.style.setProperty('--v', LOOKS[l][e.dataset.k9] || 0));
+const wobble = (b, j) => b.animate(Array.from({ length: 14 }, (_, i) => { const d = Math.exp(-i / 5) * j; return { transform: `translateY(${(i ? -Math.cos(i * Math.PI / 2) * 4.5 * d : 0).toFixed(1)}px) scale(${(1 + Math.sin(i * Math.PI / 2) * .035 * d).toFixed(3)},${(1 - Math.sin(i * Math.PI / 2) * .05 * d).toFixed(3)})` }; }).concat({ transform: 'none' }), { duration: 380 + j * 230, easing: 'ease-in-out' });
+
+/* ---------- taps ---------- */
+document.addEventListener('click', e => {
+  const u = e.target.closest('[data-g]'); if (u) return app()?.leave(u.dataset.g); const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (b.id === 'bye') app()?.hide(); else if (b.id === 'back') close(); else if (b.id === 'qx') { clear(); $('#q').focus(); }
+  else if (d.next) next(d.next); else if (d.c) sheet.contains(b) ? next(d.c) : open(d.c, b); else if (d.k) open(d.k, null); else if (d.r) { $('#q').blur(); open(d.r, null, d.i); } else if (d.rs) { $('#q').blur(); setting(d.rs); } else if (d.s) toggle(b);
+  else if (d.d) tell(b.closest('.tour'), +d.d); else if (d.l) level(b.parentNode, +d.l); else if (d.look) { [...b.parentNode.children].forEach(x => x.classList.toggle('on', x === b)); look(d.look); } else if (d.j) { if (+d.j) wobble(b, +d.j); }
+  else if (d.w) { b.classList.toggle('on'); const k = $$('[data-w]', sheet).map(x => +x.classList.contains('on')).join(''); $$('[data-k]', sheet).forEach(i => i.classList.toggle('on', i.dataset.k === k)); }
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') opened ? close() : app()?.hide(); });
+draw(); { const k = decodeURIComponent(location.hash.slice(1)); if (K[k]) open(k, null); else if (k) setting(k); }
+window.__guide = { open, close, find, K, ORDER, SETTINGS };
+</script></body></html>

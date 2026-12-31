@@ -8,6 +8,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.56.0 · The Guide
+The Tips page is a real guide now. 20 chapters in five parts, each with real pictures of the app: tap the numbers on a screen, switch the levels, read how points, XP, paths and the store work. A search that looks into every chapter and setting. A list that remembers what you have seen, with "Continue". Every setting explained. One font and the look of the games menu instead of a different style per page. A card grows into its page and back.
+How it works: words in `beta/tips/guide.js`, page in `beta/tips/index.html`, pictures in `beta/tips/g`, films in `beta/tips/m`. Films stop while a page opens or closes. What you have seen is kept in `cmp_guide`.
+
 ## V6.55.1 · Make Her Yours
 Tips: "Made to measure" (tape measure, looked like a tailor) is now "Make her yours", with character sliders. "More games are coming" is now "More for you two": things to do together, some open later, new ones keep arriving. Two new fonts that read at a glance: Dela Gothic One and Fraunces Black Italic (both free, SIL Open Font License), for the titles that were squeezed or thin. "Anything" is no longer split.
 

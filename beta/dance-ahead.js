@@ -36,7 +36,7 @@ const J = () => window.__softJig, jiggle = () => { const s = J()?.state; return 
 // what the recording depends on: the character, her physics settings, and whether her arms keep clear of her body
 function keyOf(a) {
   const sb = a.vrm.springBoneManager, id = window.__betaChar?.() || ''; let points = 0; a.vrm.scene.traverse(o => { if (o.isSkinnedMesh) points += o.geometry.attributes.position.count; });
-  return JSON.stringify([VERSION, id, points, sb?.joints?.size || 0, +(a.hipsRest?.y || 0).toFixed(4), J()?.signature?.() || '', a.bodyContact !== false, DANCES.map(n => a.clips?.[n]?.tracks.length || 0)]);
+  return JSON.stringify([VERSION, id, points, sb?.joints?.size || 0, +(a.hipsRest?.y || 0).toFixed(4), J()?.signature?.() || '', a.bodyContact !== false, DANCES.map(n => a.clips?.[n]?.tracks.length || 0), ...(sb?.hairGuard ? ['hair ' + sb.hairGuard] : [])]);
 }
 function rigOf(a) {
   const joints = [...(a.vrm.springBoneManager?.joints || [])], soft = jiggle(), body = J()?.body?.on ? J().body : null, H = a.vrm.humanoid, keep = new Map(), add = o => o && keep.set(o, 1);

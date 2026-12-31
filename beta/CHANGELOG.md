@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.58.0 · Hair Guard
+Long hair lies on her back when she bends over, instead of sinking in and coming out of her chest. It works for every imported model, also those that bring no body shapes for their hair.
+How it works: while a character loads, her own skin is measured once (how wide and deep she is between hips and neck) and becomes a simple back that bends with her spine. Only strands long enough to reach it take part. No loop, no timer, nothing drawn; characters with short hair, such as Shibu, cost nothing.
+Limits: hair that reaches far past its last bone can still dip in a little at the ends, and arms are not part of it. Dances of long-haired characters are prepared once more in the background.
+Code: `beta/hair-guard.js` (new), one `replace` in `start.js`, the key in `dance-ahead.js`, `beta/tests/hair-guard.mjs`. To compare: add `&nohairguard` to the address. Branch: `beta-v6.58.0-hair-guard`. To go back: V6.57.0.
+
 ## V6.57.0 · Welcome
 The light bulb is a welcome now, not a permanent guest. As long as she has no brain or no voice it stays and says what is missing ("Text only", saved, counts as a voice). In the first week it is there for up to five minutes each time you open the app, with one thing you haven't tried; then it turns into her mood, in the same circle: the icon shrinks away, the yellow melts into the mood's colour, the mood's icon grows in. Only in a quiet moment, never while you read it, type or talk. After the week, or once you know most things, her mood has the place for good, and the bulb comes back only for something new after an update.
 Settings begins with "Guide". Using a feature counts like reading about it: it gets its check by itself.

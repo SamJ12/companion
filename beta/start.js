@@ -38,11 +38,12 @@ import './top-pills.js?v=6150';
 import './smart-circles.js?v=6104';
 import './cloth-cover.js?v=6200';
 import './classic-boost.js?v=6141';
+import './hair-guard.js?v=6580';
 import './smart-jiggle.js?v=6480';
 import './hip-shape.js?v=62820';
 import './workout.js?v=62820';
 import './body-studio.js?v=6361';
-import * as danceAhead from './dance-ahead.js?v=6320';
+import * as danceAhead from './dance-ahead.js?v=6580';
 import * as noteCore from './note-core.js?v=6320';
 import { songReady } from './song-ready.js?v=6320';
 import * as songPress from './song-press.js?v=6320';
@@ -87,6 +88,8 @@ async function launch() {
   replace('performing?"dancing":null','performing?/^move_/.test(this.performing)?"training":"dancing":null');
   // V6.13.8: the classic chest and butt springs swing twice as far (classic-boost.js)
   replace('m.update(b),this.sbAcc-=b}else','m.update(b),this.sbAcc-=b;window.__classicBoost?.(this,e)}}else');
+  // V6.58.0 Hair Guard: while she loads, long hair learns where her back is (hair-guard.js)
+  replace('a.springBoneManager?.reset();for(let d=0;d<90;d++)a.update(1/60)','window.__hairGuard?.(a),a.springBoneManager?.reset();for(let d=0;d<90;d++)a.update(1/60)');
   // V6.8.2: the Firm/Soft knob stays inside the panel at both ends, so the finger maps to the same inset track
   replace('(h.clientX-d.left)/d.width))*100)/100;Be.set("jiggle_"','(h.clientX-d.left-14)/(d.width-28)))*100)/100;Be.set("jiggle_"');
   // V6.8.9: her profile picture is kept in the beta's database (hero-keep.js), so the last full-quality one always
@@ -527,7 +530,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.57.0 · Welcome';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.58.0 · Hair Guard';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

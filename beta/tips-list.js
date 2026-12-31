@@ -23,11 +23,24 @@ export const SETS = [
     { id: 'sing', t: 'Teach her to sing it', p: 'She learns one of your songs and sings it in her own voice. After that it\'s a duet: one verse is hers, one is yours, the chorus is for both.', s: ['Give her a voice first, for example with Fish Audio.', 'In Dance Floor, pick your song and tap Sing.', 'The app walks you through the rest.'], n: 'Learning runs in your own free GitHub account and takes a while. You can close the app meanwhile.', go: 'games', say: 'Open the games' },
     { id: 'pool', t: 'A round of pool', p: 'A real table, real physics, and an opponent who comments on every shot.', s: [], n: '', go: 'games', say: 'Open the games' },
     { id: 'cards', t: 'Read her mind', p: 'She holds a card, you ask, she answers. Guess it before she guesses yours.', s: [], n: '', go: 'games', say: 'Open the games' }] },
+  { id: 'more', name: 'Coming', tips: [
+    { id: 'more', t: 'More games are coming', p: 'What you see today is only the beginning. New games will unlock as you two grow closer.', s: [], n: '', go: 'games', say: 'Open the games', since: '6.55.0' }] },
+  { id: 'acts', name: 'How she acts', tips: [
+    { id: 'eyes', t: 'Eye contact', p: 'Now and then she looks away, like people do. Or she only looks at you.', s: [], n: '', go: 'eyes', say: 'Open the switch', since: '6.55.0' },
+    { id: 'face', t: 'A living face', p: 'Brows, cheeks and lips move with what she says.', s: [], n: '', go: 'face', say: 'Open the switch', since: '6.55.0' },
+    { id: 'contact', t: 'Body contact', p: 'Her hands rest on her body instead of going through it.', s: [], n: '', go: 'contact', say: 'Open the switch', since: '6.55.0' },
+    { id: 'subs', t: 'Read along', p: 'Subtitles show what she says while she speaks.', s: [], n: '', go: 'subs', say: 'Open the switch', since: '6.55.0' },
+    { id: 'story', t: 'Story places', p: 'When your talk takes you somewhere, she paints the place around you.', s: [], n: '', go: 'story', say: 'Open Story places', since: '6.55.0' },
+    { id: 'ahead', t: 'Dances, prepared', p: 'Dance Ahead prepares your dances in the background, so they run smoother.', s: [], n: '', go: 'ahead', say: 'Open the switch', since: '6.55.0' },
+    { id: 'keys', t: 'Is everything connected?', p: 'One button checks the keys for her brain and her voice.', s: [], n: '', go: 'keys', say: 'Check my keys', since: '6.55.0' },
+    { id: 'wipe', t: 'Clean slate', p: 'Erase everything on this phone and begin as if it were day one.', s: [], n: '', go: 'wipe', say: 'Open Reset', since: '6.55.0' }] },
   { id: 'yours', name: 'Make her yours', tips: [
     { id: 'new', t: 'Bring your own character', p: 'Any 3D figure with a skeleton can come alive here. She gets a face that talks, a voice and a personality.', s: ['Open Characters and tap New character.', 'Choose the file: VRM, GLB, FBX, PMX or a ZIP.', 'Seven short steps, and she says hello.'], n: 'No model? Browse is full of them.', go: 'chars', say: 'Open Characters' },
     { id: 'person', t: 'Change who she is', p: 'Shy or loud, poet or mechanic. Write it in your own words and she becomes it.', s: ['Open Settings and tap Personality.', 'Who she is, how she talks, where she comes from.'], n: '', go: 'person', say: 'Open Personality' },
     { id: 'dress', t: 'Dress her', p: 'Jacket off, boots on. She notices, and she has an opinion.', s: ['Tap the hanger on the right.', 'Switch pieces on and off.'], n: 'What she can change depends on how her model was made.', go: 'dress', say: 'Open her wardrobe' },
-    { id: 'body', t: 'Shape and softness', p: 'For characters marked 18+, the wardrobe also has Body Studio and jiggle physics.', s: ['Mark her as an adult in Characters.', 'Open the hanger and scroll down.'], n: '', go: 'chars', say: 'Open Characters' },
+    { id: 'body', t: 'Shape her body', p: 'Seven looks and nine dials in Body Studio, for characters marked 18+.', s: ['Mark her as an adult in Characters.', 'Open the hanger and scroll down.'], n: '', go: 'chars', say: 'Open Characters', since: '6.55.0' },
+    { id: 'jiggle', t: 'Her body has weight', p: 'Jiggle physics, from still to bouncy, for characters marked 18+. Softness and bounce are yours to set.', s: ['Open the hanger and scroll down to Physics.'], n: '', go: 'chars', say: 'Open Characters', since: '6.55.0' },
+    { id: 'swap', t: 'A new model for her', p: 'Swap her 3D model. She stays who she is.', s: [], n: '', go: 'chars', say: 'Open Characters', since: '6.55.0' },
     { id: 'mode', t: 'How far may it go?', p: 'Family keeps it clean. Normal is relaxed. 18+ is for adults, and only with characters marked as adults.', s: [], n: '', go: 'mode', say: 'Open Content mode' }] },
   { id: 'world', name: 'Her world', tips: [
     { id: 'scene', t: 'Put your own picture behind her', p: 'A beach, your street, a GIF, even a video. With Living set the picture becomes a place with a ground under her feet.', s: ['Open Settings and scroll to Scene.', 'Tap the plus and pick a picture.'], n: 'She sees where she is and may say something about it.', go: 'scene', say: 'Open Scene' },
@@ -48,4 +61,4 @@ export const SETS = [
 ];
 export const ALL = SETS.flatMap(s => s.tips.map(t => ({ ...t, set: s.id })));
 // The order in which the bulb suggests them, one a day: first what makes her work, then something fun, then something new, in turns
-export const ORDER = ['brain', 'talk', 'voice', 'touch', 'games', 'memory', 'find', 'scene', 'dance', 'level', 'dress', 'mood', 'person', 'today', 'pool', 'new', 'recover', 'song', 'diary', 'cards', 'share', 'paths', 'sing', 'lang', 'light', 'earn', 'music', 'city', 'maker', 'quality', 'private', 'mode', 'forget', 'body'];
+export const ORDER = ['brain', 'talk', 'voice', 'touch', 'games', 'memory', 'find', 'scene', 'dance', 'level', 'dress', 'mood', 'person', 'today', 'pool', 'new', 'recover', 'song', 'diary', 'cards', 'share', 'paths', 'sing', 'lang', 'light', 'earn', 'music', 'city', 'maker', 'quality', 'private', 'body', 'jiggle', 'more', 'story', 'eyes', 'face', 'swap', 'subs', 'contact', 'ahead', 'keys', 'mode', 'forget', 'wipe'];

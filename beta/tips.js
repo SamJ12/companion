@@ -7,7 +7,7 @@
 // - V6.54.0 Living Posters: the page is beta/tips/index.html, opened inside #tps and thrown away when it closes. Closed it costs
 //   nothing. She rests while it covers her. Its films are the real app, filmed with the scripts in tools/tips.
 import { read, write } from './keep.js?v=61205';
-import { ALL, ORDER } from './tips-list.js?v=6540';
+import { ALL, ORDER } from './tips-list.js?v=6550';
 
 const door = () => window.__castDoor, esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), $ = (s, r = root) => r.querySelector(s), day = () => new Date().toDateString();
 const I = { x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>' }, ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -51,7 +51,7 @@ async function setting(sel, open) {   // Settings, at the right place, and it li
 }
 const press = s => { const b = document.querySelector(s); if (!b || b.hidden) return false; b.click(); return true; };
 const GO = {
-  brain: () => setting('#provider', true), person: () => setting('#ppersona', true), voice: () => door().sheet('voice'), scene: () => setting('#scenes'), visuals: () => setting('#vis'), music: () => setting('#mufile'), lang: () => setting('#langgrp'), mode: () => setting('#modes'), city: () => setting('#locchk'),
+  brain: () => setting('#provider', true), person: () => setting('#ppersona', true), voice: () => door().sheet('voice'), scene: () => setting('#scenes'), visuals: () => setting('#vis'), music: () => setting('#mufile'), lang: () => setting('#langgrp'), mode: () => setting('#modes'), city: () => setting('#locchk'), eyes: () => setting('#idle-glances'), face: () => setting('#live-face'), contact: () => setting('#body-contact'), subs: () => setting('#capt'), ahead: () => setting('#dance-ahead'), story: () => setting('#storyscenes'), keys: () => setting('#checkout'), wipe: () => setting('#hardreset'),
   type: () => { door().sheet('home'); press('nav button[data-t=type]'); }, her: () => door().sheet('home'), thoughts: async () => { door().sheet('bond'); await wait(500); press('#bthoughts'); }, bond: () => door().sheet('bond'), chars: () => door().sheet('chars'),
   games: () => { door().sheet('home'); window.__hub?.open ? window.__hub.open() : press('#gplay'); }, dress: () => { door().sheet('home'); if (!press('#wardbtn')) door().say(`${name()} has nothing to change into.`); },
   browse: () => window.__browse?.show(), you: () => window.__browse?.account?.(null), recover: () => setting('#spareget')
@@ -59,7 +59,7 @@ const GO = {
 
 /* ---------- the page: posters, in a page of their own (beta/tips/index.html), so its films and pictures are gone again when it closes ---------- */
 const PAGE = { dance: ['games', 'dance', 'song', 'games'], pool: ['games', 'pool'], sing: ['games', 'sing'], mind: ['games', 'cards'], talk: ['type', 'talk', 'touch'], mood: ['bond', 'mood'], close: ['bond', 'level', 'paths', 'today'], night: ['thoughts', 'memory', 'diary'],
-  dress: ['dress', 'dress', 'person', 'body'], place: ['scene', 'scene', 'light'], faces: ['browse', 'find', 'share', 'earn', 'maker', 'new'], brain: ['brain', 'brain'], voice: ['voice', 'voice'], lang: ['lang', 'lang'], music: ['music', 'music'], city: ['city', 'city'], quality: ['visuals', 'quality'], mode: ['mode', 'mode'], private: ['', 'private'], recover: ['recover', 'recover'], forget: ['bond', 'forget'] };   // poster: where its button leads, then the tips it covers
+  dress: ['dress', 'dress', 'person'], fit: ['chars', 'body', 'jiggle'], more: ['games', 'more'], swap: ['chars', 'swap'], place: ['scene', 'scene', 'light'], faces: ['browse', 'find', 'share', 'earn', 'maker', 'new'], brain: ['brain', 'brain'], voice: ['voice', 'voice'], lang: ['lang', 'lang'], music: ['music', 'music'], city: ['city', 'city'], quality: ['visuals', 'quality'], mode: ['mode', 'mode'], private: ['', 'private'], recover: ['recover', 'recover'], forget: ['bond', 'forget'], eyes: ['eyes', 'eyes'], face: ['face', 'face'], contact: ['contact', 'contact'], subs: ['subs', 'subs'], story: ['story', 'story'], ahead: ['ahead', 'ahead'], keys: ['keys', 'keys'], wipe: ['wipe', 'wipe'] };   // poster: where its button leads, then the tips it covers
 export const poster = id => Object.keys(PAGE).find(k => PAGE[k].slice(1).includes(id)) || '';
 { const st = document.createElement('style'); st.textContent = `#tps{position:fixed;inset:0;z-index:61;background:#0b0a0d;opacity:0;visibility:hidden;transform:translateY(16px);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);transition:opacity .28s ease,transform .45s cubic-bezier(.2,.9,.2,1),visibility 0s .45s}#tps.on{opacity:1;visibility:visible;transform:none;transition:opacity .28s ease,transform .45s cubic-bezier(.2,.9,.2,1)}#tps iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b0a0d;color-scheme:dark}
 #moodq .fill{display:none}#moodq .tpb{display:flex;gap:8px;margin-top:14px}#moodq .tpb span{padding:0 16px;height:40px;line-height:40px;border-radius:20px;font-size:14px;font-weight:600;background:rgba(127,127,127,.26)}#moodq .tpb .on{background:#ffc42e;color:#191200}#moodq .mt small{display:none}
@@ -77,7 +77,7 @@ function rest() {   // as on her page and in Browse: she lives on until she is d
 export function show(id = '') {
   if (!door() || open) return; if (!root) build(); const s = store(); if (!s.met) write('cmp_tips', { ...s, met: 1 });
   const f = document.createElement('iframe'), to = poster(id); f.title = 'Tips'; f.setAttribute('allow', 'autoplay'); f.onload = () => { const d = f.contentDocument?.documentElement; d?.style.setProperty('--st', edge[0]); d?.style.setProperty('--sb', edge[1]); };
-  if (id) saw(id); f.src = new URL('./tips/index.html?v=6541', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
+  if (id) saw(id); f.src = new URL('./tips/index.html?v=6550', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
 }
 export function hide() { if (!open) return; open = false; clearTimeout(restT); window.__covered = false; if (rests) { rests = false; if (window.__av) window.__av.paused = false; } root.classList.remove('on'); again(); setTimeout(() => { if (!open) root.textContent = ''; }, 460); }
 function leave(k) { const go = PAGE[k]?.[0]; hide(); if (go) setTimeout(() => { try { GO[go]?.(); } catch (x) { console.warn('tip', x); } }, 260); }

@@ -8,6 +8,9 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.55.0 · Made to Measure
+Tips, everything is in it now. Two new posters: "Made to measure" (Body Studio with its real looks, jiggle physics, wardrobe) and "More games are coming" (they will unlock as you two grow closer; also in "Closer"). "Good to know" covers every setting, in four groups. Body Studio and jiggle physics are shown without a picture of Shibu: they never work for her. Not in the guide on purpose: Text to Animation, the red room and its scenes, the Body shape switch, the test switches.
+
 ## V6.54.1 · One Colour
 Tips: every story has one colour now. She stands on it as a cut-out with the words next to her, in big type and few words. Opening is a calm fade, and she no longer jumps: every film begins with exactly its still picture and runs back and forth without a seam. The mirror ball on the first poster is gone.
 

@@ -69,9 +69,9 @@ const PAGE = {
   keys: ['keys', 'keys']
 };   // chapter or setting of the guide: where its button leads, then the tips it covers
 export const poster = id => Object.keys(PAGE).find(k => PAGE[k].slice(1).includes(id)) || '';
-{ const st = document.createElement('style'); st.textContent = `#tps{position:fixed;inset:0;z-index:61;background:#0b0a0d;opacity:0;visibility:hidden;transform:translateY(16px);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);transition:opacity .28s ease,transform .45s cubic-bezier(.2,.9,.2,1),visibility 0s .45s}#tps.on{opacity:1;visibility:visible;transform:none;transition:opacity .28s ease,transform .45s cubic-bezier(.2,.9,.2,1)}#tps iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0b0a0d;color-scheme:dark}
+{ const st = document.createElement('style'); st.textContent = `#tps{--at:calc(100% - 36px) calc(env(safe-area-inset-top) + 32px);position:fixed;inset:0;z-index:61;background:#0c0b0f;visibility:hidden;clip-path:circle(0 at var(--at));padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);transition:clip-path .42s cubic-bezier(.5,0,.75,.3),visibility 0s .42s}#tps.on{visibility:visible;clip-path:circle(150% at var(--at));transition:clip-path .62s cubic-bezier(.32,.72,0,1)}#tps iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0c0b0f;color-scheme:dark;opacity:0;transform:translateY(22px);transition:opacity .36s ease,transform .6s cubic-bezier(.32,.72,0,1)}#tps.up iframe{opacity:1;transform:none}
 #moodq .fill{display:none}#moodq .tpb{display:flex;gap:8px;margin-top:14px}#moodq .tpb span{padding:0 16px;height:40px;line-height:40px;border-radius:20px;font-size:14px;font-weight:600;background:rgba(127,127,127,.26)}#moodq .tpb .on{background:#ffc42e;color:#191200}#moodq .mt small{display:none}
-@media (prefers-reduced-motion:reduce){#tps{transition:none!important}}`; document.head.append(st); }
+@media (prefers-reduced-motion:reduce){#tps,#tps iframe{transition:none!important}}`; document.head.append(st); }
 let root = null, open = false, rests = false, restT = 0, edge = null;
 function build() {
   root = document.createElement('section'); root.id = 'tps'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Tips'); document.body.append(root);
@@ -85,8 +85,11 @@ function rest() {   // as on her page and in Browse: she lives on until she is d
 export function show(id = '') {
   if (!door() || open) return; if (!root) build(); const s = store(); if (!s.met) write('cmp_tips', { ...s, met: 1 });
   const f = document.createElement('iframe'), to = poster(id); f.title = 'Tips'; f.setAttribute('allow', 'autoplay'); f.onload = () => { const d = f.contentDocument?.documentElement; d?.style.setProperty('--st', edge[0]); d?.style.setProperty('--sb', edge[1]); };
-  if (id) saw(id); f.src = new URL('./tips/index.html?v=6560', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
+  // An empty page inside a page is white on the iPhone. So it stays unseen on black until it says that it is drawn (ready), or after 2.5 seconds at the latest.
+  root.classList.remove('up'); clearTimeout(upT); upT = setTimeout(drawn, 2500);
+  if (id) saw(id); f.src = new URL('./tips/index.html?v=6561', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
 }
-export function hide() { if (!open) return; open = false; clearTimeout(restT); window.__covered = false; if (rests) { rests = false; if (window.__av) window.__av.paused = false; } root.classList.remove('on'); again(); setTimeout(() => { if (!open) root.textContent = ''; }, 460); }
+let upT = 0; const drawn = () => { clearTimeout(upT); if (open) root.classList.add('up'); };
+export function hide() { if (!open) return; open = false; clearTimeout(upT); clearTimeout(restT); window.__covered = false; if (rests) { rests = false; if (window.__av) window.__av.paused = false; } root.classList.remove('on'); again(); setTimeout(() => { if (!open) root.textContent = ''; }, 460); }
 function leave(k) { const go = PAGE[k]?.[0]; hide(); if (go) setTimeout(() => { try { GO[go]?.(); } catch (x) { console.warn('tip', x); } }, 260); }
-window.__tips = { show, hide, leave, saw: k => (PAGE[k] || []).slice(1).forEach(saw), clue: () => clue && { l: clue.l, h: clue.h }, key, html, mood, get open() { return open; } };
+window.__tips = { show, hide, leave, ready: drawn, saw: k => (PAGE[k] || []).slice(1).forEach(saw), clue: () => clue && { l: clue.l, h: clue.h }, key, html, mood, get open() { return open; } };

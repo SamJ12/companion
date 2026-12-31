@@ -7,7 +7,7 @@
 // - V6.54.0 Living Posters: the page is beta/tips/index.html, opened inside #tps and thrown away when it closes. Closed it costs
 //   nothing. She rests while it covers her. Its films are the real app, filmed with the scripts in tools/tips.
 import { read, write } from './keep.js?v=61205';
-import { ALL, ORDER } from './tips-list.js?v=6550';
+import { ALL, ORDER } from './tips-list.js?v=6551';
 
 const door = () => window.__castDoor, esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), $ = (s, r = root) => r.querySelector(s), day = () => new Date().toDateString();
 const I = { x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>' }, ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -77,7 +77,7 @@ function rest() {   // as on her page and in Browse: she lives on until she is d
 export function show(id = '') {
   if (!door() || open) return; if (!root) build(); const s = store(); if (!s.met) write('cmp_tips', { ...s, met: 1 });
   const f = document.createElement('iframe'), to = poster(id); f.title = 'Tips'; f.setAttribute('allow', 'autoplay'); f.onload = () => { const d = f.contentDocument?.documentElement; d?.style.setProperty('--st', edge[0]); d?.style.setProperty('--sb', edge[1]); };
-  if (id) saw(id); f.src = new URL('./tips/index.html?v=6550', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
+  if (id) saw(id); f.src = new URL('./tips/index.html?v=6551', import.meta.url).href + (to ? '#' + to : ''); root.replaceChildren(f); open = true; root.classList.add('on'); setTimeout(rest, 440);
 }
 export function hide() { if (!open) return; open = false; clearTimeout(restT); window.__covered = false; if (rests) { rests = false; if (window.__av) window.__av.paused = false; } root.classList.remove('on'); again(); setTimeout(() => { if (!open) root.textContent = ''; }, 460); }
 function leave(k) { const go = PAGE[k]?.[0]; hide(); if (go) setTimeout(() => { try { GO[go]?.(); } catch (x) { console.warn('tip', x); } }, 260); }

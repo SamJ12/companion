@@ -8,6 +8,9 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.56.2 · Shining Bulb
+The light bulb at the top right has a new icon, chosen by Sam: a bulb with rays.
+
 ## V6.56.1 · Quiet Guide
 Fixed: a white flash after tapping the light bulb. The guide is a page inside the page, and an empty one is white on the iPhone. It now stays unseen on black until it is drawn, then it comes in softly.
 The guide is quieter: numbers only where there are real steps (they had been on every card, row and dot), the search is an icon that opens into a field, one line instead of the progress box, a soft check on what you have seen.

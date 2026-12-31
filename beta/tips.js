@@ -11,7 +11,7 @@ import { ALL, ORDER } from './tips-list.js?v=6551';
 
 const door = () => window.__castDoor, esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), $ = (s, r = root) => r.querySelector(s), day = () => new Date().toDateString();
 const I = { x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', go: '<path d="M9 5l7 7-7 7"/>', ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>' }, ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-const BULB = '<path d="M12 2a7 7 0 0 1 4.200 12.600c-.7.5-1.200 1.300-1.200 2.200V18H9v-1.200c0-.9-.5-1.700-1.200-2.200A7 7 0 0 1 12 2zM9 19.500h6V21a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z"/>';
+const BULB = '<g style="fill:#fff;stroke:none"><path d="M12 6.6a5.4 5.4 0 0 0-3.3 9.7c.7.5 1 1.1 1.1 1.8h4.4c.1-.7.4-1.3 1.1-1.8A5.4 5.4 0 0 0 12 6.6z"/><rect x="9.8" y="19" width="4.4" height="1.5" rx=".75"/><rect x="10.6" y="21.3" width="2.8" height="1.4" rx=".7"/></g><path style="fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round" d="M12 1.5v2.1M4.6 4.6l1.5 1.5M19.4 4.6l-1.5 1.5M1.9 11.8H4M22.1 11.8H20"/>';
 const by = id => ALL.find(t => t.id === id), store = () => ({ seen: {}, ...read('cmp_tips', {}) }), name = () => { try { return window.__betaName?.() || 'Shibu'; } catch { return 'Shibu'; } };
 const brain = () => { try { return (window.__poolApp?.brain?.() || 'demo') !== 'demo'; } catch { return false; } }, voiced = () => { const c = window.__voice?.cfg; return !!c && c.engine !== 'none' && (c.engine !== 'device' || !!c.deviceChosen); };
 const ready = { brain, voice: voiced, talk: () => (window.__bond?.rel?.msgs || 0) > 0 };
@@ -70,7 +70,7 @@ const PAGE = {
 };   // chapter or setting of the guide: where its button leads, then the tips it covers
 export const poster = id => Object.keys(PAGE).find(k => PAGE[k].slice(1).includes(id)) || '';
 { const st = document.createElement('style'); st.textContent = `#tps{--at:calc(100% - 36px) calc(env(safe-area-inset-top) + 32px);position:fixed;inset:0;z-index:61;background:#0c0b0f;visibility:hidden;clip-path:circle(0 at var(--at));padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);transition:clip-path .42s cubic-bezier(.5,0,.75,.3),visibility 0s .42s}#tps.on{visibility:visible;clip-path:circle(150% at var(--at));transition:clip-path .62s cubic-bezier(.32,.72,0,1)}#tps iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0c0b0f;color-scheme:dark;opacity:0;transform:translateY(22px);transition:opacity .36s ease,transform .6s cubic-bezier(.32,.72,0,1)}#tps.up iframe{opacity:1;transform:none}
-#moodq .fill{display:none}#moodq .tpb{display:flex;gap:8px;margin-top:14px}#moodq .tpb span{padding:0 16px;height:40px;line-height:40px;border-radius:20px;font-size:14px;font-weight:600;background:rgba(127,127,127,.26)}#moodq .tpb .on{background:#ffc42e;color:#191200}#moodq .mt small{display:none}
+#moodq .fill{display:none}#moodq .mr .ic{transform:scale(1.25)}#moodq .tpb{display:flex;gap:8px;margin-top:14px}#moodq .tpb span{padding:0 16px;height:40px;line-height:40px;border-radius:20px;font-size:14px;font-weight:600;background:rgba(127,127,127,.26)}#moodq .tpb .on{background:#ffc42e;color:#191200}#moodq .mt small{display:none}
 @media (prefers-reduced-motion:reduce){#tps,#tps iframe{transition:none!important}}`; document.head.append(st); }
 let root = null, open = false, rests = false, restT = 0, edge = null;
 function build() {

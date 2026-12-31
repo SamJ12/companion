@@ -98,7 +98,7 @@ async function start(a) {
 
 // called once per loaded character, while the loading screen is still up
 api.onLoad = async (a, stage) => { if (a.vrm) a.vrm.__faceRest = a.vrm.scene.quaternion.clone(); if (!api.on) return; try { stage?.(90, 'Fitting her lips…'); } catch { } await start(a); };
-api.connect = s => { settings = s; api.on = get(KEY) === 'on'; };
+api.connect = s => { settings = s; api.on = get(KEY) !== 'off'; };   // V6.58.1: on unless it was switched off
 api.mount = a => {
   const box = document.querySelector('#live-face'); if (!box) return; api.note = document.querySelector('#live-face-note'); box.checked = api.on;
   box.onchange = async () => {

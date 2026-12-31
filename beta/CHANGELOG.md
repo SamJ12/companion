@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.58.1 · Living Face
+Live face animation is on by default now. Whoever switched it off keeps it off. The first time a character loads, the face finder is downloaded once (about 10 MB) and her lips are fitted; after that it is remembered.
+Planned: a version for others and one for Sam as developer, with switches like this one hidden for the others, not removed.
+Code: one word in `src/liveface/entry.js` and `beta/live-face.js`. Branch: `beta-v6.58.1-living-face`. To go back: V6.58.0.
+
 ## V6.58.0 · Hair Guard
 Long hair lies on her back when she bends over, instead of sinking in and coming out of her chest. It works for every imported model, also those that bring no body shapes for their hair.
 How it works: while a character loads, her own skin is measured once (how wide and deep she is between hips and neck) and becomes a simple back that bends with her spine. Only strands long enough to reach it take part. No loop, no timer, nothing drawn; characters with short hair, such as Shibu, cost nothing.

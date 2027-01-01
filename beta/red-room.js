@@ -10,6 +10,7 @@
 // Light from the side draws every bump of a body; light from beside the lens smooths it. So one big warm lamp goes with the viewer's eyes, a
 // little higher and to one side, soft light fills the rest, and the red only draws her outline. The room itself and Red Dream stay as they were.
 // The same lights with other numbers: nothing more to draw.
+import { button } from './dev.js?v=6620';   // V6.62.0: the button is only there for Sam
 const PI = Math.PI, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const V = '6171', Z = -7.4, WIN = [-.93, .93, 1.1, 4.3], BAR = .042, SUN = [.03, -.275, 1];   // the same numbers as in bake.py
 // In a real room light comes back from everywhere. Here that is one tiny picture of the glowing room, made once, that lights lifelike skin
@@ -53,7 +54,7 @@ const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2.500"/
 
 export function mount(A) {
   if (document.querySelector('#redbtn') || !A.kit) return; const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  document.head.appendChild(document.createElement('style')).textContent = CSS; const btn = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'redbtn', className: 'glass', innerHTML: ICON })); btn.setAttribute('aria-label', 'Red dream'); btn.setAttribute('aria-pressed', 'false');
+  document.head.appendChild(document.createElement('style')).textContent = CSS; const btn = button('red', Object.assign(document.createElement('button'), { id: 'redbtn', className: 'glass', innerHTML: ICON })); btn.setAttribute('aria-label', 'Red dream'); btn.setAttribute('aria-pressed', 'false');
   let away = false, room = null, loading = null, want = false, P = 0, last = 0, T = 0, base = null, tone = '', model = null, got = [], raf = 0; const lamp = [0, 0, 0, { x: 0, k: 0 }], at0 = [0, 0];   // at0: where on the floor she is (first person scenes walk her about, scenes.js); lights and shadow go with her
 
   const at = f => new URL('./red/' + f + '?v=' + V, import.meta.url).href, picture = f => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = at(f); });

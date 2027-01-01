@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+const box = new Map(); globalThis.localStorage = { getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: k => box.delete(k) };
+globalThis.window = globalThis; globalThis.document = { querySelector: () => null, body: {} };
+const D = await import('../dev.js'), set = x => box.set('cmp_dev', JSON.stringify(x)), ids = D.FEATURES.filter(f => !f.load).map(f => f.id);
+test('without the role nothing is on, whatever else is saved', () => { for (const x of [{}, { mode: 'dev' }, { role: false, mode: 'dev' }, { role: 'yes' }]) { set(x); assert.equal(D.mode(), 'user'); for (const f of D.FEATURES) assert(!D.on(f.id)); } });
+test('it starts as User, for the developer too', () => { set({ role: true }); assert.equal(D.mode(), 'user'); for (const f of D.FEATURES) assert(!D.on(f.id)); });
+test('developer: on, each can be switched off, and User switches all off', () => { set({ role: true, mode: 'dev' }); for (const f of D.FEATURES) assert(D.on(f.id)); set({ role: true, mode: 'dev', off: { red: true } }); assert(!D.on('red')); assert(D.on('scenes')); set({ role: true, mode: 'user' }); for (const f of D.FEATURES) assert(!D.on(f.id)); });
+test('a button is in the page only when it is allowed', () => { const page = [], el = { isConnected: false, getAttribute: () => 'false', remove() { this.isConnected = false; } }; document.body.append = e => { e.isConnected = true; page.push(e); }; set({}); D.button(ids[0], el); assert.equal(page.length, 0); set({ role: true, mode: 'dev' }); D.button(ids[0], el); assert.equal(page.length, 1); });
+test('the file of a hidden feature is imported by nobody else', () => { const dir = new URL('../', import.meta.url); for (const f of readdirSync(dir).filter(n => n.endsWith('.js') && n !== 'dev.js' && n !== 'base.js')) assert(!/from '\.\/text-motion\.js|import '\.\/text-motion\.js|import\('\.\/text-motion\.js/.test(readFileSync(new URL(f, dir), 'utf8')), f); });

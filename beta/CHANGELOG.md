@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.62.0 · Developer Mode
+Three things are now only for Sam: the red screen button, the animation test in the red room (try, swap, save animations) and Text to Animation next to the message field. Nothing was deleted. Settings, at the very bottom, has the group "Developer" when the account is Sam's: a switch between Developer and User, and one switch for each feature. It starts as User. Everybody else sees none of it.
+For users the buttons aren't in the page and Text to Animation isn't even loaded. The moment alone with her from the games menu stays as it is.
+Code: `dev.js` (new), `red-room.js`, `scenes.js`, `browse.js`, `start.js`, `tests/dev.mjs`. The plan for the release: `docs/RELEASE-PLAN.md`. Branch: `beta-v6.62.0-developer-mode`. To go back: V6.61.1.
+
 ## V6.61.1 · Any Provider
 Fixed for good: 18+ and Ultra Goon no longer stay grey with an AI service the app doesn't know. Before, a built-in list went by the name picked under AI service, so a new provider's address under "DeepSeek" or "Claude" was blocked.
 Now: known companies are recognised by their real address and stay as they were (OpenAI, Claude, Gemini, Groq, DeepSeek, Mistral and Together off; OpenRouter and Grok on). Every other address is allowed. The first time, the app asks the model once whether it goes along, and the line under the buttons says what it answered. A "no" only informs, it locks nothing.

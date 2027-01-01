@@ -9,6 +9,7 @@
 // - Her three pictures are taken by her photographer (cover-shot.js), always the same poses and light. Card and profile pictures on the
 //   phone that downloads her are made there, as for every character.
 // - Words that come from the server were written by somebody else: they only reach the page through esc().
+import { role } from './dev.js?v=6620';
 import { read, write } from './keep.js?v=61205';
 import { ask, download, file, send, server } from './browse-net.js?v=6590';
 
@@ -164,8 +165,8 @@ export function hide() {
 /* ---------- from and to the server ---------- */
 async function refresh() { try { const l = await ask('GET', '/list'); list = l; wrong = ''; cards_(); } catch (e) { if (!list) wrong = e.message; } if (open && now.v === 'home' && !(q && document.activeElement?.id === 'brw-q')) stay(); }
 async function who() {
-  if (!server()) return; try { me = await ask('GET', '/me', { me: true }); known = true; write('cmp_browse_me', me.id); }
-  catch (e) { if (e.status === 403) { me = null; known = true; write('cmp_browse_me', null); } else if (!me) wrong = e.message; }
+  if (!server()) return; try { me = await ask('GET', '/me', { me: true }); known = true; write('cmp_browse_me', me.id); role(me.dev); }
+  catch (e) { if (e.status === 403) { me = null; known = true; write('cmp_browse_me', null); role(false); } else if (!me) wrong = e.message; }
   if (open && (now.v === 'you' && document.activeElement?.tagName !== 'INPUT' || now.v === 'home' && list && !list.length)) stay();
 }
 async function look(id) {

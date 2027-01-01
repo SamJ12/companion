@@ -20,6 +20,7 @@
 // V6.36.4 "Closing Eyes": "Grab and throw" ends as your eyes close, a black lid from the top and one from the bottom. They begin when she
 // crouches to come onto the bed and are shut as she pushes off; there the scene stops. Two layers that only slide, so they stay smooth when
 // the 3D picture doesn't. Without the part on the bed they close as she stops in front of it. The rest of the climb is kept: SHUT = null plays it.
+import { button } from './dev.js?v=6620';   // V6.62.0: the button is only there for Sam
 import { contact, makeBody } from './scene-contact.js?v=62821';
 import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';
@@ -96,7 +97,7 @@ const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 8V5.50
 export function mount(A, room) {
   if (!A?.kit || !room || document.querySelector('#fpbtn')) return null;
   document.head.appendChild(document.createElement('style')).textContent = CSS;
-  const btn = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'fpbtn', className: 'glass', innerHTML: ICON })); btn.setAttribute('aria-label', 'Animation test');
+  const btn = button('scenes', Object.assign(document.createElement('button'), { id: 'fpbtn', className: 'glass', innerHTML: ICON })); btn.setAttribute('aria-label', 'Animation test');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let menu = null, ui = null, style = 'walk', data = null, S = null, raw = 0; const files = {};
   // ---------- small tools for the body; nothing new is made while it plays

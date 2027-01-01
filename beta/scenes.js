@@ -26,7 +26,8 @@ import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';
 import { makeSong, kick } from './heart-song.js?v=6397';   // V6.39.5: the section's own song, from the grab to the end of Heartbeat
 import { read as kept, write as keep } from './keep.js?v=61205';
-import { makeHeartbeat } from './heartbeat.js?v=6660';   // V6.37.0: what comes when your eyes open again
+import * as scenes from './heart-scenes.js?v=6670';   // V6.67.0: which Heartbeats there are
+import { makeHeartbeat } from './heartbeat.js?v=6670';   // V6.37.0: what comes when your eyes open again
 export const SHUT = { crouch: .5, stop: .5, ms: 800 };   // seconds of the climb at which the lids start; without it, seconds before she stands still; how long they take
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
@@ -84,7 +85,7 @@ body:is(.paged,.carded,.typing,.game,.jstudio-on,.wardopen,.gmenu,.ghub,.dance,.
 #fpmenu{position:fixed;right:15px;top:calc(var(--st) + 270px);z-index:61;width:min(270px,calc(100vw - 30px));max-height:calc(100dvh - var(--st) - 285px);overflow-y:auto;border-radius:22px;padding:14px;display:grid;gap:10px;color:var(--ink);transform-origin:100% 0;transition:opacity .2s,transform .4s cubic-bezier(.16,1,.3,1)}
 #fpmenu.glass{--frost:rgba(30,30,34,.62)}[data-tone=light] #fpmenu.glass{--frost:rgba(255,255,255,.7)}
 #fpmenu[hidden]{display:none}#fpmenu.shut{opacity:0;transform:scale(.86);pointer-events:none}
-#fpmenu .fpgo[hidden]{display:none}#fpmenu .seg{grid-template-columns:1fr 1fr}#fpmenu b{font-size:15px;font-weight:600}#fpmenu .fpgo{min-height:48px;border-radius:14px;background:#fff;color:#111;font-size:15px;font-weight:600}[data-tone=light] #fpmenu .fpgo{background:#0d0d10;color:#fff}#fpmenu .fpgo.two,[data-tone=light] #fpmenu .fpgo.two{background:rgba(127,127,127,.25);color:var(--ink)}
+#fpmenu [hidden]{display:none!important}#fpmenu .list{display:grid;gap:8px}#fpmenu .row{display:flex;gap:6px}#fpmenu .row>.fpgo{flex:1 1 0;width:auto;min-width:0}#fpmenu .row>.bin{flex:0 0 48px;width:48px}#fpmenu .row.ask{flex-wrap:wrap}#fpmenu .ask span{flex:0 0 100%;font-size:14px;font-weight:500}#fpmenu .fpgo small{display:block;font-size:11.5px;font-weight:500;opacity:.65}#fpmenu :is(.bin,.fpadd,.fpkey button){min-height:48px;min-width:48px;border-radius:14px;background:rgba(127,127,127,.25);color:var(--ink);font-size:15px;font-weight:600;display:grid;place-items:center}#fpmenu .bin svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#fpmenu :disabled{opacity:.45}#fpmenu p{margin:0;font-size:13px;line-height:1.4}#fpmenu p:empty{display:none}#fpmenu .fpkey{display:grid;gap:8px}#fpmenu .fpkey input{width:100%;box-sizing:border-box;min-height:46px;border:0;border-radius:14px;padding:0 14px;font-size:16px;background:rgba(127,127,127,.22);color:var(--ink)}#fpmenu b{font-size:15px;font-weight:600}#fpmenu .fpgo{min-height:48px;border-radius:14px;background:#fff;color:#111;font-size:15px;font-weight:600}[data-tone=light] #fpmenu .fpgo{background:#0d0d10;color:#fff}#fpmenu .fpgo.two,[data-tone=light] #fpmenu .fpgo.two{background:rgba(127,127,127,.25);color:var(--ink)}#fpmenu .fpgo.red,[data-tone=light] #fpmenu .fpgo.red{background:#e0303f;color:#fff}
 #fp{position:fixed;inset:0;z-index:95;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;color:#fff}#fp[hidden]{display:none}
 #fp .black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 #fp .lid{position:absolute;left:0;right:0;height:76%;pointer-events:none;visibility:hidden}#fp .lid.t{top:0;transform:translateY(-100%);background:radial-gradient(ellipse 78% 30% at 50% 100%,transparent 55%,#000 100%)}#fp .lid.b{bottom:0;transform:translateY(100%);background:radial-gradient(ellipse 78% 30% at 50% 0,transparent 55%,#000 100%)}
@@ -281,7 +282,7 @@ export function mount(A, room) {
   let hb = null; const song = makeSong(() => window.__voice);
   function lay() { S.t = 0; S.over = false; S.fresh = true; S.eyed = true; ui.classList.remove('over'); if (lying) lying.visible = false; const f = A.vrm.scene.getWorldPosition(new V()).y; S.saved = hb.begin(f).map(n => [n, new Q(), n === A.vrm.humanoid.getNormalizedBoneNode('hips') ? new V() : null]); save(); }
   async function heart(first) {
-    const me = S; hb ||= makeHeartbeat({ A, V, Q, eye, look, cam, ui, room, calm, song, kick, over() { if (!S?.game) return; S.over = true; if (S.secret) { let hers = false; try { hers = !!window.__us?.done(); } catch (e) { console.warn('Just us', e); } close(false, !hers); } else ui.classList.add('over'); }, shut: slowly }); back(); me.mood = null; mood('neutral', 1); hb.level = me.level || 1; if (me.secret) keep(PART(), me.level % 3 + 1); me.game = hb; lay(); if (!song.on) song.start();
+    const me = S; hb ||= makeHeartbeat({ A, V, Q, eye, look, cam, ui, room, calm, song, kick, over() { if (!S?.game) return; S.over = true; if (S.secret) { let hers = false; try { hers = !!window.__us?.done(); } catch (e) { console.warn('Just us', e); } close(false, !hers); } else ui.classList.add('over'); }, shut: slowly }); back(); me.mood = null; mood('neutral', 1); hb.level = me.level || 1; hb.like = scenes.find(me.level)?.like || 1; if (me.secret) keep(PART(), scenes.after(scenes.live(), me.level)); me.game = hb; lay(); if (!song.on) song.start();
     await Promise.all([wait(first ? 900 : 600), Promise.race([hb.load(), wait(4000)])]); if (S !== me) return; me.busy = false; hb.refresh();
     if (first) wake(); else { const mine = lids; for (const a of mine) { a.effect.updateTiming({ duration: 1300 }); a.reverse(); } await Promise.all(mine.map(a => a.finished)).catch(() => { }); if (S !== me) return; if (lids === mine) openEyes(); }
     const far = hb.arrive * 1000; if (first) await wait(Math.max(2300, far - 700)); if (S === me && !me.leaving) hb.go();
@@ -292,10 +293,10 @@ export function mount(A, room) {
     await Promise.all(mine.map(a => a.finished)).catch(() => { }); if (S === me && lids === mine) openEyes();
   }
   // V6.41.0 Her secret: "Go to her" behind the lock in the games menu (game-hub.js). The first time "Grab and throw" and on into Heartbeat, the next time
-  // Heartbeat 2, then Heartbeat 3 (V6.48.0), then from the beginning again. This is what everybody sees: without the button "Animations" (#fp.clean), and when
+  // Heartbeat 2, 3 and every one Sam added that is finished (V6.67.0, heart-scenes.js), then from the beginning again. This is what everybody sees: without the button "Animations" (#fp.clean), and when
   // the eyes have closed at the end it goes back to the games menu by itself. Sam's tools stay behind the button "Animation test". It moves on as soon as a Heartbeat has begun, for each character apart
   const PART = () => 'cmp_secret_part_' + (window.__betaChar?.() || '');
-  window.__hubSecret = { open() { if (!window.__us?.may()) return; song.ready(); const n = kept(PART(), 1); play(style, n === 2 || n === 3 ? 'heart' + n : 'toss', true); } };
+  window.__hubSecret = { async open() { if (!window.__us?.may()) return; song.ready(); await Promise.race([scenes.load(), wait(1500)]); const n = kept(PART(), 1); play(style, n > 1 && scenes.live().some(x => x.n === n) ? scenes.folder(n) : 'toss', true); } };
   // the same lids, slower, for the end of Heartbeat: the picture goes on behind them until they are shut
   async function slowly(ms) { const me = S; song.fade(ms + 700); lids = [...ui.querySelectorAll('.lid')].map(n => { n.style.visibility = 'visible'; return n.animate([{ transform: `translateY(${n.matches('.t') ? '-' : ''}100%)` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.45,0,.35,1)', fill: 'forwards' }); }); const mine = lids; await Promise.all(mine.map(a => a.finished)).catch(() => { }); return S === me && lids === mine && !me.leaving; }
   function openEyes() { if (S) S.shut = false; for (const a of lids) a.cancel(); lids = []; for (const n of ui.querySelectorAll('.lid')) n.style.visibility = ''; }
@@ -313,7 +314,7 @@ export function mount(A, room) {
   function rewind() { S.t = 0; openEyes(); S.idle = 0; S.over = S.eyed = false; S.fresh = true; S.run = false; S.n = S.foot = S.body = S.lay = null; if (lying) lying.visible = false; ui.classList.remove('over'); }
   async function again() { if (!S || S.busy) return; const me = S; if (S.game) { S.busy = true; await black(1, 260); if (S === me) { openEyes(); heart(true); } return; } S.busy = true; await black(1, 260); if (S !== me) return; back(); rewind(); await wait(450); if (S !== me) return; S.busy = false; S.run = true; black(0, 900); }
   async function play(name = style, scene = 'throw', secret = false) {
-    if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on || scene === 'heart3' && !adult()) return false; style = name; shut(); stage(); ui.hidden = false; ui.classList.toggle('clean', secret); const me = S = { home: A.vrm, off: true, busy: true, secret, level: +scene.match(/^heart(\d)$/)?.[1] || 1 }, beats = scene.startsWith('heart'); if (beats || scene === 'toss') song.start();
+    if (S || !A.vrm || !A.mixer || document.body.matches('.dance,.dancepick,.kara-on') || A.camHook || window.__poseEdit?.on || scene.startsWith('heart') && +scene.slice(5) > 2 && !adult()) return false; style = name; shut(); stage(); ui.hidden = false; ui.classList.toggle('clean', secret); const me = S = { home: A.vrm, off: true, busy: true, secret, level: +scene.match(/^heart(\d+)$/)?.[1] || 1 }, beats = scene.startsWith('heart'); if (beats || scene === 'toss') song.start();
     document.body.classList.add('fp-on'); try { document.activeElement?.blur?.(); } catch { }
     const got = Promise.all([beats ? {} : files[scene] || fetch(new URL('./scenes/' + scene + '.json?v=62823', import.meta.url)).then(r => { if (!r.ok) throw Error('take'); return r.json(); }), black(1, 420)]);
     try { const film = files[scene] = (await got)[0]; if (beats) { } else if (scene !== 'throw') S.film = film; else data = film; S.lit = room.on; await room.enter(); } catch (e) { console.warn('First person', e); if (S === me) close(true); return false; }
@@ -328,14 +329,33 @@ export function mount(A, room) {
     room.leave(!!me.lit); requestAnimationFrame(() => { try { A.vrm?.springBoneManager?.reset(); } catch { } }); document.body.classList.remove('fp-on'); if (!now) { await wait(menu ? 1000 : 350); if (menu && !S) try { await Promise.race([window.__hub?.open(), wait(1600)]); } catch { } await black(0, 500); } else ui.querySelector('.black').style.opacity = 0; if (!S) ui.hidden = true;
   }
   // ---------- the button and its little menu
+  // V6.67.0 Your Scenes: only the Heartbeats. The three stay; "+" makes a blank one more with all the same tools, and those have a bin. ("The grab", "Walk to me" and "Thrown" have
+  // no button any more; "Grab and throw" is the way in behind the lock. They can still be started with __fp.play('walk', 'throw') and the like.)
+  let sure = 0, working = false; const tools = () => import('./heart-moves.js?v=6670'), note = (t, key) => { menu.querySelector('p').textContent = t; menu.querySelector('.fpkey').hidden = !key; };
+  const el = (c, text, run, name) => { const b = document.createElement('button'); b.type = 'button'; b.className = c; b.textContent = text; if (name) b.setAttribute('aria-label', name); b.onclick = run; b.disabled = working; return b; };
+  function rows() {
+    const box = menu.querySelector('.list'), l = scenes.all().filter(x => x.n < 3 || adult()), plus = menu.querySelector('.fpadd'); box.textContent = ''; plus.hidden = !adult(); plus.disabled = working;
+    for (const x of l) {
+      const r = document.createElement('div'), t = scenes.title(x.n), home = scenes.only(x.n); r.className = 'row'; box.append(r);
+      if (sure === x.n) { const q = document.createElement('span'); r.classList.add('ask'); q.textContent = home ? `Delete ${t}?` : `Delete ${t} for everyone?`; r.append(q, el('fpgo two', 'Keep', () => { sure = 0; note(''); rows(); }), el('fpgo red', 'Delete', () => bin(x.n))); continue; }
+      const go = el('fpgo', t, () => { shut(); play(style, scenes.folder(x.n)); }, 'Play ' + t), hint = home ? 'New, only on this phone' : x.done ? '' : 'Not finished, not in the game yet'; if (hint) { const s = document.createElement('small'); s.textContent = hint; go.append(s); } r.append(go);
+      if (x.n > scenes.FIXED) { const trash = el('bin', '', () => { sure = x.n; note(''); rows(); }, 'Delete ' + t); trash.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.300 10.500v5.500M13.700 10.500v5.500"/></svg>'; r.append(trash); }
+    }
+  }
+  function more() { if (working) return; sure = 0; try { const x = scenes.create(); rows(); note(`${scenes.title(x.n)} is blank. Play it, tap "Animations" and fill it. "Save" puts it into the app.`); } catch { note('No space left to keep it on this phone.'); } menu.scrollTop = menu.scrollHeight; }
+  async function bin(n) {
+    if (working) return; working = true; note('Deleting…'); rows(); const m = await tools(), home = scenes.only(n), k = home ? '' : await m.key.get(); if (!home && !k) { working = false; rows(); return note('GitHub needs your key for this.', true); }
+    let say = '', ask = false; try { await m.remove(n, k); sure = 0; if (!home) say = 'Deleted. Gone for everyone in one or two minutes.'; } catch (e) { console.warn('Delete scene', e); say = e?.friendly ? e.message : 'No connection to GitHub. Try again.'; if (e?.key) { ask = true; await m.key.set(''); } }
+    working = false; note(say, ask); rows();
+  }
   function open() {
     song.ready(); if (!menu) {
-      menu = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpmenu', className: 'glass shut' })); menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Animation test');
-      menu.innerHTML = '<b>Animation test</b><button type="button" class="fpgo" data-s="heart">Play "Heartbeat"</button><button type="button" class="fpgo" data-s="heart2">Play "Heartbeat 2"</button><button type="button" class="fpgo" data-s="heart3">Play "Heartbeat 3"</button><button type="button" class="fpgo two" data-s="toss">Play "Grab and throw"</button><button type="button" class="fpgo two" data-s="grab">Play "The grab"</button><button type="button" class="fpgo two" data-s="walk">Play "Walk to me"</button><button type="button" class="fpgo two" data-s="throw">Play "Thrown"</button><div class="seg" role="group" aria-label="Her walk in Thrown"><button type="button" data-w="walk">Feminine</button><button type="button" data-w="extra">Extra</button></div>';
-      const paint = () => { for (const b of menu.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', String(b.dataset.w === style)); }; for (const b of menu.querySelectorAll('[data-w]')) b.onclick = () => { style = b.dataset.w; paint(); }; paint(); for (const b of menu.querySelectorAll('.fpgo')) b.onclick = () => { shut(); play(style, b.dataset.s); };
+      menu = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'fpmenu', className: 'glass shut' })); menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Heartbeat');
+      menu.innerHTML = '<b>Heartbeat</b><div class="list"></div><p role="status"></p><div class="fpkey" hidden><input type="password" placeholder="Paste the GitHub key" aria-label="GitHub key" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button">Use key</button></div><button type="button" class="fpadd">+ New scene</button>';
+      menu.querySelector('.fpadd').onclick = more; menu.querySelector('.fpkey button').onclick = async () => { const f = menu.querySelector('.fpkey input'), k = f.value.trim(), m = await tools(); if (!m.key.looks(k)) { menu.querySelector('p').textContent = 'That is not a GitHub key.'; return; } await m.key.set(k); f.value = ''; if (sure) bin(sure); };
       document.addEventListener('pointerdown', e => { if (!menu.classList.contains('shut') && !menu.contains(e.target) && !btn.contains(e.target)) shut(); }, true);
     }
-    menu.querySelector('[data-s=heart3]').hidden = !adult();
+    if (!working) { sure = 0; note(''); rows(); scenes.load().then(() => { if (!working && !sure) rows(); }); }
     requestAnimationFrame(() => requestAnimationFrame(() => menu.classList.remove('shut')));
   }
   const shut = () => menu?.classList.add('shut'); btn.onclick = () => { try { navigator.vibrate?.(8); } catch { } menu && !menu.classList.contains('shut') ? shut() : open(); };

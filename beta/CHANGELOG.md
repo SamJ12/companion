@@ -8,6 +8,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.67.0 · Your Scenes
+"Animation test" shows only the Heartbeats now. "+ New scene" makes a blank Heartbeat 4, 5 and so on, with all the same tools (animations, NPC, camera, splash, speech, face). "Save" puts it into the app, with the same key as before.
+Once its A1 to A4 are all in the app it joins the order behind the lock by itself: Heartbeat, 2, 3, 4, 5, then from the beginning. New ones have a bin: "Delete" takes them out of the app for everyone. The first three stay.
+New in "Animations", behind "…": "Bring back the app's version" throws away what you changed on this phone and didn't save, and shows the scene as it is in the app: animations, NPC, places, cameras, faces, splashes and lines.
+"Grab and throw", "The grab", "Walk to me", "Thrown" and "Feminine / Extra" have no button any more; "Grab and throw" is still the way in behind the lock.
+Code: `beta/heart-scenes.js` (new), `beta/scenes/hearts.json` (the list), `heart-moves.js`, `heartbeat.js`, `scenes.js`, `beta/tests/heart-scenes.mjs`. Branch: `beta-v6.67.0-your-scenes`. To go back: V6.66.0.
+
 ## V6.66.0 · True Weight
 Her chest has weight now, in every pose. On her back it flattens and falls outward, bent over it hangs, on her side both go to the floor, upside down toward her chin. When she turns over it follows in about a third of a second. Standing looks exactly as before.
 No new switch: it is part of Jiggle physics, in Classic, Smart and Both, and their own sliders say how much she gives. The bounce works around the new shape, so she still bounces lying down. Before, Classic knew no gravity at all, and on Smart it used up the room the bounce needs.

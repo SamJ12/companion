@@ -1,14 +1,14 @@
 // V6.63.0 First Light: the loading screen, and the intro before it on the very first start.
 //
-// - Your last character stands there as a dark shape and fills with white. The big number rides on the surface and turns black where it crosses
-//   them. At 100 the shape moves to where they really stand and melts into them.
+// - Your last character stands there as a dark shape and fills with white. One small line under
+//   them says how far it is (V6.63.1). At 100 the shape moves to where they really stand and melts into them.
 // - A plain script, not a module: it is there before the app is even downloaded.
 // - The phone is busiest exactly now, the page can stand still for a second. So the rest of the way is always handed to the graphics chip in one
-//   piece (`element.animate`, only transform): the white keeps rising by itself. Only the digits need the page.
+//   piece (`element.animate`, only transform): the white and the bar keep moving by themselves. Only the digits need the page.
 // - How long is the rest? Every start writes down when each step came (`times`), the next one counts by it. A step that comes early or late moves
 //   the plan, never backwards. A model that is being downloaded counts by its real speed.
 // - The shapes are made once per character, in a quiet moment (shape.js), and lie in the database as `shape/<id>`. Shibu's comes with the app.
-//   No shape yet: the number alone.
+//   No shape yet: the line with a thin bar.
 // - The intro (boot/film.js) plays once, only on a phone that has never had anything saved. `?intro=1` plays it again, to look at it.
 (function () {
   const KEY = 'companion-beta:boot', SEEN = 'companion-beta:boot-seen', box = { top: .095, height: .74 }, SHIBU = { src: 'beta/boot/shibu.webp?v=6630', head: .1504, foot: .8757 };
@@ -25,18 +25,18 @@
   if (typeof document === 'undefined') { globalThis.__bootPlan = { plan, value, rest, first, ORDER, USUAL, TOP }; return; }
 
   const load = document.getElementById('loading'), $ = s => load.querySelector(s), info = parse(get(KEY), {}), query = new URLSearchParams(location.search), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const times = info.times || {}, mine = {}, t0 = performance.now(), root = $('#boot'), shape = $('.bt-shape'), lq = $('.bt-lq'), nums = [...load.querySelectorAll('.bt-num')], movers = [lq, ...nums], wait = ms => new Promise(r => setTimeout(r, ms));
-  const Y = v => `translateY(${103 - v * 106}%)`; let now = plan(0, t0, rest(times, 'engine') + (times.engine ?? USUAL.engine)), shown = false, runs = [], handed = 0, last = -1, over = false, ready = false, film = null, pic = null;
+  const times = info.times || {}, mine = {}, t0 = performance.now(), root = $('#boot'), shape = $('.bt-shape'), lq = $('.bt-lq'), bar = $('.bt-bar i'), pct = $('.bt-pct'), movers = [lq, bar], wait = ms => new Promise(r => setTimeout(r, ms));
+  const Y = (v, e = lq) => e === bar ? `translateX(${v * 100 - 100}%)` : `translateY(${103 - v * 106}%)`; let now = plan(0, t0, rest(times, 'engine') + (times.engine ?? USUAL.engine)), shown = false, runs = [], handed = 0, last = -1, over = false, ready = false, film = null, pic = null;
   if (info.tone === 'light') load.classList.add('light');
 
   /* ---------- drawing ---------- */
-  const write = n => { if (n !== last) { last = n; for (const e of nums) e.querySelector('span').textContent = n; root.setAttribute('aria-valuenow', n); } };
+  const write = n => { if (n !== last) { last = n; pct.textContent = n + '%'; root.setAttribute('aria-valuenow', n); } };
   const clock = () => shown && runs[0] && !over ? handed + (Number(runs[0].currentTime) || 0) : performance.now();   // the movement's own time: if the phone starts it late, the digits wait for it
   const clear = () => { for (const a of runs) a.cancel(); runs = []; };
   function hand() {   // the whole rest of the way, in one piece
-    if (!shown || over) return; const t = handed = performance.now(), v = value(now, t), K = [{ transform: Y(v), offset: 0 }], left = Math.max(0, now.at + now.rest - t), all = left + now.rest * 4;
-    if (left > 0 && now.from < TOP) K.push({ transform: Y(TOP), offset: left / all }); for (let i = 1; i <= 8; i++) { const x = left + now.rest * 4 * i / 8; K.push({ transform: Y(value(now, t + x)), offset: Math.min(1, x / all) }); }
-    const old = runs; runs = movers.map(e => e.animate(K, { duration: all, fill: 'forwards' })); for (const a of old) a.cancel();
+    if (!shown || over) return; const t = handed = performance.now(), v = value(now, t), K = [[v, 0]], left = Math.max(0, now.at + now.rest - t), all = left + now.rest * 4;
+    if (left > 0 && now.from < TOP) K.push([TOP, left / all]); for (let i = 1; i <= 8; i++) { const x = left + now.rest * 4 * i / 8; K.push([value(now, t + x), Math.min(1, x / all)]); }
+    const old = runs; runs = movers.map(e => e.animate(K.map(([v, offset]) => ({ transform: Y(v, e), offset })), { duration: all, fill: 'forwards' })); for (const a of old) a.cancel();
   }
   const tick = () => { if (over) return; if (shown) write(Math.floor(value(now, clock()) * 100)); requestAnimationFrame(tick); };
   function show() { if (shown || over) return; shown = true; root.classList.add('on'); hand(); tick(); }
@@ -97,7 +97,7 @@
   }
   // after the intro she is white all over. If the app needs a little longer the white sinks to where it really is, and goes on from there
   const film_ = due ? intro().catch(e => { console.warn('intro', e); }).then(async away => {
-    open(); if (away) { for (const e of movers) e.style.transform = Y(1); root.classList.add('on', 'white'); await wait(40); away(); film = 'seen';
+    open(); if (away) { for (const e of movers) e.style.transform = Y(1, e); root.classList.add('on', 'white'); await wait(40); away(); film = 'seen';
       if (!ready) { const v = Math.min(.9, value(now, performance.now() + 650)); await lq.animate([{ transform: Y(1) }, { transform: Y(v) }], { duration: 650, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' }).finished.catch(() => { }); for (const a of lq.getAnimations()) runs.push(a); root.classList.remove('white'); show(); }
     } else await dressed.then(show);
   }) : (open(), dressed.then(show), Promise.resolve());
@@ -116,7 +116,7 @@
       if (due) { if (a) a.paused = true; await film_; if (a) { a.paused = was; await wait(120); } } else { await Promise.race([dressed, wait(600)]); show(); }
       const v = shown ? value(now, clock()) : 1, ms = shown ? Math.max(260, 750 * (1 - v)) : 0; over = true;
       if (shown) {   // the last stretch
-        const K = []; for (let i = 0; i <= 12; i++) K.push({ transform: Y(v + (1 - v) * (1 - Math.pow(1 - i / 12, 2))) }); const old = runs; runs = movers.map(e => e.animate(K, { duration: ms, fill: 'forwards' })); for (const x of old) x.cancel();
+        const K = []; for (let i = 0; i <= 12; i++) K.push(v + (1 - v) * (1 - Math.pow(1 - i / 12, 2))); const old = runs; runs = movers.map(e => e.animate(K.map(v => ({ transform: Y(v, e) })), { duration: ms, fill: 'forwards' })); for (const x of old) x.cancel();
         const s = performance.now(); await new Promise(ok => { const go = () => { const x = Math.min(1, (performance.now() - s) / ms); write(Math.max(last, Math.round((v + (1 - v) * (1 - Math.pow(1 - x, 2))) * 100))); x < 1 ? requestAnimationFrame(go) : ok(); }; go(); setTimeout(ok, ms + 500); }); write(100); await wait(160);
       }
       const to = calm ? null : home(); root.classList.add('out'); if (to) $('.bt-move').animate([{ transform: 'none' }, { transform: to }], { duration: 800, easing: 'cubic-bezier(.6,0,.2,1)', fill: 'forwards' });

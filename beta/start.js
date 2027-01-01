@@ -543,7 +543,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.63.1 · Kept Pictures';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.63.2 · Quiet Number';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.63.2 · Quiet Number
+The percentage on the loading screen was far too big (Sam). Now it is one small line under the character: "Waking up 67%". The white filling the shape stays as it was.
+A character without a shape yet gets "Waking up", the percentage and a thin bar in the middle instead of a lonely number on black.
+Code: `#loading` in `index.html`, `boot.js`. Branch: `beta-v6.63.2-quiet-number`. To go back: V6.63.1.
+
 ## V6.63.1 · Kept Pictures
 Her big picture on the relationship page is there from the first time and stays until the next one is finished.
 Before, it was only ever taken while that page was open and you held still; closing, swiping or scrolling cancelled it, and the small card from Characters was blown up instead.

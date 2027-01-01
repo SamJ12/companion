@@ -8,6 +8,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.64.2 · To the Window
+The end of Heartbeat 1, 2 and 3: no more chance, and no circling round her. At the burst of petals the camera sets off at once and glides slowly past her while its look lifts to the window behind her. The eyes close while it is still moving. Each heart has its own one: over her, a long way in, and the third stays on her face longest and ends closest to the window.
+Filmed in a browser with one model, not tested on a phone. Code: `beta/heart-ending.js`, one line in `heartbeat.js`, `beta/tests/heart-ending.mjs`. Branch: `beta-v6.64.2-to-the-window`. To go back: V6.64.1.
+
 ## V6.64.1 · Own Place
 Fixed: the progress button (developer mode) lay on top of the animation test button. It has its own place below it now, and its panel has a close button.
 Code: `beta/progress.js`. Branch: `beta-v6.64.1-own-place`. To go back: V6.64.0.

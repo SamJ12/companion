@@ -21,7 +21,7 @@ import { makeSpeech } from './heart-lines.js?v=6420';
 import { makeGhost } from './npc-ghost.js?v=6501';   // V6.49.2: the NPC is see-through with an outline
 import { read as kept, write as keep } from './keep.js?v=61205';   // V6.50.0: the hint is only there until you have learned it, once
 import { makeGrip } from './scene-grip.js?v=63911';
-import { way, choose } from './heart-ending.js?v=6494';
+import { way } from './heart-ending.js?v=6642';
 let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6491'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, GOOD = 10, BAD = 5, LAST_GOOD = 20, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
@@ -203,8 +203,8 @@ export function makeHeartbeat(k) {
     const o = Math.max(0, x), dawn = x < 0 ? 0 : 1.15 * o + .62 * o * o, held = sm(0, .5, W) * (1 - sm(0, .5, x));
     if (W < END.burst) burst?.fire(chest, u); room.alive?.(x < 0 ? -1 : x, hub.copy(W < END.burst ? chest : hub), dawn, sm(.10, 1.5, x)); burst?.frame(x, dawn, head); splash?.wash(x, sm(.10, 1.5, x));
     room.flare?.(-.45 * held + .35 * sm(.6, 2.4, x), -.45 * held + .10 * sm(.3, 1.6, x));   // the room holds its breath, then the morning comes
-    // the camera (heart-ending.js): it stands where it is, and at the burst it sets off on one of three slow ways to the window. With reduced motion it stays
-    if (calm && x >= 0) { if (!route) { const p = b => b.toArray(), all = [head, chest, hips].map(p); if (B?.at) all.push([B.at.x, chest.y, B.at.z]); route = way(choose(), { eye: p(eye), look: p(look), lens, tip }, all, u, floor + .59, [0, floor + 2.55, -7.4]); } const c = route.at(x); eye.fromArray(c.eye); look.fromArray(c.look); lens = c.lens; tip = c.tip; }
+    // the camera (heart-ending.js): it stands where it is, and at the burst it sets off past her to the window, each heart in its own way, still gliding when the lids close. With reduced motion it stays
+    if (calm && x >= 0) { if (!route) { const p = b => b.toArray(), all = [head, chest, hips].map(p); if (B?.at) all.push([B.at.x, chest.y, B.at.z]); route = way(level, { eye: p(eye), look: p(look), lens, tip }, all, u, floor + .59, [0, floor + 2.55, -7.4]); } const c = route.at(x); eye.fromArray(c.eye); look.fromArray(c.look); lens = c.lens; tip = c.tip; }
     if (!closing && W >= (route ? END.burst + route.shut : END.shut)) { closing = true; const me = N; k.shut(END.close).then(ok => { if (ok && N === me && G.won) k.over(); }); }
   }
   // bones and hips for a stage at p (0..1), before anything is moved: hips.y is the height above "hips level with the mattress"

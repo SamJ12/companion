@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.63.3 · First Picture
+Every character gets her big picture while she loads for the first time, before you see her: new character, from the store, from Characters, when you leave her page, and at the start of the app. The loading covers her until it is taken (15 seconds at most), then she comes out and says hello.
+Fixed: a model with a single texture that didn't load never got a picture at all.
+Gone: the small card from Characters on the relationship page. Whoever was never loaded since has her colour and the number there, until she is.
+Code: `hero-keep.js` (`firstPicture`), `profile.js`, five `replace` in `start.js`. Branch: `beta-v6.63.3-first-picture`. To go back: V6.63.2.
+
 ## V6.63.2 · Quiet Number
 The percentage on the loading screen was far too big (Sam). Now it is one small line under the character: "Waking up 67%". The white filling the shape stays as it was.
 A character without a shape yet gets "Waking up", the percentage and a thin bar in the middle instead of a lonely number on black.

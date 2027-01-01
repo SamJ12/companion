@@ -63,7 +63,7 @@ function quietly() {
     const a = window.__av, id = window.__betaChar?.(), P = window.__profile, shot = window.__heroShot;
     if (P) {   // V6.22.0: her daily pictures are taken while the relationship page covers her (profile.js). V6.63.1: only her very first one, or the first
       // of a new model, is taken here, once, as soon as she stands there and isn't busy
-      if (!a?.vrm || !id || P.has(id) || !a.loadedAt || Date.now() - a.loadedAt < 1500 || !a.texOK || document.querySelector('#loading:not(.done)')) return;   // the loading screen is still melting into her
+      if (!a?.vrm || !id || P.has(id) || !a.loadedAt || Date.now() - a.loadedAt < 1500 || !(a.texOK || a.texFail > 0) || document.querySelector('#loading:not(.done)')) return;   // the loading screen is still melting into her
       const n = tries.get(id) || 0, busy = () => document.hidden || a.talkTarget || a.talking > .05 || a.performing || a.orbit?.drag || document.body.matches('.jstudio-on,.dance,.dancepick,.game,.karaoke,.kara-on,.poolgo');
       if (n >= 4 || !P.ready || P.shooting || busy()) return;   // not quite there yet: that is waiting, not a failed try
       let cut = false;   // she starts to talk or you start a song: no try lost, it comes again
@@ -79,7 +79,21 @@ function quietly() {
     shot(id);                     // makes and keeps it only if today's isn't there yet
   } catch { }
 }
+// V6.63.3: her first picture, while the loading still covers her. Called from the engine (start.js) once she stands there dressed, before she says
+// hello. It never holds her up for long: after LONG she comes out anyway, and quietly() above takes it later
+const LONG = 15000, booting = () => !!document.querySelector('#loading:not(.done)'), wait = ms => new Promise(r => setTimeout(r, ms)); let veiled = false;
+const cover = id => { if (!booting() && !window.__av?.onStage && !document.querySelector('#charveil.on') && window.__profile && !window.__profile.has(id)) { veiled = true; window.__castDoor.veil(id, true); } };
+const uncover = () => { if (veiled) { veiled = false; setTimeout(() => { if (!veiled) document.querySelector('#charveil')?.classList.remove('on'); }, 150); } };
+async function firstPicture(id) {
+  const P = window.__profile;
+  try {
+    await ready; if (!P || P.has(id)) return; cover(id); const end = Date.now() + LONG, still = () => Date.now() < end && window.__betaChar?.() === id;
+    await wait(120); while (still() && (!P.ready || P.shooting)) await wait(120);   // her clothes are on and her numbers are in
+    await Promise.race([P.shoot('cover', { full: false, still }), wait(Math.max(0, end - Date.now()))]);
+  } catch (e) { console.warn('first picture', e); } finally { uncover(); }
+}
 if (typeof window !== 'undefined') {
+  window.__firstPicture = Object.assign(firstPicture, { cover, uncover });
   window.__heroKeep = keep;
   let lastVrm = null;
   setInterval(() => { const a = window.__av; if (a && a.vrm !== lastVrm) { lastVrm = a.vrm; a.loadedAt = Date.now(); } quietly(); }, 2000);

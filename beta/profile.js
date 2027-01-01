@@ -15,9 +15,9 @@
 // - Her pictures (cover-shot.js): a new cover every day, the two further down every week. Taken here, while the page covers her and your
 //   finger is off the screen, and developed on another core. Kept as files in the database; no work while you look at them.
 // - V6.63.1 Kept Pictures: from the first time she is there, she has a sharp picture, and it stays until the next one is finished.
-//   Uploaded: a quick one is taken by itself as soon as she stands there (hero-keep.js), with the textures she wears. From the store: her own
+//   Uploaded: a quick one is taken by itself while she loads, before you see her (hero-keep.js), with the textures she wears. From the store: her own
 //   picture from there, at once (adopt). The page replaces a quick one by a full one the first time it has the time. Her small card from
-//   Characters is never blown up any more: until she was loaded once it is shown as what it is, a small card.
+//   Characters is never shown here: until she was loaded once since then, her colour and the number stand there alone.
 // - The objects are prepared pictures, filled by moving a window over them. A real 3D one exists only while you look at it up close.
 import { GROWN, poseFor, poseOfDay, RETIRED } from './cover-poses.js?v=6324';
 import { said as herOwn, refresh } from './her-lines.js?v=6240';
@@ -45,7 +45,7 @@ export function due(id, now = today(), get = kept) {
   if (get(SLOTS.cover + id)?.day !== now) return 'cover';
   return ['dare', 'feel'].find(s => { const r = get(SLOTS[s] + id); return !r || Date.parse(now) - Date.parse(r.day) >= WEEK; }) || null;
 }
-const here = x => { const a = window.__av; return x.loaded === x.id && !x.switching && a?.vrm && a.texOK && !a.ctxLost && !window.__redRoom?.on ? a : null; };   // no pictures in the red room: its light would be in them
+const here = x => { const a = window.__av; return x.loaded === x.id && !x.switching && a?.vrm && (a.texOK || a.texFail > 0) && !a.ctxLost && !window.__redRoom?.on ? a : null; };   // no pictures in the red room: its light would be in them
 const studio = () => import('./cover-shot.js?v=6631');
 // The pictures that are due, in one go: her full textures are borrowed once for all of them. She rests underneath, and the page covers her.
 let shooting = false;
@@ -66,8 +66,8 @@ async function shoot(slots, { pose, full = true, still = () => open && !moving &
   return ok;
 }
 const forget = id => { for (const p of [...Object.values(SLOTS), 'hero5_']) { const t = mem().get(p + id), r = kept(p + id); if (r) mem().set(p + id, t.blob ? { ...t, day: '2000-01-01', stale: true } : JSON.stringify({ ...r, day: '2000-01-01' })); } };   // she got a new model: every picture is out of date
-// the newest there is: her cover, the picture from before this version, or her small one from Cast
-function cover(id, thumb) { const c = kept(SLOTS.cover + id); if (c) return { img: c.img, at: .5, kind: c.cut ? 'cut' : '' }; const h = kept('hero5_' + id); return h ? { img: h.img, at: .5, kind: 'old' } : thumb ? { img: thumb, at: .5, kind: 'small' } : null; }
+// the newest there is: her cover, or the picture from before this version. Never her small one from Characters (Sam: never again)
+function cover(id) { const c = kept(SLOTS.cover + id); if (c) return { img: c.img, at: .5, kind: c.cut ? 'cut' : '' }; const h = kept('hero5_' + id); return h ? { img: h.img, at: .5, kind: 'old' } : null; }
 function picture(el, src, then) {
   if (el.__src === src) return; el.__src = src; if (!src) { el.classList.remove('in'); el.removeAttribute('src'); return; }
   el.classList.remove('in'); const n = new Image(); n.src = src;
@@ -130,7 +130,7 @@ function dress(L, x) {
   const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   if (L.color !== x.color) { L.color = x.color; L.glow.style.setProperty('--her', x.color); L.num.style.setProperty('--her', x.color); }
   set(L.num, String(x.level)); L.num.classList.toggle('two', x.level > 9); set(L.who.firstChild, `You & ${x.name}`); set(L.who.lastChild, x.title); L.who.lastChild.classList.toggle('long', x.title.length > 13);
-  const c = cover(x.id, x.thumb); picture(L.img, c?.img || '', () => { L.her.className = 'pf-lay pf-her ' + c.kind; L.her.style.setProperty('--at', c.at); });
+  const c = cover(x.id); picture(L.img, c?.img || '', () => { L.her.className = 'pf-lay pf-her ' + c.kind; L.her.style.setProperty('--at', c.at); });
 }
 const here_ = () => ({ id: d.id, name: d.name, color: d.color, level: d.bond.level, title: d.titles[d.bond.stage - 1] || '', thumb: d.thumb });
 const beside = dir => d.ids[(d.ids.indexOf(d.id) + dir + d.ids.length) % d.ids.length];
@@ -194,7 +194,7 @@ const CSS = `
 .pf-num.two{font-size:clamp(250px,72vw,310px)}
 .pf-her{inset:calc(var(--st) + 26px) auto auto calc(50% - 24px - var(--at,.5)*536px);width:536px;height:536px;-webkit-mask-image:linear-gradient(#000 68%,transparent 92%);mask-image:linear-gradient(#000 68%,transparent 92%)}.pf-her img{display:block;width:100%;height:100%;opacity:0;transition:opacity .45s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;pointer-events:none}.pf-her img.in{opacity:1}
 .pf-her.cut,.pf-scene>img.cut{-webkit-mask-image:none!important;mask-image:none!important}
-.pf-her.old{left:-46px;width:430px;height:538px;-webkit-mask-image:linear-gradient(#000 70%,transparent 94%);mask-image:linear-gradient(#000 70%,transparent 94%)}.pf-her.small{top:calc(var(--st) + 84px);left:calc(50% - 99px);width:198px;height:264px;border-radius:26px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.22),0 24px 50px -18px rgba(0,0,0,.6);-webkit-mask-image:none;mask-image:none}.pf-her.small img{object-fit:cover}
+.pf-her.old{left:-46px;width:430px;height:538px;-webkit-mask-image:linear-gradient(#000 70%,transparent 94%);mask-image:linear-gradient(#000 70%,transparent 94%)}
 .pf-fade{position:absolute;inset:auto 0 0;height:300px;background:linear-gradient(transparent,var(--pbg) 74%);pointer-events:none}
 /* her words */
 @font-face{font-family:Chewy;src:url(${HERE}fonts/chewy.woff2) format('woff2');font-display:block}

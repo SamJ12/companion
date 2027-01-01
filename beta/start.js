@@ -54,9 +54,9 @@ import * as partyLight from './party-light.js?v=6320';
 import * as shotLater from './shot-later.js?v=6320';
 import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6320';
 window.__noteCore = noteCore; window.__songPress = songPress; window.__shotLater = shotLater; window.__songReady = songReady; window.__again = again; smoothTaps();
-import './hero-keep.js?v=6631';
+import './hero-keep.js?v=6633';
 import './shape.js?v=6630';
-import './profile.js?v=6631';
+import './profile.js?v=6633';
 import './pool-host.js?v=6331';
 import './smart-bubbles.js?v=6500';
 import * as liveFace from './live-face.js?v=6581';
@@ -115,7 +115,14 @@ async function launch() {
   // V6.51.0 Browse: the one door between the engine's characters and browse.js, and the choice at the end of "New character"
   replace('window.__perform=i=>Fn(i);', 'window.__perform=i=>Fn(i);window.__castDoor={now:()=>_e,loaded:()=>Zr,has:i=>vi().some(c=>c.id===i),all:()=>vi().filter(c=>c.model==="private"&&Cr[c.id]).map(c=>({id:c.id,name:Ct(c.id).name,thumb:Mh(c)})),one:i=>Ct(i),get:(k,d)=>Be.get(k,d),set:(k,v)=>Be.set(k,v),voice:()=>Af(De.cfg),voiceKey:e=>!!String(De.cfg[e+"Key"]||"").trim(),revoice:()=>D4(_e),file:i=>Mf(i),pieces:()=>Un?.length||0,go:i=>ra(i,{quiet:!0}),veil:(i,on)=>{let n=U("#charveil");if(on){U("#charveil b").textContent=Ct(i).name;n.style.setProperty("--vc",Qr(i))}n.classList.toggle("on",on)},greet:()=>Eh(),pill:()=>ta(),color:i=>Qr(i),redraw:()=>Cs(),say:t=>Tt(t),sheet:i=>Rn(i),add:async(i,name,file,blob)=>{await Sn("readwrite",n=>n.put({name:file,blob,at:Date.now()},"m:"+i));Ss.push({id:i,name});Be.set("imports",Ss);Cr[i]=!0;Cs()},arrived:i=>{Cr[i]=!0;Cs()}};');
   replace('She opens up as your bond grows, never all at once.</p></div>`}}', 'She opens up as your bond grows, never all at once.</p></div>`+(window.__browse?.choice()||"")}}');
-  replace('Tt("Created! Say hi."),Eh()', 'window.__browse?.created(i)||(Tt("Created! Say hi."),Eh())');
+  // V6.63.3 First Picture (hero-keep.js): whoever comes on stage without a picture of her own gets it right there, still covered by the loading.
+  // Only then she is uncovered and says hello. Four ways in: new character, Cast and Browse and the start of the app (ra), leaving her page (nC)
+  replace('Tt("Created! Say hi."),Eh()', 'window.__browse?.created(i)||window.__firstPicture(i).then(()=>{Tt("Created! Say hi.");Eh()})');
+  replace('let r=await wf(n,e?null:Ct(i).name);return Rr=!1', 'window.__firstPicture.cover(i);let r=await wf(n,e?null:Ct(i).name);r||window.__firstPicture.uncover();return Rr=!1');
+  replace('(Zr=i,Ef(i),_4(i),!0)', '(Zr=i,Ef(i),await window.__firstPicture(i),_4(i),!0)');
+  replace('r&&(Zr=i,Ef(i),Eh())', 'r&&(Zr=i,Ef(i),await window.__firstPicture(i),Eh())');
+  // a model with one broken texture still gets its picture
+  replace('if(!this.vrm||!this.texOK)return null;let o=this.vrm.humanoid,a=[]', 'if(!this.vrm||this.ctxLost||!this.texOK&&!(this.texFail>0))return null;let o=this.vrm.humanoid,a=[]');
   replace('Fe.saved=!0,Fe=null,Ef(i),Rn("home")', 'Fe.saved=!0,Fe=null,Zr=i,Ef(i),Rn("home")');
   // ...and how her pictures are framed and finished can be set for one shot (avatar.shotFrame)
   replace('b=p.y+.3*y,x=v.y-.02*y', 'b=p.y+(this.shotFrame?.top??.3)*y,x=v.y-(this.shotFrame?.low??.02)*y');
@@ -543,7 +550,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.63.2 · Quiet Number';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.63.3 · First Picture';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

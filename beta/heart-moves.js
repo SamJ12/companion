@@ -14,7 +14,7 @@
 import { records } from './storage.js?v=535';
 import { COLORS, MAX, TOOLS as SPLASH, clean as cleanSplash, movieHit, read as readS, write as writeS, shown } from './heart-splash.js?v=6405';
 import { clean as cleanLines, LONG, MOST } from './heart-lines.js?v=6420';
-import { clean as cleanFace, cleanOwn, controls, faceOf, FACES, LEAST, MANY, MOST as FULL, NAME, none, tidy } from './heart-faces.js?v=6450';
+import { clean as cleanFace, cleanOwn, controls, faceOf, FACES, LEAST, MANY, MOST as FULL, NAME, none, tidy } from './heart-faces.js?v=6660';
 import { snapshot } from './performance.js?v=6450';   // V6.45.0 Face Maker: his own faces, faces.json   // V6.44.0: a1f.json, the tab Face, Heartbeat 3 only
 import { readFbx, titleOf } from './fbx-motion.js?v=6290';
 export const SLOTS = ['a1', 'a2', 'a3', 'a4'];

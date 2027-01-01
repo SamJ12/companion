@@ -31,7 +31,7 @@ let on = false, cur = null, contact = null, worker = null, jobs = new Map(), job
 // two keys that only differ in how strong or soft it is: the same bones and the same engine, so one can stand in for the other
 export function alike(a, b) { if (!a || !b) return false; if (a === b) return true; const [x, y] = [a, b].map(k => { const v = JSON.parse(k), s = String(v[5]).split(','); v[5] = [s[0], s[4]]; return JSON.stringify(v); }); return x === y; }
 const low = a => a.quality === 'low', song = () => document.body.classList.contains('dance'), whole = t => !!t && DANCES.every(n => t[n] || !window.__av?.clips?.[n]);
-const J = () => window.__softJig, jiggle = () => { const s = J()?.state; return s?.active ? s.items.filter(it => s.parts[it.kind] !== false) : []; };
+const J = () => window.__softJig, jiggle = () => { const s = J()?.state; return s?.moving || []; };   // V6.66.0: on Classic too, for her chest's weight
 
 // what the recording depends on: the character, her physics settings, and whether her arms keep clear of her body
 function keyOf(a) {
@@ -71,12 +71,12 @@ export async function loaded() { const a = window.__av; if (!on || !a?.vrm || !a
 function restore(rig) { for (const k of rig.keep) { k.o.position.copy(k.p); k.o.quaternion.copy(k.q); k.o.scale.copy(k.s); if (!k.o.matrixAutoUpdate) k.o.updateMatrix(); } }
 function swap(r) {   // the moving state of the live physics steps aside, that of the recording comes in (and the other way round)
   r.joints.forEach((j, i) => { const s = r.tails[i], a = j._currentTail.clone(), b = j._prevTail.clone(); j._currentTail.copy(s[0]); j._prevTail.copy(s[1]); s[0] = a; s[1] = b; });
-  r.soft.forEach((it, i) => { const s = r.mass[i]; for (const k of ['m', 'v', 'prev', 'ready']) { const x = it[k]; it[k] = s[k]; s[k] = x; } });
+  r.soft.forEach((it, i) => { const s = r.mass[i]; for (const k of ['m', 'v', 'prev', 'ready', 'w']) { const x = it[k]; it[k] = s[k]; s[k] = x; } });
 }
 function step(a) {
   const c = cur, R = c.rig, name = DANCES[c.dance], clip = a.clips[name], n = count(clip.duration), dt = clip.duration / n, root = a.vrm.scene;
   let r = c.rec;
-  if (!r) r = c.rec = { ...R, name, n, dt, at: -WARM, tails: R.joints.map(j => [j._currentTail.clone(), j._prevTail.clone()]), mass: R.soft.map(it => ({ m: it.m.clone(), v: it.v.clone(), prev: it.prev.clone(), ready: false })),
+  if (!r) r = c.rec = { ...R, name, n, dt, at: -WARM, tails: R.joints.map(j => [j._currentTail.clone(), j._prevTail.clone()]), mass: R.soft.map(it => ({ m: it.m.clone(), v: it.v.clone(), prev: it.prev.clone(), ready: false, w: J().state.weight() })),
     seen: new WeakMap(), arm: {}, tracks: clip.tracks.map(t => { const k = t.name.lastIndexOf('.'), node = root.getObjectByName(t.name.slice(0, k)); return node && { node, prop: t.name.slice(k + 1), at: t.createInterpolant() }; }).filter(Boolean),
     q: new Int16Array(n * R.joints.length * 4), c: new Float32Array(n * R.soft.length * 10), h: new Float32Array(n * R.arms), mats: new Float32Array(R.engine ? (n + WARM) * R.bones.length * 16 : 0) };
   const first = r.at === -WARM, f = r.at, t = (((f % n) + n) % n) * dt;
@@ -136,8 +136,8 @@ function track(a) {
 export function arms(a, dt) { const t = track(a); if (!t?.h.length) return null; const [i, j, k] = where(a.action.time, t.dur, t.n), out = cur.arm || (cur.arm = new Float32Array(18)); for (let x = 0; x < 18; x++) out[x] = t.h[i * 18 + x] * (1 - k) + t.h[j * 18 + x] * k; return { offsets: out, ease: cur.playing === a.performing && cur.w >= 1 ? 1 : 1 - Math.exp(-dt * 9) }; }
 export function play(a, dt) {
   const t = track(a), c = cur; if (!t) { if (c?.playing) handBack(a); sharp(a, on && DANCES.includes(a.performing) && document.body.classList.contains('dance')); return false; }
-  const R = c.rig, nj = R.joints.length, ns = R.soft.length, body = J().body, [i, j, k] = where(a.action.time, t.dur, t.n);
-  const S = c.shown || (c.shown = { q: new Float32Array(nj * 4), c: new Float32Array(ns * 10), b: new Float32Array(t.b ? body.data.length : 0) });
+  const R = c.rig, nj = R.joints.length, all = R.soft.length, body = J().body, [i, j, k] = where(a.action.time, t.dur, t.n), ns = t.c.length === t.n * all * 10 ? all : 0;   // a set from before V6.66.0 knows nothing of her chest on Classic: it holds still there until the new one is done
+  const S = c.shown || (c.shown = { q: new Float32Array(nj * 4), c: new Float32Array(all * 10), b: new Float32Array(t.b ? body.data.length : 0) });
   if (c.playing !== a.performing) {   // another dance, or coming in from the live physics: start from what is on screen now
     const F = c.from || (c.from = { q: S.q.slice(), c: S.c.slice(), b: S.b.slice() });
     R.joints.forEach((x, m) => x.bone.quaternion.toArray(F.q, m * 4)); R.soft.forEach((it, m) => { it.b.quaternion.toArray(F.c, m * 10); it.b.position.toArray(F.c, m * 10 + 4); it.b.scale.toArray(F.c, m * 10 + 7); }); if (t.b) F.b.set(body.data);
@@ -145,6 +145,7 @@ export function play(a, dt) {
   }
   c.w = Math.min(1, c.w + dt / BLEND); const w = c.w * c.w * (3 - 2 * c.w), F = c.from, two = c.two || (c.two = new Float32Array(8));
   for (let m = 0; m < nj; m++) { turn(t.q, (i * nj + m) * 4, (j * nj + m) * 4, k, S.q, m * 4); if (w < 1) { for (let x = 0; x < 4; x++) { two[x] = F.q[m * 4 + x]; two[4 + x] = S.q[m * 4 + x]; } turn(two, 0, 4, w, S.q, m * 4); } const b = R.joints[m].bone; b.quaternion.fromArray(S.q, m * 4); b.updateMatrix(); }
+  if (!ns) for (const it of R.soft) { it.b.position.copy(it.pos0); it.b.scale.copy(it.scl0); it.b.updateMatrix(); }
   for (let m = 0; m < ns; m++) {
     const o = m * 10; turn(t.c, (i * ns + m) * 10, (j * ns + m) * 10, k, S.c, o); for (let x = 4; x < 10; x++) S.c[o + x] = t.c[(i * ns + m) * 10 + x] * (1 - k) + t.c[(j * ns + m) * 10 + x] * k;
     if (w < 1) { for (let x = 0; x < 4; x++) { two[x] = F.c[o + x]; two[4 + x] = S.c[o + x]; } turn(two, 0, 4, w, S.c, o); for (let x = 4; x < 10; x++) S.c[o + x] = F.c[o + x] * (1 - w) + S.c[o + x] * w; }
@@ -157,7 +158,7 @@ export function play(a, dt) {
 function handBack(a) {
   const c = cur; c.playing = null; if (c.vrm !== a.vrm) return; a.vrm.scene.updateMatrixWorld(true);
   for (const j of c.rig.joints) { const m = j.bone.matrixWorld; j._currentTail.copy(j._initialLocalChildPosition).applyMatrix4(m); if (j._center) j._currentTail.applyMatrix4(j._center.matrixWorld.clone().invert()); j._prevTail.copy(j._currentTail); }
-  for (const it of c.rig.soft) it.ready = false; const b = J()?.body; if (b?.on) { b.ready = false; c.fade = { t: 0, b: b.data.slice() }; }
+  for (const it of c.rig.soft) { it.ready = false; it.w.fresh = true; } const b = J()?.body; if (b?.on) { b.ready = false; c.fade = { t: 0, b: b.data.slice() }; }
 }
 export function live(a, dt) { const f = cur?.fade, D = J()?.body?.data; if (!f) return; f.t += dt; const w = Math.min(1, f.t / BLEND); if (D && D.length === f.b.length) for (let i = 0; i < D.length; i++) D[i] = f.b[i] * (1 - w) + D[i] * w; if (w >= 1) cur.fade = null; }
 

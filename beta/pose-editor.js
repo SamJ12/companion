@@ -251,14 +251,14 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
     let refAt = null; $('.ref').onpointerdown = e => { const b = $('.ref img').getBoundingClientRect(), k = Math.min(b.width / img.width, b.height / img.height); refAt = { k, x: e.clientX - b.left - (b.width - img.width * k) / 2 }; };
     $('input[type=file]').onchange = async e => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return; $('.wait').hidden = false;
-      try { img = await (await import('./picture-pose.js?v=6450')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
+      try { img = await (await import('./picture-pose.js?v=6660')).photo(file); } catch { $('.wait').hidden = true; return hint('That picture could not be opened.', 7000); }
       $('.ref img').src = img.toDataURL('image/jpeg', 0.8); $('.ref').hidden = false; $('.ref').classList.remove('big'); read();
     };
     async function read(at) {
       $('.wait').hidden = false; $('.hint').textContent = '';
       let msg = 'Could not read the pose. Try again.';
       try {
-        const m = await import('./picture-pose.js?v=6450'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
+        const m = await import('./picture-pose.js?v=6660'); await new Promise(r => setTimeout(r, 60));   // let the spinner show
         const got = await m.detect(img, at); if (closed) return;
         if (!got) { msg = 'No person found. Try a picture with the whole body.'; throw 0; }
         const { pose, missing } = m.poseFrom(got.world, got.flat);
@@ -383,6 +383,7 @@ ${opts.keep ? `<button type="button" class="look">${EYE}Look at me</button>` : '
       rig.vrm.humanoid.update(); if (opts.keep) try { acting.hold(a, face[2], VISEMES); } catch (e) { if (!draw.said) console.warn('face', draw.said = e); }
       a._helpers?.(rig.vrm); rig.sync();
       if (opts.keep) try { rig.vrm.lookAt?.update(dt); rig.vrm.expressionManager?.update(); } catch { }
+      if (dt) try { window.__softJig?.step?.(rig.vrm, Math.min(dt, 1 / 30)); } catch { }   // V6.66.0: her weight follows the pose you make
       const m = rig.vrm.springBoneManager; if (m && dt) try { m.update(Math.min(dt, 1 / 30)); } catch { }
       if (opts.keep) acting.draw(a, () => a.renderer.render(a.scene, cam)); else a.renderer.render(a.scene, cam);
     }

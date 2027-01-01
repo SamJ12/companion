@@ -5,10 +5,12 @@
 //                  needed), Smart Jiggle (../src/flesh.js: a real volume of soft tissue, squashes and ripples) or Original (her own butt bones, moved by the engine picked for the chest, as before).
 //   Body shape:    (V6.28.12 hips, V6.28.14 shoulders) not physics: how her hips and shoulders are shaped when she moves (hip-shape.js),
 //                  one switch for both, with its own cameras and test moves (workout.js). It only lives in this studio. Turning Jiggle physics off doesn't turn it off.
+// V6.66.0 True Weight: her chest also rests the way gravity wants it in any pose (../src/softjiggle.js, weigh), in Classic, Smart and Both.
+// No switch: it is part of the jiggle, and Classic's or Smart's own sliders say how much she gives.
 // Only for characters marked 18+ in the Cast, never for the built-in Shibu: for everyone else the chest and butt hold
 // still and the card isn't shown (hair and clothes move as always). start.js gives __betaAdult() and calls
 // window.__softJig.tick(avatar, dt) each frame, after her pose is set and before the hair and cloth springs run.
-import { makeSoftJiggle } from '../src/softjiggle.js?v=6634';
+import { makeSoftJiggle } from '../src/softjiggle.js?v=6660';
 import { makeBodyMass } from '../src/bodymass.js?v=61336';
 import { makeFlesh } from '../src/flesh.js?v=61336';
 import { records } from './storage.js?v=535';
@@ -59,7 +61,7 @@ let BodyMass = null, Flesh = null, body = null, bodyFor = null, made = {};   // 
 let cam = null, SoftJiggle = null, soft = null, vrmFor = null, idFor = null, av = null, shakeAt = null, shk = null, why = '';
 
 function build(a) {
-  if (soft && vrmFor !== a.vrm) { try { soft.setPlain(true); soft.enable(false); } catch { } }   // hand the old model back as it was
+  if (soft && vrmFor !== a.vrm) { try { soft.setPlain(true); soft.enable(false); soft.release(); } catch { } }   // hand the old model back as it was
   vrmFor = a.vrm; soft = null; why = '';
   const vrm = a.vrm; if (!vrm) return; av = a; if (!a.jig?.length) { why = 'no chest or glute bones'; idFor = null; apply(); return; }
   if (!SoftJiggle) { const c = a.camera; SoftJiggle = makeSoftJiggle({ Vector3: c.position.constructor, Quaternion: c.quaternion.constructor, Matrix4: c.matrixWorld.constructor }); }
@@ -100,7 +102,7 @@ function apply() {
   const id = charId(), e = engineOf(id), on = adult() && onOf(id), mass = on && bodyOf(id) !== 'old'; idFor = keyNow();
   bodyOn(mass);
   if (soft) {
-    soft.setSoft(smartSoftOf(id)); soft.setExaggerate(exOf(id));
+    soft.setSoft(smartSoftOf(id)); soft.setExaggerate(exOf(id)); soft.setDroop(classicOf(id));
     soft.setPart('chest', on); soft.setPart('glute', on && !(mass && body));   // her own butt bones rest while Body Mass moves her
     soft.setPlain(on && e !== 'smart'); soft.enable(on && e !== 'classic');
   }
@@ -123,7 +125,7 @@ function softAt(a, x, y) {   // is the finger on a soft mass? Returns which one,
   let best = null;
   for (let i = 0; i < items.length; i++) {
     const it = items[i]; it.parent.updateWorldMatrix(true, false);
-    const c = it.centre.clone().applyMatrix4(it.parent.matrixWorld);
+    const c = soft.middle(it, it.centre.clone());
     const out = it.out.clone().applyQuaternion(it.parent.getWorldQuaternion(a.camera.quaternion.clone()));
     if (out.dot(a.camera.position.clone().sub(c)) <= 0) continue;   // her back is to you: nothing to touch
     const dist = c.distanceTo(a.camera.position), p = c.clone().project(a.camera);
@@ -173,7 +175,7 @@ function tick(a, dt) {
   if (touchRestoreAt && performance.now() > touchRestoreAt) { touchRestoreAt = 0; apply(); }   // V6.63.4: Classic resumes
   if (cam) camTick(a, dt);
   const pr = window.__jigProbe, t0 = pr ? performance.now() : 0;   // physics-check.js: which part costs what
-  if (soft?.active) { try { soft.update(dt); } catch (e) { console.warn('smart jiggle', e); soft.enable(false); soft = null; } }
+  if (soft?.alive) { try { soft.update(dt); } catch (e) { console.warn('smart jiggle', e); soft.enable(false); soft.release(); soft = null; } }
   if (body?.on && !pr && window.__danceAhead?.still(a)) { const D = body.data, k = Math.exp(-dt * 6); for (let i = 0; i < D.length; i++) D[i] *= k; body.ready = false; }   // V6.25.0: Low, in a song, dances not prepared yet
   else if (body?.on && (!pr || pr.sim)) { try { if (!core.step(body, dt)) { vrm.scene.updateMatrixWorld(true); body.update(dt); } } catch (e) { console.warn('body physics', e); body.enable(false); } }
   if (pr) { if (body?.U) body.U.on.value = body.on && pr.skin ? 1 : 0; pr.cpu += performance.now() - t0; pr.n++; }
@@ -220,7 +222,7 @@ function mount() {
   sync();
 }
 if (typeof window !== 'undefined') {
-  window.__softJig = { tick, apply, softAt, softTouch, core: core.info, signature() { const id = charId(); return !adult() || !onOf(id) ? 'off' : [engineOf(id), smartSoftOf(id), exOf(id), classicOf(id), bodyOf(id), bodySoftOf(id), bodyExOf(id)].join(); }, chest(on) { soft?.setPart('chest', on); }, shake, available, save, openStudio, closeStudio, view: v => goView(v), get state() { return soft; }, get body() { return body; }, get why() { return why; } };
+  window.__softJig = { tick, apply, softAt, softTouch, core: core.info, signature() { const id = charId(); return !adult() || !onOf(id) ? 'off' : [engineOf(id), smartSoftOf(id), exOf(id), classicOf(id), bodyOf(id), bodySoftOf(id), bodyExOf(id), 'weight'].join(); }, chest(on) { soft?.setPart('chest', on); }, shake, available, save, openStudio, closeStudio, view: v => goView(v), settle(vrm) { try { return soft && vrm === vrmFor ? soft.settle() : null; } catch (e) { console.warn('weight', e); return null; } }, step(vrm, dt) { if (soft?.alive && vrm === vrmFor) soft.update(dt); }, get state() { return soft; }, get body() { return body; }, get why() { return why; } };
   // the wardrobe panel is made the first time it opens; add the controls then, and refresh them on every open
   // V6.48.0: only the wardrobe itself is watched. Before, it was the whole page, and every changing number in a dance set this off
   const fresh = () => { mount(); const sh = document.getElementById('wardsheet'); if (sh && !sh.hidden && sh.__sjSeen !== sh.className) { sh.__sjSeen = sh.className; ensure(); sync(); } };

@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.66.0 · True Weight
+Her chest has weight now, in every pose. On her back it flattens and falls outward, bent over it hangs, on her side both go to the floor, upside down toward her chin. When she turns over it follows in about a third of a second. Standing looks exactly as before.
+No new switch: it is part of Jiggle physics, in Classic, Smart and Both, and their own sliders say how much she gives. The bounce works around the new shape, so she still bounces lying down. Before, Classic knew no gravity at all, and on Smart it used up the room the bounce needs.
+Also in prepared dances (they are prepared once more; until then she dances with the last ones), in her pictures and in the pose editor. Only for characters marked 18+, never Shibu. The second body in Heartbeat doesn't have it. It doesn't know the bed or the floor: nothing presses against her.
+Tested in the app with one test character, not with Sam's own and not on a phone. Code: `src/softjiggle.js` (`weigh`), `smart-jiggle.js`, `dance-ahead.js`, one line each in `cover-shot.js` and `pose-editor.js`; the other files only have new `?v=` numbers. Test: `beta/tests/true-weight.mjs`. Branch: `beta-v6.66.0-true-weight`. To go back: V6.65.0.
+
 ## V6.65.0 · Her News
 New: when friendship, partner in crime or romance goes up a step, a slim bar slides out from behind the circle with her name: an icon that fills up, "Crush → Dating", five small bars, and a soft light in the colour of the path. The last step has a shine. A tap opens her page.
 The note for a finished daily task is the same bar now, in the same place, without the light.

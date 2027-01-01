@@ -5,7 +5,7 @@
 // - High resolution: on a phone her textures are kept small. For the picture the originals are read from her own file, put on for
 //   a moment, and let go right after. One picture is read at a time, only what is worth it, at most BUDGET of memory.
 // - If the page ever dies in the middle of that, it is never tried again with this character: she then gets normal pictures.
-import { Rig, BONES, FACES } from './pose-editor.js?v=6450';
+import { Rig, BONES, FACES } from './pose-editor.js?v=6660';
 import * as acting from './performance.js?v=6450';
 import { surface } from './cover-glow.js?v=6230';
 import { develop, keepsake } from './cover-develop.js?v=6230';
@@ -50,7 +50,7 @@ function expose(a, name, color) {
   if (!LOWER.includes(name)) frame.camera = c => sameSize(a, rig, c, 171);
   // V6.63.1: her first picture is taken while you can see her, so hair and clothes go on afterwards from exactly where they were
   const hang = [...(a.vrm.springBoneManager?.joints || [])].map(j => [j, j.bone.quaternion.clone(), j._currentTail?.clone(), j._prevTail?.clone()]);
-  const rig = new Rig(a), before = rig.read(), face = FACES.find(f => f[2].key === spec.face)?.[2] || { key: 'neutral' }; let turn = spec.turn, image = null;
+  const rig = new Rig(a), before = rig.read(), face = FACES.find(f => f[2].key === spec.face)?.[2] || { key: 'neutral' }; let turn = spec.turn, image = null, weight = null;
   try {
     if (spec.q) {
       const v = spec.view, H = rig.H, look = new V(v.at[0] * H, rig.floor + v.at[1] * H, v.at[2] * H), pos = new V(Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), Math.cos(v.yaw) * Math.cos(v.pitch)).multiplyScalar(v.dist * H).add(look);
@@ -66,9 +66,10 @@ function expose(a, name, color) {
       for (const [s, m] of [['left', -1], ['right', 1]]) for (const f in CURL) { const c = CURL[f] * m; turn[s + f + 'Proximal'] = [0, 0, -c]; turn[s + f + 'Intermediate'] = [0, 0, -c * 1.15]; turn[s + f + 'Distal'] = [0, 0, -c * .7]; }
     }
     acting.hold(a, face, VISEMES); const m = rig.vrm.expressionManager, w = {}; for (const e of m?.expressions || []) { const v = m.getValue(e.expressionName); if (v > 0 && !/^look/.test(e.expressionName)) w[e.expressionName] = v; }
-    rig.vrm.humanoid.update(); a._helpers?.(rig.vrm); rig.sync(); for (let i = 0; i < 40; i++) rig.vrm.springBoneManager?.update(1 / 50);   // hair and clothes hang the way they would
+    rig.vrm.humanoid.update(); a._helpers?.(rig.vrm); rig.sync(); weight = window.__softJig?.settle?.(rig.vrm);   // V6.66.0: her chest rests the way it would in this pose
+    for (let i = 0; i < 40; i++) rig.vrm.springBoneManager?.update(1 / 50);   // hair and clothes hang the way they would
     a.shotFrame = frame; image = a.posedShot(turn, SIZE, SIZE, w, color);
-  } finally { a.shotFrame = null; rig.straight(); rig.write(before); for (const [j, q, t, p] of hang) { j.bone.quaternion.copy(q); if (t) j._currentTail.copy(t); if (p) j._prevTail.copy(p); } try { acting.hold(a, { key: 'neutral' }, VISEMES); } catch { } }
+  } finally { a.shotFrame = null; rig.straight(); rig.write(before); weight?.(); for (const [j, q, t, p] of hang) { j.bone.quaternion.copy(q); if (t) j._currentTail.copy(t); if (p) j._prevTail.copy(p); } try { acting.hold(a, { key: 'neutral' }, VISEMES); } catch { } }
   return { image, surf: frame.surf };
 }
 // Takes the points off the graphics chip. It says when they are ready; the page goes on meanwhile. The engine leaves its buffer

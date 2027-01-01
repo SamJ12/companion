@@ -9,7 +9,7 @@
 // - Her three pictures are taken by her photographer (cover-shot.js), always the same poses and light. Card and profile pictures on the
 //   phone that downloads her are made there, as for every character.
 // - Words that come from the server were written by somebody else: they only reach the page through esc().
-import { role } from './dev.js?v=6650';
+import { role } from './dev.js?v=6660';
 import { read, write } from './keep.js?v=61205';
 import { records } from './storage.js?v=535';
 import { ask, download, file, send, server } from './browse-net.js?v=6590';
@@ -237,7 +237,7 @@ async function photos() {   // her photographer needs her on stage, with all her
   try {
     if (D.now() !== d.id || D.loaded() !== d.id) { d.moving = true; wake(); const ok = await D.go(d.id); d.moving = false; if (!still()) return; if (!ok) throw 0; await wait(900); }
     rest(); for (let i = 0; i < 40 && still() && !(rests && a.texOK); i++) await wait(250); if (!still()) return;
-    const S = await import('./cover-shot.js?v=6631'); back_ = await S.sharp(a, d.id, still);
+    const S = await import('./cover-shot.js?v=6660'); back_ = await S.sharp(a, d.id, still);
     for (const name of POSES[d.set % POSES.length]) { if (!still()) break; const blob = await S.take(a, name, TONE, null, still); if (!blob) throw 0; if (!still()) break; keepWords(); d.shots.push({ blob, url: URL.createObjectURL(blob) }); stay(); await wait(80); } S.done();
     d.pack = pack(D.one(d.id), { get: D.get, body: read('bodyshape_' + d.id, null), pieces: D.pieces(), jiggles: !!a.jig?.length }); if (still()) { keepWords(); stay(); }
   } catch (e) { console.warn('pictures for Browse', e); if (still()) { d.bad = 'Her pictures didn\'t work. Go back and try again.'; stay(); } } finally { d.moving = false; back_?.(); }

@@ -3,7 +3,7 @@
 // Without a face everything is as it was: eyes shut in A1 and A2. With one the eyes are open and blink by themselves, unless the face itself shuts them.
 // V6.45.0 Face Maker: his own faces, { key, name, values }, kept together in faces.json. They are drawn exactly as they were made. controls(): everything
 // the face of this model can do; 'm:Name' is one of the model's own shapes, and simply does nothing on a model that doesn't have it.
-import { FACES } from './pose-editor.js?v=6450';
+import { FACES } from './pose-editor.js?v=6660';
 export { FACES };
 export const START = 150, LEAST = 50, MOST = 200, NAME = 24, MANY = 60;   // percent; letters; faces
 const own = (l, k) => (l || []).find(f => f.key === k), num = x => Number.isFinite(+x) ? +x : 0;

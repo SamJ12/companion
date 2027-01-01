@@ -8,7 +8,7 @@
 // make the movement between them; it starts and ends exactly in those positions. Text is optional there.
 // Finished motions, the key and anything still being made live in the beta's database on this device.
 import { records } from './storage.js?v=535';
-import { editPose, BONES } from './pose-editor.js?v=6450';
+import { editPose, BONES } from './pose-editor.js?v=6660';
 import { readFbx, titleOf } from './fbx-motion.js?v=6290';
 import { free } from './free-cam.js?v=6362';
 

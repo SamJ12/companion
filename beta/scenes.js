@@ -20,13 +20,13 @@
 // V6.36.4 "Closing Eyes": "Grab and throw" ends as your eyes close, a black lid from the top and one from the bottom. They begin when she
 // crouches to come onto the bed and are shut as she pushes off; there the scene stops. Two layers that only slide, so they stay smooth when
 // the 3D picture doesn't. Without the part on the bed they close as she stops in front of it. The rest of the climb is kept: SHUT = null plays it.
-import { button } from './dev.js?v=6650';   // V6.62.0: the button is only there for Sam
+import { button } from './dev.js?v=6660';   // V6.62.0: the button is only there for Sam
 import { contact, makeBody } from './scene-contact.js?v=62821';
 import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';
 import { makeSong, kick } from './heart-song.js?v=6397';   // V6.39.5: the section's own song, from the grab to the end of Heartbeat
 import { read as kept, write as keep } from './keep.js?v=61205';
-import { makeHeartbeat } from './heartbeat.js?v=6642';   // V6.37.0: what comes when your eyes open again
+import { makeHeartbeat } from './heartbeat.js?v=6660';   // V6.37.0: what comes when your eyes open again
 export const SHUT = { crouch: .5, stop: .5, ms: 800 };   // seconds of the climb at which the lids start; without it, seconds before she stands still; how long they take
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there

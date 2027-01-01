@@ -27,3 +27,7 @@ test('a tip link for Phantom: right amounts only', async () => {
   assert.equal(sol(w, '0,05', 'Browse'), `solana:${w}?amount=0.05&label=Browse&message=Tip%20from%20Browse`); for (const bad of ['', '0', '-1', '1e3', '.5', 'abc', '1.0000000001']) assert.equal(sol(w, bad, 'x'), '');
   assert.equal(solana(w), true); for (const bad of ['', 'abc', w + 'x1y2z', '0x52908400098527886E0F7030069857D2E4169EE7', w.replace('m', '0')]) assert.equal(solana(bad), false);
 });
+
+test('the wall: everybody once before anybody twice; too few characters or pictures: none', async () => {
+  const { wall } = await import('../browse.js'), a = { id: 'a', shots: ['1', '2', '3'] }, b = { id: 'b', shots: ['1'] };
+  assert.deepEqual(wall([a, b]).map(([c, s]) => c.id + s), ['a1', 'b1', 'a2', 'a3']); assert.deepEqual(wall([a]), []); assert.deepEqual(wall([b, { id: 'c', shots: ['1'] }]), []); assert.equal(wall(Array.from({ length: 20 }, (_, i) => ({ id: i, shots: ['1'] }))).length, 9); });

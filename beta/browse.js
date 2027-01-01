@@ -11,6 +11,7 @@
 // - Words that come from the server were written by somebody else: they only reach the page through esc().
 import { role } from './dev.js?v=6620';
 import { read, write } from './keep.js?v=61205';
+import { records } from './storage.js?v=535';
 import { ask, download, file, send, server } from './browse-net.js?v=6590';
 
 const door = () => window.__castDoor, esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -271,5 +272,35 @@ export async function account() { show(); go('you'); await who(); }   // from Ti
 // At the end of "New character": keep her private, or share her. Only on a phone that may upload.
 const choice = () => server() && read('cmp_browse_me', null) ? '<div class="grp"><h3>Who can have this character?</h3><div class="seg" id="crwho" style="grid-template-columns:1fr 1fr"><button type="button" data-w="me" aria-pressed="true">Only me</button><button type="button" data-w="all" aria-pressed="false">Share in Browse</button></div></div>' : '';
 document.addEventListener('click', e => { const b = e.target.closest?.('#crwho button'); if (b) for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); else if (e.target.closest?.('#browsemore')) show(); });
+// V6.62.1 Store Wall: the card on the Characters page shows who is really in the store.
+// - Without pictures it is a medium bar with the words and the button. That is a finished look of its own: no empty frames, no spinner.
+// - The pictures come in the background, small (they are 92 points wide), and only once ALL of them are ready they appear together.
+// - Then they are kept on the phone: from the next time on they are there at once, also without a connection. The store is asked again at most
+//   once a day, and a new set is shown the next time the page opens, never swapped under your eyes.
+// - Fewer than two characters or four pictures in the store: it stays the bar.
+// Nine places: first everybody's first picture, the best rated first, then their second and third.
+export const wall = (chars, n = 9) => { const all = [0, 1, 2].flatMap(k => chars.filter(c => c.shots?.[k]).map(c => [c, c.shots[k]])); return all.length < 4 || new Set(all.map(x => x[0].id)).size < 2 ? [] : all.slice(0, n); };
+const WALL = 'wall/store', DAY = 864e5; let hung = false, asked = false;
+async function small(url) {   // one picture, cut to the frame and made small
+  const r = await fetch(url); if (!r.ok) throw Error('picture ' + r.status); const src = URL.createObjectURL(await r.blob()), i = new Image();
+  try { i.src = src; await i.decode(); const c = document.createElement('canvas'), W = c.width = 230, H = c.height = 295, k = Math.max(W / i.naturalWidth, H / i.naturalHeight), w = i.naturalWidth * k, h = i.naturalHeight * k, x = c.getContext('2d'); x.fillStyle = '#6d3a53'; x.fillRect(0, 0, W, H); x.drawImage(i, (W - w) / 2, (H - h) * .2, w, h); return c.toDataURL('image/jpeg', .84); } finally { URL.revokeObjectURL(src); }
+}
+async function hang(pics, grow) {   // grow: they have just arrived while you look, so the bar opens up; kept ones are simply there
+  if (hung) return; hung = true; const card = document.querySelector('#browsemore');
+  await Promise.all(pics.map(p => { const i = new Image(); i.src = p; return i.decode().catch(() => { }); }));
+  [...card.querySelectorAll('.wl>i')].forEach((col, x) => [...col.children].forEach((b, y) => { const i = new Image(); i.alt = ''; i.src = pics[(x + (y % 3) * 3) % pics.length]; b.replaceChildren(i); }));
+  if (!grow) card.style.transition = 'none'; card.classList.toggle('grow', !!grow); card.classList.add('full'); if (!grow) setTimeout(() => { card.style.transition = ''; }, 100);
+}
+async function front() {
+  if (asked) return; asked = true; const was = await records('readonly', s => s.get(WALL)).catch(() => null);
+  if (was?.pics?.length) { hang(was.pics); if (Date.now() - was.at < DAY) return; }
+  try {
+    const l = list || await ask('GET', '/list'), w = wall(sorted(l, 'top')), sig = w.map(([c, s]) => c.id + '/' + s).join(); list ||= l;
+    if (!w.length) { if (was) await records('readwrite', s => s.delete(WALL)); return; }
+    let pics = was?.pics; if (was?.sig !== sig) { pics = []; for (const [c, s] of w) pics.push(await small(file(c, s))); }   // one after the other: the phone has other things to do
+    await records('readwrite', s => s.put({ at: Date.now(), sig, pics }, WALL)).catch(() => { }); hang(pics, true);
+  } catch { asked = false; }   // no connection: again the next time the page opens
+}
+{ const page = document.querySelector?.('#sh-chars'); if (page) new MutationObserver(() => { if (page.classList.contains('open')) front(); }).observe(page, { attributes: true, attributeFilter: ['class'] }); }
 const created = id => { if (document.querySelector('#crwho [data-w=all]')?.getAttribute('aria-pressed') !== 'true') return false; share(id); return true; };
 window.__browse = { show, hide, share, choice, created, account, account_: who, get open() { return open; } };

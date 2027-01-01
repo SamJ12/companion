@@ -8,6 +8,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.62.1 · Store Wall
+The small "Browse more" button on the Characters page is now a card that looks like what it opens: a wall of characters drifting past, "Find someone new", and a white Browse button (Sam picked it out of three designs).
+Without pictures it is a medium-size bar with the same words and button. The pictures of the characters in the store (best rated first) load in the background; once every one is ready the bar opens up into the wall. Then they stay on the phone, small, and are there at once from then on, also offline. The store is asked at most once a day. With fewer than two characters or four pictures in the store it stays the bar.
+The drift is done by the graphics chip and only runs while the page is open; off with "Reduce Motion". The saved pictures are not part of the backup.
+The text with the version on the loading screen now only exists in developer mode. Users get the help there (try again, built-in character) only when the start failed or takes more than 30 seconds, without the version.
+Code: `#browsemore` and the startup script in `index.html`, `wall()`, `small()`, `hang()` and `front()` in `browse.js`, one word in `vault-core.js`. Branch: `beta-v6.62.1-store-wall`. To go back: V6.62.0.
+
 ## V6.62.0 · Developer Mode
 Three things are now only for Sam: the red screen button, the animation test in the red room (try, swap, save animations) and Text to Animation next to the message field. Nothing was deleted. Settings, at the very bottom, has the group "Developer" when the account is Sam's: a switch between Developer and User, and one switch for each feature. It starts as User. Everybody else sees none of it.
 For users the buttons aren't in the page and Text to Animation isn't even loaded. The moment alone with her from the games menu stays as it is.

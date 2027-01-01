@@ -8,7 +8,7 @@
 // Only for characters marked 18+ in the Cast, never for the built-in Shibu: for everyone else the chest and butt hold
 // still and the card isn't shown (hair and clothes move as always). start.js gives __betaAdult() and calls
 // window.__softJig.tick(avatar, dt) each frame, after her pose is set and before the hair and cloth springs run.
-import { makeSoftJiggle } from '../src/softjiggle.js?v=688';
+import { makeSoftJiggle } from '../src/softjiggle.js?v=6634';
 import { makeBodyMass } from '../src/bodymass.js?v=61336';
 import { makeFlesh } from '../src/flesh.js?v=61336';
 import { records } from './storage.js?v=535';
@@ -112,6 +112,51 @@ function ensure() { const a = window.__av; if (a) { av = a; if (a.vrm !== vrmFor
 export function available() { ensure(); return adult() && (!!soft || !!body); }
 export function shake() { if (!adult()) return; shakeAt = performance.now(); }
 
+// V6.63.4 Soft Touch (touch-soft.js): a finger on a soft area. Adult characters only (adult() excludes Shibu),
+// and only while Jiggle physics is on for her — its switch still means off. Smart/Both already run the mass
+// the touch moves. Classic-only borrows Smart for the touch and the settle (about 1.6 s, tips keep their
+// classic swing, so it looks like Both), then apply() hands her back exactly as she was.
+let touchRestoreAt = 0;
+const softItems = () => { ensure(); if (!adult() || !soft || !onOf(charId())) return null; const it = soft.items.filter(x => x.kind === 'chest'); return it.length ? it : null; };
+function softAt(a, x, y) {   // is the finger on a soft mass? Returns which one, or null (then the torso push has it)
+  const items = softItems(); if (!items || !a?.camera) return null;
+  let best = null;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]; it.parent.updateWorldMatrix(true, false);
+    const c = it.centre.clone().applyMatrix4(it.parent.matrixWorld);
+    const out = it.out.clone().applyQuaternion(it.parent.getWorldQuaternion(a.camera.quaternion.clone()));
+    if (out.dot(a.camera.position.clone().sub(c)) <= 0) continue;   // her back is to you: nothing to touch
+    const dist = c.distanceTo(a.camera.position), p = c.clone().project(a.camera);
+    const cx = (p.x + 1) / 2 * innerWidth, cy = (1 - p.y) / 2 * innerHeight;
+    const r = Math.max(38, Math.min(115, it.size * innerHeight / (2 * Math.tan(a.camera.fov * Math.PI / 360) * dist / a.camera.zoom) * 1.15));
+    const d = Math.hypot(x - cx, y - cy);
+    if (d <= r && (!best || d < best.d)) best = { i, d, dist, size: it.size };
+  }
+  return best;
+}
+function softTouch(a, i, phase, dx, dy, vx, vy, scale) {
+  const items = softItems(); const it = items?.[i]; if (!it) return false;
+  if (engineOf(charId()) === 'classic') { soft.setPlain(true); soft.enable(true); touchRestoreAt = performance.now() + 1600; }
+  it.parent.updateWorldMatrix(true, false);
+  const Q = it.parent.getWorldQuaternion(a.camera.quaternion.clone());
+  const out = it.out.clone().applyQuaternion(Q), up = it.up.clone().applyQuaternion(Q);
+  const right = new out.constructor(1, 0, 0).transformDirection(a.camera.matrixWorld);
+  const camUp = new out.constructor(0, 1, 0).transformDirection(a.camera.matrixWorld);
+  if (phase === 'down') soft.nudge(it, out.clone().multiplyScalar(-1).addScaledVector(up, .18), .36);   // the dent
+  else if (phase === 'drag') {
+    const off = right.multiplyScalar(dx * scale).addScaledVector(camUp, -dy * scale);
+    off.addScaledVector(out, Math.min(Math.hypot(dx, dy) * scale * .35, it.size * .18));   // dragging also brings it a little toward you
+    soft.holdTo(it, off);
+  } else if (phase === 'tap') { soft.holdTo(it, null); soft.nudge(it, out.addScaledVector(up, .35), .52); }   // the return off your finger
+  else if (phase === 'throw') {
+    soft.holdTo(it, null);
+    const dir = right.multiplyScalar(vx * scale).addScaledVector(camUp, -vy * scale).addScaledVector(out, .22);
+    soft.nudge(it, dir, Math.min(.55, Math.hypot(vx, vy) * scale + .16));
+  } else soft.holdTo(it, null);
+  if (touchRestoreAt) touchRestoreAt = performance.now() + 1600;
+  return true;
+}
+
 // Each frame, from the engine (after her pose, before the other springs)
 function tick(a, dt) {
   av = a;
@@ -125,6 +170,7 @@ function tick(a, dt) {
     shk = on ? { x, y, ry } : null; if (!on) shakeAt = null;
     vrm.scene.updateMatrixWorld(true);
   }
+  if (touchRestoreAt && performance.now() > touchRestoreAt) { touchRestoreAt = 0; apply(); }   // V6.63.4: Classic resumes
   if (cam) camTick(a, dt);
   const pr = window.__jigProbe, t0 = pr ? performance.now() : 0;   // physics-check.js: which part costs what
   if (soft?.active) { try { soft.update(dt); } catch (e) { console.warn('smart jiggle', e); soft.enable(false); soft = null; } }
@@ -174,7 +220,7 @@ function mount() {
   sync();
 }
 if (typeof window !== 'undefined') {
-  window.__softJig = { tick, apply, core: core.info, signature() { const id = charId(); return !adult() || !onOf(id) ? 'off' : [engineOf(id), smartSoftOf(id), exOf(id), classicOf(id), bodyOf(id), bodySoftOf(id), bodyExOf(id)].join(); }, chest(on) { soft?.setPart('chest', on); }, shake, available, save, openStudio, closeStudio, view: v => goView(v), get state() { return soft; }, get body() { return body; }, get why() { return why; } };
+  window.__softJig = { tick, apply, softAt, softTouch, core: core.info, signature() { const id = charId(); return !adult() || !onOf(id) ? 'off' : [engineOf(id), smartSoftOf(id), exOf(id), classicOf(id), bodyOf(id), bodySoftOf(id), bodyExOf(id)].join(); }, chest(on) { soft?.setPart('chest', on); }, shake, available, save, openStudio, closeStudio, view: v => goView(v), get state() { return soft; }, get body() { return body; }, get why() { return why; } };
   // the wardrobe panel is made the first time it opens; add the controls then, and refresh them on every open
   // V6.48.0: only the wardrobe itself is watched. Before, it was the whole page, and every changing number in a dance set this off
   const fresh = () => { mount(); const sh = document.getElementById('wardsheet'); if (sh && !sh.hidden && sh.__sjSeen !== sh.className) { sh.__sjSeen = sh.className; ensure(); sync(); } };

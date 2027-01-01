@@ -24,6 +24,16 @@ const TUNE = {
 const GLUTE = /glute|butt|尻|hip_?jiggle/i;
 const kindOf = name => GLUTE.test(name) ? 'glute' : 'chest';   // butt bones are sometimes named glute_bust_*, so this test comes first
 
+// V6.63.4 Soft Touch: a finger may tap or drag one mass. Pure helpers (tested in beta/tests/touch-soft.mjs):
+// capLength scales a vector down to a hard length, never up; tapSpeed caps a tap's speed so it can never
+// become a crazy deformation — the walls in _shown/_pose still have the last word on what is drawn.
+export function capLength(x, y, z, max) {
+  const len = Math.hypot(x, y, z); if (!(len > max) || !(max > 0)) return [x, y, z];
+  const k = max / len; return [x * k, y * k, z * k];
+}
+export const TAP_MAX = 0.55;   // m/s, the fastest a tap may move the mass
+export const tapSpeed = v => Math.max(0, Math.min(TAP_MAX, Number.isFinite(v) ? v : 0));
+
 export function makeSoftJiggle(THREE) {
   const G = new THREE.Vector3(0, -9.81, 0);
   const STEP = 1 / 120;
@@ -31,7 +41,7 @@ export function makeSoftJiggle(THREE) {
   const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
   const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
   const _s = new THREE.Vector3(), _p = new THREE.Vector3(), _o = new THREE.Vector3();
-  const W = { tp: new THREE.Vector3(), d: new THREE.Vector3(), rv: new THREE.Vector3(), a: new THREE.Vector3() };
+  const W = { tp: new THREE.Vector3(), d: new THREE.Vector3(), rv: new THREE.Vector3(), a: new THREE.Vector3(), hold: new THREE.Vector3() };
   const below = (o, b) => { for (let p = o.parent; p; p = p.parent) if (p === b) return true; return false; };
 
   class SoftJiggle {
@@ -75,6 +85,7 @@ export function makeSoftJiggle(THREE) {
           kids: joints.filter(o => o !== j && below(o.bone, b)).map(o => ({ j: o, q0: o.bone.quaternion.clone() })),
           inRoot: true, inKids: true,
           m: new THREE.Vector3(), v: new THREE.Vector3(), prev: new THREE.Vector3(), ready: false,
+          hold: new THREE.Vector3(), holdOn: false,   // V6.63.4: a finger holding this mass, offset from rest in world metres
         });
       }
     }
@@ -108,6 +119,24 @@ export function makeSoftJiggle(THREE) {
     // soft: 0 firm … 0.5 as made … 1 soft (the existing knob). ex: 0 realistic … 1 the most it goes (still clean)
     setSoft(v) { this.soft = Math.max(0, Math.min(1, v)); }
     setExaggerate(v) { this.ex = Math.max(0, Math.min(1, v)); }
+    // V6.63.4 Soft Touch: move one mass a little (a tap). dir is a world direction, speed m/s, both capped;
+    // the spring, the simulation limit and the drawn walls settle it exactly like any other movement.
+    nudge(it, dir, speed) {
+      if (!it || !dir || this.parts[it.kind] === false) return false;
+      const len = Math.hypot(dir.x, dir.y, dir.z); if (!(len > 1e-6)) return false;
+      const s = tapSpeed(speed) / len;
+      it.v.x += dir.x * s; it.v.y += dir.y * s; it.v.z += dir.z * s;
+      const [vx, vy, vz] = capLength(it.v.x, it.v.y, it.v.z, 0.9); it.v.set(vx, vy, vz);
+      return true;
+    }
+    // Hold one mass toward a world offset from its rest place (a drag), or let go with null. The offset is
+    // capped to a third of the mass's own size, so a hard drag still ends at the same small movement.
+    holdTo(it, offset) {
+      if (!it) return false;
+      if (!offset) { it.holdOn = false; it.hold.set(0, 0, 0); return true; }
+      const [x, y, z] = capLength(offset.x, offset.y, offset.z, it.size * 0.34);
+      it.hold.set(x, y, z); it.holdOn = true; return true;
+    }
     // The whole Exaggerate range stays clean: at the far right it's bouncy and lively, never wild.
     _params(it) {
       const s = this.soft, e = this.ex, t = it.t;
@@ -154,6 +183,7 @@ export function makeSoftJiggle(THREE) {
           .addScaledVector(S, -P.wSide * P.wSide * ds - 2 * P.zeta * P.wSide * vs)
           .addScaledVector(O, -P.wOut * P.wOut * dd - 2 * P.zeta * P.wOut * vo)
           .add(gExtra);
+        if (it.holdOn) a.addScaledVector(W.hold.copy(tp).add(it.hold).sub(it.m), 150).addScaledVector(rv, -7);   // the finger: firm, well damped, no overshoot past its cap
         it.v.addScaledVector(a, h); it.m.addScaledVector(it.v, h);
         // keep the simulation itself in range too; the push past it is absorbed
         d.copy(it.m).sub(tp); const len = d.length();

@@ -18,6 +18,7 @@ import './kiss-sync.js?v=61204';
 import './playful-no.js?v=6330';
 import './hold-hands.js?v=6344';
 import './hold-head.js?v=6344';
+import './touch-soft.js?v=6634';
 import './hold-sway.js?v=6349';
 import { connect } from './keep.js?v=61205';
 import './her-secret.js?v=6500';
@@ -41,7 +42,7 @@ import './smart-circles.js?v=6104';
 import './cloth-cover.js?v=6200';
 import './classic-boost.js?v=6141';
 import './hair-guard.js?v=6580';
-import './smart-jiggle.js?v=6610';
+import './smart-jiggle.js?v=6634';
 import './hip-shape.js?v=62820';
 import './workout.js?v=62820';
 import './body-studio.js?v=6361';
@@ -550,7 +551,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.63.3 · First Picture';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.63.4 · Soft Touch';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

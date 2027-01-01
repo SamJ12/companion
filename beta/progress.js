@@ -42,7 +42,8 @@ if (typeof document !== 'undefined' && document.head) {
     if (b.classList.contains('bk')) { const c = read(KEY(x.id), null); if (!c) return; putBack(rel, c); write(US(x.id), c.us); write(KEY(x.id), null); x.bond.persist(); D?.pill(); D?.ring(); D?.say('Back to your real progress.'); return paint(); }
     const k = b.dataset.k, by = +b.dataset.by; if (!read(KEY(x.id), null)) write(KEY(x.id), copy(rel, read(US(x.id), null)));
     if (k === 'level') { if (!level(x.bond, by, x.levels)) return; rel.celebrated = x.bond.level; x.bond.persist(); if (by > 0) window.__lvup?.(x.bond.level); }
-    else { if (k === 'romance' && !romance(x) || !step(x.paths.s, k, by, x.PATHS[k], x.gates)) return; x.bond.persist(); const t = x.paths.s.tier[k], P = x.PATHS[k]; D?.say(`${P.name}: ${P.tiers[t - 1]}${by > 0 && P.unlocks?.[t - 1] ? '. ' + P.unlocks[t - 1] : ''}`); }
+    else { if (k === 'romance' && !romance(x) || !step(x.paths.s, k, by, x.PATHS[k], x.gates)) return; x.bond.persist();   // V6.65.0: the bar under her name tells it, as for everybody
+    }
     D?.pill(); D?.ring(); paint();
   });
   btn.addEventListener('click', () => { const on = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', String(on)); if (on) { if (!box.isConnected) document.body.append(box); paint(); requestAnimationFrame(() => box.classList.add('on')); } else box.classList.remove('on'); });

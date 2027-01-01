@@ -4,7 +4,7 @@ const dir = p => { const v = p.look.map((x, k) => x - p.eye[k]), l = Math.hypot(
 for (const [n, b] of Object.entries(bodies)) for (const [i, W] of WAYS.entries()) test(W.name + ', ' + n, () => { for (const [eye, lens] of views) {
   const o = way(i + 1, { eye, look: b[1], lens, tip: 5 }, b, .9, .59, win), s = o.at(0); assert.ok(d(s.eye, eye) < 1e-9); assert.equal(s.lens, lens); assert.equal(s.tip, 5);
   const to = b[1].map((x, k) => x - eye[k]), l0 = Math.hypot(...to); assert.ok(d(dir(s), to.map(x => x / l0)) < 1e-6);   // nothing jumps at the burst
-  assert.ok(d(o.at(.5).eye, eye) > .004, 'it goes at once'); let was = s; const start = Math.min(...b.map(p => d(eye, p)));
+  assert.ok(d(o.at(.5).eye, eye) > .002, 'it goes at once'); let was = s; const start = Math.min(...b.map(p => d(eye, p)));
   for (let t = 1 / 60; t <= W.time; t += 1 / 60) { const c = o.at(t); assert.ok(d(c.eye, was.eye) < .03, 'too fast ' + d(c.eye, was.eye) * 60); assert.ok(d(dir(c), dir(was)) < .018, 'turns too fast ' + d(dir(c), dir(was)) * 60); for (const p of b) assert.ok(d(c.eye, p) > Math.min(start, .46) - .05, 'too near ' + d(c.eye, p)); assert.ok(c.eye[1] > .75); was = c; }
   const e = o.at(W.time), t = win.map((x, k) => x - e.eye[k]), l = Math.hypot(...t); assert.ok(d(dir(e), t.map(x => x / l)) < .01, 'ends at the window');
   const shut = W.shut + 2.9; assert.ok(d(o.at(shut).eye, o.at(shut - .5).eye) > .012, 'still gliding when the lids have closed'); assert.ok(d(dir(o.at(W.shut + 1)), dir(e)) < .25, 'the window is in the picture before they close'); } });

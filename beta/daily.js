@@ -8,6 +8,7 @@
 // 6 path points. Everything is kept per character on this phone. The window for it is the heart in beta/game-hub.js.
 
 import { read, write, record, ready } from './keep.js?v=61205';
+import { task } from './her-news.js?v=6650';
 
 export const XP = { easy: 3, mid: 5, hard: 8, all: 10 };
 const R = 'DCBAS', atLeast = (g, min) => R.indexOf(g) >= R.indexOf(min), LV = { Easy: 0, Medium: 1, Hard: 2 }, DF = { easy: 0, normal: 1, hard: 2 };
@@ -296,18 +297,11 @@ function look() {
   const now = document.body.classList.contains('wardopen'); if (now !== dressing) { dressing = now; let w = ''; try { w = who() + JSON.stringify(window.__poolHost?.wear?.()); } catch { } if (now) worn = w; else if (worn && w !== worn && w.startsWith(who())) event({ kind: 'app', what: 'outfit' }); }
   if (last > from) { const z = today(); z.noted = last; save(z); }
 }
-const css = `#dailynote{position:fixed;left:50%;top:calc(var(--st,0px) + 66px);z-index:70;width:max-content;max-width:min(92vw,400px);display:flex;align-items:center;gap:11px;padding:10px 18px 10px 12px;border-radius:26px;background:rgba(24,20,30,.72);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 0 0 .75px rgba(255,255,255,.16),0 14px 34px -12px rgba(0,0,0,.4);color:#fff;font:500 14.5px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;letter-spacing:-.01em;pointer-events:none;opacity:0;transform:translate(-50%,-22px) scale(.94);transition:opacity .4s,transform .7s cubic-bezier(.2,1.2,.3,1)}
-#dailynote.on{opacity:1;transform:translate(-50%,0)}#dailynote b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}#dailynote svg{flex:none}
-#dailynote path.k{stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .5s .35s cubic-bezier(.3,0,.2,1)}#dailynote.on path.k{stroke-dashoffset:0}
-[data-tone=light] #dailynote{background:rgba(255,255,255,.8);color:#151517}@media (prefers-reduced-motion:reduce){#dailynote{transition:opacity .2s}}`;
-let busy = false;
 const away = () => document.hidden || document.body.matches('.fp-on,.game,.dance,.dancepick,.poolgo,.ghub') || !!document.getElementById('poolframe') || !document.querySelector('#loading')?.classList.contains('done');
 function pay() {   // points and the little note wait until you are back with her
   if (away()) return; const s = today(); if (s.owed && window.__betaXP) { const n = s.owed; s.owed = 0; save(s); try { window.__betaXP(n); } catch (x) { console.warn('daily xp', x); } }
   if (s.glad && window.__betaGlad) { const n = s.glad; s.glad = 0; save(s); try { window.__betaGlad(n); } catch (x) { console.warn('daily mood', x); } }
-  if (busy || !news.length) return; busy = true; const n = news.shift(); let el = document.querySelector('#dailynote'); if (!el) { el = document.createElement('div'); el.id = 'dailynote'; el.setAttribute('role', 'status'); document.body.append(el); }
-  el.innerHTML = `<svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true"><path fill="#e0203f" d="M15 26.2S3.6 19.7 3.6 11.6A6.4 6.4 0 0 1 15 7.7a6.4 6.4 0 0 1 11.4 3.9c0 8.1-11.4 14.6-11.4 14.6z"/><path class="k" d="M10.2 14.6l3.4 3.4 6.4-7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span><b>+${n.xp} XP</b>`;
-  el.querySelector('span').textContent = n.t; void el.offsetWidth; el.classList.add('on'); setTimeout(() => { el.classList.remove('on'); setTimeout(() => { busy = false; }, 600); }, n.all ? 4600 : 3400);
+  while (news.length) task(news.shift());   // V6.65.0: the bar under her name shows it (her-news.js)
 }
 function view() {
   if (!awake()) return null; look(); const s = today();
@@ -315,7 +309,6 @@ function view() {
 }
 function seen() { const s = today(); s.tasks.forEach(t => { if (t.done) t.shown = true; }); s.seen = s.tasks.filter(t => t.done).length; save(s); }
 if (typeof document !== 'undefined') {
-  const st = document.createElement('style'); st.textContent = css; document.head.append(st);
   window.__daily = { event, reply, prompt, main, view, seen };
   setInterval(() => { if (awake()) try { look(); pay(); } catch (x) { console.warn('daily', x); } }, 2500);
 }

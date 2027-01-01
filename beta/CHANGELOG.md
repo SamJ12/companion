@@ -8,6 +8,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.64.1 · Own Place
+Fixed: the progress button (developer mode) lay on top of the animation test button. It has its own place below it now, and its panel has a close button.
+Code: `beta/progress.js`. Branch: `beta-v6.64.1-own-place`. To go back: V6.64.0.
+
 ## V6.64.0 · Fast Forward
 Only in developer mode: a round button on the right opens a small panel to move the level, friendship, partners in crime and romance up and down by hand, to test what unlocks. It changes the real values of the character on stage, as if the step had been reached. "Back to my real progress" puts back exactly what was there before the first change. Romance only with a character marked 18+, never Shibu. Users don't even load the file.
 Code: `beta/progress.js` (new), one line in `dev.js`, `beta/tests/progress.mjs`. Branch: `beta-v6.64.0-fast-forward`. To go back: V6.63.4.

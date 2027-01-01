@@ -9,7 +9,7 @@
 // - Her three pictures are taken by her photographer (cover-shot.js), always the same poses and light. Card and profile pictures on the
 //   phone that downloads her are made there, as for every character.
 // - Words that come from the server were written by somebody else: they only reach the page through esc().
-import { role } from './dev.js?v=6640';
+import { role } from './dev.js?v=6641';
 import { read, write } from './keep.js?v=61205';
 import { records } from './storage.js?v=535';
 import { ask, download, file, send, server } from './browse-net.js?v=6590';

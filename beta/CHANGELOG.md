@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.61.1 · Any Provider
+Fixed for good: 18+ and Ultra Goon no longer stay grey with an AI service the app doesn't know. Before, a built-in list went by the name picked under AI service, so a new provider's address under "DeepSeek" or "Claude" was blocked.
+Now: known companies are recognised by their real address and stay as they were (OpenAI, Claude, Gemini, Groq, DeepSeek, Mistral and Together off; OpenRouter and Grok on). Every other address is allowed. The first time, the app asks the model once whether it goes along, and the line under the buttons says what it answered. A "no" only informs, it locks nothing.
+Unchanged: the tap that confirms you're 18, and the character has to be marked 18+ (never Shibu).
+Code: `beta/model-check.js` (new), three `replace` in `start.js`, `beta/tests/model-check.mjs`. Branch: `beta-v6.61.1-any-provider`. To go back: V6.61.0.
+
 ## V6.61.0 · Studio Dance
 Physics studio, Butt & thighs: she now dances one animation (Sam's Dancing Twerk) on a loop, so you see the physics while you set it. Another tab or Done stops it.
 Code: `beta/studio-dance.js`, `beta/studio/twerk.json`, three words in `smart-jiggle.js`. Branch: `beta-v6.61.0-studio-dance`. To go back: V6.60.0.

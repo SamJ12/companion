@@ -44,6 +44,7 @@ import './smart-jiggle.js?v=6610';
 import './hip-shape.js?v=62820';
 import './workout.js?v=62820';
 import './body-studio.js?v=6361';
+import * as modelCheck from './model-check.js?v=6611';
 import * as danceAhead from './dance-ahead.js?v=6591';
 import * as noteCore from './note-core.js?v=6320';
 import { songReady } from './song-ready.js?v=6320';
@@ -79,6 +80,11 @@ async function launch() {
     if (!code.includes(before)) throw Error('Incompatible beta build');
     code = code.replace(before,()=>after);
   };
+  // V6.61.1 Any Provider (model-check.js): known companies by their real address, everything else is allowed and the model is asked once
+  window.__modelCheck = modelCheck;
+  replace('let e=i.provider;if(e==="openrouter")return!0;','return window.__modelCheck.allowed(i);let e=i.provider;');
+  replace('U("#modenote").textContent=t}','(e==="adult"||e==="ultra")&&i&&(t+=window.__modelCheck.note({...cf(),model:U("#model").value.trim()},Be)),U("#modenote").textContent=t}');
+  replace('Ge.mode=e.dataset.m,Be.set("prefs5",Ge),_f()','Ge.mode=e.dataset.m,Be.set("prefs5",Ge),_f(),t&&window.__modelCheck.check({...cf(),key:U("#key").value.trim(),model:U("#model").value.trim()},Be,ui,_f)');
   replace('dt=Be.get("brain",{provider:"demo",key:"",base:"",model:""})','dt=betaBrain.load(betaProfile)');
   // V6.8.0 Smart Jiggle: chest/glute physics runs after her pose is set, before the hair and cloth springs (smart-jiggle.js)
   // V6.14.1 Dance Ahead: a prepared dance is read back here instead of being worked out (dance-ahead.js)
@@ -532,7 +538,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.61.0 · Studio Dance';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.61.1 · Any Provider';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

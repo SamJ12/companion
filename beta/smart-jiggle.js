@@ -15,6 +15,7 @@ import { records } from './storage.js?v=535';
 import * as core from './body-core.js?v=6150';
 import * as shape from './hip-shape.js?v=62820';
 import { play as playMove, MOVES } from './workout.js?v=62820';
+import { dance } from './studio-dance.js?v=6610';
 
 // Settings live in memory first (shared with the engine's own settings), so a tap always takes effect, even when
 // the phone's browser storage is full and refuses writes. They're also saved to the beta's database, which has room.
@@ -308,7 +309,7 @@ function buildStudio() {
   st.querySelector('.jbounce').addEventListener('click', () => { buzz(8); shake(); });
   st.querySelectorAll('.jmoves button').forEach(b => b.addEventListener('click', () => { buzz(8); const a = !!MOVES[b.dataset.m].arms; if (playMove(b.dataset.m) && a !== onArms) { onArms = a; goView(partView.shape); } }));
   st.querySelector('.jshon').addEventListener('change', ev => { shape.setOn(ev.target.checked); buzz(8); });
-  st.querySelectorAll('.jtabs button').forEach(b => b.addEventListener('click', () => { if (part === b.dataset.p) return; onArms = false; part = b.dataset.p; syncStudio(); goView(partView[part]); buzz(8); }));
+  st.querySelectorAll('.jtabs button').forEach(b => b.addEventListener('click', () => { if (part === b.dataset.p) return; onArms = false; part = b.dataset.p; syncStudio(); goView(partView[part]); dance(part === 'body'); buzz(8); }));
   const pick = (q, key, get) => st.querySelectorAll(q + ' button').forEach(b => b.addEventListener('click', () => { ensure(); const id = charId(); if (get(id) === b.dataset.e) return; store.set(key + id, b.dataset.e); apply(); buzz(8); shake(); }));
   pick('.jsc1', 'jigengine_', engineOf); pick('.jsc2', 'jigbody_', bodyOf);
   const sl = (cls, get, put) => wireSlider(st.querySelector('.' + cls), () => get(charId()), v => put(v, charId()));
@@ -328,12 +329,12 @@ export function openStudio() {
     st.hidden = false; document.body.classList.add('jstudio-on'); syncStudio();
     requestAnimationFrame(() => st.classList.add('open'));
     try { window.__av?.setLift(LIFT, 1); } catch { }
-    goView(partView[part]);
+    goView(partView[part]); dance(part === 'body');
   }, sh && !sh.hidden ? 380 : 0);
 }
 export function closeStudio() {
   const st = document.getElementById('jstudio'); if (!st || st.hidden) return;
-  st.classList.remove('open'); document.body.classList.remove('jstudio-on');
+  st.classList.remove('open'); document.body.classList.remove('jstudio-on'); dance(false);
   try { window.__av?.setLift(0, 1); } catch { }
   onArms = false; goView('full'); if (cam) cam.release = true;
   setTimeout(() => { if (!st.classList.contains('open')) st.hidden = true; }, 420);

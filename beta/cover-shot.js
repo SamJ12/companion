@@ -48,6 +48,8 @@ function sameSize(a, rig, c, x) {
 function expose(a, name, color) {
   const spec = POSES[name], V = a.camera.position.constructor, frame = { top: .47, low: .12, late: true, around: draw => acting.draw(a, draw), light(...x) { try { this.surf = surface(...x); } catch (e) { console.warn('light', e); } } };
   if (!LOWER.includes(name)) frame.camera = c => sameSize(a, rig, c, 171);
+  // V6.63.1: her first picture is taken while you can see her, so hair and clothes go on afterwards from exactly where they were
+  const hang = [...(a.vrm.springBoneManager?.joints || [])].map(j => [j, j.bone.quaternion.clone(), j._currentTail?.clone(), j._prevTail?.clone()]);
   const rig = new Rig(a), before = rig.read(), face = FACES.find(f => f[2].key === spec.face)?.[2] || { key: 'neutral' }; let turn = spec.turn, image = null;
   try {
     if (spec.q) {
@@ -66,7 +68,7 @@ function expose(a, name, color) {
     acting.hold(a, face, VISEMES); const m = rig.vrm.expressionManager, w = {}; for (const e of m?.expressions || []) { const v = m.getValue(e.expressionName); if (v > 0 && !/^look/.test(e.expressionName)) w[e.expressionName] = v; }
     rig.vrm.humanoid.update(); a._helpers?.(rig.vrm); rig.sync(); for (let i = 0; i < 40; i++) rig.vrm.springBoneManager?.update(1 / 50);   // hair and clothes hang the way they would
     a.shotFrame = frame; image = a.posedShot(turn, SIZE, SIZE, w, color);
-  } finally { a.shotFrame = null; rig.straight(); rig.write(before); try { acting.hold(a, { key: 'neutral' }, VISEMES); } catch { } }
+  } finally { a.shotFrame = null; rig.straight(); rig.write(before); for (const [j, q, t, p] of hang) { j.bone.quaternion.copy(q); if (t) j._currentTail.copy(t); if (p) j._prevTail.copy(p); } try { acting.hold(a, { key: 'neutral' }, VISEMES); } catch { } }
   return { image, surf: frame.surf };
 }
 // Takes the points off the graphics chip. It says when they are ready; the page goes on meanwhile. The engine leaves its buffer

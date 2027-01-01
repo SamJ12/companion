@@ -14,6 +14,10 @@
 // - The page covers her completely, so she rests underneath (avatar.paused) as soon as she isn't talking or in the middle of something.
 // - Her pictures (cover-shot.js): a new cover every day, the two further down every week. Taken here, while the page covers her and your
 //   finger is off the screen, and developed on another core. Kept as files in the database; no work while you look at them.
+// - V6.63.1 Kept Pictures: from the first time she is there, she has a sharp picture, and it stays until the next one is finished.
+//   Uploaded: a quick one is taken by itself as soon as she stands there (hero-keep.js), with the textures she wears. From the store: her own
+//   picture from there, at once (adopt). The page replaces a quick one by a full one the first time it has the time. Her small card from
+//   Characters is never blown up any more: until she was loaded once it is shown as what it is, a small card.
 // - The objects are prepared pictures, filled by moving a window over them. A real 3D one exists only while you look at it up close.
 import { GROWN, poseFor, poseOfDay, RETIRED } from './cover-poses.js?v=6324';
 import { said as herOwn, refresh } from './her-lines.js?v=6240';
@@ -32,7 +36,7 @@ const grown = id => { try { return window.__betaAdult?.(id) === true; } catch { 
 export function kept(key) {
   const t = mem().get(key), p = parsed.get(key); if (p && p.t === t) return p.r; if (p?.url) setTimeout(() => URL.revokeObjectURL(p.url), 4000);
   if (RETIRED.includes(t?.pose) || (GROWN.includes(t?.pose) && !grown(key.slice(key.indexOf('_') + 1)))) { parsed.delete(key); return null; }   // V6.32.1: a new one is taken as soon as she is here
-  if (t?.blob) { const url = URL.createObjectURL(t.blob), r = { day: t.size === 2 || !key.startsWith(SLOTS.cover) ? t.day : '2000-01-01', cut: t.cut, img: url }; parsed.set(key, { t, r, url }); return r; }   // V6.23.0: a file, not a long text
+  if (t?.blob) { const url = URL.createObjectURL(t.blob), r = { day: !t.quick && (t.size === 2 || !key.startsWith(SLOTS.cover)) ? t.day : '2000-01-01', cut: t.cut, img: url }; parsed.set(key, { t, r, url }); return r; }   // V6.23.0: a file, not a long text
   if (typeof t !== 'string') { parsed.delete(key); return null; }
   let r = null; try { r = JSON.parse(t); } catch { } parsed.set(key, { t, r }); return r?.img ? r : null;
 }
@@ -42,16 +46,18 @@ export function due(id, now = today(), get = kept) {
   return ['dare', 'feel'].find(s => { const r = get(SLOTS[s] + id); return !r || Date.parse(now) - Date.parse(r.day) >= WEEK; }) || null;
 }
 const here = x => { const a = window.__av; return x.loaded === x.id && !x.switching && a?.vrm && a.texOK && !a.ctxLost && !window.__redRoom?.on ? a : null; };   // no pictures in the red room: its light would be in them
-const studio = () => import('./cover-shot.js?v=6450');
+const studio = () => import('./cover-shot.js?v=6631');
 // The pictures that are due, in one go: her full textures are borrowed once for all of them. She rests underneath, and the page covers her.
 let shooting = false;
+const has = id => !!kept(SLOTS.cover + id) && !mem().get(SLOTS.cover + id).stale;
+function adopt(id, blob) { const k = SLOTS.cover + id, t = { day: today(), pose: 'store', cut: false, size: 2, blob }; mem().set(k, t); window.__heroKeep?.(k, t); if (root && open && d?.ids.includes(id)) { if (d.id === id) pictures(true); else neighbours(); } }
 async function shoot(slots, { pose, full = true, still = () => open && !moving && !P } = {}) {
   const x = window.__profileData?.(), a = x && here(x); if (!a || shooting) return false; shooting = true; let back = null, ok = false;
   try {
     const S = await studio(), same = () => { const n = window.__profileData(); return n.id === x.id && here(n) === a; }; if (full) back = await S.sharp(a, x.id, () => still() && same());
     for (const slot of [].concat(slots)) {
       if (!still() || !same()) break; const name = pose || poseFor(slot) || poseOfDay(x.id, today(), grown(x.id)); let blob = null; try { blob = await S.take(a, name, x.color, FADE[slot], () => still() && same()); } catch (e) { console.warn('her picture', e); }
-      if (!blob) continue; ok = true; const k = SLOTS[slot] + x.id, t = { day: today(), pose: name, cut: true, size: 2, blob };   // size 2: V6.32.2, every cover equally big; an older one is shown until then, but counts as out of date
+      if (!blob) continue; ok = true; const k = SLOTS[slot] + x.id, t = { day: today(), pose: name, cut: true, size: 2, blob, ...(full ? {} : { quick: true }) };   // size 2: V6.32.2, every cover equally big; an older one is shown until then, but counts as out of date
       mem().set(k, t); window.__heroKeep?.(k, t);
       if (root && open && d?.id === x.id) pictures(true); await new Promise(r => setTimeout(r, 120));
     }
@@ -59,7 +65,7 @@ async function shoot(slots, { pose, full = true, still = () => open && !moving &
   } catch (e) { console.warn('her pictures', e); } finally { back?.(); shooting = false; }
   return ok;
 }
-const forget = id => { for (const p of [...Object.values(SLOTS), 'hero5_']) { const t = mem().get(p + id), r = kept(p + id); if (r) mem().set(p + id, t.blob ? { ...t, day: '2000-01-01' } : JSON.stringify({ ...r, day: '2000-01-01' })); } };   // she got a new model: every picture is out of date
+const forget = id => { for (const p of [...Object.values(SLOTS), 'hero5_']) { const t = mem().get(p + id), r = kept(p + id); if (r) mem().set(p + id, t.blob ? { ...t, day: '2000-01-01', stale: true } : JSON.stringify({ ...r, day: '2000-01-01' })); } };   // she got a new model: every picture is out of date
 // the newest there is: her cover, the picture from before this version, or her small one from Cast
 function cover(id, thumb) { const c = kept(SLOTS.cover + id); if (c) return { img: c.img, at: .5, kind: c.cut ? 'cut' : '' }; const h = kept('hero5_' + id); return h ? { img: h.img, at: .5, kind: 'old' } : thumb ? { img: thumb, at: .5, kind: 'small' } : null; }
 function picture(el, src, then) {
@@ -188,7 +194,7 @@ const CSS = `
 .pf-num.two{font-size:clamp(250px,72vw,310px)}
 .pf-her{inset:calc(var(--st) + 26px) auto auto calc(50% - 24px - var(--at,.5)*536px);width:536px;height:536px;-webkit-mask-image:linear-gradient(#000 68%,transparent 92%);mask-image:linear-gradient(#000 68%,transparent 92%)}.pf-her img{display:block;width:100%;height:100%;opacity:0;transition:opacity .45s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;pointer-events:none}.pf-her img.in{opacity:1}
 .pf-her.cut,.pf-scene>img.cut{-webkit-mask-image:none!important;mask-image:none!important}
-.pf-her.old{left:-46px;width:430px;height:538px;-webkit-mask-image:linear-gradient(#000 70%,transparent 94%);mask-image:linear-gradient(#000 70%,transparent 94%)}.pf-her.small{left:-30px;width:400px;height:520px;-webkit-mask-image:radial-gradient(48% 50% at 48% 48%,#000 40%,transparent 98%);mask-image:radial-gradient(48% 50% at 48% 48%,#000 40%,transparent 98%)}.pf-her.small img{object-fit:cover}
+.pf-her.old{left:-46px;width:430px;height:538px;-webkit-mask-image:linear-gradient(#000 70%,transparent 94%);mask-image:linear-gradient(#000 70%,transparent 94%)}.pf-her.small{top:calc(var(--st) + 84px);left:calc(50% - 99px);width:198px;height:264px;border-radius:26px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.22),0 24px 50px -18px rgba(0,0,0,.6);-webkit-mask-image:none;mask-image:none}.pf-her.small img{object-fit:cover}
 .pf-fade{position:absolute;inset:auto 0 0;height:300px;background:linear-gradient(transparent,var(--pbg) 74%);pointer-events:none}
 /* her words */
 @font-face{font-family:Chewy;src:url(${HERE}fonts/chewy.woff2) format('woff2');font-display:block}
@@ -311,7 +317,8 @@ function render() {
 let open = false, rests = false, timer = 0, moved = 0, missing = 0, tries = 0;
 function complete() {   // the pictures that are missing or old, one by one, only while nothing is moving
   clearTimeout(missing); if (!open || tries > 5) return; const x = window.__profileData(), s = here(x) && due(x.id); if (!s) return;
-  if (Date.now() - moved > 900 && !raf && !document.hidden && !moving && !P) { tries++; const all = ['cover', 'dare', 'feel'].filter(k => { const r = kept(SLOTS[k] + x.id); return !r || (k === 'cover' ? r.day !== today() : Date.parse(today()) - Date.parse(r.day) >= WEEK); }); shoot(all).then(() => { if (open) missing = setTimeout(complete, 450); }); return; } missing = setTimeout(complete, 450);
+  if (!has(x.id) && !shooting && !moving && !P && !document.hidden) { tries++; shoot('cover', { full: false, still: () => open && !moving }).then(() => { if (open) missing = setTimeout(complete, 900); }); return; }   // nothing yet: a quick one first, the full one after it
+  if (Date.now() - moved > 900 && !raf && !document.hidden && !moving && !P) { tries++; const all = ['cover', 'dare', 'feel'].filter(k => { const r = kept(SLOTS[k] + x.id); return !r || (k === 'cover' ? r.day !== today() : Date.parse(today()) - Date.parse(r.day) >= WEEK); }); const m = moved; shoot(all).then(() => { if (moved !== m) tries--; if (open) missing = setTimeout(complete, 450); }); return; } missing = setTimeout(complete, 450);
 }
 function rest() {   // she can't be seen: she holds still, but never in the middle of a word or a movement
   clearTimeout(timer); if (!open) return; const a = window.__av;
@@ -321,7 +328,7 @@ function rest() {   // she can't be seen: she holds still, but never in the midd
 }
 function opened(on) {
   on &&= sheet.classList.contains('pf'); if (on === open) return; open = on; clearTimeout(timer);
-  if (on) { sheet.querySelector('.sbody').scrollTop = 0; line = first(); write(420); freshWords(); clearTimeout(besides); besides = setTimeout(neighbours, 900); timer = setTimeout(rest, 700); tries = 0; clearTimeout(missing); missing = setTimeout(complete, 1500); }
+  if (on) { sheet.querySelector('.sbody').scrollTop = 0; line = first(); write(420); freshWords(); clearTimeout(besides); besides = setTimeout(neighbours, 900); timer = setTimeout(rest, 700); tries = 0; clearTimeout(missing); missing = setTimeout(complete, has(d.id) ? 1500 : 450); }
   else { window.__covered = false; clearTimeout(words); clearTimeout(missing); close(); if (rests) { rests = false; if (window.__av) window.__av.paused = false; } }
 }
 export function show() {
@@ -407,4 +414,4 @@ function album() {
   upClose(`<div class="pfo-roll">${shots().map(m => print(m, '', `<span class="pfo-cap"><b${said(m) === m.quote ? ' data-noi18n' : ''}>${esc(said(m))}</b><small>${esc(m.name)} · ${when(m.t)}</small></span>`)).join('')}</div>`, '#7b62d8');
 }
 
-if (typeof window !== 'undefined') window.__profile = { show, due, shoot, forget };
+if (typeof window !== 'undefined') window.__profile = { show, due, shoot, forget, has, adopt, get shooting() { return shooting; }, get ready() { const x = window.__profileData?.(); return !!(x && here(x)); } };

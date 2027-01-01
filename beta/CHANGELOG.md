@@ -8,6 +8,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.63.1 · Kept Pictures
+Her big picture on the relationship page is there from the first time and stays until the next one is finished.
+Before, it was only ever taken while that page was open and you held still; closing, swiping or scrolling cancelled it, and the small card from Characters was blown up instead.
+Now: an uploaded character gets her first picture by itself, once, as soon as she stands there and isn't talking, and it is saved. A character from the store uses her sharp picture from there at once (also the ones you already have). Who never got one gets it the next time she is used. The daily one is taken as before and replaces the old one only when it is done; scrolling no longer uses up its tries. A new model gets a new picture at once.
+A character that was never on stage since has no picture yet: her small card is shown small and sharp, never blown up.
+Hair and clothes go on after the picture from where they were.
+Code: `profile.js` (`has`, `adopt`, `complete`), `hero-keep.js` (`quietly`), `cover-shot.js` (`expose`), `browse.js` (`face`, `faces`). Branch: `beta-v6.63.1-kept-pictures`. To go back: V6.63.0.
+
 ## V6.63.0 · First Light
 Two things when the app opens (Sam chose both from a demo).
 **The very first time:** an intro of about 9 seconds. A line of light draws Shibu, then "Talk. Sing. Dance." in hard black and white, and the white shape melts into her. Only on a phone that never had anything saved, never again after that, with Skip. To look at it again: `?intro=1` behind the address.

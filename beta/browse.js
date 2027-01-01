@@ -46,6 +46,14 @@ async function card(c, id) {
     const t = v.toDataURL('image/jpeg', .86); v.width = v.height = 1; if (!t.startsWith('data:image/jpeg')) return false; door().set('thumb5_' + id, t); return true;
   } catch (e) { console.warn('her card', e); return false; }
 }
+// V6.63.1: her big picture on the relationship page is her first photo from the store too, as it is, until the day's own one is taken
+async function face(c, id) { const s = c.shots?.[0]; if (!s || !window.__profile?.adopt) return; try { const f = await fetch(file(c, s)); if (f.ok) window.__profile.adopt(id, await f.blob()); } catch (e) { console.warn('her picture', e); } }
+// Those that are already here and never got a picture: once, some time after the start
+async function faces() {
+  const P = window.__profile; if (!P?.has) return; const miss = Object.entries(got()).filter(([, id]) => door()?.has(id) && !P.has(id)); if (!miss.length) return;
+  try { const l = list || await ask('GET', '/list'); list ||= l; for (const [cid, id] of miss) { const c = l.find(x => x.id === cid); if (c && !P.has(id)) await face(c, id); } } catch { }
+}
+if (typeof window !== 'undefined' && window.document?.body) setTimeout(faces, 15e3);
 // Characters that were downloaded before V6.52.2 get theirs once
 async function cards_() {
   const done = read('cmp_browse_cards', {}), g = got(); let n = 0; for (const c of list || []) { const id = g[c.id]; if (id && !done[id] && door().has(id) && await card(c, id)) { done[id] = 1; n++; } } if (n) { write('cmp_browse_cards', done); door().redraw(); }
@@ -58,7 +66,7 @@ async function unpack(c, blob) {   // a downloaded character becomes one of your
   for (const [k, t] of Object.entries(p.jiggle || {})) if (JIG.includes(k)) D.set(k + '_' + id, t);
   if (p.off) D.set('ward_' + id, p.off); if (p.body) write('bodyshape_' + id, p.body);
   try { await D.add(id, c.name, `${c.name}.${c.model.split('.').pop()}`, blob); } catch (e) { D.set('charprof_' + id, null); throw Error('There isn\'t enough space on this phone.'); }
-  if (await card(c, id)) { const d = read('cmp_browse_cards', {}); d[id] = 1; write('cmp_browse_cards', d); D.redraw(); }   // after add(): her colour comes from her name
+  face(c, id); if (await card(c, id)) { const d = read('cmp_browse_cards', {}); d[id] = 1; write('cmp_browse_cards', d); D.redraw(); }   // after add(): her colour comes from her name
   return id;
 }
 
@@ -229,7 +237,7 @@ async function photos() {   // her photographer needs her on stage, with all her
   try {
     if (D.now() !== d.id || D.loaded() !== d.id) { d.moving = true; wake(); const ok = await D.go(d.id); d.moving = false; if (!still()) return; if (!ok) throw 0; await wait(900); }
     rest(); for (let i = 0; i < 40 && still() && !(rests && a.texOK); i++) await wait(250); if (!still()) return;
-    const S = await import('./cover-shot.js?v=6450'); back_ = await S.sharp(a, d.id, still);
+    const S = await import('./cover-shot.js?v=6631'); back_ = await S.sharp(a, d.id, still);
     for (const name of POSES[d.set % POSES.length]) { if (!still()) break; const blob = await S.take(a, name, TONE, null, still); if (!blob) throw 0; if (!still()) break; keepWords(); d.shots.push({ blob, url: URL.createObjectURL(blob) }); stay(); await wait(80); } S.done();
     d.pack = pack(D.one(d.id), { get: D.get, body: read('bodyshape_' + d.id, null), pieces: D.pieces(), jiggles: !!a.jig?.length }); if (still()) { keepWords(); stay(); }
   } catch (e) { console.warn('pictures for Browse', e); if (still()) { d.bad = 'Her pictures didn\'t work. Go back and try again.'; stay(); } } finally { d.moving = false; back_?.(); }

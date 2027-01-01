@@ -61,7 +61,15 @@ const hasToday = id => { try { const t = mem().get('hero5_' + id); return !!t &&
 function quietly() {
   try {
     const a = window.__av, id = window.__betaChar?.(), P = window.__profile, shot = window.__heroShot;
-    if (!a?.vrm || !id || P || !shot) return;   // V6.22.0: her pictures are taken while the relationship page covers her (profile.js)
+    if (P) {   // V6.22.0: her daily pictures are taken while the relationship page covers her (profile.js). V6.63.1: only her very first one, or the first
+      // of a new model, is taken here, once, as soon as she stands there and isn't busy
+      if (!a?.vrm || !id || P.has(id) || !a.loadedAt || Date.now() - a.loadedAt < 1500 || !a.texOK || document.querySelector('#loading:not(.done)')) return;   // the loading screen is still melting into her
+      const n = tries.get(id) || 0, busy = () => document.hidden || a.talkTarget || a.talking > .05 || a.performing || a.orbit?.drag || document.body.matches('.jstudio-on,.dance,.dancepick,.game,.karaoke,.kara-on,.poolgo');
+      if (n >= 4 || !P.ready || P.shooting || busy()) return;   // not quite there yet: that is waiting, not a failed try
+      let cut = false;   // she starts to talk or you start a song: no try lost, it comes again
+      P.shoot('cover', { full: false, still: () => { if (busy()) cut = true; return !cut; } }).then(ok => { if (!ok && !cut) tries.set(id, n + 1); }); return;
+    }
+    if (!a?.vrm || !id || !shot) return;
     const due = hasToday(id) ? null : 'hero'; if (!due) return;
     const tk = id + due + today(), n = tries.get(tk) || 0; if (n >= 5) return;
     if (document.hidden || a.paused || a.talkTarget || a.performing || document.body.matches('.jstudio-on,.paged,.dance,.dancepick,.game,.karaoke,.kara-on,.poolgo')) return;

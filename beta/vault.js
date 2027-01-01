@@ -13,7 +13,7 @@
 //   First everything small and the character you were with, then the rest, one by one. Who doesn't want to wait starts the app before that.
 //   Nothing on the phone is touched until all of the first part is here. While something is still on its way, no backup is made.
 // - Locking: see vault-core.js. The server (cloud/browse/worker.js, "vault") only ever sees files it can't read.
-import * as K from './vault-core.js?v=6621';
+import * as K from './vault-core.js?v=6630';
 import { ask, server, bearer } from './browse-net.js?v=6590';
 import { read } from './keep.js?v=61205';
 

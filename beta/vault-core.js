@@ -73,6 +73,6 @@ export async function pack(lines) { const b = new Blob(lines); return typeof Com
 export async function unpack(blob) { const zip = await blob.slice(0, 1).text() === '1', b = blob.slice(1), all = zip ? await through(b, new DecompressionStream('gzip')) : b; return (await all.text()).split('\n').filter(Boolean).map(l => JSON.parse(l)); }
 
 // Which settings go along. Not this phone's own secret, not what the app makes again by itself.
-export const wanted = k => /^(cmp_|companion-beta:|pool:)/.test(k) && !/^companion-beta:vault/.test(k) && !/^(companion-beta:)?cmp_(browse_key|loadingModel$|hero\d*_|thumb[234]_)/.test(k);
-export const wantedRecord = k => typeof k === 'string' && !/^(dance|dance-next|hero|wall)\//.test(k);
+export const wanted = k => /^(cmp_|companion-beta:|pool:)/.test(k) && !/^companion-beta:(vault|boot)/.test(k) && !/^(companion-beta:)?cmp_(browse_key|loadingModel$|hero\d*_|thumb[234]_)/.test(k);
+export const wantedRecord = k => typeof k === 'string' && !/^(dance|dance-next|hero|wall|shape)\//.test(k);
 export const heavy = k => /^(m:|mu:|rh:|bg:|sing\/|kara\/)/.test(k);

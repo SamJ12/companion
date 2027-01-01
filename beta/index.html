@@ -651,10 +651,27 @@ body.bd3d #vig{display:block}
 /* Toast + loading */
 #toast{position:fixed;z-index:9;left:50%;top:calc(var(--st) + 62px);transform:translateX(-50%) translateY(0) scale(1);width:max-content;max-width:min(86vw,380px);padding:8px 15px;border-radius:99px;font-size:13.5px;font-weight:500;line-height:1.3;text-align:center;transition:opacity .3s,transform .45s cubic-bezier(.22,1.4,.36,1)}
 #toast.off{opacity:0;pointer-events:none;transform:translateX(-50%) translateY(-8px) scale(.94)}
-#loading{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#050506;transition:opacity .6s}
+/* V6.63.0 First Light: the loading screen (boot.js). A dark shape, white rising in it, the number on its surface twice: once behind, once inside her in the other colour */
+@font-face{font-family:'Boot Digits';src:url(data:font/woff2;base64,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) format('woff2');font-weight:800}
+#loading{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:var(--hole);transition:opacity .6s;--fg:#fff;--hole:#050506;overflow:hidden}
+#loading.light{--fg:#0d0d10;--hole:#fff}
 #loading.done{opacity:0;pointer-events:none}
-#loading .bar{width:160px;height:3px;border-radius:9px;background:rgba(255,255,255,.12);margin:14px auto 0;overflow:hidden}
-#loadbar{height:100%;width:0;background:#fff;transition:width .2s}
+#loading .gone{display:none}
+#boot,.bt-move{position:absolute;inset:0;transform-origin:50% 0}#boot{opacity:0}#boot.on{opacity:1;transition:opacity .35s}#boot.white{transition:none}
+.bt-shape{position:absolute;top:9.5%;height:74%;left:50%;translate:-50% 0;aspect-ratio:.35}
+.bt-em,.bt-fl{position:absolute;inset:0;-webkit-mask:center/100% 100% no-repeat;mask:center/100% 100% no-repeat}
+.bt-em{background:var(--fg);opacity:.13;transition:opacity .4s}.bt-fl{overflow:hidden}
+.bt-lq{position:absolute;inset:0;transform:translateY(103%);will-change:transform}.bt-lq::after{content:"";position:absolute;inset:0 0 -12%;background:var(--fg)}
+.bt-lq i{position:absolute;left:0;width:200%;top:-22px;height:23px;animation:btwave 2.1s linear infinite;will-change:transform;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 24' preserveAspectRatio='none'%3E%3Cpath fill='%23fff' d='M0 12C25 -2 50 -2 75 9S125 26 150 20S185 12 200 12V24H0Z'/%3E%3C/svg%3E") 0 0/50% 100% repeat-x}
+.light .bt-lq i{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 24' preserveAspectRatio='none'%3E%3Cpath fill='%230d0d10' d='M0 12C25 -2 50 -2 75 9S125 26 150 20S185 12 200 12V24H0Z'/%3E%3C/svg%3E")}
+@keyframes btwave{to{transform:translateX(-50%)}}
+.bt-num{position:absolute;inset:0;transform:translateY(103%);will-change:transform;transition:opacity .35s}
+.bt-num b{position:absolute;left:50%;top:20px;transform:translateX(-50%);display:flex;align-items:flex-start;white-space:nowrap;font:800 min(39vw,19.5vh)/.73 'Boot Digits',Inter,-apple-system,system-ui,sans-serif;letter-spacing:-.06em;color:var(--fg)}
+.bt-num small{font-size:.36em;line-height:.73;letter-spacing:0;margin-left:.16em}.bt-fl .bt-num b{color:var(--hole)}
+#boot.bare :is(.bt-em,.bt-fl){display:none}#boot.white .bt-num,#boot.out :is(.bt-num,.bt-em){opacity:0}
+.bt-film{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.bt-skip{position:absolute;z-index:2;right:12px;top:calc(var(--st) + 8px);height:44px;padding:0 18px;font-weight:600;font-size:15px;color:#fff;mix-blend-mode:difference;opacity:0;transition:opacity .4s}.bt-skip.on{opacity:.8}
+@media (prefers-reduced-motion:reduce){.bt-lq i{animation:none}}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -1649,7 +1666,7 @@ body.dance #caption{opacity:0!important}
     <div class="grp"><h3><i class="ico" style="--ic:#ff3b30"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></i>Reset this device</h3><button type="button" class="btn" id="hardreset">Erase everything on this device</button><p class="note">Removes all characters, chats, keys and settings from this device only, and starts fresh. Other devices are not touched.</p></div>
     <div class="grp"><h3><i class="ico" style="--ic:#34c759"><svg viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></svg></i>Check API keys</h3><p class="note">The keys for her brain and her voice. This checks your Brain service for Talk, hands-free and text. The result tells you whether it was saved.</p><button type="button" class="btn ghost" id="check">Check my API keys</button><button type="button" class="btn ghost" style="margin-top:8px" id="key-other" hidden>Check other saved Claude key</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
     <div class="grp"><h3><i class="ico" style="--ic:#30b0c7"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.500"/><path d="M11.300 11.700 20 3M16 7l3 3"/></svg></i>Backup and recovery key</h3><p class="note" id="vaultnote">One key brings back everything on a new phone: her, your chats, your progress, your characters and your API keys. Without it, everything lives only on this phone.</p><div class="row"><button type="button" class="btn ghost" id="spareget">Turn on</button><button type="button" class="btn ghost" id="sparehave">I have a key</button></div></div>
-    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V6.62.1 · Store Wall</footer>
+    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V6.63.0 · First Light</footer>
   </div>
 </section>
 
@@ -1669,7 +1686,8 @@ body.dance #caption{opacity:0!important}
 <div id="lvx" aria-live="polite"><div class="wash"></div><div class="lx"><small>LEVEL</small><div class="ln"><b class="old"></b><b class="new"></b></div><i class="bar"><i></i></i><p></p></div></div>
 <div id="mpfx" aria-hidden="true"></div>
 
-<div id="loading"><div style="text-align:center;font-size:15px;color:rgba(255,255,255,.6)">Waking up<div class="bar"><div id="loadbar"></div></div></div></div>
+<div id="loading"><div id="boot" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" translate="no"><div class="bt-move"><div class="bt-shape"><i class="bt-em"></i><span class="bt-num"><b><span>0</span><small>%</small></b></span><span class="bt-fl"><span class="bt-lq"><i></i></span><span class="bt-num"><b><span>0</span><small>%</small></b></span></span></div></div></div><div class="gone"><div id="loadbar"></div></div></div>
+<script src="beta/boot.js?v=6630"></script>
 <script>
 (()=>{
   const key=document.querySelector('#key'),eye=document.querySelector('#key-eye');
@@ -1708,7 +1726,7 @@ body.dance #caption{opacity:0!important}
       const safe=document.createElement('a');safe.textContent='Try with built-in character';safe.href=location.pathname+'?v=566&safe=1';safe.style.cssText='display:block;color:white;margin:8px';panel.append(safe);
       loading.append(panel);
     }
-    if(dev)document.getElementById('boot-stage').textContent='V6.62.1 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
+    if(dev)document.getElementById('boot-stage').textContent='V6.63.0 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
   }
   window.__betaBootReport=report;
   window.addEventListener('unhandledrejection',()=>{window.__betaBootFailed=true;report();});
@@ -1716,7 +1734,7 @@ body.dance #caption{opacity:0!important}
   if(dev)setTimeout(report,12000);setTimeout(report,30000);
 })();
 </script>
-<script type="module" src="beta/start.js?v=6621"></script>
+<script type="module" src="beta/start.js?v=6630"></script>
 
 </body>
 </html>

@@ -6,7 +6,7 @@ import * as claude from './claude.js?v=536';
 import { Voice as BaseVoice } from './voice.js?v=6724';
 import { updateRollingCaption } from './captions.js?v=6712';
 import * as welcome from './welcome.js?v=61328';
-import {install as installWelcome} from './welcome-bridge.js?v=61328';
+import {install as installWelcome} from './welcome-bridge.js?v=6630';
 import * as contact from './contact.js?v=6501';
 import * as stance from './stance.js?v=580';
 import * as gestures from './gesture-bank.js?v=631';
@@ -24,7 +24,7 @@ import './her-secret.js?v=6500';
 import './browse.js?v=6621';
 import './tips.js?v=6590';
 import * as dev from './dev.js?v=6620';
-import * as vault from './vault.js?v=6621';
+import * as vault from './vault.js?v=6630';
 import './daily.js?v=6500';
 import './game-hub.js?v=6500';
 import './together.js?v=6570';
@@ -55,6 +55,7 @@ import * as shotLater from './shot-later.js?v=6320';
 import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6320';
 window.__noteCore = noteCore; window.__songPress = songPress; window.__shotLater = shotLater; window.__songReady = songReady; window.__again = again; smoothTaps();
 import './hero-keep.js?v=6230';
+import './shape.js?v=6630';
 import './profile.js?v=6450';
 import './pool-host.js?v=6331';
 import './smart-bubbles.js?v=6500';
@@ -67,6 +68,7 @@ const Voice = motion.withReactions(BaseVoice);
 // Pin the original build so unrelated production releases cannot change these integration points.
 async function launch() {
   if (vault.waiting()) { connect(await roomy(smallStorage, records)); if (await vault.boot()) return; }   // V6.59.0: a recovery key was typed in: everything comes back first, then the page starts again
+  await window.__boot?.gate;   // V6.63.0: only waits where the intro has to be drawn on the page itself (boot.js)
   window.__betaBootStage='Downloading app engine';
   const response = await fetch(new URL('./base.js?v=567', import.meta.url),{cache:'no-store'});
   if(!response.ok)throw Error('Engine download failed');
@@ -452,6 +454,9 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
   // V6.13.0 Live Face: speech shapes fitted to her face once, while she loads (live-face.js); her frame waits while she is measured
   replace('.y,betaContact.prepare(this),this.resize()','.y,await window.__liveFace.onLoad(this,n),betaContact.prepare(this),this.resize()');
   replace('update(){if(window.__poseEdit?.on)','update(){if(window.__liveFace.busy)return;if(window.__poseEdit?.on)');
+  // V6.63.0 First Light: the loading screen hears how far she is (boot.js)
+  replace('let n=(d,f)=>{try{this.onStage?.(d,f)}catch{}}','let n=(d,f)=>{try{window.__boot?.model(d)}catch{}try{this.onStage?.(d,f)}catch{}}');
+  replace('await we.loadAnims(["idle_default"','window.__boot?.step("moves"),await we.loadAnims(["idle_default"');
   const shapes = Object.fromEntries(Object.keys(consonants).map(p=>['viseme_'+p,new RegExp('viseme_?'+p+'$','i')]));
   code = smart.install(code);
   // V6.10.7 Smart Bubbles: one director decides which bubbles show and when (smart-bubbles.js). The old starters (right after
@@ -538,7 +543,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.62.1 · Store Wall';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.63.0 · First Light';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

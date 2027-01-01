@@ -90,6 +90,7 @@ export function install(source){
   `);
   // One launch path for first visits, fast reopens and regular reunions.
   section('if(U("#loading").classList.add("done"),', '});setTimeout(()=>{_e&&_4(_e)',`
+    try{await window.__boot?.finish()}catch{}   // V6.63.0: the loading screen ends by itself, and so does the intro
     U("#loading").classList.add("done");
     const initial=un,turn=Cn;
     try{

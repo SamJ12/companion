@@ -8,6 +8,14 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.63.0 · First Light
+Two things when the app opens (Sam chose both from a demo).
+**The very first time:** an intro of about 9 seconds. A line of light draws Shibu, then "Talk. Sing. Dance." in hard black and white, and the white shape melts into her. Only on a phone that never had anything saved, never again after that, with Skip. To look at it again: `?intro=1` behind the address.
+**Every time:** instead of "Waking up" and the thin line, the last character you used stands there as a dark shape and fills with white. The big percentage rides on the surface and changes colour where it crosses them. At 100 the shape moves to where they really stand. In a light room it is black on white. Changing characters and opening games stay as they were.
+The percentage follows the real steps of the start; the phone remembers how long its last starts took. The movement is done by the graphics chip, so it goes on while the phone is busy, and the intro is drawn on a core of its own.
+The shapes: Shibu's comes with the app. Everybody else gets theirs once, a few seconds after they stand there and nothing is going on; until then there is only the number. Made again only after a new model or a change in Body Studio. Not part of the backup.
+Code: `boot.js`, `boot/` (film, Shibu's shape), `shape.js`, `shape-worker.js`, `tools/boot/film.py`, `tests/boot.mjs` (all new), `#loading` in `index.html`, two `replace` in `start.js`, one line in `welcome-bridge.js`, two words in `vault-core.js`. Branch: `beta-v6.63.0-first-light`. To go back: V6.62.1.
+
 ## V6.62.1 · Store Wall
 The small "Browse more" button on the Characters page is now a card that looks like what it opens: a wall of characters drifting past, "Find someone new", and a white Browse button (Sam picked it out of three designs).
 Without pictures it is a medium-size bar with the same words and button. The pictures of the characters in the store (best rated first) load in the background; once every one is ready the bar opens up into the wall. Then they stay on the phone, small, and are there at once from then on, also offline. The store is asked at most once a day. With fewer than two characters or four pictures in the store it stays the bar.

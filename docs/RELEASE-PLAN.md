@@ -8,6 +8,7 @@ A browser version first, no App Store yet. A fan-made platform: people bring the
    - Animation test in the red room: build, try and swap animations
    - Text to Animation, left of the message field
    - More will follow: Sam names them, they become a line in `FEATURES`
+   - [x] The intro on the very first start and the new loading screen (V6.63.0, `beta/boot.js`)
 2. [ ] **Move the app to Cloudflare**, where the server already is. A new address starts empty: everybody moves with the backup and the recovery key.
 3. [ ] **Then make the GitHub repo private.** Not earlier: on the free plan that switches the GitHub page off. Check first what uses the repo: saving scenes (`heart-moves.js`), learning songs (`singing.js`, `learn-song.yml`), Text to Animation (`text-motion.js`, `text-to-motion.yml`).
 4. [ ] **Free daily use with Sam's keys**, so it works at the first touch. Keys stay on the server, never in the app. A small limit per person and day, and a limit per day for all together, so it can't get expensive. Provider: Sam will name it.

@@ -58,8 +58,8 @@ export function moveCam(c, dx, dy, high) {   // what you touch stays under your 
 
 // ---------- What there is
 const put = (k, v) => records('readwrite', s => v === undefined ? s.delete(k) : s.put(v, k)), get = k => records('readonly', s => s.get(k)).catch(() => null);
-// V6.49.0 NPC: b1.json and b1v.json are his, as a1 and a1v are the main character's. V6.69.0: who he is goes into the app too: "Save" sends his model, npc.vrm, beside them.
-// him.id: a character on this phone, or 'app:' and the address of npc.vrm. him.pick: the one marked in Who. Kept as { id, saved }; before V6.69.0 as the id alone
+// V6.49.0 NPC: b1.json and b1v.json are his, as a1 and a1v are the main character's. V6.68.1: who he is goes into the app too: "Save" sends his model, npc.vrm, beside them.
+// him.id: a character on this phone, or 'app:' and the address of npc.vrm. him.pick: the one marked in Who. Kept as { id, saved }; before V6.68.1 as the id alone
 const SIDE = ['b1', 'b2', 'b3', 'b4'], beside = () => { const v = plain(); v.place.side = 55; return v; }; let him = { list: [], seen: [], id: '', pick: '' }, cast = 'main'; const npcOn = () => cast === 'npc', L = () => npcOn() ? him.list : list, E = () => npcOn() ? him.seen : seen, slot = i => (npcOn() ? SIDE : SLOTS)[i];
 export const npc = () => ({ id: him.id, list: him.list, places: him.seen.map(x => x.m.place), views: him.seen.map(x => x.m) });
 let list = null, seen = null, drops = null, talk = null, looks = null, album = null, index = {}, loading = null, home = 'heart';
@@ -98,7 +98,7 @@ const fresh = a => a.map((x, i) => x?.trial && !x.saved ? i : -1).filter(i => i 
 // ---------- Into the app
 export const key = { get: () => get(KEYDB), set: k => put(KEYDB, k || undefined), looks: k => /^(github_pat_|gh[a-z]_)\w{20,}$/.test(k), url: 'https://github.com/settings/personal-access-tokens/new?name=Companion+animations&description=Lets+Companion+save+animations&contents=write' };
 async function base64(file) { const a = new Uint8Array(await file.arrayBuffer()), out = []; for (let i = 0; i < a.length; i += 24576) out.push(btoa(String.fromCharCode(...a.subarray(i, i + 24576)))); return out.join(''); }   // (24576: whole threes, so the pieces fit together)
-export async function push(files, token, message, call = fetch) {   // files: { path: text, or a file (V6.69.0: the NPC's model), or null: away with it }. One commit
+export async function push(files, token, message, call = fetch) {   // files: { path: text, or a file (V6.68.1: the NPC's model), or null: away with it }. One commit
   const api = async (path, body, method = body ? 'POST' : 'GET') => {
     const r = await call(API + path, { method, cache: 'no-store', headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token }, ...(body ? { body: JSON.stringify(body) } : {}) }); if (r.ok) return r.json();
     if (r.status === 401) throw Object.assign(oops('GitHub says this key is wrong or expired.'), { key: true }); if (r.status === 403 || r.status === 404) throw Object.assign(oops('This key may not write. It needs the companion repository, with Contents on "Read and write".'), { key: true });

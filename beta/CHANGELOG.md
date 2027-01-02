@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.70.0 · Fox Tail
+A test, only in developer mode: Wardrobe, Accessories, "Tail". Upload any tail model once; a tap puts it on, a tap takes it off. No sliders. It works for every character, each remembers whether she wears it.
+The app finds out by itself which end of the tail is the root and which way it points, measures how wide her hips are and where her surface is at the back of the pelvis, and sets place, direction and size. It follows her hips in everything she does, swings with a spring and sways a little when she stands.
+Tested in a browser with three home-made tails (with and without bones, in other sizes and directions), on Shibu, the saved NPC and two changed bodies (wider hips, shorter legs), and in a dance. Not on a phone, and not with Sam's own characters or a bought tail. Lying down it can go through the bed: it doesn't know it.
+Code: `beta/tail.js`, `beta/tail-fit.js` (new), `dev.js` (`tell`), `start.js` (`__tailKit`, the wardrobe button), `vault-core.js` (`acc:` only goes into the big backup); the other files only have new `?v=` numbers. Test: `beta/tests/tail-fit.mjs`. Branch: `beta-v6.70.0-fox-tail`. To go back: V6.68.1.
+
 ## V6.68.1 · Npc Model
 All Heartbeats, "Animations": "Save" now also puts the NPC's model into the app, so he is there on every device, not only on the phone where he was chosen. "Nobody" and "Save" takes him out again.
 The repository is public, so a saved model is too. GitHub takes files up to 100 MB.

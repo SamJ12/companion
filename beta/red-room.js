@@ -10,7 +10,7 @@
 // Light from the side draws every bump of a body; light from beside the lens smooths it. So one big warm lamp goes with the viewer's eyes, a
 // little higher and to one side, soft light fills the rest, and the red only draws her outline. The room itself and Red Dream stay as they were.
 // The same lights with other numbers: nothing more to draw.
-import { button } from './dev.js?v=6660';   // V6.62.0: the button is only there for Sam
+import { button } from './dev.js?v=6700';   // V6.62.0: the button is only there for Sam
 const PI = Math.PI, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const V = '6171', Z = -7.4, WIN = [-.93, .93, 1.1, 4.3], BAR = .042, SUN = [.03, -.275, 1];   // the same numbers as in bake.py
 // In a real room light comes back from everywhere. Here that is one tiny picture of the glowing room, made once, that lights lifelike skin

@@ -7,6 +7,7 @@
 // - Three states for a feature: developer mode with its switch on: there. Switch off, or "User": not there. Everybody else: never there.
 // - Not there means: no button in the page and its file isn't even loaded (`load`). Switching works at once; a file that was loaded before is
 //   gone at the next start. For a speed test as a user, start the app again after switching.
+// - `tell`: the feature has no button of its own; its file is told on(true) or on(false) instead (tail.js, a row in the wardrobe).
 // - A new one: a line in FEATURES. Has it a button, the feature makes it and hands it over with button(id, element), instead of putting it into the page
 //   itself. Has it a file of its own, `load` brings it, and nothing else may import it. Never ask in a running animation: on() reads the settings.
 import { read, write } from './keep.js?v=61205';
@@ -17,6 +18,7 @@ export const FEATURES = [
   { id: 'scenes', name: 'Animation test', note: 'The red room: try, swap and save animations' },
   { id: 'motion', name: 'Text to Animation', note: 'The button on the left of the message field', load: () => import('./text-motion.js?v=6660'), find: '#tmgo', home: '#field' },
   { id: 'progress', name: 'Progress', note: 'Level, friends, partners in crime, romance: up and down by hand', load: () => import('./progress.js?v=6650'), find: '#pgbtn', home: 'body' },
+  { id: 'tail', name: 'Tail', note: 'Wardrobe, Accessories: upload a tail, it finds its place on every character', load: () => import('./tail.js?v=6700'), tell: true },
 ];
 const KEY = 'cmp_dev', get = () => { const d = read(KEY, null); return d && typeof d === 'object' ? d : {}; }, set = x => write(KEY, { ...get(), ...x });
 export const isDev = () => get().role === true, mode = () => isDev() && get().mode === 'dev' ? 'dev' : 'user';
@@ -27,8 +29,8 @@ const show = (id, el, home) => { if (on(id)) { if (!el.isConnected) home === doc
 export function button(id, el) { made.set(id, [el, document.body]); show(id, el, document.body); return el; }
 function apply() {
   for (const f of FEATURES) {
-    if (f.load && on(f.id) && !loading.has(f.id)) loading.set(f.id, f.load().then(() => { const el = document.querySelector(f.find), home = document.querySelector(f.home); if (el && home) { made.set(f.id, [el, home]); show(f.id, el, home); } }).catch(e => { loading.delete(f.id); console.warn('Developer', f.id, e); }));
-    const m = made.get(f.id); if (m) show(f.id, ...m);
+    if (f.load && on(f.id) && !loading.has(f.id)) loading.set(f.id, f.load().then(m => { if (f.tell) { made.set(f.id, m); m.on(on(f.id)); return; } const el = document.querySelector(f.find), home = document.querySelector(f.home); if (el && home) { made.set(f.id, [el, home]); show(f.id, el, home); } }).catch(e => { loading.delete(f.id); console.warn('Developer', f.id, e); }));
+    const m = made.get(f.id); if (m) f.tell ? m.on(on(f.id)) : show(f.id, ...m);
   }
 }
 // From the account: browse.js says it each time it asks who this is, and after a recovery key. A phone that never asked since V6.62.0 asks once

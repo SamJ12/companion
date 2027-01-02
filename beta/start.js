@@ -22,10 +22,10 @@ import './touch-soft.js?v=6634';
 import './hold-sway.js?v=6349';
 import { connect } from './keep.js?v=61205';
 import './her-secret.js?v=6500';
-import './browse.js?v=6660';
+import './browse.js?v=6700';
 import './tips.js?v=6590';
-import * as dev from './dev.js?v=6660';
-import * as vault from './vault.js?v=6630';
+import * as dev from './dev.js?v=6700';
+import * as vault from './vault.js?v=6700';
 import './daily.js?v=6650';
 import './game-hub.js?v=6500';
 import './together.js?v=6570';
@@ -33,8 +33,8 @@ import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
-import { mount as redRoom } from './red-room.js?v=6660';
-import { mount as firstPerson } from './scenes.js?v=6690';
+import { mount as redRoom } from './red-room.js?v=6700';
+import { mount as firstPerson } from './scenes.js?v=6700';
 import { create as danceFloor } from './dance-floor.js?v=6160';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6150';
@@ -61,7 +61,7 @@ import './profile.js?v=6660';
 import './pool-host.js?v=6331';
 import './smart-bubbles.js?v=6500';
 import * as liveFace from './live-face.js?v=6581';
-window.__betaWardrobe = wardTags.scan;
+window.__betaWardrobe = (...a) => { queueMicrotask(() => window.__tail?.sync()); return wardTags.scan(...a); };   // V6.70.0: asked once for each character who arrives, so the tail hears of it too (tail.js)
 window.__betaDanceFloor = danceFloor;
 
 const Voice = motion.withReactions(BaseVoice);
@@ -348,6 +348,12 @@ async function launch() {
   replace('vi=()=>[...Fi.filter(i=>!gf().includes(i.id)),','vi=()=>[...Fi.filter((h=>i=>!h.includes(i.id))(gf())),');
   // the graphics chip was asked after every new program whether it had made a mistake, and the page stood still until it answered
   replace('this.domElement=t,this.debug={checkShaderErrors:!0,','this.domElement=t,this.debug={checkShaderErrors:!1,');
+  // V6.70.0 Fox Tail (tail.js): reads a model file with the engine's own loader, and the engine's building blocks for it. The button to the wardrobe is there without clothes too
+  replace('U("#wardbtn").hidden=!Un.length', 'U("#wardbtn").hidden=!Un.length&&!window.__tail?.allowed');
+  replace('window.__dance=Tl;', `window.__dance=Tl;window.__tailKit={V3:D,M4:Qe,Quat:Ne,Group:Xt,Bone:Ji,Skeleton:Li,Skin:Or,Geo:Dt,Attr:Et,
+load:async blob=>{let url=URL.createObjectURL(blob),r={ok:0,fail:0,total:0,tick(){}},o;try{o=(await e6(url,d=>{let f=new $u(d);f.register(p=>new Sy(p));we.phone&&f.register(p=>({name:"lite",beforeRoot:()=>{p.textureLoader=_A(we.texCap().map,r)}}));return f},null,null)).gltf}finally{URL.revokeObjectURL(url)}
+let s=o.scene;s.userData.person=!!o.userData.vrm?.humanoid;we.phone&&we.lighten(s);s.traverse(d=>{for(let f of[].concat(d.material||[])){if(f.alphaTest>0)f.alphaToCoverage=!0;if(f.isMToonMaterial)f.toneMapped=!1;else if(f.isMeshStandardMaterial)f.metalness=Math.min(f.metalness,.1),f.roughness=Math.max(f.roughness,.3),f.envMapIntensity=1;try{we.keyArtPatch(f)}catch{}}});return s},
+drop:e=>{e.removeFromParent();e.traverse(t=>{for(let n of[].concat(t.material||[]))for(let k in n){let s=n[k];if(s&&s.isTexture)try{s.image?.close?.()}catch{}}});rr.deepDispose(e);we.renderer.renderLists?.dispose?.()}};`);
   // V6.49.0 NPC (experiment): a second character in Heartbeat (heartbeat.js, `bring`). Only for characters marked 18+, never Shibu; read with the engine's own loader,
   // V6.68.1: 'app:' and an address is the one Sam saved into the app; __bodyFile is the file he sends there (heart-moves.js, `save`)
   // but apart from the avatar: nothing of the one on stage is touched. __dropBody gives the memory back
@@ -553,7 +559,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.68.1 · Npc Model';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.70.0 · Fox Tail';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

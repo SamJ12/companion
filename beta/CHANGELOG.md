@@ -8,6 +8,9 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.68.2 · Each Its Own
+The chain is off also on a phone that remembered it as on. Code: `heart-moves.js`. Branch: `beta-v6.68.2-each-its-own`. To go back: V6.68.1.
+
 ## V6.68.1 · Each Its Own
 "Animations": the chain beside A4 is off at first now. It was on, so moving the character or the NPC in A1 moved it in A2, A3 and A4 too. A tap on the chain still links all four. A new FBX keeps the position that stage has.
 Code: `heart-moves.js`. Branch: `beta-v6.68.1-each-its-own`. To go back: V6.68.0.

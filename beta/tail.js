@@ -88,8 +88,15 @@ function fitTo(a) {
     if (!any) return; stamp.push(A.position.data || A.position); const X = g.index, e = X ? X.count : c; for (let i = 0; i + 2 < e; i += 3) { const r = X ? X.getX(i) : i, s = X ? X.getX(i + 1) : i + 1, t = X ? X.getX(i + 2) : i + 2; if (yes[r] && yes[s] && yes[t]) for (const k of [r, s, t]) T.push(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]); }
   });
   const M = measureHips(T, legs, spine), height = Math.max(.1, a.hipsWorldH || M.width * 3), size = sizeFor(M.width, height, tail.girth), at = M.at; at[2] += .05 * M.width;   // its root sits a little inside her, so no gap shows
-  const place = new K.M4().makeBasis(X, Y, Z); place.setPosition(X.clone().multiplyScalar(at[0] / unit).addScaledVector(Y, at[1] / unit).addScaledVector(Z, at[2] / unit)); place.scale(new K.V3(1 / unit, 1 / unit, 1 / unit));
-  return { hips, place, size, hip: M, height, stamp, seen: stamp.map(s => s.version) };
+  const place = new K.M4(), base = { X, Y, Z, unit, at, legs, spine }; settle(place, base, M.width);
+  return { hips, place, base, size, hip: M, height, stamp, seen: stamp.map(s => s.version) };
+}
+
+// Moved by hand (V6.70.1, `adjust` below): right, up and out, in parts of her hip width, so the same numbers mean the same on every body. Kept for each character
+let trial = null; const ZERO = { x: 0, y: 0, z: 0 }, moved = () => trial || read('cmp_tailfit_' + who(), null) || ZERO;
+function settle(place, b, width) {
+  const K = kit(), m = moved(), one = 1 / b.unit, [x, y, z] = [b.at[0] - m.x * width, b.at[1] + m.y * width, b.at[2] - m.z * width].map(v => v * one);
+  place.makeBasis(b.X, b.Y, b.Z); place.setPosition(b.X.clone().multiplyScalar(x).addScaledVector(b.Y, y).addScaledVector(b.Z, z)); place.scale(new K.V3(one, one, one));
 }
 
 // ---------- on and off
@@ -100,7 +107,7 @@ function putOn(a) {
   box.visible = true; a.scene.add(box); return true;   // after her in the scene, so her bones are already where they belong
 }
 function takeOff(now) {
-  if (!worn) return; if (!now && !calm.matches) { worn.out = true; return; } const w = worn; worn = null; if (tail) { tail.box.removeFromParent(); tail.box.visible = false; } w.vrm = null;
+  if (!worn) return; if (!now || worn.vrm !== window.__av?.vrm || !allowed) closeTool(); if (!now && !calm.matches) { worn.out = true; return; } const w = worn; worn = null; if (tail) { tail.box.removeFromParent(); tail.box.visible = false; } w.vrm = null;
 }
 // Right before a picture. It may be asked several times for one (shadow, photo): the swing goes on only when time has passed
 function place() {
@@ -169,21 +176,58 @@ async function choose(f) {
 }
 
 // ---------- the row in the wardrobe. The engine redraws its list, so the row is put back each time
-const CSS = `#tailrow .tlt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}#tailrow small{font-size:12.5px;line-height:1.3;color:var(--dim)}#tailrow small:empty{display:none}#tailrow .tlf{position:relative;flex:none;display:grid;place-items:center;min-height:31px;padding:0 14px;border-radius:999px;background:rgba(120,120,128,.24);font-size:14px;font-weight:600;color:var(--ink);overflow:hidden}#tailrow .tlf input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:0}#tailrow.busy{pointer-events:none}#tailrow.busy .tlf{opacity:.5}#tailrow .wsw[hidden]{display:none}`;
+const CSS = `#tailrow .tlt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}#tailrow small{font-size:12.5px;line-height:1.3;color:var(--dim)}#tailrow small:empty{display:none}#tailrow .tlf{position:relative;flex:none;display:grid;place-items:center;min-height:31px;padding:0 14px;border-radius:999px;background:rgba(120,120,128,.24);font-size:14px;font-weight:600;color:var(--ink);overflow:hidden}#tailrow .tlf input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:0}#tailrow.busy{pointer-events:none}#tailrow.busy .tlf{opacity:.5}#tailrow :is(.wsw,.tla)[hidden]{display:none}#tailrow .tla{border:0;font-family:inherit}`;
 let row = null, head = null;
 function build() {
   const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); head = document.createElement('h5'); head.textContent = 'Accessories'; row = document.createElement('div'); row.id = 'tailrow'; row.className = 'wrow';
-  row.innerHTML = '<div class="tlt">Tail<small></small></div><label class="tlf"><b></b><input type="file" aria-label="Choose a tail model"></label><label class="wsw"><input type="checkbox" class="wsi" aria-label="Tail"><i class="tr"></i><b class="kn"></b></label>';
+  row.innerHTML = '<div class="tlt">Tail<small></small></div><button type="button" class="tlf tla">Adjust</button><label class="tlf tlu"><b></b><input type="file" aria-label="Choose a tail model"></label><label class="wsw"><input type="checkbox" class="wsi" aria-label="Tail"><i class="tr"></i><b class="kn"></b></label>';
+  row.querySelector('.tla').addEventListener('click', adjust);
   row.addEventListener('change', e => { e.stopPropagation(); const t = e.target; if (t.type === 'file') { const f = t.files[0]; choose(f); t.value = ''; return; } note = ''; write('cmp_tail_' + who(), t.checked); sync(); paint(); });
 }
 function paint() {
   if (!row) return; const have = !!file; row.classList.toggle('busy', busy); row.querySelector('small').textContent = note || (have ? '' : 'Upload a model. It finds its place on every character.');
-  row.querySelector('.tlf b').textContent = have ? 'Change' : 'Upload'; const w = row.querySelector('.wsw'); w.hidden = !have; w.querySelector('input').checked = isOn();
+  row.querySelector('.tla').hidden = !have || !isOn(); row.querySelector('.tlu b').textContent = have ? 'Change' : 'Upload'; const w = row.querySelector('.wsw'); w.hidden = !have; w.querySelector('input').checked = isOn();
 }
 async function mount() {
   const list = document.querySelector('#wardsheet .wlist'); if (!list) return; if (!list.__tail) { list.__tail = true; new MutationObserver(() => { if (allowed && !row?.isConnected) mount(); }).observe(list, { childList: true }); }
   if (!allowed) { row?.remove(); head?.remove(); return; } if (!row) build(); if (file === undefined) await stored(); if (!allowed) return;
   const mine = [...list.querySelectorAll('h5')].find(h => h !== head && h.textContent === 'Accessories'); if (mine) { head.remove(); mine.after(row); } else list.prepend(head, row); paint();
+}
+// ---------- moving it by hand: three sliders, seen from behind. One finger turns her, two zoom (free-cam.js). Save keeps it for this character and copies the
+// numbers, with everything measured on her, so the rule for all characters (measureHips) can be made from them
+const TOOL = `#tailfit{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:60;max-width:440px;margin:auto;border-radius:24px;padding:12px 16px 14px;color:var(--ink);display:grid;gap:8px}#tailfit[hidden]{display:none}#tailfit button{font:inherit;border:0;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}#tailfit .tfh{display:flex;justify-content:space-between;align-items:center;font-weight:600}#tailfit .tfh button{background:none;min-height:36px;padding:0 4px;color:var(--dim)}#tailfit .tfr{display:grid;grid-template-columns:44px 40px minmax(0,1fr) 40px 44px;gap:8px;align-items:center;font-size:14px;color:var(--dim)}#tailfit .tfr span:last-child{text-align:right}#tailfit .tfr button{width:40px;height:40px;border-radius:50%;background:rgba(120,120,128,.24);font-size:20px;line-height:1}#tailfit input{width:100%;min-height:40px;height:40px;margin:0;padding:0;border:0;background:none;accent-color:#34c759;touch-action:none}#tailfit p{margin:0;font-size:13px;line-height:1.35;color:var(--dim);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}#tailfit p:empty{display:none}#tailfit .tfb{display:grid;grid-template-columns:1fr 1fr;gap:8px}#tailfit .tfb button{min-height:46px;border-radius:14px;background:rgba(120,120,128,.24);font-weight:600}#tailfit .tfb .tfs{background:#fff;color:#111}`;
+const AXES = [['y', 'Down', 'Up'], ['x', 'Left', 'Right'], ['z', 'In', 'Out']]; let tool = null;
+function show() { for (const [k] of AXES) tool.querySelector(`[data-k=${k}]`).value = Math.round(trial[k] * 1000) / 10; if (worn) settle(worn.place, worn.base, worn.hip.width); }
+function makeTool() {
+  const s = document.createElement('style'); s.textContent = TOOL; document.head.append(s); tool = document.createElement('div'); tool.id = 'tailfit'; tool.className = 'glass'; tool.hidden = true;
+  tool.innerHTML = `<div class="tfh">Tail position<button type="button" data-a="close">Close</button></div>${AXES.map(([k, a, b]) => `<div class="tfr"><span>${a}</span><button type="button" data-n="${k}" data-d="-1" aria-label="A little ${a.toLowerCase()}">−</button><input type="range" min="-60" max="60" step="0.5" data-k="${k}" aria-label="${a} or ${b}"><button type="button" data-n="${k}" data-d="1" aria-label="A little ${b.toLowerCase()}">+</button><span>${b}</span></div>`).join('')}<p></p><div class="tfb"><button type="button" data-a="reset">Reset</button><button type="button" class="tfs" data-a="save">Save and copy</button></div>`;
+  const say = t => { tool.querySelector('p').textContent = t; };
+  tool.addEventListener('input', e => { const k = e.target.dataset.k; if (!k || !trial) return; trial[k] = e.target.value / 100; say(''); show(); });
+  tool.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !trial) return; const { a, n, d } = b.dataset;
+    if (n) { trial[n] = Math.max(-.6, Math.min(.6, trial[n] + d * .01)); say(''); show(); }
+    else if (a === 'reset') { trial = { ...ZERO }; say(''); show(); }
+    else if (a === 'close') closeTool();
+    else if (a === 'save' && worn) {
+      const r = v => Math.round(v * 1000) / 1000, h = worn.hip, text = 'TAIL ' + JSON.stringify({ who: window.__betaName?.() || '', up: r(trial.y), right: r(trial.x), out: r(trial.z), hip: r(h.width), at: h.at.map(r), seen: h.seen, found: h.found, legs: worn.base.legs.map(l => l.map(r)), spine: worn.base.spine.map(r), height: r(worn.height), size: r(worn.size) });
+      const kept = write('cmp_tailfit_' + who(), { ...trial }) !== false, done = ok => say((kept ? 'Saved. ' : 'Could not be saved. ') + (ok ? 'Copied: paste it to Claude. ' : 'Hold to copy, then send it to Claude: ') + text);
+      try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch { done(false); }
+    }
+  });
+  document.body.append(tool);
+}
+function adjust() {
+  const sh = document.getElementById('wardsheet'); if (!worn || worn.out || trial) return; if (!tool) makeTool(); if (sh && !sh.hidden) sh.click(); const w = worn;
+  setTimeout(() => {
+    if (worn !== w || trial) return; trial = { ...moved() }; tool.querySelector('p').textContent = ''; tool.hidden = false; document.body.classList.add('jstudio-on'); show(); window.__freeCam?.free(true); let tries = 0;
+    (function behind() {   // the camera goes round to her back, as soon as it is free
+      if (!trial) return; const c = window.__freeCam?.state; if (!c) { if (tries++ < 120) requestAnimationFrame(behind); return; }
+      const m = w.hips.matrixWorld.elements, dist = w.height * 2.3; Object.assign(c.home, { yaw: Math.PI, pitch: .08, dist, px: 0, py: m[13] - c.y - dist * .13 }); for (const k in c.home) c[k + '1'] = c.home[k];
+    })();
+  }, 400);
+}
+function closeTool() {
+  if (!trial) return; trial = null; tool.hidden = true; document.body.classList.remove('jstudio-on'); window.__freeCam?.free(false); if (worn) settle(worn.place, worn.base, worn.hip.width);   // what wasn't saved goes back
 }
 // dev.js: on(true) when Sam sees it, on(false) when not. Off means nothing is left
 export function on(yes) {

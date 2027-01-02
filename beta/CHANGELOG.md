@@ -8,6 +8,10 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.70.1 · Tail Tools
+Wardrobe, Accessories, Tail: "Adjust" (developer mode). She is seen from behind; three sliders move the tail up and down, left and right, in and out, with − and + for small steps. "Save and copy" keeps it for this character and copies the numbers, so Sam can send them and the rule for all characters can be made from them.
+Released on Sam's wish without a test run. Code: `beta/tail.js` (`adjust`, `settle`); the other files only have new `?v=` numbers. Branch: `beta-v6.70.1-tail-tools`. To go back: V6.70.1 · Hanging Tail (branch `beta-v6.70.1-hanging-tail`). Both have the same number, on Sam's wish.
+
 ## V6.70.1 · Hanging Tail
 The tail (still only in developer mode) comes out of her back, rises a little, bends over and hangs down, whichever way its maker drew it. Toward the tip it belongs more to the ground than to her hips, so it falls when she bends over. Each piece follows the one before it: a movement runs down the tail, the tip comes late and swings past.
 Standing still it has a slow movement of its own, never twice quite the same; the more she moves, the less of that.

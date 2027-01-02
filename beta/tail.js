@@ -22,7 +22,7 @@ const who = () => window.__betaChar?.(), isOn = () => read('cmp_tail_' + who(), 
 // adjusts a tail on his phone and sends it into the app himself (save). One adjustment counts for every character: x, y, z in parts of her hip width, s times the usual size.
 // move: false is a stiff tail: it keeps the shape it was made in, no bending, no swinging. What is only on this phone lies in cmp_tails and the record acc:tail:<id>; the newer (t) counts
 const num = (v, d, a, b) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : d, MINE = 'cmp_tails', PICK = 'cmp_tailpick';
-const clean = a => (Array.isArray(a) ? a : []).filter(t => /^[\w-]{1,40}$/.test(t?.id) && /^[\w-]+\.\w{2,4}$/.test(t.file)).map(t => ({ id: t.id, name: String(t.name || 'Tail').slice(0, 24), file: t.file, move: t.move !== false, set: t.set === true, adult: t.adult === true || t.id === 'tmyedfztd' || /plug|anal|butt|nsfw|18\+/i.test(t.name || ''), ...(/^[\w-]+\.\w{3,4}$/.test(t.thumb) ? { thumb: t.thumb } : {}), fit: { x: num(t.fit?.x, 0, -.6, .6), y: num(t.fit?.y, 0, -.6, .6), z: num(t.fit?.z, 0, -.6, .6), s: num(t.fit?.s ?? 1, 1, .2, 2.5) }, t: +t.t || 0 }));
+const clean = a => (Array.isArray(a) ? a : []).filter(t => /^[\w-]{1,40}$/.test(t?.id) && /^[\w-]+\.\w{2,4}$/.test(t.file)).map(t => ({ id: t.id, name: String(t.name || 'Tail').slice(0, 24), file: t.file, move: t.move !== false, set: t.set === true, adult: t.adult === true || t.id === 'tmyedfztd' || /plug|anal|butt|nsfw|18\+/i.test(t.name || ''), ...(/^[\w-]+\.\w{3,4}$/.test(t.thumb) ? { thumb: t.thumb } : {}), fit: { x: num(t.fit?.x, 0, -.6, .6), y: num(t.fit?.y, 0, -.6, .6), z: num(t.fit?.z, 0, -.6, .6), s: num(t.fit?.s ?? 1, 1, .2, 2.5), rx: num(t.fit?.rx ?? 0, 0, -180, 180), ry: num(t.fit?.ry ?? 0, 0, -180, 180), rz: num(t.fit?.rz ?? 0, 0, -180, 180) }, t: +t.t || 0 }));
 let app = [], loading = null; const mine = () => clean(read(MINE, [])), keep = t => { const m = mine(), i = m.findIndex(x => x.id === t.id); i < 0 ? m.push(t) : m[i] = t; return write(MINE, m); };
 const inApp = t => app.some(x => x.id === t.id && x.t >= t.t);
 const GONE = 'cmp_tails_gone', gone = () => { const g = read(GONE, []); return Array.isArray(g) ? g : []; };   // deleted here; the website is a minute or two behind
@@ -34,7 +34,7 @@ function rule(l) {
 }
 // What can be chosen for the one on stage. Everybody: the tails in the app. Sam in developer mode: also those only on his phone. 18+ tails only with a character marked 18+, never Shibu, as everywhere
 const shown = () => { const ok = window.__betaAdult?.() === true; return list().filter(t => (dev || app.some(a => a.id === t.id)) && (ok || !t.adult)); };
-const current = () => { const l = shown(), id = read('cmp_tailpick_' + who(), null) ?? read(PICK, ''), c = id ? l.find(t => t.id === id) || null : l[0] || null, f = c && !c.set && rule(list()); return f ? { ...c, fit: { x: f.x || 0, y: f.y || 0, z: f.z || 0, s: c.fit.s } } : c; };
+const current = () => { const l = shown(), id = read('cmp_tailpick_' + who(), null) ?? read(PICK, ''), c = id ? l.find(t => t.id === id) || null : l[0] || null, f = c && !c.set && rule(list()); return f ? { ...c, fit: { ...c.fit, x: f.x || 0, y: f.y || 0, z: f.z || 0 } } : c; };
 const load = () => loading ||= (async () => {
   try { const q = await fetch(new URL('./tails/tails.json', import.meta.url), { cache: 'no-cache' }); if (q.ok) app = clean(await q.json()); } catch (e) { console.warn('tails', e); }
   try {   // the one tail from before the library moves in, with the place Sam gave it
@@ -124,11 +124,12 @@ function fitTo(a) {
 }
 
 // Moved by hand (`adjust` below): right, up and out, in parts of her hip width, so the same numbers mean the same on every body
-let trial = null; const ZERO = { x: 0, y: 0, z: 0, s: 1 }, moved = () => trial || current()?.fit || ZERO;
-function apply() { if (!worn) return; settle(worn.place, worn.base, worn.hip.width); worn.size = worn.auto * (moved().s || 1); worn.move = (trial || current())?.move !== false; }
+let trial = null; const ZERO = { x: 0, y: 0, z: 0, s: 1, rx: 0, ry: 0, rz: 0 }, moved = () => trial || current()?.fit || ZERO;
+function apply() { if (!worn) return; settle(worn.place, worn.base, worn.hip.width); worn.size = worn.auto * (moved().s || 1); worn.move = (trial || current())?.move !== false; worn.twist = (moved().rz || 0) * Math.PI / 180; }
 function settle(place, b, width) {
   const K = kit(), m = moved(), one = 1 / b.unit, [x, y, z] = [b.at[0] - m.x * width, b.at[1] + m.y * width, b.at[2] - m.z * width].map(v => v * one);
-  place.makeBasis(b.X, b.Y, b.Z); place.setPosition(b.X.clone().multiplyScalar(x).addScaledVector(b.Y, y).addScaledVector(b.Z, z)); place.scale(new K.V3(one, one, one));
+  // turned round its root, in degrees: ry to the side, rx up and down, rz round itself. A tail that hangs is twisted bone by bone (place), a stiff one as a whole
+  const rad = Math.PI / 180, stiff = (trial || current())?.move === false; place.makeBasis(b.X, b.Y, b.Z); for (const [f, v] of [['makeRotationY', m.ry], ['makeRotationX', m.rx], ['makeRotationZ', stiff ? m.rz : 0]]) if (v) place.multiply(new K.M4()[f](v * rad)); place.setPosition(b.X.clone().multiplyScalar(x).addScaledVector(b.Y, y).addScaledVector(b.Z, z)); place.scale(new K.V3(one, one, one));
 }
 
 // ---------- on and off
@@ -170,7 +171,7 @@ function place() {
   }
   // the eight bones: each turns from the way it was drawn to the way it hangs now, seen from her hips
   const ox = B[12], oy = B[13], oz = B[14]; for (let i = 0; i < n * 3; i += 3) for (let k = 0; k < 3; k++) seen[i + k] = B[k * 4] * (x[i] - ox) + B[k * 4 + 1] * (x[i + 1] - oy) + B[k * 4 + 2] * (x[i + 2] - oz);
-  frames(seen, hung); const was0 = tail.drawn;
+  frames(seen, hung); const was0 = tail.drawn; if (w.twist) { const c = Math.cos(w.twist), d = Math.sin(w.twist); for (let o = 0; o < JOINTS * 9; o += 9) for (let k = o; k < o + 3; k++) { const p = hung[k], q = hung[k + 3]; hung[k] = p * c + q * d; hung[k + 3] = q * c - p * d; } }
   for (let j = 0; j < JOINTS; j++) {
     const E = tail.bones[j].matrix.elements, o = j * 9, i = j * 3;
     for (let c = 0; c < 3; c++) for (let k = 0; k < 3; k++) E[c * 4 + k] = (hung[o + k] * was0[o + c] + hung[o + 3 + k] * was0[o + 3 + c] + hung[o + 6 + k] * was0[o + 6 + c]) * size;
@@ -211,72 +212,74 @@ function guest(K, a) {
 // ---------- who is on stage, and does she wear it? Asked when somebody arrives, after a tap and when developer mode changes
 const wrong = e => { console.warn('tail', e); return e.say || (e.friendly ? e.message : 'That file could not be read.'); };
 async function sync() {
-  const a = window.__av, v = a?.vrm; if (!isOn()) { paint(); return takeOff(false); } await load(); if (a?.vrm !== v || !v || !kit()) return void takeOff(true); if (worn && worn.vrm !== v) takeOff(true); if (tail && tail.id !== current()?.id) forget();
+  const a = window.__av, v = a?.vrm; if (picking && !v) closePick(); if (!isOn()) { paint(); return takeOff(false); } await load(); if (a?.vrm !== v || !v || !kit()) return void takeOff(true); if (worn && worn.vrm !== v) takeOff(true); if (tail && tail.id !== current()?.id) forget();
   if (!isOn() || !current()) return takeOff(false); if (worn && !worn.out) return; if (worn) { worn.out = false; return; }
   try { const t = await ready(); if (t && tail === t && a.vrm === v && isOn() && !worn && !putOn(a)) note = 'Her hips could not be found in this model.'; } catch (e) { note = wrong(e); }
   paint();
 }
-async function wear(id) { closeTool(); note = ''; write(PICK, id); write('cmp_tailpick_' + who(), id); write('cmp_tail_' + who(), true); forget(); paint(); await sync(); }
+async function wear(id, d = 1) { closeTool(); note = ''; write(PICK, id); write('cmp_tailpick_' + who(), id); write('cmp_tail_' + who(), true); forget(); paint(d); await sync(); }
 async function choose(f) {
   if (!f || busy) return; busy = true; note = 'Reading the tail…'; paint(); const was = current()?.id || ''; let t = null;
   try { const test = await make(f); test.rig.dispose(); kit().drop(test.box); await load(); t = await add(f, f.name); note = ''; } catch (e) { note = wrong(e); }
   busy = false; if (t) await wear(t.id); else if (was) write(PICK, was); paint();
 }
 
-// ---------- the row in the wardrobe: pictures to swipe, None first. A tap puts it on, a tap on the one she wears takes it off. Sam in developer mode also gets + and
-// Adjust. The engine redraws its list, so the row is put back each time
-const CSS = `#tailrow{padding:2px 0 4px;border-bottom:1px solid rgba(127,127,127,.14)}#tailrow .tlh{display:flex;align-items:center;gap:8px;min-height:36px;font-size:16px;color:var(--ink)}#tailrow small{flex:1;min-width:0;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tailrow.say small{white-space:normal}#tailrow .tla{border:0;min-height:34px;padding:0 14px;border-radius:999px;background:rgba(120,120,128,.24);color:var(--ink);font:600 14px/1 inherit;font-family:inherit}
-#tailrow .tll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -20px;padding:5px 20px 10px;scroll-padding:0 20px}#tailrow .tll::-webkit-scrollbar{display:none}
-#tailrow .tlt{all:unset;box-sizing:border-box;position:relative;flex:none;width:64px;height:64px;border-radius:20px;display:grid;place-items:center;scroll-snap-align:start;overflow:hidden;background:rgba(120,120,128,.18);color:var(--dim);font-size:11.5px;line-height:1.2;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:box-shadow .25s,background .25s,transform .3s cubic-bezier(.3,1.4,.5,1)}#tailrow .tlt:active{transform:scale(.94)}#tailrow .tlt[aria-pressed=true]{box-shadow:0 0 0 2px var(--fc,#fff);background:color-mix(in srgb,var(--fc,#fff) 16%,transparent);color:var(--ink);overflow:visible}#tailrow .tlt:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-#tailrow .tlt img{width:56px;height:56px;object-fit:contain;pointer-events:none}#tailrow .tlt svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}#tailrow .tlt span{padding:0 5px;max-height:42px;overflow:hidden;overflow-wrap:anywhere}#tailrow .tlt input{position:absolute;inset:0;opacity:0;width:100%!important;height:100%!important;font-size:0}#tailrow.busy{pointer-events:none}#tailrow.busy .tll{opacity:.55}#tailrow [hidden]{display:none}`;
-const ICON = { none: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m6 18 12-12"/></svg>', add: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' };
-let row = null, head = null;
+// ---------- choosing one (V6.70.5). The wardrobe has a single row, "Tail" and the name of hers. It opens the chooser: the wardrobe steps aside, she turns a
+// little so her back is seen, the name stands at the top, and left and right go through the tails on her. "Take off" is none at all. In developer mode there is
+// also Upload and Adjust. The engine redraws the wardrobe's list, so the row is put back each time
+const CSS = `#tailrow{all:unset;box-sizing:border-box;width:100%;min-height:52px;display:flex;align-items:center;gap:10px;font-size:16px;color:var(--ink);border-bottom:1px solid rgba(127,127,127,.14);cursor:pointer;-webkit-tap-highlight-color:transparent}#tailrow[hidden]{display:none}#tailrow span{margin-left:auto;min-width:0;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tailrow svg{flex:none;width:18px;height:18px}#tailrow svg,#tailpick svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#tailrow:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+body.tailpick>button,body.tailpick :is(header,nav,#caption,#chips,.chips,#composer,#wardbtn,#gplay,#moodq){opacity:0!important;pointer-events:none!important}
+#tailpick{position:fixed;inset:0;z-index:60;pointer-events:none;color:var(--ink);opacity:0;transition:opacity .35s ease}#tailpick.on{opacity:1}#tailpick[hidden],#tailpick [hidden]{display:none}
+#tailpick .tpn{position:absolute;left:20px;right:20px;top:calc(env(safe-area-inset-top,0px) + 34px);text-align:center}#tailpick h2{margin:0;font-size:32px;line-height:1.15;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere;text-shadow:0 2px 18px rgba(0,0,0,.35)}[data-tone=light] #tailpick h2{text-shadow:none}#tailpick h2.off{color:var(--dim)}#tailpick p{margin:6px 0 0;min-height:20px;font-size:14px;color:var(--dim)}
+#tailpick .tpb{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);max-width:440px;margin:auto;display:grid;gap:10px}#tailpick .tpr{display:flex;align-items:center;gap:10px}#tailpick :is(button,label){box-sizing:border-box;position:relative;height:54px;margin:0;padding:0;border-radius:999px;display:grid;place-items:center;font:600 16px/1 inherit;font-family:inherit;color:var(--ink);overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .3s cubic-bezier(.3,1.4,.5,1)}#tailpick.on :is(button,label){pointer-events:auto}#tailpick :is(button,label):active{transform:scale(.94)}#tailpick button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#tailpick .tpa{flex:none;width:54px}#tailpick .tpa svg{width:24px;height:24px}#tailpick .tpx{flex:1}#tailpick .tpd{flex:1;background:#fff;color:#111;border:0}[data-tone=light] #tailpick .tpd{background:#0d0d10;color:#fff}#tailpick .tpt :is(button,label){flex:1;height:42px;font-size:14px}#tailpick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:0}#tailpick.busy .tpb{opacity:.6}#tailpick.busy :is(button,label){pointer-events:none}`;
+const LEFT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>', RIGHT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+let row = null, head = null, picker = null, picking = false, named = '';
 function build() {
-  const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); head = document.createElement('h5'); head.textContent = 'Accessories'; row = document.createElement('div'); row.id = 'tailrow';
-  row.innerHTML = '<div class="tlh">Tail<small aria-live="polite"></small><button type="button" class="tla">Adjust</button></div><div class="tll" role="group" aria-label="Tail"></div>';
-  row.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || busy) return; note = ''; if (b.classList.contains('tla')) adjust(); else if (b.dataset.id && !(isOn() && current()?.id === b.dataset.id)) wear(b.dataset.id); else { write('cmp_tail_' + who(), false); closeTool(); sync(); paint(); } });
-  row.addEventListener('change', e => { e.stopPropagation(); const t = e.target; if (t.type === 'file') { const f = t.files[0]; choose(f); t.value = ''; } });
+  const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); head = document.createElement('h5'); head.textContent = 'Accessories'; row = document.createElement('button'); row.type = 'button'; row.id = 'tailrow'; row.innerHTML = 'Tail<span></span>' + RIGHT; row.addEventListener('click', pick);
+  picker = document.createElement('div'); picker.id = 'tailpick'; picker.hidden = true;
+  picker.innerHTML = `<div class="tpn" aria-live="polite"><h2></h2><p></p></div><div class="tpb"><div class="tpr tpt"><label class="glass">Upload<input type="file" aria-label="Upload a tail model"></label><button type="button" class="glass" data-a="adjust">Adjust</button></div><div class="tpr"><button type="button" class="tpa glass" data-a="-1" aria-label="Previous tail">${LEFT}</button><button type="button" class="tpx glass" data-a="off">Take off</button><button type="button" class="tpd" data-a="done">Done</button><button type="button" class="tpa glass" data-a="1" aria-label="Next tail">${RIGHT}</button></div></div>`;
+  picker.addEventListener('click', e => { const a = e.target.closest('button')?.dataset.a; if (!a || busy) return; note = ''; if (a === 'done') closePick(); else if (a === 'adjust') adjust(); else if (a === 'off') { write('cmp_tail_' + who(), false); sync(); paint(-1); } else step(+a); });
+  picker.addEventListener('change', e => { const f = e.target.files?.[0]; choose(f); e.target.value = ''; }); document.body.append(picker);
 }
-function paint() {
-  if (!row) return; const c = current(), l = shown(), on = !!c && isOn(); row.classList.toggle('busy', busy); row.classList.toggle('say', !!note); row.querySelector('small').textContent = note || (on ? c.name + (dev && !inApp(c) ? ', only on this phone' : '') : 'None'); row.querySelector('.tla').hidden = !dev || !on;
-  row.hidden = !l.length && !dev; if (head.isConnected) head.hidden = row.hidden; const box = row.querySelector('.tll'), key = JSON.stringify([dev, l.map(t => [t.id, t.name, t.thumb, t.t])]);
-  if (box.__key !== key) {
-    box.__key = key; const tile = (id, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tlt'; b.dataset.id = id; b.setAttribute('aria-label', label); return b; }, none = tile('', 'No tail'); none.innerHTML = ICON.none;
-    box.replaceChildren(none, ...l.map(t => { const b = tile(t.id, t.name), word = () => { const s = document.createElement('span'); s.textContent = t.name; b.replaceChildren(s); }; if (t.thumb) { const i = new Image(); i.alt = ''; i.decoding = 'async'; i.onerror = word; i.src = new URL('./tails/' + t.thumb + '?v=' + t.t, import.meta.url).href; b.append(i); } else word(); return b; }));
-    if (dev) { const up = document.createElement('label'); up.className = 'tlt'; up.innerHTML = ICON.add + '<input type="file" aria-label="Upload a tail model">'; box.append(up); }
-  }
-  for (const b of box.querySelectorAll('button')) b.setAttribute('aria-pressed', String(on ? b.dataset.id === c.id : !b.dataset.id));
+function step(d) { const l = shown(); if (!l.length) return; const i = isOn() ? l.findIndex(t => t.id === current()?.id) : -1, n = i < 0 ? (d > 0 ? 0 : l.length - 1) : (i + d + l.length) % l.length; if (i !== n) wear(l[n].id, d); }
+function paint(d = 0) {
+  if (!row) return; const c = current(), l = shown(), on = !!c && isOn(), name = on ? c.name : 'No tail'; row.hidden = !l.length && !dev; if (head.isConnected) head.hidden = row.hidden; row.querySelector('span').textContent = on ? c.name : 'None';
+  const h = picker.querySelector('h2'); if (named !== name) { named = name; h.textContent = name; if (picking && !calm.matches) h.animate([{ opacity: 0, transform: `translateX(${(d || 1) * 36}px)` }, { opacity: 1, transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' }); } h.classList.toggle('off', !on);
+  picker.querySelector('p').textContent = note || (on && dev && !inApp(c) ? 'Only on this phone' : ''); picker.classList.toggle('busy', busy); picker.querySelector('.tpt').hidden = !dev; picker.querySelector('[data-a=adjust]').hidden = !on; picker.querySelector('.tpx').style.visibility = on ? '' : 'hidden'; for (const b of picker.querySelectorAll('.tpa')) b.style.visibility = l.length > 1 || l.length && !on ? '' : 'hidden';
 }
 async function mount() {
   const el = document.querySelector('#wardsheet .wlist'); if (!el) return; if (!el.__tail) { el.__tail = true; new MutationObserver(() => { if (!row?.isConnected) mount(); }).observe(el, { childList: true }); }
   if (!row) build(); await load(); if (row.isConnected) return paint();
   const has = [...el.querySelectorAll('h5')].find(h => h !== head && h.textContent === 'Accessories'); if (has) { head.remove(); has.after(row); } else el.prepend(head, row); paint();
 }
-// Its picture for the row, taken once when Sam saves it: only the tail, from the side, on her own canvas. The next picture of her is drawn over it at once
-async function picture() {
-  const w = worn, a = w?.a; if (!w || !a?.renderer) return null; const hid = []; for (const c of a.scene.children) { let lit = c.isLight; if (!lit) c.traverse(x => { if (x.isLight) lit = true; }); if (c !== tail.box && !lit && c.visible) { hid.push(c); c.visible = false; } }
-  const K = kit(), R = a.renderer, cv = R.domElement, c = a.camera.clone(), B = tail.box.matrix.elements, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let j = 0; j <= JOINTS; j++) for (let k = 0; k < 3; k++) { const v = w.x[j * 3 + k]; if (w.move) { lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); } else { const p = tail.line[j], q = (B[k] * p[0] + B[4 + k] * p[1] + B[8 + k] * p[2]) * w.size + B[12 + k]; lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q); } }
-  const at = new K.V3(...lo.map((v, k) => (v + hi[k]) / 2)), rad = Math.hypot(...lo.map((v, k) => hi[k] - v)) / 2 + tail.girth * w.size * .42, side = Math.min(cv.width, cv.height), out = document.createElement('canvas'); out.width = out.height = 168;
-  try {
-    c.clearViewOffset(); c.zoom = 1; c.fov = 24; c.aspect = cv.width / cv.height; const far = rad / Math.sin(12 * Math.PI / 180) * (cv.height / side); c.near = far / 20; c.far = far * 4; c.position.copy(at).add(new K.V3(B[0], B[1] + .12, B[2]).normalize().multiplyScalar(far)); c.up.set(0, 1, 0); c.lookAt(at); c.updateProjectionMatrix(); c.updateMatrixWorld();
-    R.render(a.scene, c); out.getContext('2d').drawImage(cv, (cv.width - side) / 2, (cv.height - side) / 2, side, side, 0, 0, 168, 168);
-  } finally { for (const h of hid) h.visible = true; }
-  return new Promise(r => out.toBlob(r, 'image/webp', .85));
+// the camera glides round her (free-cam.js): yaw 180 is straight behind, far and up in hip heights. One finger still turns her, two zoom
+function view(yaw, far, up, still) {
+  window.__freeCam?.free(true); let tries = 0;
+  (function go() { if (!still()) return; const a = window.__av, c = window.__freeCam?.state, b = a?.vrm?.humanoid.getRawBoneNode('hips'); if (!c || !b) { if (tries++ < 120) requestAnimationFrame(go); return; } const H = a.hipsWorldH || 1; let y = yaw * Math.PI / 180; y += Math.round((c.yaw - y) / 6.28319) * 6.28319; Object.assign(c.home, { yaw: y, pitch: .06, dist: H * far, px: 0, py: b.matrixWorld.elements[13] - c.y + H * up }); for (const k in c.home) c[k + '1'] = c.home[k]; })();
+}
+function pick() {
+  if (picking) return; const sh = document.getElementById('wardsheet'), v = window.__av?.vrm; if (!v) return; picking = true; note = ''; if (sh && !sh.hidden) sh.click();
+  setTimeout(() => { if (!picking || window.__av?.vrm !== v) { picking = false; return; } document.body.classList.add('tailpick'); picker.hidden = false; paint(); requestAnimationFrame(() => picker.classList.add('on')); view(152, 5.2, .1, () => picking); }, 320);
+}
+function closePick(stay) {
+  if (!picking) return; picking = false; picker.classList.remove('on'); document.body.classList.remove('tailpick'); if (!stay) window.__freeCam?.free(false); setTimeout(() => { if (!picking) picker.hidden = true; }, 360);
 }
 
 // ---------- adjusting a tail, seen from behind: name, place, size, movement. One finger turns her, two zoom (free-cam.js). "Save to the app" makes one commit on
 // main with the key and the way of heart-moves.js: the model file the first time, and the list, read anew from GitHub just before so nobody's entry gets lost
-const TOOL = `#tailfit{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:60;max-width:440px;margin:auto;border-radius:24px;padding:10px 16px 14px;color:var(--ink);display:grid;gap:5px}#tailfit[hidden],#tailfit [hidden]{display:none}#tailfit button{font:inherit;border:0;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}#tailfit .tfh{display:flex;gap:10px;align-items:center}#tailfit .tfh button{background:none;min-height:40px;padding:0 4px;color:var(--dim)}#tailfit input:not([type=range]){flex:1;min-width:0;min-height:40px;height:40px;padding:0 12px;border-radius:12px;font-size:16px;font-weight:600;-webkit-user-select:text;user-select:text}#tailfit .tfr{display:grid;grid-template-columns:46px 36px minmax(0,1fr) 36px 46px;gap:8px;align-items:center;font-size:14px;color:var(--dim)}#tailfit .tfr span:last-child{text-align:right}#tailfit .tfr button{width:36px;height:36px;border-radius:50%;background:rgba(120,120,128,.24);font-size:20px;line-height:1}#tailfit input[type=range]{width:100%;min-height:36px;height:36px;margin:0;padding:0;border:0;background:none;accent-color:#34c759;touch-action:none}#tailfit p{margin:0;font-size:13px;line-height:1.35;color:var(--dim)}#tailfit p:empty{display:none}#tailfit p a{color:inherit}#tailfit .tfm{display:flex;justify-content:space-between;align-items:center;min-height:42px;padding:0;background:none;text-align:left}#tailfit .tfm i{width:51px;height:31px;border-radius:99px;background:rgba(120,120,128,.32);position:relative;transition:background .25s}#tailfit .tfm i::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .25s}#tailfit .tfm[aria-checked=true] i{background:#34c759}#tailfit .tfm[aria-checked=true] i::after{transform:translateX(20px)}#tailfit .tfb{display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px}#tailfit .tfb button{min-height:46px;border-radius:14px;background:rgba(120,120,128,.24);font-weight:600}#tailfit .tfb .tfs{background:#fff;color:#111}#tailfit.busy{pointer-events:none}#tailfit.busy .tfs{opacity:.6}`;
-const AXES = [['y', 'Down', 'Up', -60, 60], ['x', 'Left', 'Right', -60, 60], ['z', 'In', 'Out', -60, 60], ['s', 'Small', 'Big', 20, 250]]; let tool = null, sending = false;
+const TOOL = `#tailfit{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:60;max-width:440px;margin:auto;border-radius:24px;padding:10px 16px 14px;color:var(--ink);display:grid;gap:5px}#tailfit[hidden],#tailfit [hidden]{display:none}#tailfit button{font:inherit;border:0;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}#tailfit .tfh{display:flex;gap:10px;align-items:center}#tailfit .tfh button{background:none;min-height:40px;padding:0 4px;color:var(--dim)}#tailfit input:not([type=range]){flex:1;min-width:0;min-height:40px;height:40px;padding:0 12px;border-radius:12px;font-size:16px;font-weight:600;-webkit-user-select:text;user-select:text}#tailfit .tfr{display:grid;grid-template-columns:46px 36px minmax(0,1fr) 36px 46px;gap:8px;align-items:center;font-size:14px;color:var(--dim)}#tailfit .tfr span:last-child{text-align:right}#tailfit .tfr button{width:36px;height:36px;border-radius:50%;background:rgba(120,120,128,.24);font-size:20px;line-height:1}#tailfit input[type=range]{width:100%;min-height:36px;height:36px;margin:0;padding:0;border:0;background:none;accent-color:#34c759;touch-action:none}#tailfit p{margin:0;font-size:13px;line-height:1.35;color:var(--dim)}#tailfit p:empty{display:none}#tailfit p a{color:inherit}#tailfit .tfp{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:rgba(127,127,127,.16)}#tailfit .tfp button{min-height:36px;border-radius:11px;background:none;color:var(--dim);font-size:14px}#tailfit .tfp [aria-pressed=true]{background:#fff;color:#111;font-weight:600}#tailfit .tfm{display:flex;justify-content:space-between;align-items:center;min-height:42px;padding:0;background:none;text-align:left}#tailfit .tfm i{width:51px;height:31px;border-radius:99px;background:rgba(120,120,128,.32);position:relative;transition:background .25s}#tailfit .tfm i::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .25s}#tailfit .tfm[aria-checked=true] i{background:#34c759}#tailfit .tfm[aria-checked=true] i::after{transform:translateX(20px)}#tailfit .tfb{display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px}#tailfit .tfb button{min-height:46px;border-radius:14px;background:rgba(120,120,128,.24);font-weight:600}#tailfit .tfb .tfs{background:#fff;color:#111}#tailfit.busy{pointer-events:none}#tailfit.busy .tfs{opacity:.6}`;
+const AXES = [['y', 'Down', 'Up', -60, 60], ['x', 'Left', 'Right', -60, 60], ['z', 'In', 'Out', -60, 60], ['s', 'Small', 'Big', 20, 250], ['ry', 'Left', 'Right', -180, 180], ['rx', 'Down', 'Up', -180, 180], ['rz', 'Twist', 'Twist', -180, 180]], per = k => k[0] === 'r' ? 1 : 100;   // rotation in degrees, the rest in hundredths
+let page = 0, tool = null, sending = false;
 const $ = q => tool.querySelector(q), say = t => { $('p').textContent = t; };
-function show() { for (const [k] of AXES) $(`[data-k=${k}]`).value = Math.round(trial[k] * 1000) / 10; $('[data-a=move]').setAttribute('aria-checked', String(trial.move)); $('.tf18').setAttribute('aria-checked', String(!!trial.adult)); apply(); }
+function show() { for (const [k] of AXES) $(`[data-k=${k}]`).value = Math.round(trial[k] * per(k) * 10) / 10; for (const e of tool.querySelectorAll('.tfr')) e.hidden = (e.dataset.p === '1') !== (page === 1); for (const e of tool.querySelectorAll('[data-page]')) e.setAttribute('aria-pressed', String(+e.dataset.page === page)); $('[data-a=move]').setAttribute('aria-checked', String(trial.move)); $('.tf18').setAttribute('aria-checked', String(!!trial.adult)); apply(); }
 function makeTool() {
   const s = document.createElement('style'); s.textContent = TOOL; document.head.append(s); tool = document.createElement('div'); tool.id = 'tailfit'; tool.className = 'glass'; tool.hidden = true;
-  tool.innerHTML = `<div class="tfh"><input type="text" id="tailname" maxlength="24" autocomplete="off" aria-label="Name of this tail"><button type="button" data-a="close">Close</button></div>${AXES.map(([k, a, b, lo, hi]) => `<div class="tfr"><span>${a}</span><button type="button" data-n="${k}" data-d="-1" aria-label="A little: ${a}">−</button><input type="range" min="${lo}" max="${hi}" step="0.5" data-k="${k}" aria-label="${a} or ${b}"><button type="button" data-n="${k}" data-d="1" aria-label="A little: ${b}">+</button><span>${b}</span></div>`).join('')}<button type="button" class="tfm" role="switch" data-a="move">Bend and move<i></i></button><button type="button" class="tfm tf18" role="switch" data-a="adult">Only for 18+ characters<i></i></button><p aria-live="polite"></p><div class="tfh tfk" hidden><input type="password" id="tailkey" autocomplete="off" placeholder="GitHub key" aria-label="GitHub key"><button type="button" data-a="key">Use</button></div><div class="tfb"><button type="button" data-a="reset">Reset</button><button type="button" data-a="drop">Delete</button><button type="button" class="tfs" data-a="save">Save to the app</button></div>`;
-  tool.addEventListener('input', e => { const k = e.target.dataset.k; if (!k || !trial) return; trial[k] = e.target.value / 100; say(''); show(); });
+  tool.innerHTML = `<div class="tfh"><input type="text" id="tailname" maxlength="24" autocomplete="off" aria-label="Name of this tail"><button type="button" data-a="close">Close</button></div><div class="tfp"><button type="button" data-page="0">Position</button><button type="button" data-page="1">Rotation</button></div>${AXES.map(([k, a, b, lo, hi]) => `<div class="tfr" data-p="${+(k[0] === 'r')}"><span>${a}</span><button type="button" data-n="${k}" data-d="-1" aria-label="A little: ${a}">−</button><input type="range" min="${lo}" max="${hi}" step="0.5" data-k="${k}" aria-label="${a} or ${b}"><button type="button" data-n="${k}" data-d="1" aria-label="A little: ${b}">+</button><span>${b}</span></div>`).join('')}<button type="button" class="tfm" role="switch" data-a="move">Bend and move<i></i></button><button type="button" class="tfm tf18" role="switch" data-a="adult">Only for 18+ characters<i></i></button><p aria-live="polite"></p><div class="tfh tfk" hidden><input type="password" id="tailkey" autocomplete="off" placeholder="GitHub key" aria-label="GitHub key"><button type="button" data-a="key">Use</button></div><div class="tfb"><button type="button" data-a="reset">Reset</button><button type="button" data-a="drop">Delete</button><button type="button" class="tfs" data-a="save">Save to the app</button></div>`;
+  tool.addEventListener('input', e => { const k = e.target.dataset.k; if (!k || !trial) return; trial[k] = e.target.value / per(k); say(''); show(); });
   tool.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b || !trial) return; const { a, n, d } = b.dataset;
-    if (n) { const [, , , lo, hi] = AXES.find(x => x[0] === n); trial[n] = Math.max(lo / 100, Math.min(hi / 100, trial[n] + d * (n === 's' ? .02 : .01))); say(''); show(); }
+    const b = e.target.closest('button'); if (!b || !trial) return; const { a, n, d } = b.dataset; if (b.dataset.page) { page = +b.dataset.page; return show(); }
+    if (n) { const [, , , lo, hi] = AXES.find(x => x[0] === n); trial[n] = Math.max(lo / per(n), Math.min(hi / per(n), trial[n] + d * (n === 's' ? .02 : n[0] === 'r' ? 2 : .01))); say(''); show(); }
     else if (a === 'move') { trial.move = !trial.move; say(''); show(); }
     else if (a === 'adult') { trial.adult = !trial.adult; say(''); show(); }
     else if (a === 'reset') { Object.assign(trial, ZERO); say(''); show(); }
@@ -296,11 +299,10 @@ async function door(typed) {
 async function save(typed = '') {
   if (typed && dropping) return drop(typed);
   const c = current(); if (!c || !trial || sending) return; sending = true; tool.classList.add('busy'); say('Saving…');
-  const r = v => Math.round(v * 1000) / 1000, t = clean([{ ...c, name: $('#tailname').value.trim() || c.name, move: trial.move, set: true, fit: { x: r(trial.x), y: r(trial.y), z: r(trial.z), s: r(trial.s) }, adult: trial.adult, t: Date.now() }])[0];
+  const r = v => Math.round(v * 1000) / 1000, t = clean([{ ...c, name: $('#tailname').value.trim() || c.name, move: trial.move, set: true, fit: { x: r(trial.x), y: r(trial.y), z: r(trial.z), s: r(trial.s), rx: r(trial.rx), ry: r(trial.ry), rz: r(trial.rz) }, adult: trial.adult, t: Date.now() }])[0];
   try {
     if (keep(t) === false) throw Object.assign(Error('full'), { say: 'The phone has no room to keep it.' });
-    const { hub, key, now } = await door(typed), at = now.findIndex(x => x.id === t.id), files = {}; const pic = await picture().catch(e => { console.warn('tail picture', e); return null; }); if (pic) { t.thumb = t.id + (pic.type === 'image/webp' ? '.webp' : '.png'); files['beta/tails/' + t.thumb] = pic; keep(t); }
-    if (at < 0) { const f = await model(t); if (f.size > 2e7) throw Object.assign(Error('big'), { say: 'Kept on this phone, but over 20 MB is too heavy for the app. Choose a lighter file.' }); files['beta/tails/' + t.file] = f; now.push(t); } else now[at] = t;
+    const { hub, key, now } = await door(typed), at = now.findIndex(x => x.id === t.id), files = {}; if (at < 0) { const f = await model(t); if (f.size > 2e7) throw Object.assign(Error('big'), { say: 'Kept on this phone, but over 20 MB is too heavy for the app. Choose a lighter file.' }); files['beta/tails/' + t.file] = f; now.push(t); } else now[at] = t;
     files['beta/tails/tails.json'] = JSON.stringify(now, null, 1) + '\n'; await hub.push(files, key, 'Tail from the app: ' + t.name); app = now; $('.tfk').hidden = true; say('Saved into the app. Other phones see it in a minute or two.');
   } catch (e) { console.warn('tail save', e); if (e.key) $('.tfk').hidden = false; say(e.say || (e.message && e.message.length < 140 ? 'Kept on this phone. ' + e.message : 'Kept on this phone, but not in the app yet. Try again.')); }
   sending = false; tool.classList.remove('busy'); paint();
@@ -316,13 +318,9 @@ async function drop(typed = '') {   // out of the app for everybody, and off thi
   sending = false; tool.classList.remove('busy'); if (!done) return; dropping = false; closeTool(); forget(); paint(); sync();
 }
 function adjust() {
-  const sh = document.getElementById('wardsheet'); if (!worn || worn.out || trial) return; if (!tool) makeTool(); if (sh && !sh.hidden) sh.click(); const w = worn;
+  const sh = document.getElementById('wardsheet'); if (!worn || worn.out || trial) return; if (!tool) makeTool(); closePick(true); if (sh && !sh.hidden) sh.click(); const w = worn;
   setTimeout(() => {
-    const t = current(); if (worn !== w || trial || !t) return; trial = { ...t.fit, move: t.move, adult: t.adult }; $('#tailname').value = t.name; $('.tfk').hidden = true; dropping = false; sure = 0; say(''); tool.hidden = false; document.body.classList.add('jstudio-on'); show(); window.__freeCam?.free(true); let tries = 0;
-    (function behind() {   // the camera goes round to her back, as soon as it is free
-      if (!trial) return; const c = window.__freeCam?.state; if (!c) { if (tries++ < 120) requestAnimationFrame(behind); return; }
-      const m = w.hips.matrixWorld.elements, dist = w.height * 4.5; Object.assign(c.home, { yaw: Math.PI, pitch: .08, dist, px: 0, py: m[13] - c.y - dist * .1 }); for (const k in c.home) c[k + '1'] = c.home[k];
-    })();
+    const t = current(); if (worn !== w || trial || !t) return; trial = { ...t.fit, move: t.move, adult: t.adult }; $('#tailname').value = t.name; $('.tfk').hidden = true; dropping = false; sure = 0; say(''); tool.hidden = false; document.body.classList.add('jstudio-on'); show(); view(180, 4.5, -.45, () => !!trial);
   }, 400);
 }
 function closeTool() {
@@ -331,4 +329,4 @@ function closeTool() {
 // dev.js: on(true) when Sam is in developer mode: the tools. The row itself is there for everybody (V6.70.4)
 export function on(yes) { if (dev === yes) return; dev = yes; if (!yes) closeTool(); if (isOn()) sync(); paint(); }
 if (typeof document !== 'undefined') document.querySelector('#wardbtn')?.addEventListener('click', () => { note = ''; setTimeout(mount); });   // (the engine makes the sheet on this same tap, after us)
-window.__tail = { sync: () => { sync(); paint(); }, choose, list, guest, picture, allowed: true, get worn() { return worn; }, get tail() { return tail; } };
+window.__tail = { sync: () => { sync(); paint(); }, choose, list, guest, allowed: true, get worn() { return worn; }, get tail() { return tail; } };

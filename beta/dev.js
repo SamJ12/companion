@@ -18,7 +18,7 @@ export const FEATURES = [
   { id: 'scenes', name: 'Animation test', note: 'The red room: try, swap and save animations' },
   { id: 'motion', name: 'Text to Animation', note: 'The button on the left of the message field', load: () => import('./text-motion.js?v=6660'), find: '#tmgo', home: '#field' },
   { id: 'progress', name: 'Progress', note: 'Level, friends, partners in crime, romance: up and down by hand', load: () => import('./progress.js?v=6650'), find: '#pgbtn', home: 'body' },
-  { id: 'tail', name: 'Tail', note: 'Wardrobe, Accessories: upload, adjust, save and delete tails', load: () => import('./tail.js?v=6705'), tell: true },
+  { id: 'tail', name: 'Tail', note: 'Wardrobe, Accessories: upload, adjust, save and delete tails', load: () => import('./tail.js?v=6706'), tell: true },
 ];
 const KEY = 'cmp_dev', get = () => { const d = read(KEY, null); return d && typeof d === 'object' ? d : {}; }, set = x => write(KEY, { ...get(), ...x });
 export const isDev = () => get().role === true, mode = () => isDev() && get().mode === 'dev' ? 'dev' : 'user';

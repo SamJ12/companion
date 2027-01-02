@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.70.5 · Tail Switch
+The row of pictures is gone (Sam didn't like it). Wardrobe, Accessories, "Tail" opens a chooser: she is seen slightly from behind, the name of the tail stands at the top, left and right go through them on her, "Take off" is none. Developer mode has Upload and Adjust there too.
+New in Adjust: "Rotation", to the side, up and down, and round itself. Saved with the tail, for every character.
+Code: `tail.js` (`pick`, `step`, `view`, `settle`). Branch: `beta-v6.70.5-tail-switch`. To go back: V6.70.4.
+
 ## V6.70.4 · Tail Carousel
 For everybody: Wardrobe, Accessories, Tail is a row of pictures to swipe. A tap puts a tail on, "None" or a second tap takes it off. Each character remembers hers. In developer mode the same row also has + and Adjust.
 The picture of a tail is made when Sam saves it. "Only for 18+ characters" in Adjust: such a tail isn't offered to other characters, never to Shibu. A tail with a name like "plug" is always one of these.

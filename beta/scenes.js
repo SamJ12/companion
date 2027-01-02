@@ -20,7 +20,7 @@
 // V6.36.4 "Closing Eyes": "Grab and throw" ends as your eyes close, a black lid from the top and one from the bottom. They begin when she
 // crouches to come onto the bed and are shut as she pushes off; there the scene stops. Two layers that only slide, so they stay smooth when
 // the 3D picture doesn't. Without the part on the bed they close as she stops in front of it. The rest of the climb is kept: SHUT = null plays it.
-import { button } from './dev.js?v=6707';   // V6.62.0: the button is only there for Sam
+import { button } from './dev.js?v=6708';   // V6.62.0: the button is only there for Sam
 import { contact, makeBody } from './scene-contact.js?v=62821';
 import { hipTouch } from './scene-hip.js?v=62821';
 import { makeHead } from './scene-head.js?v=62813';

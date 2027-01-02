@@ -32,3 +32,13 @@ test('it hangs: up first, then down, and no piece ever twists or stretches', () 
   assert(top > .6, 'it rises first'); assert(dy < -2, 'the tip ends well below the root'); assert(dz < -1.5, 'away from her');
   for (const l of [up, down]) { const f = frames(l, new Float64Array(JOINTS * 9)); for (let j = 0; j < JOINTS; j++) { near([...f.slice(j * 9, j * 9 + 3)], [1, 0, 0], 1e-6); const t = f.slice(j * 9 + 6, j * 9 + 9); assert(Math.abs(Math.hypot(...t) - 1) < 1e-9); } }
 });
+// a back with two round buttocks and a crease between them: how high they sit, how deep the crease is, how far she stands beside her bones
+function rear({ high = -.02, deep = .05, shift = 0, flip = false, first = .1, w = .36 } = {}) {
+  const T = [], N = 60, x = i => -.2 + .4 * i / N, y = j => -.2 + .4 * j / N, z = (x, y) => { const b = Math.exp(-(((y - high) / .07) ** 2)), side = Math.exp(-(((Math.abs(x) - .07) / .05) ** 2)); return -.1 * Math.sqrt(Math.max(0, 1 - (x / .2) ** 2)) - .06 * b * side + deep * b * Math.exp(-((x / .012) ** 2)) + .008 * Math.exp(-(((y - first) / .02) ** 2)) * Math.exp(-((x / .012) ** 2)); };
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const p = (a, b) => [x(a) + shift, y(b), z(x(a), y(b))], A = p(i, j), B = p(i + 1, j), C = p(i, j + 1), D = p(i + 1, j + 1); for (const t of [[A, C, B], [B, C, D]]) T.push(...(flip ? [t[0], t[2], t[1]] : t).flat()); }
+  return T;
+}
+const legs2 = [[.09, -.04, 0], [-.09, -.04, 0]], spine2 = [0, .07, 0];
+test('the deepest place of the valley, not its first dip, on bodies with the same bones', () => { for (const high of [-.06, -.02, .02]) for (const deep of [.02, .05]) { const m = measureHips(rear({ high, deep }), legs2, spine2); assert(m.seen, `${high} ${deep}`); assert(Math.abs(m.at[1] - high) < .012, `${m.at[1]} instead of ${high}`); } });
+test('triangles the wrong way round and a body beside its bones are understood', () => { const m = measureHips(rear({ flip: true, shift: .008 }), legs2, spine2); assert(m.seen); assert(Math.abs(m.at[1] + .02) < .012); assert(Math.abs(m.at[0] - .008) < .003, m.at[0]); });
+test('no valley to trust: a fixed share of the pelvis', () => { for (const T of [body(.36, .25, -.3, .3), []]) { const m = measureHips(T, legs2, spine2); assert(!m.seen); assert(Math.abs(m.share - .1) < 1e-6, m.share); } });

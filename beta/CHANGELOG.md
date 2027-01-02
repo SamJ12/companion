@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.70.7 · Crease Anchor
+Where a tail starts is measured better: a depth profile over the whole pelvis, smoothed, and the deepest place of the crease instead of its first dip. The middle is found on the mesh, not taken from the bones. Under clothes and on flat bodies: a tenth of the way from the leg joints to the spine. The measurement is kept for each character and made anew when her body or clothes change.
+Heights saved before this were corrections of the old spot and count as 0 now; sideways, in and out, size and rotation stay. New in Adjust: "Only her", a small trim for one character. "Save to the app" still counts for everybody.
+Fixed: for users she didn't turn round when choosing a tail. The camera for it was only loaded in developer mode.
+Code: `tail-fit.js` (`measureHips`), `tail.js` (`fitTo`, `trimOf`), `free-cam.js` is loaded for everybody. Branch: `beta-v6.70.7-crease-anchor`. To go back: V6.70.6.
+
 ## V6.70.6 · Sleek Switch
 Choosing a tail looks finer: the same buttons in the same places, now in one slim glass bar with thin arrows; "Done" has her colour, as in the studios. Upload and Adjust (developer mode) are a smaller bar above it.
 Code: `tail.js` (styles, `paint`). Branch: `beta-v6.70.6-sleek-switch`. To go back: V6.70.5.

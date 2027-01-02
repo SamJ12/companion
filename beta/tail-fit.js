@@ -98,21 +98,50 @@ function aim(raw, S, root, L) {
 }
 
 // T: triangles of her pelvis as they are at rest, 9 numbers each. leg, spine: where the left and right leg and the spine begin. All seen from her hips bone, in metres
+//
+// The height (V6.70.7). A crease-depth profile: her back is laid down once as a map of depths (one ray from behind for each little square, only triangles that
+// face backwards). Row by row over the whole pelvis: how much deeper is the middle than the buttocks beside it? That curve is smoothed, and the tail starts where the
+// valley is deepest. (Before: the first row where it began, plus a fixed step. That was another height on every body.) The middle itself is found on the mesh too,
+// not taken from the bones. Trousers, skirts and flat bodies have no valley worth trusting: then it is a fixed share of the way from the leg joints to the spine.
+export const CREASE = 1;        // raise it when this arithmetic changes: kept measurements are made anew
+const COLS = 129, ROW = .0125, SHARE = .1, TRUST = .03;   // ROW, TRUST: in hip widths
 export function measureHips(T, legs, spine) {
-  const gap = Math.max(.02, Math.abs(legs[0][0] - legs[1][0])), y0 = (legs[0][1] + legs[1][1]) / 2, mx = (legs[0][0] + legs[1][0]) / 2, lz = (legs[0][2] + legs[1][2]) / 2, xs = [];
-  for (let i = 0; i < T.length; i += 3) if (T[i + 1] > y0 - .35 * gap && T[i + 1] < y0 + .5 * gap) xs.push(T[i] - mx);
-  xs.sort((a, b) => a - b); const edge = q => xs[Math.floor(q * (xs.length - 1))];
-  const width = xs.length > 20 ? clamp(edge(.985) - edge(.015), 1.25 * gap, 4.5 * gap) : 2 * gap;
-  // a straight line from behind, a little left, in the middle and right: where does it touch her?
-  const touch = (x, y) => { let z = Infinity; for (let i = 0; i < T.length; i += 9) {
-    const ax = T[i] - x, ay = T[i + 1] - y, bx = T[i + 3] - x, by = T[i + 4] - y, cx = T[i + 6] - x, cy = T[i + 7] - y, u = bx * cy - by * cx, v = cx * ay - cy * ax, w = ax * by - ay * bx;
-    if ((u < 0 || v < 0 || w < 0) && (u > 0 || v > 0 || w > 0)) continue; const s = u + v + w; if (Math.abs(s) < 1e-14) continue; z = Math.min(z, (u * T[i + 2] + v * T[i + 5] + w * T[i + 8]) / s); } return z; };
-  // The height (V6.70.1): a tail grows from the tailbone, just above the place where her bum parts. From above downwards: where do both sides first stand out
-  // behind the middle? Under a skirt or trousers that can't be seen; then the tops of her legs say it
-  let y = y0 + .07 * width, seen = false; for (let k = .3; k >= -.1; k -= .02) { const h = y0 + k * width, m = touch(mx, h), l = touch(mx - .13 * width, h), r = touch(mx + .13 * width, h); if (Number.isFinite(m + l + r) && m - (l + r) / 2 > .02 * width) { if (k < .29) { y = h + .03 * width; seen = true; } break; } }
-  const hits = [-.06, -.02, .02, .06].map(k => touch(mx + k * width, y)).filter(Number.isFinite).sort((a, b) => a - b);
-  const back = hits.length ? hits[hits.length >> 1] : lz - .38 * width;
-  return { width, at: [mx, y, clamp(back, lz - 1.6 * width, lz)], found: hits.length > 0, seen };
+  const gap = Math.max(.02, Math.abs(legs[0][0] - legs[1][0])), y0 = (legs[0][1] + legs[1][1]) / 2, bone = (legs[0][0] + legs[1][0]) / 2, lz = (legs[0][2] + legs[1][2]) / 2, xs = [];
+  for (let i = 0; i < T.length; i += 3) if (T[i + 1] > y0 - .35 * gap && T[i + 1] < y0 + .5 * gap) xs.push(T[i] - bone);
+  xs.sort((a, b) => a - b); const edge = q => xs[Math.floor(q * (xs.length - 1))], width = xs.length > 20 ? clamp(edge(.985) - edge(.015), 1.25 * gap, 4.5 * gap) : 2 * gap;
+  const tall = Math.max(.12 * width, spine[1] - y0), low = y0 - .35 * width, high = y0 + Math.max(tall, .3 * width) + .1 * width, dy = ROW * width, rows = Math.ceil((high - low) / dy) + 1, dx = 1.2 * width / (COLS - 1), left = bone - .6 * width;
+  // the map. Some models have their triangles the wrong way round: what most of her back says is right
+  const face = new Float32Array(T.length / 9); let vote = 0;
+  for (let i = 0, k = 0; i < T.length; i += 9, k++) {
+    const ux = T[i + 3] - T[i], uy = T[i + 4] - T[i + 1], uz = T[i + 5] - T[i + 2], vx = T[i + 6] - T[i], vy = T[i + 7] - T[i + 1], vz = T[i + 8] - T[i + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); face[k] = l ? nz / l : 0; if (T[i + 2] < lz - .15 * width) vote -= nz;
+  }
+  const sign = vote < 0 ? -1 : 1, map = new Float32Array(COLS * rows).fill(Infinity);
+  for (let i = 0, k = 0; i < T.length; i += 9, k++) {
+    if (face[k] * sign > -.15) continue; const ax = T[i], ay = T[i + 1], bx = T[i + 3], by = T[i + 4], cx = T[i + 6], cy = T[i + 7], d = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (Math.abs(d) < 1e-14) continue;
+    const c0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - left) / dx)), c1 = Math.min(COLS - 1, Math.floor((Math.max(ax, bx, cx) - left) / dx)), r0 = Math.max(0, Math.ceil((Math.min(ay, by, cy) - low) / dy)), r1 = Math.min(rows - 1, Math.floor((Math.max(ay, by, cy) - low) / dy));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const x = left + c * dx, y = low + r * dy, v = ((x - ax) * (cy - ay) - (y - ay) * (cx - ax)) / d, w = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / d; if (v < -1e-6 || w < -1e-6 || v + w > 1 + 1e-6) continue; const z = T[i + 2] + v * (T[i + 5] - T[i + 2]) + w * (T[i + 8] - T[i + 2]), m = r * COLS + c; if (z < map[m]) map[m] = z; }
+  }
+  const at = (r, x) => { const f = (x - left) / dx, c = Math.floor(f), u = f - c; if (c < 0 || c >= COLS - 1) return Infinity; const a = map[r * COLS + c], b = map[r * COLS + c + 1]; return a === Infinity ? b : b === Infinity ? a : a + (b - a) * u; };
+  // the plane that mirrors her back onto itself
+  let mx = bone, best = Infinity; const need = rows * 4;
+  for (let c = -32; c <= 32; c++) { const x = bone + c * .003 * width; let sum = 0, n = 0; for (let r = 0; r < rows; r += 2) for (let d = .04; d < .42; d += .02) { const a = at(r, x + d * width), b = at(r, x - d * width); if (a === Infinity || b === Infinity) continue; sum += Math.min(Math.abs(a - b), .1 * width); n++; } if (n < need * .5) continue; const cost = sum / n / width + Math.abs(c) * .00002; if (cost < best) { best = cost; mx = x; } }
+  // the profile: the middle against the highest place of each buttock
+  const raw = new Float64Array(rows).fill(NaN), off = new Float64Array(rows), apex = new Float64Array(rows).fill(Infinity);
+  for (let r = 0; r < rows; r++) {
+    let floor = Infinity; for (const k of [0, -.006, .006]) { const z = at(r, mx + k * width); if (z !== Infinity && (floor === Infinity || z > floor)) floor = z; } if (floor === Infinity || floor > lz + .05 * width) continue;
+    let a = Infinity, b = Infinity; for (let d = .07; d <= .27; d += .02) { a = Math.min(a, at(r, mx + d * width)); b = Math.min(b, at(r, mx - d * width)); } if (a === Infinity || b === Infinity) continue;
+    raw[r] = (floor - (a + b) / 2) / width; off[r] = Math.abs(a - b) / width; apex[r] = (a + b) / 2;
+  }
+  const S = 3, smooth = raw.map((v, r) => { if (Number.isNaN(v)) return NaN; let s = 0, w = 0; for (let k = -2 * S; k <= 2 * S; k++) { const q = raw[r + k]; if (q === undefined || Number.isNaN(q)) continue; const g = Math.exp(-.5 * (k / S) ** 2); s += q * g; w += g; } return s / w; });
+  // the deepest place. At the very bottom the middle runs away forward, between her legs; that is no valley any more. So it has to be a real hollow with both ends
+  // inside the profile, else the row where the buttocks stand out farthest
+  let top = -1, peak = -1; for (let r = 0; r < rows; r++) if (smooth[r] > (top < 0 ? 0 : smooth[top])) top = r;
+  if (top >= 0) { peak = top; const open = r => !(r > 0 && r < rows - 1) || Number.isNaN(smooth[r - 1]) || Number.isNaN(smooth[r + 1]); if (open(top) || open(top - 1)) { peak = -1; for (let r = 1; r < rows - 1; r++) if (!open(r) && smooth[r] >= smooth[r - 1] && smooth[r] > smooth[r + 1] && smooth[r] > .5 * smooth[top] && (peak < 0 || smooth[r] > smooth[peak])) peak = r; if (peak < 0) for (let r = 0; r < rows; r++) if (smooth[r] > TRUST && (peak < 0 || apex[r] < apex[peak])) peak = r; } }
+  let run = 0; if (peak >= 0) for (const d of [-1, 1]) for (let r = peak; smooth[r] > .4 * smooth[peak]; r += d) run++;
+  const seen = peak >= 0 && smooth[peak] > TRUST && run * ROW > .1 && off[peak] < Math.max(.05, smooth[peak]); let y = y0 + SHARE * tall;
+  if (seen) { const a = smooth[peak - 1], b = smooth[peak], c = smooth[peak + 1], q = a - 2 * b + c, u = Number.isFinite(q) && q < 0 ? clamp(.5 * (a - c) / q, -.5, .5) : 0; y = low + (peak + u) * dy; }
+  const row = clamp(Math.round((y - low) / dy), 0, rows - 1), hits = [-.06, -.02, .02, .06].map(k => at(row, mx + k * width)).filter(Number.isFinite).sort((a, b) => a - b), back = hits.length ? hits[hits.length >> 1] : lz - .38 * width;
+  return { width, at: [mx, y, clamp(back, lz - 1.6 * width, lz)], found: hits.length > 0, seen, depth: peak >= 0 ? smooth[peak] : 0, share: (y - y0) / tall };
 }
 // how long the tail gets: from the width of her hips, never longer than her legs allow, never thicker than her hips carry
 export const sizeFor = (width, height, girth) => Math.min(2.4 * width, 1.05 * height, .8 * width / Math.max(.05, girth));

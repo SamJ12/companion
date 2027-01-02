@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.68.0 · Anchor
+All Heartbeats, "Animations", Character (or NPC, Position): a new first button, Anchor. You choose what stays on its spot: feet, knees, hips, hands, chest, head, or one foot, knee or hand. The rest of the body moves round it. Each of A1 to A4 has its own, for the main character and the NPC apart. "…", "Use for all four" gives it to all. "Save" puts it into the app.
+With two feet, knees or hands the middle between them stays. Without an anchor everything is as before.
+Code: `heart-moves.js` (`PINS`), `heartbeat.js` (`held`, `hold`). Branch: `beta-v6.68.0-anchor`. To go back: V6.67.0.
+
 ## V6.67.0 · Your Scenes
 "Animation test" shows only the Heartbeats now. "+ New scene" makes a blank Heartbeat 4, 5 and so on, with all the same tools (animations, NPC, camera, splash, speech, face). "Save" puts it into the app, with the same key as before.
 Once its A1 to A4 are all in the app it joins the order behind the lock by itself: Heartbeat, 2, 3, 4, 5, then from the beginning. New ones have a bin: "Delete" takes them out of the app for everyone. The first three stay.

@@ -27,7 +27,7 @@ import { makeHead } from './scene-head.js?v=62813';
 import { makeSong, kick } from './heart-song.js?v=6397';   // V6.39.5: the section's own song, from the grab to the end of Heartbeat
 import { read as kept, write as keep } from './keep.js?v=61205';
 import * as scenes from './heart-scenes.js?v=6670';   // V6.67.0: which Heartbeats there are
-import { makeHeartbeat } from './heartbeat.js?v=6670';   // V6.37.0: what comes when your eyes open again
+import { makeHeartbeat } from './heartbeat.js?v=6680';   // V6.37.0: what comes when your eyes open again
 export const SHUT = { crouch: .5, stop: .5, ms: 800 };   // seconds of the climb at which the lids start; without it, seconds before she stands still; how long they take
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 const SIDES = ['left', 'right'], SPOT = [-.45, -1.1],  BED = [-.76, .76, -2.92];   // where she stands at the end, where your eyes are when you lie there
@@ -331,7 +331,7 @@ export function mount(A, room) {
   // ---------- the button and its little menu
   // V6.67.0 Your Scenes: only the Heartbeats. The three stay; "+" makes a blank one more with all the same tools, and those have a bin. ("The grab", "Walk to me" and "Thrown" have
   // no button any more; "Grab and throw" is the way in behind the lock. They can still be started with __fp.play('walk', 'throw') and the like.)
-  let sure = 0, working = false; const tools = () => import('./heart-moves.js?v=6670'), note = (t, key) => { menu.querySelector('p').textContent = t; menu.querySelector('.fpkey').hidden = !key; };
+  let sure = 0, working = false; const tools = () => import('./heart-moves.js?v=6680'), note = (t, key) => { menu.querySelector('p').textContent = t; menu.querySelector('.fpkey').hidden = !key; };
   const el = (c, text, run, name) => { const b = document.createElement('button'); b.type = 'button'; b.className = c; b.textContent = text; if (name) b.setAttribute('aria-label', name); b.onclick = run; b.disabled = working; return b; };
   function rows() {
     const box = menu.querySelector('.list'), l = scenes.all().filter(x => x.n < 3 || adult()), plus = menu.querySelector('.fpadd'); box.textContent = ''; plus.hidden = !adult(); plus.disabled = working;

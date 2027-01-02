@@ -22,7 +22,7 @@ import { makeGhost } from './npc-ghost.js?v=6501';   // V6.49.2: the NPC is see-
 import { read as kept, write as keep } from './keep.js?v=61205';   // V6.50.0: the hint is only there until you have learned it, once
 import { makeGrip } from './scene-grip.js?v=63911';
 import { way } from './heart-ending.js?v=6642';
-let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6670'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
+let moves = null, hearts = null, makeSwell = null, makeSplash = null, grown = () => false; const lib = async () => { if (!moves) { const [m, h, b, w, x] = await Promise.all([import('./heart-moves.js?v=6680'), import('./hip-shape.js?v=62820'), import('./petals.js?v=6392'), import('./swell.js?v=63911'), import('./heart-splash.js?v=6405')]); makeSwell = w.makeSwell; makeSplash = x.makeSplash; grown = h.adult; hearts = b.makePetals; moves = m; } };
 export const LOOP = 6, GOOD = 10, BAD = 5, LAST_GOOD = 20, GLIDE = 3;   // GLIDE: seconds the camera takes from one stage to the next (V6.39.8, Sam: slow and soft)
 const PI = Math.PI, RAD = PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 
@@ -79,7 +79,7 @@ const END = { burst: .62, shut: 7.8, close: 2900 };
 // k: what scenes.js lends: { A, V, Q, eye, look, cam, ui, room, over }
 export function makeHeartbeat(k) {
   const { A, V, Q, eye, look, cam, ui, room } = k, at = { x: -.55, z: -2.12 }, q = new Q(), e = [new Q(), new Q(), new Q()], AX = [new V(1, 0, 0), new V(0, 1, 0), new V(0, 0, 1)], v = new V(), hips = new V(), chest = new V(), head = new V(), aim = new V();
-  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(), eye1 = new V(), look1 = new V(), eye0 = new V(), look0 = new V(), hub = new V(); let route = null, G = newGame(), N = null, bones = [], own = [null, null, null, null], edit = -1, views = [], mode = '', work = null, rest = new Map(), thick = 0, shot = 1, lens = 47, lens1 = 47, tip = 0, tip1 = 0, W = 0, burst = null, fired = false, closing = false, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, live = false, box = null, floor = 0;
+  const poseB = emptyPose(), one = new Q(), two = new Q(), lay = new Q(), kick = new Q(), wasHips = new V(), nowHips = new V(), seen = new V(), eye1 = new V(), look1 = new V(), eye0 = new V(), look0 = new V(), hub = new V(); let route = null, G = newGame(), N = null, bones = [], own = [null, null, null, null], edit = -1, views = [], mode = '', work = null, viewsB = [], rest = new Map(), thick = 0, shot = 1, lens = 47, lens1 = 47, tip = 0, tip1 = 0, W = 0, burst = null, fired = false, closing = false, p = 0, t = 0, rate = 1, show = null, from = null, fade = 1, jolt = 9, live = false, box = null, floor = 0;
   function build() {
     if (box) return; document.head.appendChild(document.createElement('style')).textContent = CSS; box = document.createElement('div'); box.id = 'hb';
     box.innerHTML = '<div class="say" role="status"></div><p class="how" aria-hidden="true">Tap as each wave reaches the heart</p><button type="button" class="own">Animations</button><button type="button" class="hit" aria-label="Tap as each wave reaches the heart"></button>';
@@ -120,7 +120,7 @@ export function makeHeartbeat(k) {
   // the next animation, blended over from whatever is on screen
   function to(s) { show = s; fade = 0; for (const b of bones) b.was.copy(b.now); wasHips.copy(nowHips); p = 0; toB(s.i); swing(); }
   const swing = () => { shot = 0; eye1.copy(eye0); look1.copy(look0); lens1 = lens; tip1 = tip; };   // the camera glides from where it is to where it has to be
-  const npc = () => { const o = moves.npc(); ownB = o.list.map(l => l && moves.ready(l.m, true)); placesB = o.places; return o.id; };
+  const npc = () => { const o = moves.npc(); ownB = o.list.map(l => l && moves.ready(l.m, true)); placesB = o.places; viewsB = o.views; return o.id; };
   const stage = i => ({ name: STAGES[i].name, beats: STAGES[i].beats, pose: STAGES[i].pose, clip: own[i], i }), LAST = { ...BACK, i: 3, clip: null };
   const fetchOwn = async () => { own = [null, null, null, null]; views = []; wet = []; faces = []; ownB = [null, null, null, null]; placesB = []; const n = level; try { await lib(); box.classList.toggle('grown', grown()); if (!grown()) return; moves.level(n); const l = await moves.load(); if (n !== level) return; own = l.map(l => l && moves.ready(l.m)); views = moves.views(); wet = moves.splashes(); faces = moves.faces(); speech.set(moves.lines()); npc(); } catch { } };
   // "Animations": the game stands still, the chosen stage goes round, and the card of heart-moves.js is open. `mode`: 'body' looks from above and
@@ -156,7 +156,7 @@ export function makeHeartbeat(k) {
     if (!B) return; if (still) { B.vrm.scene.visible = false; return; } B.vrm.scene.visible = true; B.ghost?.size();
     const { s, u, show: S } = B, clip = S.clip, P = placesB[S.i]; B.p = (B.p + dt * rate / (clip ? clip.len : LOOP)) % 1; B.fade = Math.min(1, B.fade + dt / .8); const w = sm(0, 1, B.fade);
     as(() => {
-      if (!thick) settle(s, u, false); if (!rest.has(clip || S.pose)) ground(S, s, u); pose(S, B.p, s, u); hips.y += floor + .59 + rest.get(clip || S.pose); if (P) laid(P, s);
+      if (!thick) settle(s, u, false); if (!rest.has(clip || S.pose)) ground(S, s, u); pose(S, B.p, s, u); hips.y += floor + .59 + rest.get(clip || S.pose); const pin = held(S, viewsB[S.i]?.pin, s, u); if (pin) hips.copy(pin.hips); if (P) laid(P, s); else lay.identity(); if (pin) hold(pin);
       for (const b of bones) { if (w < 1) { one.copy(b.n.quaternion); b.n.quaternion.copy(b.was).slerp(one, w); } b.now.copy(b.n.quaternion); } if (w < 1) hips.lerpVectors(B.from, hips, w); B.at.copy(hips); put();
     });
     const x = B.vrm;
@@ -167,6 +167,19 @@ export function makeHeartbeat(k) {
     e[0].setFromAxisAngle(AX[0], P.tilt * RAD); e[1].setFromAxisAngle(AX[1], P.turn * RAD); e[2].setFromAxisAngle(AX[2], P.roll * RAD); lay.copy(e[1]).multiply(e[0]).multiply(e[2]); N.hips.quaternion.premultiply(q.set(lay.x * s, lay.y, lay.z * s, lay.w));
     v.set(hips.x - at.x, 0, hips.z - at.z).applyQuaternion(e[1]); hips.x = at.x + v.x + P.side / 100; hips.z = at.z + v.z + P.along / 100; hips.y += P.up / 100;
   }
+  // V6.68.0 Anchor (heart-moves.js, PINS): where a part of the body is, seen from the hips, in the room. Only turns, from the bone up to the hips: a handful per picture, nothing asked of the page
+  const arm = new V(), far = new V(), far0 = new V();
+  function reach(ids, out) {
+    out.set(0, 0, 0); let c = 0; for (const id of ids) { const b = N[id]; if (!b) continue; c++; if (b === N.hips) continue; arm.copy(b.position); let m = b.parent; while (m && m !== N.hips) { arm.applyQuaternion(m.quaternion).add(m.position); m = m.parent; } out.add(arm.applyQuaternion(N.hips.quaternion)); }
+    const M = N.hips.parent.matrixWorld; return out.multiplyScalar(1 / Math.max(1, c)).applyMatrix4(M).sub(far0.setFromMatrixPosition(M));
+  }
+  // once per animation and anchor: where it is on average, and the hips. There it stays, so choosing an anchor moves the body as little as possible. Poses the body: only before pose()'s result is used
+  function held(S, key, s, u) {
+    const ids = key && moves?.PINS[key]?.[1]; if (!ids) return null; const all = rest.pins ||= new Map(), of = S.clip || S.pose; let m = all.get(of); if (!m) all.set(of, m = {}); if (m[key]) return m[key];
+    const h = new V(), r = new V(), n = 32; for (let i = 0; i < n; i++) { pose(S, i / n, s, u); h.add(hips); r.add(reach(ids, far)); } h.multiplyScalar(1 / n); h.y += floor + .59 + rest.get(of); pose(S, who && B ? B.p : p, s, u); return m[key] = { ids, hips: h, at: r.multiplyScalar(1 / n) };
+  }
+  // the hips go where they have to be so that the anchor is on its spot. `lay`: how Sam has turned the body (laid)
+  function hold(pin) { hips.add(arm.copy(pin.at).applyQuaternion(lay)); hips.sub(reach(pin.ids, far)); }
   // the bones, as the engine names them
   function skeleton(h) { N = {}; bones = []; for (const b of ALL) { const n = h.getNormalizedBoneNode(b); if (!n) continue; N[b] = n; const f = /^(left|right)(Index|Middle|Ring|Little)/.exec(b); bones.push({ b, n, curl: f ? (f[1] === 'left' ? -1 : 1) * CURL[f[2]] : 0, was: new Q(), now: new Q() }); } }
   function begin(floorY) {
@@ -179,8 +192,9 @@ export function makeHeartbeat(k) {
     const s = A.S, clip = show.clip, u = A.hipsWorldH, st = edit >= 0 ? edit : G.stage, view = views[show.i], P = view?.place; if (!thick) settle(s, u); if (!rest.has(clip || show.pose)) ground(show, s, u);
     t += dt; jolt += dt; rate += ((G.won || edit >= 0 ? 1 : speed(G)) - rate) * (1 - Math.exp(-dt * 2.2)); if (!still) p = (p + dt * rate / (clip ? clip.len : LOOP)) % 1; fade = Math.min(1, fade + dt / .8); const w = sm(0, 1, fade), J = force * Math.exp(-jolt * 5) * Math.sin(Math.min(PI, jolt * 11));
     pose(show, p, s, u); hips.y += floor + .59 + rest.get(clip || show.pose);
-    if (P && show.pose !== BACK.pose) laid(P, s);
-    const trunk = N.chest || N.spine; if (J > .001) { trunk.quaternion.multiply(kick.setFromAxisAngle(AX[0], -9 * J * RAD * s)); hips.y += .012 * J; }   // the push you gave
+    const pin = show.pose !== BACK.pose ? held(show, view?.pin, s, u) : null; if (pin) hips.copy(pin.hips); if (P && show.pose !== BACK.pose) laid(P, s); else lay.identity();
+    const trunk = N.chest || N.spine; if (J > .001) { trunk.quaternion.multiply(kick.setFromAxisAngle(AX[0], -9 * J * RAD * s)); if (!pin) hips.y += .012 * J; }   // the push you gave
+    if (pin) hold(pin);
     for (const b of bones) { if (w < 1) { one.copy(b.n.quaternion); b.n.quaternion.copy(b.was).slerp(one, w); } b.now.copy(b.n.quaternion); } if (w < 1) hips.lerpVectors(wasHips, hips, w); nowHips.copy(hips);
     N.hips.position.copy(N.hips.parent.worldToLocal(v.copy(hips))); N.hips.updateWorldMatrix(true, true); (N.upperChest || N.chest || N.spine).getWorldPosition(chest); N.head.getWorldPosition(head); try { second(dt); } catch (err) { console.warn('NPC', err); leave(); } grip.step(N, dt); if (snap) { const f = snap; snap = null; f(); }
     // the camera. Its own: you sit on the edge of the bed beside her shoulder; face, chest and hands are what you see

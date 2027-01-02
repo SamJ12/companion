@@ -22,13 +22,13 @@
   "move": true,
   "set": true,
   "adult": true,
+  "thumb": "tmyeen2hi.png",
   "fit": {
    "x": 0,
-   "y": -0.285,
+   "y": -0.11,
    "z": -0.02,
    "s": 1.085
   },
-  "t": 1798893868670,
-  "thumb": "tmyeen2hi.png"
+  "t": 1798894126147
  }
 ]

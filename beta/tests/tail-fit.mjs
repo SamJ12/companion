@@ -1,7 +1,7 @@
 // The tail finds its own root, direction and size; her hips are measured on her surface (tail-fit.js)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readTail, measureHips, sizeFor, JOINTS } from '../tail-fit.js';
+import { readTail, measureHips, sizeFor, frames, ARCH, JOINTS } from '../tail-fit.js';
 // a tube along a curve, its thickness by place
 function tube(curve, thick, { move = [0, 0, 0], scale = 1, rings = 30 } = {}) {
   const P = [], I = [], K = 12;
@@ -27,3 +27,8 @@ test('same bones, other bodies: width and back are measured, not guessed', () =>
 });
 test('no surface found: a careful guess instead of nothing', () => { const m = measureHips([], [[.09, 0, 0], [-.09, 0, 0]], [0, .1, 0]); assert(!m.found); assert(m.at[2] < -.05 && m.at[2] > -.3); });
 test('size follows her hips, and her legs limit it', () => { assert(sizeFor(.4, .9, .2) > sizeFor(.3, .9, .2)); assert(sizeFor(.4, .3, .2) <= .32); assert(sizeFor(.3, .9, .9) * .9 <= .241); });
+test('it hangs: up first, then down, and no piece ever twists or stretches', () => {
+  const up = [0, 0, 0], down = [0, 0, 0]; let uy = 0, uz = 0, dy = 0, dz = 0, top = 0; for (const a of ARCH) { dy += Math.sin(a); dz -= Math.cos(a); down.push(0, dy, dz); top = Math.max(top, dy); uy += Math.sin(-a); uz -= Math.cos(a); up.push(0, uy, uz); }
+  assert(top > .6, 'it rises first'); assert(dy < -2, 'the tip ends well below the root'); assert(dz < -1.5, 'away from her');
+  for (const l of [up, down]) { const f = frames(l, new Float64Array(JOINTS * 9)); for (let j = 0; j < JOINTS; j++) { near([...f.slice(j * 9, j * 9 + 3)], [1, 0, 0], 1e-6); const t = f.slice(j * 9 + 6, j * 9 + 9); assert(Math.abs(Math.hypot(...t) - 1) < 1e-9); } }
+});

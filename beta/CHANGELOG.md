@@ -8,6 +8,13 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.70.1 · Hanging Tail
+The tail (still only in developer mode) comes out of her back, rises a little, bends over and hangs down, whichever way its maker drew it. Toward the tip it belongs more to the ground than to her hips, so it falls when she bends over. Each piece follows the one before it: a movement runs down the tail, the tip comes late and swings past.
+Standing still it has a slow movement of its own, never twice quite the same; the more she moves, the less of that.
+It starts lower: at the tailbone, just above where her bum parts, found on her surface. Under clothes the tops of her legs say it.
+Filmed in a browser with one home-made tail on Shibu: standing, dancing, spinning. Not tested on a phone or with Sam's own tail. The fur doesn't ripple by itself. Lying down it can go through the bed.
+Code: `beta/tail.js` (`place`, `swing`), `beta/tail-fit.js` (`ARCH`, `frames`, the height in `measureHips`); the other files only have new `?v=` numbers. Branch: `beta-v6.70.1-hanging-tail`. To go back: V6.70.0.
+
 ## V6.70.0 · Fox Tail
 A test, only in developer mode: Wardrobe, Accessories, "Tail". Upload any tail model once; a tap puts it on, a tap takes it off. No sliders. It works for every character, each remembers whether she wears it.
 The app finds out by itself which end of the tail is the root and which way it points, measures how wide her hips are and where her surface is at the back of the pelvis, and sets place, direction and size. It follows her hips in everything she does, swings with a spring and sways a little when she stands.

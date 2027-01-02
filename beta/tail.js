@@ -5,11 +5,14 @@
 // - The tail is not a part of her model. It lies beside it in the scene and takes the place of her hips bone right before each picture, after every other
 //   movement: dances, gestures, body physics. So nothing else (wardrobe list, cloth cover, body studio, unloading her) ever meets it.
 // - Whatever bones it came with are dropped. It gets eight of its own, so it swings the same way whether its maker gave it bones or not. All of its pieces share them.
-// - It swings by a spring toward its own shape. Standing still, it is exactly the shape its maker drew, with a slow sway.
+// - It swings by a spring toward its hanging shape (ARCH in tail-fit.js), stiff at the root and loose at the tip, so the tip comes late and swings past.
+// - V6.70.1 Alive: it also has a life of its own, like a tail in a drawn film: a slow wave that runs from the root to the tip in a flat figure of eight, never
+//   twice quite the same (three slow rhythms that don't fit together). The more she moves, the less of that, and the spring takes over.
+// - It hangs: near the root its shape belongs to her hips, toward the tip more and more to the ground (`hang`). So when she bends over, it falls.
 // - Cost: about 8 points of arithmetic a picture, nothing at all while she doesn't wear it.
 import { read, write } from './keep.js?v=61205';
 import { records } from './storage.js?v=535';
-import { readTail, measureHips, sizeFor, JOINTS } from './tail-fit.js?v=6700';
+import { readTail, measureHips, sizeFor, frames, ARCH, JOINTS } from './tail-fit.js?v=6701';
 
 const REC = 'acc:tail', calm = matchMedia('(prefers-reduced-motion: reduce)'), MAX = 250000;
 let allowed = false, tail = null, reading = null, file, worn = null, note = '', busy = false, turn = 0;
@@ -41,9 +44,9 @@ async function make(blob) {
     await new Promise(r => setTimeout(r)); const fit = readTail(P, I, first), M = fit.turn, s = fit.scale, r = fit.root;
     const spin = (F, i, k, d) => { const p = F[i] - d[0], q = F[i + 1] - d[1], t = F[i + 2] - d[2]; for (let j = 0; j < 3; j++) F[i + j] = (M[j][0] * p + M[j][1] * q + M[j][2] * t) * k; };
     for (let i = 0; i < points * 3; i += 3) { spin(P, i, s, r); spin(N, i, 1, [0, 0, 0]); }
-    // each point hangs on the two nearest of the eight bones
-    const SI = new Uint16Array(points * 4), SW = new Float32Array(points * 4);
-    for (let i = 0; i < points; i++) { const u = fit.along[i] * JOINTS, j = Math.min(JOINTS - 1, Math.floor(u)), f = u - j, k = f < .5 ? Math.max(0, j - 1) : Math.min(JOINTS - 1, j + 1), e = k === j ? 0 : Math.abs(f - .5); SI[i * 4] = j; SI[i * 4 + 1] = k; SW[i * 4] = 1 - e; SW[i * 4 + 1] = e; }
+    // each point hangs on the three nearest of the eight bones, in a soft curve (a quadratic spline), so a strong bend shows no creases
+    const SI = new Uint16Array(points * 4), SW = new Float32Array(points * 4), end = JOINTS - 1;
+    for (let i = 0; i < points; i++) { const u = fit.along[i] * JOINTS, j = Math.min(end, Math.floor(u)), f = u - j; SI.set([Math.max(0, j - 1), j, Math.min(end, j + 1), 0], i * 4); SW.set([.5 * (1 - f) ** 2, .75 - (f - .5) ** 2, .5 * f * f, 0], i * 4); }
     const box = new K.Group(), bones = Array.from({ length: JOINTS }, () => { const b = new K.Bone(); b.matrixAutoUpdate = false; box.add(b); return b; }), inv = bones.map((b, j) => new K.M4().makeTranslation(-fit.line[j][0], -fit.line[j][1], -fit.line[j][2])), rig = new K.Skeleton(bones, inv);
     for (const m of parts) {
       const g = new K.Geo(), A = m.geometry.attributes, c = A.position.count, f = m.userData.from, [t0, tn] = m.userData.tri, cut = (F, k) => F.slice(f * k, (f + c) * k);
@@ -52,7 +55,7 @@ async function make(blob) {
       const X = I.slice(t0, t0 + tn); for (let i = 0; i < X.length; i++) X[i] -= f; g.setIndex(new K.Attr(X, 1)); for (const q of m.geometry.groups) g.addGroup(q.start, q.count, q.materialIndex); if (!A.normal) g.computeVertexNormals();
       const y = new K.Skin(g, m.material); y.frustumCulled = false; y.castShadow = true; y.receiveShadow = !!a.realistic; y.bind(rig, new K.M4()); y.matrixAutoUpdate = false; box.add(y); m.geometry.dispose();
     }
-    ok = true; return { box, bones, rig, line: fit.line, girth: fit.girth, sure: fit.vote };
+    ok = true; return { box, bones, rig, line: fit.line, drawn: frames(fit.line.flat(), new Float64Array(JOINTS * 9)), part: fit.line.slice(1).map((p, j) => Math.hypot(...p.map((v, k) => v - fit.line[j][k]))), girth: fit.girth, sure: fit.vote };
   } finally { if (!ok) K.drop(src); }
 }
 function forget() { turn++; takeOff(true); const t = tail; tail = reading = null; if (t) { t.rig.dispose(); kit().drop(t.box); } }
@@ -92,7 +95,7 @@ function fitTo(a) {
 // ---------- on and off
 function putOn(a) {
   takeOff(true); const f = fitTo(a); if (!f) return false; const n = JOINTS + 1;
-  worn = { a, vrm: a.vrm, ...f, grow: calm.matches ? 1 : 0, out: false, last: 0, x: new Float64Array(n * 3), old: new Float64Array(n * 3), goal: new Float64Array(n * 3), was: new Float64Array(n * 3), fresh: true, clock: 0, look: 0, rest: 0 };
+  worn = { a, vrm: a.vrm, ...f, grow: calm.matches ? 1 : 0, out: false, last: 0, x: new Float64Array(n * 3), old: new Float64Array(n * 3), goal: new Float64Array(n * 3), was: new Float64Array(n * 3), fresh: true, clock: 0, busy: 0, look: 0, rest: 0 };
   const box = tail.box; box.matrixAutoUpdate = false; if (!box.__own) { box.__own = box.updateMatrixWorld; box.updateMatrixWorld = function () { try { place(); } catch (e) { if (worn) { console.warn('tail', e); worn.vrm = null; box.visible = false; } } box.__own.call(box, true); }; }
   box.visible = true; a.scene.add(box); return true;   // after her in the scene, so her bones are already where they belong
 }
@@ -107,36 +110,44 @@ function place() {
     w.last = now; if (w.out) { w.grow -= dt / .18; if (w.grow <= 0) { box.visible = false; w.grow = 0; queueMicrotask(() => worn === w && takeOff(true)); } } else if (w.grow < 1) w.grow = Math.min(1, w.grow + Math.min(dt, .05) / .42);
   }
   const g = w.grow, e = w.out ? g * g : 1 + 2.1 * (g - 1) ** 3 + 1.1 * (g - 1) ** 2, size = Math.max(1e-4, w.size * e), B = box.matrix.multiplyMatrices(w.hips.matrixWorld, w.place).elements;
-  const L = tail.line, n = JOINTS + 1, { x, old, goal, was } = w;
+  const n = JOINTS + 1, { x, old, goal, was } = w;
   if (dt > .004 || w.fresh) {
-    w.clock += Math.min(dt, .1); const sway = calm.matches ? 0 : .075;
-    for (let j = 0; j < n; j++) { const u = j / JOINTS, s = sway * u ** 1.6, px = (L[j][0] + s * Math.sin(w.clock * 1.5 - u * 2.2)) * size, py = (L[j][1] + .35 * s * Math.sin(w.clock * 1.1 - u * 1.7)) * size, pz = L[j][2] * size; for (let k = 0; k < 3; k++) goal[j * 3 + k] = B[k] * px + B[4 + k] * py + B[8 + k] * pz + B[12 + k]; }
+    w.clock += Math.min(dt, .1); const t = w.clock, sway = calm.matches ? 0 : (.15 + .035 * Math.sin(t * .37) + .02 * Math.sin(t * .83 + 1)) * (1 - .65 * w.busy);
+// her back as seen from above: that way it hangs over. The shorter that is (she bends over or lies), the more it simply falls
+    const hx = -B[8], hz = -B[10]; let qx = B[12], qy = B[13], qz = B[14];
+    for (let j = 0; j < n; j++) {
+      const u = j / JOINTS, s = sway * u ** 1.5, p = t * 1.75 + .5 * Math.sin(t * .29) - u * 2.5, side = s * (Math.sin(p) + .18 * u * Math.sin(p * 1.62 + 2)) * size, up = .3 * s * Math.sin(2 * p + .6) * size;
+      if (j) { const c = Math.cos(ARCH[j - 1]), d = Math.sin(ARCH[j - 1]), h = .9 * ((j - .5) / JOINTS) ** .8, k = 1 - h; let dx = (B[4] * d - B[8] * c) * k + hx * c * h, dy = (B[5] * d - B[9] * c) * k + d * h, dz = (B[6] * d - B[10] * c) * k + hz * c * h; const l = tail.part[j - 1] * size / (Math.hypot(dx, dy, dz) || 1); qx += dx * l; qy += dy * l; qz += dz * l; }
+      goal[j * 3] = qx + B[0] * side + B[4] * up; goal[j * 3 + 1] = qy + B[1] * side + B[5] * up; goal[j * 3 + 2] = qz + B[2] * side + B[6] * up;
+    }
     const jump = Math.hypot(goal[0] - was[0], goal[1] - was[1], goal[2] - was[2]); if (w.fresh || dt > .25 || jump > w.size * .9) { x.set(goal); old.set(goal); was.set(goal); w.fresh = false; w.rest = 0; }
+    else if (dt > 0) { const k = JOINTS * 3, go = Math.hypot(goal[k] - was[k], goal[k + 1] - was[k + 1], goal[k + 2] - was[k + 2]) / dt / w.size; w.busy += (Math.min(1, Math.max(0, go - .35) / 1.6) - w.busy) * Math.min(1, dt * 2.5); }   // how much she moves, 0 to 1
     w.rest = Math.min(w.rest + dt, .05); const steps = Math.floor(w.rest * 60 + .25), floor = w.vrm.scene.matrixWorld.elements[13] + tail.girth * w.size * .3;
     for (let s = 1; s <= steps; s++) swing(w, s / steps, size, floor, B); if (steps) { w.rest = Math.max(0, w.rest - steps / 60); was.set(goal); }
     if (now - w.look > 1000) { w.look = now; const v = w.stamp.map(s => s.version); if (v.some((k, i) => k !== w.seen[i])) { if (w.soon?.every((k, i) => k === v[i])) queueMicrotask(() => { if (worn === w && !w.out) { const grow = w.grow; putOn(a) && (worn.grow = grow); } }); w.soon = v; } }   // Body Studio changed her: measured anew, once she is finished
   }
-  // the eight bones: each turns from the way it pointed to the way it points now, seen from her hips
-  const ox = B[12], oy = B[13], oz = B[14], see = (i, k) => (B[k * 4] * (x[i] - ox) + B[k * 4 + 1] * (x[i + 1] - oy) + B[k * 4 + 2] * (x[i + 2] - oz));
+  // the eight bones: each turns from the way it was drawn to the way it hangs now, seen from her hips
+  const ox = B[12], oy = B[13], oz = B[14]; for (let i = 0; i < n * 3; i += 3) for (let k = 0; k < 3; k++) seen[i + k] = B[k * 4] * (x[i] - ox) + B[k * 4 + 1] * (x[i + 1] - oy) + B[k * 4 + 2] * (x[i + 2] - oz);
+  frames(seen, hung); const was0 = tail.drawn;
   for (let j = 0; j < JOINTS; j++) {
-    const i = j * 3, ax = see(i, 0), ay = see(i, 1), az = see(i, 2); let bx = see(i + 3, 0) - ax, by = see(i + 3, 1) - ay, bz = see(i + 3, 2) - az, l = Math.hypot(bx, by, bz) || 1; bx /= l; by /= l; bz /= l;
-    let cx = L[j + 1][0] - L[j][0], cy = L[j + 1][1] - L[j][1], cz = L[j + 1][2] - L[j][2]; l = Math.hypot(cx, cy, cz) || 1; cx /= l; cy /= l; cz /= l;
-    let qx = cy * bz - cz * by, qy = cz * bx - cx * bz, qz = cx * by - cy * bx, qw = 1 + cx * bx + cy * by + cz * bz; if (qw < 1e-4) { qx = qy = qz = 0; qw = 1; } l = Math.hypot(qx, qy, qz, qw); qx /= l; qy /= l; qz /= l; qw /= l;
-    const E = tail.bones[j].matrix.elements, s = size;
-    E[0] = (1 - 2 * (qy * qy + qz * qz)) * s; E[1] = 2 * (qx * qy + qw * qz) * s; E[2] = 2 * (qx * qz - qw * qy) * s; E[4] = 2 * (qx * qy - qw * qz) * s; E[5] = (1 - 2 * (qx * qx + qz * qz)) * s; E[6] = 2 * (qy * qz + qw * qx) * s; E[8] = 2 * (qx * qz + qw * qy) * s; E[9] = 2 * (qy * qz - qw * qx) * s; E[10] = (1 - 2 * (qx * qx + qy * qy)) * s; E[12] = ax; E[13] = ay; E[14] = az;
+    const E = tail.bones[j].matrix.elements, o = j * 9, i = j * 3;
+    for (let c = 0; c < 3; c++) for (let k = 0; k < 3; k++) E[c * 4 + k] = (hung[o + k] * was0[o + c] + hung[o + 3 + k] * was0[o + 3 + c] + hung[o + 6 + k] * was0[o + 6 + c]) * size;
+    E[12] = seen[i]; E[13] = seen[i + 1]; E[14] = seen[i + 2];
   }
 }
+const seen = new Float64Array((JOINTS + 1) * 3), hung = new Float64Array(JOINTS * 9);
 function swing(w, part, size, floor, B) {
-  const { x, old, goal, was } = w, L = tail.line;
+  const { x, old, goal, was } = w; let lx = 0, ly = 0, lz = 0;   // how far the piece before is from its place: the next one follows it, so a movement runs down the tail
   for (let j = 0; j <= JOINTS; j++) {
-    const i = j * 3, u = j / JOINTS, gx = was[i] + (goal[i] - was[i]) * part, gy = was[i + 1] + (goal[i + 1] - was[i + 1]) * part, gz = was[i + 2] + (goal[i + 2] - was[i + 2]) * part;
-    if (!j) { x[0] = gx; x[1] = gy; x[2] = gz; continue; }
-    const pull = .34 - .28 * Math.sqrt(u), vx = (x[i] - old[i]) * .88, vy = (x[i + 1] - old[i + 1]) * .88, vz = (x[i + 2] - old[i + 2]) * .88; old[i] = x[i]; old[i + 1] = x[i + 1]; old[i + 2] = x[i + 2];
+    const i = j * 3, u = j / JOINTS; let gx = was[i] + (goal[i] - was[i]) * part, gy = was[i + 1] + (goal[i + 1] - was[i + 1]) * part, gz = was[i + 2] + (goal[i + 2] - was[i + 2]) * part;
+    if (!j) { x[0] = gx; x[1] = gy; x[2] = gz; continue; } gx += lx * .6; gy += ly * .6; gz += lz * .6;
+    const pull = .27 - .247 * Math.sqrt(u), vx = (x[i] - old[i]) * .93, vy = (x[i + 1] - old[i + 1]) * .93, vz = (x[i + 2] - old[i + 2]) * .93; old[i] = x[i]; old[i + 1] = x[i + 1]; old[i + 2] = x[i + 2];
     let nx = x[i] + vx, ny = x[i + 1] + vy, nz = x[i + 2] + vz; nx += (gx - nx) * pull; ny += (gy - ny) * pull; nz += (gz - nz) * pull;
-    let dx = nx - gx, dy = ny - gy, dz = nz - gz; const d = Math.hypot(dx, dy, dz), most = .42 * u * size; if (d > most) { nx = gx + dx * most / d; ny = gy + dy * most / d; nz = gz + dz * most / d; }   // never farther from its shape than this
-    const b = -(B[8] * (nx - B[12]) + B[9] * (ny - B[13]) + B[10] * (nz - B[14])), least = Math.min(-L[j][2] * size, 1) * .55; if (b < least) { nx -= B[8] * (least - b); ny -= B[9] * (least - b); nz -= B[10] * (least - b); }   // never forward into her
+    let dx = nx - gx, dy = ny - gy, dz = nz - gz; const d = Math.hypot(dx, dy, dz), most = .6 * u * size; if (d > most) { nx = gx + dx * most / d; ny = gy + dy * most / d; nz = gz + dz * most / d; }   // never farther from its shape than this
+    const b = -(B[8] * (nx - B[12]) + B[9] * (ny - B[13]) + B[10] * (nz - B[14])), least = Math.min(.3, u) * size * .5; if (b < least) { nx -= B[8] * (least - b); ny -= B[9] * (least - b); nz -= B[10] * (least - b); }   // never forward into her
     if (ny < floor) ny = floor;
-    const r = Math.hypot(L[j][0] - L[j - 1][0], L[j][1] - L[j - 1][1], L[j][2] - L[j - 1][2]) * size; dx = nx - x[i - 3]; dy = ny - x[i - 2]; dz = nz - x[i - 1]; const l = Math.hypot(dx, dy, dz) || 1; x[i] = x[i - 3] + dx * r / l; x[i + 1] = x[i - 2] + dy * r / l; x[i + 2] = x[i - 1] + dz * r / l;   // it doesn't stretch
+    const r = tail.part[j - 1] * size; dx = nx - x[i - 3]; dy = ny - x[i - 2]; dz = nz - x[i - 1]; const l = Math.hypot(dx, dy, dz) || 1; x[i] = x[i - 3] + dx * r / l; x[i + 1] = x[i - 2] + dy * r / l; x[i + 2] = x[i - 1] + dz * r / l;   // it doesn't stretch
+    lx = x[i] - gx + lx * .6; ly = x[i + 1] - gy + ly * .6; lz = x[i + 2] - gz + lz * .6;
   }
 }
 

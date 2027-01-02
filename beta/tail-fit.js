@@ -103,14 +103,32 @@ export function measureHips(T, legs, spine) {
   for (let i = 0; i < T.length; i += 3) if (T[i + 1] > y0 - .35 * gap && T[i + 1] < y0 + .5 * gap) xs.push(T[i] - mx);
   xs.sort((a, b) => a - b); const edge = q => xs[Math.floor(q * (xs.length - 1))];
   const width = xs.length > 20 ? clamp(edge(.985) - edge(.015), 1.25 * gap, 4.5 * gap) : 2 * gap;
-  const y = y0 + clamp(.5 * (spine[1] - y0), .1 * width, .32 * width);
   // a straight line from behind, a little left, in the middle and right: where does it touch her?
-  const touch = x => { let z = Infinity; for (let i = 0; i < T.length; i += 9) {
+  const touch = (x, y) => { let z = Infinity; for (let i = 0; i < T.length; i += 9) {
     const ax = T[i] - x, ay = T[i + 1] - y, bx = T[i + 3] - x, by = T[i + 4] - y, cx = T[i + 6] - x, cy = T[i + 7] - y, u = bx * cy - by * cx, v = cx * ay - cy * ax, w = ax * by - ay * bx;
     if ((u < 0 || v < 0 || w < 0) && (u > 0 || v > 0 || w > 0)) continue; const s = u + v + w; if (Math.abs(s) < 1e-14) continue; z = Math.min(z, (u * T[i + 2] + v * T[i + 5] + w * T[i + 8]) / s); } return z; };
-  const hits = [-.06, -.02, .02, .06].map(k => touch(mx + k * width)).filter(Number.isFinite).sort((a, b) => a - b);
+  // The height (V6.70.1): a tail grows from the tailbone, just above the place where her bum parts. From above downwards: where do both sides first stand out
+  // behind the middle? Under a skirt or trousers that can't be seen; then the tops of her legs say it
+  let y = y0 + .07 * width, seen = false; for (let k = .3; k >= -.1; k -= .02) { const h = y0 + k * width, m = touch(mx, h), l = touch(mx - .13 * width, h), r = touch(mx + .13 * width, h); if (Number.isFinite(m + l + r) && m - (l + r) / 2 > .02 * width) { if (k < .29) { y = h + .03 * width; seen = true; } break; } }
+  const hits = [-.06, -.02, .02, .06].map(k => touch(mx + k * width, y)).filter(Number.isFinite).sort((a, b) => a - b);
   const back = hits.length ? hits[hits.length >> 1] : lz - .38 * width;
-  return { width, at: [mx, y, clamp(back, lz - 1.6 * width, lz)], found: hits.length > 0 };
+  return { width, at: [mx, y, clamp(back, lz - 1.6 * width, lz)], found: hits.length > 0, seen };
 }
 // how long the tail gets: from the width of her hips, never longer than her legs allow, never thicker than her hips carry
 export const sizeFor = (width, height, girth) => Math.min(2.4 * width, 1.05 * height, .8 * width / Math.max(.05, girth));
+
+// The shape she wears it in (V6.70.1), whatever way its maker drew it: out of her back, up a little, over, and down by its own weight. One angle for each of
+// the eight pieces, in degrees above the horizontal
+export const ARCH = Array.from({ length: JOINTS }, (_, j) => { const u = (j + .5) / JOINTS, k = 1 - (1 - u) ** 2.1; return (52 - 138 * k) * Math.PI / 180; });
+// A frame for each piece of a line (three directions, 9 numbers), carried along it without ever twisting. From the frames of the tail as it was drawn to those
+// of the tail as it hangs: that is how each bone turns. So its back stays its back, even if it was drawn curling the other way
+export function frames(x, out) {
+  let sx = 1, sy = 0, sz = 0;
+  for (let j = 0; j < JOINTS; j++) {
+    const i = j * 3; let tx = x[i + 3] - x[i], ty = x[i + 4] - x[i + 1], tz = x[i + 5] - x[i + 2], l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+    if (j) { const o = j * 9 - 9, ax = out[o + 6], ay = out[o + 7], az = out[o + 8], cx = ay * tz - az * ty, cy = az * tx - ax * tz, cz = ax * ty - ay * tx, c = Math.max(-.99, ax * tx + ay * ty + az * tz), k = (cx * sx + cy * sy + cz * sz) / (1 + c), nx = sx * c + cy * sz - cz * sy + cx * k, ny = sy * c + cz * sx - cx * sz + cy * k, nz = sz * c + cx * sy - cy * sx + cz * k; sx = nx; sy = ny; sz = nz; }
+    const d = sx * tx + sy * ty + sz * tz; sx -= tx * d; sy -= ty * d; sz -= tz * d; l = Math.hypot(sx, sy, sz); if (l < 1e-3) { sx = 0; sy = -tz; sz = ty; l = Math.hypot(sy, sz) || 1; } sx /= l; sy /= l; sz /= l;
+    const o = j * 9; out[o] = sx; out[o + 1] = sy; out[o + 2] = sz; out[o + 3] = ty * sz - tz * sy; out[o + 4] = tz * sx - tx * sz; out[o + 5] = tx * sy - ty * sx; out[o + 6] = tx; out[o + 7] = ty; out[o + 8] = tz;
+  }
+  return out;
+}

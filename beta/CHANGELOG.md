@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.69.0 · Npc Model
+All Heartbeats, "Animations": "Save" now also puts the NPC's model into the app, so he is there on every device, not only on the phone where he was chosen. "Nobody" and "Save" takes him out again.
+The repository is public, so a saved model is too. GitHub takes files up to 100 MB.
+Code: `heart-moves.js` (`whoIs`, `save`, `push`), `start.js` (`__bodyFile`, `__loadBody`). Branch: `beta-v6.69.0-npc-model`. To go back: V6.68.2.
+
 ## V6.68.2 · Each Its Own
 The chain is off also on a phone that remembered it as on. Code: `heart-moves.js`. Branch: `beta-v6.68.2-each-its-own`. To go back: V6.68.1.
 

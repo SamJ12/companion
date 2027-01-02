@@ -18,6 +18,8 @@ window.__poolHost = {
     root.traverse(o => { if (!o.isMesh) return; let v = true; for (let x = o; x && x !== root; x = x.parent) if (x.visible === false) v = false; out.push({ n: o.name, v, m: [].concat(o.material || []).map(m => m?.visible !== false) }); });
     return out;
   },
+  // V6.70.3: how she looks right now, beyond her file: the points of her shaped body (Body Studio), the hip and glute shape, and her tail. Noted in open(), while she still stands there
+  body: () => state, tail: (K, a) => state?.tail ? window.__tail.guest(K, a) : null,
   // her voice, her brain, your conversation and your music all stay in the app; the table talks to them through here
   app: () => window.__poolApp || null, keep: { get: record, set: keepRecord },   // the table's scores, safe when the phone's small storage is full
   gestures, gesture: null, gestureEnd: null,
@@ -32,6 +34,13 @@ window.__poolHost = {
   win: level => { const d = new Date().toDateString(); if (day.d !== d) day = { d, n: 0 }; day.n++; try { window.__betaXP?.(Math.max(1, Math.round((XP[level] || 6) * (day.n > 3 ? .5 : 1)))); } catch { } },   // after 3 wins a day: half
   close
 };
+let state = null;
+function looks() {
+  const v = window.__av?.vrm, out = { hip: false, tail: false, points: null }; if (!v) return out;
+  try { out.hip = !!window.__hipShape?.info()?.on; const t = window.__tail?.worn; out.tail = !!t && !t.out; } catch (e) { console.warn('pool looks', e); }
+  try { if (Object.values(window.__bodyStudio?.state.now || {}).some(x => Math.abs(x) > .004)) { out.points = []; v.scene.traverse(o => { if (o.isMesh) out.points.push({ n: o.name, pos: o.isSkinnedMesh && o.geometry?.attributes.position || null, nor: o.geometry?.attributes.normal || null }); }); } } catch (e) { console.warn('pool looks', e); }
+  return out;
+}
 // The background you have in the app right now, for behind the table. Your own pictures travel as a small copy.
 let bg = null;
 async function backdrop() {
@@ -116,9 +125,9 @@ async function open() {
   try { window.__voice?.unlock?.(); window.__voice?.stop?.(); } catch { }
   window.__poolOn = true; window.__poolMute = false; try { window.__poolApp?.home(); } catch { }
   bare = solo();
-  was = !!window.__av?.paused; const wear = window.__poolHost.wear(); await slide();
+  was = !!window.__av?.paused; const wear = window.__poolHost.wear(); state = looks(); await slide();
   unhook?.(); lighten(); if (bare) { const w = window.__poolHost.wear; window.__poolHost.wear = () => wear || w(); empty(); } mark(true);
-  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=6331';
+  frame = document.createElement('iframe'); frame.id = 'poolframe'; frame.title = 'Pool Night'; frame.allow = 'autoplay; microphone'; frame.src = 'beta/pool/index.html?v=6703';
   // V6.13.32: a page that is still arriving is white for a moment on iPhones. So it stays unseen, behind the black, until it says that its own black is on screen.
   const f = frame, show = () => { if (!f.dataset.on) { f.dataset.on = 1; f.style.opacity = 1; requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; })); } };
   window.__poolHost.shown = show; f.addEventListener('load', () => setTimeout(show, 400));   // in case the page can't say it
@@ -128,6 +137,6 @@ async function open() {
 async function close() {
   if (!frame) return; const f = frame; frame = null; try { window.__voice?.stop?.(); window.__poolApp?.stopMic(); } catch { } window.__poolLive = null; remarks = [];
   mark(false); f.style.opacity = 0; await wait(520); if (bare) return location.reload(); f.remove(); window.__poolMute = false;
-  const av = window.__av; if (av) { av.paused = was; try { av.resize(); } catch { } } await wait(350); window.__poolOn = false; document.body.classList.remove('poolgo'); const d = dark; dark = null; if (d) { d.classList.remove('poolsay'); d.style.transition = 'opacity .9s'; d.style.opacity = 0; d.style.pointerEvents = 'none'; setTimeout(() => d.remove(), 950); } undo();
+  const av = window.__av; state = null; if (av) { av.paused = was; try { av.resize(); } catch { } } await wait(350); window.__poolOn = false; document.body.classList.remove('poolgo'); const d = dark; dark = null; if (d) { d.classList.remove('poolsay'); d.style.transition = 'opacity .9s'; d.style.opacity = 0; d.style.pointerEvents = 'none'; setTimeout(() => d.remove(), 950); } undo();
 }
 window.__pool = { open, close };

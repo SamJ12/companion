@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node tools/ui-strings.mjs && esbuild src/main.js --bundle --minify --format=iife --target=es2020 --alias:module=./src/nodeshim.js --log-override:empty-import-meta=silent --outfile=app.js",
-    "build:pool": "esbuild src/pool/entry.js --bundle --minify --format=esm --target=es2022 --alias:module=./src/nodeshim.js --outfile=beta/pool/pool.js && node src/pool/page.mjs 6331",
+    "build:pool": "esbuild src/pool/entry.js --bundle --minify --format=esm --target=es2022 --alias:module=./src/nodeshim.js --outfile=beta/pool/pool.js && node src/pool/page.mjs 6703",
     "build:face": "esbuild src/liveface/entry.js --bundle --minify --format=esm --target=es2022 --alias:module=./src/nodeshim.js --outfile=beta/live-face.js",
     "build:fbx": "esbuild src/fbxmotion/worker.js --bundle --minify --format=iife --target=es2022 --alias:module=./src/nodeshim.js --outfile=beta/fbx/worker.js",
     "build:shoulder": "esbuild src/shoulder-worker.js --bundle --minify --format=iife --target=es2022 --outfile=beta/shoulder/worker.js",

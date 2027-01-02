@@ -1665,7 +1665,7 @@ body.dance #caption{opacity:0!important}
     <div class="grp"><h3><i class="ico" style="--ic:#ff3b30"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></i>Reset this device</h3><button type="button" class="btn" id="hardreset">Erase everything on this device</button><p class="note">Removes all characters, chats, keys and settings from this device only, and starts fresh. Other devices are not touched.</p></div>
     <div class="grp"><h3><i class="ico" style="--ic:#34c759"><svg viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></svg></i>Check API keys</h3><p class="note">The keys for her brain and her voice. This checks your Brain service for Talk, hands-free and text. The result tells you whether it was saved.</p><button type="button" class="btn ghost" id="check">Check my API keys</button><button type="button" class="btn ghost" style="margin-top:8px" id="key-other" hidden>Check other saved Claude key</button><div id="checkout" class="note" style="white-space:pre-line"></div></div>
     <div class="grp"><h3><i class="ico" style="--ic:#30b0c7"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.500"/><path d="M11.300 11.700 20 3M16 7l3 3"/></svg></i>Backup and recovery key</h3><p class="note" id="vaultnote">One key brings back everything on a new phone: her, your chats, your progress, your characters and your API keys. Without it, everything lives only on this phone.</p><div class="row"><button type="button" class="btn ghost" id="spareget">Turn on</button><button type="button" class="btn ghost" id="sparehave">I have a key</button></div></div>
-    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V6.70.2 · Tail Library</footer>
+    <footer id="app-version" class="note" style="text-align:center" translate="no">Companion · V6.70.3 · Pool Body</footer>
   </div>
 </section>
 
@@ -1725,7 +1725,7 @@ body.dance #caption{opacity:0!important}
       const safe=document.createElement('a');safe.textContent='Try with built-in character';safe.href=location.pathname+'?v=566&safe=1';safe.style.cssText='display:block;color:white;margin:8px';panel.append(safe);
       loading.append(panel);
     }
-    if(dev)document.getElementById('boot-stage').textContent='V6.70.2 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
+    if(dev)document.getElementById('boot-stage').textContent='V6.70.3 · '+(window.__betaBootFailed?'Startup stopped: ':'Still loading: ')+window.__betaBootStage;
   }
   window.__betaBootReport=report;
   window.addEventListener('unhandledrejection',()=>{window.__betaBootFailed=true;report();});
@@ -1733,7 +1733,7 @@ body.dance #caption{opacity:0!important}
   if(dev)setTimeout(report,12000);setTimeout(report,30000);
 })();
 </script>
-<script type="module" src="beta/start.js?v=6703"></script>
+<script type="module" src="beta/start.js?v=6704"></script>
 
 </body>
 </html>

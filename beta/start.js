@@ -22,9 +22,9 @@ import './touch-soft.js?v=6634';
 import './hold-sway.js?v=6349';
 import { connect } from './keep.js?v=61205';
 import './her-secret.js?v=6500';
-import './browse.js?v=6703';
+import './browse.js?v=6704';
 import './tips.js?v=6590';
-import * as dev from './dev.js?v=6703';
+import * as dev from './dev.js?v=6704';
 import * as vault from './vault.js?v=6700';
 import './daily.js?v=6650';
 import './game-hub.js?v=6500';
@@ -33,8 +33,8 @@ import { consonants } from './articulation.js';
 import { settings as smallStorage, records, openBrainStore } from './storage.js?v=535';
 import { roomy } from './storage-room.js?v=61012';
 let settings = smallStorage;
-import { mount as redRoom } from './red-room.js?v=6703';
-import { mount as firstPerson } from './scenes.js?v=6703';
+import { mount as redRoom } from './red-room.js?v=6704';
+import { mount as firstPerson } from './scenes.js?v=6704';
 import { create as danceFloor } from './dance-floor.js?v=6160';
 import * as wardTags from './wardrobe-tags.js?v=6716';
 import './top-pills.js?v=6150';
@@ -58,7 +58,7 @@ window.__noteCore = noteCore; window.__songPress = songPress; window.__shotLater
 import './hero-keep.js?v=6633';
 import './shape.js?v=6630';
 import './profile.js?v=6660';
-import './pool-host.js?v=6331';
+import './pool-host.js?v=6704';
 import './smart-bubbles.js?v=6500';
 import * as liveFace from './live-face.js?v=6581';
 window.__betaWardrobe = (...a) => { queueMicrotask(() => window.__tail?.sync()); return wardTags.scan(...a); };   // V6.70.0: asked once for each character who arrives, so the tail hears of it too (tail.js)
@@ -559,7 +559,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.70.2 · Tail Library';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.70.3 · Pool Body';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

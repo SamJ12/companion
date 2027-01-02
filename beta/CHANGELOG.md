@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.70.3 · Pool Body
+At the pool table she looks as she does in the app: the body from Body Studio, the hip and glute shape when she bends, and her tail, with its movement. Before, the table took her plain file and only carried over her clothes. Not carried over: Jiggle physics and the scanned shoulders.
+Tails: the place is what is measured on each character plus Sam's adjustment. What he saves last also counts for every tail he hasn't adjusted itself.
+"Delete" in Adjust (tap twice) takes a tail out of the app.
+Code: `pool-host.js` (`looks`), `src/pool/her.js` (`shaped`, `paint`), `tail.js` (`guest`, `rule`), `src/pool/game.js`; `beta/pool/pool.js` is built. Branch: `beta-v6.70.3-pool-body`. To go back: V6.70.2.
+
 ## V6.70.2 · Tail Library
 Developer mode, Wardrobe, Accessories, Tail: several tails now. Upload them, give each a name, adjust place and size, and "Save to the app" puts the model and its settings into the code, with the same key as Heartbeat. One adjustment counts for every character.
 "Bend and move" off: a stiff tail that keeps the shape it was made in. The tail from before moves into the library by itself.

@@ -7,6 +7,7 @@ import { scene, lightHer, makeCue, BED, OX, OZ, PHONE, SAFE, TIER } from './scen
 import { R } from './physics.js';
 import * as stance from './stance.js';
 import * as takes from './takes.js';
+import { makeHipShape } from '../hipshape.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), PI = Math.PI, clamp = THREE.MathUtils.clamp;
 const PX = OX + .6, PZ = OZ + .6, RC = .55, SX = 2 * (PX - RC), SZ = 2 * (PZ - RC), Q4 = RC * PI / 2, LOOP = 2 * (SX + SZ) + 4 * Q4;
@@ -94,12 +95,14 @@ export class Her {
   get body() { return this.n ? this.n.hips.getWorldPosition(V()).setY(0) : this.root.position.clone(); }
   place() { const [x, z] = at(this.s); this.root.position.set(x, 0, z); }
   // tools: the app's own model reader and rig reader (only inside the app); look: which pieces of her outfit are on
-  async load(src, tools, wear) {
+  // V6.70.3: body: how the app shaped her (pool-host.js, looks); tail: puts her tail on, with this page's own engine
+  async load(src, tools, wear, body, tail) {
     const lite = PHONE || SAFE, big = [512, 1024, 2048][TIER], maker = m => { const l = new GLTFLoader(m); l.register(p => new VRMLoaderPlugin(p)); if (lite) l.register(p => ({ name: 'lite', beforeRoot: () => { p.textureLoader = onePicture(big); } })); return l; }, L = maker();
     let gltf; if (typeof src === 'string') gltf = await L.loadAsync(src);
     else if (tools) { const u = URL.createObjectURL(src); try { gltf = (await tools.open(u, maker)).gltf; } finally { URL.revokeObjectURL(u); } }
     else gltf = await L.parseAsync(await src.arrayBuffer(), '');
     let vrm = gltf.userData.vrm; if (!vrm?.humanoid) { if (!tools) throw Error('no skeleton'); vrm = tools.rig(gltf).vrm; }
+    if (body?.points) try { shaped(vrm.scene, body.points); } catch (e) { console.warn('her shape', e); }
     if (wear) dress(vrm.scene, wear);
     VRMUtils.rotateVRM0(vrm); this.vrm = vrm; this.S = vrm.meta?.metaVersion === '0' ? -1 : 1;
     vrm.scene.traverse(o => {
@@ -109,9 +112,11 @@ export class Her {
     });
     if (lite) shrink(vrm.scene, big);
     this.root.add(vrm.scene); lightHer(vrm.scene); vrm.scene.updateMatrixWorld(true);
+    if (body?.hip) try { const H = makeHipShape(THREE), h = new H(vrm); h.enable(true); if (h.on) { while (!h.work(12)) await new Promise(r => setTimeout(r)); } } catch (e) { console.warn('her hips', e); }
     const n = this.n = {}; for (const k of ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot']) n[k] = vrm.humanoid.getNormalizedBoneNode(k);
     this.hips0 = n.hips.position.clone(); this.hipH = n.hips.getWorldPosition(V()).y; this.headH = n.head.getWorldPosition(V()).y; this.k = this.headH / 1.35;
     this.arm = {}; for (const s of ['left', 'right']) { const u = n[s + 'LowerArm'].position, l = n[s + 'Hand'].position; const sc = n[s + 'LowerArm'].getWorldPosition(V()).distanceTo(n[s + 'UpperArm'].getWorldPosition(V())) / u.length(); this.arm[s] = { u: u.length() * sc, l: l.length() * sc, ud: u.clone().normalize(), ld: l.clone().normalize() }; }
+    try { const box = tail?.({ V3: THREE.Vector3, M4: THREE.Matrix4, Quat: THREE.Quaternion, Group: THREE.Group, Bone: THREE.Bone, Skeleton: THREE.Skeleton, Skin: THREE.SkinnedMesh, Geo: THREE.BufferGeometry, Attr: THREE.BufferAttribute, own: a => new globalThis[a.constructor.name](a) /* an array of the app's page isn't one for this page's engine */, paint }, { vrm, S: this.S, hipsWorldH: this.hipH }); if (box) { lightHer(box); scene.add(box); } } catch (e) { console.warn('her tail', e); }
     if (vrm.lookAt) { vrm.lookAt.target = this.gaze; }
     this.names = new Set((vrm.expressionManager?.expressions || []).map(e => e.expressionName));
     this.mixer = new THREE.AnimationMixer(vrm.scene); this.clips = {}; this.cue.visible = true;
@@ -318,6 +323,18 @@ function shrink(root, base) {
   each((t, k) => need.set(t.image, Math.max(need.get(t.image) || 0, cap(k))));
   each(t => { const im = t.image, q = need.get(im) / Math.max(im.width, im.height); if (!(q < 1)) return; let c = small.get(im); if (!c) { c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * q)); c.height = Math.max(1, Math.round(im.height * q)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); small.set(im, c); } t.image = c; t.needsUpdate = true; });
   for (const im of small.keys()) im.close?.();
+}
+// the points of her body as they are in the app, onto the same pieces here. The app leaves out points nobody uses, so here too, or the two don't fit
+function shaped(root, points) {
+  VRMUtils.removeUnnecessaryVertices(root); const mine = [], made = new Map(); root.traverse(o => { if (o.isMesh) mine.push(o); });
+  const copy = a => { if (!made.has(a)) { const F = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { F[i * 3] = a.getX(i); F[i * 3 + 1] = a.getY(i); F[i * 3 + 2] = a.getZ(i); } made.set(a, new THREE.BufferAttribute(F, 3)); } return made.get(a); };
+  let n = 0; mine.forEach((o, i) => { const p = mine.length === points.length ? points[i] : points.find(q => q.n === o.name), A = o.geometry?.attributes; if (!p?.pos || A?.position?.count !== p.pos.count) return; o.geometry.setAttribute('position', copy(p.pos)); if (p.nor && A.normal) o.geometry.setAttribute('normal', copy(p.nor)); n++; }); if (!n) console.warn('her shape does not fit this model');
+}
+// a material of the app's page, for this one
+function paint(m) {
+  const tex = t => { if (!t?.image) return null; const n = new THREE.Texture(t.image); for (const k of ['wrapS', 'wrapT', 'magFilter', 'minFilter', 'anisotropy', 'flipY', 'colorSpace', 'channel', 'rotation', 'premultiplyAlpha', 'generateMipmaps']) n[k] = t[k]; for (const k of ['offset', 'repeat', 'center']) n[k].set(t[k].x, t[k].y); n.needsUpdate = true; return n; }, n = new THREE.MeshStandardMaterial();
+  for (const k of ['side', 'transparent', 'opacity', 'alphaTest', 'depthWrite', 'vertexColors', 'visible']) if (m[k] !== undefined) n[k] = m[k]; n.roughness = m.roughness ?? .9; n.metalness = Math.min(m.metalness ?? 0, .1); n.envMapIntensity = .9; if (m.color) n.color.setRGB(m.color.r, m.color.g, m.color.b); if (m.emissive && !m.isMToonMaterial) { n.emissive.setRGB(m.emissive.r, m.emissive.g, m.emissive.b); n.emissiveMap = tex(m.emissiveMap); }
+  n.map = tex(m.map); n.normalMap = tex(m.normalMap); if (m.normalScale) n.normalScale.set(m.normalScale.x, m.normalScale.y); return n;
 }
 // wear the same as in the app right now: the same pieces hidden, matched in order, or by name if the order differs
 function dress(root, wear) {

@@ -8,6 +8,11 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.70.4 · Tail Carousel
+For everybody: Wardrobe, Accessories, Tail is a row of pictures to swipe. A tap puts a tail on, "None" or a second tap takes it off. Each character remembers hers. In developer mode the same row also has + and Adjust.
+The picture of a tail is made when Sam saves it. "Only for 18+ characters" in Adjust: such a tail isn't offered to other characters, never to Shibu. A tail with a name like "plug" is always one of these.
+Code: `tail.js` (`shown`, `paint`, `picture`), `dev.js`, `start.js`. Branch: `beta-v6.70.4-tail-carousel`. To go back: V6.70.3.
+
 ## V6.70.3 · Pool Body
 At the pool table she looks as she does in the app: the body from Body Studio, the hip and glute shape when she bends, and her tail, with its movement. Before, the table took her plain file and only carried over her clothes. Not carried over: Jiggle physics and the scanned shoulders.
 Tails: the place is what is measured on each character plus Sam's adjustment. What he saves last also counts for every tail he hasn't adjusted itself.

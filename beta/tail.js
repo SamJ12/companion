@@ -1,4 +1,4 @@
-// V6.70.0 Fox Tail (test, only in developer mode): one tail for every character. Wardrobe, Accessories, Tail.
+// V6.70.0 Fox Tail : one tail for every character. Wardrobe, Accessories, Tail.
 //
 // V6.70.2: several tails to choose from, Sam uploads and adjusts them himself. Where it goes, how big it is and
 // which way it points is worked out from the tail and from her (tail-fit.js). Which one is chosen counts for all characters; who wears it is kept for each.
@@ -15,14 +15,14 @@ import { records } from './storage.js?v=535';
 import { readTail, measureHips, sizeFor, frames, ARCH, JOINTS } from './tail-fit.js?v=6701';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), MAX = 250000;
-let allowed = false, tail = null, reading = null, worn = null, note = '', busy = false, turn = 0;
+let dev = false, tail = null, reading = null, worn = null, note = '', busy = false, turn = 0;
 const who = () => window.__betaChar?.(), isOn = () => read('cmp_tail_' + who(), false) === true, kit = () => other || window.__tailKit; let other = null;
 
 // ---------- the library (V6.70.2): beta/tails/tails.json, [{ id, name, file, move, fit: { x, y, z, s }, t }], with the model files beside it. Sam uploads, names and
 // adjusts a tail on his phone and sends it into the app himself (save). One adjustment counts for every character: x, y, z in parts of her hip width, s times the usual size.
 // move: false is a stiff tail: it keeps the shape it was made in, no bending, no swinging. What is only on this phone lies in cmp_tails and the record acc:tail:<id>; the newer (t) counts
 const num = (v, d, a, b) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : d, MINE = 'cmp_tails', PICK = 'cmp_tailpick';
-const clean = a => (Array.isArray(a) ? a : []).filter(t => /^[\w-]{1,40}$/.test(t?.id) && /^[\w-]+\.\w{2,4}$/.test(t.file)).map(t => ({ id: t.id, name: String(t.name || 'Tail').slice(0, 24), file: t.file, move: t.move !== false, set: t.set === true, fit: { x: num(t.fit?.x, 0, -.6, .6), y: num(t.fit?.y, 0, -.6, .6), z: num(t.fit?.z, 0, -.6, .6), s: num(t.fit?.s ?? 1, 1, .2, 2.5) }, t: +t.t || 0 }));
+const clean = a => (Array.isArray(a) ? a : []).filter(t => /^[\w-]{1,40}$/.test(t?.id) && /^[\w-]+\.\w{2,4}$/.test(t.file)).map(t => ({ id: t.id, name: String(t.name || 'Tail').slice(0, 24), file: t.file, move: t.move !== false, set: t.set === true, adult: t.adult === true || t.id === 'tmyedfztd' || /plug|anal|butt|nsfw|18\+/i.test(t.name || ''), ...(/^[\w-]+\.\w{3,4}$/.test(t.thumb) ? { thumb: t.thumb } : {}), fit: { x: num(t.fit?.x, 0, -.6, .6), y: num(t.fit?.y, 0, -.6, .6), z: num(t.fit?.z, 0, -.6, .6), s: num(t.fit?.s ?? 1, 1, .2, 2.5) }, t: +t.t || 0 }));
 let app = [], loading = null; const mine = () => clean(read(MINE, [])), keep = t => { const m = mine(), i = m.findIndex(x => x.id === t.id); i < 0 ? m.push(t) : m[i] = t; return write(MINE, m); };
 const inApp = t => app.some(x => x.id === t.id && x.t >= t.t);
 const GONE = 'cmp_tails_gone', gone = () => { const g = read(GONE, []); return Array.isArray(g) ? g : []; };   // deleted here; the website is a minute or two behind
@@ -32,7 +32,9 @@ function rule(l) {
   const t = l.filter(x => x.set).sort((a, b) => b.t - a.t)[0]; if (t) return t.fit; let ids = [who()]; try { ids.push(...window.__castDoor.all().map(c => c.id)); } catch { }
   return ids.map(i => read('cmp_tailfit_' + i, null)).find(f => f && (f.x || f.y || f.z)) || null;   // or what he saved with the first tool (V6.70.1), which was kept for one character
 }
-const current = () => { const l = list(), id = read(PICK, ''), c = l.find(t => t.id === id) || l[0] || null, f = c && !c.set && rule(l); return f ? { ...c, fit: { x: f.x || 0, y: f.y || 0, z: f.z || 0, s: c.fit.s } } : c; };
+// What can be chosen for the one on stage. Everybody: the tails in the app. Sam in developer mode: also those only on his phone. 18+ tails only with a character marked 18+, never Shibu, as everywhere
+const shown = () => { const ok = window.__betaAdult?.() === true; return list().filter(t => (dev || app.some(a => a.id === t.id)) && (ok || !t.adult)); };
+const current = () => { const l = shown(), id = read('cmp_tailpick_' + who(), null) ?? read(PICK, ''), c = id ? l.find(t => t.id === id) || null : l[0] || null, f = c && !c.set && rule(list()); return f ? { ...c, fit: { x: f.x || 0, y: f.y || 0, z: f.z || 0, s: c.fit.s } } : c; };
 const load = () => loading ||= (async () => {
   try { const q = await fetch(new URL('./tails/tails.json', import.meta.url), { cache: 'no-cache' }); if (q.ok) app = clean(await q.json()); } catch (e) { console.warn('tails', e); }
   try {   // the one tail from before the library moves in, with the place Sam gave it
@@ -90,7 +92,7 @@ async function make(blob) {
 function forget() { turn++; takeOff(true); const t = tail; tail = reading = null; if (t) { t.rig.dispose(); kit().drop(t.box); } }
 function ready() {
   if (tail) return Promise.resolve(tail); if (reading) return reading; const mine = turn, c = current(); if (!c) return Promise.resolve(null);
-  const p = reading = model(c).then(make).then(async t => { if (mine !== turn) { if (t) kit().drop(t.box); return null; } const a = window.__av; if (t) await Promise.race([a.renderer.compileAsync?.(t.box, a.camera, a.scene), new Promise(r => setTimeout(r, 1500))]).catch(() => { }); if (mine !== turn) { if (t) kit().drop(t.box); return null; } return tail = t; }).finally(() => { if (reading === p) reading = null; });
+  const p = reading = model(c).then(make).then(async t => { if (mine !== turn) { if (t) kit().drop(t.box); return null; } const a = window.__av; if (t) await Promise.race([a.renderer.compileAsync?.(t.box, a.camera, a.scene), new Promise(r => setTimeout(r, 1500))]).catch(() => { }); if (mine !== turn) { if (t) kit().drop(t.box); return null; } if (t) t.id = c.id; return tail = t; }).finally(() => { if (reading === p) reading = null; });
   return p;
 }
 
@@ -137,7 +139,7 @@ function putOn(a) {
   box.visible = true; a.scene.add(box); return true;   // after her in the scene, so her bones are already where they belong
 }
 function takeOff(now) {
-  if (!worn) return; if (!now || worn.vrm !== window.__av?.vrm || !allowed) closeTool(); if (!now && !calm.matches) { worn.out = true; return; } const w = worn; worn = null; if (tail) { tail.box.removeFromParent(); tail.box.visible = false; } w.vrm = null;
+  if (!worn) return; if (!now || worn.vrm !== window.__av?.vrm) closeTool(); if (!now && !calm.matches) { worn.out = true; return; } const w = worn; worn = null; if (tail) { tail.box.removeFromParent(); tail.box.visible = false; } w.vrm = null;
 }
 // Right before a picture. It may be asked several times for one (shadow, photo): the swing goes on only when time has passed
 function place() {
@@ -194,7 +196,7 @@ function swing(w, part, size, floor, B) {
 // V6.70.3: the same tail on her at the pool table. That is a page of its own with its own 3D engine (K: its building blocks), so the pieces are made anew there; the
 // measuring and the movement are the ones above, for a moment working on that tail instead of this one
 function guest(K, a) {
-  if (!allowed || !tail) return null; const box = new K.Group(), bones = Array.from({ length: JOINTS }, () => { const b = new K.Bone(); b.matrixAutoUpdate = false; box.add(b); return b; });
+  if (!tail) return null; const box = new K.Group(), bones = Array.from({ length: JOINTS }, () => { const b = new K.Bone(); b.matrixAutoUpdate = false; box.add(b); return b; });
   const rig = new K.Skeleton(bones, tail.line.slice(0, JOINTS).map(p => new K.M4().makeTranslation(-p[0], -p[1], -p[2]))), paint = new Map(), look = m => { if (!paint.has(m)) paint.set(m, K.paint(m)); return paint.get(m); };
   const copy = q => { if (!q.isInterleavedBufferAttribute) return new K.Attr(K.own(q.array), q.itemSize, q.normalized); const F = K.own(new Float32Array(q.count * q.itemSize)); for (let i = 0; i < q.count; i++) for (let k = 0; k < q.itemSize; k++) F[i * q.itemSize + k] = q.getComponent(i, k); return new K.Attr(F, q.itemSize); };
   for (const m of tail.box.children) {
@@ -209,37 +211,57 @@ function guest(K, a) {
 // ---------- who is on stage, and does she wear it? Asked when somebody arrives, after a tap and when developer mode changes
 const wrong = e => { console.warn('tail', e); return e.say || (e.friendly ? e.message : 'That file could not be read.'); };
 async function sync() {
-  await load(); const a = window.__av, v = a?.vrm; if (!allowed || !v || !kit()) return void takeOff(true); if (worn && worn.vrm !== v) takeOff(true);
+  const a = window.__av, v = a?.vrm; if (!isOn()) { paint(); return takeOff(false); } await load(); if (a?.vrm !== v || !v || !kit()) return void takeOff(true); if (worn && worn.vrm !== v) takeOff(true); if (tail && tail.id !== current()?.id) forget();
   if (!isOn() || !current()) return takeOff(false); if (worn && !worn.out) return; if (worn) { worn.out = false; return; }
-  try { const t = await ready(); if (t && allowed && a.vrm === v && isOn() && !worn && !putOn(a)) note = 'Her hips could not be found in this model.'; } catch (e) { note = wrong(e); }
+  try { const t = await ready(); if (t && tail === t && a.vrm === v && isOn() && !worn && !putOn(a)) note = 'Her hips could not be found in this model.'; } catch (e) { note = wrong(e); }
   paint();
 }
-async function wear(id) { closeTool(); note = ''; write(PICK, id); write('cmp_tail_' + who(), true); forget(); paint(); await sync(); }
+async function wear(id) { closeTool(); note = ''; write(PICK, id); write('cmp_tailpick_' + who(), id); write('cmp_tail_' + who(), true); forget(); paint(); await sync(); }
 async function choose(f) {
   if (!f || busy) return; busy = true; note = 'Reading the tail…'; paint(); const was = current()?.id || ''; let t = null;
   try { const test = await make(f); test.rig.dispose(); kit().drop(test.box); await load(); t = await add(f, f.name); note = ''; } catch (e) { note = wrong(e); }
   busy = false; if (t) await wear(t.id); else if (was) write(PICK, was); paint();
 }
 
-// ---------- the rows in the wardrobe. The engine redraws its list, so they are put back each time
-const CSS = `#tailrow .wrow{border:0;padding-bottom:4px}#tailrow small{display:block;font-size:12.5px;line-height:1.3;color:var(--dim)}#tailrow small:empty{display:none}#tailrow .tll{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none;border-bottom:1px solid rgba(127,127,127,.14)}#tailrow .tll::-webkit-scrollbar{display:none}#tailrow .tll>*{position:relative;flex:none;display:grid;place-items:center;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:rgba(120,120,128,.24);font:600 14px/1 inherit;font-family:inherit;color:var(--ink);overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}#tailrow .tll>[aria-pressed=true]{background:#fff;color:#111}#tailrow .tll input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:0}#tailrow .tla{border:0;min-height:36px;padding:0 14px;border-radius:999px;background:rgba(120,120,128,.24);color:var(--ink);font:600 14px/1 inherit;font-family:inherit}#tailrow .tle{display:flex;align-items:center;gap:12px}#tailrow.busy{pointer-events:none;opacity:.6}#tailrow [hidden]{display:none}`;
+// ---------- the row in the wardrobe: pictures to swipe, None first. A tap puts it on, a tap on the one she wears takes it off. Sam in developer mode also gets + and
+// Adjust. The engine redraws its list, so the row is put back each time
+const CSS = `#tailrow{padding:2px 0 4px;border-bottom:1px solid rgba(127,127,127,.14)}#tailrow .tlh{display:flex;align-items:center;gap:8px;min-height:36px;font-size:16px;color:var(--ink)}#tailrow small{flex:1;min-width:0;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tailrow.say small{white-space:normal}#tailrow .tla{border:0;min-height:34px;padding:0 14px;border-radius:999px;background:rgba(120,120,128,.24);color:var(--ink);font:600 14px/1 inherit;font-family:inherit}
+#tailrow .tll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -20px;padding:5px 20px 10px;scroll-padding:0 20px}#tailrow .tll::-webkit-scrollbar{display:none}
+#tailrow .tlt{all:unset;box-sizing:border-box;position:relative;flex:none;width:64px;height:64px;border-radius:20px;display:grid;place-items:center;scroll-snap-align:start;overflow:hidden;background:rgba(120,120,128,.18);color:var(--dim);font-size:11.5px;line-height:1.2;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:box-shadow .25s,background .25s,transform .3s cubic-bezier(.3,1.4,.5,1)}#tailrow .tlt:active{transform:scale(.94)}#tailrow .tlt[aria-pressed=true]{box-shadow:0 0 0 2px var(--fc,#fff);background:color-mix(in srgb,var(--fc,#fff) 16%,transparent);color:var(--ink);overflow:visible}#tailrow .tlt:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#tailrow .tlt img{width:56px;height:56px;object-fit:contain;pointer-events:none}#tailrow .tlt svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}#tailrow .tlt span{padding:0 5px;max-height:42px;overflow:hidden;overflow-wrap:anywhere}#tailrow .tlt input{position:absolute;inset:0;opacity:0;width:100%!important;height:100%!important;font-size:0}#tailrow.busy{pointer-events:none}#tailrow.busy .tll{opacity:.55}#tailrow [hidden]{display:none}`;
+const ICON = { none: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m6 18 12-12"/></svg>', add: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' };
 let row = null, head = null;
 function build() {
   const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); head = document.createElement('h5'); head.textContent = 'Accessories'; row = document.createElement('div'); row.id = 'tailrow';
-  row.innerHTML = '<div class="wrow"><div>Tail<small></small></div><div class="tle"><button type="button" class="tla">Adjust</button><label class="wsw"><input type="checkbox" class="wsi" aria-label="Tail"><i class="tr"></i><b class="kn"></b></label></div></div><div class="tll"></div>';
-  row.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('tla')) adjust(); else if (b.dataset.id) wear(b.dataset.id); });
-  row.addEventListener('change', e => { e.stopPropagation(); const t = e.target; if (t.type === 'file') { const f = t.files[0]; choose(f); t.value = ''; return; } note = ''; write('cmp_tail_' + who(), t.checked); sync(); paint(); });
+  row.innerHTML = '<div class="tlh">Tail<small aria-live="polite"></small><button type="button" class="tla">Adjust</button></div><div class="tll" role="group" aria-label="Tail"></div>';
+  row.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || busy) return; note = ''; if (b.classList.contains('tla')) adjust(); else if (b.dataset.id && !(isOn() && current()?.id === b.dataset.id)) wear(b.dataset.id); else { write('cmp_tail_' + who(), false); closeTool(); sync(); paint(); } });
+  row.addEventListener('change', e => { e.stopPropagation(); const t = e.target; if (t.type === 'file') { const f = t.files[0]; choose(f); t.value = ''; } });
 }
 function paint() {
-  if (!row) return; const c = current(), l = list(); row.classList.toggle('busy', busy); row.querySelector('small').textContent = note || (!c ? 'Upload the first one.' : inApp(c) ? c.name : c.name + ', only on this phone');
-  row.querySelector('.tla').hidden = !c || !isOn(); const w = row.querySelector('.wsw'); w.hidden = !c; w.querySelector('input').checked = isOn();
-  const key = JSON.stringify([c?.id, l.map(t => [t.id, t.name])]), box = row.querySelector('.tll'); if (box.__key === key) return; box.__key = key;
-  box.replaceChildren(...l.map(t => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = t.id; b.textContent = t.name; b.setAttribute('aria-pressed', String(t.id === c?.id)); return b; })); const up = document.createElement('label'); up.innerHTML = '+ Upload<input type="file" aria-label="Upload a tail model">'; box.append(up);
+  if (!row) return; const c = current(), l = shown(), on = !!c && isOn(); row.classList.toggle('busy', busy); row.classList.toggle('say', !!note); row.querySelector('small').textContent = note || (on ? c.name + (dev && !inApp(c) ? ', only on this phone' : '') : 'None'); row.querySelector('.tla').hidden = !dev || !on;
+  row.hidden = !l.length && !dev; if (head.isConnected) head.hidden = row.hidden; const box = row.querySelector('.tll'), key = JSON.stringify([dev, l.map(t => [t.id, t.name, t.thumb, t.t])]);
+  if (box.__key !== key) {
+    box.__key = key; const tile = (id, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tlt'; b.dataset.id = id; b.setAttribute('aria-label', label); return b; }, none = tile('', 'No tail'); none.innerHTML = ICON.none;
+    box.replaceChildren(none, ...l.map(t => { const b = tile(t.id, t.name), word = () => { const s = document.createElement('span'); s.textContent = t.name; b.replaceChildren(s); }; if (t.thumb) { const i = new Image(); i.alt = ''; i.decoding = 'async'; i.onerror = word; i.src = new URL('./tails/' + t.thumb + '?v=' + t.t, import.meta.url).href; b.append(i); } else word(); return b; }));
+    if (dev) { const up = document.createElement('label'); up.className = 'tlt'; up.innerHTML = ICON.add + '<input type="file" aria-label="Upload a tail model">'; box.append(up); }
+  }
+  for (const b of box.querySelectorAll('button')) b.setAttribute('aria-pressed', String(on ? b.dataset.id === c.id : !b.dataset.id));
 }
 async function mount() {
-  const el = document.querySelector('#wardsheet .wlist'); if (!el) return; if (!el.__tail) { el.__tail = true; new MutationObserver(() => { if (allowed && !row?.isConnected) mount(); }).observe(el, { childList: true }); }
-  if (!allowed) { row?.remove(); head?.remove(); return; } if (!row) build(); await load(); if (!allowed) return;
+  const el = document.querySelector('#wardsheet .wlist'); if (!el) return; if (!el.__tail) { el.__tail = true; new MutationObserver(() => { if (!row?.isConnected) mount(); }).observe(el, { childList: true }); }
+  if (!row) build(); await load(); if (row.isConnected) return paint();
   const has = [...el.querySelectorAll('h5')].find(h => h !== head && h.textContent === 'Accessories'); if (has) { head.remove(); has.after(row); } else el.prepend(head, row); paint();
+}
+// Its picture for the row, taken once when Sam saves it: only the tail, from the side, on her own canvas. The next picture of her is drawn over it at once
+async function picture() {
+  const w = worn, a = w?.a; if (!w || !a?.renderer) return null; const hid = []; for (const c of a.scene.children) { let lit = c.isLight; if (!lit) c.traverse(x => { if (x.isLight) lit = true; }); if (c !== tail.box && !lit && c.visible) { hid.push(c); c.visible = false; } }
+  const K = kit(), R = a.renderer, cv = R.domElement, c = a.camera.clone(), B = tail.box.matrix.elements, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let j = 0; j <= JOINTS; j++) for (let k = 0; k < 3; k++) { const v = w.x[j * 3 + k]; if (w.move) { lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); } else { const p = tail.line[j], q = (B[k] * p[0] + B[4 + k] * p[1] + B[8 + k] * p[2]) * w.size + B[12 + k]; lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q); } }
+  const at = new K.V3(...lo.map((v, k) => (v + hi[k]) / 2)), rad = Math.hypot(...lo.map((v, k) => hi[k] - v)) / 2 + tail.girth * w.size * .42, side = Math.min(cv.width, cv.height), out = document.createElement('canvas'); out.width = out.height = 168;
+  try {
+    c.clearViewOffset(); c.zoom = 1; c.fov = 24; c.aspect = cv.width / cv.height; const far = rad / Math.sin(12 * Math.PI / 180) * (cv.height / side); c.near = far / 20; c.far = far * 4; c.position.copy(at).add(new K.V3(B[0], B[1] + .12, B[2]).normalize().multiplyScalar(far)); c.up.set(0, 1, 0); c.lookAt(at); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    R.render(a.scene, c); out.getContext('2d').drawImage(cv, (cv.width - side) / 2, (cv.height - side) / 2, side, side, 0, 0, 168, 168);
+  } finally { for (const h of hid) h.visible = true; }
+  return new Promise(r => out.toBlob(r, 'image/webp', .85));
 }
 
 // ---------- adjusting a tail, seen from behind: name, place, size, movement. One finger turns her, two zoom (free-cam.js). "Save to the app" makes one commit on
@@ -247,15 +269,16 @@ async function mount() {
 const TOOL = `#tailfit{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:60;max-width:440px;margin:auto;border-radius:24px;padding:10px 16px 14px;color:var(--ink);display:grid;gap:5px}#tailfit[hidden],#tailfit [hidden]{display:none}#tailfit button{font:inherit;border:0;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}#tailfit .tfh{display:flex;gap:10px;align-items:center}#tailfit .tfh button{background:none;min-height:40px;padding:0 4px;color:var(--dim)}#tailfit input:not([type=range]){flex:1;min-width:0;min-height:40px;height:40px;padding:0 12px;border-radius:12px;font-size:16px;font-weight:600;-webkit-user-select:text;user-select:text}#tailfit .tfr{display:grid;grid-template-columns:46px 36px minmax(0,1fr) 36px 46px;gap:8px;align-items:center;font-size:14px;color:var(--dim)}#tailfit .tfr span:last-child{text-align:right}#tailfit .tfr button{width:36px;height:36px;border-radius:50%;background:rgba(120,120,128,.24);font-size:20px;line-height:1}#tailfit input[type=range]{width:100%;min-height:36px;height:36px;margin:0;padding:0;border:0;background:none;accent-color:#34c759;touch-action:none}#tailfit p{margin:0;font-size:13px;line-height:1.35;color:var(--dim)}#tailfit p:empty{display:none}#tailfit p a{color:inherit}#tailfit .tfm{display:flex;justify-content:space-between;align-items:center;min-height:42px;padding:0;background:none;text-align:left}#tailfit .tfm i{width:51px;height:31px;border-radius:99px;background:rgba(120,120,128,.32);position:relative;transition:background .25s}#tailfit .tfm i::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .25s}#tailfit .tfm[aria-checked=true] i{background:#34c759}#tailfit .tfm[aria-checked=true] i::after{transform:translateX(20px)}#tailfit .tfb{display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px}#tailfit .tfb button{min-height:46px;border-radius:14px;background:rgba(120,120,128,.24);font-weight:600}#tailfit .tfb .tfs{background:#fff;color:#111}#tailfit.busy{pointer-events:none}#tailfit.busy .tfs{opacity:.6}`;
 const AXES = [['y', 'Down', 'Up', -60, 60], ['x', 'Left', 'Right', -60, 60], ['z', 'In', 'Out', -60, 60], ['s', 'Small', 'Big', 20, 250]]; let tool = null, sending = false;
 const $ = q => tool.querySelector(q), say = t => { $('p').textContent = t; };
-function show() { for (const [k] of AXES) $(`[data-k=${k}]`).value = Math.round(trial[k] * 1000) / 10; $('.tfm').setAttribute('aria-checked', String(trial.move)); apply(); }
+function show() { for (const [k] of AXES) $(`[data-k=${k}]`).value = Math.round(trial[k] * 1000) / 10; $('[data-a=move]').setAttribute('aria-checked', String(trial.move)); $('.tf18').setAttribute('aria-checked', String(!!trial.adult)); apply(); }
 function makeTool() {
   const s = document.createElement('style'); s.textContent = TOOL; document.head.append(s); tool = document.createElement('div'); tool.id = 'tailfit'; tool.className = 'glass'; tool.hidden = true;
-  tool.innerHTML = `<div class="tfh"><input type="text" id="tailname" maxlength="24" autocomplete="off" aria-label="Name of this tail"><button type="button" data-a="close">Close</button></div>${AXES.map(([k, a, b, lo, hi]) => `<div class="tfr"><span>${a}</span><button type="button" data-n="${k}" data-d="-1" aria-label="A little: ${a}">−</button><input type="range" min="${lo}" max="${hi}" step="0.5" data-k="${k}" aria-label="${a} or ${b}"><button type="button" data-n="${k}" data-d="1" aria-label="A little: ${b}">+</button><span>${b}</span></div>`).join('')}<button type="button" class="tfm" role="switch" data-a="move">Bend and move<i></i></button><p aria-live="polite"></p><div class="tfh tfk" hidden><input type="password" id="tailkey" autocomplete="off" placeholder="GitHub key" aria-label="GitHub key"><button type="button" data-a="key">Use</button></div><div class="tfb"><button type="button" data-a="reset">Reset</button><button type="button" data-a="drop">Delete</button><button type="button" class="tfs" data-a="save">Save to the app</button></div>`;
+  tool.innerHTML = `<div class="tfh"><input type="text" id="tailname" maxlength="24" autocomplete="off" aria-label="Name of this tail"><button type="button" data-a="close">Close</button></div>${AXES.map(([k, a, b, lo, hi]) => `<div class="tfr"><span>${a}</span><button type="button" data-n="${k}" data-d="-1" aria-label="A little: ${a}">−</button><input type="range" min="${lo}" max="${hi}" step="0.5" data-k="${k}" aria-label="${a} or ${b}"><button type="button" data-n="${k}" data-d="1" aria-label="A little: ${b}">+</button><span>${b}</span></div>`).join('')}<button type="button" class="tfm" role="switch" data-a="move">Bend and move<i></i></button><button type="button" class="tfm tf18" role="switch" data-a="adult">Only for 18+ characters<i></i></button><p aria-live="polite"></p><div class="tfh tfk" hidden><input type="password" id="tailkey" autocomplete="off" placeholder="GitHub key" aria-label="GitHub key"><button type="button" data-a="key">Use</button></div><div class="tfb"><button type="button" data-a="reset">Reset</button><button type="button" data-a="drop">Delete</button><button type="button" class="tfs" data-a="save">Save to the app</button></div>`;
   tool.addEventListener('input', e => { const k = e.target.dataset.k; if (!k || !trial) return; trial[k] = e.target.value / 100; say(''); show(); });
   tool.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || !trial) return; const { a, n, d } = b.dataset;
     if (n) { const [, , , lo, hi] = AXES.find(x => x[0] === n); trial[n] = Math.max(lo / 100, Math.min(hi / 100, trial[n] + d * (n === 's' ? .02 : .01))); say(''); show(); }
     else if (a === 'move') { trial.move = !trial.move; say(''); show(); }
+    else if (a === 'adult') { trial.adult = !trial.adult; say(''); show(); }
     else if (a === 'reset') { Object.assign(trial, ZERO); say(''); show(); }
     else if (a === 'close') closeTool();
     else if (a === 'save') { dropping = false; save(); } else if (a === 'drop') drop(); else if (a === 'key') save($('#tailkey').value.trim());
@@ -273,10 +296,11 @@ async function door(typed) {
 async function save(typed = '') {
   if (typed && dropping) return drop(typed);
   const c = current(); if (!c || !trial || sending) return; sending = true; tool.classList.add('busy'); say('Saving…');
-  const r = v => Math.round(v * 1000) / 1000, t = clean([{ ...c, name: $('#tailname').value.trim() || c.name, move: trial.move, set: true, fit: { x: r(trial.x), y: r(trial.y), z: r(trial.z), s: r(trial.s) }, t: Date.now() }])[0];
+  const r = v => Math.round(v * 1000) / 1000, t = clean([{ ...c, name: $('#tailname').value.trim() || c.name, move: trial.move, set: true, fit: { x: r(trial.x), y: r(trial.y), z: r(trial.z), s: r(trial.s) }, adult: trial.adult, t: Date.now() }])[0];
   try {
     if (keep(t) === false) throw Object.assign(Error('full'), { say: 'The phone has no room to keep it.' });
-    const { hub, key, now } = await door(typed), at = now.findIndex(x => x.id === t.id), files = {}; if (at < 0) { const f = await model(t); if (f.size > 2e7) throw Object.assign(Error('big'), { say: 'Kept on this phone, but over 20 MB is too heavy for the app. Choose a lighter file.' }); files['beta/tails/' + t.file] = f; now.push(t); } else now[at] = t;
+    const { hub, key, now } = await door(typed), at = now.findIndex(x => x.id === t.id), files = {}; const pic = await picture().catch(e => { console.warn('tail picture', e); return null; }); if (pic) { t.thumb = t.id + (pic.type === 'image/webp' ? '.webp' : '.png'); files['beta/tails/' + t.thumb] = pic; keep(t); }
+    if (at < 0) { const f = await model(t); if (f.size > 2e7) throw Object.assign(Error('big'), { say: 'Kept on this phone, but over 20 MB is too heavy for the app. Choose a lighter file.' }); files['beta/tails/' + t.file] = f; now.push(t); } else now[at] = t;
     files['beta/tails/tails.json'] = JSON.stringify(now, null, 1) + '\n'; await hub.push(files, key, 'Tail from the app: ' + t.name); app = now; $('.tfk').hidden = true; say('Saved into the app. Other phones see it in a minute or two.');
   } catch (e) { console.warn('tail save', e); if (e.key) $('.tfk').hidden = false; say(e.say || (e.message && e.message.length < 140 ? 'Kept on this phone. ' + e.message : 'Kept on this phone, but not in the app yet. Try again.')); }
   sending = false; tool.classList.remove('busy'); paint();
@@ -286,7 +310,7 @@ async function drop(typed = '') {   // out of the app for everybody, and off thi
   const c = current(); if (!c || !trial || sending) return; if (!typed && performance.now() - sure > 4000) { sure = performance.now(); say('Delete "' + c.name + '" for everyone? Tap Delete again.'); return; }
   sure = 0; dropping = true; sending = true; tool.classList.add('busy'); say('Deleting…'); let done = false;
   try {
-    if (app.some(x => x.id === c.id) || inApp(c)) { const { hub, key, now } = await door(typed), t = now.find(x => x.id === c.id); if (t) await hub.push({ ['beta/tails/' + t.file]: null, 'beta/tails/tails.json': JSON.stringify(now.filter(x => x.id !== c.id), null, 1) + '\n' }, key, 'Tail taken out from the app: ' + t.name); }
+    if (app.some(x => x.id === c.id) || inApp(c)) { const { hub, key, now } = await door(typed), t = now.find(x => x.id === c.id); if (t) await hub.push({ ['beta/tails/' + t.file]: null, ...(t.thumb ? { ['beta/tails/' + t.thumb]: null } : {}), 'beta/tails/tails.json': JSON.stringify(now.filter(x => x.id !== c.id), null, 1) + '\n' }, key, 'Tail taken out from the app: ' + t.name); }
     write(GONE, [...new Set([...gone(), c.id])]); write(MINE, mine().filter(x => x.id !== c.id)); await records('readwrite', s => s.delete('acc:tail:' + c.id)).catch(() => { }); done = true;
   } catch (e) { console.warn('tail delete', e); if (e.key) $('.tfk').hidden = false; say(e.key ? 'To delete it I need your GitHub key, the same one as for Heartbeat.' : 'Not deleted. Try again.'); }
   sending = false; tool.classList.remove('busy'); if (!done) return; dropping = false; closeTool(); forget(); paint(); sync();
@@ -294,7 +318,7 @@ async function drop(typed = '') {   // out of the app for everybody, and off thi
 function adjust() {
   const sh = document.getElementById('wardsheet'); if (!worn || worn.out || trial) return; if (!tool) makeTool(); if (sh && !sh.hidden) sh.click(); const w = worn;
   setTimeout(() => {
-    const t = current(); if (worn !== w || trial || !t) return; trial = { ...t.fit, move: t.move }; $('#tailname').value = t.name; $('.tfk').hidden = true; dropping = false; sure = 0; say(''); tool.hidden = false; document.body.classList.add('jstudio-on'); show(); window.__freeCam?.free(true); let tries = 0;
+    const t = current(); if (worn !== w || trial || !t) return; trial = { ...t.fit, move: t.move, adult: t.adult }; $('#tailname').value = t.name; $('.tfk').hidden = true; dropping = false; sure = 0; say(''); tool.hidden = false; document.body.classList.add('jstudio-on'); show(); window.__freeCam?.free(true); let tries = 0;
     (function behind() {   // the camera goes round to her back, as soon as it is free
       if (!trial) return; const c = window.__freeCam?.state; if (!c) { if (tries++ < 120) requestAnimationFrame(behind); return; }
       const m = w.hips.matrixWorld.elements, dist = w.height * 4.5; Object.assign(c.home, { yaw: Math.PI, pitch: .08, dist, px: 0, py: m[13] - c.y - dist * .1 }); for (const k in c.home) c[k + '1'] = c.home[k];
@@ -304,9 +328,7 @@ function adjust() {
 function closeTool() {
   if (!trial) return; trial = null; tool.hidden = true; document.body.classList.remove('jstudio-on'); window.__freeCam?.free(false); apply();   // what wasn't saved goes back
 }
-// dev.js: on(true) when Sam sees it, on(false) when not. Off means nothing is left
-export function on(yes) {
-  if (allowed === yes) return; allowed = yes; if (!yes) { if (kit()) forget(); mount(); return; } const b = document.querySelector('#wardbtn'); if (b && window.__av?.vrm) b.hidden = false; sync(); mount();
-}
-if (typeof document !== 'undefined') document.querySelector('#wardbtn')?.addEventListener('click', () => { note = ''; if (allowed) mount(); });
-window.__tail = { sync: () => { if (allowed) { sync(); paint(); } }, choose, list, guest, get allowed() { return allowed; }, get worn() { return worn; }, get tail() { return tail; } };
+// dev.js: on(true) when Sam is in developer mode: the tools. The row itself is there for everybody (V6.70.4)
+export function on(yes) { if (dev === yes) return; dev = yes; if (!yes) closeTool(); if (isOn()) sync(); paint(); }
+if (typeof document !== 'undefined') document.querySelector('#wardbtn')?.addEventListener('click', () => { note = ''; setTimeout(mount); });   // (the engine makes the sheet on this same tap, after us)
+window.__tail = { sync: () => { sync(); paint(); }, choose, list, guest, picture, allowed: true, get worn() { return worn; }, get tail() { return tail; } };

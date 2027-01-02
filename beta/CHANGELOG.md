@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.70.8 · Her Own Body
+Fixed: changes made in Body Studio went to the wrong character. After a switch the app needs a moment to know who is on stage; if that took longer than 1.5 seconds, the new one got the body of the one before, and her changes were saved under that one's name. Now each has and keeps her own.
+A change is also saved when the app is closed in the same moment, and the loading picture is made anew after a change (it looked for the body under a wrong name).
+Bodies that were mixed up before can't be told apart any more: set them once again.
+Code: `body-studio.js` (`coming`, `named`, `undress`), one line in `start.js`, `shape.js`. Branch: `beta-v6.70.8-her-own-body`. To go back: V6.70.7.
+
 ## V6.70.7 · Crease Anchor
 Where a tail starts is measured better: a depth profile over the whole pelvis, smoothed, and the deepest place of the crease instead of its first dip. The middle is found on the mesh, not taken from the bones. Under clothes and on flat bodies: a tenth of the way from the leg joints to the spine. The measurement is kept for each character and made anew when her body or clothes change.
 Heights saved before this were corrections of the old spot and count as 0 now; sideways, in and out, size and rotation stay. New in Adjust: "Only her", a small trim for one character. "Save to the app" still counts for everybody.

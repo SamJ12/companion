@@ -46,7 +46,7 @@ import './hair-guard.js?v=6580';
 import './smart-jiggle.js?v=6660';
 import './hip-shape.js?v=62820';
 import './workout.js?v=62820';
-import './body-studio.js?v=6361';
+import './body-studio.js?v=6709';
 import * as modelCheck from './model-check.js?v=6611';
 import * as danceAhead from './dance-ahead.js?v=6660';
 import * as noteCore from './note-core.js?v=6320';
@@ -57,12 +57,12 @@ import * as shotLater from './shot-later.js?v=6320';
 import { again, askLess, install as smoothTaps } from './smooth-taps.js?v=6320';
 window.__noteCore = noteCore; window.__songPress = songPress; window.__shotLater = shotLater; window.__songReady = songReady; window.__again = again; smoothTaps();
 import './hero-keep.js?v=6633';
-import './shape.js?v=6630';
+import './shape.js?v=6709';
 import './profile.js?v=6660';
 import './pool-host.js?v=6704';
 import './smart-bubbles.js?v=6500';
 import * as liveFace from './live-face.js?v=6581';
-window.__betaWardrobe = (...a) => { queueMicrotask(() => window.__tail?.sync()); return wardTags.scan(...a); };   // V6.70.0: asked once for each character who arrives, so the tail hears of it too (tail.js)
+window.__betaWardrobe = (...a) => { queueMicrotask(() => window.__tail?.sync()); setTimeout(() => window.__bodyStudio?.named()); return wardTags.scan(...a); };   // V6.70.0: asked once for each character who arrives, so the tail hears of it too (tail.js)
 window.__betaDanceFloor = danceFloor;
 
 const Voice = motion.withReactions(BaseVoice);
@@ -560,7 +560,7 @@ function F(){b();betaDF.open()}function K(){n&&betaDF.close()}function Y(V){retu
     for(const [value,title] of [['auto','Adaptive · follows speech'],['slow','Slow · relaxed'],['fast','Fast · expressive']])paceSelect.add(new Option(title,value));
     label.append(paceSelect);demo.closest('label').before(label);label.hidden=true;
     // V6.5: the on-screen animation state label (V6.3, testing) is removed.
-    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.70.7 · Crease Anchor';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
+    const version=document.querySelector('#app-version');if(version)version.textContent='Companion · V6.70.8 · Her Own Body';try{window.__redRoom=redRoom(avatar)}catch(e){console.warn('Red room',e)}try{firstPerson(avatar,window.__redRoom)}catch(e){console.warn('First person',e)}danceAhead.mount(settings,contact);partyLight.install(avatar);askLess();vault.mount();dev.mount();
     avatar.gesturePace=paceSelect.value=['auto','slow','fast'].includes(settings.getItem('gesturePace'))?settings.getItem('gesturePace'):'auto';
     paceSelect.onchange=()=>{avatar.gesturePace=paceSelect.value;try{settings.setItem('gesturePace',paceSelect.value);}catch{}};
     const engineNote=document.querySelector('#anim-engine-note');

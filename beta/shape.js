@@ -11,7 +11,7 @@ const KEY = 'shape/', CLIP = 'talk_sassy', AT = .32, VER = 1, tries = new Map();
 const counted = new WeakMap();
 function sign(a, id) {   // changes when the model or the body does
   let n = counted.get(a.vrm); if (!n) { n = 0; a.vrm.scene.traverse(o => { if (o.isMesh) n += o.geometry?.attributes.position?.count || 0; }); counted.set(a.vrm, n); }
-  let body = 0; for (const c of get('cmp_bodyshape_' + id) || '') body = Math.imul(body, 31) + c.charCodeAt(0) | 0; return `${VER}|${n}|${body}`;
+  let body = 0; for (const c of get('bodyshape_' + id) || '') body = Math.imul(body, 31) + c.charCodeAt(0) | 0; return `${VER}|${n}|${body}`;
 }
 function expose(a, far) {   // -> what is needed to fetch the picture, or null
   const clip = a.clips?.[CLIP], gl = a.renderer, hum = a.vrm.humanoid, root = a.vrm.scene, V = a.camera.position.constructor; if (!clip || !a.texOK || a.ctxLost) return null;

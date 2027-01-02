@@ -81,16 +81,22 @@ let keepT = 0; const record = () => 'bodyshape_' + who;
 function keepBody(out) { clearTimeout(keepT); const k = record(), rec = any(val) ? { rev: REV, sig: her.sig, v: tidy(val), out } : null, w = W; keepT = setTimeout(() => { keepT = 0; if (rec && w) w.spare = null; records('readwrite', s => rec ? s.put(rec, k) : s.delete(k)).catch(e => console.warn('body studio', e)); if (!cam) rest_(); }, 900); }
 function rest_() { if (W) { clearTimeout(W.end); W.end = setTimeout(() => { if (!cam && !moving) stop(); }, 4000); } }   // finished: give the memory and the processor back
 async function fromKept(last) {
-  const v = vrm, me = who; if (!v || !adult() || W || cam) return; Object.assign(val, zero(), read('bodyshape_' + me, {})); if (!any(val)) return; let r = null; try { r = await records('readonly', s => s.get('bodyshape_' + me)); } catch { }
+  const v = vrm, me = who; if (!v || !adult() || window.__betaAdult?.(me) !== true || W || cam) return; Object.assign(val, zero(), read('bodyshape_' + me, {})); if (!any(val)) return; let r = null; try { r = await records('readonly', s => s.get('bodyshape_' + me)); } catch { }
   if (v !== vrm || me !== who || W || same(now, val)) return; her ||= pieces(v); if (r?.rev === REV && r.sig === her.sig && same(r.v, val)) { dress(r.out); Object.assign(now, val); moving = false; draw(); } else if (last) rush();
 }
-let saveT = 0; function save() { clearTimeout(saveT); const i = who, v = tidy(val); saveT = setTimeout(() => write('bodyshape_' + i, v), 300); }
+let saveT = 0, unsaved = null; function save() { clearTimeout(saveT); const i = who, v = tidy(val); unsaved = () => { clearTimeout(saveT); unsaved = null; write('bodyshape_' + i, v); }; saveT = setTimeout(unsaved, 300); }
+// Whose body is it? (V6.70.8) A new model stands on stage while the app still calls her by the name of the one before, until all her animations are read: seconds on a phone.
+// It used to wait 1.5 seconds and believe the name then. So she got the other one's body, and whatever was changed on her was saved under the other one's name.
+// Now: who is being loaded stands in loadingModel (the engine writes it before it starts), and named() says when the app has caught up (start.js). From then on the name is compared
+let named = false; const coming = () => read('cmp_loadingModel', null) || id();
+// her own points back: this body turned out to be somebody else's
+function undress() { for (const p of her?.list || []) { if (p.put) { for (const m of p.by) { m.geometry.setAttribute('position', p.own[0]); if (p.own[1]) m.geometry.setAttribute('normal', p.own[1]); } } else if (p.kept) for (const [a, q] of [[p.pos, p.kept.pos], [p.nor, p.kept.nor]]) if (a && q) { a.array.set(q, p.kept.at); a.clearUpdateRanges?.(); a.addUpdateRange?.(p.kept.at, q.length); a.needsUpdate = true; } } }
 function character(a) {
-  stop(); clearTimeout(keepT); keepT = 0; vrm = a.vrm; who = id(); her = null; failed = ''; val = zero(); now = zero(); hold = false; moving = false; seen = performance.now(); if (cam) close(); if (vrm) fromKept(false); draw();
+  unsaved?.(); stop(); clearTimeout(keepT); keepT = 0; if (a.vrm === vrm) { undress(); who = id(); } else { vrm = a.vrm; who = coming(); named = false; } her = null; failed = ''; val = zero(); now = zero(); hold = false; moving = false; seen = performance.now(); if (cam) close(); if (vrm) fromKept(false); draw();
 }
 // once per picture, from the engine. Her shape set and the studio closed: two comparisons, nothing else
 function tick(a, dt) {
-  if (a.vrm !== vrm) character(a); else if (seen && performance.now() - seen > 1500) { seen = 0; if (who !== id()) { character(a); seen = 0; } fromKept(true); }   // the app names the character a moment after she is on stage
+  if (a.vrm !== vrm) character(a); else if (named) { if (who !== id()) character(a); if (seen) { seen = 0; fromKept(true); } } else if (seen && performance.now() - seen > 12000) named = true;   // (in case nobody says so)
   if (moving && W?.ready) {
     if (W.got) { const g = W.got; W.got = null; W.busy = false; dress(g.out); W.spare = g.out; if (g.tag === 'end') { if (!hold && same(now, val)) { moving = false; if (!W.kept || !same(W.kept, val)) { W.kept = { ...val }; keepBody(g.out); } } } }
     if (moving) {
@@ -177,7 +183,7 @@ function build() {
 }
 let opening = 0;
 export function open() {
-  const a = window.__av, sh = document.getElementById('wardsheet'); if (!a?.vrm || !adult() || cam) return; const fc = sh ? getComputedStyle(sh).getPropertyValue('--fc').trim() : '', wait = sh && !sh.hidden ? 380 : 0; if (wait) sh.click();
+  const a = window.__av, sh = document.getElementById('wardsheet'); if (!a?.vrm || !adult() || cam || !named) return; const fc = sh ? getComputedStyle(sh).getPropertyValue('--fc').trim() : '', wait = sh && !sh.hidden ? 380 : 0; if (wait) sh.click();
   if (!card) build(); if (fc) card.style.setProperty('--fc', fc);
   clearTimeout(opening); opening = setTimeout(() => {
     if (a.vrm !== vrm || cam) return; const V3 = a.camera.position.constructor, p = a.camera.position, l = a.camLook, dx = p.x - l.x, dz = p.z - l.z, yaw = Math.atan2(dx, dz);
@@ -197,5 +203,6 @@ function mount() {
 }
 if (typeof document !== 'undefined' && document.body) {
   const look = () => { const s = document.getElementById('wardsheet'); if (!s) return setTimeout(look, 1000); new MutationObserver(() => !s.hidden && mount()).observe(s, { attributes: true, attributeFilter: ['hidden', 'class'] }); if (!s.hidden) mount(); }; look();
-  window.__bodyStudio = { tick, open, close, set, amounts, get state() { return { W, F: W?.ready, val, now, cam, failed, moving, tab, pick, her }; } };
+  addEventListener('pagehide', () => unsaved?.());
+  window.__bodyStudio = { tick, named: () => { named = true; }, open, close, set, amounts, get state() { return { W, F: W?.ready, val, now, cam, failed, moving, tab, pick, her }; } };
 }

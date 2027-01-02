@@ -12,5 +12,19 @@
    "s": 1
   },
   "t": 1798892909476
+ },
+ {
+  "id": "tmyeen2hi",
+  "name": "SilverPlug2",
+  "file": "tmyeen2hi.glb",
+  "move": true,
+  "set": true,
+  "fit": {
+   "x": 0,
+   "y": -0.11,
+   "z": -0.02,
+   "s": 1.005
+  },
+  "t": 1798893384021
  }
 ]

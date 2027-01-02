@@ -8,6 +8,12 @@ Newest first. Every release gets a line here, and its branch. Building something
 > The optimization work is V6.13.33 Light Lanes, V6.13.35 Bright Lanes, V6.13.36 Light Step, V6.13.37 Your Stage, V6.14.1 Dance Ahead, V6.15.0 Own Core, V6.15.1 Instant Shelf and V6.15.2 True Sweep.
 > V6.13.34 True Lyrics (the "Correct lyrics" button in karaoke) came in between and is not optimization: keep it when going back.
 
+## V6.70.2 · Tail Library
+Developer mode, Wardrobe, Accessories, Tail: several tails now. Upload them, give each a name, adjust place and size, and "Save to the app" puts the model and its settings into the code, with the same key as Heartbeat. One adjustment counts for every character.
+"Bend and move" off: a stiff tail that keeps the shape it was made in. The tail from before moves into the library by itself.
+The repository is public, so a saved tail is too. Up to 20 MB. Users don't see any of it yet; choosing a tail with pictures comes later.
+Code: `beta/tail.js`, `beta/tails/tails.json` (the list; never overwrite it, Sam saves there from his phone); the other files only have new `?v=` numbers. Branch: `beta-v6.70.2-tail-library`. To go back: V6.70.1 · Tail Tools.
+
 ## V6.70.1 · Tail Tools
 Wardrobe, Accessories, Tail: "Adjust" (developer mode). She is seen from behind; three sliders move the tail up and down, left and right, in and out, with − and + for small steps. "Save and copy" keeps it for this character and copies the numbers, so Sam can send them and the rule for all characters can be made from them.
 Released on Sam's wish without a test run. Code: `beta/tail.js` (`adjust`, `settle`); the other files only have new `?v=` numbers. Branch: `beta-v6.70.1-tail-tools`. To go back: V6.70.1 · Hanging Tail (branch `beta-v6.70.1-hanging-tail`). Both have the same number, on Sam's wish.

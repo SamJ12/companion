@@ -4,12 +4,13 @@
   "name": "FoxTailPlug",
   "file": "tmyedfztd.glb",
   "move": true,
+  "set": true,
   "fit": {
    "x": 0,
-   "y": 0,
-   "z": 0,
+   "y": -0.09,
+   "z": -0.02,
    "s": 1
   },
-  "t": 1798891502348
+  "t": 1798892909476
  }
 ]

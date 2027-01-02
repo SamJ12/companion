@@ -5,28 +5,30 @@
   "file": "tmyedfztd.glb",
   "move": true,
   "set": true,
+  "adult": true,
+  "thumb": "tmyedfztd.webp",
   "fit": {
    "x": 0,
    "y": -0.09,
    "z": -0.02,
    "s": 1
   },
-  "t": 1798892909476,
-  "adult": true,
-  "thumb": "tmyedfztd.webp"
+  "t": 1798892909476
  },
  {
   "id": "tmyeen2hi",
-  "name": "SilverPlug2",
+  "name": "SilverPlug",
   "file": "tmyeen2hi.glb",
   "move": true,
   "set": true,
+  "adult": true,
   "fit": {
    "x": 0,
-   "y": -0.11,
+   "y": -0.285,
    "z": -0.02,
-   "s": 1.005
+   "s": 1.085
   },
-  "t": 1798893384021
+  "t": 1798893868670,
+  "thumb": "tmyeen2hi.png"
  }
 ]
